@@ -1,92 +1,93 @@
 # POWDER — alpine snowboard trick run
 
 ## Pitch
-Carve a mountain, pop off kickers and chain spins/flips/grabs through slalom gates to hit the
-star target before the timer dies. 6 mountains: open piste -> pine alley -> kicker park ->
-foggy whiteout -> narrow tree chute -> night moonlight run.
+Carve a mountain, pop off kickers, chain spins/flips/grabs, thread the slalom gates and hit the
+star target before the timer dies. **9 mountains**, each introducing one new idea.
 
-- Hook in 10 s: you are already at 100 km/h with snow spraying off the board.
-- Loop: gate line (+250) + trick score vs countdown; bail = tumble + -4 s; 1-3 stars from score
-  targets + time bonus, best saved per mountain, `#all` unlocks, `#lvlN` / `#lvlNnear` debug hooks.
-- Controls: <-/-> carve (board angle vs travel angle), ^ tuck, SPACE hold=ollie, in the air
-  <-/-> spin, ^/v flip, SHIFT grab, R restart, Esc menu.
+- Hook in 10 s: already at 120 km/h with snow spraying off the board.
+- Loop: gate (+250) + ring (+200/+350) + boost (+120) + powder (+150) + trick score vs countdown;
+  bail = tumble + -4 s; 1-3 stars from score targets + time bonus, best saved per mountain,
+  `#all` unlocks, `#lvlN` / `#lvlNnear` debug hooks, `DBG.start(i)`.
+- Controls: <-/-> carve, ^ tuck, SPACE hold=ollie, in the air <-/-> spin, ^/v flip, SHIFT grab,
+  R restart, Esc menu.
 
 ## Round history
-- **R0 (factory)**: first build — heightfield mountain, instanced pines/rocks, slalom gates,
-  kickers, ollie+air trick model, pooled particles, full menu/level-select/save shell.
-- **R1**: full feel rewrite — real carve model, chase cam on the travel angle, landing grades
-  (PERFECT/GOOD/SKETCHY/BAIL) + trick names + chain multiplier, one obstacle collider for ground
-  and air, HUD rebuilt (progress rail, star pips, gate arrow), 900-1450 m mountains with kickers,
-  powder bowls, mogul bands, audio cues, cinematic menu fly-by.
+- **R0**: first build (heightfield mountain, instanced trees/rocks, gates, kickers, ollie+air
+  trick model, pooled particles, menu/level-select/save shell).
+- **R1**: feel rewrite — carve model, chase cam, landing grades + trick names + chain multiplier,
+  HUD rebuild, kickers, powder bowls, moguls, audio.
+- **R2**: art direction — per-mountain light rig, sky + sun billboard, procedural snow albedo +
+  normal map, layered peaks, snow-laden spruces, rebuilt rider + kicker, glass HUD, new menus.
 
-## R2 (this round) — art direction pass: "nothing may look placeholder"
-### The 10 worst problems (as seen in 12 shot.mjs screenshots)
-1. Everything was one desaturated blue-grey mush: grey-lavender snow, white sky, no key light,
-   no colour temperature contrast. Read as a greybox.
-2. The off-piste slope was a hard-edged blue band (vertex-colour ramp over 10 m) that looked
-   like a texture seam.
-3. Distant peaks were flat white 2D triangles floating with no base — pure paper cutouts.
-4. Trees were flat green Christmas cones with no snow, tiny, identical.
-5. The rider was a red capsule with two blue balls for hands and a green box scarf; the board was
-   a dark sliver. No snowboarder silhouette.
-6. Kickers were floating white styrofoam slabs with a visible gap under them.
-7. The sky was a featureless white void — no sun, no clouds; ~45 % of the frame was empty.
-8. Lighting was flat: no shaping on the snow, no shadow-side/light-side anywhere.
-9. HUD was debug-like: a plain grey slider with white ticks, grey emoji chips, nothing styled.
-10. Menus: level cards wrapped 5+1 with gradient placeholders, locked cards invisible, the title
-    "POW**W**DER" gold letter read as a typo, the start backdrop was a murky dark wash.
+## R3 (this round) — NEW CONTENT + the wash fix
+### The 10 worst problems (12 shot.mjs screenshots)
+1. **The whole game was milk.** Bloom threshold was 1.05 and the sunlit snowfield is far brighter
+   than that, so *everything* bloomed: no contrast, no depth, grey-blue mush on every level.
+2. **Peaks were floating cardboard.** Flat grey triangles either sitting on the snow line or, once
+   moved, hanging in the sky (the hill falls 400 m over a run and the massifs had a fixed base y).
+3. **Piste was a blank white sheet** — no drifts, no form, no near-camera detail at all.
+4. **Gates were fat pale-cyan pillars** with a big pale billboard curtain; they dominated the frame.
+5. **Nothing on the ground required the ollie** — the jump mechanic was optional decoration.
+6. **Speed streaks were world-space white lines on the snow** = scratches/damage.
+7. **All 6 levels felt the same** (gates + kickers + trees). No collectibles, no dynamic hazard.
+8. **Level cards were identical grey boxes**; you could not tell what a mountain was about.
+9. **HUD star pips were invisible** (dark-on-dark) and the objective of a level was never stated.
+10. **Powder patches were a colour tint + flags**; the "bowl" had no geometry, and the mounds that
+    were later added filled the screen with a pale dome when the camera passed through one.
 
-### What I changed
-- **Post pipeline**: EffectComposer -> RenderPass -> UnrealBloom (strength .2-.6, threshold 1.05,
-  so only emissives glow) -> OutputPass -> a custom **grade pass**: per-level tint, saturation,
-  cool shadow lift, highlight punch, vignette, film grain and a cheap radial speed blur that
-  ramps with velocity/air. This alone kills the "flat prototype" look.
-- **Lighting rig per mountain**: each LEVEL now carries `top/hor/sun/el/az/fogc/grade`. Low warm
-  key sun (up to 3.1) + cool sky bounce + rim light + hemisphere; sun direction drives both the
-  light and the sky billboard. Long soft PCF shadows rake the snow.
-- **Sky**: richer 4-stop gradient, 46 painted cloud bands, per-level fog colour, and an additive
-  **sun/moon billboard** placed along `sunDir` (depth-tested, sized/coloured per level) for bloom.
-- **Snow surface**: new procedural height field -> albedo + **normal map** (coarse corduroy +
-  wind-drift sastrugi + sparkle grains), normalScale .5, roughness .66. Vertex colours now bake
-  fake hollow/crest shading from the height gradient; the off-piste cool-out is a 46 m ramp, so
-  the boundary is invisible.
-- **Peaks**: two rings (520 m / 1000 m), each a 2-cone massif with a snow cap and a snow gully,
-  `fog:false` and hand-hazed toward the horizon colour so they keep form instead of vanishing;
-  plus a huge snow "skirt" ring so the world never ends in void.
-- **Trees**: real snow-laden spruce — 4 dark blue-green tiers, each with a wider flat white snow
-  shelf, plus a snow mound at the base; varied hue/scale/rotation.
-- **Rider rebuilt** (scale 1.3): dark deck + yellow top-sheet + red band + kicked tips, angled
-  bindings with straps, two-segment bent knees, two-tone jacket with chest panel and hem, arms
-  angled down/back with mitts, helmet + gold brim + goggle strap + metallic lens, 3-segment
-  whip-able scarf, and a soft contact shadow so he is glued to the snow.
-- **Kicker rebuilt** as a smooth curved quarter-pipe (procedural geometry, snow material), with
-  packed snow side walls, a glowing lip bar + side rails and additive approach chevrons; the
-  launch trigger was moved to the lip so it matches the art.
-- **Gates**: emissive poles, a gradient **light curtain** between them (additive, animated),
-  bigger beacon. Readable from 80 m.
-- **HUD art direction**: frosted-glass piste rail with gradient fill + glowing rider dot, gate
-  ticks that go green/red, glass chips with inner highlight and shadows, a new mountain-name chip
-  top-left, glass speed pod and combo bar, pill-shaped hint bar.
-- **Menus**: gradient title with a gold W, brighter backdrop (the fly-by mountain is visible),
-  level select is a 3x2 grid of larger cards with a sky/snow/peak preview, greyed-but-readable
-  locked cards, hover lift.
+### What I changed — content
+- **3 new mountains (9 total, 3x3 grid)**: `4 Blue Ice`, `6 Log Jam` (11 logs), `8 Avalanche Run`.
+  Every old mountain kept and got the new elements threaded in (logs 2-4, ice 2-3, rings 2-3,
+  boost strips 1-3), with the star targets re-tuned upward.
+- **Fallen logs** span the whole piste: the only way past is a charged ollie (or a kicker pop).
+  Bark + snow cap + orange hazard stripe + big end flags. Crash `LOG!` if you are under 1 m up.
+- **Blue ice patches**: baked into the terrain vertex colour *and* a shiny cracked-surface disc.
+  Grip drops to ~24 %, steering authority to 34 %, friction nearly gone, wobble kicks in — you
+  have to set the line before you enter it.
+- **Air rings**: floating tori over the kickers (+350, air) and low rings on the piste (+200).
+  New HUD chip `○ n/m`, spark burst + ring flash + rising chime; feeds the chain multiplier.
+- **Boost strips**: green chevron pads, +7.5 m/s and +120, green spray wash, camera kick, whoosh.
+- **Avalanche** (mountain 8): a chasing slab with rubber-banding (it hovers 16-46 m back and
+  surges), a red chase meter with a live metre readout, a white blowing-snow wash that ramps with
+  proximity, snow streaming past the lens, rumble + shake, and a real fail state (`AVALANCHE!`,
+  -4 s, it drops back 60 m).
+- **Level idea banner**: each run opens with a 4 s gold banner naming the new mechanic.
+- **Level select**: mechanic badges (`LOG JAM`, `BLUE ICE`, `AIR RINGS`, `⚠ AVALANCHE`, `MOGULS`),
+  gate/length line on the cap, locked cards keep their colour instead of going fully grey.
 
-Verified with shot.mjs: start, level select, ride, tuck, carve, ollie+air+grab, mid-run,
-night mountain, finish panel, restart, Esc — **no console errors**.
+### What I changed — look
+- **Bloom threshold 1.05 -> 1.85-1.95** (1.15 at night): the snow no longer blooms, only emissives
+  and the sun. One-line change, the single biggest improvement of the round.
+- Lighting/exposure retuned (hemi .92->.70, sun 3.1->3.5, exposure 1.02->0.94), sky bottom stop
+  de-whitened, per-level fog pulled in (60/300) and fog colours deepened -> real light/shadow-side
+  snow and a readable horizon.
+- **Peaks**: 3 rings at 700/1150/1750 m, 2-3 overlapping cones each, base sunk to
+  `-pz*slope-14` so they stand *in* the hillside instead of floating; hazed 55-72 % toward the
+  horizon colour; camera far plane 900 -> 3400 so the outer rings exist at all.
+- **Drift mounds** (InstancedMesh, ~55 per 100 m) with the snow normal map: wind form near the
+  camera, kept off the racing line and clear of gates/kickers/trees.
+- **Powder bowl** is now a rim of 12 low mounds around a tinted hollow (rideable middle, and the
+  camera can never be inside one).
+- **Gates slimmed** (pole .1->.1 m, 3.7 m tall, dark base + bright band + small cap), curtain
+  opacity .34 -> .15, flags shrunk. **Speed streaks re-cut as camera-space dashes** (short, at the
+  frame edges, opacity .2) instead of scratches on the snow.
+- HUD: pips bigger/brighter with glow, avalanche chip, ring chip, idea banner, snow wash layer.
 
-## Still weak (be honest — R3 starts here)
-- **The near snow is still too clean.** The normal map reads at a distance but the first 15 m in
-  front of the rider is a blank white sheet. Needs drift mounds/sastrugi geometry or decals near
-  the camera, and visible powder-bowl shapes (still only a colour tint + flags).
-- **Trees are still one silhouette** at one size class and are planted on flat banks; no
-  variation in trunk/branch shape, no wind sway, no fallen logs or boulder clusters.
-- **Composition**: ~40 % of the frame is empty sky on straights. The camera never dips or looks
-  back at the rider on a big air, and there are no framing props (rocks, arches, cliffs) to break
-  the horizon.
-- **The speed lines are still world-space white streaks** on the snow (they read as scratches);
-  the new radial blur in the grade pass is doing the real speed work now — the lines should go or
-  be re-cut as camera-space streaks.
-- **Level select previews are CSS gradients**, not real thumbnails of each mountain.
-- **No landing aid in the air** (rotation dial / landing shadow ring), so grades are still guesswork.
-- Trick scoring is still untuned against a human (scripted autopilot only); no diminishing returns.
+Verified with shot.mjs: start, 9-card select, levels 1/3/4/6/7/8/9, ice, logs (crash), rings
+(collected, counter ticks), boost, avalanche meter, win panel, fail panel — **no console errors**.
+
+## Still weak (be honest — R4 starts here)
+- **The avalanche is heard and read, never seen.** It is behind the camera by definition; the
+  tension is carried entirely by the HUD chip, the white wash and the shake. A rear-view inset, a
+  mirror, or making the slab crest *over* the ridge ahead would sell it.
+- **Mid-ground is still empty** on straights: 40 % of the frame is sky and the next 30 % is blank
+  snow until the next gate. No framing props (cliff bands, rock arches, a lodge, lift pylons).
+- **Trees are still one silhouette** at three scale classes, no wind sway, no fallen logs standing
+  as scenery (the new logs are gameplay only), no boulder clusters on the banks.
+- **Ice reads as a pale disc, not as ice** — no reflection, no blue depth, no sound of skating;
+  the gameplay effect is stronger than the visual.
+- **Level-select caps are still CSS gradients**, not thumbnails of the real mountains.
+- **No landing aid in the air** (rotation dial / landing shadow ring): grades are still guesswork.
+- Trick scoring is untuned against a human (only the scripted autopilot has played it); the
+  autopilot cannot ollie, so logs/rings are effectively untested by it.
 - Sound is unverified by ear; no music or per-level ambience. No touch/gamepad controls.
