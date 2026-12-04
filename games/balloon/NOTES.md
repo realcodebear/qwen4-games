@@ -1,81 +1,77 @@
 # EMBER WINDS — side-on balloon gauntlet
 
-Hold SPACE (or mouse / finger) = burner, S = vent ballast, ESC/P = pause. Fly eleven paper-cut
-canyons, scoop embers, fly the golden gates, dodge stone / windmills / fire vents / wisps,
-light the beacon. 3 stars per canyon, best times + 4 balloon skins in localStorage.
-`#all` unlocks everything, `#lvN` jumps to a canyon, `#autoN` runs the dev autopilot
-(it prints WIN/LOSE — use it to re-check solvability).
+Hold SPACE (or mouse / finger) = burner, S = vent ballast, R = restart, M = mute, ESC/P = pause.
+Fly eleven paper-cut canyons: thread the stone, ride the thermals, scoop embers, fly the golden
+gates, dodge windmills / fire vents / hunting wisps, light the beacon. 3 stars + a letter rank and
+a best score per canyon, 4 balloon skins in localStorage. `#all` unlocks everything, `#lvN` jumps to
+a canyon, `#autoN` runs the dev autopilot (it prints WIN/LOSE).
 
 ## Round 1 — the game was unplayable; it became a real game
-Flight model rewritten (ramped thrust, heat gauge, auto-lift after a crash, launch grace),
-camera rewritten (corridor fit, lookahead, roll, shake, fov punch), warning language
-(floor glow + PULL UP + beeps), levels rebuilt on a lattice and verified winnable, first art
-pass, juice (shockwave rings, envelope shards, hit-stop, ember combo, win sequence), fuller HUD,
-skin selector, menus over a live attract camera.
+Flight model rewritten (ramped thrust, heat gauge, auto-lift after a crash, launch grace), camera
+rewritten, warning language (floor glow + PULL UP + beeps), levels rebuilt and verified winnable,
+first art pass, juice (shockwave rings, envelope shards, hit-stop, ember combo, win sequence),
+fuller HUD, skin selector, menus over a live attract camera.
 
 ## Round 2 — art direction pass
-Rock system rewritten (hash-jittered tapered columns + stratified sandstone texture with
-correct planar UVs), valley floor given aerial perspective, the 2200 grass "pins" deleted,
-cloud ceiling rebuilt as a soft deck, mid-air clouds to billboards, thermals given a shaft
-texture + drifting motes, balloon 1.25x, foreground re-cut, HUD hierarchy.
+Rock system rewritten (hash-jittered tapered columns + stratified sandstone texture), valley floor
+aerial perspective, cloud ceiling rebuilt, mid-air clouds to billboards, thermals given a shaft
+texture, balloon 1.25x, foreground re-cut, HUD hierarchy.
 
-## Round 3 (this round) — NEW CONTENT: four new hazards, three new canyons, a pause menu
+## Round 3 — new content
+Four new hazard systems (fire geysers, windmills, golden gates, hunting wisps), three new canyons
+(now 11), camera re-fit, pause menu, respawn helpers that avoid the new hazards.
 
-### The 10 worst things I saw (start of the round)
-1. **Only 8 canyons and 3 hazard families.** After level 4 every canyon was arches + bobbing
-   rocks + wind columns. Nothing new in 30 runs.
-2. **The camera left ~40% of the frame as empty sky** with the balloon pinned to the bottom,
-   so the shot looked empty and the player could not read what was coming.
-3. **No pause.** ESC dumped the run straight to the menu — the notes said so and it was still true.
-4. **The ground was pure decoration** (round-2 note) and still is.
-5. **The collectible was only one type** (the ember diamond); there was no route choice.
-6. **Nothing in the air ever moved toward you** — every hazard was static or bobbing.
-7. **The windmill/mill idea had no visual language** anywhere: the ceiling was just a lip.
-8. **The geyser smoke I first wrote rendered as black specks** across a bright sky.
-9. **Level bodies were indexed by the wrong numbers** — my first pass put the mills into
-   FIRE FIELDS and left THE MILLS empty (found by playing it, not by reading it).
-10. **The gate glow was so bright it swallowed the ring and the ember inside it.**
+## Round 4 (this round) — DENSITY, A REAL CANYON, SCORE AND SOUND
+
+### The 10 worst things I saw (start of the round, all from playing it)
+1. **One obstacle every 4-6 seconds.** The corridor was empty sky for most of every run. This was
+   the single biggest reason the game did not feel like a game.
+2. **There was no canyon.** Open air over a farm field; nothing framed the flight lane, so the shot
+   had no depth and no place.
+3. **The valley floor was a bright green patchwork quilt** — farmland, with visible tile seams.
+4. **The cloud deck was a repeating scalloped "lace" strip** pinned across the top of every shot.
+5. **The collectibles were decoration.** Embers floated wherever, off the racing line.
+6. **Sound was static**: a fixed wind bed that ignored speed, no music at all, no way to mute.
+7. **No score, no rank.** A 3-star run and a sloppy one looked identical; nothing to beat.
+8. **Night sky banded** into visible scanlines (round 3 note, still true).
+9. **Fire fields had 7 vents at 51-unit spacing** — the notes said it was unfair and it was.
+10. **The stone was one fixed colour** (salmon in the warm/amber themes) whatever the sky was.
 
 ### What changed
-- **FOUR new hazard systems**, all built in code, all pooled/instanced, all in `hazardTick()`:
-  - **Fire geysers** — a scorched mound in the valley floor, 1.5 s of swelling warning glow,
-    then a 0.9 s fire column (new `fireTexture`, additive, anchored at the vent) with a point
-    light, rising embers and warm smoke. Lethal in the core, so you time them.
-  - **Windmills** — hang from the cloud deck on a stone mast (the mast is a real collision
-    box, so the stone mesh draws it too), with 2-3 rotating blades and gold tip lamps.
-    The blade sweep is guaranteed to leave a >=11 unit lane underneath.
-  - **Golden gates (hoops)** — fly through one for +50% burner heat, a gold burst, a ring and
-    a "GATE +HEAT" pop. New HUD chip `◎ n/N`, shown on the end panel. They are the route
-    reward: several sit in the safe lane under a mill, with an ember inside.
-  - **Wisps** — lantern spirits that patrol on a sine and slowly *hunt your altitude*
-    (0.7 u/s within 34 units). The only hazard that moves toward you.
-- **Three new canyons** (now 11): **9 THE MILLS** (windmills + gates), **10 FIRE FIELDS**
-  (7 vents on a 3.9 s beat + an updraft to escape the fire zone), **11 WISP MOON**
-  (wisps + mills + vents + a needle tunnel). Canyons 7 and 8 each teach one late hazard.
-- **Camera**: the fit margin dropped 6.4 → 4.2 and the camera now rides with the balloon
-  (`P.y*0.72 + ceiling*0.20`), so the frame is flight instead of half empty sky.
-- **Pause menu** (ESC or P): stats + RESUME / RESTART / MENU; the game also pauses on blur.
-  Respawn helpers (`clearOf`) now refuse spots near a mill, a vent or a wisp.
-- **Dev autopilot** learned the new hazards (blade discs are solid to it, wisps are avoided,
-  it never parks low over a vent, and it steers toward the next gate) so `#autoN` still proves
-  the canyons are flyable.
+- **The course generator is a beat system.** Twelve beat types (`beat.arch/spire/shelf/boulder/
+  lift/sink/storm/mill/vent/wisp/gate/twins`), one per STEP units — 13-30 units, i.e. an idea every
+  1.5-2.5 s, and every level's `k` (0..1) ramps the gap width, rock size and wind strength. Each
+  canyon has a MIX list so it teaches one idea and then remixes it; later canyons include the
+  hazards from all earlier ones. **Every beat drops its ember on the safe line**, so following the
+  collectibles IS the correct flight line. The ember goal is now derived from the layout
+  (`need = 78% of what the canyon offered`) instead of a hand-typed number.
+- **The canyon exists**: two parallax rock walls (`wallTexture`) — a hazed far range closing the
+  valley and a dark near wall in shadow, so the sky, the stone and the embers read against it.
+- **Valley floor rewritten** as dry ochre terraces with a riverbed, scree and dead scrub.
+- **Cloud deck rebuilt** as three ragged rows of big billows with real holes in it.
+- **Score, rank and best score.** Embers 90+35/combo, near misses 30, gates 220, then a beacon
+  bonus of 600 + 180/heart + 22/s of par beaten. Ranks D-C-B-A-S against a per-canyon target, best
+  score per canyon in localStorage, shown in a HUD chip and on the end panel.
+- **Sound**: wind gain now tracks climb rate + speed + the pull-up warning, a 16-step pentatonic
+  drone/pad bed plays while you fly and rises with danger, **M** mutes.
+- **Sky banding fixed** (1024px gradient, 7 stops, ordered dither noise).
+- Fire fields now carry 2-3 vents instead of 7 (the beat system does it automatically).
 
 ### Verified this round
-`#auto9` (THE MILLS) **WIN 43.6 s** with 3 hearts. `#auto11` (WISP MOON) reaches the beacon
-with 10/12 embers and 2/2 gates. All 11 levels build with zero console errors.
+`#auto7` (EMBER WINDS) **WIN 41.7 s**, 6/12 embers, 3/3 gates, score 2731, rank B.
+`#auto11` (WISP MOON) reaches the beacon at 44.9 s with 3 hearts, 9/15 embers, 4/5 gates.
+Levels 1, 3, 5, 6, 9, 10 all played with zero console errors.
 
 ### Still weak (start the next round here)
-- **FIRE FIELDS is still too hard** — the autopilot dies around 70% with 0 hearts. The vents
-  are fair in theory (long warning, narrow core) but 7 of them at 51-unit spacing plus boulders
-  is a lot. Next round: fewer vents, or make an eruption *lift* you instead of only killing.
-- **The cloud deck is still a repeating scalloped "lace" strip** across the top of every shot.
-  It is the single worst object in the game now.
-- **The night sky has visible horizontal banding** (scanlines) in the `night` theme.
-- **The valley floor is a patchwork quilt** of hard green/yellow rectangles; still decorative,
-  still nothing you can land on or touch.
-- **The stone is still salmon in the `warm`/`amber` themes** (unchanged since round 2).
-- **No second mode.** An endless/procedural run, or a gate-only bonus run, would give the
-  "one more try" loop more teeth than another linear canyon.
-- **The balloon model is unchanged**: smooth sphere + cylinder basket, single-cone flame.
-- **Sound is thin**: no wind that responds to speed, no geyser roar, no wisp hum, no music.
-- **The menu card still covers the balloon**; the attract camera never shows a new hazard.
+- **The near canyon wall is too smooth** — the ridge is rolling dunes, not eroded mesa. It also
+  washes out to a pale cream in the dawn/warm themes because the strata overlays are too light.
+  Make it darker, jagged, and give it a few foreground buttes.
+- **The old per-level layout code is still in the file**, gated behind `if(false&&idx===N)`.
+  Delete it; it is ~145 lines of dead weight.
+- **No endless / bonus mode.** Score and rank exist but a finished canyon still has no reason to
+  replay beyond the best score. A procedural endless flight (distance = score) is the missing loop.
+- **The balloon model is still a sphere + cylinder basket** with a single-cone flame.
+- **Death feedback is thin**: the crash tells you nothing about what hit you (vent? blade? wisp?).
+- **Trees are still bright green farm trees** in a now-rocky valley; they should be scrub/palms.
+- **No geyser roar or wisp hum** — the wind and the music bed arrived, the hazard voices did not.
+- The camera still shows ~35% empty sky above the flight lane in the early canyons.

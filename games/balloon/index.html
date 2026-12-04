@@ -62,6 +62,9 @@
   #hearts.hurt{animation:hurt .45s ease-out}
   @keyframes hurt{0%{transform:scale(1.35);filter:brightness(2)}100%{transform:scale(1)}}
   #emb{color:#ffd257}
+  #score{color:#ffe9a8;font-variant-numeric:tabular-nums;letter-spacing:.10em}
+  #score.pop{animation:scorepop .3s ease-out}
+  @keyframes scorepop{0%{transform:scale(1.22);filter:brightness(1.7)}100%{transform:scale(1)}}
   #gates{color:#ffe9a8;border-color:rgba(255,214,130,.42)}
   #gates.done{color:#8ef2a0;border-color:rgba(140,240,170,.5)}
   #emb.done{color:#8ef2a0;border-color:rgba(140,240,170,.5)}
@@ -146,6 +149,7 @@
     <span class="chip" id="emb">&#9670; 0 / 6</span>
     <span class="chip hide" id="gates">&#9678; 0 / 0 GATES</span>
     <span class="chip" id="hearts"></span>
+    <span class="chip" id="score">SCORE 0</span>
     <span class="chip" id="heat">
       <canvas id="heatico" width="30" height="38"></canvas>
       <span id="heattrack"><span id="heatfill"></span></span>
@@ -171,6 +175,7 @@
       thread the arches, ride the <b>thermals</b>, scoop the <b>&#9670; embers</b>, dive under the
       <b>windmills</b>, dodge the <b>fire vents</b> and the hunting <b>wisps</b>, fly through
       <b>&#9678; golden gates</b> to refuel, and light the beacon before your three <b>hearts</b> are gone.
+      Every ember, gate and near miss scores &mdash; chain them for a <b>S rank</b> and beat your best score.
     </div>
     <div class="row" style="justify-content:center">
       <button id="bplay">FLY</button>
@@ -290,7 +295,35 @@ const AU = {
   win(){ [0,4,7,12,16].forEach((s,i)=>setTimeout(()=>this.tone(440*Math.pow(2,s/12),0.4,'triangle',0.16),i*110)); },
   fail(){ [0,-3,-7,-12].forEach((s,i)=>setTimeout(()=>this.tone(330*Math.pow(2,s/12),0.5,'sawtooth',0.12),i*150)); },
   thunder(){ this.noise(1.1,0.4,180); },
-  star(i){ this.tone(700+i*220,0.3,'triangle',0.18); }
+  star(i){ this.tone(700+i*220,0.3,'triangle',0.18); },
+  /* ---- wind that answers the flight, and a slow ember-drone music bed ---- */
+  windSet(v){
+    if(!this.windGain) return;
+    this.windGain.gain.setTargetAtTime(0.028 + clamp(v,0,1)*0.15, this.ctx.currentTime, 0.30);
+  },
+  muted:false, mstep:0, macc:0,
+  toggleMute(){
+    this.muted = !this.muted;
+    if(this.master) this.master.gain.setTargetAtTime(this.muted?0:0.9, this.ctx.currentTime, 0.05);
+    return this.muted;
+  },
+  // a 16-step pentatonic figure: soft pad + a bass pulse, one note every 0.42 s
+  music(dt, intensity){
+    if(!this.ctx || this.muted) return;
+    this.macc += dt;
+    if(this.macc < 0.42) return;
+    this.macc = 0;
+    const s = this.mstep = (this.mstep+1) % 16;
+    const SCALE = [0,3,5,7,10,12,15,14];
+    const root = 174.6;                                   // F3
+    if(s%2===0){
+      const n = SCALE[(s/2 + (s>7?2:0)) % SCALE.length];
+      this.tone(root*Math.pow(2,n/12), 1.5, 'sine', 0.035 + intensity*0.022);
+      this.tone(root*2*Math.pow(2,n/12), 0.9, 'triangle', 0.014);
+    }
+    if(s%8===0) this.tone(root*0.5, 1.9, 'sine', 0.075);
+    if(s%8===4) this.tone(root*0.75, 1.2, 'triangle', 0.030);
+  }
 };
 
 /* ============================ levels ============================ */
@@ -301,8 +334,8 @@ const LEVELS = [
   {name:'MEADOW DAWN',   len:270, speed:7.0, ceiling:23, par:47, emb:6,  amp:1.15, theme:'dawn',   tip:'Hold SPACE to burn, release to sink.'},
   {name:'STONE ARCHES',  len:300, speed:7.5, ceiling:24, par:49, emb:8,  amp:1.35, theme:'day',    tip:'Arch gaps: sink a little, then burn.'},
   {name:'THERMALS',      len:320, speed:7.6, ceiling:26, par:51, emb:8,  amp:1.5,  theme:'warm',   tip:'Amber columns lift you. Blue ones push down.'},
-  {name:'THE DRIFTERS',  len:330, speed:8.0, ceiling:25, par:50, emb:9,  amp:1.6,  theme:'amber',  tip:'Rocks bob up and down — time your pass.'},
-  {name:'STORMFRONT',    len:340, speed:8.2, ceiling:26, par:51, emb:9,  amp:1.7,  theme:'storm',  tip:'Storm clouds shove you down. Fly around them.'},
+  {name:'THE DRIFTERS',  len:330, speed:8.0, ceiling:25, par:50, emb:9,  amp:1.6,  theme:'amber',  tip:'Boulders drift and bob — time your pass.'},
+  {name:'STORMFRONT',    len:340, speed:8.2, ceiling:26, par:51, emb:9,  amp:1.7,  theme:'storm',  tip:'Storm clouds shove you down. Stay clear of the deck.'},
   {name:'THE NEEDLE',    len:355, speed:8.4, ceiling:25, par:52, emb:9,  amp:1.7,  theme:'warm',   tip:'A winding tunnel: short taps, not long burns.'},
   {name:'NIGHTFALL',     len:375, speed:8.8, ceiling:26, par:52, emb:10, amp:1.85, theme:'night',  tip:'Lantern-lit gaps. Everything, all at once.'},
   {name:'EMBER WINDS',   len:420, speed:9.2, ceiling:27, par:56, emb:12, amp:2.0,  theme:'dusk',   tip:'The last canyon. Light the great beacon.'},
@@ -354,14 +387,17 @@ function tex(c){ const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGB
 
 const _white = new THREE.Color(1,1,1);
 function skyTexture(theme){
-  const T = THEMES[theme], [c,x] = cvs(8,512);
-  const g = x.createLinearGradient(0,0,0,512);
-  g.addColorStop(0,T.sky[0]); g.addColorStop(0.42,T.sky[1]); g.addColorStop(0.76,T.sky[2]); g.addColorStop(1,T.sky[3]);
-  x.fillStyle=g; x.fillRect(0,0,8,512);
-  // a whisper of noise kills the 8-bit banding in the big smooth gradients
-  for(let i=0;i<512*8;i++){
-    x.fillStyle = 'rgba(255,255,255,'+(Math.random()*0.016)+')';
-    x.fillRect((Math.random()*8)|0, (Math.random()*512)|0, 1, 1);
+  const T = THEMES[theme], H = 1024, [c,x] = cvs(16,H);
+  // many stops: a 4-stop gradient bands badly once it is stretched over the sky
+  const g = x.createLinearGradient(0,0,0,H);
+  const ST = [[0,T.sky[0]],[0.20,T.sky[0]],[0.42,T.sky[1]],[0.60,T.sky[1]],[0.76,T.sky[2]],[0.90,T.sky[3]],[1,T.sky[3]]];
+  for(const s of ST) g.addColorStop(s[0], s[1]);
+  x.fillStyle=g; x.fillRect(0,0,16,H);
+  // ordered dither noise kills the 8-bit banding in the big smooth gradients
+  for(let y=0;y<H;y+=2) for(let i=0;i<16;i+=2){
+    const a = (Math.random()*0.055).toFixed(3);
+    x.fillStyle = 'rgba(255,255,255,'+a+')'; x.fillRect(i,y,2,2);
+    x.fillStyle = 'rgba(0,0,0,'+(Math.random()*0.030).toFixed(3)+')'; x.fillRect(i+ (y%4?0:1), y+1, 1, 1);
   }
   const t = tex(c); t.magFilter = THREE.LinearFilter; return t;
 }
@@ -397,13 +433,14 @@ function hillTexture(theme, layer){
   }
   const t = tex(c); t.wrapS = THREE.RepeatWrapping; return t;
 }
-// a patchwork valley floor: fields, plough lines, a river and orchard dots so the
-// bottom half of the frame is scenery instead of dead green
+// a canyon floor: dry terraces of ochre rock, a riverbed, scree fans and dry
+// scrub — the valley reads as the bottom of a gorge, not as farmland
 function groundTexture(theme){
   const T = THEMES[theme], S = 512, [c,x] = cvs(S,S);
-  x.fillStyle = T.ground; x.fillRect(0,0,S,S);
+  const rock = new THREE.Color(T.hills[2]).lerp(new THREE.Color('#b08a68'), 0.62).multiplyScalar(0.86);
+  x.fillStyle = '#'+rock.getHexString(); x.fillRect(0,0,S,S);
   const patch = (px,py,w,h,l,a)=>{
-    x.fillStyle = 'hsla('+(97+l*0.34)+','+(33+l*0.30)+'%,'+(23+l*0.52)+'%,'+a+')';
+    x.fillStyle = 'hsla('+(26+l*0.35)+','+(20+l*0.22)+'%,'+(24+l*0.44)+'%,'+(a*0.62)+')';
     x.fillRect(px,py,w,h);
   };
   for(let i=0;i<46;i++){
@@ -431,15 +468,24 @@ function groundTexture(theme){
   for(let i=0;i<50;i++){ const px=Math.random()*S, py=240+Math.random()*24;
     x.fillRect(px, py, 6+Math.random()*18, 1.4); }
   x.globalAlpha = 1;
-  // orchard dots + speckle
-  for(let i=0;i<160;i++){
+  // scree fans, dry scrub tufts and cracked mud
+  for(let i=0;i<170;i++){
     const px = Math.random()*S, py = Math.random()*S;
     if(py>225 && py<285) continue;
-    x.fillStyle = 'rgba(20,40,20,.20)';
-    x.beginPath(); x.arc(px+2, py+2, 3.4, 0, 7); x.fill();
-    x.fillStyle = 'rgba(30,70,35,.55)';
-    x.beginPath(); x.arc(px, py, 3.4, 0, 7); x.fill();
+    x.fillStyle = 'rgba(40,26,22,.22)';
+    x.beginPath(); x.arc(px+2, py+2, 2.6+Math.random()*2.4, 0, 7); x.fill();
+    x.fillStyle = 'rgba(206,186,158,.40)';
+    x.beginPath(); x.arc(px, py, 2.6+Math.random()*2.4, 0, 7); x.fill();
   }
+  x.globalAlpha = 0.16;
+  for(let i=0;i<40;i++){                       // dry scrub: little spiky tufts
+    const px = Math.random()*S, py = Math.random()*S;
+    if(py>228 && py<284) continue;
+    x.strokeStyle = '#5c5a2e'; x.lineWidth = 1.4;
+    for(let k=0;k<5;k++){ const a = -1.9 + k*0.45;
+      x.beginPath(); x.moveTo(px,py); x.lineTo(px+Math.cos(a)*7, py+Math.sin(a)*7); x.stroke(); }
+  }
+  x.globalAlpha = 1;
   for(let i=0;i<1400;i++){
     const s = 1+Math.random()*4;
     x.fillStyle = 'rgba(255,255,255,'+(0.02+Math.random()*0.05)+')';
@@ -450,6 +496,68 @@ function groundTexture(theme){
     x.fillRect(Math.random()*S, Math.random()*S, 3+Math.random()*14, 2);
   }
   const t = tex(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(22,3); t.anisotropy = 4; return t;
+}
+// a canyon wall: a jagged sky line over thick sedimentary strata. `shade` darkens
+// the far wall so the two layers separate.
+function wallTexture(theme, shade, ridge, haze){
+  const T = THEMES[theme], S = 512, [c,x] = cvs(S,S);
+  x.clearRect(0,0,S,S);
+  const k = shade==null?1:shade;
+  // warm sandstone, pulled a little toward the theme so night reads blue and dusk reads rose
+  const fog = new THREE.Color(T.fog), hz = haze||0;
+  const rock = new THREE.Color('#a8836c').lerp(new THREE.Color(T.hills[2]), 0.30)
+    .multiplyScalar(k*0.80).lerp(fog, hz*0.72);
+  const dark = rock.clone().multiplyScalar(0.46).lerp(fog, hz*0.25);
+  // the ridge sits low: mesas rise out of the valley, the sky above stays open
+  const RIDGE = S*(ridge==null?0.58:ridge);
+  const top = i => RIDGE - Math.sin(i*0.0091)*30 - Math.sin(i*0.0273+1.7)*13
+                     - Math.abs(Math.sin(i*0.0063+0.4))*26 - Math.abs(Math.sin(i*0.041+2.2))*9
+                     - Math.abs(Math.sin(i*0.089+0.9))*4;
+  const g0 = x.createLinearGradient(0,RIDGE-70,0,S);
+  g0.addColorStop(0, '#'+rock.clone().lerp(new THREE.Color('#ffe0b8'),0.22).getHexString());
+  g0.addColorStop(0.40, '#'+rock.getHexString());
+  g0.addColorStop(1, '#'+dark.getHexString());
+  x.beginPath(); x.moveTo(0,S);
+  for(let i=0;i<=S;i+=4) x.lineTo(i, top(i));
+  x.lineTo(S,S); x.closePath();
+  x.save(); x.clip();
+  x.fillStyle = g0; x.fillRect(0,0,S,S);
+  // strata: wavy bands, never a barcode
+  for(let i=0;i<26;i++){
+    const y = RIDGE-60 + i*(S-RIDGE+80)/26 + Math.random()*6, h = 5+Math.random()*17;
+    const a = 0.06+Math.random()*0.13;
+    x.fillStyle = (i%3===0) ? 'rgba(46,26,34,'+a+')' : 'rgba(255,228,196,'+(a*0.8)+')';
+    x.beginPath(); x.moveTo(0, y);
+    for(let px=0;px<=S;px+=32) x.lineTo(px, y + Math.sin(px*0.017 + i*1.3)*4 + Math.sin(px*0.005+i)*3);
+    for(let px=S;px>=0;px-=32) x.lineTo(px, y+h + Math.sin(px*0.017 + i*1.3)*4 + Math.sin(px*0.005+i)*3);
+    x.closePath(); x.fill();
+  }
+  // vertical fissures and erosion flutes
+  for(let i=0;i<50;i++){
+    let px = Math.random()*S, py = top(Math.random()*S);
+    x.strokeStyle = 'rgba(30,16,24,'+(0.06+Math.random()*0.16)+')';
+    x.lineWidth = 1+Math.random()*3.0;
+    x.beginPath(); x.moveTo(px,py);
+    while(py<S){ py += 12+Math.random()*30; px += (Math.random()-0.5)*10; x.lineTo(px,py); }
+    x.stroke();
+  }
+  // sunlit ledges
+  for(let i=0;i<10;i++){
+    const y = RIDGE + 14 + Math.random()*(S-RIDGE-24);
+    x.fillStyle = 'rgba(255,214,164,'+(0.05+Math.random()*0.09)+')';
+    x.fillRect(0, y, S, 3+Math.random()*9);
+  }
+  for(let i=0;i<1200;i++){
+    x.fillStyle = Math.random()<0.5 ? 'rgba(255,232,200,'+(Math.random()*0.09)+')'
+                                    : 'rgba(34,18,28,'+(Math.random()*0.14)+')';
+    x.fillRect(Math.random()*S, Math.random()*S, 1+Math.random()*4, 1+Math.random()*3);
+  }
+  x.restore();
+  x.strokeStyle = 'rgba(255,206,158,'+(0.30*k)+')'; x.lineWidth = 3;
+  x.beginPath();
+  for(let i=0;i<=S;i+=4) (i?x.lineTo(i,top(i)+1.5):x.moveTo(i,top(i)+1.5));
+  x.stroke();
+  const t = tex(c); return t;
 }
 // warm stratified sandstone: horizontal bands, cracks and a sun-bleached top
 function stoneTexture(){
@@ -837,14 +945,105 @@ function buildCourse(idx){
 
   const mid = c.ceiling*0.5;
 
+  /* ==================================================================
+     BEATS — the course is a chain of single ideas, one every STEP units
+     (one every 1.5–2.5 s of flight). Each beat drops its ember on the SAFE
+     line, so the collectibles ARE the racing line, and `k` (0..1 through
+     the level) ramps the size of the threat.
+     ================================================================== */
+  const beat = {
+    arch(x,k){                                  // pillar + hanging column: thread the gap
+      const cy = mid + (R()-0.5)*(c.ceiling-16);
+      const g = 10.6 - k*3.2;
+      gpillar(x, 2.3+R()*0.7, cy-g*0.5);
+      hang(x, 2.3+R()*0.7, cy+g*0.5);
+      emb(x, cy);
+    },
+    spire(x,k){                                 // a rock standing in the valley floor
+      const top = groundY(x) + 9.5 + k*4.5 + R()*3;
+      gpillar(x, 2.2+R()*0.9, top);
+      emb(x, top+4.6);
+    },
+    shelf(x,k){                                 // a hanging shelf: duck under it
+      const bot = c.ceiling - 5.2 - R()*2.6;
+      hang(x, 2.5+R()*0.9, bot);
+      emb(x, bot-4.4);
+    },
+    boulder(x,k){                               // a drifting rock, bobbing
+      rock(x, mid+(R()-0.5)*(c.ceiling-17), 1.9+R()*0.7+k*0.6, 2.0+R()*2.0+k*1.2, 0.55+R()*0.65);
+      emb(x+6.5, mid+(R()-0.5)*(c.ceiling-18));
+    },
+    lift(x,k){ zone(x, 12, 1, c.ceiling, 0, 11+k*2.5, 'up'); emb(x, c.ceiling-6.5); },
+    sink(x,k){ zone(x, 12, 1, c.ceiling, 0, -(7+k*2.5), 'down'); emb(x, 7.6); },
+    storm(x,k){ const cy = c.ceiling-3.5;
+      c.storms.push({x, y:cy, r:8.5, t:1+R()*2});
+      zone(x, 14, 1, cy-2.5, -1.2, -(7.5+k*2), 'storm'); emb(x, 6.2); },
+    mill(x,k){ rotor(x, 6.0+R()*1.4, 0.9+R()*0.5+k*0.45, R()<0.4?3:2);
+      hoop(x, groundY(x)+7.0, 3.1); emb(x, groundY(x)+7.0); },
+    vent(x,k){ gey(x, 3.5+R()*0.9, R()*3.2); emb(x, groundY(x)+11.5);
+      if(R()<0.45) hoop(x, groundY(x)+12.6, 3.0); },
+    wisp(x,k){ wisp(x, mid+(R()-0.5)*9, 5.0+R()*2.5, 0.5+R()*0.4+k*0.35);
+      emb(x+8, mid+(R()-0.5)*(c.ceiling-18)); },
+    gate(x,k){ hoop(x, clamp(mid+(R()-0.5)*10, groundY(x)+6.5, c.ceiling-6), 3.4);
+      emb(x, mid+(R()-0.5)*8); },
+    twins(x,k){                                 // two spires with one slot between
+      const g = 8.4 - k*1.8;
+      gpillar(x-4.5, 1.9, mid-g*0.5); gpillar(x+4.5, 1.9, mid-g*0.5);
+      emb(x, mid-g*0.5+3.4);
+    }
+  };
+  // one idea per canyon; later canyons mix in everything before them
+  const MIX = [
+    ['spire','spire','gate'],                                       // 0 MEADOW DAWN
+    ['arch','arch','spire','gate'],                                  // 1 STONE ARCHES
+    ['lift','sink','arch','spire','gate'],                           // 2 THERMALS
+    ['boulder','boulder','arch','sink','gate'],                      // 3 THE DRIFTERS
+    ['storm','storm','arch','spire','shelf'],                        // 4 STORMFRONT
+    ['arch','arch','twins'],                                         // 5 THE NEEDLE
+    ['boulder','arch','lift','spire','sink','storm','gate'],         // 6 NIGHTFALL
+    ['arch','boulder','mill','gate','spire','sink','storm','twins'], // 7 EMBER WINDS
+    ['mill','mill','gate','arch','lift','shelf'],                    // 8 THE MILLS
+    ['vent','vent','boulder','gate','spire','lift','mill'],          // 9 FIRE FIELDS
+    ['wisp','mill','vent','arch','boulder','gate','storm','shelf']   // 10 WISP MOON
+  ];
+  const STEP = [30, 23, 22, 20, 19, 13, 17, 16, 18, 21, 17];
+
   if(idx===0){                                   // MEADOW DAWN — pure altitude control
+    emb(24, mid-3); emb(38, mid+2); emb(52, mid-1);
+    gpillar(72,2.2,6.5); gpillar(112,2.2,7.5); gpillar(158,2.4,6.8); gpillar(206,2.4,7.4);
+    for(let i=0;i<5;i++){ const t=(i+1)/6; emb(60+t*(c.len-140), mid + Math.sin(t*7.2)*6); }
+  } else if(idx===5){                            // THE NEEDLE — a winding tunnel, tight
+    let x = 56, ph = R()*6.28;
+    while(x < c.len-64){
+      const cy = mid + Math.sin(x*0.026+ph)*6.2;
+      const gh = 9.0;
+      gpillar(x, 2.4, cy-gh*0.5);
+      hang(x, 2.4, cy+gh*0.5);
+      if(Math.abs(Math.round(x)%2)<1) emb(x, cy);
+      x += 13;
+    }
+  } else {
+    const mix = MIX[idx], step = STEP[idx];
+    const n = Math.max(3, Math.floor((c.len-118)/step));
+    let x = 62;
+    for(let i=0;i<n;i++){
+      const k = n<2 ? 1 : i/(n-1);
+      const kind = (i<2) ? mix[0] : mix[(Math.floor(R()*mix.length)+i)%mix.length];
+      beat[kind](x, k);
+      x += step*(0.86+R()*0.30);
+    }
+  }
+  // a reward gate in the last third of every canyon
+  hoop(c.len-46, clamp(mid + (R()-0.5)*8, groundY(c.len-46)+6.5, c.ceiling-6), 3.4);
+
+  if(false&&idx===0){                            // (legacy layouts, replaced by the beat system)
     // an ember trail starts right in front of the launch so the first second pays off
     emb(24, mid-3); emb(38, mid+2); emb(52, mid-1);
     for(let i=3;i<c.need;i++){ const t=(i+1)/(c.need+1); emb(40+t*(c.len-80), mid + Math.sin(t*7.2)*7); }
     gpillar(66,2.2,6.5);                          // one low hill to hop over inside 8 seconds
     gpillar(140,2.2,6); gpillar(215,2.4,7);
   }
-  if(idx===1){                                   // STONE ARCHES — pillars then hanging columns
+  if(false&&idx===1){                                // STONE ARCHES — pillars then hanging columns
     let x = 62;
     while(x < c.len-60){
       const up = R()<0.55;
@@ -857,7 +1056,7 @@ function buildCourse(idx){
     }
     while(c.embers.length < c.need){ emb(50+R()*(c.len-110), mid+(R()-0.5)*12); }
   }
-  if(idx===2){                                   // THERMALS — up & down draft columns
+  if(false&&idx===2){                                // THERMALS — up & down draft columns
     const n = 5;
     for(let i=0;i<n;i++){
       const x = 70 + i*((c.len-140)/n);
@@ -870,7 +1069,7 @@ function buildCourse(idx){
     emb(c.len*0.35, mid+4); emb(c.len*0.72, mid-3);
     while(c.embers.length < c.need){ emb(40+R()*(c.len-90), mid+(R()-0.5)*14); }
   }
-  if(idx===3){                                   // THE DRIFTERS — bobbing rocks + head winds
+  if(false&&idx===3){                                // THE DRIFTERS — bobbing rocks + head winds
     for(let i=0;i<7;i++){
       const x = 62 + i*((c.len-130)/7);
       rock(x, mid + (R()-0.5)*6, 2.0+R()*0.9, 2.6+R()*2.4, 0.6+R()*0.7);
@@ -881,7 +1080,7 @@ function buildCourse(idx){
     gpillar(c.len*0.42, 2.4, 8); hang(c.len*0.82, 2.4, c.ceiling-9);
     while(c.embers.length < c.need){ emb(46+R()*(c.len-100), mid+(R()-0.5)*14); }
   }
-  if(idx===4){                                   // STORMFRONT — clouds shove you down
+  if(false&&idx===4){                                // STORMFRONT — clouds shove you down
     for(let i=0;i<4;i++){
       const x = 78 + i*((c.len-150)/4);
       const cy = c.ceiling-3.5;
@@ -893,7 +1092,7 @@ function buildCourse(idx){
     rock(c.len*0.7, mid, 2.6, 2.5, 0.8);
     while(c.embers.length < c.need){ emb(50+R()*(c.len-110), mid+(R()-0.5)*13); }
   }
-  if(idx===5){                                   // THE NEEDLE — winding tunnel
+  if(false&&idx===5){                                // THE NEEDLE — winding tunnel
     let x = 58, ph = R()*6.28;
     while(x < c.len-70){
       const cy = mid + Math.sin(x*0.024+ph)*6.5;
@@ -907,7 +1106,7 @@ function buildCourse(idx){
   }
   // NIGHTFALL and EMBER WINDS use a beat lattice: exactly ONE idea every 38-44
   // units, so two hazards can never land on top of each other.
-  if(idx===6 || idx===7){
+  if(false&&(idx===6 || idx===7)){
     const step = idx===7 ? 40 : 44, hard = idx===7;
     let i = 0;
     for(let x = 76; x < c.len-58; x += step, i++){
@@ -932,7 +1131,7 @@ function buildCourse(idx){
     // the finale also teaches the late hazards once each, in the last third
     rotor(c.len*0.58, 7.0, 1.15, 2); hoop(c.len*0.72, mid-4);
   }
-  if(idx===8){                                   // THE MILLS — hanging windmills + golden gates
+  if(false&&idx===8){                                // THE MILLS — hanging windmills + golden gates
     let x = 70, i = 0;
     while(x < c.len-70){
       if(i%2===0){
@@ -950,7 +1149,7 @@ function buildCourse(idx){
     }
     while(c.embers.length < c.need){ emb(52+R()*(c.len-110), mid+(R()-0.5)*13); }
   }
-  if(idx===9){                                   // FIRE FIELDS — erupting vents on a beat
+  if(false&&idx===9){                                // FIRE FIELDS — erupting vents on a beat
     const n = 7;
     for(let i=0;i<n;i++){
       const x = 78 + i*((c.len-160)/n);
@@ -962,7 +1161,7 @@ function buildCourse(idx){
     }
     while(c.embers.length < c.need){ emb(56+R()*(c.len-120), mid+(R()-0.5)*12); }
   }
-  if(idx===10){                                  // WISP MOON — the spirits hunt you
+  if(false&&idx===10){                               // WISP MOON — the spirits hunt you
     let x = 74, i = 0;
     while(x < c.len-70){
       const k = i%4;
@@ -981,8 +1180,10 @@ function buildCourse(idx){
   // every canyon opens with a reachable ember inside the first three seconds
   c.embers.push({x:22, y:mid+(R()-0.5)*5, taken:false, ph:R()*6.28});
   c.embers.sort((a,b)=>a.x-b.x);
+  c.embers.forEach(e=>{ e.y = clamp(e.y, 7.5, c.ceiling-4.5); });
+  // the goal is "gather most of what the canyon offered" — the count follows the layout
+  c.need = clamp(Math.round(c.embers.length*0.78), 6, 26);
   c.embers = c.embers.slice(0, c.need);
-  c.embers.forEach(e=>{ e.y = clamp(e.y, 8, c.ceiling-4.5); });
   return c;
 }
 
@@ -1021,6 +1222,26 @@ function buildWorld(idx){
     m.userData.px = 0.58;
     m.renderOrder = -13;
     world.add(m);
+  }
+
+  /* ---- THE CANYON: two stratified rock walls behind the flight lane. Without
+         them the corridor is empty sky; with them the shot is a gorge. ---- */
+  {
+    const mkWall = (px, z, hgt, shade, op, rep, ridge, haze)=>{
+      const t = wallTexture(course.theme, shade, ridge, haze); disposables.push(t);
+      t.wrapS = THREE.RepeatWrapping; t.repeat.set(rep, 1);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(course.len+320, hgt),
+        new THREE.MeshBasicMaterial({map:t, transparent:true, depthWrite:false, fog:true, opacity:op}));
+      m.position.set(course.len*0.5, hgt*0.5 - 11, z);
+      m.userData.px = px; m.renderOrder = -9;
+      world.add(m); return m;
+    };
+    const H = course.ceiling + 30;
+    // far range: hazed and high, it closes the valley
+    // far range: hazed and higher up, it closes the valley behind the flight lane
+    mkWall(0.58, -64, H*1.30, 0.70, 0.96, Math.max(4, Math.round(course.len/120)), 0.56, 0.34);
+    // near wall: dark rock in shadow, low, so the sky, the stone and the embers pop
+    mkWall(0.82, -18, H,      0.30, 0.99, Math.max(3, Math.round(course.len/70)), 0.80, 0.05);
   }
 
   /* ---- ground ---- */
@@ -1175,15 +1396,18 @@ function buildWorld(idx){
       : new THREE.Color(0xffeadb).lerp(new THREE.Color(T.hills[2]), 0.26);
     const lipMat = new THREE.MeshBasicMaterial({map:TEX.cloud, color:cloudCol, transparent:true,
       opacity:0.96, depthWrite:false, fog:true});
-    const NL = Math.ceil((course.len+60)/1.9)+6;
-    const lip = new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1), lipMat, NL*2);
+    // three ragged rows of big billows with real gaps: a broken cloud ceiling,
+    // not a repeating scalloped lace strip
+    const NL = Math.ceil((course.len+60)/3.1)+8;
+    const lip = new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1), lipMat, NL*3);
     for(let i=0;i<NL;i++){
-      const x = -20 + i*1.9;
-      for(let r=0;r<2;r++){
-        const w = 4.4 + Math.sin(i*0.31+r)*1.1 + R2()*1.3;
-        const h = w*(0.74 + R2()*0.26);
-        pv.set(x + (r?1.2:0), course.ceiling + 1.5 + r*1.9 + Math.sin(i*0.44+r*1.7)*0.7, r? -3.0 : 0.6);
-        sc.set(w, h, 1); q.identity(); m4.compose(pv,q,sc); lip.setMatrixAt(i*2+r, m4);
+      const x = -20 + i*3.1 + R2()*1.6;
+      for(let r=0;r<3;r++){
+        if(R2()<0.14) continue;                       // holes in the deck
+        const w = 8.5 + R2()*8.0;
+        const h = w*(0.60 + R2()*0.30);
+        pv.set(x + (r?R2()*3-1.5:0), course.ceiling + 1.2 + r*2.6 + R2()*1.6, r? -4.5-r*1.5 : 0.6);
+        sc.set(w, h, 1); q.identity(); m4.compose(pv,q,sc); lip.setMatrixAt(i*3+r, m4);
       }
     }
     lip.instanceMatrix.needsUpdate = true; lip.renderOrder = -5; world.add(lip);
@@ -1514,6 +1738,7 @@ applySkin(save.skin||0);
 const $ = id => document.getElementById(id);
 const elHud=$('hud'), elStart=$('start'), elLevels=$('levels'), elEnd=$('end'), elPause=$('pause');
 const elLvName=$('lvname'), elEmb=$('emb'), elHearts=$('hearts'), elTimer=$('timer'), elPar=$('parlbl'), elGates=$('gates');
+const elScore=$('score');
 const elBar=$('barf'), elBarWrap=$('bar'), elBarMark=$('barmark'), elToast=$('toast'), elCombo=$('combo');
 const elVig=$('vig'), elLow=$('lowg'), elFlash=$('flash'), elHint=$('hint'), elWarn=$('warn');
 const elHeat=$('heat'), elHeatFill=$('heatfill'), elBarLbl=$('barlbl');
@@ -1574,7 +1799,7 @@ function startLevel(i){
   const L = LEVELS[levelIdx];
   // launch already airborne: the first seconds must feel like flight, not like falling
   P.x = 8; P.y = clamp(groundY(8)+9.5, 8, course.ceiling-6); P.vy = 1.6; P.hearts = 3; P.inv = 1.2;
-  P.emb = 0; P.combo = 0; P.comboT = 0; P.gates = 0;
+  P.emb = 0; P.combo = 0; P.comboT = 0; P.gates = 0; P.score = 0;
   for(const h of course.hoops){ h.taken = false; h.done = false; }
   elGates.classList.toggle('hide', course.hoops.length===0);
   P.heat = 1; P.cold = false; P.lift = 0; P.auto = 0; P.grace = 5.0; P.pop = 0; P.popping = false; P.sq = 1; P.tilt = 0;
@@ -1587,7 +1812,7 @@ function startLevel(i){
   // a short cinematic settle-in: the camera starts wide and ahead, then eases onto the balloon
   camX = P.x + 26; camDist = 58; camRoll = 0;
   buildBarTicks();
-  elHint.innerHTML = '<b>' + L.tip + '</b> &nbsp;&middot;&nbsp; <b>S</b> vent &nbsp;&middot;&nbsp; <b>R</b> restart &nbsp;&middot;&nbsp; <b>ESC</b> menu';
+  elHint.innerHTML = '<b>' + L.tip + '</b> &nbsp;&middot;&nbsp; <b>S</b> vent &nbsp;&middot;&nbsp; <b>R</b> restart &nbsp;&middot;&nbsp; <b>M</b> sound &nbsp;&middot;&nbsp; <b>ESC</b> menu';
   elHint.style.transition = 'none'; elHint.style.opacity = '1';
   setTimeout(()=>{ elHint.style.transition = 'opacity 1.2s'; elHint.style.opacity = '0.34'; }, 9000);
   elLvName.textContent = (levelIdx+1) + ' · ' + L.name;
@@ -1611,7 +1836,24 @@ function buildBarTicks(){
   });
 }
 
+/* ---------- score: every risky thing you do is worth points ---------- */
+function addScore(n){
+  P.score = (P.score||0) + Math.round(n);
+  elScore.textContent = 'SCORE ' + P.score;
+  elScore.classList.remove('pop'); void elScore.offsetWidth; elScore.classList.add('pop');
+}
+function rankFor(score){
+  const t = scoreTarget();
+  return score >= t*1.35 ? 'S' : score >= t*1.05 ? 'A' : score >= t*0.72 ? 'B' : score >= t*0.42 ? 'C' : 'D';
+}
+// a par score: what a clean run of this canyon is worth
+function scoreTarget(){
+  const L = LEVELS[levelIdx];
+  return Math.round((course.need*130 + course.hoops.length*200 + 700) * (0.8 + levelIdx*0.045));
+}
+
 function syncHUD(){
+  elScore.textContent = 'SCORE ' + (P.score||0);
   elEmb.innerHTML = '&#9670; ' + P.emb + ' / ' + course.need;
   elEmb.classList.toggle('done', P.emb >= course.need);
   if(course.hoops.length){
@@ -1651,9 +1893,17 @@ function winLevel(){
   const s = starsFor(), L = LEVELS[levelIdx];
   const prevBest = save.best[levelIdx];
   const newBest = prevBest==null || time < prevBest;
+  // the payout: beacon, hearts left, embers, gates and a bonus for beating par
+  const timeBonus = Math.max(0, Math.round((L.par - time)*22));
+  P.score = (P.score||0) + 600 + P.hearts*180 + timeBonus;
   save.stars[levelIdx] = Math.max(save.stars[levelIdx]||0, s);
   save.best[levelIdx] = Math.min(prevBest==null?1e9:prevBest, +time.toFixed(1));
+  if(!save.hs) save.hs = [];
+  const newHi = (save.hs[levelIdx]||0) < P.score;
+  if(newHi) save.hs[levelIdx] = P.score;
+  P.newHi = newHi;
   persist();
+  P.lastBonus = timeBonus; P.rank = rankFor(P.score);
   AU.win();
   const c = course.beacon, by = groundY(course.len) + c.ring.position.y;
   // the beacon catches: three expanding rings, a column of sparks and a confetti burst
@@ -1685,13 +1935,19 @@ function showEnd(won, s){
     if(!won || i>=s) continue;
     setTimeout(()=>{ st[i].className = 'on'; AU.star(i); }, 420 + i*300);
   }
-  const best = save.best[levelIdx];
+  const best = save.best[levelIdx], hi = (save.hs&&save.hs[levelIdx])||0;
+  const rk = won ? rankFor(P.score||0) : '—';
+  const rkCol = {S:'#8ef2a0',A:'#ffe08a',B:'#ffca6a',C:'#e0a882',D:'#c89a86'}[rk]||'#ffd9ad';
   $('endstats').innerHTML = won
     ? '<span>TIME <b>'+time.toFixed(1)+'s</b></span><span>PAR <b>'+L.par+'s</b></span>'+
       '<span>EMBERS <b>'+P.emb+'/'+course.need+'</b></span>'+
       (course.hoops.length? '<span>GATES <b>'+(P.gates||0)+'/'+course.hoops.length+'</b></span>' : '')+
-      '<span>BEST <b>'+(isFinite(best)?best.toFixed(1):'-')+'s</b></span>'
-    : '<span>You ran out of hearts at <b>'+Math.round(P.x/course.len*100)+'%</b> of the canyon.</span>';
+      '<span>BEST <b>'+(isFinite(best)?best.toFixed(1):'-')+'s</b></span>'+
+      '<span>RANK <b style="color:'+rkCol+';font-size:22px">'+rk+'</b></span>'+
+      '<span>SCORE <b>'+P.score+'</b></span>'+
+      (hi? '<span>BEST SCORE <b>'+(P.newHi?'<i style="color:#8ef2a0;font-style:normal">NEW!</i> ':'')+hi+'</b></span>' : '')
+    : '<span>You ran out of hearts at <b>'+Math.round(P.x/course.len*100)+'%</b> of the canyon.</span>'+
+      '<span>SCORE <b>'+(P.score||0)+'</b></span><span>BEST SCORE <b>'+hi+'</b></span>';
   const total = totalStars();
   const nextSkin = SKINS.find(sk=>sk.need>total);
   $('endnote').innerHTML = won
@@ -2064,6 +2320,7 @@ function update(dt){
           AU.tone(1250, 0.09, 'sine', 0.07, 1900);
           burst(pAdd, P.x + (P.x>0?1:-1)*1.4, P.y, 0, 8, {cols:['#fff0cc','#ffd257'], spd:5, size:0.32, life:0.35, drag:2, rad:0.8});
           floatText('CLOSE! +HEAT', P.x, P.y+2.4, '#ffe9a8');
+          addScore(30);
           addShake(0.1);
         }
       }
@@ -2074,6 +2331,7 @@ function update(dt){
       const dx=P.x-e.x, dy=P.y-e.y;
       if(dx*dx+dy*dy < 2.7*2.7){
         e.taken = true; P.emb++;
+        addScore(90 + Math.min(11, P.combo)*35);
         P.comboT = 3.2; P.combo++;
         AU.pickup(P.combo-1);
         AU.tone(180, 0.16, 'sine', 0.10, 90);
@@ -2091,6 +2349,12 @@ function update(dt){
     // goal — reaching the beacon always wins (no dead ends); embers earn the extra stars
     if(P.x >= c.len) winLevel();
   }
+
+  /* ---- sound bed: wind answers the flight, the drone follows the danger ---- */
+  if(playing){
+    AU.windSet(clamp(Math.abs(P.vy)/VYMAX,0,1)*0.55 + c.speed/26 + warn*0.5);
+    AU.music(dt, clamp(warn + (P.heat<0.3?0.5:0)));
+  } else AU.windSet(0.05);
 
   /* ---- combo display ---- */
   if(P.combo>1){ elCombo.style.opacity='1'; elCombo.textContent = 'x'+P.combo; }
@@ -2339,6 +2603,7 @@ function hazardTick(dt, t, live){
         h.done = true;
         if(Math.hypot(P.x-h.x, P.y-h.y) < h.r - 0.3){
           h.taken = true; P.gates = (P.gates||0)+1;
+          addScore(220);
           P.heat = Math.min(1, P.heat + 0.5); P.cold = false;
           AU.tone(760, 0.22, 'triangle', 0.16, 1520); AU.tone(1140, 0.3, 'sine', 0.09);
           ring(h.x, h.y, '#ffd257', h.r*0.8, h.r*3.4, 0.55);
@@ -2487,6 +2752,7 @@ addEventListener('keydown', e=>{
   if(e.code==='KeyR' && (state==='play'||state==='lost'||state==='won'||state==='paused')) startLevel(levelIdx);
   if(e.code==='Escape'){ if(state==='play') pauseGame(); else if(state==='paused') resumeGame(); else toMenu(); }
   if(e.code==='KeyP' && (state==='play'||state==='paused')){ state==='play'?pauseGame():resumeGame(); }
+  if(e.code==='KeyM'){ AU.init(); const m = AU.toggleMute(); toast(m?'SOUND OFF':'SOUND ON','#ffd9a0'); }
   AU.init(); AU.resume();
 });
 addEventListener('keyup', e=>{ keys[e.code]=false; });
