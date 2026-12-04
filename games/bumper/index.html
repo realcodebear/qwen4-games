@@ -91,8 +91,18 @@
 
   /* --- boost gauge --- */
   #botBar{position:absolute;left:14px;bottom:14px;display:flex;gap:9px;align-items:flex-end}
-  #boostBox{padding:7px 13px 10px;min-width:236px;transform:rotate(-1deg)}
-  #boostBox.ready{border-color:#2b7d4a;box-shadow:0 5px 0 rgba(43,125,74,.5), 0 0 20px rgba(95,217,138,.55)}
+  #boostBox{padding:8px 13px 11px;min-width:206px;transform:rotate(-1deg)}
+  #boostBox.ready{border-color:#2b7d4a;box-shadow:0 5px 0 rgba(43,125,74,.5), 0 0 22px rgba(95,217,138,.6)}
+  /* a printed keycap + a segmented gauge: the old box was one long empty bar */
+  .brow{display:flex;align-items:center;gap:8px}
+  .keycap{font-size:9px;font-weight:900;letter-spacing:1.1px;padding:3px 7px 4px;border-radius:6px;
+    background:linear-gradient(180deg,#fffdf6,#ffdfae);border:2.5px solid #2b2118;
+    box-shadow:0 3px 0 rgba(43,33,24,.45);color:#2b2118}
+  .keycap.dk{background:linear-gradient(180deg,#fffdf6,#ffe6c2)}
+  .lab2{font-size:9.5px;font-weight:900;letter-spacing:1.6px;text-transform:uppercase;opacity:.72}
+  #driftBox{padding:6px 11px 8px;display:flex;align-items:center;gap:8px;transform:rotate(1.2deg);opacity:.92}
+  #boostTicks{position:absolute;inset:0;pointer-events:none;
+    background:repeating-linear-gradient(90deg, transparent 0 23px, rgba(43,33,24,.30) 23px 25px)}
   .lab{font-size:9px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;opacity:.7;
     display:flex;justify-content:space-between;gap:14px;align-items:center}
   .lab b{color:#e04a3d;letter-spacing:.8px}
@@ -123,7 +133,9 @@
     100%{opacity:0;transform:translate(-50%,-96%) scale(.86) rotate(var(--rot))}}
 
   /* ---------- banners ---------- */
-  #banner{position:fixed;left:50%;top:24%;transform:translate(-50%,-50%);z-index:7;pointer-events:none;
+  /* top:34% — at 24% the banner sat on top of the round-win cards in the top
+     bar and hid the last car's face at exactly the moment you want to see it */
+  #banner{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%);z-index:7;pointer-events:none;
     text-align:center;opacity:0;padding:0 34px}
   #banner.on{animation:bannerin 1.5s ease forwards}
   @keyframes bannerin{
@@ -298,8 +310,11 @@
   </div>
   <div id="topBar"></div>
   <div id="botBar">
-    <div id="boostBox" class="panel ready"><div class="lab"><span><span class="bolt">⚡</span> boost <b>space</b> · drift <b>shift</b></span><span id="boostTxt">ready</span></div>
-      <div id="boostTrack"><div id="boostFill"></div></div></div>
+    <div id="boostBox" class="panel ready">
+      <div class="brow"><span class="keycap">SPACE</span><span class="lab2">⚡ boost</span>
+        <span id="boostTxt" class="lab2" style="margin-left:auto;color:#2b7d4a;opacity:1">ready</span></div>
+      <div id="boostTrack"><div id="boostFill"></div><div id="boostTicks"></div></div></div>
+    <div id="driftBox" class="panel"><span class="keycap dk">SHIFT</span><span class="lab2">drift</span></div>
   </div>
   <div id="pows">
     <div class="pow panel" id="powBig"><span class="dot"></span>big<span class="tmr">0</span></div>
@@ -398,7 +413,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.toneMappingExposure = 0.92;
+renderer.toneMappingExposure = 0.84;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -407,7 +422,7 @@ camera.position.set(0, 42, 30);
 
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.38;
+scene.environmentIntensity = 0.44;
 
 /* ---------- image finish: a whisper of bloom on the glossy bits, then a
    warm toy-box grade with a soft vignette so the frame has edges ---------- */
@@ -436,7 +451,10 @@ let composer = null, bloomPass = null, gradePass = null;
 function buildComposer() {
   composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.16, 0.34, 1.35);
+  /* the scene renders in LINEAR HDR before the OutputPass tone-maps it, so a
+     sunlit cream floor is well above 1.0: the threshold has to sit far higher
+     or the whole plate blooms into a white blob. */
+  bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.34, 0.55, 1.75);
   composer.addPass(bloomPass);
   gradePass = new ShaderPass(GradeShader);
   composer.addPass(gradePass);
@@ -498,9 +516,9 @@ sky.frustumCulled = false; scene.add(sky);
    the dome share one seam. No radial rings (they read as a tunnel). */
 const seaMat = new THREE.ShaderMaterial({
   uniforms: {
-    time:{value:0}, deep:{value:new THREE.Color(0x0d6fc4)}, mid:{value:new THREE.Color(0x25a8de)},
-    near:{value:new THREE.Color(0x5fe2e2)}, halo:{value:new THREE.Color(0xa9f2ec)},
-    foamC:{value:new THREE.Color(0xfdffff)}, far:{value:new THREE.Color(0xd6f0ff)},
+    time:{value:0}, deep:{value:new THREE.Color(0x0a5fb4)}, mid:{value:new THREE.Color(0x1e9ad6)},
+    near:{value:new THREE.Color(0x53dcd8)}, halo:{value:new THREE.Color(0x9df0e6)},
+    foamC:{value:new THREE.Color(0xfdffff)}, far:{value:new THREE.Color(0xcfeaff)},
     ar:{value:12}, sunDir:{value:SUN.clone()}
   },
   vertexShader: 'varying vec3 wp; void main(){ vec4 w = modelMatrix*vec4(position,1.0); wp = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
@@ -539,13 +557,16 @@ const seaMat = new THREE.ShaderMaterial({
        smoothstep with the edges the wrong way round, which filled the whole
        disc inside the arena radius with 13 white spokes — a giant starburst
        painted on the water.) */
-    '  float lip = smoothstep(ar+0.1, ar+1.0, d);',
-    '  float away = 1.0 - smoothstep(ar+1.6, ar+5.4, d);',
-    '  float wob = 0.45 + 0.55*sin(ang*15.0 - time*2.0);',
-    '  c = mix(c, foamC, lip*away*wob*1.0);',
-    '  float r2 = smoothstep(ar+4.0, ar+5.6, d)*(1.0 - smoothstep(ar+6.0, ar+11.0, d));',
-    '  float r2w = smoothstep(-0.2, 0.6, sin(ang*11.0 + time*1.1));',
-    '  c = mix(c, foamC, r2*r2w*0.26);',
+    '  float lip = smoothstep(ar+0.05, ar+0.7, d);',
+    '  float away = 1.0 - smoothstep(ar+1.2, ar+3.4, d);',
+    '  float wob = 0.55 + 0.45*sin(ang*18.0 - time*2.4);',
+    '  c = mix(c, foamC, clamp(lip*away*wob*1.35, 0.0, 1.0));',
+    '  float r2 = smoothstep(ar+2.6, ar+4.2, d)*(1.0 - smoothstep(ar+5.0, ar+9.5, d));',
+    '  float r2w = smoothstep(-0.3, 0.7, sin(ang*13.0 + time*1.3));',
+    '  c = mix(c, foamC, r2*r2w*0.42);',
+    '  float r3 = smoothstep(ar+7.5, ar+9.0, d)*(1.0 - smoothstep(ar+10.0, ar+16.0, d));',
+    '  float r3w = smoothstep(-0.3, 0.7, sin(ang*9.0 - time*0.9));',
+    '  c = mix(c, foamC, r3*r3w*0.22);',
     /* a little sun sparkle, far away only, where it reads as a glitter road */
     '  float gl = smoothstep(0.93, 1.0, sin(p.x*0.55+time*1.3)*sin(p.y*0.51-time*0.9));',
     '  c += gl*0.09*smoothstep(50.0, 240.0, d);',
@@ -777,7 +798,7 @@ function crowdCheer(k) { crowdExc = Math.min(1.4, crowdExc + (k||0.8)); }
    throws a long soft shadow towards the camera (shadows hidden behind the
    object read as "no shadows at all"). Ambient is kept low on purpose: the
    contrast is what makes the plastic look like plastic. */
-const sun = new THREE.DirectionalLight(0xfff4dc, 1.95);
+const sun = new THREE.DirectionalLight(0xfff2d4, 1.98);
 sun.position.copy(SUN).multiplyScalar(70);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -787,11 +808,11 @@ sun.shadow.camera.left=-SH; sun.shadow.camera.right=SH; sun.shadow.camera.top=SH
 sun.shadow.bias = -0.0009; sun.shadow.normalBias = 0.028; sun.shadow.radius = 2.4;
 scene.add(sun, sun.target);
 /* sky bounce from above, sea bounce from below */
-scene.add(new THREE.HemisphereLight(0xbfe8ff, 0x3fbfe0, 0.38));
+scene.add(new THREE.HemisphereLight(0xcaedff, 0x2ea6c8, 0.46));
 /* cool rim from the far side: separates the cars from the bright floor */
-const rim = new THREE.DirectionalLight(0xd8ecff, 0.45); rim.position.set(20, 12, 26); scene.add(rim);
+const rim = new THREE.DirectionalLight(0xcfe9ff, 0.85); rim.position.set(16, 9, 30); scene.add(rim);
 /* a warm kick from the low sun so the underside of the rim glows */
-const kick = new THREE.DirectionalLight(0xffc98a, 0.22); kick.position.set(-18, -6, -12); scene.add(kick);
+const kick = new THREE.DirectionalLight(0xffb877, 0.34); kick.position.set(-18, -6, -12); scene.add(kick);
 /* ============================== arena floor texture ============================== */
 const TEXSZ = 1024, PPU = TEXSZ / (2 * R0);      /* pixels per world unit */
 const patCv = document.createElement('canvas'); patCv.width = patCv.height = TEXSZ;
@@ -825,35 +846,36 @@ function stampDecal(x, z, kind, k, hex) {
   if (cx < -80 || cy < -80 || cx > TEXSZ+80 || cy > TEXSZ+80) return;
   const g = decCtx;
   g.save(); g.translate(cx, cy);
-  if (kind === 'splat') {                       /* a hit: a light impact print */
-    const R = (0.62 + Math.min(1.6, k)*0.30)*PPU;
-    g.globalAlpha = 0.20;
-    g.strokeStyle = '#9a6a42'; g.lineWidth = 0.11*PPU;
+  if (kind === 'splat') {                       /* a hit: a crisp impact print */
+    const R = (0.58 + Math.min(1.6, k)*0.26)*PPU;
+    g.globalAlpha = 0.26;
+    g.strokeStyle = '#c9762f'; g.lineWidth = 0.085*PPU;
     g.beginPath(); g.arc(0, 0, R, 0, 7); g.stroke();
-    g.globalAlpha = 0.13;
-    g.lineWidth = 0.07*PPU;
-    g.beginPath(); g.arc(0, 0, R*0.62, 0, 7); g.stroke();
-    /* a few radial scrape scratches, so it reads as tyres biting the plate */
-    g.globalAlpha = 0.16; g.strokeStyle = '#8a5a34'; g.lineCap = 'round';
+    g.globalAlpha = 0.16;
+    g.lineWidth = 0.05*PPU;
+    g.beginPath(); g.arc(0, 0, R*0.66, 0, 7); g.stroke();
+    /* six clean radial ticks — a printed "pow" starburst, not dirt */
+    g.globalAlpha = 0.20; g.strokeStyle = '#c9762f'; g.lineCap = 'round';
+    const base = rnd(0, 6.28);
     for (let i = 0; i < 6; i++) {
-      const a = rnd(0, 6.28), r0 = R*0.5, r1 = R*(1.05 + Math.random()*0.5);
-      g.lineWidth = 0.05*PPU;
+      const a = base + i/6*6.283, r0 = R*0.72, r1 = R*1.16;
+      g.lineWidth = 0.055*PPU;
       g.beginPath(); g.moveTo(Math.cos(a)*r0, Math.sin(a)*r0); g.lineTo(Math.cos(a)*r1, Math.sin(a)*r1); g.stroke();
     }
-  } else if (kind === 'scuff') {                /* tyres sliding */
-    g.globalAlpha = 0.20; g.strokeStyle = '#7a5636'; g.lineCap = 'round';
-    g.lineWidth = 0.28*PPU;
-    g.beginPath(); g.moveTo(-0.5*PPU, -0.2*PPU); g.quadraticCurveTo(0, 0.25*PPU, 0.6*PPU, -0.1*PPU); g.stroke();
+  } else if (kind === 'scuff') {                /* tyres sliding: thin rubber line */
+    g.globalAlpha = 0.13; g.strokeStyle = '#5b4632'; g.lineCap = 'round';
+    g.lineWidth = 0.17*PPU;
+    g.beginPath(); g.moveTo(-0.42*PPU, -0.16*PPU); g.quadraticCurveTo(0, 0.20*PPU, 0.5*PPU, -0.08*PPU); g.stroke();
   } else if (kind === 'scrape') {               /* clawing back on at the lip */
-    g.globalAlpha = 0.42; g.strokeStyle = '#a8603a'; g.lineCap = 'round';
-    for (let i = 0; i < 4; i++) {
-      g.lineWidth = (0.06 + Math.random()*0.07)*PPU;
-      const o = (i - 1.5)*0.30*PPU;
-      g.beginPath(); g.moveTo(o, -0.7*PPU); g.lineTo(o + rnd(-0.2, 0.2)*PPU, 0.8*PPU); g.stroke();
+    g.globalAlpha = 0.30; g.strokeStyle = '#b06a3a'; g.lineCap = 'round';
+    for (let i = 0; i < 3; i++) {
+      g.lineWidth = 0.05*PPU;
+      const o = (i - 1)*0.26*PPU;
+      g.beginPath(); g.moveTo(o, -0.55*PPU); g.lineTo(o + rnd(-0.12, 0.12)*PPU, 0.6*PPU); g.stroke();
     }
   } else if (kind === 'ring') {                 /* a boost / landing print */
-    g.globalAlpha = 0.34; g.strokeStyle = hex || '#c07a40';
-    g.lineWidth = 0.12*PPU;
+    g.globalAlpha = 0.40; g.strokeStyle = hex || '#e08a3c';
+    g.lineWidth = 0.10*PPU;
     g.beginPath(); g.arc(0, 0, (0.7 + k*0.9)*PPU, 0, 7); g.stroke();
   }
   g.restore();
@@ -872,62 +894,73 @@ function drawPattern() {
   g.clearRect(0,0,TEXSZ,TEXSZ);
   /* base + radial shading so the plate is not flat */
   g.save(); g.beginPath(); g.arc(C,C,C,0,7); g.clip();
-  g.fillStyle = '#fff2d8'; g.fillRect(0,0,TEXSZ,TEXSZ);
-  /* 16 sunburst panels — deep candy tones: the old pastels washed out to a
-     blank cream disc the moment the sun hit them */
-  for (let i=0;i<16;i++) {
-    g.fillStyle = i%2 ? '#ffc266' : '#fff4e0';
-    g.beginPath(); g.moveTo(C,C); g.arc(C,C,C, i/16*Math.PI*2, (i+1)/16*Math.PI*2); g.closePath(); g.fill();
+  /* BASE: a warm printed playmat. Deliberately a touch darker than pure cream
+     so the bright candy toys sit ON TOP of it instead of dissolving into it. */
+  const bg = g.createRadialGradient(C,C,0, C,C,C);
+  bg.addColorStop(0,'#ffeecd'); bg.addColorStop(0.62,'#ffdfae'); bg.addColorStop(1,'#f6c887');
+  g.fillStyle = bg; g.fillRect(0,0,TEXSZ,TEXSZ);
+  /* 24 sunburst panels, alternating ivory / mango, every 6th a coral tick so
+     the ring has a rhythm you can read while driving */
+  const NP = 24;
+  for (let i=0;i<NP;i++) {
+    g.fillStyle = i%2 ? '#ffd494' : '#fff6e4';
+    g.beginPath(); g.moveTo(C,C); g.arc(C,C,C, i/NP*Math.PI*2, (i+1)/NP*Math.PI*2); g.closePath(); g.fill();
+    if (i%6 === 0) {
+      g.fillStyle = 'rgba(255,90,77,.30)';
+      g.beginPath(); g.moveTo(C,C); g.arc(C,C,C, i/NP*Math.PI*2, (i+0.34)/NP*Math.PI*2); g.closePath(); g.fill();
+    }
   }
-  /* a fainter inner panel ring so there are two scales of pattern */
-  for (let i=0;i<16;i++) {
-    g.fillStyle = i%2 ? 'rgba(255,150,54,.46)' : 'rgba(255,255,255,.30)';
-    g.beginPath(); g.moveTo(C,C); g.arc(C,C,W(R0*0.52), i/16*Math.PI*2 + Math.PI/16, (i+1)/16*Math.PI*2 + Math.PI/16); g.closePath(); g.fill();
+  /* printed panel seams: thin dark radials give the plate structure */
+  g.strokeStyle = 'rgba(150,96,44,.16)'; g.lineWidth = 3;
+  for (let i=0;i<NP;i++) {
+    const a = i/NP*Math.PI*2;
+    g.beginPath(); g.moveTo(C+Math.cos(a)*W(2.9), C+Math.sin(a)*W(2.9));
+    g.lineTo(C+Math.cos(a)*C, C+Math.sin(a)*C); g.stroke();
   }
-  /* two bold guide rings: they help you judge how far from the lip you are */
-  for (const r of [R0*0.34, R0*0.52, R0*0.70]) {
-    g.strokeStyle = 'rgba(186,58,36,.62)'; g.lineWidth = 9;
+  /* an inner play ring in a cooler cream, so the middle reads as a different
+     surface and the eye has a centre to aim at */
+  g.fillStyle = 'rgba(255,251,238,.26)';
+  g.beginPath(); g.arc(C,C,W(R0*0.46),0,7); g.fill();
+  /* two bold teal guide rings: cool against all the warm, so they read as
+     printed markings and help you judge distance from the lip */
+  for (const r of [R0*0.36, R0*0.56, R0*0.74]) {
+    g.strokeStyle = 'rgba(24,124,148,.55)'; g.lineWidth = 11;
     g.beginPath(); g.arc(C,C,W(r),0,7); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 3;
+    g.beginPath(); g.arc(C,C,W(r)+7,0,7); g.stroke();
   }
-  /* distance ticks on the outer guide ring */
-  g.strokeStyle = 'rgba(43,33,24,.26)'; g.lineWidth = 5;
-  for (let i=0;i<48;i++) {
-    const a = i/48*Math.PI*2, long = i%4 === 0;
-    const r0 = W(R0*0.70), r1 = W(R0*0.70) + (long ? 20 : 10);
-    g.beginPath(); g.moveTo(C+Math.cos(a)*r0, C+Math.sin(a)*r0);
-    g.lineTo(C+Math.cos(a)*r1, C+Math.sin(a)*r1); g.stroke();
+  /* cream pips riding the outer guide ring */
+  for (let i=0;i<36;i++) {
+    const a = i/36*Math.PI*2, long = i%3 === 0;
+    g.fillStyle = long ? 'rgba(255,255,255,.85)' : 'rgba(24,124,148,.35)';
+    g.beginPath(); g.arc(C+Math.cos(a)*W(R0*0.74), C+Math.sin(a)*W(R0*0.74), long?7:4, 0, 7); g.fill();
   }
-  /* printed rosette in the middle instead of a giant smiley */
-  g.fillStyle = '#ff5a4d'; g.beginPath(); g.arc(C,C,W(2.55),0,7); g.fill();
-  g.fillStyle = '#fff6e6'; g.beginPath(); g.arc(C,C,W(2.22),0,7); g.fill();
-  g.fillStyle = '#ffc72e'; g.beginPath(); g.arc(C,C,W(1.72),0,7); g.fill();
+  /* printed rosette in the middle */
+  /* centre medallion: a bright printed sunflower, NOT a dark disc — the old
+     navy ring read as a hole punched in the floor */
+  g.fillStyle = '#ff8a4d'; g.beginPath(); g.arc(C,C,W(2.62),0,7); g.fill();
+  g.fillStyle = '#fff6e6'; g.beginPath(); g.arc(C,C,W(2.30),0,7); g.fill();
+  g.fillStyle = '#ffc72e'; g.beginPath(); g.arc(C,C,W(1.78),0,7); g.fill();
+  g.strokeStyle = 'rgba(43,33,24,.55)'; g.lineWidth = 5;
+  for (const r of [2.62, 2.30, 1.78]) { g.beginPath(); g.arc(C,C,W(r),0,7); g.stroke(); }
   g.strokeStyle = '#2b2118'; g.lineWidth = 5;
-  for (const r of [2.55, 2.22, 1.72]) { g.beginPath(); g.arc(C,C,W(r),0,7); g.stroke(); }
   g.fillStyle = '#ff5a4d'; g.strokeStyle = '#2b2118'; g.lineWidth = 5;
-  star(g, C, C, W(1.34), W(0.60), 5, -Math.PI/2); g.fill(); g.stroke();
+  star(g, C, C, W(1.36), W(0.60), 5, -Math.PI/2); g.fill(); g.stroke();
   /* little candy petals around the rosette */
-  for (let i=0;i<10;i++) {
-    const a = i/10*Math.PI*2;
+  for (let i=0;i<12;i++) {
+    const a = i/12*Math.PI*2;
     g.fillStyle = i%2 ? '#3aa9ff' : '#5fd98a';
-    g.beginPath(); g.arc(C+Math.cos(a)*W(1.98), C+Math.sin(a)*W(1.98), W(0.19), 0, 7); g.fill();
+    g.beginPath(); g.arc(C+Math.cos(a)*W(2.04), C+Math.sin(a)*W(2.04), W(0.17), 0, 7); g.fill();
   }
-  /* soft tyre scuffs, very low contrast, just to break the flatness */
-  g.globalAlpha = 0.055; g.strokeStyle = '#6b4a2a'; g.lineCap = 'round';
-  for (let i=0;i<26;i++) {
-    g.lineWidth = rnd(6,20);
-    const a0 = rnd(0,6.28), rr = rnd(2.9, R0-2.4);
-    g.beginPath(); g.arc(C, C, W(rr), a0, a0 + rnd(0.2,0.7)); g.stroke();
-  }
-  g.globalAlpha = 1;
   /* fine grain */
-  for (let i=0;i<5200;i++) {
+  for (let i=0;i<4200;i++) {
     const a = Math.random()*7, rr = Math.sqrt(Math.random())*R0;
-    g.fillStyle = Math.random()<0.5 ? 'rgba(120,86,50,.055)' : 'rgba(255,255,255,.10)';
+    g.fillStyle = Math.random()<0.5 ? 'rgba(120,86,50,.045)' : 'rgba(255,255,255,.09)';
     g.fillRect(C+Math.cos(a)*W(rr), C+Math.sin(a)*W(rr), 2.4, 2.4);
   }
   /* shade towards the lip so the plate has a bowl feel */
   const vg = g.createRadialGradient(C,C,W(R0*0.45), C,C,C);
-  vg.addColorStop(0,'rgba(150,104,60,0)'); vg.addColorStop(1,'rgba(150,104,60,.30)');
+  vg.addColorStop(0,'rgba(150,104,60,0)'); vg.addColorStop(1,'rgba(140,92,48,.34)');
   g.fillStyle = vg; g.beginPath(); g.arc(C,C,C,0,7); g.fill();
   g.restore();
 }
@@ -944,7 +977,11 @@ function drawFloor(r) {
   topCtx.drawImage(decCv,0,0);
   /* danger stripe: 28 bold red / cream wedges just inside the lip. It is the
      single clearest "you will fall here" signal in the game. */
-  const seg = 28, rOut = rr - 3, rIn = Math.max(6, rr - 1.9*PPU);
+  const seg = 32, rOut = rr - 3, rIn = Math.max(6, rr - 1.35*PPU);
+  /* a dark rubber "tyre" band tucked under the coping, then the candy stripe:
+     the dark line is what actually separates the plate from the white curb */
+  topCtx.strokeStyle = 'rgba(58,48,42,.72)'; topCtx.lineWidth = Math.max(4, 0.30*PPU);
+  topCtx.beginPath(); topCtx.arc(C,C,rOut - 0.16*PPU,0,7); topCtx.stroke();
   for (let i=0;i<seg;i++) {
     const a0 = i/seg*Math.PI*2, a1 = (i+1)/seg*Math.PI*2;
     topCtx.fillStyle = i%2 ? '#ff5a4d' : '#fff6e6';
@@ -1333,8 +1370,11 @@ function buildCar(hex, role) {
   const cast = m => { m.castShadow = true; m.receiveShadow = true; return m; };
   const hull = (mesh, s) => { const o = new THREE.Mesh(mesh.geometry, outlineMat); o.scale.setScalar(s||1.055); mesh.add(o); };
 
-  /* --- fat cream bumper ring with a team-coloured top trim --- */
-  const ringMat = new THREE.MeshPhysicalMaterial({ color: 0xfff4e2, roughness: 0.30, metalness: 0,
+  /* --- fat BUMPER RING in the team colour: it is the widest part of the toy,
+     so it is what you actually see first from the play camera. The old cream
+     ring was the brightest thing on the car and turned every toy into a white
+     doughnut with a blob in the middle. --- */
+  const ringMat = new THREE.MeshPhysicalMaterial({ color: hex, roughness: 0.26, metalness: 0,
     clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 0.9 });
   const ring = cast(new THREE.Mesh(GEO.ring, ringMat));
   ring.rotation.x = Math.PI/2; ring.position.y = 0.40; model.add(ring);
@@ -1342,34 +1382,44 @@ function buildCar(hex, role) {
   const ringShade = new THREE.Mesh(GEO.ringShade, new THREE.MeshPhysicalMaterial({
     color: 0x6a6470, roughness: 0.6, clearcoat: 0.3 }));
   ringShade.rotation.x = Math.PI/2; ringShade.position.y = 0.24; ringShade.scale.set(1.02,1.02,0.7); model.add(ringShade);
-  const trim = cast(new THREE.Mesh(GEO.trim, mat));
+  /* cream top trim on the ring: the highlight line that makes it read as a
+     round rubber tyre rather than a flat coloured disc */
+  const trim = cast(new THREE.Mesh(GEO.trim, plastic(0xfff6e6, .22)));
   trim.rotation.x = Math.PI/2; trim.position.y = 0.60; model.add(trim);
 
-  /* --- chunky body --- */
-  const body = cast(new THREE.Mesh(GEO.body, mat)); body.position.y = 0.82; model.add(body);
+  /* --- chunky IVORY body with team-coloured panels: two-value contrast --- */
+  const body = cast(new THREE.Mesh(GEO.body, plastic(0xfff4e2, .20))); body.position.y = 0.82; model.add(body);
   hull(body, 1.05);
-  const cowl = cast(new THREE.Mesh(GEO.cowl, matLite)); cowl.position.set(0, 1.10, 0.40); model.add(cowl);
-  const deck = cast(new THREE.Mesh(GEO.deck, matDark)); deck.position.set(0, 1.10, -0.52); model.add(deck);
+  const cowl = cast(new THREE.Mesh(GEO.cowl, mat)); cowl.position.set(0, 1.10, 0.40); model.add(cowl);
+  const deck = cast(new THREE.Mesh(GEO.deck, mat)); deck.position.set(0, 1.10, -0.52); model.add(deck);
+  /* a cream spine stripe down the middle of the body: breaks the big colour
+     fields and reads as a printed decal from above */
+  const spine = cast(new THREE.Mesh(new RoundedBoxGeometry(0.30, 0.06, 1.44, 2, 0.03), plastic(0xfff6e6, .2)));
+  spine.position.set(0, 1.18, -0.06); model.add(spine);
   for (const sx of [-1,1]) {                        /* head-lights */
-    const b = cast(new THREE.Mesh(GEO.badge, plastic(0xfff6cc, .14)));
+    const b = cast(new THREE.Mesh(GEO.badge, plastic(0xffe98a, .14)));
     b.position.set(sx*0.40, 0.94, 0.78); b.scale.set(0.9,0.9,0.5); model.add(b);
   }
   for (const sx of [-1,1]) {                        /* little fins on the deck */
     const f = cast(new THREE.Mesh(GEO.fin, matDark));
     f.position.set(sx*0.44, 1.26, -0.60); f.rotation.x = -0.16; model.add(f);
   }
-  /* white chevron on the hood: heading is readable from straight above */
-  const arrow = new THREE.Mesh(GEO.arrow, new THREE.MeshBasicMaterial({ color: 0xfff6e6 }));
+  /* ink chevron on the hood: heading is readable from straight above */
+  const arrow = new THREE.Mesh(GEO.arrow, new THREE.MeshBasicMaterial({ color: 0x2b2118 }));
   arrow.rotation.x = Math.PI/2; arrow.position.set(0, 1.22, 0.62); arrow.scale.set(1,1,0.30);
   model.add(arrow);
 
   /* --- driver: big head, big cap, clearly above the body --- */
   const driver = new THREE.Group(); driver.position.set(0, 1.16, -0.16); model.add(driver);
   const torso = cast(new THREE.Mesh(GEO.torso, plastic(0xfff6e6, .40))); torso.position.y = 0.06; driver.add(torso);
-  const head = cast(new THREE.Mesh(GEO.head, plastic(0xffd9ad, .45))); head.position.y = 0.44; driver.add(head);
+  const head = cast(new THREE.Mesh(GEO.head, plastic(0xf9c489, .45))); head.position.y = 0.44; driver.add(head);
   hull(head, 1.07);
   const cap = cast(new THREE.Mesh(GEO.cap, mat)); cap.position.y = 0.50; driver.add(cap);
-  const brim = cast(new THREE.Mesh(GEO.brim, matDark)); brim.position.set(0, 0.50, 0.15); brim.rotation.x = 0.18; driver.add(brim);
+  /* cream brim + a cream cap stripe: the helmet must read as a helmet against
+     both the ivory body below it and the coloured ring around it */
+  const brim = cast(new THREE.Mesh(GEO.brim, plastic(0xfff6e6, .3))); brim.position.set(0, 0.50, 0.15); brim.rotation.x = 0.18; driver.add(brim);
+  const capStripe = cast(new THREE.Mesh(new RoundedBoxGeometry(0.13, 0.05, 0.66, 2, 0.02), plastic(0xfff6e6, .25)));
+  capStripe.position.set(0, 0.79, -0.02); driver.add(capStripe);
   const pom = new THREE.Mesh(GEO.pom, plastic(0xfff6e6, .3)); pom.position.set(0, 0.87, 0); driver.add(pom);
 
   /* --- googly eyes on the COWL, tilted up so the high camera sees them --- */
@@ -1500,7 +1550,7 @@ const oilTex = (() => {
   const c = document.createElement('canvas'); c.width = c.height = 512;
   const g = c.getContext('2d');
   const bg = g.createRadialGradient(256,256,20, 256,256,250);
-  bg.addColorStop(0,'#8d95b8'); bg.addColorStop(.55,'#5d6489'); bg.addColorStop(1,'#3a3f5e');
+  bg.addColorStop(0,'#c3cbe4'); bg.addColorStop(.55,'#98a1c4'); bg.addColorStop(1,'#6d7599');
   g.fillStyle = bg; g.fillRect(0,0,512,512);
   const cols = ['rgba(255,120,200,.42)','rgba(120,255,220,.40)','rgba(140,180,255,.44)','rgba(255,230,150,.34)'];
   for (let i=0;i<30;i++) {
@@ -1838,10 +1888,12 @@ function updateYouMarker(t) {
   youTag.visible = on;
   if (!on) return;
   const bob = Math.sin(t*3.4)*0.15;
-  youTag.position.set(player.x, player.y + 4.15*player.scl + bob, player.z);
-  const s = 2.15 * (1 + Math.sin(t*4.6)*0.05) * (player.falling ? 0.72 : 1);
+  youTag.position.set(player.x, player.y + 3.85*player.scl + bob, player.z);
+  /* kept small and 82% opaque: at 2.15 it sat right on top of its own car and
+     hid the toy you are supposed to be looking at */
+  const s = 1.55 * (1 + Math.sin(t*4.6)*0.05) * (player.falling ? 0.72 : 1);
   youTag.scale.set(s, s, 1);
-  youTag.material.opacity = player.falling ? 0.6 : 1;
+  youTag.material.opacity = player.falling ? 0.55 : 0.86;
 }
 
 function resetCars(roundR) {
@@ -1872,7 +1924,11 @@ addEventListener('keydown', e => {
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   if (e.repeat) return;
   if (e.code === 'Enter' && (state === 'menu' || state === 'matchEnd')) { startMatch(); return; }
-  if (e.code === 'Space' && state === 'menu') { startMatch(); return; }
+  /* ANY of the driving keys, or Space, starts from the menu: a new player
+     presses W first and was left staring at a dead screen. */
+  if (state === 'menu' && (e.code === 'Space' || e.code === 'KeyW' || e.code === 'KeyA' || e.code === 'KeyS'
+      || e.code === 'KeyD' || e.code.startsWith('Arrow'))) { startMatch(); return; }
+  if (state === 'matchEnd' && (e.code === 'Space' || e.code === 'KeyW')) { startMatch(); return; }
   if (e.code === 'Space') tryBoost(player);
   if (e.code === 'KeyC') { camMode = camMode ? 0 : 1; toast(camMode ? 'close camera' : 'wide camera'); }
   if (e.code === 'KeyM') { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.5; toast(muted ? 'sound off' : 'sound on'); }
@@ -2065,7 +2121,7 @@ function stepCar(c, dt, inp) {
       /* a hard launch off the lip cannot be climbed back onto, and an AI only
          fights for it if it is not panicking this time (45% of the time) */
       c.teeterHard = (c.vx*nx + c.vz*nz) > 5.2 || (c !== player && Math.random() < 0.45);
-      if (c !== player) popText(c.x, 2.7, c.z, 'WHOAH!', '#ff8a4d', 32);
+      if (c !== player && (state === 'play' || state === 'roundEnd')) popText(c.x, 2.7, c.z, 'WHOAH!', '#ff8a4d', 32);
       sfxHonk(0.5); sparkBurst(c.x - nx*0.8, 0.4, c.z - nz*0.8, 8, 0.7);
       if (c === player && state === 'play') {
         /* the moment you go over the lip the world holds its breath: a short
@@ -2113,7 +2169,7 @@ function stepCar(c, dt, inp) {
       c.falling = true; c.vy = 1.2; c.savedFall = false;
       c.vx += nx*2.2; c.vz += nz*2.2;
       c.spin = rnd(-4,4);
-      popText(c.x, 2.6, c.z, 'AAAH!', '#fff', 30);
+      if (state === 'play' || state === 'roundEnd') popText(c.x, 2.6, c.z, 'AAAH!', '#fff', 30);
       sfxHonk();
       if (c === player || camFollow === null) followFall(c);
     }
