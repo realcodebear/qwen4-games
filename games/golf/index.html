@@ -64,10 +64,24 @@
   #power .fill{height:100%;width:0%;border-radius:6px;
     background:linear-gradient(90deg,#5fe4ff,#7ff0c4 34%,var(--gold) 68%,var(--pink));
     box-shadow:0 0 14px rgba(255,111,178,.55)}
-  #power .ticks{display:flex;justify-content:space-between;margin-top:5px;font-size:8.5px;letter-spacing:1.6px;color:#66759a}
+  #power .ticks{display:flex;justify-content:space-between;margin-top:5px;font-size:9px;letter-spacing:1.5px;color:#8fa2c8;font-weight:700}
 
-  #msgwrap{position:fixed;left:0;right:0;top:19%;z-index:4;display:flex;justify-content:center;pointer-events:none}
-  #msg{font-size:50px;font-weight:800;letter-spacing:3px;color:#fff;opacity:0;transform:scale(.85);
+  /* onboarding: an animated "drag back" ghost pinned to the ball until the first putt */
+  #ghost{position:fixed;left:0;top:0;z-index:4;pointer-events:none;opacity:0;transition:opacity .3s}
+  #ghost.on{opacity:1}
+  #ghost .rot{position:absolute;left:0;top:0;transform-origin:0 0}
+  #ghost .dot{position:absolute;left:-9px;top:-9px;width:18px;height:18px;border-radius:50%;
+    background:radial-gradient(circle,#fff,rgba(95,228,255,.15) 70%);box-shadow:0 0 16px rgba(95,228,255,.9);
+    animation:gd 1.5s cubic-bezier(.5,0,.3,1) infinite}
+  #ghost .lbl{position:absolute;left:26px;top:16px;white-space:nowrap;font-size:10px;letter-spacing:2.6px;
+    font-weight:800;color:#dff3ff;background:rgba(8,10,30,.78);border:1px solid rgba(140,220,255,.4);
+    border-radius:999px;padding:4px 11px;animation:gl 1.5s ease-in-out infinite}
+  @keyframes gd{0%{transform:translateX(0) scale(1)}45%{transform:translateX(96px) scale(.75)}
+    70%{transform:translateX(96px) scale(.75)}100%{transform:translateX(0) scale(1)}}
+  @keyframes gl{0%,35%{opacity:0}50%,80%{opacity:1}100%{opacity:0}}
+
+  #msgwrap{position:fixed;left:0;right:0;top:15%;z-index:4;display:flex;justify-content:center;pointer-events:none}
+  #msg{font-size:42px;font-weight:800;letter-spacing:3px;color:#fff;opacity:0;transform:scale(.85);
     transition:opacity .2s,transform .34s cubic-bezier(.2,1.5,.4,1);text-align:center;line-height:1.05;
     text-shadow:0 0 34px rgba(95,228,255,.7),0 0 90px rgba(255,111,178,.45),0 6px 24px rgba(0,0,0,.85)}
   #msg.on{opacity:1;transform:scale(1)}
@@ -127,14 +141,15 @@
   <div id="mute">SOUND ON</div>
 </div>
 
-<div id="hint" class="panel"><span><kbd>Drag</kbd> back from the ball to putt</span><span><kbd>Right-drag</kbd> or <kbd>Q</kbd><kbd>E</kbd> orbit</span><span><kbd>Tab</kbd> scorecard</span><span><kbd>R</kbd> reset view</span></div>
+<div id="hint" class="panel"><span><kbd>Drag</kbd> anywhere, then release to putt</span><span><kbd>←</kbd><kbd>→</kbd> fine aim</span><span><kbd>Right-drag</kbd> or <kbd>Q</kbd><kbd>E</kbd> orbit</span><span><kbd>Tab</kbd> scorecard</span><span><kbd>R</kbd> reset view</span></div>
 
 <div id="power" class="panel">
-  <div class="lbl"><span>POWER <em id="locksnap"></em></span><b id="powerval">0%</b></div>
+  <div class="lbl"><span>POWER <em id="locksnap">LANE LOCK</em></span><b id="powerval">0%</b></div>
   <div class="track"><div class="fill" id="powfill"></div></div>
-  <div class="ticks"><span>PUTT</span><span>ROLL</span><span>LAUNCH</span></div>
+  <div class="ticks"><span id="reach">REACHES 0.0 M</span><span id="pind">PIN 0.0 M</span></div>
 </div>
 
+<div id="ghost"><div class="rot" id="ghostrot"><div class="dot"></div></div><div class="lbl">DRAG BACK &amp; RELEASE</div></div>
 <div id="msgwrap"><div id="msg"></div></div>
 <div id="flash"></div>
 <div id="fade"></div>
@@ -144,7 +159,7 @@
     <div class="kicker">LOW GRAVITY &middot; FIVE HOLES</div>
     <h1>MOON<br>MINI GOLF</h1>
     <p class="sub"><b>Drag back from the ball</b> and release to putt. The dotted arc previews every shot &mdash; on the Moon a ramp launches a long, floaty arc.</p>
-    <div class="chips"><span class="chip">3.6 m/s&sup2; GRAVITY</span><span class="chip">LOOP &middot; WINDMILL &middot; MOVERS</span><span class="chip">PAR 15</span><span class="chip" id="bestchip">BEST &mdash;</span></div>
+    <div class="chips"><span class="chip">3.6 m/s&sup2; GRAVITY</span><span class="chip">LOOP &middot; WINDMILL &middot; FERRY &middot; SAND</span><span class="chip">PAR 15</span><span class="chip" id="bestchip">BEST &mdash;</span></div>
     <button class="btn" id="playbtn">TEE OFF &rarr;</button>
   </div>
   <div class="credit">THREE.JS &middot; EVERY ASSET BUILT IN CODE</div>
@@ -172,7 +187,9 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 // ================= constants & palette =================
 const G_MOON = 3.6;
 const BALL_R = 0.22;
-const MIN_SHOT = 2.1, MAX_SHOT = 10.6;
+const MIN_SHOT = 1.8, MAX_SHOT = 11.5;
+const FOV = 56;
+const MOON_Y = -30;   // the regolith plain the courses float above
 const C = {
   grass: 0x2c9663, grassDeep: 0x1a7048, grassAlt: 0x35a86e,
   wall: 0x3a3370, wallDeep: 0x262052, wallTop: 0x4b4290,
@@ -193,8 +210,8 @@ renderer.toneMappingExposure = 1.18;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0x080720, 55, 300);
-const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 2000);
+scene.fog = new THREE.Fog(0x0b0a26, 55, 265);
+const camera = new THREE.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.1, 2000);
 
 // post: bloom makes every neon edge read
 const composer = new EffectComposer(renderer);
@@ -416,65 +433,147 @@ const earthGroup = new THREE.Group();
       ctx.beginPath(); ctx.ellipse(x, y, 30 + Math.random() * 80, 4 + Math.random() * 8, Math.random() * 0.5 - 0.25, 0, 7); ctx.fill();
     }
   });
-  const earth = new THREE.Mesh(new THREE.SphereGeometry(54, 56, 36),
-    new THREE.MeshStandardMaterial({
-      map: tex, roughness: 0.95, metalness: 0, fog: false,
-      emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.62, // reads from any angle
-    }));
+  // a tiny custom shader so the planet has a real day/night terminator and a blue rim —
+  // the standard material with an emissive map made it look like a flat sticker
+  const earthMat = new THREE.ShaderMaterial({
+    uniforms: { map: { value: tex }, sun: { value: new THREE.Vector3(0.5, 0.55, 0.65).normalize() } },
+    fog: false,
+    vertexShader: `
+      varying vec2 vUv; varying vec3 vN; varying vec3 vView;
+      void main(){
+        vUv = uv;
+        vN = normalize(mat3(modelMatrix) * normal);
+        vec4 wp = modelMatrix * vec4(position,1.0);
+        vView = normalize(cameraPosition - wp.xyz);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: `
+      uniform sampler2D map; uniform vec3 sun;
+      varying vec2 vUv; varying vec3 vN; varying vec3 vView;
+      void main(){
+        vec3 n = normalize(vN);
+        float l = dot(n, sun);
+        float day = smoothstep(-0.22, 0.42, l);
+        vec3 tex = texture2D(map, vUv).rgb;
+        vec3 col = tex * (0.055 + 1.12 * day);
+        col += vec3(0.35,0.55,0.95) * pow(1.0 - max(dot(n, vView),0.0), 3.0) * 0.5 * (0.25 + day);
+        col += vec3(0.06,0.07,0.13) * (1.0 - day) * 0.7;
+        gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const earth = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 40), earthMat);
   earth.name = 'earth';
   earthGroup.add(earth);
-  const atm = new THREE.Mesh(new THREE.SphereGeometry(58.5, 40, 26),
-    new THREE.MeshBasicMaterial({ color: 0x7ec8ff, transparent: true, opacity: 0.16, side: THREE.BackSide, fog: false, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const atm = new THREE.Mesh(new THREE.SphereGeometry(1.075, 40, 26),
+    new THREE.MeshBasicMaterial({ color: 0x7ec8ff, transparent: true, opacity: 0.2, side: THREE.BackSide, fog: false, blending: THREE.AdditiveBlending, depthWrite: false }));
   earthGroup.add(atm);
-  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex(0x8fd0ff, true), transparent: true, opacity: 0.3, depthWrite: false, fog: false }));
-  glow.scale.setScalar(96);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex(0x8fd0ff, true), transparent: true, opacity: 0.22, depthWrite: false, fog: false }));
+  glow.scale.setScalar(2.9);
   earthGroup.add(glow);
   earthGroup.position.set(-96, 62, 250);
-  earthGroup.scale.setScalar(0.66);
   scene.add(earthGroup);
 }
 
-// slow drifting islands in the distance (silhouette decor, no collision)
+// distant rock formations standing on the regolith plain — they give the horizon a skyline
 const islands = [];
 {
   const rockGeo = new THREE.DodecahedronGeometry(1, 0);
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x4b4479, roughness: 0.95, metalness: 0.05, flatShading: true, fog: true, emissive: 0x1a1738, emissiveIntensity: 0.7 });
-  const topMat = new THREE.MeshStandardMaterial({ color: 0x2b7d55, roughness: 0.9, fog: true, emissive: 0x0e2f20, emissiveIntensity: 0.6 });
-  for (let i = 0; i < 20; i++) {
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x6a6a90, roughness: 0.95, metalness: 0.05, flatShading: true, fog: true });
+  const capMat = new THREE.MeshStandardMaterial({ color: 0x3f8a68, roughness: 0.9, fog: true });
+  for (let i = 0; i < 26; i++) {
     const g = new THREE.Group();
-    const s = 0.8 + Math.random() * 2.2;
+    const s = 1.4 + Math.random() * 4.2;
     const rock = new THREE.Mesh(rockGeo, rockMat);
-    rock.scale.set(s, s * (0.5 + Math.random() * 0.5), s);
-    rock.rotation.set(Math.random(), Math.random() * 3, Math.random() * 0.4);
+    rock.scale.set(s, s * (0.6 + Math.random() * 0.9), s);
+    rock.rotation.set(Math.random() * 0.4, Math.random() * 3, Math.random() * 0.3);
     g.add(rock);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.72, s * 0.55, s * 0.16, 7), topMat);
-    cap.position.y = s * 0.42;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.6, s * 0.46, s * 0.18, 7), capMat);
+    cap.position.y = s * 0.5;
     g.add(cap);
-    const a = Math.random() * Math.PI * 2, r = 55 + Math.random() * 60;
-    g.position.set(Math.cos(a) * r, -12 + Math.random() * 18, Math.sin(a) * r);
-    g.userData = { spin: (Math.random() - .5) * 0.08, bob: Math.random() * 6.28, y0: g.position.y };
+    // a couple of them float, tethered by a faint beam — sci-fi flavour, but rare
+    const floating = i % 9 === 0;
+    const a = Math.random() * Math.PI * 2, r = 70 + Math.random() * 140;
+    g.position.set(Math.cos(a) * r, floating ? 4 + Math.random() * 12 : MOON_Y + s * 0.4, Math.sin(a) * r);
+    if (!floating) g.position.y += s * 0.1;
+    g.userData = { spin: floating ? (Math.random() - .5) * 0.1 : 0, bob: Math.random() * 6.28, y0: g.position.y, float: floating };
     islands.push(g); scene.add(g);
   }
 }
 
-// moon regolith far below + a faint survey grid: depth without a TRON floor stealing focus
+// ================= the moon surface far below =================
+// The courses float ABOVE a cratered regolith plain. Without it the whole game read as
+// "slabs in a black void" — the plain gives the void a floor, a horizon and depth.
+let moonMesh = null;
 {
+  const craterTex = canvasTex(1024, 1024, (ctx, w, h) => {
+    ctx.fillStyle = '#6e6c80'; ctx.fillRect(0, 0, w, h);
+    // broad tonal patches
+    for (let i = 0; i < 40; i++) {
+      const x = Math.random() * w, y = Math.random() * h, r = 60 + Math.random() * 240;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      const v = Math.random() > .5 ? '255,250,240' : '30,26,54';
+      g.addColorStop(0, 'rgba(' + v + ',' + (0.05 + Math.random() * 0.09) + ')');
+      g.addColorStop(1, 'rgba(' + v + ',0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    }
+    // craters: bright rim on the sun side, dark floor, ejecta halo
+    for (let i = 0; i < 210; i++) {
+      const x = Math.random() * w, y = Math.random() * h;
+      const r = 5 + Math.pow(Math.random(), 2.2) * 78;
+      const g = ctx.createRadialGradient(x, y, r * 0.1, x, y, r * 1.25);
+      g.addColorStop(0, 'rgba(28,25,48,0.5)');
+      g.addColorStop(0.62, 'rgba(40,36,64,0.34)');
+      g.addColorStop(0.86, 'rgba(226,224,240,0.30)');
+      g.addColorStop(1, 'rgba(226,224,240,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 1.25, 0, 7); ctx.fill();
+    }
+    // grit
+    for (let i = 0; i < 26000; i++) {
+      const v = 120 + Math.random() * 120 | 0;
+      ctx.fillStyle = 'rgba(' + v + ',' + (v - 4) + ',' + (v + 12) + ',' + (0.05 + Math.random() * 0.16) + ')';
+      ctx.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2);
+    }
+  }, true);
+  craterTex.repeat.set(16, 16);
+  const bumpish = canvasTex(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#8080ff'; ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 160; i++) {
+      const x = Math.random() * w, y = Math.random() * h, r = 6 + Math.pow(Math.random(), 2) * 46;
+      const g = ctx.createRadialGradient(x - r * .2, y - r * .2, r * .1, x, y, r);
+      g.addColorStop(0, 'rgba(150,150,255,0.7)'); g.addColorStop(0.7, 'rgba(90,90,220,0.5)'); g.addColorStop(1, 'rgba(128,128,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    }
+  }, true);
+  bumpish.colorSpace = THREE.NoColorSpace; bumpish.repeat.set(16, 16);
+  moonMesh = new THREE.Mesh(new THREE.CircleGeometry(230, 96),
+    new THREE.MeshStandardMaterial({
+      map: craterTex, normalMap: bumpish, normalScale: new THREE.Vector2(0.8, 0.8),
+      roughness: 1, metalness: 0.0, color: 0x4a4a68, fog: true,
+    }));
+  moonMesh.rotation.x = -Math.PI / 2;
+  moonMesh.position.y = MOON_Y;
+  moonMesh.receiveShadow = false;
+  moonMesh.name = 'moonsurface';
+  scene.add(moonMesh);
+  // faint survey grid hovering just above the regolith
   const gt = canvasTex(256, 256, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
     ctx.strokeStyle = 'rgba(120,180,255,0.5)'; ctx.lineWidth = 2;
     ctx.strokeRect(1, 1, w - 2, h - 2);
   }, true);
-  gt.repeat.set(40, 40);
-  const grid = new THREE.Mesh(new THREE.PlaneGeometry(900, 900),
-    new THREE.MeshBasicMaterial({ map: gt, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false }));
+  gt.repeat.set(46, 46);
+  const grid = new THREE.Mesh(new THREE.CircleGeometry(235, 72),
+    new THREE.MeshBasicMaterial({ map: gt, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false }));
   grid.rotation.x = -Math.PI / 2;
-  grid.position.y = -20;
+  grid.position.y = MOON_Y + 0.2;
+  grid.name = 'moongrid';
   scene.add(grid);
-  // a soft glow pool directly under each hole so the grid feels connected
-  const pool = new THREE.Mesh(new THREE.CircleGeometry(30, 40),
-    new THREE.MeshBasicMaterial({ map: radialTex(0x2a5aa8, true), transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false }));
+  // a soft glow pool directly under each hole so the plain feels connected to the course
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(26, 40),
+    new THREE.MeshBasicMaterial({ map: radialTex(0x3f6fd0, true), transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false }));
   pool.rotation.x = -Math.PI / 2;
-  pool.position.y = -19.8;
+  pool.position.y = MOON_Y + 0.4;
   pool.name = 'gridpool';
   scene.add(pool);
 }
@@ -528,7 +627,7 @@ scene.add(courseGroup);
 const sceneryGroup = new THREE.Group();
 scene.add(sceneryGroup);
 let courseDispose = [];
-let colBoxes = [], colSpheres = [], colLoops = [], moverList = [], pulsers = [], dynParts = [];
+let colBoxes = [], colSpheres = [], colLoops = [], moverList = [], pulsers = [], dynParts = [], sweepers = [];
 let flagGroup = null;
 // world-space points the camera must always keep in frame (course footprint)
 let fitMarks = [];
@@ -552,7 +651,8 @@ function clearCourse() {
   sceneryGroup.clear();
   courseDispose.forEach(t => t.dispose());
   courseDispose = [];
-  colBoxes = []; colSpheres = []; colLoops = []; moverList = []; pulsers = []; dynParts = [];
+  colBoxes = []; colSpheres = []; colLoops = []; moverList = []; pulsers = []; dynParts = []; sweepers = [];
+  sandZones = [];
   fitMarks = []; xrayMeshes = [];
   flagGroup = null;
 }
@@ -562,6 +662,9 @@ function plat(cx, topY, cz, w, d, opts = {}) {
   const { trim = C.cyan, thrusters = true, turf = true } = opts;
   const t = 0.62;
   const ob = addBox(cx, topY - 0.16 - t / 2, cz, w, t, d, { color: C.hull, map: hullTex, rest: 0.5, rough: 0.8, bevel: 0.05 });
+  // physics ground exactly at the turf surface. The hull slab sits 16 cm BELOW the green, so
+  // without this the ball sank two thirds of its radius into the turf after every shot.
+  addBox(cx, topY - 0.09, cz, w, 0.18, d, { noMesh: true, rest: 0.5, kind: 'ground' });
   // footprint corners: the camera always keeps the whole playable slab in frame
   const hx = w / 2 + 0.1, hz = d / 2 + 0.1;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) fitMarks.push(V(cx + sx * hx, topY + 0.05, cz + sz * hz));
@@ -671,7 +774,9 @@ function ramp(cx, baseY, cz, w, run, rise, yaw = 0, opts = {}) {
   const mid = p0.clone().add(p1).multiplyScalar(0.5);
   const ob = addBox(mid.x, mid.y - 0.14, mid.z, w, 0.3, len, { color: C.hullLit, yaw, pitch: -ang, rest: 0.42, bevel: 0.05, rough: 0.75, metal: 0.3 });
   const top = new THREE.Mesh(new THREE.BoxGeometry(w * 0.98, 0.09, len), turfMat(w, len));
-  top.position.y = 0.19; top.receiveShadow = true;
+  // 1 cm above the collider surface: coplanar with the hull's top face this z-fought into a
+  // dark hatch across the whole ramp
+  top.position.y = 0.115; top.receiveShadow = true;
   ob.mesh.add(top);
   const rm = neon(trim, 1.0);
   pulsers.push({ mat: rm, base: 0.7, amp: 0.4, speed: 2.4, phase: 0 });
@@ -842,6 +947,54 @@ function landTarget(x, y, z, r, color = C.mint) {
   courseGroup.add(m);
   return m;
 }
+// ---- solar array: dark blue cells with bright lattice lines (was three flat blue slabs) ----
+const panelTex = (() => {
+  const t = canvasTex(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#122a52'; ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      const v = 0.85 + Math.random() * 0.3;
+      ctx.fillStyle = 'rgb(' + (18 * v | 0) + ',' + (46 * v | 0) + ',' + (98 * v | 0) + ')';
+      ctx.fillRect(x * 32 + 2, y * 32 + 2, 28, 28);
+    }
+    ctx.strokeStyle = 'rgba(150,215,255,0.55)'; ctx.lineWidth = 2;
+    for (let i = 0; i <= 8; i++) {
+      ctx.beginPath(); ctx.moveTo(i * 32, 0); ctx.lineTo(i * 32, h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i * 32); ctx.lineTo(w, i * 32); ctx.stroke();
+    }
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, 'rgba(255,255,255,0.14)'); g.addColorStop(0.5, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  }, true);
+  t.repeat.set(2, 1);
+  return t;
+})();
+function solarArray(g, glow) {
+  const dark = matOf(C.hull, { roughness: 0.6, metalness: 0.5, map: hullTex });
+  const frame = matOf(0x99a3c8, { roughness: 0.35, metalness: 0.7 });
+  const cells = new THREE.MeshStandardMaterial({ map: panelTex, roughness: 0.28, metalness: 0.65, emissive: 0x0c1f3e, emissiveIntensity: 0.7 });
+  for (let i = -1; i <= 1; i++) {
+    const px = i * 2.5;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 1.5, 8), frame);
+    post.position.set(px, 0.75, 0); post.castShadow = true; g.add(post);
+    const tilt = new THREE.Group();
+    tilt.position.set(px, 1.55, 0); tilt.rotation.x = -0.34; g.add(tilt);
+    const pan = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.09, 1.7), cells);
+    pan.castShadow = true; tilt.add(pan);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(2.24, 0.06, 1.74), dark);
+    back.position.y = -0.06; tilt.add(back);
+    for (const s of [-1, 1]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.07, 0.07), frame);
+      rail.position.set(0, 0.01, s * 0.86); tilt.add(rail);
+    }
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.03, 0.05), glow);
+    edge.position.set(0, 0.06, -0.86); tilt.add(edge);
+  }
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.1, 0.1), frame);
+  beam.position.y = 0.35; g.add(beam);
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.75, 0.22, 18), dark);
+  foot.position.y = 0.1; g.add(foot);
+}
+
 // ---- off-course scenery: gives the void something to look at and frames the hole ----
 // place a scenery piece at an exact spot of the screen (nx,ny in -1..1) at depth D.
 // Guessing world coordinates for "the empty part of the frame" never works, so we solve it.
@@ -899,32 +1052,96 @@ function scenery(x, y, z, s, type, tint) {
     band.rotation.x = Math.PI / 2; band.position.y = 3.3; g.add(band);
     const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.9, 0.3, 20), dark);
     pad.position.y = -0.15; g.add(pad);
-  } else { // solar farm: a mast with three tilted panels in a row
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 2.2, 10), dark);
-    mast.position.y = 1.1; g.add(mast);
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.12, 0.12), dark);
-    beam.position.y = 2.2; g.add(beam);
-    const panelMat = matOf(0x2f62b4, { roughness: 0.2, metalness: 0.75, emissive: 0x1b3f7d, emissiveIntensity: 1.0 });
-    for (let i = -1; i <= 1; i++) {
-      const panel = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.1, 2.6), panelMat);
-      panel.position.set(i * 2.1, 2.5, 0);
-      panel.rotation.x = -0.16;
-      panel.castShadow = true; g.add(panel);
-      for (const s of [-1, 1]) {
-        const edge = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.04, 0.07), glow);
-        edge.position.set(i * 2.1, 2.5 + s * 0.2, s * 1.22);
-        edge.rotation.x = -0.16;
-        g.add(edge);
-      }
+  } else if (type === 'solar') {
+    solarArray(g, glow);
+  } else { // comm dish: reads at any distance, never a flat slab
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.45, 0.34, 16), dark);
+    foot.position.y = 0.17; g.add(foot);
+    for (let i = 0; i < 3; i++) {
+      const a = i * Math.PI * 2 / 3;
+      const legM = matOf(0x8b93b8, { metalness: 0.7, roughness: 0.35 });
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 1.9, 8), legM);
+      leg.position.set(Math.sin(a) * 0.62, 1.1, Math.cos(a) * 0.62);
+      leg.rotation.set(Math.cos(a) * 0.28, 0, -Math.sin(a) * 0.28);
+      leg.castShadow = true; g.add(leg);
     }
-    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 0.24, 14), dark);
-    foot.position.y = 0.1; g.add(foot);
+    const yoke = new THREE.Group();
+    yoke.position.y = 2.1; yoke.rotation.x = -0.72; g.add(yoke);
+    const bowl = new THREE.Mesh(new THREE.SphereGeometry(1.85, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.34), shell);
+    bowl.rotation.x = Math.PI; bowl.position.y = 1.5; bowl.castShadow = true;
+    yoke.add(bowl);
+    const inner = new THREE.Mesh(new THREE.SphereGeometry(1.78, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.34),
+      matOf(0xd8e2f6, { roughness: 0.35, metalness: 0.5, side: THREE.BackSide }));
+    inner.rotation.x = Math.PI; inner.position.y = 1.5; yoke.add(inner);
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(1.06, 0.055, 8, 32), glow);
+    lip.position.y = 0.62; lip.rotation.x = Math.PI / 2; yoke.add(lip);
+    for (let i = 0; i < 3; i++) {
+      const a = i * Math.PI * 2 / 3;
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.5, 6), matOf(0x9aa6cc, { metalness: 0.7, roughness: 0.3 }));
+      arm.position.set(Math.sin(a) * 0.5, 1.25, Math.cos(a) * 0.5);
+      arm.rotation.set(Math.cos(a) * -0.5, 0, Math.sin(a) * 0.5);
+      yoke.add(arm);
+    }
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 10), neon(tintC, 1.5));
+    horn.position.y = 1.05; yoke.add(horn);
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), neon(C.pink, 2));
+    beacon.position.y = 0.42; yoke.add(beacon);
+    dynParts.push({ obj: beacon, spin: 0.8, bob: Math.random() * 6, y0: 0.42 });
+    // slow sweep
+    g.userData.sweep = yoke;
+    sweepers.push(yoke);
   }
   g.scale.setScalar(s);
   g.position.set(x, y, z);
   g.rotation.y = Math.random() * 6.28;
   sceneryGroup.add(g);
   return g;
+}
+
+// ================= moon-sand bunker =================
+// A new hazard: a soft sandy patch that eats speed. The shot preview simulates it too, so
+// the player sees the ball die in the sand before they commit.
+let sandZones = [];
+const sandTexShared = (() => {
+  const t = canvasTex(256, 256, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    const g = ctx.createRadialGradient(w / 2, h / 2, w * 0.06, w / 2, h / 2, w * 0.5);
+    g.addColorStop(0, 'rgba(198,140,74,0.98)');
+    g.addColorStop(0.55, 'rgba(216,160,92,0.95)');
+    g.addColorStop(0.86, 'rgba(190,132,66,0.55)');
+    g.addColorStop(1, 'rgba(170,112,52,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 4200; i++) {
+      const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * w * 0.46;
+      const l = Math.random();
+      ctx.fillStyle = l > 0.5 ? 'rgba(255,222,170,' + (0.06 + Math.random() * 0.22) + ')'
+        : 'rgba(112,68,26,' + (0.06 + Math.random() * 0.24) + ')';
+      ctx.fillRect(w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r, 2, 2);
+    }
+  });
+  return t;
+})();
+function bunker(x, topY, z, r) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2.3, r * 2.3),
+    new THREE.MeshBasicMaterial({ map: sandTexShared, transparent: true, depthWrite: false, opacity: 0.92 }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(x, topY + 0.03, z);
+  courseGroup.add(m);
+  // a low lip of rim light so the edge is readable from any angle
+  const lip = new THREE.Mesh(new THREE.RingGeometry(r * 0.94, r * 1.04, 48),
+    new THREE.MeshBasicMaterial({ color: C.gold, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  lip.rotation.x = -Math.PI / 2;
+  lip.position.set(x, topY + 0.035, z);
+  courseGroup.add(lip);
+  sandZones.push({ c: new THREE.Vector3(x, topY, z), r });
+  return m;
+}
+function inSand(p) {
+  for (const s of sandZones) {
+    const dx = p.x - s.c.x, dz = p.z - s.c.z;
+    if (dx * dx + dz * dz < s.r * s.r) return s;
+  }
+  return null;
 }
 
 // ================= the cup =================
@@ -942,45 +1159,76 @@ const flagTex = canvasTex(256, 160, (ctx, w, h) => {
 let pinMarker = null;
 function makeCup(x, topY, z) {
   const g = new THREE.Group();
-  // hole + rim
-  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.27, 32), new THREE.MeshBasicMaterial({ color: 0x05040c }));
-  hole.rotation.x = -Math.PI / 2; hole.position.y = 0.018; g.add(hole);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.045, 12, 36), neon(C.gold, 1.3));
-  rim.rotation.x = -Math.PI / 2; rim.position.y = 0.03; rim.castShadow = true; g.add(rim);
-  pulsers.push({ mat: rim.material, base: 0.9, amp: 0.7, speed: 2.6, phase: 0 });
-  const glowRing = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.62, 40),
-    new THREE.MeshBasicMaterial({ color: C.gold, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
-  glowRing.rotation.x = -Math.PI / 2; glowRing.position.y = 0.012; g.add(glowRing);
-  // pole
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.036, 1.55, 10), matOf(0xd8dff0, { roughness: 0.3, metalness: 0.8 }));
-  pole.position.y = 0.78; pole.castShadow = true; g.add(pole);
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), neon(C.gold, 2));
-  knob.position.y = 1.58; g.add(knob);
-  // waving flag
-  const fg = new THREE.PlaneGeometry(0.5, 0.32, 10, 4);
-  const flag = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ map: flagTex, side: THREE.DoubleSide, roughness: 0.7, emissive: 0xff6fb2, emissiveIntensity: 0.35 }));
-  flag.position.set(0.25, 1.34, 0); flag.castShadow = true;
+  // the hole itself: a dark disc with a soft inner gradient so it reads as depth, not a smudge
+  const holeTex = canvasTex(128, 128, (ctx, w, h) => {
+    const rg = ctx.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2);
+    rg.addColorStop(0, '#000000'); rg.addColorStop(0.62, '#05030f'); rg.addColorStop(1, '#2a2450');
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, w, h);
+  });
+  courseDispose.push(holeTex);
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.3, 40),
+    new THREE.MeshBasicMaterial({ map: holeTex, transparent: true, depthWrite: false }));
+  hole.rotation.x = -Math.PI / 2; hole.position.y = 0.022; g.add(hole);
+  // bright flat rim ring lying on the turf (reads from any angle, never blooms into a blob)
+  const rimTex = canvasTex(128, 128, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.strokeStyle = '#fff2cf'; ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.arc(w / 2, h / 2, w * 0.40, 0, 7); ctx.stroke();
+  });
+  courseDispose.push(rimTex);
+  const rim = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.86),
+    new THREE.MeshBasicMaterial({ map: rimTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.95 }));
+  rim.rotation.x = -Math.PI / 2; rim.position.y = 0.026; g.add(rim);
+  pulsers.push({ setMat: rim.material, base: 0.85, amp: 0.2, speed: 2.2, phase: 0 });
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.03, 8, 36), matOf(0xf0e3c0, { metalness: 0.7, roughness: 0.3 }));
+  collar.rotation.x = -Math.PI / 2; collar.position.y = 0.02; g.add(collar);
+  // painted target ring on the turf: lets the player judge the distance to the cup
+  const aimTex = canvasTex(256, 256, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(255,207,107,0.85)'; ctx.lineWidth = 4;
+    ctx.setLineDash([10, 12]);
+    ctx.beginPath(); ctx.arc(w / 2, h / 2, w * 0.46, 0, 7); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(255,207,107,0.5)'; ctx.lineWidth = 3;
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2 + Math.PI / 4;
+      ctx.beginPath();
+      ctx.moveTo(w / 2 + Math.cos(a) * w * 0.36, h / 2 + Math.sin(a) * h * 0.36);
+      ctx.lineTo(w / 2 + Math.cos(a) * w * 0.44, h / 2 + Math.sin(a) * h * 0.44);
+      ctx.stroke();
+    }
+  });
+  courseDispose.push(aimTex);
+  const aimRing = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.5),
+    new THREE.MeshBasicMaterial({ map: aimTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55 }));
+  aimRing.rotation.x = -Math.PI / 2; aimRing.position.y = 0.015; aimRing.name = 'aimring';
+  g.add(aimRing);
+  // pole + waving flag (bigger flag: it was almost invisible before)
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.042, 1.7, 10), matOf(0xeef2ff, { roughness: 0.25, metalness: 0.85 }));
+  pole.position.y = 0.85; pole.castShadow = true; g.add(pole);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), neon(C.gold, 1.8));
+  knob.position.y = 1.72; g.add(knob);
+  const fg = new THREE.PlaneGeometry(0.72, 0.44, 12, 5);
+  const flag = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ map: flagTex, side: THREE.DoubleSide, roughness: 0.65, emissive: 0xff6fb2, emissiveIntensity: 0.45 }));
+  flag.position.set(0.36, 1.46, 0); flag.castShadow = true;
   flag.name = 'flag';
   flag.userData.base = fg.attributes.position.array.slice();
   g.add(flag);
-  // soft light shaft
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, 3.4, 16, 1, true),
-    new THREE.MeshBasicMaterial({ color: C.gold, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
-  shaft.position.y = 1.8; shaft.name = 'shaft'; g.add(shaft);
-  // halo on the turf
-  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex(C.gold, true), transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
-  halo.scale.setScalar(2.1); halo.position.y = 0.06; g.add(halo);
+  // a *very* soft shaft — the old one was a yellow smear that swallowed the flag
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.42, 2.6, 14, 1, true),
+    new THREE.MeshBasicMaterial({ color: C.gold, transparent: true, opacity: 0.045, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  shaft.position.y = 1.4; shaft.name = 'shaft'; g.add(shaft);
   // floating pin marker (findable from any angle)
   const mk = new THREE.Group();
-  const ringM = neon(C.gold, 1.6);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.022, 8, 26), ringM);
+  const ringM = neon(C.gold, 1.5);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.022, 8, 26), ringM);
   ring.rotation.x = Math.PI / 2; mk.add(ring);
-  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.22, 4), neon(C.gold, 1.8));
-  tip.rotation.x = Math.PI; tip.position.y = -0.2; mk.add(tip);
-  const mh = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex(C.gold, true), transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
-  mh.scale.setScalar(1.4); mk.add(mh);
-  pulsers.push({ mat: ringM, base: 1.1, amp: 0.8, speed: 3.4, phase: 1 });
-  mk.position.y = 2.5;
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.22, 4), neon(C.gold, 1.7));
+  tip.rotation.x = Math.PI; tip.position.y = -0.19; mk.add(tip);
+  const mh = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex(C.gold, true), transparent: true, opacity: 0.34, depthWrite: false, blending: THREE.AdditiveBlending }));
+  mh.scale.setScalar(1.05); mk.add(mh);
+  pulsers.push({ mat: ringM, base: 1.0, amp: 0.7, speed: 3.4, phase: 1 });
+  mk.position.y = 2.35;
   g.add(mk);
   pinMarker = mk;
   g.position.set(x, topY, z);
@@ -1043,7 +1291,9 @@ function makeWindmill(z, hubY = 1.45, speed = 1.6) {
 
   // the blade sweep lives in the x-y plane so the player sees the whole rotation
   const spin = new THREE.Group();
-  const BL = 1.3;
+  // 1.2 (not 1.3) with the hub at 1.5: the sweep still reaches the fairway, but the "open"
+  // window between blades is ~0.6 s instead of 0.18 s, so the hole is timing, not luck
+  const BL = 1.2;
   const bladeGeo = new RoundedBoxGeometry(0.5, BL * 2, 0.16, 2, 0.06);
   const bladeMat = matOf(0xe6ecff, { roughness: 0.3, metalness: 0.3, emissive: 0x445c8c, emissiveIntensity: 0.85 });
   const edge = neon(C.cyan, 1.2);
@@ -1141,7 +1391,7 @@ function makeLoop(z, R = 1.9, gapHalf = 0.5) {
 function makeMover(cx, topY, cz, w, d, amp, speed, phase = 0) {
   const ob = addBox(cx, topY - 0.22, cz, w, 0.44, d, { color: C.hullLit, rest: 0.35, kind: 'mover', bevel: 0.08, rough: 0.5, metal: 0.5 });
   const slab = new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, 0.1, d * 0.96), turfMat(w, d));
-  slab.position.y = 0.26; slab.receiveShadow = true;
+  slab.position.y = 0.2; slab.receiveShadow = true;   // just above the hull top (no z-fighting)
   ob.mesh.add(slab);
   const gm = neon(C.cyan, 1.2);
   pulsers.push({ mat: gm, base: 0.9, amp: 0.5, speed: 3, phase: 0 });
@@ -1154,15 +1404,35 @@ function makeMover(cx, topY, cz, w, d, amp, speed, phase = 0) {
     new THREE.MeshBasicMaterial({ color: C.cyan, transparent: true, opacity: 0.28, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
   glow.position.y = -0.7; glow.rotation.y = Math.PI / 4;
   ob.mesh.add(glow);
-  // rail the ferry slides along — makes the moving path readable
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(amp * 2 + w * 0.7, 0.05, 0.14), neon(C.gold, 0.75));
-  rail.position.set(cx, topY - 0.06, cz);
-  courseGroup.add(rail);
-  pulsers.push({ mat: rail.material, base: 0.5, amp: 0.45, speed: 2.6, phase: 0 });
+  // a real guideway across the gap: twin rails on trestles, so the ferry reads as riding a track
+  const railM = neon(C.gold, 0.9);
+  pulsers.push({ mat: railM, base: 0.55, amp: 0.35, speed: 2.6, phase: 0 });
+  const span = amp * 2 + w + 1.4;
+  const beamM = matOf(C.hullLit, { metalness: 0.6, roughness: 0.4 });
   for (const s of [-1, 1]) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 0.5, 8), matOf(C.hullLit, { metalness: 0.6, roughness: 0.35 }));
-    post.position.set(cx + s * (amp + w * 0.35), topY - 0.25, cz);
+    const r = new THREE.Mesh(new THREE.BoxGeometry(span, 0.09, 0.12), railM);
+    r.position.set(cx, topY - 0.46, cz + s * d * 0.36);
+    courseGroup.add(r);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(span + 0.2, 0.16, 0.3), beamM);
+    beam.position.set(cx, topY - 0.58, cz + s * d * 0.36);
+    beam.castShadow = true;
+    courseGroup.add(beam);
+  }
+  for (let i = 0; i < 6; i++) {
+    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, d * 0.82), matOf(C.wall, { metalness: 0.4, roughness: 0.5 }));
+    tie.position.set(cx - span / 2 + span * (i + 0.5) / 6, topY - 0.5, cz);
+    courseGroup.add(tie);
+  }
+  for (const s of [-1, 1]) {
+    const x = cx + s * (span / 2 - 0.15);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.17, 3.0, 8), beamM);
+    post.position.set(x, topY - 2.0, cz);
     courseGroup.add(post);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), neon(C.pink, 2));
+    lamp.position.set(x, topY - 0.42, cz);
+    courseGroup.add(lamp);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex(C.pink, true), transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending }));
+    halo.scale.setScalar(0.9); halo.position.copy(lamp.position); courseGroup.add(halo);
   }
   moverList.push({ ob, baseX: cx, amp, speed, phase });
   return ob;
@@ -1173,17 +1443,19 @@ function makeMover(cx, topY, cz, w, d, amp, speed, phase = 0) {
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const HOLES = [
   {
-    name: 'FIRST TOUCH', par: 2, tip: 'One clean roll — mind the bumpers',
-    cam: { pitch: 0.70, angle: 0.52 },
+    name: 'FIRST TOUCH', par: 2, tip: 'Sand eats speed — thread the right side',
+    cam: { pitch: 0.46, angle: 0.56 },
     build() {
       plat(0, 0, 0, 4.2, 12, { trim: C.cyan });
       wall(-1.95, 0, 0, 12, 0, { trim: C.cyan }); wall(1.95, 0, 0, 12, 0, { trim: C.cyan });
       wall(0, 0, 5.9, 4.2, Math.PI / 2, { trim: C.pink });
       wall(0, 0, -5.9, 4.2, Math.PI / 2, { trim: C.pink });
       arch(-2.7, 0, 1.75, 1.8);
-      chevrons(0, 0, -2.2, 0, 3.4, 5);
-      addSphere(-0.52, 0.3, 2.2, 0.36, { color: C.pink });
-      addSphere(1.15, 0.3, 3.5, 0.36, { color: C.cyan });
+      chevrons(0, 0, -2.2, 0, -0.6, 3);
+      chevrons(0, 0, 1.9, 0, 3.6, 3);
+      bunker(-1.08, 0, 1.0, 0.9);   // the line decision: thread the right side, or blast through it
+      addSphere(-0.52, 0.3, 2.4, 0.36, { color: C.pink });
+      addSphere(1.15, 0.3, 3.6, 0.36, { color: C.cyan });
       for (const s of [-1, 1]) { pylon(s * 2.4, -0.5, -2.6, 1.3, C.pink); pylon(s * 2.4, -0.5, 2.8, 1.6, C.cyan); }
       sceneryNdc(-0.68, 0.08, 44, 2.3, 'dome', C.cyan);
       sceneryNdc(-0.72, -0.52, 38, 1.5, 'solar', C.pink);
@@ -1193,7 +1465,7 @@ const HOLES = [
   },
   {
     name: 'CRATER LEAP', par: 3, tip: 'Hit the ramp — ride the arc beads',
-    cam: { pitch: 0.64, angle: 0.5 },
+    cam: { pitch: 0.50, angle: 0.52 },
     build() {
       plat(0, 0, -4.4, 4.0, 5.4, { trim: C.cyan });
       wall(-1.85, 0, -4.4, 5.4, 0, { trim: C.cyan }); wall(1.85, 0, -4.4, 5.4, 0, { trim: C.cyan });
@@ -1220,18 +1492,20 @@ const HOLES = [
     },
   },
   {
-    name: 'SATELLITE SWEEP', par: 3, tip: 'Time the blades — or thread the gap',
-    cam: { pitch: 0.7, angle: 0.55 },
+    name: 'SATELLITE SWEEP', par: 3, tip: 'Blades, sand, bumpers — pick a line',
+    cam: { pitch: 0.46, angle: 0.60 },
     build() {
       plat(0, 0, 0, 4.4, 13, { trim: C.cyan });
       wall(-2.05, 0, 0, 13, 0, { trim: C.cyan }); wall(2.05, 0, 0, 13, 0, { trim: C.cyan });
       wall(0, 0, 6.4, 4.4, Math.PI / 2, { trim: C.pink });
       wall(0, 0, -6.4, 4.4, Math.PI / 2, { trim: C.pink });
-      const wm = makeWindmill(0.4, 1.4, 1.7);
+      const wm = makeWindmill(0.4, 1.5, 1.0);
       addSphere(-1.2, 0.32, 3.4, 0.42, { color: C.pink });
       addSphere(1.2, 0.32, 4.3, 0.42, { color: C.cyan });
       arch(-3.8, 0, 1.8, 1.9, C.lav);
-      chevrons(0, 0, -4.4, 0, -1.8, 3);
+      bunker(-1.15, 0, -1.7, 0.95);
+      bunker(1.2, 0, 2.3, 0.8);
+      chevrons(0, 0, -4.4, 0, -3.0, 2);
       chevrons(0, 0, 2.6, 0, 4.8, 3, C.pink);
       for (const s of [-1, 1]) { pylon(s * 2.5, -0.5, -4.6, 1.5, C.cyan); pylon(s * 2.5, -0.5, 4.6, 1.5, C.pink); }
       sceneryNdc(-0.70, 0.12, 44, 2.3, 'dome', C.mint);
@@ -1242,7 +1516,7 @@ const HOLES = [
   },
   {
     name: 'THE LOOP', par: 3, tip: 'Full power into the gate — or skip it',
-    cam: { pitch: 0.74, angle: 0.56 },
+    cam: { pitch: 0.52, angle: 0.60 },
     build() {
       plat(0, 0, -0.6, 4.2, 12.4, { trim: C.pink });
       wall(-1.95, 0, -0.6, 12.4, 0, { color: C.wallDeep, trim: C.cyan });
@@ -1250,8 +1524,6 @@ const HOLES = [
       wall(0, 0, 5.5, 4.2, Math.PI / 2, { color: C.wallDeep, trim: C.pink });
       wall(0, 0, -6.7, 4.2, Math.PI / 2, { color: C.wallDeep, trim: C.pink });
       makeLoop(0.9, 1.8, 0.5);
-      wall(-1.35, 0, -1.5, 1.8, 0, { color: C.wall, h: 0.3, t: 0.18, trim: C.cyan });
-      wall(1.35, 0, -1.5, 1.8, 0, { color: C.wall, h: 0.3, t: 0.18, trim: C.cyan });
       chevrons(0, 0, -3.6, 0, -0.4, 4, C.pink);
       arch(-5.0, 0, 1.75, 1.8, C.lav);
       for (const s of [-1, 1]) { pylon(s * 2.4, -0.5, -4.0, 1.4, C.cyan); pylon(s * 2.4, -0.5, 3.8, 1.4, C.pink); }
@@ -1263,19 +1535,22 @@ const HOLES = [
   },
   {
     name: 'FLOAT HOME', par: 4, tip: 'Ride the ferry, then launch home',
-    cam: { pitch: 0.66, angle: 0.5 },
+    cam: { pitch: 0.46, angle: 0.52 },
     build() {
-      plat(0, 0, -7.0, 4.0, 4.4, { trim: C.cyan });
-      wall(0, 0, -9.1, 4.0, Math.PI / 2, { trim: C.pink });
-      wall(-1.85, 0, -7.0, 4.4, 0, { trim: C.cyan }); wall(1.85, 0, -7.0, 4.4, 0, { trim: C.cyan });
-      pylon(-2.3, -0.5, -7.0, 1.4, C.pink); pylon(2.3, -0.5, -7.0, 1.4, C.pink);
-      makeMover(0, 0, -3.3, 3.3, 2.5, 1.9, 0.72, 0);
-      plat(0, 0, -0.1, 4.0, 3.8, { trim: C.cyan });
-      wall(-1.85, 0, -0.1, 3.8, 0, { trim: C.pink });
-      ramp(0, 0, 0.6, 2.8, 1.3, 0.75, 0, { trim: C.gold });
-      launchPad(0, 0, 0.5, 1.1, C.gold);
-      chevrons(0, 0, -0.9, 0, 0.5, 2, C.gold);
-      arcBeads(0, 0.85, 1.9, 0, -1.1, 5.6, 1.2, 7, C.gold);
+      // three islands with real gaps: tee -> ferry guideway -> launch deck -> green
+      plat(0, 0, -7.4, 4.0, 4.2, { trim: C.cyan });
+      wall(0, 0, -9.4, 4.0, Math.PI / 2, { trim: C.pink });
+      wall(-1.85, 0, -7.4, 4.2, 0, { trim: C.cyan }); wall(1.85, 0, -7.4, 4.2, 0, { trim: C.cyan });
+      pylon(-2.3, -0.5, -7.4, 1.4, C.pink); pylon(2.3, -0.5, -7.4, 1.4, C.pink);
+      chevrons(0, 0, -6.2, 0, -5.5, 2);
+      makeMover(0, 0, -2.6, 3.2, 2.4, 2.2, 0.7, 0);
+      plat(0, 0, 1.0, 4.0, 2.4, { trim: C.cyan });
+      wall(-1.85, 0, 1.0, 2.4, 0, { trim: C.pink });
+      wall(1.85, 0, 1.0, 2.4, 0, { trim: C.pink });
+      ramp(0, 0, 0.9, 2.8, 1.3, 0.75, 0, { trim: C.gold });
+      launchPad(0, 0, 0.8, 1.1, C.gold);
+      chevrons(0, 0, -0.3, 0, 0.7, 2, C.gold);
+      arcBeads(0, 0.9, 2.3, 0, -1.1, 5.4, 1.25, 7, C.gold);
       // the green far below & ahead
       plat(0, -1.1, 6.4, 6.0, 5.8, { trim: C.pink });
       wall(-2.85, -1.1, 6.4, 5.8, 0, { color: C.wallDeep, trim: C.pink });
@@ -1287,8 +1562,8 @@ const HOLES = [
       for (const s of [-1, 1]) pylon(s * 3.3, -1.5, 4.2, 2.0, C.cyan);
       sceneryNdc(-0.72, 0.10, 44, 2.3, 'dome', C.cyan);
       sceneryNdc(-0.74, -0.52, 38, 1.5, 'solar', C.mint);
-      teeMarker(0, 0, -7.9);
-      return { tee: V(0, BALL_R, -7.9), cup: makeCup(0, -1.1, 6.2), marks: [V(0, 1.3, 1.6)] };
+      teeMarker(0, 0, -8.3);
+      return { tee: V(0, BALL_R, -8.3), cup: makeCup(0, -1.1, 6.2), marks: [V(0, 1.3, 1.6)] };
     },
   },
 ];
@@ -1298,6 +1573,7 @@ const S = {
   cup: V(0, 0, 0), par: 2, windmill: null, loopAnim: null,
   lastShot: V(0, 0, 0), marks: [], bounds: null, baseYaw: Math.PI, center: V(0, 0, 0),
   fallT: 0, sinkT: 0, msgT: 0, stillT: 0, popT: 1, flash: 0,
+  holeT: 0, travelT: 0, fitPts: [],
 };
 const B = {
   pos: V(0, 0, 0), vel: V(0, 0, 0),
@@ -1307,7 +1583,7 @@ const B = {
 const PV = { pos: V(0, 0, 0), vel: V(0, 0, 0), grounded: false, groundOb: null, groundN: V(0, 1, 0), silent: true, hit: false };
 
 // ================= audio =================
-let AC = null, muted = false, master = null;
+let AC = null, muted = false, master = null, padOscs = null;
 function ac() {
   if (!AC) {
     try {
@@ -1331,6 +1607,8 @@ function startPad() { // soft ambient chord under everything
     const lg = a.createGain(); lg.gain.value = 0.035 / (i + 1);
     lfo.connect(lg).connect(og.gain);
     o.connect(og).connect(f); o.start(); lfo.start();
+    if (!padOscs) padOscs = [];
+    padOscs.push(o);
   });
   g.gain.setTargetAtTime(0.5, a.currentTime, 3);
 }
@@ -1353,11 +1631,47 @@ function noiseHit(dur = 0.07, vol = 0.25, freq = 900) {
   n.buffer = buf; n.connect(f).connect(g).connect(master); n.start();
 }
 const sndPutt = p => { noiseHit(0.06, 0.3, 700 + p * 600); tone(140 + p * 140, 0.16, 'sine', 0.3, 65); };
-const sndBounce = v => tone(240 + Math.min(v, 8) * 24, 0.07, 'triangle', Math.min(0.24, v * 0.032), 150);
+const sndBounce = v => { tone(240 + Math.min(v, 8) * 24, 0.07, 'triangle', Math.min(0.24, v * 0.032), 150); noiseHit(0.04, Math.min(0.14, v * 0.02), 1800); };
 const sndBoing = () => { tone(190, 0.24, 'sine', 0.3, 580); tone(390, 0.2, 'sine', 0.13, 720); };
-const sndSink = () => { tone(660, 0.16, 'sine', 0.26); setTimeout(() => tone(880, 0.16, 'sine', 0.26), 110); setTimeout(() => tone(1320, 0.34, 'sine', 0.22), 220); };
+// a little arpeggio on the cup, plus a soft shimmer under it
+const sndSink = () => {
+  [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, i === 3 ? 0.4 : 0.17, 'sine', 0.24), i * 95));
+  setTimeout(() => noiseHit(0.5, 0.06, 3200), 60);
+};
 const sndFall = () => { tone(720, 0.9, 'sine', 0.18, 60); noiseHit(0.5, 0.1, 300); };
-const sndLoop = () => { tone(260, 0.6, 'sine', 0.14, 980); };
+// the loop ride: a filter sweep that rises with the orbit
+let loopSfx = null;
+function sndLoop(on) {
+  const a = ac(); if (!a) return;
+  if (on && !loopSfx) {
+    const o = a.createOscillator(), o2 = a.createOscillator(), g = a.createGain(), f = a.createBiquadFilter();
+    o.type = 'sawtooth'; o2.type = 'sine';
+    o.frequency.value = 150; o2.frequency.value = 300;
+    f.type = 'bandpass'; f.Q.value = 6; f.frequency.value = 400;
+    g.gain.value = 0;
+    o.connect(f); o2.connect(f); f.connect(g).connect(master);
+    o.start(); o2.start();
+    g.gain.setTargetAtTime(muted ? 0 : 0.09, a.currentTime, 0.05);
+    loopSfx = { o, o2, g, f };
+  } else if (!on && loopSfx) {
+    const s = loopSfx; loopSfx = null;
+    s.g.gain.setTargetAtTime(0, a.currentTime, 0.08);
+    setTimeout(() => { try { s.o.stop(); s.o2.stop(); } catch (e) { } }, 400);
+  }
+}
+function loopSweep(k) {
+  if (!loopSfx || !AC) return;
+  loopSfx.f.frequency.setTargetAtTime(320 + k * 1500, AC.currentTime, 0.05);
+  loopSfx.o.frequency.setTargetAtTime(140 + k * 120, AC.currentTime, 0.05);
+}
+// chord roots per hole so the pad shifts as you play through the round
+const HOLE_CHORDS = [[110, 164.8, 220, 329.6], [98, 146.8, 196, 293.7], [123.5, 185, 246.9, 370],
+  [87.3, 130.8, 174.6, 261.6], [116.5, 174.6, 233.1, 349.2]];
+function setHoleChord(i) {
+  if (!AC || !padOscs) return;
+  const ch = HOLE_CHORDS[i % HOLE_CHORDS.length];
+  padOscs.forEach((o, k) => o.frequency.setTargetAtTime(ch[k % ch.length], AC.currentTime, 1.2));
+}
 let rollNode = null, rollGain = null;
 function rollSound(on, speed) {
   const a = ac(); if (!a || muted) return;
@@ -1435,6 +1749,10 @@ const confetti = particleSystem(260, 0.15, 2.1);
 const confettiColors = [0xff6fb2, 0x5fe4ff, 0x7ff0c4, 0xffcf6b, 0xffffff, 0xa08ce6].map(c => new THREE.Color(c));
 const sparks = particleSystem(110, 0.055, 4.5);
 const sparkColors = [new THREE.Color(0xffffff), new THREE.Color(0x9fe8ff), new THREE.Color(0xffd0e8)];
+// moon dust: slow, pale puffs on every bounce, putt and roll — the course's own atmosphere
+const puffs = particleSystem(240, 0.1, 1.1);
+const dustColors = [new THREE.Color(0xdfe8ff), new THREE.Color(0xa8c4f0), new THREE.Color(0xffffff)];
+const sandColors = [new THREE.Color(0xffd9a0), new THREE.Color(0xe8b878), new THREE.Color(0xfff0d0)];
 
 // ball trail — glowing fading beads
 const trail = (() => {
@@ -1507,6 +1825,7 @@ function collideBox(b, ob) {
   if (ob.kind === 'blade' && S.windmill) {
     _v1.copy(b.pos).sub(S.windmill.hub);
     _v3.copy(S.windmill.omega).cross(_v1);
+    if (_v3.length() > 1.6) _v3.setLength(1.6);   // the blades flick, they do not catapult
   }
   _v1.copy(b.vel).sub(_v3);
   const vn = _v1.dot(_v2);
@@ -1522,6 +1841,7 @@ function collideBox(b, ob) {
           sndBounce(-vn);
           addShake(Math.min(0.3, -vn * 0.03));
           sparks.burst(b.pos, sparkColors, 9, 2.4, 1.6);
+          puffs.burst(b.pos, dustColors, 7, 1.5, 1.1);
           if (-vn > 3.5) { hitStop(0.06); fovKick(0.5); squash = 1; }
         }
       }
@@ -1550,6 +1870,7 @@ function collideSphere(b, ob) {
     if (!b.silent) {
       sndBoing(); addShake(0.22); hitStop(0.05); squash = 1;
       sparks.burst(b.pos, sparkColors, 14, 3, 2.2);
+      puffs.burst(b.pos, dustColors, 8, 1.6, 1.2);
     }
   }
 }
@@ -1565,33 +1886,40 @@ function stepBall(b, dt) {
   if (b.grounded && b.groundOb && b.groundOb.vel.lengthSq() > 0) b.pos.addScaledVector(b.groundOb.vel, dt);
   if (b.grounded) {
     const sp = b.vel.length();
+    const sand = inSand(b.pos);
+    if (sand) b.sandT = (b.sandT || 0) + dt; else b.sandT = 0;
     if (sp > 0) {
-      // turf drag: strong enough that a full-power shot lands short of the end wall
-      // instead of rocketing back down the lane (that was the old "one stroke, no progress")
-      const dec = (1.5 + sp * 0.28) * dt;
+      // turf drag: the ball settles in ~2.5 s instead of crawling for five. The extra
+      // "creep kill" below the last 0.9 m/s removes the dead crawl at the end of a roll.
+      const dec = (1.8 + sp * 0.26) * (sp < 0.9 ? 2.3 : 1) * (sand ? 5.5 : 1) * dt;
       const ns = Math.max(0, sp - dec);
       b.vel.multiplyScalar(ns / sp);
+    }
+    if (sand && sp > 0.6 && !b.silent && Math.random() < dt * 26) {
+      puffs.burst(b.pos, sandColors, 3, 1.1, 1.5);
     }
   }
 }
 
 // ---------- shot preview: run the real physics on a dummy ball ----------
 const previewPts = [];
+let previewFell = false;
 function simulateShot(dir, speed) {
   previewPts.length = 0;
+  previewFell = false;
   PV.pos.copy(B.pos); PV.vel.copy(dir).multiplyScalar(speed);
   PV.grounded = false; PV.groundOb = null; PV.hit = false;
   const dt = 1 / 60;
   let hits = 0, quiet = 0;
-  for (let i = 0; i < 320; i++) {
+  for (let i = 0; i < 460; i++) {
     stepBall(PV, dt);
     if (i % 2 === 0) previewPts.push(PV.pos.x, PV.pos.y, PV.pos.z);
-    if (PV.hit) { hits++; quiet = 0; if (hits >= 3) break; }
+    if (PV.hit) { hits++; quiet = 0; if (hits >= 6) break; }
     else quiet++;
-    if (PV.pos.y < -8 || Math.abs(PV.pos.x) > 40 || Math.abs(PV.pos.z) > 40) break;
+    if (PV.pos.y < -8 || Math.abs(PV.pos.x) > 40 || Math.abs(PV.pos.z) > 40) { previewFell = true; break; }
     // keep drawing through bounces, but stop once it settles (or after a long safety window)
     if (PV.grounded && PV.vel.length() < 0.45) break;
-    if (hits > 0 && quiet > 90) break; // bounced then nothing happening for 1.5 s
+    if (hits > 0 && quiet > 100) break; // bounced then nothing happening for ~1.7 s
   }
   return PV.pos.clone();
 }
@@ -1604,7 +1932,7 @@ function loopTrigger() {
         B.pos.z > lp.c.z - 1.6 && B.pos.z < lp.c.z - 0.25 &&
         B.pos.y < 0.9 && B.vel.z > 3.3) {
       S.loopAnim = { lp, th: -lp.gapHalf * 0.9, v: Math.max(B.vel.length() * 0.96, 5.1), Rb: lp.R - 0.18 - BALL_R, th0: -lp.gapHalf * 0.9 };
-      sndLoop();
+      sndLoop(true);
       addShake(0.16);
       fovKick(0.5);
       break;
@@ -1617,14 +1945,15 @@ function updateLoopAnim(dt) {
   const { lp } = la;
   la.v -= G_MOON * Math.sin(la.th) * dt;
   la.th += (la.v / la.Rb) * dt;
+  loopSweep(Math.max(0, Math.min(1, (la.th - la.th0) / (Math.PI * 2))));
   if (la.v < 1.1) { // stalled on the track: drop back with feedback
-    S.loopAnim = null; B.vel.set(0, -1, -0.6);
+    S.loopAnim = null; sndLoop(false); B.vel.set(0, -1, -0.6);
     showMsg('NEED MORE SPEED', 'PUTT HARDER INTO THE LOOP', 1200);
     sndFall();
     return;
   }
   if (la.th - la.th0 >= Math.PI * 2) {
-    S.loopAnim = null;
+    S.loopAnim = null; sndLoop(false);
     B.pos.set(B.pos.x, BALL_R, lp.c.z + 0.35);
     B.vel.set(0, 0, Math.max(la.v * 0.85, 3));
     sndBounce(4); addShake(0.26); hitStop(0.07); fovKick(0.6); squash = 1;
@@ -1666,12 +1995,17 @@ function updateDynamics(t, dt) {
     else if (p.setMat) p.setMat.opacity = Math.max(0.05, v);
     else if (p.obj) p.obj.material.opacity = Math.max(0.05, v);
   }
+  for (let i = 0; i < sweepers.length; i++) {
+    sweepers[i].rotation.z = Math.sin(t * 0.22 + i * 1.7) * 0.35;
+  }
   for (const d of dynParts) {
     if (d.flow) { d.tex.offset.x += d.flow * dt; continue; }
     d.obj.rotation.y += d.spin * dt;
     d.obj.position.y = d.y0 + Math.sin(t * 1.4 + d.bob) * 0.09;
   }
   if (flagGroup) {
+    const ar = flagGroup.getObjectByName('aimring');
+    if (ar) { ar.rotation.z = t * 0.25; ar.material.opacity = 0.42 + Math.sin(t * 2.2) * 0.12; }
     const flag = flagGroup.getObjectByName('flag');
     if (flag) {
       const pos = flag.geometry.attributes.position, base = flag.userData.base;
@@ -1683,7 +2017,7 @@ function updateDynamics(t, dt) {
       flag.rotation.y = Math.sin(t * 1.6) * 0.22;
     }
     const shaft = flagGroup.getObjectByName('shaft');
-    if (shaft) { shaft.material.opacity = 0.075 + Math.sin(t * 2.1) * 0.035; shaft.rotation.y = t * 0.5; }
+    if (shaft) { shaft.material.opacity = 0.04 + Math.sin(t * 2.1) * 0.018; shaft.rotation.y = t * 0.5; }
   }
   if (pinMarker) {
     pinMarker.position.y = 2.5 + Math.sin(t * 1.9) * 0.13;
@@ -1694,6 +2028,7 @@ function updateDynamics(t, dt) {
 const $ = id => document.getElementById(id);
 const hudEl = $('hud'), msgEl = $('msg'), hintEl = $('hint'), pipsEl = $('pips');
 const powerEl = $('power'), powFill = $('powfill'), powVal = $('powerval'), lockEl = $('locksnap');
+const reachEl = $('reach'), pinEl = $('pind');
 const fadeEl = $('fade'), flashEl = $('flash');
 
 let msgTimer = 0;
@@ -1818,6 +2153,7 @@ function camCollideDist(focus, dirv, len) {
     const tt = len * i / STEPS;
     _cc1.copy(focus).addScaledVector(dirv, tt);
     for (const ob of colBoxes) {
+      if (ob.kind === 'ground') continue;   // the camera sits over the green: never "collide" with the floor
       _cc2.copy(_cc1).sub(ob.c).applyQuaternion(_ccq.copy(ob.q).invert());
       const m = 0.3;
       if (Math.abs(_cc2.x) < ob.e.x + m && Math.abs(_cc2.y) < ob.e.y + m && Math.abs(_cc2.z) < ob.e.z + m) {
@@ -1831,59 +2167,84 @@ function camCollideDist(focus, dirv, len) {
 }
 const _cupTop = new THREE.Vector3();
 const _fitAll = [];
+const _fitB = [], _fp1 = new THREE.Vector3(), _fp2 = new THREE.Vector3();
+// The one framing rule of the game: the BALL and the PIN are always both comfortably in
+// frame, and the distance is the analytic fit of exactly those two points. That is smooth
+// by construction (no separate "wide" and "roll" rules to yoyo between), it keeps the ball
+// big enough to read on long lanes, and it never crops the pin.
+function framingDist(yaw, pitch) {
+  _fp1.copy(B.pos); _fp1.y += 0.25;
+  _fp2.copy(S.cup); _fp2.y += 0.9;
+  _fitB.length = 0; _fitB.push(_fp1, _fp2, _fp2.clone().setY(_fp2.y + 1.4));
+  const d = fitDist(cam.focus, _fitB, yaw, pitch, 0.62);
+  return Math.max(7.0, Math.min(17, d));
+}
 function updateCameraTarget(dt) {
   const h = HOLES[S.holeIdx];
   const yaw = S.baseYaw + view.yawOff;
-  const pitch = Math.max(0.2, Math.min(1.35, h.cam.pitch + view.pitchOff));
+  const pitch = Math.max(0.17, Math.min(1.25, h.cam.pitch + view.pitchOff));
   const moving = S.state === 'rolling' || S.state === 'falling';
+  S.holeT += dt;
   if (S.state === 'menu') {
     // hero shot for the title screen: low, close, and pushed to the right of frame
     // so the left-hand title block sits over empty space
     const mr = _v2.set(Math.cos(S.baseYaw), 0, -Math.sin(S.baseYaw)); // screen right
-    cam.tFocus.copy(S.center).addScaledVector(mr, -4.6);
-    cam.tFocus.y = S.center.y - 0.8;
+    cam.tFocus.copy(S.center).addScaledVector(mr, -4.2);
+    cam.tFocus.y = S.center.y - 0.4;
     cam.tDist = (S.menuDist || S.holeDist || 16) * view.distMul;
-    cam.tPitch = 0.54;
+    cam.tPitch = 0.40;
     cam.tYaw = yaw;
-  } else if (!moving && (S.state === 'ready' || S.state === 'aiming' || S.state === 'sunk')) {
-    // frame the ball and the pin together
+  } else if (S.state === 'sunk') {
+    // celebration: close on the cup, drifting slowly around it — framing the whole course
+    // from 22 m made the ball-drop unreadable
+    _fp1.copy(S.cup); _fp1.y += 0.35;
+    _fp2.copy(S.cup); _fp2.x += 2.6; _fp2.y += 1.4;
+    _fitB.length = 0; _fitB.push(_fp1, _fp2);
+    cam.tFocus.copy(S.cup); cam.tFocus.y = S.cup.y + 0.45;
+    const sy2 = yaw + Math.sin(S.sinkT * 0.45) * 0.16;
+    cam.tDist = Math.max(9.5, Math.min(13, fitDist(cam.tFocus, _fitB, sy2, pitch + 0.10, 0.58))) * view.distMul;
+    cam.tPitch = pitch + 0.10;
+    cam.tYaw = sy2;
+  } else if (!moving) {
+    // aim view: ball + pin, focus biased toward the ball so the ball never sits dead centre
     _v1.copy(S.cup).sub(B.pos); _v1.y = 0;
-    const d = _v1.length();
-    const bias = Math.min(0.3, 2.6 / Math.max(2, d));
+    const dd = _v1.length();
+    const bias = Math.min(0.34, 1.6 / Math.max(2, dd));
     cam.tFocus.copy(B.pos).addScaledVector(_v1, bias);
-    cam.tFocus.y = (B.pos.y + S.cup.y) * 0.5 + 0.15;
+    cam.tFocus.y = (B.pos.y + S.cup.y) * 0.5 + 0.1;
+    cam.tDist = framingDist(yaw, pitch);
+    // opening seconds of a hole: a slow establishing pull so you see the whole hole first
+    if (S.holeT < 2.4) {
+      const k = 1 - Math.pow(1 - Math.min(1, S.holeT / 2.4), 2);
+      cam.tDist = (S.holeDist + (cam.tDist - S.holeDist) * k) * view.distMul;
+    } else cam.tDist *= view.distMul;
     cam.tPitch = pitch;
   } else {
-    // travel: keep the ball, the pin and the stretch of course around the ball in frame
+    // travel: keep ball + pin, look slightly ahead of the ball
     if (S.state === 'falling') cam.tFocus.copy(S.lastShot);
     else cam.tFocus.copy(B.pos);
     if (moving && S.state !== 'falling') {
       _v1.copy(B.vel); _v1.y = 0;
       const sp = _v1.length();
-      if (sp > 0.4) cam.tFocus.addScaledVector(_v1.normalize(), Math.min(1.8, sp * 0.2));
+      if (sp > 0.5) cam.tFocus.addScaledVector(_v1.normalize(), Math.min(1.6, sp * 0.16));
     }
     cam.tFocus.y = B.pos.y + 0.1;
     if (S.bounds) { // never follow the ball off the course
-      cam.tFocus.y = Math.max(cam.tFocus.y, S.bounds.min.y - 0.2);
-      cam.tFocus.x = Math.max(S.bounds.min.x - 1.5, Math.min(S.bounds.max.x + 1.5, cam.tFocus.x));
-      cam.tFocus.z = Math.max(S.bounds.min.z - 1.5, Math.min(S.bounds.max.z + 1.5, cam.tFocus.z));
-      if (cam.tFocus.distanceTo(B.pos) > 5) cam.tFocus.copy(S.lastShot);
+      cam.tFocus.y = Math.max(cam.tFocus.y, S.bounds.min.y - 0.4);
+      cam.tFocus.x = Math.max(S.bounds.min.x - 2, Math.min(S.bounds.max.x + 2, cam.tFocus.x));
+      cam.tFocus.z = Math.max(S.bounds.min.z - 2, Math.min(S.bounds.max.z + 2, cam.tFocus.z));
+      if (cam.tFocus.distanceTo(B.pos) > 6) cam.tFocus.copy(S.lastShot);
     }
-    cam.tPitch = Math.min(1.35, pitch + 0.04);
+    // dolly in for the first moments of travel (the ball is the story), then open out
+    const tt = Math.min(1, S.travelT / 0.75);
+    const dolly = 0.82 + 0.18 * tt;
+    cam.tDist = framingDist(yaw, pitch) * dolly * view.distMul + (S.loopAnim ? 1.5 : 0);
+    cam.tPitch = Math.min(1.25, pitch + 0.03);
   }
-  // One distance rule for the whole hole: wide (the entire course) while the ball is
-  // still far from the pin, easing in to a tight putt view as it gets close. Deriving it
-  // from an analytic fit every frame made the camera yoyo between 8 m and 26 m.
-  if (S.state !== 'menu') {
-    const dcup = (S.state === 'falling' ? S.lastShot : B.pos).distanceTo(S.cup);
-    const t = Math.max(0, Math.min(1, (dcup - 2.2) / 6.5));
-    const wide = S.holeDist || 16;
-    cam.tDist = (12 + (wide - 12) * (t * t * (3 - 2 * t))) * view.distMul + (S.loopAnim ? 2 : 0);
-  }
-  cam.tDist = Math.max(6, Math.min(30, cam.tDist));
+  cam.tDist = Math.max(6, Math.min(34, cam.tDist));
   cam.tYaw = yaw;
 
-  const kf = 1 - Math.pow(0.0009, dt), kd = 1 - Math.pow(0.02, dt), ky = 1 - Math.pow(0.0004, dt);
+  const kf = 1 - Math.pow(0.0006, dt), kd = 1 - Math.pow(0.012, dt), ky = 1 - Math.pow(0.0002, dt);
   cam.focus.lerp(cam.tFocus, kf);
   cam.dist += (cam.tDist - cam.dist) * kd;
   cam.yaw += (cam.tYaw - cam.yaw) * ky;
@@ -1943,24 +2304,88 @@ function screenToWorld(px, py, out) {
   out.copy(ro).addScaledVector(rd, t);
 }
 
-const aim = { active: false, power: 0, dir: new THREE.Vector3(0, 0, 1), sx: 0, sy: 0, snapped: false };
+const aim = { active: false, power: 0, dir: new THREE.Vector3(0, 0, 1), sx: 0, sy: 0, snapped: false, smooth: 0 };
 const orbit = { active: false, lx: 0, ly: 0 };
 const lastPointer = { x: 0, y: 0 };
 let hintDone = false;
 setTimeout(() => { if (!hintDone) hintEl.style.opacity = 0; }, 11000);
 
 canvas.addEventListener('contextmenu', e => e.preventDefault());
+// --- touch: one finger aims, two fingers orbit + pinch-zoom ---
+const touches = new Map();
+let pinch0 = 0, dist0 = 1;
 canvas.addEventListener('pointerdown', e => {
   ac();
   if (paused) return;
-  canvas.setPointerCapture(e.pointerId);
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) { }
+  if (e.pointerType === 'touch') {
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size === 2) {
+      // a second finger cancels the putt and takes over the camera
+      if (aim.active) cancelAim();
+      const a = [...touches.values()];
+      pinch0 = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); dist0 = view.distMul;
+      orbit.lx = (a[0].x + a[1].x) / 2; orbit.ly = (a[0].y + a[1].y) / 2;
+      orbit.active = true;
+      return;
+    }
+  }
   if (e.button === 2) { orbit.active = true; orbit.lx = e.clientX; orbit.ly = e.clientY; return; }
   if (e.button === 0 && S.state === 'ready') {
     aim.active = true; S.state = 'aiming'; aim.sx = e.clientX; aim.sy = e.clientY; aim.power = 0;
+    lastPointer.x = e.clientX; lastPointer.y = e.clientY;
+    updateAim(e.clientX, e.clientY);
     powerEl.classList.add('on');
     document.body.classList.add('aiming');
   }
 });
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch' && touches.has(e.pointerId)) {
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (orbit.active && touches.size >= 2) {
+      const a = [...touches.values()];
+      const d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+      if (pinch0 > 12) view.distMul = Math.max(0.5, Math.min(1.8, dist0 * pinch0 / d));
+      const cx = (a[0].x + a[1].x) / 2, cy = (a[0].y + a[1].y) / 2;
+      view.yawOff -= (cx - orbit.lx) * 0.006;
+      view.pitchOff = Math.max(-0.42, Math.min(0.72, view.pitchOff + (cy - orbit.ly) * 0.005));
+      orbit.lx = cx; orbit.ly = cy;
+      return;
+    }
+  }
+});
+function cancelAim() {
+  aim.active = false;
+  powerEl.classList.remove('on');
+  document.body.classList.remove('aiming');
+  previewPts.length = 0; aimDots.count = 0;
+  landRing.visible = false; stopRing.visible = false;
+  bandMesh.visible = false; bandDot.visible = false; dial.visible = false;
+  if (S.state === 'aiming') S.state = 'ready';
+}
+// Power is measured in SCREEN pixels, not world metres: the old world-space mapping meant
+// zooming in made every drag hit 100% and the meter lied about what the camera showed.
+const POWER_PX = () => Math.min(innerWidth, innerHeight) * 0.34;
+function updateAim(px, py) {
+  screenToWorld(aim.sx, aim.sy, _pA);
+  screenToWorld(px, py, _pB);
+  _v1.copy(_pA).sub(_pB); _v1.y = 0;
+  const wlen = _v1.length();
+  const pxLen = Math.hypot(px - aim.sx, py - aim.sy);
+  aim.power = Math.max(0, Math.min(1, pxLen / POWER_PX()));
+  if (wlen > 0.02) {
+    aim.dir.copy(_v1.divideScalar(wlen));
+    // lane snap: a near-straight drag locks onto the fairway axis, so an awkward camera
+    // yaw can never fire the ball 20 degrees off the line. Aimed at the pin, not blindly +z.
+    _v2.copy(S.cup).sub(B.pos); _v2.y = 0;
+    if (_v2.lengthSq() > 0.01) {
+      _v2.normalize();
+      const ang = Math.acos(Math.max(-1, Math.min(1, aim.dir.dot(_v2))));
+      aim.snapped = ang < 0.30;
+      if (aim.snapped) aim.dir.copy(_v2);
+    }
+  }
+}
 canvas.addEventListener('pointermove', e => {
   if (orbit.active) {
     view.yawOff -= (e.clientX - orbit.lx) * 0.006;
@@ -1968,34 +2393,24 @@ canvas.addEventListener('pointermove', e => {
     orbit.lx = e.clientX; orbit.ly = e.clientY;
     return;
   }
-  if (aim.active) {
-    screenToWorld(aim.sx, aim.sy, _pA);
-    screenToWorld(e.clientX, e.clientY, _pB);
-    _v1.copy(_pA).sub(_pB); _v1.y = 0;
-    const len = _v1.length();
-    aim.power = Math.max(0, Math.min(1, len / 3.2));
-    if (len > 0.05) {
-      aim.dir.copy(_v1.divideScalar(len));
-      // lane snap: near-straight drags lock onto the lane axis, so an awkward
-      // camera yaw can never fire the ball 20 degrees off the fairway
-      const az = Math.sign(S.cup.z - B.pos.z) || 1;
-      const dot = Math.max(-1, Math.min(1, aim.dir.z * az));
-      const ang = Math.acos(dot);
-      aim.snapped = ang < 0.26;
-      if (aim.snapped) aim.dir.set(0, 0, az);
-    }
-  }
+  if (aim.active) updateAim(e.clientX, e.clientY);
 });
 addEventListener('pointerup', e => {
+  if (e.pointerType === 'touch') {
+    touches.delete(e.pointerId);
+    if (touches.size < 2) { orbit.active = false; pinch0 = 0; }
+  }
   if (e.button === 2) { orbit.active = false; return; }
   if (aim.active) {
-    aim.active = false;
-    powerEl.classList.remove('on');
-    document.body.classList.remove('aiming');
-    previewPts.length = 0; aimDots.count = 0; landRing.visible = false; bandMesh.visible = false;
-    if (S.state === 'aiming') S.state = 'ready';
-    if (S.state === 'ready' && aim.power > 0.04) shoot(aim.power);
+    const p = aim.power;
+    cancelAim();
+    if (S.state === 'ready' && p > 0.05) shoot(p);
   }
+});
+addEventListener('pointercancel', e => {
+  touches.delete(e.pointerId);
+  if (touches.size < 2) { orbit.active = false; pinch0 = 0; }
+  if (aim.active) cancelAim();
 });
 canvas.addEventListener('wheel', e => {
   view.distMul = Math.max(0.55, Math.min(1.7, view.distMul + e.deltaY * 0.0011));
@@ -2027,6 +2442,7 @@ function toggleMute() {
 
 function shoot(power) {
   S.strokes++;
+  S.travelT = 0;
   S.lipShown = false;
   S.lastShot.copy(B.pos);
   const sp = MIN_SHOT + power * (MAX_SHOT - MIN_SHOT);
@@ -2037,39 +2453,80 @@ function shoot(power) {
   fovKick(0.3 + power * 0.5);
   squash = 0.8;
   sparks.burst(B.pos, sparkColors, 10, 2, 1.3);
+  puffs.burst(B.pos, inSand(B.pos) ? sandColors : dustColors, 10, 1.8, 1.0);
   updateHUD();
   if (!hintDone) { hintDone = true; hintEl.style.opacity = 0; }
 }
 
 // ================= aim visuals =================
+const AIM_N = 200;
 const aimDots = new THREE.InstancedMesh(
-  new THREE.SphereGeometry(0.06, 10, 8),
-  new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }),
-  160
+  new THREE.SphereGeometry(0.055, 10, 8),
+  new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }),
+  AIM_N
 );
 {
   const g = aimDots.geometry;
   g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
 }
-aimDots.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(160 * 3), 3);
+aimDots.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(AIM_N * 3), 3);
 aimDots.count = 0; aimDots.frustumCulled = false;
 scene.add(aimDots);
-const landRing = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.4, 40),
-  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.26, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+const landRing = new THREE.Mesh(new THREE.RingGeometry(0.26, 0.4, 40),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
 landRing.rotation.x = -Math.PI / 2;
 landRing.visible = false;
 scene.add(landRing);
-const bandGeo = new THREE.CylinderGeometry(0.035, 0.035, 1, 6);
+// a second, slower ring under it: reads as "the ball stops here"
+const stopRing = new THREE.Mesh(new THREE.RingGeometry(0.44, 0.5, 44),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+stopRing.rotation.x = -Math.PI / 2;
+stopRing.visible = false;
+scene.add(stopRing);
+// ---- power dial right at the ball: your eyes stay on the ball, not on the HUD ----
+const dialMat = new THREE.ShaderMaterial({
+  uniforms: { fill: { value: 0 }, col: { value: new THREE.Color(0x5fe4ff) }, pulse: { value: 0 } },
+  transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide,
+  blending: THREE.AdditiveBlending,
+  vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader: `
+    varying vec2 vUv; uniform float fill; uniform vec3 col; uniform float pulse;
+    void main(){
+      vec2 p = vUv*2.0-1.0;
+      float r = length(p);
+      float band = smoothstep(0.70,0.78,r) * (1.0 - smoothstep(0.92,1.0,r));
+      if (band < 0.01) discard;
+      float a = atan(p.x, p.y);
+      float tt = fract((a + 3.14159265) / 6.28318530 + 0.75);
+      float on = step(tt, fill);
+      float tick = step(0.16, fract(tt*36.0));
+      float head = smoothstep(0.04, 0.0, abs(tt - fill));
+      vec3 c = mix(col * 0.35, col * 1.05, on) + col * head * 1.2;
+      float alpha = band * tick * (0.2 + 0.6 * on + head * 0.8 + pulse * 0.12);
+      gl_FragColor = vec4(c, alpha);
+    }`,
+});
+const dial = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), dialMat);
+dial.rotation.x = -Math.PI / 2;
+dial.visible = false;
+scene.add(dial);
+const bandGeo = new THREE.CylinderGeometry(0.032, 0.032, 1, 6);
 bandGeo.translate(0, 0.5, 0);
-const bandMesh = new THREE.Mesh(bandGeo, new THREE.MeshBasicMaterial({ color: C.pink, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
+const bandMesh = new THREE.Mesh(bandGeo, new THREE.MeshBasicMaterial({ color: C.pink, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));
 bandMesh.visible = false;
 scene.add(bandMesh);
-const bandDot = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), new THREE.MeshBasicMaterial({ color: C.pink, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
+const bandDot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), new THREE.MeshBasicMaterial({ color: C.pink, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending }));
 bandDot.visible = false;
 scene.add(bandDot);
+// ready pulse: a soft ring that blooms off the ball when it comes to rest
+const readyRing = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.42, 40),
+  new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+readyRing.rotation.x = -Math.PI / 2;
+scene.add(readyRing);
+let readyT = 9;
 
 const _cA = new THREE.Color(0x5fe4ff), _cB = new THREE.Color(0x7ff0c4), _cC = new THREE.Color(0xffcf6b), _cD = new THREE.Color(0xff6fb2);
-const _cT = new THREE.Color();
+const _cT = new THREE.Color(), _cP = new THREE.Color();
 function powerColor(p, out) {
   if (p < 0.34) out.lerpColors(_cA, _cB, p / 0.34);
   else if (p < 0.7) out.lerpColors(_cB, _cC, (p - 0.34) / 0.36);
@@ -2078,28 +2535,50 @@ function powerColor(p, out) {
 }
 const _dummy = new THREE.Object3D();
 const UPV = new THREE.Vector3(0, 1, 0), _dirv = new THREE.Vector3();
+let aimReach = 0, simClock = 0;
 function updateAimVisuals(dt) {
   const show = aim.active && (S.state === 'aiming' || S.state === 'ready');
+  if (aim.simPower !== undefined) { // screenshot harness: no pointer events to drive it
+    aim.power = aim.simPower;
+    _v1.copy(aim.dir);
+    const px = POWER_PX() * aim.power;
+    const sx = innerWidth * 0.5, sy = innerHeight * 0.55;
+    aim.sx = sx; aim.sy = sy;
+    lastPointer.x = sx; lastPointer.y = sy + px;
+  } else simClock += dt;
   if (!show) {
     if (aimDots.count) { aimDots.count = 0; }
-    landRing.visible = false; bandMesh.visible = false; bandDot.visible = false;
+    landRing.visible = false; stopRing.visible = false;
+    bandMesh.visible = false; bandDot.visible = false; dial.visible = false;
     lockEl.classList.remove('on');
+    readyT += dt;
+    if (readyT < 1) {
+      const k = readyT;
+      readyRing.position.set(B.pos.x, B.pos.y - BALL_R + 0.03, B.pos.z);
+      readyRing.scale.setScalar(1 + k * 3.2);
+      readyRing.material.opacity = Math.max(0, 0.55 * (1 - k));
+    } else readyRing.material.opacity = 0;
     return;
   }
+  readyT = 9; readyRing.material.opacity = 0;
   const p = aim.power;
   powerColor(p, _cT);
   // simulate the shot and draw the real arc
   const speed = MIN_SHOT + p * (MAX_SHOT - MIN_SHOT);
   const land = simulateShot(aim.dir, speed);
-  const n = Math.min(160, previewPts.length / 3);
+  // smoothed: on holes with moving parts (windmill, ferry) the raw number flickered every frame
+  const rawReach = Math.hypot(land.x - B.pos.x, land.z - B.pos.z);
+  aimReach = aim.smooth === undefined || previewFell ? rawReach : aim.smooth + (rawReach - aim.smooth) * Math.min(1, dt * 9);
+  aim.smooth = aimReach;
+  const n = Math.min(AIM_N, previewPts.length / 3);
   for (let i = 0; i < n; i++) {
     _dummy.position.set(previewPts[i * 3], previewPts[i * 3 + 1], previewPts[i * 3 + 2]);
     const k = i / Math.max(1, n - 1);
-    _dummy.scale.setScalar(1.15 - k * 0.55);
+    _dummy.scale.setScalar(1.25 - k * 0.6);
     _dummy.updateMatrix();
     aimDots.setMatrixAt(i, _dummy.matrix);
-    const c = _cT.clone().multiplyScalar(0.55 + 0.45 * (1 - k));
-    aimDots.instanceColor.setXYZ(i, c.r, c.g, c.b);
+    _cP.copy(_cT).multiplyScalar(0.5 + 0.4 * (1 - k));
+    aimDots.instanceColor.setXYZ(i, _cP.r, _cP.g, _cP.b);
   }
   aimDots.count = n;
   aimDots.instanceMatrix.needsUpdate = true;
@@ -2107,14 +2586,23 @@ function updateAimVisuals(dt) {
   // landing marker
   landRing.position.copy(land); landRing.position.y += 0.04;
   const pulse = 1 + Math.sin(performance.now() / 130) * 0.12;
-  landRing.scale.setScalar(pulse * (0.7 + p * 0.7));
+  landRing.scale.setScalar(pulse * (0.85 + p * 0.5));
   landRing.material.color.copy(_cT);
   landRing.visible = true;
-  // slingshot band behind the ball
-  screenToWorld(aim.sx, aim.sy, _pA);
-  screenToWorld(lastPointer.x, lastPointer.y, _pB);
-  _v2.copy(_pB).sub(_pA); _v2.y = 0;
-  const bl = Math.min(_v2.length(), 3.4);
+  stopRing.position.copy(land); stopRing.position.y += 0.03;
+  stopRing.scale.setScalar(1 + Math.sin(performance.now() / 260) * 0.08);
+  stopRing.material.color.copy(_cT);
+  stopRing.visible = n > 3;
+  // power dial hugging the ball
+  dial.position.set(B.pos.x, B.pos.y - BALL_R + 0.05, B.pos.z);
+  dial.rotation.z = -Math.atan2(aim.dir.x, aim.dir.z) + Math.PI;
+  dialMat.uniforms.fill.value = p;
+  dialMat.uniforms.col.value.copy(_cT);
+  dialMat.uniforms.pulse.value = 0.5 + 0.5 * Math.sin(performance.now() / 180);
+  dial.visible = true;
+  // slingshot band behind the ball (screen length, so it never leaves the fairway)
+  const bl = Math.min(3.2, 0.55 + aim.power * 2.4);
+  _v2.copy(aim.dir).multiplyScalar(-1);
   if (bl > 0.12) {
     _v2.normalize();
     bandMesh.position.copy(B.pos); bandMesh.position.y -= 0.08;
@@ -2127,7 +2615,39 @@ function updateAimVisuals(dt) {
   powFill.style.width = (p * 100).toFixed(0) + '%';
   powVal.textContent = Math.round(p * 100) + '%';
   lockEl.classList.toggle('on', aim.snapped);
+  // how far this shot actually goes, next to how far the pin is
+  const pinD = Math.hypot(S.cup.x - B.pos.x, S.cup.z - B.pos.z);
+  if (previewFell) {
+    reachEl.textContent = 'INTO THE VOID';
+    reachEl.style.color = '#ff6fb2';
+  } else {
+    reachEl.textContent = 'REACHES ' + aimReach.toFixed(1) + ' M';
+    reachEl.style.color = aimReach >= pinD - 0.35 ? '#7ff0c4' : '#ffcf6b';
+  }
+  pinEl.textContent = 'PIN ' + pinD.toFixed(1) + ' M';
 }
+// ---- onboarding ghost: shows the drag gesture next to the ball until the first putt ----
+const ghostEl = $('ghost'), ghostRot = $('ghostrot');
+const _gp = new THREE.Vector3();
+let ghostOn = false;
+function updateGhost() {
+  const want = S.state === 'ready' && S.strokes === 0 && S.holeT > 1.1 && !aim.active && !paused && !transitioning;
+  if (want !== ghostOn) { ghostOn = want; ghostEl.classList.toggle('on', want); }
+  if (!want) return;
+  _gp.copy(B.pos).project(camera);
+  const x = (_gp.x * 0.5 + 0.5) * innerWidth, y = (-_gp.y * 0.5 + 0.5) * innerHeight;
+  ghostEl.style.transform = 'translate(' + x.toFixed(0) + 'px,' + y.toFixed(0) + 'px)';
+  // point the gesture away from the pin (you drag BACK, the ball goes forward)
+  _v1.copy(S.cup).sub(B.pos); _v1.y = 0;
+  if (_v1.lengthSq() > 0.01) {
+    const a = _v1.normalize().clone().add(B.pos).project(camera);
+    const b = B.pos.clone().project(camera);
+    const ang = Math.atan2((-a.y * 0.5 + 0.5) * innerHeight - (-b.y * 0.5 + 0.5) * innerHeight,
+      (a.x * 0.5 + 0.5) * innerWidth - (b.x * 0.5 + 0.5) * innerWidth);
+    ghostRot.style.transform = 'rotate(' + (ang + Math.PI).toFixed(3) + 'rad)';
+  }
+}
+
 // ================= hole flow =================
 let transitioning = false;
 function fadeThen(fn) {
@@ -2141,25 +2661,34 @@ function fadeThen(fn) {
   }, 320);
 }
 
-// Park the Earth at a fixed spot of the frame (lower-right: clear of the course diagonal
-// and of every HUD panel) instead of guessing world offsets.
+// Park the Earth as a real landmark: a fixed WORLD position solved once per hole from the
+// default camera basis, high in the sky. Re-anchoring it to the camera every frame made it
+// drift across the fairway like a beach ball sitting on the course.
 const _eF = new THREE.Vector3(), _eR = new THREE.Vector3(), _eU = new THREE.Vector3();
-function placeEarth() {
-  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
-  _eF.set(-Math.sin(cam.yaw) * cp, -sp, -Math.cos(cam.yaw) * cp).normalize(); // camera forward
-  _eR.set(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)).normalize();              // screen right
-  _eU.crossVectors(_eR, _eF).normalize();                                     // screen up
-  const D = 300;
-  const tanV = Math.tan(camera.fov * Math.PI / 360), tanH = tanV * camera.aspect;
-  earthGroup.position.copy(cam.focus)
+function placeEarth(center, yaw, pitch, nx, ny) {
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  _eF.set(-Math.sin(yaw) * cp, -sp, -Math.cos(yaw) * cp).normalize();  // where the camera looks
+  _eR.set(Math.cos(yaw), 0, -Math.sin(yaw)).normalize();               // screen right
+  _eU.crossVectors(_eR, _eF).normalize();                              // screen up
+  const D = 400;
+  const tanV = Math.tan(FOV * Math.PI / 360), tanH = tanV * camera.aspect;
+  earthGroup.position.copy(center)
     .addScaledVector(_eF, D)
-    .addScaledVector(_eR, 0.58 * tanH * D)
-    .addScaledVector(_eU, -0.60 * tanV * D);
-  earthGroup.scale.setScalar(0.55);
+    .addScaledVector(_eR, nx * tanH * D)
+    .addScaledVector(_eU, ny * tanV * D);
+  earthGroup.scale.setScalar(0.125 * tanV * D);
+  // sun from the upper-left as seen by the player: the disc reads lit with a soft dark limb
+  const sun = new THREE.Vector3()
+    .addScaledVector(_eF, 0.72)
+    .addScaledVector(_eR, -0.52)
+    .addScaledVector(_eU, 0.42).normalize();
+  earthGroup.children[0].material.uniforms.sun.value.copy(sun);
 }
 
 function loadHole(i) {
   clearCourse();
+  sndLoop(false);
+  setHoleChord(i);
   S.windmill = null; S.loopAnim = null;
   S.holeIdx = i; S.strokes = 0;
   const h = HOLES[i];
@@ -2174,6 +2703,7 @@ function loadHole(i) {
   S.lastShot.copy(r.tee);
   trail.clear();
   view.yawOff = 0; view.pitchOff = 0; view.distMul = 1;
+  S.holeT = 0; S.travelT = 99;
   // light + shadow framing for this hole
   const bb = new THREE.Box3().setFromObject(courseGroup);
   const c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
@@ -2181,26 +2711,32 @@ function loadHole(i) {
   S.bounds = bb.clone(); // used to keep the camera from chasing a ball into the void
   S.center = bb.getCenter(new THREE.Vector3());
   const pool = scene.getObjectByName('gridpool');
-  if (pool) pool.position.set(c.x, -19.7, c.z);
+  if (pool) pool.position.set(c.x, MOON_Y + 0.4, c.z);
+  const moon = scene.getObjectByName('moonsurface');
+  if (moon) moon.position.set(c.x, MOON_Y, c.z);
+  const mg = scene.getObjectByName('moongrid');
+  if (mg) mg.position.set(c.x, MOON_Y + 0.2, c.z);
   // aim the camera immediately (with a gentle push-in)
   S.baseYaw = laneYaw(h.cam.pitch, h.cam.angle || 0.52);
-  // the distance that fits the entire course from its own centre — the "wide" end of
-  // this hole's zoom range (tight end is a fixed 10.5 m putt view)
+  // the distance that fits the ENTIRE course from its own centre: the opening establishing
+  // shot of the hole (the play view is the much tighter ball+pin fit)
   _fitAll.length = 0;
   for (const p of fitMarks) _fitAll.push(p);
   _fitAll.push(_cupTop, r.tee);
+  S.fitPts = fitMarks.slice();
+  S.fitPts.push(r.tee.clone(), S.cup.clone());
   _v1.copy(r.tee).lerp(S.cup, 0.25);   // the focus the player actually starts from
-  S.holeDist = Math.max(11, Math.min(26, fitDist(_v1, _fitAll, S.baseYaw, h.cam.pitch, 0.94)));
+  S.holeDist = Math.max(12, Math.min(30, fitDist(_v1, _fitAll, S.baseYaw, h.cam.pitch, 0.9)));
   // and the title-screen hero shot (lower pitch, pushed right of frame)
-  _v2.set(Math.cos(S.baseYaw), 0, -Math.sin(S.baseYaw)).multiplyScalar(-4.6);
-  _v1.copy(S.center).add(_v2); _v1.y = S.center.y - 0.8;
-  S.menuDist = Math.max(12, Math.min(34, fitDist(_v1, _fitAll, S.baseYaw, 0.54, 0.76)));
+  _v2.set(Math.cos(S.baseYaw), 0, -Math.sin(S.baseYaw)).multiplyScalar(-4.2);
+  _v1.copy(S.center).add(_v2); _v1.y = S.center.y - 0.4;
+  S.menuDist = Math.max(13, Math.min(36, fitDist(_v1, _fitAll, S.baseYaw, 0.40, 0.74)));
   cam.yaw = S.baseYaw; cam.pitch = h.cam.pitch;
   cam.focus.copy(B.pos).lerp(S.cup, 0.3);
   cam.dist = 99;
   updateCameraTarget(0.016);
-  cam.dist = cam.tDist * 1.2;
-  placeEarth();
+  cam.dist = cam.tDist * 1.15;
+  placeEarth(S.center, S.baseYaw, h.cam.pitch, 0.50, 0.72);
   S.state = 'ready';
   S.popT = 0;
   updateHUD();
@@ -2264,7 +2800,7 @@ $('mute').onclick = () => { ac(); toggleMute(); };
 
 // ================= main loop =================
 const FIXED = 1 / 120;
-let acc = 0, prev = performance.now(), hudClock = 0, bloomBoost = 0;
+let acc = 0, prev = performance.now(), hudClock = 0, bloomBoost = 0, dustAcc = 0, fpsN = 0, fpsT = 0, fps = 60;
 
 function postStep(dt) {
   if (S.state === 'rolling') {
@@ -2281,6 +2817,8 @@ function postStep(dt) {
       S.stillT += dt;
       if (S.stillT > 0.18) {
         B.vel.set(0, 0, 0); rollSound(false, 0);
+        readyT = 0; // "your turn" pulse
+        tone(760, 0.1, 'sine', 0.07, 980);
         if (S.strokes >= maxStrokes()) { S.state = 'ready'; updateHUD(); pickup(); return; }
         S.state = 'ready'; updateHUD();
         const dc = B.pos.distanceTo(S.cup); // tease the near miss
@@ -2372,15 +2910,15 @@ const ringFx = (() => {
         r.t += dt;
         const k = (r.t - r.delay) / 0.9;
         if (k < 0) { r.m.material.opacity = 0; continue; }
-        r.m.scale.setScalar(1 + k * 8);
-        r.m.material.opacity = Math.max(0, 0.9 * (1 - k));
+        r.m.scale.setScalar(1 + k * 5.5);
+        r.m.material.opacity = Math.max(0, 0.7 * (1 - k));
         if (k >= 1) r.m.visible = false;
       }
       if (pillar.visible) {
         pt += dt;
         const k = pt / 1.1;
-        pillar.material.opacity = Math.max(0, 0.85 * Math.sin(Math.min(1, k) * Math.PI));
-        pillar.scale.set(1.4 + k * 1.1, 8 * (0.6 + k * 0.5), 1);
+        pillar.material.opacity = Math.max(0, 0.5 * Math.sin(Math.min(1, k) * Math.PI));
+        pillar.scale.set(1.2 + k * 0.9, 6 * (0.6 + k * 0.5), 1);
         if (k >= 1) pillar.visible = false; else any = true;
       }
       if (!any) grp.position.set(0, -999, 0);
@@ -2413,19 +2951,20 @@ function sinkBall() {
   S.state = 'sunk'; S.sinkT = 0;
   S.scores[S.holeIdx] = S.strokes;
   sndSink();
-  hitStop(0.16);
-  confetti.burst(S.cup.clone().add(V(0, 0.5, 0)), confettiColors, 180, 4.6, 5.2);
+  hitStop(0.14);
+  // The old version fired 400 confetti + a bloom punch + a full flash and the cup vanished
+  // under a white blob. Now: one clean burst, a soft ring, no screen-wide flash.
+  confetti.burst(S.cup.clone().add(V(0, 0.45, 0)), confettiColors, 90, 3.4, 5.0);
   setTimeout(() => {
-    confetti.burst(S.cup.clone().add(V(-1.3, 0.2, 0)), confettiColors, 60, 3.6, 6.5);
-    confetti.burst(S.cup.clone().add(V(1.3, 0.2, 0)), confettiColors, 60, 3.6, 6.5);
-    confetti.burst(S.cup.clone().add(V(0, 0.3, -1.3)), confettiColors, 50, 3.2, 6);
+    confetti.burst(S.cup.clone().add(V(-1.0, 0.2, 0)), confettiColors, 34, 3.0, 6.0);
+    confetti.burst(S.cup.clone().add(V(1.0, 0.2, 0)), confettiColors, 34, 3.0, 6.0);
     ringFx.fire(S.cup);
-  }, 170);
+  }, 190);
   sinkRing();
-  addShake(0.34);
-  fovKick(0.9);
-  bloomBoost = 1;
-  screenFlash(0.2);
+  addShake(0.24);
+  fovKick(0.7);
+  bloomBoost = 0.55;
+  screenFlash(0.07);
   const diff = S.strokes - S.par;
   const st = starsFor(S.strokes, S.par);
   const t = S.strokes === 1 ? 'HOLE IN ONE' :
@@ -2438,20 +2977,29 @@ function sinkBall() {
 function frame(now) {
   requestAnimationFrame(frame);
   const rdt = Math.min((now - prev) / 1000, 0.05); prev = now;
+  fpsN++; fpsT += rdt;
+  if (fpsT > 0.5) { fps = Math.round(fpsN / fpsT); fpsN = 0; fpsT = 0; }
   let dt = rdt;
   if (freezeT > 0) { freezeT -= rdt; dt = rdt * 0.1; } // hit-stop: the world holds its breath
   const t = now / 1000;
   fovPunch = Math.max(0, fovPunch - rdt * 3.2);
-  const fov = 48 - fovPunch * 2.2;
+  const fov = FOV - fovPunch * 2.4;
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
 
   if (keys['q']) view.yawOff += 1.8 * dt;
   if (keys['e']) view.yawOff -= 1.8 * dt;
+  if (aim.active) { // arrow keys nudge the line while the drag is held
+    let turn = 0;
+    if (keys['arrowleft']) turn += 1;
+    if (keys['arrowright']) turn -= 1;
+    if (turn) { aim.dir.applyAxisAngle(_up, turn * 1.1 * dt).normalize(); aim.snapped = false; }
+  }
   if (S.state === 'menu') view.yawOff = Math.sin(t * 0.13) * 0.2; // gentle sway, never drifts out of the fit
 
   updateDynamics(t, dt);
 
   if (S.state === 'rolling' || S.state === 'falling') {
+    S.travelT += dt;
     if (S.loopAnim) updateLoopAnim(dt);
     else {
       acc += dt;
@@ -2466,6 +3014,12 @@ function frame(now) {
     if (S.state === 'rolling') {
       const sp = B.vel.length();
       trail.push(B.pos, dt, sp > 0.9);
+      // moon dust kicked up by a fast roll
+      dustAcc += dt;
+      if (B.grounded && sp > 2.2 && dustAcc > 0.055) {
+        dustAcc = 0;
+        puffs.burst(B.pos, inSand(B.pos) ? sandColors : dustColors, 2, 0.7, 0.8);
+      }
       rollSound(sp > 0.5, sp);
     } else trail.push(B.pos, dt, false);
   } else trail.push(B.pos, dt, false);
@@ -2488,31 +3042,34 @@ function frame(now) {
   ballMesh.scale.set(bs * (1 + sq * 0.7), bs * (1 - sq), bs * (1 + sq * 0.7));
   ballMesh.position.copy(B.pos);
   ballGlow.position.copy(B.pos);
-  ballGlow.material.opacity = 0.1 + Math.min(0.22, B.vel.length() * 0.025);
+  ballGlow.material.opacity = 0.05 + Math.min(0.13, B.vel.length() * 0.014);
   ballXray.position.copy(B.pos).add(new THREE.Vector3(0, 0.02, 0));
-  ballXray.scale.setScalar(0.42 + Math.min(0.25, B.vel.length() * 0.03));
-  ballXray.material.opacity = S.state === 'sunk' ? 0 : 0.3;
+  ballXray.scale.setScalar(0.3 + Math.min(0.2, B.vel.length() * 0.022));
+  ballXray.material.opacity = S.state === 'sunk' ? 0 : 0.16;
   const sp = B.vel.length();
   if (sp > 0.02 && S.state !== 'sunk') {
-    _axis.crossVectors(_up, B.vel).normalize();
+    // rolling without slipping: the contact point must move backwards, so the axis is
+    // -up x vel (the old sign spun the dimples the wrong way and read as "sliding")
+    _axis.crossVectors(_up, B.vel).normalize().multiplyScalar(-1);
     _q1.setFromAxisAngle(_axis, sp * dt / BALL_R);
     ballMesh.quaternion.premultiply(_q1);
   }
 
   updateAimVisuals(dt);
+  updateGhost();
   ringFx.update(dt);
   confetti.update(dt);
   sparks.update(dt);
   dust.update(t);
   for (const g of islands) {
     g.rotation.y += g.userData.spin * dt;
-    g.position.y = g.userData.y0 + Math.sin(t * 0.35 + g.userData.bob) * 0.5;
+    if (g.userData.float) g.position.y = g.userData.y0 + Math.sin(t * 0.35 + g.userData.bob) * 0.7;
   }
   const earth = earthGroup.children[0];
   if (earth) earth.rotation.y = t * 0.012;
 
   bloomBoost = Math.max(0, bloomBoost - dt * 1.4);
-  bloom.strength = 0.34 + bloomBoost * 0.55;
+  bloom.strength = 0.34 + bloomBoost * 0.35;
 
   hudClock += dt;
   if (hudClock > 0.25 && S.state !== 'menu') { hudClock = 0; updateHUD(); }
@@ -2528,37 +3085,61 @@ S.state = 'menu';
 S.scores = [];
 S.popT = 1;
 view.pitchOff = 0; view.distMul = 1; view.yawOff = 0.42;
-// debug entry points for screenshots
-const hash = location.hash;
-if (hash && hash !== '#menu') document.body.classList.remove('menu');
-if (hash.includes('hole')) {
-  const m = hash.match(/hole(\d)/);
-  if (m) { const n = parseInt(m[1]); if (n >= 1 && n <= 5) { $('start').style.display = 'none'; loadHole(n - 1); } }
-}
-if (hash.includes('aim')) {
+// debug entry points for screenshots: #hole3, ?hole3&aim, ?all (everything unlocked)
+const dbg = (location.hash + ' ' + location.search).toLowerCase().replace(/[^a-z0-9&=?#.-]+/g, ' ').split(/[\s&=?#]+/).filter(Boolean);
+const has = k => dbg.indexOf(k) >= 0;
+if (dbg.length && !has('menu')) document.body.classList.remove('menu');
+// every hole is open from the start, so #all just means "drop me straight in on hole 1"
+if (has('all')) { $('start').style.display = 'none'; S.scores = []; loadHole(0); }
+const hm = dbg.find(s => /^hole\d$/.test(s));
+if (hm) { const n = parseInt(hm.slice(4)); if (n >= 1 && n <= 5) { $('start').style.display = 'none'; loadHole(n - 1); } }
+if (has('aim')) {
   $('start').style.display = 'none';
-  S.state = 'ready';
-  aim.active = true; S.state = 'aiming'; aim.power = 0.62;
-  aim.dir.set(0.18, 0, 1).normalize();
-  lastPointer.x = 700; lastPointer.y = 560;
+  S.state = 'aiming';
+  aim.active = true; aim.snapped = true;
+  aim.dir.set(0, 0, 1);
+  aim.sx = 640; aim.sy = 470;
+  aim.power = parseFloat((dbg.find(s => /^pow/.test(s)) || 'pow0.62').slice(3));
+  aim.simPower = aim.power;
+  lastPointer.x = aim.sx - 120; lastPointer.y = aim.sy + 90;
   powerEl.classList.add('on');
   document.body.classList.add('aiming');
+  if (has('go')) setTimeout(() => { const p = aim.power; cancelAim(); if (S.state === 'ready') shoot(p); }, 1200);
 }
-if (hash.includes('sink')) {
+if (has('sink')) {
   $('start').style.display = 'none';
   B.pos.set(S.cup.x + 0.7, S.cup.y + BALL_R, S.cup.z + 0.1);
   B.vel.set(-1.7, 0, -0.2);
   S.strokes = 1; S.state = 'rolling';
 }
-if (hash.includes('win')) {
+if (has('win')) {
   $('start').style.display = 'none';
   S.scores = [1, 3, 2, 4, 4];
   endRound();
 }
+window.__probe = () => {
+  const speed = MIN_SHOT + aim.power * (MAX_SHOT - MIN_SHOT);
+  const end = simulateShot(aim.dir, speed);
+  return {
+    n: previewPts.length / 3, end: [end.x, end.y, end.z].map(v => Math.round(v * 100) / 100),
+    fell: !!previewFell, grounded: PV.grounded, vel: Math.round(PV.vel.length() * 100) / 100,
+  };
+};
 // small debug hook (used by the screenshot harness)
 window.__dbg = () => {
   const v = B.pos.clone().project(camera);
-  return { x: Math.round((v.x * 0.5 + 0.5) * innerWidth), y: Math.round((-v.y * 0.5 + 0.5) * innerHeight), state: S.state, strokes: S.strokes, hole: S.holeIdx + 1 };
+  const e = earthGroup.position.clone().project(camera);
+  const cp = B.pos.clone().add(S.cup).multiplyScalar(0.5).project(camera);
+  return {
+    x: Math.round((v.x * 0.5 + 0.5) * innerWidth), y: Math.round((-v.y * 0.5 + 0.5) * innerHeight),
+    state: S.state, strokes: S.strokes, hole: S.holeIdx + 1,
+    earth: [Math.round((e.x * 0.5 + 0.5) * 100), Math.round((-e.y * 0.5 + 0.5) * 100), Math.round(e.z * 100) / 100],
+    mid: [Math.round((cp.x * 0.5 + 0.5) * 100), Math.round((-cp.y * 0.5 + 0.5) * 100)],
+    dist: Math.round(cam.dist * 10) / 10, yaw: Math.round(cam.yaw * 100) / 100, pitch: Math.round(cam.pitch * 100) / 100,
+    reach: Math.round(aimReach * 10) / 10, pow: Math.round(aim.power * 100) / 100, fps,
+    dir: [Math.round(aim.dir.x * 100) / 100, Math.round(aim.dir.z * 100) / 100],
+    ball: [Math.round(B.pos.x * 10) / 10, Math.round(B.pos.y * 100) / 100, Math.round(B.pos.z * 10) / 10],
+  };
 };
 requestAnimationFrame(frame);
 </script>
