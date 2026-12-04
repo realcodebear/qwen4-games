@@ -95,6 +95,7 @@
   .pow .dot{width:15px;height:15px;border-radius:50%;border:2.5px solid #2b2118;box-shadow:inset 0 -3px 0 rgba(0,0,0,.15)}
   .pow .tmr{font-family:ui-monospace,monospace;font-size:12px;opacity:.7}
   #powBig .dot{background:#ff5a4d}#powMag .dot{background:#3aa9ff}#powSpr .dot{background:#5fd98a}
+  #powShl .dot{background:#7fe0ff}#powNit .dot{background:#ffab1f}
 
   /* ---------- pop-ups ---------- */
   #pops{position:fixed;inset:0;z-index:6;pointer-events:none;overflow:hidden}
@@ -177,6 +178,7 @@
     box-shadow:0 4px 0 rgba(43,33,24,.34)}
   #score .s.win{background:linear-gradient(180deg,#fff3c4,#ffd869);border-color:#2b2118;box-shadow:0 4px 0 #b98806}
   #score .s .n{font-size:24px;font-weight:900;line-height:1}
+  #score .s .ko{font-size:8.5px;opacity:.6;letter-spacing:.6px}
   #fade{position:fixed;inset:0;z-index:8;background:#0b1c2c;opacity:0;pointer-events:none;transition:opacity .35s}
 
   /* ---------- edge danger + hit vignette ---------- */
@@ -238,11 +240,13 @@
     <div id="pips"><i></i><i></i><i></i><i></i><i></i></div>
     <div id="roundSub">first to 3 round wins</div>
   </div>
-  <div id="starBox" class="panel"><span class="ic">★</span><b id="starTxt">0</b> / 12</div>
+  <div id="starBox" class="panel"><span class="ic">★</span><b id="starTxt">0</b> / <span id="starTot">12</span></div>
   <div id="hazBox">
     <div class="haz" id="hazBar">spinning bar</div>
     <div class="haz" id="hazPost">bumper posts</div>
     <div class="haz" id="hazOil">oil slick</div>
+    <div class="haz" id="hazBall">beach ball</div>
+    <div class="haz" id="hazPad">launch pads</div>
   </div>
   <div id="topBar"></div>
   <div id="botBar">
@@ -253,6 +257,8 @@
     <div class="pow panel" id="powBig"><span class="dot"></span>big<span class="tmr">0</span></div>
     <div class="pow panel" id="powMag"><span class="dot"></span>magnet<span class="tmr">0</span></div>
     <div class="pow panel" id="powSpr"><span class="dot"></span>springs<span class="tmr">0</span></div>
+    <div class="pow panel" id="powShl"><span class="dot"></span>shield<span class="tmr">0</span></div>
+    <div class="pow panel" id="powNit"><span class="dot"></span>nitro<span class="tmr">0</span></div>
   </div>
 </div>
 <div id="edgeWarn">edge!</div>
@@ -310,12 +316,14 @@ const VIS = 1.12;                    /* model scale so the art matches CAR_R */
 const MAX_ROUNDS = 5, WINS_NEEDED = 3;
 const PAL = [0xff5a4d, 0xffc72e, 0x3aa9ff, 0x5fd98a];
 
-/* cups = levels. haz level per round: 0 none, 1 posts, 2 +bar, 3 +oil */
+/* cups = levels. haz level per round:
+   0 none · 1 posts · 2 +bar · 3 +oil · 4 +launch pads & the beach ball */
 const CUPS = [
   { name:'PLAYSET',    sub:'a calm first splash',  radii:[11.6,10.9,10.2,9.5,8.9], haz:[0,0,1,2,3], ai:0.82, sinkAt:32, starHint:'win the cup' },
   { name:'HARBOUR',    sub:'posts and a spinning bar', radii:[11.0,10.3,9.6,9.0,8.4], haz:[1,1,2,2,3], ai:1.0, sinkAt:27, starHint:'sweep 3-0 for 3★' },
   { name:'STORM BAY',  sub:'oil slicks, no mercy', radii:[10.6,9.9,9.3,8.7,8.2], haz:[1,2,2,3,3], ai:1.16, sinkAt:23, starHint:'the AI drives sharp' },
-  { name:'TOYBOX PRO', sub:'tiny floor, expert toys', radii:[10.2,9.6,9.0,8.5,8.0], haz:[2,2,3,3,3], ai:1.34, sinkAt:19, starHint:'for the obsessed' }
+  { name:'TOYBOX PRO', sub:'tiny floor, expert toys', radii:[10.2,9.6,9.0,8.5,8.0], haz:[2,2,3,3,4], ai:1.34, sinkAt:19, starHint:'launch pads in round 5' },
+  { name:'MAYHEM PIER', sub:'everything: ball, pads, goo', radii:[10.4,9.8,9.2,8.6,8.1], haz:[2,3,4,4,4], ai:1.42, sinkAt:20, starHint:'goo crates hurt you' }
 ];
 let cupIdx = 0;
 let ROUND_R = CUPS[0].radii.slice();
@@ -1368,23 +1376,244 @@ const oil = new THREE.Mesh(
 oil.rotation.x = -Math.PI/2; oil.position.y = 0.015; oil.visible = false;
 oil.receiveShadow = true; hazGroup.add(oil);
 
+/* ============================== NEW: the beach ball ==============================
+   A giant striped ball that ricochets around the floor. It bounces off the
+   crumbling lip, hops on the spot, and slams anything it hits towards the sea.
+   It never leaves the arena, so it is a moving hazard you have to read. */
+const brawlBallTex = (() => {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const g = c.getContext('2d');
+  const cols = ['#ff5a4d','#fff3dd','#3aa9ff','#fff3dd','#ffc72e','#fff3dd','#5fd98a','#fff3dd'];
+  for (let i=0;i<cols.length;i++) { g.fillStyle = cols[i]; g.fillRect(i*512/cols.length, 0, 512/cols.length+1, 256); }
+  /* one cream band across the middle + a small ink star so the spin reads.
+     (Bands at the poles made the ball read as a white egg from the high camera.) */
+  g.fillStyle = '#fff3dd'; g.fillRect(0, 112, 512, 32);
+  g.fillStyle = '#2b2118';
+  for (let i=0;i<4;i++) {
+    const cx = 64 + i*128;
+    g.beginPath();
+    for (let k=0;k<10;k++) {
+      const a = -Math.PI/2 + k*Math.PI/5, rr = k%2 ? 7 : 17;
+      g[k?'lineTo':'moveTo'](cx + Math.cos(a)*rr, 128 + Math.sin(a)*rr);
+    }
+    g.closePath(); g.fill();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+const BALL_R = 1.08;
+const ball = new THREE.Group(); ball.visible = false; hazGroup.add(ball);
+{
+  const s = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 28, 20),
+    new THREE.MeshPhysicalMaterial({ map: brawlBallTex, roughness: 0.26, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 0.9 }));
+  s.castShadow = s.receiveShadow = true; ball.add(s);
+  const sh = new THREE.Mesh(new THREE.CircleGeometry(1.15, 26),
+    new THREE.MeshBasicMaterial({ color: 0x2a1a12, transparent: true, depthWrite: false, opacity: 0.22 }));
+  sh.rotation.x = -Math.PI/2; sh.position.y = -BALL_R + 0.03; ball.add(sh);
+  ball.userData.shadow = sh;
+  ball.userData.sphere = s;
+}
+let ballOn = false, ballX = 0, ballZ = 0, ballY = BALL_R, bvx = 0, bvz = 0, bvy = 0, bRoll = 0, bSquash = 0, bHitCd = 0;
+function setupBall(r) {
+  ballOn = true;
+  const a = rnd(0, 6.28);
+  ballX = Math.cos(a)*r*0.5; ballZ = Math.sin(a)*r*0.5; ballY = BALL_R + 1.2;
+  const d = rnd(0, 6.28);
+  bvx = Math.cos(d)*7.2; bvz = Math.sin(d)*7.2; bvy = 5.5;
+  bRoll = 0; bSquash = 0; bHitCd = 0;
+  ball.visible = true;
+}
+function killBall() { ballOn = false; ball.visible = false; }
+function updateBall(dt, r) {
+  if (!ballOn) return;
+  bHitCd = Math.max(0, bHitCd - dt);
+  ballX += bvx*dt; ballZ += bvz*dt;
+  /* hop */
+  bvy -= 26*dt; ballY += bvy*dt;
+  if (ballY < BALL_R) {
+    ballY = BALL_R;
+    if (bvy < -1.5) {
+      bvy = -bvy*0.72; bSquash = 1;
+      if (Math.hypot(ballX, ballZ) < r - 1) {
+        sfxBoing(0.35);
+        for (let i=0;i<6;i++) drops.spawn({ x:ballX+rnd(-.8,.8), y:0.14, z:ballZ+rnd(-.8,.8),
+          vx:rnd(-2,2), vy:rnd(1,2.6), vz:rnd(-2,2), life:rnd(.2,.36), size:rnd(.12,.22), r:1,g:.96,b:.86, grav:-8, drag:2 });
+      }
+    } else bvy = 0;
+  }
+  /* bounce off the lip */
+  const dc = Math.hypot(ballX, ballZ) || 0.001;
+  if (dc > r - BALL_R - 0.15) {
+    const nx = ballX/dc, nz = ballZ/dc;
+    const vn = bvx*nx + bvz*nz;
+    if (vn > 0) {
+      bvx -= 1.92*vn*nx; bvz -= 1.92*vn*nz;
+      bvx *= 0.96; bvz *= 0.96;
+      ballX = nx*(r - BALL_R - 0.16); ballZ = nz*(r - BALL_R - 0.16);
+      bSquash = 1; bvy = Math.max(bvy, 4.2);
+      sparkBurst(ballX + nx*BALL_R, 0.9, ballZ + nz*BALL_R, 12, 0.9);
+      ringPulse(ballX, ballZ, 0xffd23f, 0.8, 3.6, 0.4);
+      sfxBoing(0.8); shake = Math.min(1.1, shake + 0.22);
+      if (bHitCd <= 0) { popText(ballX, 2.4, ballZ, 'BOING!', '#ffd23f', 32); bHitCd = 0.4; }
+    }
+  }
+  /* keep it moving: nudge if it stalls near the middle */
+  const sp = Math.hypot(bvx, bvz);
+  if (sp < 4.2) { const k = 4.2/(sp||1); bvx *= k; bvz *= k; }
+  bRoll += sp*dt/BALL_R;
+
+  /* slam the cars */
+  for (const c of cars) {
+    if (!c.alive || c.falling || c.y > 1.6) continue;
+    const dx = c.x - ballX, dz = c.z - ballZ;
+    let d = Math.hypot(dx, dz);
+    const rr = c.rad + BALL_R;
+    if (d > rr || d < 1e-4) continue;
+    const nx = dx/d, nz = dz/d;
+    c.x = ballX + nx*rr; c.z = ballZ + nz*rr;
+    const bsp = Math.hypot(bvx, bvz);
+    const vn = c.vx*nx + c.vz*nz;
+    const push = Math.max(2.5, bsp*0.85 - Math.min(0, vn)*0.5) * (c.pow.big>0 ? 0.62 : 1) * (c.scl < 1 ? 1.3 : 1);
+    c.vx += nx*push; c.vz += nz*push;
+    c.vy = Math.max(c.vy, 3.4); c.y = Math.max(c.y, 0.12);
+    c.spin += (nx*Math.cos(c.h) - nz*Math.sin(c.h))*2.4 + rnd(-1.2,1.2);
+    c.sq = 0.66; c.sqv = 0; c.tiltVX -= 1.6; c.hitFlash = Math.max(c.hitFlash, 0.8);
+    c.lastHit = c.lastHit && c.lastHit.alive ? c.lastHit : null;
+    bvx -= nx*bsp*0.28; bvz -= nz*bsp*0.28;
+    bSquash = 1; bvy = Math.max(bvy, 3.2);
+    sparkBurst(ballX + nx*BALL_R, 1.0, ballZ + nz*BALL_R, 16, 1.3);
+    ringPulse(c.x, c.z, 0x7fe0ff, 0.8, 4.0, 0.45);
+    sfxBoing(1.3);
+    shake = Math.min(1.3, shake + 0.34); hitStop = Math.max(hitStop, 0.04);
+    popText(c.x, 2.1, c.z, pick(['BOUNCE!','BOING!','BONK!']), '#7fe0ff', 40);
+    if (c === player) crowdCheer(0.6);
+  }
+  /* visual: roll + squash + a shadow that follows the hop */
+  const sq = clamp(1 - bSquash*0.34, 0.6, 1);
+  ball.userData.sphere.scale.set(1/Math.sqrt(sq)*1.02, sq, 1/Math.sqrt(sq)*1.02);
+  ball.userData.sphere.rotation.set(bRoll*0.7, bRoll*0.35, bRoll*0.5);
+  ball.position.set(ballX, ballY, ballZ);
+  const shd = ball.userData.shadow;
+  if (shd) {
+    shd.position.y = -ballY + 0.035;
+    const air = clamp((ballY - BALL_R)/4, 0, 1);
+    shd.scale.setScalar(1 - air*0.4);
+    shd.material.opacity = 0.26*(1 - air*0.6);
+  }
+  bSquash = Math.max(0, bSquash - dt*5);
+}
+
+/* ============================== NEW: launch pads ==============================
+   Squishy striped trampolines painted on the floor. Drive over one and you are
+   flung up and forward — a way out of a corner, a way in on someone, and a
+   very good way to overshoot the lip. */
+const padTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff6e6'; g.fillRect(0,0,256,256);
+  for (let i=0;i<12;i++) {
+    g.fillStyle = i%2 ? '#ff5a4d' : '#ffc72e';
+    g.beginPath(); g.moveTo(128,128);
+    g.arc(128,128,126, i/12*6.283, (i+1)/12*6.283); g.closePath(); g.fill();
+  }
+  g.fillStyle = '#fff6e6'; g.beginPath(); g.arc(128,128,66,0,7); g.fill();
+  g.fillStyle = '#2b2118'; g.font = '900 76px Trebuchet MS, Verdana, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('↑', 128, 132);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+const padMat = new THREE.MeshPhysicalMaterial({ map: padTex, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1 });
+const padGeo = new THREE.CylinderGeometry(1.24, 1.36, 0.22, 28, 1);
+const pads = [];
+function buildPads(r, n) {
+  for (const p of pads) hazGroup.remove(p.m);
+  pads.length = 0;
+  for (let i=0;i<n;i++) {
+    /* opposite pairs, well off the middle so the rosette stays readable */
+    const a = i/n*Math.PI*2 + 1.15, rad = r*0.55;
+    const g = new THREE.Group();
+    g.position.set(Math.cos(a)*rad, 0, Math.sin(a)*rad);
+    const base = new THREE.Mesh(new THREE.TorusGeometry(1.34, 0.15, 10, 28), plastic(0x3b3542, 0.5));
+    base.rotation.x = Math.PI/2; base.position.y = 0.1; base.castShadow = base.receiveShadow = true; g.add(base);
+    const top = new THREE.Mesh(padGeo, padMat);
+    top.position.y = 0.12; top.receiveShadow = true; top.castShadow = true; g.add(top);
+    /* a real squishy dome you can see from above, not just a printed disc */
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1.12, 22, 14, 0, 6.283, 0, Math.PI/2),
+      new THREE.MeshPhysicalMaterial({ color: 0x7fe0ff, transparent: true, opacity: 0.34, roughness: 0.08,
+        clearcoat: 1, envMapIntensity: 1.4, depthWrite: false, emissive: 0x2ea8ff, emissiveIntensity: 0.22 }));
+    dome.position.y = 0.2; dome.scale.y = 0.62; g.add(dome);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.1, 8, 26),
+      new THREE.MeshBasicMaterial({ color: 0x7fe0ff, transparent: true, opacity: 0.85 }));
+    rim.rotation.x = Math.PI/2; rim.position.y = 0.24; g.add(rim);
+    g.rotation.y = rnd(0, 6.28);
+    hazGroup.add(g);
+    pads.push({ m: g, dome, x: g.position.x, z: g.position.z, r: 1.3, squash: 0, cd: 0, t: rnd(0, 6) });
+  }
+}
+function killPads() { for (const p of pads) hazGroup.remove(p.m); pads.length = 0; }
+function updatePads(dt, r) {
+  for (const p of pads) {
+    p.t += dt; p.squash = Math.max(0, p.squash - dt*3.6); p.cd = Math.max(0, p.cd - dt);
+    const s = p.squash;
+    p.m.scale.set(1 + s*0.16, 1 - s*0.5, 1 + s*0.16);
+    p.dome.material.opacity = 0.26 + 0.14*Math.sin(p.t*2.6);
+    p.dome.scale.y = 0.62*(1 + 0.06*Math.sin(p.t*2.6)) * (1 - s*0.5);
+    p.m.visible = Math.hypot(p.x, p.z) < r - 1.2;
+    if (!p.m.visible) continue;
+    for (const c of cars) {
+      if (!c.alive || c.falling || c.y > 0.7 || p.cd > 0) continue;
+      const d = Math.hypot(c.x-p.x, c.z-p.z);
+      if (d > p.r + c.rad*0.5) continue;
+      p.cd = 0.45; p.squash = 1;
+      const fx = Math.sin(c.h), fz = Math.cos(c.h);
+      const out = c.x*p.x + c.z*p.z;                    /* outward-ness of the pad */
+      c.vy = 12.5; c.y = Math.max(c.y, 0.2);
+      c.vx += fx*5.4; c.vz += fz*5.4;
+      c.av *= 0.3; c.spin *= 0.4;
+      c.tiltVX += 2.6; c.sq = 1.22; c.sqv = 0;
+      sfxBoing(1.5);
+      sparkBurst(p.x, 0.5, p.z, 14, 0.9);
+      ringPulse(p.x, p.z, 0x7fe0ff, 1.2, 5.2, 0.5);
+      for (let i=0;i<10;i++) drops.spawn({ x:p.x+rnd(-1,1), y:0.3, z:p.z+rnd(-1,1),
+        vx:rnd(-3,3), vy:rnd(2,5), vz:rnd(-3,3), life:rnd(.24,.44), size:rnd(.12,.22), r:.6,g:.9,b:1, grav:-14, drag:1.6 });
+      popText(c.x, 2.4, c.z, out > 0 ? 'YEET!' : 'BOING!', '#7fe0ff', 36);
+      if (c === player) { shake = Math.min(1, shake + 0.2); crowdCheer(0.5); }
+      break;
+    }
+  }
+}
+
 /* ============================== power-up crates ============================== */
-function letterTex(ch, hex) {
+function letterTex(ch, hex, bad) {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d');
-  g.fillStyle = '#fff6e6'; g.fillRect(0,0,128,128);
-  g.fillStyle = '#'+new THREE.Color(hex).getHexString(); g.fillRect(0,0,128,14); g.fillRect(0,114,128,14);
-  g.fillStyle = '#2b2118'; g.font = '900 84px Trebuchet MS, Verdana, sans-serif';
+  if (bad) {
+    /* a trap crate: purple with black/yellow hazard bands so it reads as bad */
+    g.fillStyle = '#2a1030'; g.fillRect(0,0,128,128);
+    g.save(); g.translate(64,64); g.rotate(-Math.PI/4);
+    for (let i=-8;i<9;i++) { g.fillStyle = i%2 ? '#ffc72e' : '#2b2118'; g.fillRect(-110, i*18, 220, 18); }
+    g.restore();
+    g.fillStyle = '#fff6e6'; g.beginPath(); g.arc(64,64,44,0,7); g.fill();
+    g.strokeStyle = '#2b2118'; g.lineWidth = 7; g.stroke();
+  } else {
+    g.fillStyle = '#fff6e6'; g.fillRect(0,0,128,128);
+    g.fillStyle = '#'+new THREE.Color(hex).getHexString(); g.fillRect(0,0,128,14); g.fillRect(0,114,128,14);
+  }
+  g.fillStyle = bad ? '#8a2be2' : '#2b2118'; g.font = '900 80px Trebuchet MS, Verdana, sans-serif';
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, 64, 68);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 const POW_DEF = {
   big:  { hex: 0xff5a4d, ch: 'B', dur: 9,  label: 'BIG' },
   mag:  { hex: 0x3aa9ff, ch: 'M', dur: 7,  label: 'MAGNET' },
-  spr:  { hex: 0x5fd98a, ch: 'S', dur: 6,  label: 'SPRINGS' }
+  spr:  { hex: 0x5fd98a, ch: 'S', dur: 6,  label: 'SPRINGS' },
+  /* --- new --- */
+  shl:  { hex: 0x7fe0ff, ch: 'O', dur: 14, label: 'SHIELD' },   /* eats one trip into the sea */
+  nit:  { hex: 0xffab1f, ch: 'N', dur: 5,  label: 'NITRO' },    /* boost ready + top speed */
+  goo:  { hex: 0xb14dff, ch: 'X', dur: 2.8, label: 'GOO!', bad: true }  /* sticky trap: spun out */
 };
+const POW_KEYS = ['big','mag','spr','shl','nit','goo'];
+const POW_GOOD = ['big','mag','spr','shl','nit'];
 const powTex = {};
-for (const k in POW_DEF) powTex[k] = letterTex(POW_DEF[k].ch, POW_DEF[k].hex);
+for (const k in POW_DEF) powTex[k] = letterTex(POW_DEF[k].ch, POW_DEF[k].hex, POW_DEF[k].bad);
 const crateGeo = new RoundedBoxGeometry(1.05, 1.05, 1.05, 3, 0.22);
 const ringGeoPU = new THREE.RingGeometry(0.7, 0.95, 28);
 const pows = [];
@@ -1420,31 +1649,35 @@ for (let i=0;i<4;i++) {
     x:0, z:0, vx:0, vz:0, h:0, av:0, spin:0, y:0, vy:0,
     alive:true, falling:false, inSea:false, wins:0,
     mass:1, rad:CAR_R, scl:1, onGround:true,
-    boostCd:0, boostT:0, hopT:0,
-    pow:{ big:0, mag:0, spr:0 },
+    boostCd:0, boostT:0, hopT:0, shield:0, kos:0, airT:0,
+    pow:{ big:0, mag:0, spr:0, shl:0, nit:0, goo:0 },
     sq:1, sqv:0, tiltX:0, tiltZ:0, tiltVX:0, tiltVZ:0,
     wheelRot:0, eyeShake:0, honkCd:0, hitFlash:0,
-    ai:{ t:0, tgt:null, dx:0, dz:0, err:0, panic:0, mood:0, wander:0, wx:0, wz:0 }
+    /* side/threat/err must exist from frame 0: aiInput reads them before its
+       first think tick, and an undefined `side` used to poison the steering */
+    ai:{ t:0, tgt:null, dx:0, dz:0, err:0, panic:0, mood:0, wander:0, wx:0, wz:0, side:1, threat:null }
   });
 }
 const player = cars[0];
 
 function resetCars(roundR) {
   for (let i=0;i<cars.length;i++) {
-    const c = cars[i], a = Math.PI/2 + i/4*Math.PI*2, rad = roundR*0.58;
+    /* start well apart on the outer guide ring: the old 0.58R grid had the four
+       toys touching at the whistle, so every round opened with a pile-up */
+    const c = cars[i], a = Math.PI/2 + i/4*Math.PI*2, rad = roundR*0.66;
     c.x = Math.cos(a)*rad; c.z = Math.sin(a)*rad;
     c.h = Math.atan2(-c.x, -c.z);
     c.vx = c.vz = c.av = c.spin = 0; c.y = 0; c.vy = 0;
     c.alive = true; c.falling = false; c.inSea = false;
     c.mass = 1; c.rad = CAR_R; c.scl = 1; c.onGround = true;
-    c.boostCd = 0; c.boostT = 0; c.hopT = 0;
-    c.pow = { big:0, mag:0, spr:0 };
+    c.boostCd = 0; c.boostT = 0; c.hopT = 0; c.shield = 0; c.airT = 0;
+    for (const k of POW_KEYS) c.pow[k] = 0;
     c.sq = 1; c.sqv = 0; c.tiltX = c.tiltZ = c.tiltVX = c.tiltVZ = 0;
     c.m.root.visible = true;
     c.m.root.position.set(c.x, 0, c.z);
     c.m.root.rotation.set(0, c.h, 0);
     c.m.root.scale.setScalar(VIS);
-    c.ai.t = rnd(0,0.2); c.ai.err = 0; c.ai.panic = 0; c.ai.tgt = null;
+    c.ai.t = 0; c.ai.err = 0; c.ai.panic = 0; c.ai.tgt = null; c.ai.threat = null; c.ai.side = 1;
   }
 }
 
@@ -1476,7 +1709,7 @@ const wrapAng = a => { while (a > Math.PI) a -= Math.PI*2; while (a < -Math.PI) 
 
 const BOOST_CD = 1.9;
 /* CLUTCH SAVE: one boost while you are hanging over the lip pulls you back on */
-function clutchSave(c) {
+function clutchSave(c, blocked) {
   const dc = Math.hypot(c.x, c.z) || 1;
   c.falling = false; c.savedFall = true;
   /* hop back onto the floor, just inside the lip */
@@ -1488,9 +1721,9 @@ function clutchSave(c) {
   c.boostCd = BOOST_CD; c.boostT = 0.3; c.spin = 0; c.av = 0;
   c.m.root.rotation.set(0, c.h, 0);
   c.sq = 0.72; c.sqv = 0;
-  ringPulse(c.x, c.z, 0x8ef0b6, 1.2, 6.5, 0.55, 0.07);
+  ringPulse(c.x, c.z, blocked ? 0x7fe0ff : 0x8ef0b6, 1.2, 6.5, 0.55, 0.07);
   sparkBurst(c.x, 0.6, c.z, 26, 1.3);
-  popText(c.x, 2.4, c.z, 'SAVE!', '#8ef0b6', 46);
+  popText(c.x, 2.4, c.z, blocked ? 'BLOCKED!' : 'SAVE!', blocked ? '#7fe0ff' : '#8ef0b6', 46);
   if (typeof toastOn !== 'undefined' && toastOn) { toastEl.classList.remove('on'); toastOn = false; }
   sfxBoing(1.2); shake = Math.min(1.2, shake + 0.4);
   if (c === player) { hitStop = Math.max(hitStop, 0.05); crowdCheer(0.8); }
@@ -1538,11 +1771,13 @@ function stepCar(c, dt, inp) {
   }
 
   /* ---- power-up timers ---- */
-  for (const k of ['big','mag','spr']) if (c.pow[k] > 0) c.pow[k] = Math.max(0, c.pow[k]-dt);
+  for (const k of POW_KEYS) if (c.pow[k] > 0) c.pow[k] = Math.max(0, c.pow[k]-dt);
+  if (c.pow.shl <= 0) c.shield = 0;
   const wantScl = c.pow.big > 0 ? 1.45 : 1;
   c.scl = lerp(c.scl, wantScl, 1-Math.exp(-8*dt));
   c.mass = c.scl*c.scl*c.scl * (c.pow.big>0 ? 1.6 : 1) ;
   c.rad = CAR_R * (c.scl*0.72 + 0.28);
+  const gooy = c.pow.goo > 0;
 
   /* ---- surface ---- */
   let onOil = false;
@@ -1555,15 +1790,17 @@ function stepCar(c, dt, inp) {
   let vr = c.vx*rx + c.vz*rz;
   const boosting = c.boostT > 0;
   const drifting = !!inp.drift;
-  const acc = 19.5 * (boosting ? 2.2 : 1) * (onOil ? 0.8 : 1) * (c.pow.big>0 ? 0.9 : 1);
+  const nitro = c.pow.nit > 0;
+  const acc = 19.5 * (boosting ? 2.2 : 1) * (onOil ? 0.8 : 1) * (c.pow.big>0 ? 0.9 : 1) * (gooy ? 0.55 : 1) * (nitro ? 1.25 : 1);
   if (inp.thr > 0) vf += acc*inp.thr*dt;
   else if (inp.thr < 0) vf += acc*0.72*inp.thr*dt;
-  const vmax = (boosting ? 20.5 : 11.4) * (c.pow.big>0 ? 0.88 : 1);
+  const vmax = (boosting ? 20.5 : 11.4) * (c.pow.big>0 ? 0.88 : 1) * (nitro ? 1.3 : 1) * (gooy ? 0.5 : 1);
   vf = clamp(vf, -7.0, vmax);
   vf -= vf*(inp.thr !== 0 ? 0.42 : 1.55)*dt;
   if (drifting) vf -= vf*0.85*dt;
   let grip = onOil ? 0.85 : (boosting ? 4.4 : 7.4);
   if (drifting) grip *= 0.24;
+  if (gooy) grip *= 0.35;
   vr -= vr*grip*dt;
   c.vrSlide = vr;
 
@@ -1571,8 +1808,16 @@ function stepCar(c, dt, inp) {
   const spd = Math.hypot(c.vx, c.vz);
   let rate = 3.25 * clamp(0.34 + spd/4.4, 0, 1.35) * (onOil ? 0.5 : 1);
   if (drifting) rate *= 1.42;
+  if (gooy) rate *= 0.3;
   c.av = lerp(c.av, inp.steer*rate, 1-Math.exp(-14*dt));
-  c.spin *= Math.exp(-2.1*dt);
+  c.spin *= Math.exp(-(gooy ? 0.5 : 2.1)*dt);
+  /* goo keeps twisting you around until it wears off */
+  if (gooy) { c.spin += Math.sin(time*7 + c.i)*dt*3.2; if (Math.random() < dt*10) drops.spawn({ x:c.x+rnd(-.8,.8), y:rnd(.3,1.1), z:c.z+rnd(-.8,.8), vx:rnd(-1,1), vy:rnd(.4,1.6), vz:rnd(-1,1), life:rnd(.3,.5), size:rnd(.12,.2), r:.72,g:.3,b:1, grav:-6, drag:1.4 }); }
+  if (nitro && Math.random() < dt*30) {
+    const fx0 = Math.sin(c.h), fz0 = Math.cos(c.h);
+    sparks.spawn({ x:c.x - fx0*1.2, y:0.45, z:c.z - fz0*1.2, vx:-fx0*rnd(3,7), vy:rnd(.5,2), vz:-fz0*rnd(3,7),
+      life:rnd(.2,.4), size:rnd(.16,.3), r:1, g:rnd(.6,.85), b:rnd(.1,.35), grav:-6, drag:1.6 });
+  }
   c.h += (c.av + c.spin)*dt;
   /* drift sparks */
   if (drifting && Math.abs(vr) > 3 && c.onGround && Math.random() < dt*26) {
@@ -1587,9 +1832,23 @@ function stepCar(c, dt, inp) {
   if (c.boostCd > 0) c.boostCd -= dt;
   if (c.honkCd > 0) c.honkCd -= dt;
 
-  /* ---- springs: hop over hits ---- */
-  if (c.pow.spr > 0) { c.hopT += dt; c.y = Math.abs(Math.sin(c.hopT*5.4))*0.95; }
-  else { c.y = lerp(c.y, 0, 1-Math.exp(-9*dt)); c.hopT = 0; }
+  /* ---- springs hop, launch pads throw ---- */
+  if (c.pow.spr > 0) { c.hopT += dt; c.y = Math.abs(Math.sin(c.hopT*5.4))*0.95; c.vy = 0; }
+  else if (c.y > 0.0005 || c.vy > 0.0005) {
+    /* real ballistic hop: a launch pad, a beach-ball slam or a clutch save */
+    c.vy -= 26*dt; c.y += c.vy*dt;
+    if (c.y <= 0) {
+      c.y = 0; c.vy = 0;
+      c.sq = 0.74; c.sqv = 0;
+      ringPulse(c.x, c.z, 0xffffff, 0.8, 3.2, 0.34, 0.06);
+      for (let i=0;i<8;i++) drops.spawn({ x:c.x+rnd(-.9,.9), y:0.14, z:c.z+rnd(-.9,.9),
+        vx:rnd(-2.4,2.4), vy:rnd(.6,2), vz:rnd(-2.4,2.4), life:rnd(.2,.36), size:rnd(.1,.2), r:1, g:.95, b:.86, grav:-10, drag:2 });
+      sfxThud();
+      if (c === player) shake = Math.min(1, shake + 0.12);
+    }
+    c.hopT = 0;
+  }
+  else { c.y = 0; c.hopT = 0; }
 
   /* ---- squash spring ---- */
   c.sqv += (1 - c.sq)*95*dt; c.sqv *= Math.exp(-7.5*dt); c.sq += c.sqv*dt;
@@ -1602,7 +1861,14 @@ function stepCar(c, dt, inp) {
   /* ---- fall off the edge ---- */
   const dc = Math.hypot(c.x, c.z);
   c.edge = arena.r - dc;
-  if (dc > arena.r + 0.22) {
+  c.airT = c.y > 0.6 ? (c.airT||0) + dt : 0;
+  if (dc > arena.r + 0.5) {
+    /* SHIELD: the bubble eats the fall and throws you back on the floor */
+    if (c.shield > 0 && c.pow.shl > 0) {
+      c.shield = 0; c.pow.shl = 0;
+      clutchSave(c, true);
+      return;
+    }
     c.falling = true; c.vy = 3.2; c.savedFall = false;
     const nx = c.x/dc, nz = c.z/dc;
     c.vx += nx*2.2; c.vz += nz*2.2;
@@ -1622,6 +1888,7 @@ function collideCars(dt) {
     if (!a.alive || !b.alive || a.falling || b.falling) continue;
     const hopA = a.pow.spr>0 && a.y > 0.3, hopB = b.pow.spr>0 && b.y > 0.3;
     if (hopA || hopB) continue;                        /* springs hop over */
+    if ((a.airT||0) > 0.22 || (b.airT||0) > 0.22) continue;   /* launch pads: fly over */
     let dx = b.x-a.x, dz = b.z-a.z;
     let d = Math.hypot(dx,dz);
     const rr = a.rad + b.rad;
@@ -1636,7 +1903,10 @@ function collideCars(dt) {
 
     const rel = (b.vx-a.vx)*nx + (b.vz-a.vz)*nz;
     if (rel > 0) continue;
-    const e = 0.92;
+    /* A bouncy 0.92 restitution made EVERY solid hit an instant knockout: the
+       victim left at 15 m/s and no floor is big enough to survive that. Toy
+       plastic loses energy, so the shove is heavy but survivable. */
+    const e = 0.6;
     const jn = -(1+e)*rel/invS;
 
     /* aggressor bonus: the faster / better-angled car wins the shove */
@@ -1649,7 +1919,7 @@ function collideCars(dt) {
     a.vx -= nx*jn*invA; a.vz -= nz*jn*invA;
     b.vx += nx*jn*invB; b.vz += nz*jn*invB;
     if (swing > 0.6) {
-      const kick = clamp(swing,0,16)*0.62;
+      const kick = clamp(swing,0,12)*0.44;
       const sgn = aggr===a ? 1 : -1;
       vic.vx += nx*kick*sgn; vic.vz += nz*kick*sgn;
       aggr.vx -= nx*kick*0.22*sgn; aggr.vz -= nz*kick*0.22*sgn;
@@ -1663,6 +1933,10 @@ function collideCars(dt) {
     b.vx += tx*jt*invB; b.vz += tz*jt*invB;
     a.spin +=  jt*invA*1.35;
     b.spin -=  jt*invB*1.35;
+
+    /* the squish eats energy: neither car keeps all of the shove */
+    const damp = 1 - clamp(jn/60, 0, 0.26);
+    a.vx *= damp; a.vz *= damp; b.vx *= damp; b.vz *= damp;
 
     const power = clamp(jn/13, 0, 3);
     const cx = a.x + nx*a.rad, cz = a.z + nz*a.rad;
@@ -1759,7 +2033,7 @@ const arena = { r: ROUND_R[0], from: ROUND_R[0], to: ROUND_R[0], t: 0, dur: 0 };
 let state = 'menu';           /* menu | intro | play | paused | roundEnd | matchEnd */
 let round = 1, stateT = 0, roundWinner = null, powTimer = 8, matchWinner = null, matchDraw = false;
 let roundTime = 0, sinking = false, out = false, sinkRate = 0.62, sinkDelay = 0, quiet = 0;
-let SINK_AT = 32, SINK_MIN = 3.4;
+let SINK_AT = 32, SINK_MIN = 3.4, centreT = -1, sudden = false;
 let slowMo = 0, muted = false, lostRounds = 0, starsThisMatch = 0, fastFwd = false, flash = 0;
 let barAngle = null, barSpin = 0;
 let time = 0;
@@ -1767,10 +2041,10 @@ let time = 0;
 /* ---------- save / progression ---------- */
 const SAVE_KEY = 'bumperBrawl.save.v1';
 const UNLOCK_ALL = /all/i.test(location.hash);
-let save = { stars:[0,0,0,0], cup:0 };
+let save = { stars:CUPS.map(() => 0), cup:0 };
 try {
   const o = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-  if (o && Array.isArray(o.stars)) { save.stars = o.stars.slice(0,4).map(v => v|0); while (save.stars.length < 4) save.stars.push(0); save.cup = o.cup|0; }
+  if (o && Array.isArray(o.stars)) { save.stars = o.stars.slice(0, CUPS.length).map(v => v|0); while (save.stars.length < CUPS.length) save.stars.push(0); save.cup = o.cup|0; }
 } catch (e) { /* first visit */ }
 cupIdx = clamp(save.cup, 0, CUPS.length-1);
 if (!cupUnlocked(cupIdx)) cupIdx = 0;
@@ -1788,6 +2062,11 @@ function aiInput(c, dt) {
   /* and nobody is a maniac in the first seconds of a round — let the player find their feet */
   const ramp = clamp(roundTime/4.5, 0.3, 1) * (0.75 + D*0.25);
 
+  /* WARM-UP: for the first three seconds nobody hunts anybody. Without this the
+     three AIs converge on the player at the whistle and a round is over before
+     you have found the arrow keys. */
+  const warm = state === 'menu' ? 1 : clamp((roundTime - 0.6)/2.6, 0, 1);
+
   if (ai.t <= 0) {
     const others = cars.filter(o => o !== c && o.alive && !o.falling);
     ai.side = Math.random() < 0.5 ? 1 : -1;
@@ -1801,7 +2080,7 @@ function aiInput(c, dt) {
       if (s > bs) { bs = s; best = o; }
     }
     if (c.role === 'wild' && Math.random() < 0.3) best = others.length ? pick(others) : best;
-    ai.tgt = best;
+    ai.tgt = warm > 0.85 ? best : null;
     let nearest = null, nd = 1e9;
     for (const o of others) { const d = Math.hypot(o.x-c.x, o.z-c.z); if (d < nd) { nd = d; nearest = o; } }
     ai.threat = nd < 6 ? nearest : null;
@@ -1815,9 +2094,13 @@ function aiInput(c, dt) {
   let tx = 0, tz = 0;
   let wantPow = null;
   for (const p of pows) {
-    if (!p.landed) continue;
+    if (!p.landed || POW_DEF[p.type].bad) continue;      /* nobody wants the goo */
     const d = Math.hypot(p.x-c.x, p.z-c.z);
-    if (d < 8.5 && (!wantPow || d < wantPow.d)) wantPow = { p, d };
+    /* a shield is worth more when you are near the lip */
+    let w = d;
+    if (p.type === 'shl' && dc > R*0.6) w *= 0.45;
+    if (p.type === 'nit' && c.boostCd > 0.6) w *= 0.7;
+    if (w < 8.5 && (!wantPow || w < wantPow.d)) wantPow = { p, d: w };
   }
   const t = ai.tgt;
   const cowardHides = c.role === 'coward' && rush < 0.55 && (!ai.threat || ai.threat.edge > 3.5);
@@ -1835,17 +2118,28 @@ function aiInput(c, dt) {
     }
   } else { tx = -c.x*0.6; tz = -c.z*0.6; }
 
+  /* NEVER aim at a point out on the water: the old AI happily chased a target
+     over the lip and drove itself into the sea inside three seconds. */
+  {
+    const td = Math.hypot(tx, tz), lim = R - 2.6;
+    if (td > lim) { tx = tx/td*lim; tz = tz/td*lim; }
+  }
+
   let dirx = tx-c.x, dirz = tz-c.z;
   let L = Math.hypot(dirx, dirz) || 1; dirx /= L; dirz /= L;
 
-  /* --- stay off the edge --- */
-  const safe = R - (cowardHides ? 3.6 : 2.5);
+  /* --- stay off the edge: predictive, so it brakes BEFORE the lip --- */
+  const cspd = Math.hypot(c.vx, c.vz);
+  const outward = (c.vx*c.x + c.vz*c.z)/(dc||1);          /* + = heading out */
+  const stopD = cspd*cspd/24 + clamp(outward, -4, 8)*0.45;
+  const margin = clamp(1.7 + stopD, 1.7, R*0.55) + (cowardHides ? 1.2 : 0);
+  const safe = R - margin;
   if (dc > safe) {
-    const w = clamp((dc-safe)/1.6, 0, 1);
+    const w = clamp((dc-safe)/1.4, 0, 1);
     const cl = dc;
     dirx = lerp(dirx, -c.x/cl, w); dirz = lerp(dirz, -c.z/cl, w);
     L = Math.hypot(dirx, dirz) || 1; dirx /= L; dirz /= L;
-    if (dc > R - 1.3) { dirx = -c.x/cl; dirz = -c.z/cl; }
+    if (dc > R - 1.5) { dirx = -c.x/cl; dirz = -c.z/cl; }
   }
   /* --- dodge the spinning bar --- */
   if (barArm && barAngle !== null) {
@@ -1854,6 +2148,24 @@ function aiInput(c, dt) {
       let gap = Math.abs(wrapAng(Math.atan2(c.z, c.x) - barAngle));
       gap = Math.min(gap, Math.PI - gap);
       if (gap < 0.5) { dirx = -c.z/dd*ai.side; dirz = c.x/dd*ai.side; }
+    }
+  }
+  /* --- steer around goo crates and the beach ball --- */
+  for (const p of pows) {
+    if (!p.landed || !POW_DEF[p.type].bad) continue;
+    const gd = Math.hypot(p.x-c.x, p.z-c.z);
+    if (gd < 3.6) {
+      const gx = (c.x-p.x)/(gd||1), gz = (c.z-p.z)/(gd||1);
+      dirx = lerp(dirx, gx, 0.7); dirz = lerp(dirz, gz, 0.7);
+      L = Math.hypot(dirx, dirz) || 1; dirx /= L; dirz /= L;
+    }
+  }
+  if (ballOn) {
+    const bd = Math.hypot(ballX-c.x, ballZ-c.z);
+    if (bd < 4.0 && c.edge > 3) {
+      const gx = (c.x-ballX)/(bd||1), gz = (c.z-ballZ)/(bd||1);
+      dirx = lerp(dirx, gx, 0.5); dirz = lerp(dirz, gz, 0.5);
+      L = Math.hypot(dirx, dirz) || 1; dirx /= L; dirz /= L;
     }
   }
   /* --- don't drive onto oil --- */
@@ -1871,14 +2183,19 @@ function aiInput(c, dt) {
   let thr = Math.abs(diff) > 2.1 ? -0.6 : 1;
   if (ai.panic > 0) thr = 0;
   /* brake hard instead of skidding off the lip */
-  if (dc > R - 2.7) {
-    const outw = (c.vx*c.x + c.vz*c.z)/dc;
-    if (outw > 0.4) thr = -0.8; else thr = Math.max(thr, 0.45);
+  const dc2 = Math.hypot(c.x, c.z) || 0.001;
+  const out2 = (c.vx*c.x + c.vz*c.z)/dc2;
+  if (dc2 > R - 3.4) {
+    if (out2 > 0.2) thr = -1;
+    else thr = Math.min(thr, 0.35);
+    if (dc2 > R - 1.6) thr = -1;
+  } else if (out2 > 2.2 && dc2 > R - 5.5) {
+    thr = Math.min(thr, 0.4);                              /* ease off before the lip */
   }
 
   /* --- boost decisions --- */
-  if (c.boostCd <= 0 && c.role !== 'player') {
-    const edge = dc > R - 4.5;
+  if (c.boostCd <= 0 && c.role !== 'player' && warm > 0.5) {
+    const edge = dc > R - 6 || Math.hypot(c.vx, c.vz) > 9;
     if (t && !edge) {
       const d = Math.hypot(t.x-c.x, t.z-c.z);
       const aligned = Math.abs(diff) < 0.4 && d < 8 && d > 2;
@@ -1902,18 +2219,27 @@ function applyPow(c, type) {
   const def = POW_DEF[type];
   c.pow[type] = def.dur;
   if (type === 'spr') c.hopT = 0;
-  sfxPickup();
+  if (type === 'shl') c.shield = 1;
+  if (type === 'nit') { c.boostCd = 0; c.boostT = 0.4; }
+  if (type === 'goo') { c.spin += rnd(-7,7); c.av = 0; }
+  sfxPickup(def.bad);
   sparkBurst(c.x, 1.3, c.z, 22, 1.2);
-  popText(c.x, 2.6, c.z, def.label + '!', '#' + new THREE.Color(def.hex).getHexString(), 30);
-  if (c === player) shake = Math.min(1, shake+0.2);
+  popText(c.x, 2.6, c.z, def.label + (def.bad ? '' : '!'), '#' + new THREE.Color(def.hex).getHexString(), 30);
+  if (def.bad) { shake = Math.min(1, shake+0.3); if (c === player) { hitStop = Math.max(hitStop, 0.05); sfxLose(); } }
+  else if (c === player) shake = Math.min(1, shake+0.2);
 }
 function updatePowers(dt) {
   if (state === 'play') {
     powTimer -= dt;
     if (powTimer <= 0) {
-      powTimer = rnd(7, 11);
-      const a = rnd(0, 6.28), rr = Math.sqrt(Math.random())*arena.r*0.62;
-      spawnPower(pick(['big','mag','spr','mag','spr','big']), Math.cos(a)*rr, Math.sin(a)*rr);
+      powTimer = rnd(6, 10);
+      /* the crate table grows with the cup: the new toys only show up once you
+         have earned the harder floors, and the goo trap only in the mean ones */
+      const tbl = ['big','mag','spr','mag','spr','big'];
+      if (cupIdx >= 1) tbl.push('shl','nit','shl');
+      if (cupIdx >= 3) tbl.push('goo','goo','nit');
+      const a = rnd(0, 6.28), rr = Math.sqrt(Math.random())*(arena.r - 2.2)*0.72;
+      spawnPower(pick(tbl), Math.cos(a)*rr, Math.sin(a)*rr);
     }
   }
   for (let i = pows.length-1; i >= 0; i--) {
@@ -1935,6 +2261,12 @@ function updatePowers(dt) {
     p.g.position.x = p.x; p.g.position.z = p.z;
     p.g.rotation.y += dt*1.8;
     p.mark.position.set(p.x, 0.03, p.z);
+    /* the floor crumbles under a crate: it drops away with the tiles */
+    if (p.landed && Math.hypot(p.x, p.z) > arena.r - 1.1) {
+      splashAt(p.x, p.z, 0.5);
+      popText(p.x, 1.4, p.z, 'gone!', '#fff', 24);
+      hazGroup.remove(p.g); hazGroup.remove(p.mark); pows.splice(i,1); continue;
+    }
     /* pickup */
     if (p.landed) {
       for (const c of cars) {
@@ -1959,16 +2291,18 @@ function banner(t, s, dur) {
   bannerEl.classList.add('on');
 }
 
-function setupHazards(n) {
-  const cup = CUPS[cupIdx], r = ROUND_R[n-1];
-  const hz = cup.haz[Math.min(n-1, cup.haz.length-1)];
+function setupHazards(n, rFixed, hzFixed) {
+  const cup = CUPS[cupIdx], r = rFixed || ROUND_R[Math.min(n-1, ROUND_R.length-1)];
+  const hz = hzFixed !== undefined ? hzFixed : cup.haz[Math.min(n-1, cup.haz.length-1)];
   if (hz >= 2) {
     bar.visible = true; buildBar(clamp(r*0.92, 5, 9.6));
     barAngle = rnd(0, 6.28); barSpin = (hz >= 3 ? 1.3 : 0.95) * (Math.random() < 0.5 ? 1 : -1) * (0.85 + cup.ai*0.15);
   } else { bar.visible = false; barArm = null; barAngle = null; barSpin = 0; }
   for (const p of posts) hazGroup.remove(p.m);
   posts.length = 0;
+  killPads(); killBall();
   if (hz >= 1) buildPosts(r, 3);
+  if (hz >= 4) { buildPads(r, 2); setupBall(r); }
   if (hz >= 3) {
     oil.userData.on = true;
     const a = rnd(0, 6.28), rr = r*0.46;
@@ -1978,14 +2312,16 @@ function setupHazards(n) {
   document.getElementById('hazBar').classList.toggle('on', hz >= 2);
   document.getElementById('hazPost').classList.toggle('on', hz >= 1);
   document.getElementById('hazOil').classList.toggle('on', hz >= 3);
+  document.getElementById('hazBall').classList.toggle('on', hz >= 4);
+  document.getElementById('hazPad').classList.toggle('on', hz >= 4);
 }
 
 function beginRound(n) {
   round = n; roundWinner = null; state = 'intro'; stateT = 0;
   roundTime = 0; sinking = false; out = false; sinkRate = 0.62; sinkDelay = 0; quiet = 0; fastFwd = false;
-  slowMo = 0; hitStop = 0; camFollow = null; camFollowT = 0;
+  slowMo = 0; hitStop = 0; camFollow = null; camFollowT = 0; centreT = -1; sudden = false;
   ROUND_R = CUPS[cupIdx].radii.slice();
-  SINK_AT = CUPS[cupIdx].sinkAt;
+  SINK_AT = CUPS[cupIdx].sinkAt; SINK_MIN = 3.4;
   const to = ROUND_R[Math.min(n-1, ROUND_R.length-1)];
   arena.from = arena.r; arena.to = to; arena.t = 0; arena.dur = 1.7;
   clearPowers(); powTimer = rnd(5, 8);
@@ -2012,6 +2348,11 @@ function onCarDown(c) {
   quiet = 0;
   if (state !== 'play' && state !== 'menu') return;  /* dying mid-intro / mid-result is ignored */
   const by = c.lastHit && c.lastHit.alive ? c.lastHit : null;
+  if (by && by !== c) {
+    by.kos++;
+    if (by.kos === 2) { banner('DOUBLE TROUBLE!', by.name + ' has two knockouts', 1.6); crowdCheer(0.9); }
+    else if (by.kos >= 3) { banner('RAMPAGE!', by.name + ' has ' + by.kos + ' knockouts', 1.6); crowdCheer(1.1); }
+  }
   confetti.burst(c.x, 3.4, c.z, 34, 1.1);
   crowdCheer(1.0);
   popText(c.x, 4.2, c.z, 'KO!', '#ff5a4d', 52);
@@ -2054,8 +2395,36 @@ function endRound(winner, loser) {
   updateHudCards();
 }
 
+/* ---------- SUDDEN DEATH: 2-2 after five rounds means one more, tiny,
+   everything-on the floor. One knockout takes the cup. ---------- */
+let sdUsed = false;
+function beginSuddenDeath() {
+  sdUsed = true; sudden = true;
+  round = MAX_ROUNDS + 1;
+  roundWinner = null; state = 'intro'; stateT = 0;
+  roundTime = 0; sinking = false; out = false; sinkRate = 0.55; sinkDelay = 0; quiet = 0; fastFwd = false;
+  slowMo = 0; hitStop = 0; camFollow = null; camFollowT = 0; centreT = -1;
+  ROUND_R = [8.0, 5.4]; SINK_AT = 15; SINK_MIN = 3.8;
+  /* the intro must NOT shrink the floor here: the toys are placed on the final
+     radius, so a shrinking intro would drop them on the lip at the whistle */
+  arena.from = 8.4; arena.to = 8.4; arena.t = 0; arena.dur = 1.2;
+  clearPowers(); powTimer = 2.5;
+  resetCars(8.4);
+  setupHazards(2, 8.4, 4);
+  spawnDebris(arena.from, 60); sfxCrumble();
+  banner('SUDDEN DEATH!', 'tiny floor · one knockout takes the cup', 2.6);
+  document.getElementById('roundNo').innerHTML = 'SUDDEN <span>DEATH</span>';
+  document.getElementById('roundSub').textContent = 'one ko wins it';
+  updateRoundPips(); updateHudCards();
+  flash = Math.min(1, flash + 0.5);
+}
+
 function finishRound() {
   const topped = cars.find(c => c.wins >= WINS_NEEDED);
+  const bestW = Math.max.apply(null, cars.map(c => c.wins));
+  const tied = cars.filter(c => c.wins === bestW).length > 1;
+  if (!topped && !sdUsed && round >= MAX_ROUNDS && tied && state !== 'menu') { beginSuddenDeath(); return; }
+  sudden = false;
   if (topped || round >= MAX_ROUNDS) {
     const best = Math.max(...cars.map(c => c.wins));
     const top = cars.filter(c => c.wins === best);
@@ -2137,7 +2506,8 @@ function showEndScreen() {
   document.getElementById('stars').style.display = 'none';
   document.getElementById('score').innerHTML = cars.map(c =>
     '<div class="s' + (c === matchWinner ? ' win' : '') + '">' + faceHTML(c.hex, 30) +
-    '<span>' + c.name + '</span><span class="n">' + c.wins + '</span></div>').join('');
+    '<span>' + c.name + '</span><span class="n">' + c.wins + '</span>' +
+    '<span class="ko">' + c.kos + ' knockout' + (c.kos === 1 ? '' : 's') + '</span></div>').join('');
   const nextOk = won && cupIdx < CUPS.length-1 && cupUnlocked(cupIdx+1);
   btn.textContent = nextOk ? 'next cup ▸' : 'brawl again';
   btn.dataset.next = nextOk ? '1' : '';
@@ -2157,8 +2527,8 @@ function startMatch(fromCup) {
   btn.blur();
   if (fromCup === true && btn.dataset.next === '1' && cupIdx < CUPS.length-1) cupIdx++;
   ROUND_R = CUPS[cupIdx].radii.slice();
-  for (const c of cars) { c.wins = 0; }
-  lostRounds = 0; starsThisMatch = 0;
+  for (const c of cars) { c.wins = 0; c.kos = 0; c.lastHit = null; }
+  lostRounds = 0; starsThisMatch = 0; sdUsed = false; sudden = false;
   arena.r = ROUND_R[0]; arena.from = ROUND_R[0]; arena.to = ROUND_R[0];
   document.getElementById('score').innerHTML = '';
   document.getElementById('keys').style.display = '';
@@ -2170,6 +2540,7 @@ function startMatch(fromCup) {
   document.getElementById('ttl').innerHTML = 'BUMPER <em>BRAWL</em>';
   document.getElementById('sub').textContent = 'Shove the other three toy cars into the sea — last car rolling wins the round!';
   document.getElementById('starTxt').textContent = totalStars();
+  document.getElementById('starTot').textContent = CUPS.length*3;
   screenEl.classList.add('hide');
   screenEl.classList.remove('left');
   document.getElementById('hud').classList.add('on');
@@ -2184,8 +2555,8 @@ function showMenu() {
   arena.r = ROUND_R[0]; drawnR = -1;
   resetCars(arena.r);
   clearPowers(); setupHazards(1);
-  for (const c of cars) { c.wins = 0; c.lastHit = null; }
-  quiet = 0; slowMo = 0; hitStop = 0; sinking = false;
+  for (const c of cars) { c.wins = 0; c.kos = 0; c.lastHit = null; }
+  quiet = 0; slowMo = 0; hitStop = 0; sinking = false; centreT = -1; sudden = false; sdUsed = false;
   buildCups();
   document.getElementById('strow').style.display = 'none';
   document.getElementById('stars').style.display = '';
@@ -2233,7 +2604,8 @@ function updateHudCards() {
   }
 }
 const boostFill = document.getElementById('boostFill'), boostTxt = document.getElementById('boostTxt'), boostBox = document.getElementById('boostBox');
-const powEls = { big:document.getElementById('powBig'), mag:document.getElementById('powMag'), spr:document.getElementById('powSpr') };
+const powEls = { big:document.getElementById('powBig'), mag:document.getElementById('powMag'), spr:document.getElementById('powSpr'),
+                 shl:document.getElementById('powShl'), nit:document.getElementById('powNit') };
 const vigEl = document.getElementById('vig'), edgeEl = document.getElementById('edgeWarn'), toastEl = document.getElementById('toast');
 let toastT = 0, toastOn = false, saveHinted = false;
 function toast(txt, dur) {
@@ -2273,8 +2645,10 @@ function popText(x, y, z, txt, col, size) {
   if (livePops.length > 5) return;
   _pv.set(x, y, z).project(camera);
   if (_pv.z > 1) return;
-  let px = clamp((_pv.x*0.5+0.5)*innerWidth, 90, innerWidth-90);
-  let py = clamp((-_pv.y*0.5+0.5)*innerHeight, 96, innerHeight-80);
+  let px = clamp((_pv.x*0.5+0.5)*innerWidth, 110, innerWidth-110);
+  /* keep clear of the HUD: the round plaque top-left, the cards top-centre and
+     the boost gauge bottom-left (pops also drift upwards as they animate) */
+  let py = clamp((-_pv.y*0.5+0.5)*innerHeight, 214, innerHeight-104);
   const sz = clamp(size||36, 22, 58);
   for (const o of livePops) {
     if (Math.abs(o.x-px) < (o.w+sz*1.6)*0.5 && Math.abs(o.y-py) < 46) {
@@ -2282,7 +2656,7 @@ function popText(x, y, z, txt, col, size) {
       px = clamp(px + (o.x < px ? -1 : 1)*sz*1.1, 90, innerWidth-90);
     }
   }
-  py = clamp(py, 96, innerHeight-80);
+  py = clamp(py, 214, innerHeight-104);
   const d = document.createElement('div');
   d.className = 'pop';
   d.textContent = txt;
@@ -2394,8 +2768,17 @@ function sfxBoing(p) {
   env(g, t, 0.006, 0.24, 0.3*clamp(p+0.4,0.5,1.4));
   o.connect(g); g.connect(master); o.start(t); o.stop(t+0.3);
 }
-function sfxPickup() {
+function sfxPickup(bad) {
   if (!actx) return; const t = actx.currentTime;
+  if (bad) {
+    /* a wet, ugly squelch for the goo trap */
+    const n = noise(), g = actx.createGain(), f = actx.createBiquadFilter();
+    f.type = 'bandpass'; f.frequency.setValueAtTime(1400, t); f.frequency.exponentialRampToValueAtTime(180, t+0.4); f.Q.value = 3;
+    env(g, t, 0.01, 0.42, 0.34);
+    n.connect(f); f.connect(g); g.connect(master); n.start(t); n.stop(t+0.5);
+    tone('sawtooth', 300, 90, 0.35, 0.12, t);
+    return;
+  }
   [0,1,2,3].forEach(i => tone('square', 520*Math.pow(1.26,i), 520*Math.pow(1.26,i), 0.09, 0.11, t+i*0.055));
 }
 function sfxThud() {
@@ -2450,6 +2833,12 @@ for (const c of cars) {
   );
   aura.rotation.x = -Math.PI/2; aura.position.y = 0.06; aura.visible = false;
   c.m.model.add(aura); c.aura = aura;
+  /* SHIELD bubble: a soap bubble that eats one trip into the sea */
+  const bub = new THREE.Mesh(new THREE.SphereGeometry(2.05, 24, 18),
+    new THREE.MeshPhysicalMaterial({ color: 0x7fe0ff, transparent: true, opacity: 0.24, roughness: 0.05,
+      clearcoat: 1, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false,
+      emissive: 0x2ea8ff, emissiveIntensity: 0.35 }));
+  bub.position.y = 1.0; bub.visible = false; c.m.model.add(bub); c.bubble = bub;
   /* contact shadow */
   const sh = new THREE.Mesh(blobGeo, new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: 0.9 }));
   sh.rotation.x = -Math.PI/2; sh.position.y = 0.035; sh.scale.setScalar(3.3);
@@ -2529,6 +2918,17 @@ function updateCarVisual(c, dt) {
   m.spark.scale.setScalar(f);
   m.glow.scale.setScalar(1.0*f + 0.3);
   m.lamp.intensity = 2.4*f*(c.boostT>0 ? 1.7 : 1);
+  /* shield bubble */
+  const shOn = c.shield > 0;
+  c.bubble.visible = shOn;
+  if (shOn) {
+    const k = 1 + 0.05*Math.sin(time*5.5 + c.i);
+    c.bubble.scale.setScalar(k);
+    const low = c.pow.shl < 3 && 0.5 + 0.5*Math.sin(time*13);
+    c.bubble.material.opacity = 0.16 + 0.14*low + (c.edge !== undefined && c.edge < 2 ? 0.16 : 0);
+    if (shOn && Math.random() < dt*3) drops.spawn({ x:c.x+rnd(-1.6,1.6), y:rnd(.6,2), z:c.z+rnd(-1.6,1.6),
+      vx:rnd(-.6,.6), vy:rnd(.4,1.2), vz:rnd(-.6,.6), life:rnd(.3,.5), size:rnd(.08,.16), r:.55,g:.9,b:1, grav:0, drag:1 });
+  }
   /* magnet aura */
   const on = c.pow.mag > 0;
   c.aura.visible = on;
@@ -2629,7 +3029,9 @@ const camTgt = new THREE.Vector3(), camPos = new THREE.Vector3(0, 30, 26), camLo
 const _fitV = new THREE.Vector3();
 /* Distance at which the ring of radius R around (tx,tz) fills FIT of the frame.
    Three projection passes converge; ten rim samples cost almost nothing. */
-const CAM_FIT = 0.84;
+/* The fit guarantees the whole lip is inside the frame, so pushing this up
+   only makes the toys bigger — it can never crop the arena. */
+const CAM_FIT = 0.98;
 function fitDistance(R, tx, ty, tz, pitch, d0, fitK) {
   const goal = fitK || CAM_FIT;
   let d = d0;
@@ -2648,7 +3050,7 @@ function fitDistance(R, tx, ty, tz, pitch, d0, fitK) {
   }
   return d;
 }
-let camOrbit = 0.6, camMode = 0, camFollow = null, camFollowT = 0, camKick = 0, camPitch = 0.70;
+let camOrbit = 0.6, camMode = 0, camFollow = null, camFollowT = 0, camKick = 0, camPitch = 0.655;
 const BASE_FOV = 41;
 function arenaSpread() {
   let m = 0;
@@ -2791,6 +3193,7 @@ function frame() {
   }
   if (drive || attract) {
     collideCars(dt); collidePosts(dt); magnetForces(dt);
+    updateBall(dt, arena.r); updatePads(dt, arena.r);
     if (attract) {
       /* nobody really dies in the attract loop */
       for (const c of cars) if (c.alive && c.falling && c.y < -2.2) {
@@ -2824,6 +3227,26 @@ function frame() {
       updateArena(arena.r, raw);
       if (Math.random() < raw*7) spawnDebris(arena.r, 4);
     }
+    /* NEW RULE: once the floor is gone and two or more cars are still rolling,
+       the round is decided by who is nearest the middle. No more 40-second
+       staring matches, and "hold the centre" becomes a real tactic. */
+    if (sinking && arena.r <= SINK_MIN + 0.02 && cars.filter(c => c.alive && !c.falling).length > 1) {
+      if (centreT < 0) {
+        centreT = 6;
+        banner('NEAREST THE MIDDLE WINS!', 'hold the centre · 6 seconds', 2.0);
+        sfxBeep(false);
+      }
+      centreT -= raw;
+      if (centreT <= 0) {
+        let best = null, bd = 1e9;
+        for (const c of cars) if (c.alive && !c.falling) { const d = Math.hypot(c.x, c.z); if (d < bd) { bd = d; best = c; } }
+        if (best) {
+          popText(best.x, 3.2, best.z, 'CENTRE HELD!', '#8ef0b6', 46);
+          ringPulse(best.x, best.z, 0x8ef0b6, 1, 6, 0.6);
+          endRound(best, null);
+        }
+      }
+    }
     updatePowers(dt);
     /* safety net: never leave a round with nobody left to play */
     if (!cars.some(c => c.alive)) endRound(null, null);
@@ -2833,6 +3256,13 @@ function frame() {
   }
 
   updateCamera(raw, raw);
+  /* physics watchdog: one bad number must never kill the whole loop */
+  for (const c of cars) {
+    if (!isFinite(c.x) || !isFinite(c.vx) || !isFinite(c.vz) || !isFinite(c.y) || !isFinite(c.vy) || !isFinite(c.h)) {
+      c.x = 0; c.z = 0; c.y = 0; c.vx = c.vz = c.vy = c.av = c.spin = 0; c.h = 0;
+    }
+  }
+  if (!isFinite(ballX) || !isFinite(bvx)) { ballX = 0; ballZ = 0; bvx = 4; bvz = 3; ballY = BALL_R; bvy = 0; }
   if (actx) engineUpdate(raw);
   if (state !== 'menu') updateHud(paused ? 0 : raw);
   if (gradePass) {
@@ -2840,6 +3270,15 @@ function frame() {
     gradePass.uniforms.uFlash.value = flash*0.20;
     composer.render();
   } else renderer.render(scene, camera);
+  if (!isFinite(player.vx) || !isFinite(player.vz) || !isFinite(player.x)) {
+    if (!window.__nanLogged) { window.__nanLogged = 1;
+      console.error('NaN! car', JSON.stringify({x:player.x,z:player.z,vx:player.vx,vz:player.vz,y:player.y,vy:player.vy,h:player.h,av:player.av,spin:player.spin,ball:[ballX,ballZ,bvx,bvz],pads:pads.map(p=>[p.x,p.z]),r:arena.r})); }
+  }
+  if (/trace/i.test(location.hash) && stateT > (window.__lastLog||0) + 1) {
+    window.__lastLog = stateT;
+    console.error('TRACE ' + JSON.stringify({st:state, rd:round, t:Math.round(roundTime*10)/10, r:Math.round(arena.r*10)/10,
+      cars:cars.map(c=>({n:c.name, a:c.alive?1:0, f:c.falling?1:0, d:Math.round(Math.hypot(c.x,c.z)*10)/10, w:c.wins, k:c.kos}))}));
+  }
   fpsN++; fpsT += raw;
   if (fpsT > 1) { window.__fps = Math.round(fpsN/fpsT); fpsT = 0; fpsN = 0; }
 }
@@ -2850,6 +3289,23 @@ function updatePowersSoft(c, dt) {
 /* ============================== boot ============================== */
 drawFloor(ROUND_R[0]); updateRim(ROUND_R[0], 0); updateArena(ROUND_R[0], 0);
 showMenu();
+/* dev/testing hashes: #all · #cup3 · #play · #play-round5 */
+{
+  const hc = /cup([0-9])/i.exec(location.hash || '');
+  if (hc) { cupIdx = clamp(+hc[1], 0, CUPS.length-1); showMenu(); }
+  const hr = /round([0-9])/i.exec(location.hash || '');
+  if (/play/i.test(location.hash) || hr) { startMatch(); if (hr) beginRound(clamp(+hr[1], 1, MAX_ROUNDS + 1)); }
+  if (/\bsd\b/i.test(location.hash)) { startMatch(); for (const c of cars) c.wins = 2; beginSuddenDeath(); }
+  /* #end / #lose jump straight to the match-end panel (screenshots / QA) */
+  if (/\bend\b/i.test(location.hash) || /\blose\b/i.test(location.hash)) {
+    startMatch();
+    const won = !/\blose\b/i.test(location.hash);
+    cars[0].wins = won ? 3 : 0; cars[1].wins = won ? 1 : 3;
+    cars[2].wins = 0; cars[3].wins = won ? 0 : 1;
+    lostRounds = won ? 0 : 3;
+    round = 5; state = 'roundEnd'; stateT = 3;
+  }
+}
 for (const c of cars) updateCarVisual(c, 0.016);
 camera.position.set(0, arena.r*1.6, arena.r*1.6);
 frame();
