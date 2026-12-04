@@ -197,6 +197,7 @@
     <div class="bar"><i id="tankFill"></i></div>
     <div class="row"><span>Field cut</span><span id="pct">0%</span></div>
     <div class="bar" style="height:9px"><i id="fieldFill"></i></div>
+    <div class="row" id="crowRow" style="display:none"><span>Crows in crop</span><b id="crowTxt" style="color:#ff9f7a">0</b></div>
     <div class="row" id="timeRow"><span>Daylight left</span><b id="time">2:30</b></div>
     <div class="bar" style="height:9px" id="dayBar"><i id="dayFill" style="width:100%"></i></div>
     <div class="row" style="margin-top:6px"><span class="lbl">SCORE</span><b id="score" style="font-variant-numeric:tabular-nums;color:#ffe27a">0</b></div>
@@ -215,6 +216,7 @@
     <div class="grp">
       <button id="bDay" class="on">Day</button>
       <button id="bSunset">Sunset</button>
+      <button id="bNight">Night</button>
     </div>
     <div class="grp">
       <button id="bAuto">Auto drive: off</button>
@@ -231,7 +233,7 @@
   <div id="start" class="overlay">
     <div id="card">
       <h1>HARVEST DAY</h1>
-      <div class="tag">TEN FIELDS &middot; ONE COMBINE &middot; BEAT THE SUN</div>
+      <div class="tag">FOURTEEN FIELDS &middot; ONE COMBINE &middot; BEAT THE SUN</div>
       <div id="lvGrid"></div>
       <div id="lvInfo"></div>
       <div id="skinRow"></div>
@@ -279,6 +281,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /* ============================== constants ============================== */
 const N = 64;                          // wheat cells per side (grid resolution)
@@ -299,25 +302,33 @@ const MAXF = 18, MAXR = 8;
      rect w,h | circle r | cross arm,halfwidth | ring outer,inner | l shape   */
 const LEVELS = [
   { n: 'First Furrow', d: 'Cut a row, empty the tank at the barn', sky: 'day',
-    shape: ['rect', 104, 104], fill: 0.3, tank: 520, diff: 1.62, rocks: 0, bales: 0, mud: 0, sheaves: 2, third: 0.8 },
+    shape: ['rect', 104, 104], fill: 0.3, tank: 520, diff: 1.62, rocks: 0, bales: 0, mud: 0, sheaves: 2, crows: 0, third: 0.8 },
   { n: 'The Long Row', d: 'A long strip - keep the chain going', sky: 'day',
-    shape: ['rect', 112, 52], fill: 0.42, tank: 560, diff: 1.72, rocks: 0, bales: 2, mud: 0, sheaves: 2, third: 0.8 },
+    shape: ['rect', 112, 52], fill: 0.42, tank: 560, diff: 1.72, rocks: 0, bales: 2, mud: 0, sheaves: 2, crows: 0, third: 0.8 },
   { n: 'Boulder Patch', d: 'Stones in the wheat - do not hit them', sky: 'day',
-    shape: ['circle', 62], fill: 0.42, tank: 620, diff: 1.28, rocks: 16, bales: 0, mud: 0, sheaves: 3, third: 0.8 },
+    shape: ['circle', 62], fill: 0.42, tank: 620, diff: 1.28, rocks: 16, bales: 0, mud: 0, sheaves: 3, crows: 0, third: 0.8 },
   { n: 'Mud Season', d: 'Boggy hollows eat your speed', sky: 'day',
-    shape: ['rect', 100, 100], fill: 0.44, tank: 640, diff: 1.31, rocks: 6, bales: 2, mud: 5, sheaves: 3, third: 0.8 },
+    shape: ['rect', 100, 100], fill: 0.44, tank: 640, diff: 1.31, rocks: 6, bales: 2, mud: 5, sheaves: 3, crows: 3, third: 0.8 },
+  { n: 'Crow Panic', d: 'Crows are eating the crop - drive them off', sky: 'day',
+    shape: ['rect', 108, 84], fill: 0.44, tank: 640, diff: 1.36, rocks: 4, bales: 2, mud: 2, sheaves: 3, crows: 10, third: 0.8 },
   { n: 'The Cross', d: 'Four arms and one tank', sky: 'sunset',
-    shape: ['cross', 120, 34], fill: 0.62, tank: 700, diff: 2.1, rocks: 10, bales: 2, mud: 3, sheaves: 4, third: 0.8 },
+    shape: ['cross', 120, 34], fill: 0.62, tank: 700, diff: 2.1, rocks: 10, bales: 2, mud: 3, sheaves: 4, crows: 8, third: 0.8 },
   { n: "Farmer's L", d: 'A crooked plot by the pond', sky: 'day',
-    shape: ['lshape', 104, 72, 40, 30], fill: 0.55, tank: 720, diff: 2.0, rocks: 14, bales: 3, mud: 4, sheaves: 4, third: 0.8 },
+    shape: ['lshape', 104, 72, 40, 30], fill: 0.55, tank: 720, diff: 2.0, rocks: 14, bales: 3, mud: 4, sheaves: 4, crows: 8, third: 0.8 },
   { n: 'Sunset Ridge', d: 'Golden light, tight clock', sky: 'sunset',
-    shape: ['circle', 62], fill: 0.55, tank: 760, diff: 1.19, rocks: 18, bales: 3, mud: 4, sheaves: 4, third: 0.8 },
+    shape: ['circle', 62], fill: 0.55, tank: 760, diff: 1.19, rocks: 18, bales: 3, mud: 4, sheaves: 4, crows: 9, third: 0.8 },
+  { n: 'Night Shift', d: 'Headlights on - harvest by moonlight', sky: 'night',
+    shape: ['rect', 96, 96], fill: 0.5, tank: 800, diff: 1.34, rocks: 10, bales: 3, mud: 4, sheaves: 5, crows: 10, third: 0.85 },
+  { n: 'The Triangle', d: 'A pointed headland, crows included', sky: 'sunset',
+    shape: ['tri', 116], fill: 0.55, tank: 860, diff: 1.9, rocks: 16, bales: 3, mud: 4, sheaves: 5, crows: 12, third: 0.85 },
   { n: 'The Big Field', d: 'The whole 64 x 64 block', sky: 'day',
-    shape: ['full'], fill: 0.55, tank: 1100, diff: 1.28, rocks: 16, bales: 4, mud: 5, sheaves: 6, third: 0.85 },
+    shape: ['full'], fill: 0.55, tank: 1100, diff: 1.28, rocks: 16, bales: 4, mud: 5, sheaves: 6, crows: 8, third: 0.85 },
   { n: 'Golden Hour', d: 'Long shadows, big harvest', sky: 'sunset',
-    shape: ['full'], fill: 0.62, tank: 1200, diff: 1.23, rocks: 22, bales: 4, mud: 6, sheaves: 8, third: 0.85 },
+    shape: ['full'], fill: 0.62, tank: 1200, diff: 1.23, rocks: 22, bales: 4, mud: 6, sheaves: 8, crows: 10, third: 0.85 },
+  { n: 'Midnight Master', d: 'Night, mud, boulders and a hungry flock', sky: 'night',
+    shape: ['full'], fill: 0.62, tank: 1200, diff: 1.3, rocks: 22, bales: 4, mud: 6, sheaves: 8, crows: 16, third: 0.85 },
   { n: 'Harvest Master', d: 'A ring around the old silo field', sky: 'sunset',
-    shape: ['ring', 104, 40], fill: 0.6, tank: 1200, diff: 2.05, rocks: 26, bales: 5, mud: 7, sheaves: 8, third: 0.85 }
+    shape: ['ring', 104, 40], fill: 0.6, tank: 1200, diff: 2.05, rocks: 26, bales: 5, mud: 7, sheaves: 8, crows: 14, third: 0.85 }
 ];
 /* how many grid cells a shape covers (used to size the goal + the clock) */
 function countShape(sh) {
@@ -401,7 +412,8 @@ const skyUni = {
   uHor: { value: new THREE.Color(0xcfeaf7) },
   uSun: { value: new THREE.Color(0xfff2c0) },
   uDir: { value: new THREE.Vector3(0.5, 0.7, 0.4) },
-  uGlow: { value: 1.0 }
+  uGlow: { value: 1.0 },
+  uStars: { value: 0 }
 };
 const sky = new THREE.Mesh(
   new THREE.SphereGeometry(700, 32, 20),
@@ -415,12 +427,22 @@ const sky = new THREE.Mesh(
       '}'
     ].join('\n'),
     fragmentShader: [
-      'uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uSun; uniform vec3 uDir; uniform float uGlow;',
+      'uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uSun; uniform vec3 uDir; uniform float uGlow; uniform float uStars;',
       'varying vec3 vDir;',
+      'float hash31(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453); }',
       'void main() {',
       '  vec3 d = normalize(vDir);',
       '  float h = clamp(d.y, -1.0, 1.0);',
       '  vec3 col = mix(uHor, uTop, pow(clamp(h, 0.0, 1.0), 0.30));',
+      /* night: a hashed star field twinkling above the horizon */
+      '  if (uStars > 0.5 && h > 0.01) {',
+      '    vec3 g = floor(d * 210.0);',
+      '    float t = hash31(g);',
+      '    if (t > 0.9962) {',
+      '      float b = (t - 0.9962) / 0.0038;',
+      '      col += vec3(0.8, 0.87, 1.0) * b * 1.6 * smoothstep(0.01, 0.3, h);',
+      '    }',
+      '  }',
       '  col = mix(col, uHor * 0.82, clamp(-h * 3.0, 0.0, 1.0));',
       /* warm band hugging the horizon */
       '  col = mix(col, uSun, exp(-abs(h) * 14.0) * 0.16 * uGlow);',
@@ -1103,23 +1125,25 @@ function mergeBlades(list, base, tip, tint) {
 const _tr = mkRng(20260714);
 function tuftStems() {
   const L = [];
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2 + _tr() * 0.8;
-    const r = 0.05 + _tr() * 0.26;
-    L.push([0.10 + _tr() * 0.05, 1.25 + _tr() * 0.6, 0.10 + _tr() * 0.05,
-      Math.cos(a) * r, 0, Math.sin(a) * r, a, 0.05 + _tr() * 0.26]);
+  /* 11 short, near-upright stems: tall thin spikes read as a palm tree, a
+     dense clump of short fat ones reads as a canopy */
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * Math.PI * 2 + _tr() * 0.8;
+    const r = 0.06 + _tr() * 0.34;
+    L.push([0.15 + _tr() * 0.05, 1.15 + _tr() * 0.5, 0.15 + _tr() * 0.05,
+      Math.cos(a) * r, 0, Math.sin(a) * r, a, 0.03 + _tr() * 0.17]);
   }
-  /* low leaves arcing out of the base close the canopy over the soil */
-  for (let i = 0; i < 5; i++) {
+  /* wide leaves arcing out low close the canopy over the soil */
+  for (let i = 0; i < 7; i++) {
     const a = _tr() * 6.28;
-    L.push([0.30, 0.42 + _tr() * 0.24, 0.06, Math.cos(a) * 0.12, 0.02, Math.sin(a) * 0.12, a, 0.62 + _tr() * 0.34]);
+    L.push([0.40, 0.34 + _tr() * 0.16, 0.07, Math.cos(a) * 0.16, 0.02, Math.sin(a) * 0.16, a, 0.9 + _tr() * 0.35]);
   }
   return L;
 }
 function tuftEars(stems) {
   /* an ear sits on the tallest stems: a tapered grain head + awn tip */
   const L = [];
-  const idx = [0, 2, 3, 5, 7];
+  const idx = [0, 2, 4, 6, 9];
   for (const i of idx) {
     const s = stems[i];
     const h = s[1];
@@ -1138,12 +1162,15 @@ const STEM_L = tuftStems();
 const stalkGeo = mergeBlades(STEM_L, [0.34, 0.33, 0.14], [0.96, 0.90, 0.48], [1, 1, 1]);
 const headGeo = mergeBlades(tuftEars(STEM_L), [0.56, 0.44, 0.16], [1.26, 1.04, 0.42], [1, 1, 1]);
 /* stubble left by the header: a tight little tuft of short pale straw */
+/* stubble: short, wide, dark straw so a cut swath reads as cut ground and not
+   as a scatter of white paper */
 const stubGeo = mergeBlades([
-  [0.10, 0.42, 0.10, 0.12, 0, 0.06, 0.3, 0.16],
-  [0.09, 0.34, 0.09, -0.14, 0, -0.09, 1.1, -0.2],
-  [0.08, 0.28, 0.08, 0.01, 0, -0.17, 2.0, 0.1],
-  [0.07, 0.24, 0.07, -0.05, 0, 0.16, 0.7, -0.12]
-], [0.62, 0.56, 0.36], [1.18, 1.10, 0.78], [1, 1, 1]);
+  [0.15, 0.26, 0.15, 0.12, 0, 0.06, 0.3, 0.16],
+  [0.13, 0.21, 0.13, -0.14, 0, -0.09, 1.1, -0.2],
+  [0.12, 0.17, 0.12, 0.01, 0, -0.17, 2.0, 0.1],
+  [0.11, 0.15, 0.11, -0.05, 0, 0.16, 0.7, -0.12],
+  [0.46, 0.06, 0.30, 0, 0.03, 0, 0.4, 0]
+], [0.34, 0.24, 0.11], [0.78, 0.66, 0.38], [1, 1, 1]);
 
 const matHead = windMaterial({ emissive: 0x2a1a04, vertexColors: true });
 const stalkMesh = new THREE.InstancedMesh(stalkGeo, windMaterial({ vertexColors: true }), COUNT);
@@ -1182,7 +1209,7 @@ function paintWheat(i) {
      have already cut is clearly readable from the chase camera */
   const c1 = 0.5 + 0.5 * Math.sin(i * 2.399 + 0.7);
   const c2 = (Math.sin(i * 41.11) * 12345.6789) % 1;
-  COL_CUT.setHSL(0.106 + c1 * 0.026, 0.52 + c1 * 0.26, 0.58 + c1 * 0.13 + (c2 < 0.4 ? -0.09 : 0.04));
+  COL_CUT.setHSL(0.095 + c1 * 0.03, 0.6 + c1 * 0.25, 0.36 + c1 * 0.12 + (c2 < 0.4 ? -0.06 : 0.03));
   stalkMesh.setColorAt(i, COL_STALK);
   headMesh.setColorAt(i, COL_HEAD);
   stubMesh.setColorAt(i, COL_CUT);
@@ -1240,6 +1267,13 @@ function inShape(sh, x, z) {
     return (Math.abs(x) <= arm && Math.abs(z) <= arm) && (Math.abs(x) <= hw || Math.abs(z) <= hw);
   }
   if (k === 'ring') { const r = Math.hypot(x, z); return r <= a / 2 && r >= b / 2; }
+  if (k === 'tri') {
+    /* a headland triangle: apex at -z, wide base at +z */
+    const R = a / 2;
+    if (z < -R || z > R) return false;
+    const halfW = R * 0.95 * (z + R) / (2 * R);
+    return Math.abs(x) <= halfW;
+  }
   if (k === 'lshape') {
     const c = sh[3], d = sh[4];
     const x0 = -a / 2;
@@ -1260,6 +1294,7 @@ function shapeBox(sh) {
   if (k === 'circle') return [sh[1] + 1, sh[1] + 1];
   if (k === 'cross') return [sh[1] / 2 + 1, sh[1] / 2 + 1];
   if (k === 'ring') return [sh[1] / 2 + 1, sh[1] / 2 + 1];
+  if (k === 'tri') return [sh[1] * 0.48, sh[1] / 2 + 1];
   return [HALF, HALF];
 }
 
@@ -1272,8 +1307,8 @@ function buildWheat(lv) {
       wx[k] = (i - (N - 1) / 2) * S + rnd(-0.7, 0.7);
       wz[k] = (j - (N - 1) / 2) * S + rnd(-0.7, 0.7);
       const patch = 0.5 + 0.5 * Math.sin(i * 0.13) * Math.cos(j * 0.11);
-      wh[k] = clamp(0.78 + 0.19 * patch + 0.07 * Math.sin(j * 0.8 + i * 0.13) + rnd(-0.08, 0.08), 0.66, 1.02);
-      wsx[k] = rnd(1.8, 2.35); wsz[k] = rnd(1.8, 2.35);
+      wh[k] = clamp(0.70 + 0.16 * patch + 0.06 * Math.sin(j * 0.8 + i * 0.13) + rnd(-0.05, 0.05), 0.6, 0.92);
+      wsx[k] = rnd(2.5, 3.15); wsz[k] = rnd(2.5, 3.15);
       wrot[k] = rnd(-0.4, 0.4);
       inField[k] = inShape(sh, wx[k], wz[k]) ? 1 : 0;
       blocked[k] = 0;
@@ -1468,6 +1503,165 @@ function inMud(x, z) {
   return false;
 }
 
+/* ============================== crows ============================== */
+/* A flock of crows lands on the standing crop.  A perched crow pecks a cell
+   every few seconds and that cell is cut with nothing in the tank, so the plot
+   slowly rots away under your nose.  Drive the header through the flock and it
+   explodes off in every direction - bonus points, feathers everywhere. */
+const crowList = [];
+let crowBody, crowWing;
+let crowRespawn = 0, crowEaten = 0, crowScared = 0;
+{
+  const bg = mergeBoxes([
+    [0.40, 0.32, 0.92, 0, 0, -0.05],
+    [0.22, 0.22, 0.26, 0, 0.14, 0.5],
+    [0.1, 0.09, 0.2, 0, 0.12, 0.68],
+    [0.16, 0.05, 0.5, 0, 0.02, -0.6]
+  ]);
+  /* two tapered wings with a dihedral V, so a perched crow is a bird and not a
+     dark plank; per-instance x-scale then folds them for the flap */
+  const wg = (() => {
+    const w1 = new THREE.BoxGeometry(1.15, 0.07, 0.46);
+    w1.rotateZ(0.26); w1.translate(0.62, 0.06, -0.02);
+    const w2 = w1.clone(); w2.rotateY(Math.PI);
+    return mergeGeometries([w1, w2]);
+  })();
+  crowBody = new THREE.InstancedMesh(bg, M(0x14171d, { shininess: 26, specular: 0x2a2f3a }), 24);
+  crowWing = new THREE.InstancedMesh(wg, M(0x232833, { shininess: 12 }), 24);
+  crowBody.castShadow = crowWing.castShadow = true;
+  crowBody.frustumCulled = crowWing.frustumCulled = false;
+  world.add(crowBody, crowWing);
+}
+const CROW_S = 1.6;                 // crows have to be big enough to see in the crop
+function freeCell(minDist, maxTries) {
+  const hx = harv.position.x, hz = harv.position.z;
+  for (let t = 0; t < (maxTries || 120); t++) {
+    const i = (Math.random() * COUNT) | 0;
+    if (!inField[i] || blocked[i] || isCut[i]) continue;
+    if (Math.hypot(wx[i] - hx, wz[i] - hz) < minDist) continue;
+    return i;
+  }
+  return -1;
+}
+function spawnCrow() {
+  const c = freeCell(26);
+  if (c < 0) return false;
+  crowList.push({
+    x: wx[c], z: wz[c], y: GROUND_Y + 2.1 * wh[c], cell: c, st: 0,
+    eatT: rnd(3.2, 7), ph: rnd(0, 6.28), life: 0,
+    vx: 0, vy: 0, vz: 0, hop: 0
+  });
+  return true;
+}
+function crowsReset(n) {
+  crowList.length = 0; crowEaten = 0; crowScared = 0; crowRespawn = 6;
+  for (let i = 0; i < n; i++) if (!spawnCrow()) break;
+}
+/* a peck destroys one cell of crop with no grain in the tank.  The flock is
+   capped at 3% of the plot so it always stings but can never make a level
+   impossible to finish. */
+function peckAllowance() { return Math.max(8, Math.round(needTotal * 0.03)); }
+function peckCell(cr) {
+  if (crowEaten >= peckAllowance()) { cr.eatT = rnd(4, 7); cr.hop = 1; return; }
+  let c = cr.cell;
+  if (!inField[c] || blocked[c] || isCut[c]) c = freeCell(0, 40);
+  if (c < 0) { cr.eatT = 4; return; }
+  cr.cell = c; cr.x = wx[c]; cr.z = wz[c]; cr.y = GROUND_Y + 2.1 * wh[c];
+  isCut[c] = 1;
+  setWheat(c);
+  stalkMesh.setColorAt(c, COL_CUT);
+  headMesh.setColorAt(c, COL_CUT);
+  stubMesh.setColorAt(c, COL_CUT);
+  stalkMesh.instanceMatrix.needsUpdate = headMesh.instanceMatrix.needsUpdate =
+    stubMesh.instanceMatrix.needsUpdate = true;
+  stalkMesh.instanceColor.needsUpdate = headMesh.instanceColor.needsUpdate =
+    stubMesh.instanceColor.needsUpdate = true;
+  mapCell(c);
+  crowEaten++;
+  cr.eatT = rnd(3.6, 6.4);
+  cr.hop = 1;
+  for (let i = 0; i < 5; i++) {
+    strawPool.spawn(cr.x + rnd(-0.4, 0.4), cr.y + rnd(-0.2, 0.3), cr.z + rnd(-0.4, 0.4),
+      rnd(-2.5, 2.5), rnd(1.5, 4.5), rnd(-2.5, 2.5), rnd(0.4, 0.7), rnd(0.6, 1.1), 0x1b1e24, 16);
+  }
+  if (Math.random() < 0.5) popup('PECK!', cr.x, cr.y + 1.4, cr.z, 'bad');
+  audio.chop();
+}
+function scareCrows(cr) {
+  let n = 0;
+  for (const c of crowList) {
+    if (c.st !== 0) continue;
+    if (Math.hypot(c.x - harv.position.x, c.z - harv.position.z) > 17) continue;
+    c.st = 1; c.life = rnd(2.6, 4.2);
+    const a = Math.atan2(c.x - harv.position.x, c.z - harv.position.z) + rnd(-0.7, 0.7);
+    const sp = rnd(9, 15);
+    c.vx = Math.sin(a) * sp; c.vz = Math.cos(a) * sp; c.vy = rnd(7, 12);
+    n++;
+    for (let i = 0; i < 7; i++) {
+      strawPool.spawn(c.x, c.y, c.z, rnd(-6, 6), rnd(1, 6), rnd(-6, 6),
+        rnd(0.4, 0.75), rnd(0.8, 1.5), Math.random() < 0.5 ? 0x1b1e24 : 0x3a4150, 12);
+    }
+    puffPool.spawn(c.x, c.y, c.z, rnd(-2, 2), rnd(1, 3), rnd(-2, 2), 1.1, 0.7, 0x9aa4b4, 2);
+  }
+  if (n) {
+    crowScared += n;
+    const pts = 60 * n * state.mult;
+    state.score += pts;
+    popup('+' + pts + '  CROWS OFF!', cr.x, cr.y + 2.4, cr.z, 'big');
+    audio.chime();
+    audio.burst(2400, 3.5, 0.12, 0.3, 1.6);
+    shake = Math.max(shake, 0.2);
+  }
+}
+function crowStep(dt) {
+  const n = lv().crows | 0;
+  if (!n) { crowBody.count = crowWing.count = 0; return; }
+  let w = 0;
+  for (let i = 0; i < crowList.length; i++) {
+    const c = crowList[i];
+    if (c.st === 0) {
+      const dx = c.x - harv.position.x, dz = c.z - harv.position.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 11.5) { scareCrows(c); continue; }
+      c.eatT -= dt;
+      c.hop = Math.max(0, c.hop - dt * 3.2);
+      if (c.eatT <= 0) peckCell(c);
+      /* keep it on live crop if the header stole the cell */
+      if (!inField[c.cell] || blocked[c.cell] || isCut[c.cell]) {
+        const nc = freeCell(0, 30);
+        if (nc >= 0) { c.cell = nc; c.x = wx[nc]; c.z = wz[nc]; c.y = GROUND_Y + 2.1 * wh[nc]; }
+      }
+      const flap = 0.16 + Math.abs(Math.sin(clockT * 2 + c.ph)) * 0.1 + c.hop * 0.8;
+      _v.set(c.x, c.y + c.hop * 0.5, c.z);
+      _q.setFromEuler(_e.set(0, c.ph + Math.sin(clockT * 0.7 + c.ph) * 0.5, 0));
+      crowBody.setMatrixAt(w, _m.compose(_v, _q, _s.set(CROW_S, CROW_S, CROW_S)));
+      _q.setFromEuler(_e.set(0, c.ph + Math.sin(clockT * 0.7 + c.ph) * 0.5, 0));
+      crowWing.setMatrixAt(w, _m.compose(_v, _q, _s.set(flap * 3.4 * CROW_S, CROW_S, CROW_S)));
+      w++;
+      continue;
+    }
+    /* flying away */
+    c.life -= dt;
+    c.vy += 2.5 * dt;
+    c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt;
+    if (c.life <= 0 || c.y > 42) continue;
+    const flap = 0.5 + Math.sin(clockT * 22 + c.ph) * 1.5;
+    _v.set(c.x, c.y, c.z);
+    _q.setFromEuler(_e.set(-0.5, Math.atan2(c.vx, c.vz), 0));
+    crowBody.setMatrixAt(w, _m.compose(_v, _q, _s.set(CROW_S * 1.2, CROW_S * 1.2, CROW_S * 1.2)));
+    crowWing.setMatrixAt(w, _m.compose(_v, _q, _s.set(Math.max(0.2, Math.abs(flap)) * 3.2 * CROW_S, CROW_S, CROW_S)));
+    w++;
+  }
+  crowBody.count = crowWing.count = w;
+  crowBody.instanceMatrix.needsUpdate = crowWing.instanceMatrix.needsUpdate = true;
+  /* the flock keeps coming back while there is crop left to eat */
+  crowRespawn -= dt;
+  if (crowRespawn <= 0) {
+    crowRespawn = rnd(4.5, 8);
+    if (w < n) spawnCrow();
+  }
+}
+
 /* ============================== combine harvester ============================== */
 const matGreenBody = M(0x2f9f2c, { shininess: 30, specular: 0x3c3c34 });
 const matGreenDark = M(0x1d5f18), matHeaderRed = M(0xd8331f, { shininess: 26, specular: 0x4a4038 });
@@ -1628,6 +1822,94 @@ let pipeRest = 0.06;
   box(0.12, 3.2, 0.12, M(0x3a3f44), 2.35, 2.0, -0.1, harv);
   for (let r = 0; r < 4; r++) box(0.1, 0.1, 0.8, M(0x3a3f44), 2.35, 0.9 + r * 0.8, 0.25, harv);
 }
+
+/* ---- night: headlight cones + a pool of light on the crop ---- */
+let headConeL, headConeR, headLampPatch;
+{
+  /* an open cone fading out along its length (additive black = invisible) */
+  const coneGeo = new THREE.CylinderGeometry(0.35, 4.6, 26, 14, 8, true);
+  coneGeo.translate(0, -13, 0);
+  coneGeo.rotateX(-Math.PI / 2);
+  {
+    const pos = coneGeo.attributes.position, col = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      const f = Math.pow(1 - clamp(pos.getZ(i) / 26, 0, 1), 1.8) * 0.42;
+      col[i * 3] = f; col[i * 3 + 1] = f * 0.93; col[i * 3 + 2] = f * 0.7;
+    }
+    coneGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  }
+  const coneMat = new THREE.MeshBasicMaterial({
+    color: 0xfff0c0, vertexColors: true, transparent: true, opacity: 0.85,
+    side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false
+  });
+  headConeL = new THREE.Mesh(coneGeo, coneMat);
+  headConeR = new THREE.Mesh(coneGeo, coneMat);
+  headConeL.position.set(-1.25, 3.35, 3.6);
+  headConeR.position.set(1.25, 3.35, 3.6);
+  headConeL.rotation.x = 0.16; headConeR.rotation.x = 0.16;
+  headConeL.visible = headConeR.visible = false;
+  harv.add(headConeL, headConeR);
+  /* soft glow on the ground under the beams */
+  const patchGeo = new THREE.CircleGeometry(7.5, 24);
+  patchGeo.rotateX(-Math.PI / 2);
+  {
+    const pos = patchGeo.attributes.position, col = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      const r = Math.hypot(pos.getX(i), pos.getZ(i)) / 7.5;
+      const f = Math.pow(1 - clamp(r, 0, 1), 2.2) * 0.5;
+      col[i * 3] = f; col[i * 3 + 1] = f * 0.92; col[i * 3 + 2] = f * 0.66;
+    }
+    patchGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  }
+  headLampPatch = new THREE.Mesh(patchGeo, new THREE.MeshBasicMaterial({
+    vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false,
+    blending: THREE.AdditiveBlending, fog: false
+  }));
+  headLampPatch.position.set(0, 0.5, 11);
+  headLampPatch.visible = false;
+  harv.add(headLampPatch);
+}
+/* ---- fireflies over the crop at night (one Points cloud, no allocation) ---- */
+const fireflies = (() => {
+  const n = 130;
+  const pos = new Float32Array(n * 3), ph = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    pos[i * 3] = rnd(-70, 70); pos[i * 3 + 1] = rnd(0.8, 5.5); pos[i * 3 + 2] = rnd(-70, 70);
+    ph[i] = rnd(0, 6.28);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uT: uTime, uScale: { value: 400 } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: [
+      'uniform float uT; uniform float uScale;',
+      'void main() {',
+      '  vec3 p = position;',
+      '  p.x += sin(uT * 0.7 + position.z) * 2.2;',
+      '  p.y += sin(uT * 1.3 + position.x * 0.4) * 0.7;',
+      '  p.z += cos(uT * 0.6 + position.x) * 2.2;',
+      '  vec4 mv = modelViewMatrix * vec4(p, 1.0);',
+      '  float blink = 0.35 + 0.65 * pow(max(sin(uT * 2.1 + position.x * 3.0), 0.0), 3.0);',
+      '  gl_PointSize = max(1.0, 0.42 * uScale / max(1.0, -mv.z)) * (0.5 + blink);',
+      '  gl_Position = projectionMatrix * mv;',
+      '}'
+    ].join('\n'),
+    fragmentShader: [
+      'void main() {',
+      '  float r = length(gl_PointCoord - 0.5);',
+      '  float a = smoothstep(0.5, 0.0, r); a *= a;',
+      '  if (a < 0.01) discard;',
+      '  gl_FragColor = vec4(vec3(1.0, 0.86, 0.42) * a, a * 0.9);',
+      '}'
+    ].join('\n')
+  });
+  const pts = new THREE.Points(g, m);
+  pts.frustumCulled = false;
+  pts.visible = false;
+  world.add(pts);
+  return pts;
+})();
 
 /* ---- unload pad: golden ring + beacon at the barn ---- */
 const padRing = new THREE.Mesh(new THREE.RingGeometry(7.4, 9.2, 40),
@@ -1908,6 +2190,7 @@ const ui = {
   sLoads: $('sLoads'), sTon: $('sTon'), bKeep: $('bKeep'), bAuto: $('bAuto'), sScore: $('sScore'),
   sub: $('sub'), goalTxt: $('goalTxt'), goalPct: $('goalPct'), goalFill: $('goalFill'),
   score: $('score'), comboWrap: $('comboWrap'), comboTxt: $('comboTxt'), comboFill: $('comboFill'),
+  crowRow: $('crowRow'), crowTxt: $('crowTxt'),
   pops: $('pops'), lvGrid: $('lvGrid'), lvInfo: $('lvInfo'), skinRow: $('skinRow'), starBar: $('starBar'),
   starsOut: $('starsOut'), newBest: $('newBest'), bAgain: $('bAgain'), bRetry: $('bRetry'), bMenu: $('bMenu')
 };
@@ -1918,7 +2201,7 @@ const state = {
   cut: 0, tank: 0, tankCap: 600, loads: 0, tonnes: 0, delivered: 0,
   left: 150, used: 0, score: 0, combo: 0, comboT: 0, mult: 1,
   lv: 0, started: false, finished: false, over: false,
-  speed: 0, heading: 0, steer: 0, thr: 0, mud: 0, warnT: 0
+  speed: 0, heading: 0, steer: 0, thr: 0, mud: 0, warnT: 0, intro: 0
 };
 let unloading = false, pipeSwing = 0, pipeYaw = Math.PI, pipePitch = 0;
 let shake = 0, lastBump = 0, hitStop = 0, timeScale = 1, cutShake = 0;
@@ -2030,6 +2313,18 @@ function mapDraw() {
   mctx.fillStyle = 'rgba(255,255,255,.75)';
   mctx.fillRect(mp(-GATE), mp(-FENCE) - 1, mp(GATE) - mp(-GATE), 2);
   mctx.fillRect(mp(-GATE), mp(FENCE) - 1, mp(GATE) - mp(-GATE), 2);
+  /* crows: dark dots with a red ring when they are actively eating */
+  for (const c of crowList) {
+    mctx.beginPath();
+    mctx.arc(mp(c.x), mp(c.z), c.st === 0 ? 2.4 : 1.5, 0, 7);
+    mctx.fillStyle = c.st === 0 ? '#1b1e24' : 'rgba(30,34,44,.6)';
+    mctx.fill();
+    if (c.st === 0) {
+      mctx.strokeStyle = 'rgba(255,120,80,.85)';
+      mctx.lineWidth = 1;
+      mctx.stroke();
+    }
+  }
   /* golden sheaves still out there */
   mctx.fillStyle = '#fff0a0';
   for (const s of sheafList) {
@@ -2065,15 +2360,18 @@ function beginGame(withAuto) {
   ui.done.classList.add('hide');
   document.querySelector('.hud').classList.remove('menu');
   camMode = 'follow'; setCam('follow');
-  /* snap the chase camera straight behind the machine so play starts instantly */
+  /* level-start beat: the camera swoops down out of the sky into the chase rig
+     while the level name and the goal are on screen, then the clock starts */
   const sn = Math.sin(state.heading), cs = Math.cos(state.heading);
-  camPos.set(harv.position.x - sn * CAM_D + cs * CAM_X, CAM_Y, harv.position.z - cs * CAM_D - sn * CAM_X);
-  camLook.set(harv.position.x + sn * CAM_A, 2.4, harv.position.z + cs * CAM_A);
+  camPos.set(harv.position.x - sn * 78 + cs * 26, 62, harv.position.z - cs * 78 - sn * 26);
+  camLook.set(harv.position.x, 3.0, harv.position.z);
+  state.intro = 2.0;
   audio.init(); audio.resume();
   if (withAuto) setAuto(true);
   const L = lv();
-  toast(L.n.toUpperCase(), 1400);
-  setTimeout(() => { if (state.started) toast('DELIVER ' + L.target.toFixed(1) + ' t', 1600); }, 1450);
+  toast('LEVEL ' + (state.lv + 1) + '  ' + L.n.toUpperCase(), 1500);
+  setTimeout(() => { if (state.started) toast('DELIVER ' + L.target.toFixed(1) + ' t  IN  ' + fmt(L.time), 1600); }, 1550);
+  if (L.crows) setTimeout(() => { if (state.started) toast(L.crows + ' CROWS IN THE CROP', 1500); }, 3100);
   audio.chime();
 }
 
@@ -2106,7 +2404,9 @@ function renderMenu() {
     '<div class="g" style="margin-top:4px">Deliver <b>' + L.target.toFixed(1) + ' t</b> of grain in <b>' +
     fmt(L.time) + '</b> &middot; tank holds <b>' + (L.tank * TPC).toFixed(0) + ' t</b>' +
     (L.rocks ? ' &middot; <b>' + L.rocks + ' boulders</b>' : '') +
-    (L.mud ? ' &middot; <b>mud</b>' : '') + (L.sheaves ? ' &middot; <b>' + L.sheaves + ' golden sheaves</b>' : '') + '</div>' +
+    (L.mud ? ' &middot; <b>mud</b>' : '') + (L.sheaves ? ' &middot; <b>' + L.sheaves + ' golden sheaves</b>' : '') +
+    (L.crows ? ' &middot; <b style="color:#ff9f7a">' + L.crows + ' crows</b>' : '') +
+    (L.sky === 'night' ? ' &middot; <b style="color:#9fc4ff">night &mdash; headlights on</b>' : '') + '</div>' +
     '<div class="g" style="margin-top:3px;opacity:.8;font-size:11.5px">' +
     '&#9733;&#9733;&#9733; = finish &middot; finish with ' + (L.time * 0.25 | 0) + 's to spare &middot; cut ' +
     Math.round(L.third * 100) + '% of the plot &middot; best <b>' + (save.best[selLv] | 0).toLocaleString() + '</b></div>';
@@ -2188,7 +2488,10 @@ const looks = {
          pos: [120, 96, 78], glow: 1.0, expo: 0.96 },
   sunset: { top: 0x3f3a92, hor: 0xff9e58, fog: 0xe89a6e, near: 240, far: 780,
          sun: 0xff9646, si: 2.75, hs: 0xffb287, hg: 0x6e4529, hi: 0.72, em: 0xf2a077,
-         pos: [-250, 74, -70], glow: 2.4, expo: 1.0 }
+         pos: [-250, 74, -70], glow: 2.4, expo: 1.0 },
+  night: { top: 0x050a1e, hor: 0x1d2b52, fog: 0x18244a, near: 130, far: 620,
+         sun: 0xa8c4ff, si: 0.62, hs: 0x3d5a9c, hg: 0x1e2a1c, hi: 0.5, em: 0x36436e,
+         pos: [180, 120, 90], glow: 0.55, expo: 1.22 }
 };
 const SUN_OFF = new THREE.Vector3();
 function setSky(which) {
@@ -2211,13 +2514,20 @@ function setSky(which) {
   hemi.color.setHex(L.hs); hemi.groundColor.setHex(L.hg); hemi.intensity = L.hi;
   cloudMat.emissive.setHex(L.em);
   renderer.toneMappingExposure = L.expo;
-  bloomPass.strength = which === 'sunset' ? 0.55 : 0.3;
-  if (headlightMat) headlightMat.emissive.setHex(which === 'sunset' ? 0xffe9a8 : 0x000000);
+  bloomPass.strength = which === 'sunset' ? 0.55 : which === 'night' ? 0.72 : 0.3;
+  if (headlightMat) headlightMat.emissive.setHex(which === 'day' ? 0x000000 : 0xffe9a8);
+  /* night: light cones out of the headlights, a moon disc and fireflies */
+  const night = which === 'night';
+  if (headConeL) { headConeL.visible = headConeR.visible = headLampPatch.visible = night; }
+  skyUni.uStars.value = night ? 1 : 0;
+  fireflies.visible = night;
   $('bDay').classList.toggle('on', which === 'day');
   $('bSunset').classList.toggle('on', which === 'sunset');
+  $('bNight').classList.toggle('on', which === 'night');
 }
 $('bDay').onclick = () => setSky('day');
 $('bSunset').onclick = () => setSky('sunset');
+$('bNight').onclick = () => setSky('night');
 
 $('bSound').onclick = () => {
   audio.init();
@@ -2302,7 +2612,7 @@ function updateCamera(dt) {
       harv.position.z + Math.cos(cineAngle) * r);
     wantLook.set(harv.position.x, 3.0, harv.position.z);
   }
-  const lam = camMode === 'over' ? 2.6 : (camMode === 'follow' ? 7 : 3.4);
+  const lam = state.intro > 0 ? 1.5 : camMode === 'over' ? 2.6 : (camMode === 'follow' ? 7 : 3.4);
   camPos.x = damp(camPos.x, wantPos.x, lam, dt);
   camPos.y = damp(camPos.y, wantPos.y, lam, dt);
   camPos.z = damp(camPos.z, wantPos.z, lam, dt);
@@ -2359,7 +2669,7 @@ let OB_CIRC_ALL = OB_CIRC.slice();
 function rebuildFieldCollisions() {
   OB_CIRC_ALL = OB_CIRC.concat(fldObs);
 }
-let bumpKind = 'wall', lastHit = 0, dbgHits = 0, dbgMaxSpd = 0, lastHitName = '-';
+let bumpKind = 'wall', lastHit = 0;
 function collide() {
   const sn = Math.sin(state.heading), cs = Math.cos(state.heading);
   let hit = 0;
@@ -2378,7 +2688,6 @@ function collide() {
         harv.position.z += dz / d * push;
         hit = Math.max(hit, push);
         bumpKind = o.kind || 'wall';
-        lastHitName = (o.kind || 'ob') + '@' + o.x.toFixed(1) + ',' + o.z.toFixed(1);
       }
     }
     for (const b of OB_BOX) {
@@ -2401,12 +2710,10 @@ function collide() {
         harv.position.x += dx / d * push;
         harv.position.z += dz / d * push;
         hit = Math.max(hit, push);
-        lastHitName = 'box@' + b[0].toFixed(0) + ',' + b[1].toFixed(0) + '-' + b[2].toFixed(0) + ',' + b[3].toFixed(0);
       }
     }
   }
   lastHit = hit;
-  if (hit > 0.001) dbgHits++;
   if (hit > 0.001) {
     const impact = Math.abs(state.speed);
     state.speed *= -0.18;
@@ -2734,7 +3041,7 @@ const insideField = () => {
 };
 /* pure pursuit: aim at the first path point a lookahead distance ahead */
 function autoDrive(dt) {
-  if (!auto.on || !state.started || state.finished || state.over) return { thr: 0, steer: 0 };
+  if (!auto.on || !state.started || state.finished || state.over || state.intro > 0) return { thr: 0, steer: 0 };
   if (auto.mode === 'rows' && state.tank >= state.tankCap - 0.5 && !unloading) {
     auto.saveIdx = auto.idx;
     auto.mode = 'toBarn';
@@ -2821,7 +3128,7 @@ function autoDrive(dt) {
 /* ============================== driving ============================== */
 let exhaustT = 0, dustT = 0, clockT = 0, mudT = 0, lastSlosh = 0, skidT = 0;
 function drive(dt) {
-  const active = state.started && !state.finished && !state.over;
+  const active = state.started && !state.finished && !state.over && state.intro <= 0;
   let thr = 0, steer = 0, brake = false;
   if (active) {
     if (keys.KeyW || keys.ArrowUp) thr += 1;
@@ -2894,7 +3201,6 @@ function drive(dt) {
   harv.rotation.y = state.heading;
   collide();
 
-  dbgMaxSpd = Math.max(dbgMaxSpd, Math.abs(state.speed));
   const spF = clamp(state.speed / MAXF, -1, 1);
   harv.rotation.z = damp(harv.rotation.z, -state.steer * spF * 0.09, 8, dt);
   harv.rotation.x = damp(harv.rotation.x, -thr * 0.025 + (brake ? 0.03 : 0), 6, dt);
@@ -3029,6 +3335,12 @@ function updateHUD() {
   ui.goalPct.textContent = gp + '%';
   ui.goalFill.style.width = gp + '%';
   ui.sub.innerHTML = 'LEVEL ' + (state.lv + 1) + ' &middot; ' + L.n.toUpperCase();
+  /* crow pressure: only on levels that have a flock */
+  let perched = 0;
+  for (const c of crowList) if (c.st === 0) perched++;
+  ui.crowRow.style.display = (L.crows | 0) ? '' : 'none';
+  ui.crowTxt.textContent = perched ? perched + ' eating' : 'clear';
+  ui.crowTxt.style.color = perched > 3 ? '#ff8f6b' : perched ? '#ffcf3a' : '#9be15d';
   ui.score.textContent = state.score.toLocaleString();
   ui.time.textContent = fmt(state.left);
   ui.timeRow.classList.toggle('low', state.left < 40);
@@ -3051,8 +3363,12 @@ function updateHUD() {
   else if (full && d < 17) { msg = 'Press <b>E</b> to unload'; hot = true; }
   else if (full) { msg = 'Tank full &mdash; follow the arrow to the <b>barn</b> and press <b>E</b>'; hot = true; }
   else if (state.mud > 0.5) { msg = 'Bogged down! <b>Reverse</b> out of the mud'; hot = true; }
+  else if (perched > 3 && state.tank < state.tankCap * 0.8) {
+    msg = '<b>' + perched + ' crows</b> are eating the crop &mdash; drive through the flock to scare them'; hot = true;
+  }
   else if (needT <= 0) msg = 'Target met!';
   else if (state.left < 30) msg = 'Last <b>' + Math.ceil(state.left) + ' s</b> - deliver <b>' + needT.toFixed(1) + ' t</b> more';
+  else if (state.intro > 0) msg = 'Get ready&hellip;';
   else msg = '<b>W A S D</b> drive &middot; cut wheat &middot; <b>E</b> unloads at the barn &middot; grab <b>golden sheaves</b>';
   if (ui.hint._m !== msg) { ui.hint.innerHTML = msg; ui.hint._m = msg; }
   ui.hint.classList.toggle('hot', hot);
@@ -3083,13 +3399,14 @@ function startLevel(i) {
   state.score = 0; state.combo = 0; state.comboT = 0; state.mult = 1;
   state.started = false; state.finished = false; state.over = false;
   state.speed = 0; state.heading = 0; state.steer = 0; state.thr = 0; state.mud = 0;
-  state._warned = false;
+  state._warned = false; state.intro = 0;
   /* start at the south edge of the plot, facing north into the wheat */
   const bb = shapeBox(L.shape);
   harv.position.set(0, GROUND_Y, Math.min(bb[1] - 3, HALF - 4));
   harv.rotation.set(0, 0, 0);
   state.heading = Math.PI;
   harv.rotation.y = Math.PI;
+  crowsReset(L.crows | 0);
   unloading = false; pipeSwing = 0; pipeYaw = pipeRest; pipePitch = 0;
   pipeGroup.rotation.set(0, pipeRest, 0);
   tankGrain.scale.y = 0.02;
@@ -3121,24 +3438,13 @@ addEventListener('resize', () => {
   updateDustScale();
 });
 function updateDustScale() {
-  dustUni.uScale.value = (innerHeight * renderer.getPixelRatio()) /
+  const s = (innerHeight * renderer.getPixelRatio()) /
     (2 * Math.tan(camera.fov * Math.PI / 360));
+  dustUni.uScale.value = s;
+  fireflies.material.uniforms.uScale.value = s;
 }
 updateDustScale();
 
-/* tiny debug hook (used by the screenshot harness, harmless in play) */
-window.__h = {
-  state, harv, setSky, endGame, startLevel, setCam, setAuto, LEVELS, save,
-  fillTank: () => { state.tank = state.tankCap; },
-  deliver: (t) => { state.delivered = t; },
-  teleport: (x, z) => { harv.position.set(x, GROUND_Y, z); },
-  auto, sheaves: sheafList, need: () => needTotal,
-  dbg: () => ({ on: auto.on, mode: auto.mode, idx: auto.idx, len: auto.path.length,
-    spd: +state.speed.toFixed(2), thr: +state.thr.toFixed(2),
-    x: +harv.position.x.toFixed(1), z: +harv.position.z.toFixed(1), h: +state.heading.toFixed(2),
-    cut: state.cut, need: needTotal, hits: dbgHits, hitName: lastHitName,
-    sheaves: sheafList.filter(s => !s.taken).length })
-};
 
 const clock = new THREE.Clock();
 let fps = 60, fpsT = 0;
@@ -3154,7 +3460,16 @@ function tick() {
   uTime.value = clockT;
   uWind.value = 0.8 + 0.35 * Math.sin(clockT * 0.33) + 0.12 * Math.sin(clockT * 1.3);
 
-  if (state.started && !state.finished && !state.over) {
+  if (state.intro > 0) {
+    state.intro -= dt;
+    if (state.intro <= 0) {
+      state.intro = 0;
+      toast('GO!', 800);
+      audio.tone(880, 0, 0.22, 'triangle', 0.17);
+      audio.tone(1320, 0.1, 0.25, 'triangle', 0.13);
+    }
+  }
+  if (state.started && state.intro <= 0 && !state.finished && !state.over) {
     state.used += sdt;
     state.left -= sdt;
     if (state.left <= 0) { state.left = 0; endGame('day'); }
@@ -3166,6 +3481,7 @@ function tick() {
 
   drive(sdt);
   harvestStep(clockT);
+  crowStep(sdt);
   sheafStep();
   unloadStep(sdt);
   updateSheaves(clockT);
