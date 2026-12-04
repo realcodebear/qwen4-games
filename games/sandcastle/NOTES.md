@@ -1,86 +1,88 @@
 # Sandcastle Defense — notes
 
 ## Pitch
-Beach tower defense on a small 3D island. Crabs, hermit crabs, gulls and a crowned King Crab
-burst from burrows and march on your sandcastle; you place sand walls, bucket cannons (water
-drops), beachball mortars (AoE) and shade parasols (slow aura) to stop them. Fixed, self-framing
-orbit camera over a fully 3D island.
+Beach tower defense on a small 3D island. Crabs, hermit crabs, gulls, armoured **shellbacks** and
+tunnelling **sandworms** burst from burrows and march on your sandcastle; you place sand walls,
+bucket cannons (water drops), beachball mortars (AoE), shade parasols (slow), **sun ray lenses**
+(continuous armour-piercing beam) and **crab traps** (ground snares) to stop them.
+Fixed self-framing orbit camera over a fully 3D island.
 
-- Hook (10 s): burrows rumble and glow, crabs pop out and scuttle at the castle while you slap
-  your first cannon into the sand. Build countdown + "call wave early for bonus shells".
-- Core loop: 8 beaches, 3-5 waves each, shell economy, tower upgrades, 1-3 stars by castle HP.
-- Debug hashes: `#all` unlock, `#lvlN`, `#win`, `#lose`, `#cast`, `#dbg`; `window.DBG` (start,
-  place, give, spawn, skip, win, lose, state, towers, foes) drives the shot.mjs play-throughs.
+- Hook (10 s): burrows rumble, crabs pop out, you slap your first cannon into the sand.
+  Build countdown + "call wave early for bonus shells".
+- Core loop: **12 beaches**, 3-6 waves each, shell economy, 3 tower upgrades, 1-3 stars by castle HP.
+- Debug hashes: `#all` unlock, `#lvlN`, `#win`, `#lose`, `#cast`, `#dbg`; `window.DBG`
+  (start, place, give, spawn, skip, win, lose, state, towers, foes, beam, proj) drives shot.mjs.
 
-## Rounds before marathon-sandcastle-R02
-- **R00** built the game: 3 tower types, 4 enemies, wall-blocking AI, predictive lobs, pooled
-  particles/chunks/rings/floats, Web Audio sfx, menu → level select → play → win/lose,
-  localStorage stars, burrow telegraphs, camera shake, hit-stop.
-- **R01** fixed bugs and rebuilt feel: burrows no longer collapse to the origin, particle uniform
-  bug, a real camera rig (projected fit-point bisection, focus drift, intro swoop, no snap on
-  win/lose), sticky build selection, tower select/upgrade/sell/pause/2x speed, ghost footprint +
-  range + keep-out, HP bars, occlusion "!" markers, bigger models, sky dome, rebuilt castle,
-  palms, crabs, gull and King Crab, confetti chunks, wave banners, perf 300 → 124 idle draws.
-  It still read as *flat, pale and placeholder*.
+## Rounds before marathon-sandcastle-R03
+- **R00** built the game (3 towers, 4 enemies, wall-blocking AI, predictive lobs, pooled
+  particles/chunks/rings/floats, Web Audio sfx, menus, stars, burrow telegraphs, shake, hit-stop).
+- **R01** bugs + feel: real camera rig, sticky build selection, tower select/upgrade/sell/pause/2x,
+  ghost footprint + range + keep-out, HP bars, occlusion "!" markers, bigger models, sky dome.
+- **R02** art direction: ocean is now a shader (depth ramp, breakers, wash, glitter), 512 px sand +
+  bump map, damp-sand gradient, warm sun + PMREM environment, ACES, rebuilt castle/palms/burrows,
+  "beach signboard" HUD, edge-only vignettes.
 
-## Round 2 (this round) — art direction pass
-### The 10 worst problems, seen in shot.mjs screenshots
-1. **The sand was brushed wood.** A 256 px texture with long sine streaks repeated 12× over a
-   29 m disc: vertical grain, no grain up close, no bump, one flat tone.
-2. **The sea was a static painted disc** with faint arcs — no depth, no waves, no shore. The one
-   thing that sells "beach" was completely missing.
-3. **The foam rings were three white annuli** drawn at fixed radii, pulsing in opacity: they read
-   as drawing artefacts, not surf.
-4. **Flat lighting.** One white sun + one blue rim, no environment, no bounce: every material was
-   matte plastic and the whole image was low contrast and slightly grey.
-5. **The island was a flat coin.** No beach face, no underwater shelf, no wet-sand gradient — the
-   wet ring was a hard-edged lighter band that looked like a road painted round the island.
-6. **Palm fronds were cardboard paddles**, so every tree looked like a green bottle brush, and the
-   near-camera palms were big green blobs parked between the camera and the castle.
-7. **Burrows read as bagels**: a cream torus on a cream mound with a flat black circle for a hole.
-8. **The castle was the same value as the sand** — cream-on-cream, no contact shadow (it floated),
-   and a pale "glow" disc under it that looked like a spotlight on the floor.
-9. **HUD was generic white Bootstrap**: white chips, white cards, gray locked level cards that
-   were unreadable, and a red "hurt" vignette that tinted the *entire* frame pink.
-10. **Composition**: starfish were red pentagon confetti, the wave subtitle was white text on pale
-    sand, and the far/near shore framing meant the shoreline was never in shot.
+## Round 3 (this round) — NEW CONTENT
+### The 10 worst problems I saw in shot.mjs screenshots
+1. **Only 4 towers and 4 enemies, and nothing new after beach 3** — the whole back half of the
+   campaign was the same fight with more bodies. This was the brief's focus and the biggest hole.
+2. **Camera cropped the island.** The near shore bled under the build bar and the fit allowed the
+   island to be cut off left and right, so half the play area (and every burrow on the sides) was
+   off screen. Framing read as "broken coin", not "beach".
+3. **Burrows still read as coffee bowls / bagels**: a pale cream torus on a cream mound.
+4. **The sun ray did nothing visible for its first hours**: the beam meshes were created but never
+   added to the scene graph, so the tower silently deleted crabs with no beam on screen.
+5. **Beam world/local mix-up**: even once parented, the beam was positioned with world coordinates
+   inside a 1.3x-scaled group, so it pointed from the wrong place.
+6. **Sandworm was invisible.** Sinking it 0.62 under a 0.6-radius body put the whole model below the
+   sand: the enemy that "ignores your walls" was literally unseeable.
+7. **Crabs had no walk**: legs never cycled in Z, no body roll, so they slid across the sand.
+8. **The sea was a flat pale fill at gameplay distance** with big soft noise blobs and one fat white
+   halo ring; no caustics, no crests, the water read as sky-blue paper.
+9. **End panel was bare text floating over the scene** (and `DBG.lose()`/`#lose` showed the WIN
+   panel because `loseLevel()` never zeroed the castle HP).
+10. **Level select gave no idea what a beach teaches you**, and the build bar's 4 fat cards did not
+    scale to 6 towers (text wrapped, keys stopped at 4).
 
 ### What changed
-- **Ocean is now a shader** (`ShaderMaterial`, tone-mapped + colour-space chunks): turquoise
-  shallows → deep blue ramp, two layers of drifting swell, three wobbly breakers that roll in and
-  break on the beach, a shore wash that laps in and out, and a directional sun-glitter lobe aimed
-  at the sun. Depth-sorted against a translucent shallow band so the island sits in water.
-- **Island rebuilt**: 512 px tileable sand (grain + shell flecks + short broken ripples) with a
-  matching **bump map**, vertex-colour dune shading, a sloping beach face under the waterline, an
-  underwater shelf, and a soft **damp-sand gradient** ring plus a breathing waterline shine.
-- **Lighting/art direction**: warm low sun, sand-coloured ground bounce, cyan rim, a PMREM sky/sand
-  environment at 0.42 for material colour, ACES exposure, softer fog, and a permanent soft
-  edge vignette so the frame has depth.
-- **Castle** got turquoise trim bands on every tier, a cooler white top, a dark wet base skirt and
-  a real contact shadow (the spotlight disc is gone).
-- **Palms**: fronds are now a curved rib with drooping leaflets (real silhouette), deeper green,
-  and all six trees moved to the far half of the island so nothing blocks the castle or build area.
-- **Burrows** got a funnel down into a dark hole, a thicker sand rim and a warmer mound.
-- **HUD restyled** as a warm "beach signboard": cream panels with a sand outline on every chip,
-  card and level card; coloured accent strip per build card; shell glyph on costs; deeper key
-  badges; chunkier inset castle HP bar; a pill background behind the wave subtitle; level cards
-  pulse if they are the next unplayed beach.
-- **Fixed**: hurt/good vignettes are edge-only now, starfish are extruded 5-arm stars, the whole
-  scene loads with zero console errors (a MultiplyBlending contact shadow was reverted).
+- **Two new enemies.** `shell` **Shellback** — slow, 115 hp, iron shell dome with ridges/rivets/spikes,
+  60 % armour: water drops are reduced to a spark + "clank" + metallic ping, mortar splash only
+  45 % resisted, traps 35 %. `worm` **Sandworm** — a 7-segment ringed worm with a toothy mouth that
+  **tunnels** (ignores walls, 30 % damage taken, 1.22x speed, sand-wake particles + damp decals),
+  then **bursts out** 6.4 m from the castle with a sand explosion, chunks, ring, shake and thump.
+- **Two new towers.** `sun` **Sun Ray Lens** (130): tripod + brass ring + glass lens that tracks the
+  target and fires a continuous additive beam (heat ramps up, impact flare, sparks, scorch tint on
+  the target, smoke). Ignores armour entirely. `trap` **Crab Trap** (40): a shell-ringed sand pit
+  that does not block, bites the first ground enemy that crosses it for 34 + a 55 % snare, has 6
+  charges (+2 per upgrade), snaps its pincer shut and greys out when spent.
+- **Four new beaches (9-12)**: Shellback Beach (ARMOR), Under the Sand (WORMS), Low Tide Raid
+  (EVERYTHING, 8 burrows), Kraken Tide (FINAL, 3 kings + worm swarm, 6 waves). Old beaches 1-8
+  untouched. Level cards now name the new threat; menu text and wave subtitles know the new types.
+- **Camera re-fit**: far shoreline must always be in frame, elevation 47°, focus drift halved,
+  frame bounds tightened so nothing hides behind the HUD — the whole island and every burrow now
+  stay on screen.
+- **Sea**: fine two-layer crests instead of blobs, shallow-water caustics, thinner breakers and a
+  thin wet lip instead of a fat white halo, deeper blue ramp.
+- **Burrows rebuilt** (warm dug-up sand, dark funnel, crumbled lip, thrown clods), **walls** got a
+  darker packed-sand tone so they read against the sand, **crabs** got a leg stride + body roll +
+  shell bob, **status tints** (icy blue when snared, scorched orange when burned).
+- **HUD**: 6 build cards with new icons and keys 1-6, sun/trap stats in the tower panel, and a real
+  cream "signboard" card for the win/lose panel with restyled stats.
+- Verified with shot.mjs: menu, level select (12 beaches), build, wave combat, beam burn, worm
+  burst, trap snap, win panel and lose panel — **zero console errors**, 60 fps.
 
-### Still weak (honest list for round 3)
-- **The surf is still too subtle in game.** The breakers only read at the frame edges; the near
-  shore (bottom third, under the build bar) is where the player looks and there is no foam there.
-  The wash needs to run up the sand as a visible wet patch, and the shoreline needs a foam lip.
-- **Palm crowns are still mops.** The leaflets are uniform quads; they need taper, per-frond
-  variation, a couple of dead/drooping fronds and some colour break-up between trees.
-- **Enemies are still red lumps at gameplay scale.** Claws are spheres, legs are cylinders, and
-  nothing animates the walk (no leg cycle, no body bob). The gull's wings are boxes.
-- **The parasol's slow still has no visible effect on a crab** (no blue tint, no slower legs).
-- **No ambient sound**: no surf loop, no wind, no music; every event is a short blip.
-- **Impact VFX are generic**: water drops land with a small puff — there is no splash crown, no
-  wet decal that dries, and a crab death is a fade rather than a shell/chunk burst.
-- **Level select is still a card grid**; no beach preview, no difficulty rating.
-- **Star thresholds are still trivial** on the early beaches, and the end panel is plain text on
-  a dark translucent box.
-- **Pacing is still unverified in real time** (headless Chrome runs the clock at ~50%).
+### Still weak (honest list for round 4)
+- **Draw calls climb to ~800 with a big wave.** Every crab is ~20 separate meshes. Merge the static
+  crab/gull parts into baked meshes (keep legs and claws separate) — this is the top perf task.
+- **The parasol is still a flat pink pinwheel from above** and the mortar still reads as a yellow
+  bucket; both need silhouettes that survive a 45° top-down view.
+- **The whole palette is cream-on-cream.** Sand, castle, walls and burrows sit within a few
+  values of each other; the castle needs a stronger accent and the sand a bit more saturation.
+- **No ambient sound**: no surf loop, no wind, no music — every event is still a short blip.
+- **Balance is untested in real time.** Headless Chrome runs at ~50 % clock, so I tuned the
+  shellback/worm waves down blind; a real 2x-speed playthrough of beaches 9-12 has not been done.
+- **The worm's tunnel phase has no telegraph on the sand** other than particles — a visible moving
+  ridge or a shadow line under the sand would make it fair.
+- **Star thresholds are still trivial** on beaches 1-4 and the trap has no "reload" mechanic.
+- **New towers are available from beach 1**, so beaches 9-12 introduce them as enemies rather than
+  as rewards; a proper unlock curve (or per-level tower restrictions) is still missing.
