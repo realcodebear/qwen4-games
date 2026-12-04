@@ -74,8 +74,8 @@
   #wayArrow { font-size: 22px; line-height: 1; color: #ffd54f }
 
   .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-    background: radial-gradient(120% 100% at 50% 40%, rgba(6,14,8,.22), rgba(6,14,8,.66));
-    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+    background: radial-gradient(120% 100% at 50% 40%, rgba(6,14,8,.10), rgba(6,14,8,.52));
+    backdrop-filter: blur(1.5px); -webkit-backdrop-filter: blur(1.5px);
     pointer-events: auto }
   #panel, #mapWrap, #top, #hint, #fps { transition: opacity .35s }
   .hud.menu #panel, .hud.menu #mapWrap, .hud.menu #top, .hud.menu #hint, .hud.menu #fps { opacity: 0 }
@@ -690,14 +690,14 @@ for (let ti = 0; ti < TREES.length; ti++) {
   const col = new THREE.Color();
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + rnd(-0.06, 0.06);
-    const r = rnd(430, 620);
-    const h = rnd(46, 128), w = h * rnd(1.5, 2.6);
-    v.set(Math.cos(a) * r, -6, Math.sin(a) * r);
+    const r = rnd(470, 660);
+    const h = rnd(30, 74), w = h * rnd(2.0, 3.4);
+    v.set(Math.cos(a) * r, -8, Math.sin(a) * r);
     s.set(w, h, w);
     q.setFromEuler(new THREE.Euler(0, rnd(0, 3), 0));
     mtx.compose(v, q, s);
     mesh.setMatrixAt(i, mtx);
-    col.setHSL(0.36 + rnd(-0.04, 0.04), 0.2, rnd(0.42, 0.58));
+    col.setHSL(0.56 + rnd(-0.05, 0.05), 0.24, rnd(0.34, 0.46));
     mesh.setColorAt(i, col);
   }
   mesh.instanceMatrix.needsUpdate = true;
@@ -1008,17 +1008,63 @@ function mergeBoxes(list) {
   return out;
 }
 
-const stalkGeo = new THREE.BoxGeometry(0.86, 1, 0.86);
+const stalkGeo = new THREE.BoxGeometry(0.26, 1, 0.26);
 stalkGeo.translate(0, 0.5, 0);
-/* wheat ear: a slim stalk with a tapered grain head on top.  The old wide
-   stepped pyramid read as yellow cheese wedges; this barrel+taper profile
-   with a dark baked base reads as a clump of grain. */
-const headGeo = mergeBoxes([
-  [1.44, 0.46, 1.44, 0, 0.60, 0],
-  [1.36, 0.42, 1.36, 0, 0.94, 0],
-  [1.14, 0.40, 1.14, 0, 1.24, 0],
-  [0.72, 0.36, 0.72, 0, 1.50, 0],
-  [0.30, 0.28, 0.30, 0, 1.74, 0]
+/* merge boxes with an optional yaw so we can build a spiky clump */
+function mergeBoxesR(list) {
+  let maxY = 0.001;
+  for (const b of list) maxY = Math.max(maxY, b[4] + b[1] / 2);
+  const ps = [], ns = [];
+  for (const b of list) {
+    const geo = new THREE.BoxGeometry(b[0], b[1], b[2]);
+    if (b[6]) geo.rotateY(b[6]);
+    geo.translate(b[3], b[4], b[5]);
+    ps.push(geo.attributes.position.array);
+    ns.push(geo.attributes.normal.array);
+  }
+  const tot = ps.reduce((n, a) => n + a.length, 0);
+  const P = new Float32Array(tot), Nr = new Float32Array(tot), C = new Float32Array(tot);
+  let o = 0, v = 0;
+  for (const a of ps) {
+    P.set(a, o);
+    for (let i = 0; i < a.length; i += 3) {
+      const t = clamp(P[o + i + 1] / maxY, 0, 1);
+      const shade = 0.46 + 0.54 * Math.pow(t, 0.6);
+      C[v + i] = C[v + i + 1] = C[v + i + 2] = shade;
+    }
+    o += a.length; v += a.length;
+  }
+  o = 0;
+  for (const a of ns) { Nr.set(a, o); o += a.length; }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(Nr, 3));
+  out.setAttribute('color', new THREE.BufferAttribute(C, 3));
+  return out;
+}
+/* One wheat plant = a tuft: three grain ears at different heights plus thin
+   leaf spikes.  The old single wide stepped pyramid read as a yellow cheese
+   wedge; this silhouette is spiky and irregular from every angle. */
+const headGeo = mergeBoxesR([
+  [0.44, 0.50, 0.44, 0.02, 0.94, 0.02, 0.2],
+  [0.36, 0.44, 0.36, 0.04, 1.30, 0.02, 0.9],
+  [0.22, 0.40, 0.22, 0.05, 1.62, 0.02, 0.4],
+  [0.40, 0.44, 0.40, 0.42, 0.74, 0.14, 0.6],
+  [0.28, 0.38, 0.28, 0.45, 1.08, 0.16, 1.3],
+  [0.36, 0.40, 0.36, -0.38, 0.68, -0.30, 1.2],
+  [0.24, 0.34, 0.24, -0.41, 1.00, -0.33, 0.3],
+  [0.32, 0.38, 0.32, -0.10, 0.80, 0.46, 2.1],
+  [0.22, 0.32, 0.22, -0.12, 1.12, 0.50, 0.8],
+  [0.16, 0.78, 0.16, 0.18, 0.38, -0.38, 0.3],
+  [0.15, 0.70, 0.15, -0.36, 0.34, 0.30, 1.0],
+  [0.14, 0.64, 0.14, 0.38, 0.31, 0.36, 2.0],
+  [0.13, 0.60, 0.13, 0.42, 0.30, -0.20, 2.6]
+]);
+/* stubble left by the header: a tight little tuft of short pale straw */
+const stubGeo = mergeBoxesR([
+  [0.13, 0.34, 0.13, 0.12, 0.17, 0.06, 0.3],
+  [0.11, 0.28, 0.11, -0.14, 0.14, -0.09, 1.1],
+  [0.10, 0.24, 0.10, 0.01, 0.12, -0.17, 2.0]
 ]);
 
 const matHead = windMaterial({ emissive: 0x241503, vertexColors: true });
@@ -1028,18 +1074,19 @@ const stalkMesh = new THREE.InstancedMesh(stalkGeo, windMaterial({ vertexColors:
   const g = stalkGeo.attributes.position, n = g.count;
   const c = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
-    const s = 0.42 + 0.58 * clamp(g.getY(i), 0, 1);
+    const s = 0.5 + 0.5 * clamp(g.getY(i), 0, 1);
     c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = s;
   }
   stalkGeo.setAttribute('color', new THREE.BufferAttribute(c, 3));
 }
 const headMesh = new THREE.InstancedMesh(headGeo, matHead, COUNT);
+const stubMesh = new THREE.InstancedMesh(stubGeo, windMaterial({ vertexColors: true }), COUNT);
 stalkMesh.castShadow = headMesh.castShadow = true;
 /* the canopy does not receive shadows - 8k instances of shadow lookup costs
    frames and the effect is invisible under a dense crop */
-stalkMesh.receiveShadow = headMesh.receiveShadow = false;
-stalkMesh.frustumCulled = headMesh.frustumCulled = false;
-world.add(stalkMesh, headMesh);
+stalkMesh.receiveShadow = headMesh.receiveShadow = stubMesh.receiveShadow = false;
+stalkMesh.frustumCulled = headMesh.frustumCulled = stubMesh.frustumCulled = false;
+world.add(stalkMesh, headMesh, stubMesh);
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 const _v = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
@@ -1056,40 +1103,53 @@ function paintWheat(i) {
   /* a few greener, unripe clumps break up the gold */
   const unripe = (Math.sin(i * 78.233 + 1.7) * 43758.5453) % 1;
   const ur = (unripe < 0 ? unripe + 1 : unripe) > 0.955;
-  COL_STALK.setHSL(ur ? 0.17 : 0.125 + g * 0.03, ur ? 0.4 : 0.55, 0.09 + 0.05 * jj);
+  COL_STALK.setHSL(ur ? 0.17 : 0.125 + g * 0.03, ur ? 0.45 : 0.62, 0.16 + 0.07 * jj);
   COL_HEAD.setHSL(
-    (ur ? 0.145 : 0.108) + g * 0.022 + g2 * 0.01 + jj * 0.012,
-    (ur ? 0.5 : 0.88) + g2 * 0.1,
-    0.31 + g * 0.075 + g2 * 0.035 + jj * 0.085);
+    (ur ? 0.14 : 0.103) + g * 0.02 + g2 * 0.008 + jj * 0.01,
+    (ur ? 0.6 : 0.95) + g2 * 0.05,
+    0.38 + g * 0.065 + g2 * 0.03 + jj * 0.075);
   /* cut ground: pale straw rows with soil showing through, so the swath you
      have already cut is clearly readable from the chase camera */
   const c1 = 0.5 + 0.5 * Math.sin(i * 2.399 + 0.7);
   const c2 = (Math.sin(i * 41.11) * 12345.6789) % 1;
-  COL_CUT.setHSL(0.1 + c1 * 0.03, 0.34 + c1 * 0.22, 0.2 + c1 * 0.16 + (c2 < 0.4 ? -0.07 : 0.04));
+  COL_CUT.setHSL(0.108 + c1 * 0.028, 0.5 + c1 * 0.28, 0.46 + c1 * 0.14 + (c2 < 0.4 ? -0.07 : 0.03));
   stalkMesh.setColorAt(i, COL_STALK);
   headMesh.setColorAt(i, COL_HEAD);
+  stubMesh.setColorAt(i, COL_CUT);
 }
 
+const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
 function setWheat(i) {
   if (!inField[i]) {
     _v.set(wx[i], -6, wz[i]); _s.set(0, 0, 0);
     _m.compose(_v, _q.identity(), _s);
     stalkMesh.setMatrixAt(i, _m);
     headMesh.setMatrixAt(i, _m);
+    stubMesh.setMatrixAt(i, _m);
     return;
   }
   const cut = isCut[i] === 1;
-  const sy = cut ? wh[i] * (0.11 + 0.17 * ((i * 7919) % 13) / 13) : wh[i];
   _e.set(0, wrot[i], 0);
   _q.setFromEuler(_e);
   _v.set(wx[i], GROUND_Y, wz[i]);
+  if (cut) {
+    /* the plant is gone: leave a short pale straw stub, no big brown plate */
+    const sh = 0.55 + 0.45 * ((i * 7919) % 13) / 13;
+    _s.set(wsx[i] * 1.15, sh, wsz[i] * 1.15);
+    _m.compose(_v, _q, _s);
+    stubMesh.setMatrixAt(i, _m);
+    stalkMesh.setMatrixAt(i, ZERO_M);
+    headMesh.setMatrixAt(i, ZERO_M);
+    return;
+  }
+  const sy = wh[i];
   _s.set(wsx[i], sy, wsz[i]);
   _m.compose(_v, _q, _s);
   stalkMesh.setMatrixAt(i, _m);
-  const w = cut ? 1.32 : 1.02;
-  _s.set(wsx[i] * w, sy, wsz[i] * w);
+  _s.set(wsx[i] * 1.28, sy, wsz[i] * 1.28);
   _m.compose(_v, _q, _s);
   headMesh.setMatrixAt(i, _m);
+  stubMesh.setMatrixAt(i, ZERO_M);
 }
 
 /* deterministic rng so every level always looks the same */
@@ -1159,8 +1219,10 @@ function buildWheat(lv) {
   }
   stalkMesh.instanceMatrix.needsUpdate = true;
   headMesh.instanceMatrix.needsUpdate = true;
+  stubMesh.instanceMatrix.needsUpdate = true;
   stalkMesh.instanceColor.needsUpdate = true;
   headMesh.instanceColor.needsUpdate = true;
+  stubMesh.instanceColor.needsUpdate = true;
   const bb = shapeBox(sh);
   bedMesh.scale.set(bb[0] * 2 / (N * S + 5), 1, bb[1] * 2 / (N * S + 5));
 }
@@ -1562,7 +1624,7 @@ function makePool(count, size, mat) {
 
 const strawPool = makePool(760, 0.34, M(0xffffff));
 const grainPool = makePool(420, 0.28, M(0xffffff));
-const puffPool = makePool(120, 0.6, M(0xffffff, { transparent: true, opacity: 0.42, depthWrite: false }));
+const puffPool = makePool(150, 0.4, M(0xffffff, { transparent: true, opacity: 0.3, depthWrite: false }));
 /* ============================== audio ============================== */
 const audio = {
   on: true, ctx: null,
@@ -1690,7 +1752,7 @@ const state = {
   speed: 0, heading: 0, steer: 0, thr: 0, mud: 0, warnT: 0
 };
 let unloading = false, pipeSwing = 0, pipeYaw = Math.PI, pipePitch = 0;
-let shake = 0, lastBump = 0, hitStop = 0, timeScale = 1;
+let shake = 0, lastBump = 0, hitStop = 0, timeScale = 1, cutShake = 0;
 let camMode = 'follow';
 const lv = () => LEVELS[state.lv];
 
@@ -1948,12 +2010,12 @@ $('bFollow').onclick = () => setCam('follow');
 $('bOver').onclick = () => setCam('over');
 $('bCine').onclick = () => setCam('cine');
 
-let skyNow = 'day';
+let skyNow = 'day', skyNowNear = 150, skyNowFar = 620;
 const looks = {
-  day: { top: 0x1263c6, hor: 0x8fcdec, fog: 0x9ccfec, near: 420, far: 1150,
+  day: { top: 0x1a6fd4, hor: 0xa9dcf5, fog: 0xa9dcf5, near: 150, far: 620,
          sun: 0xfff2cc, si: 2.0, hs: 0xbfe2ff, hg: 0x4d5f36, hi: 0.55, em: 0xcfe0f2,
          pos: [86, 128, 62], glow: 1.0, expo: 1.04 },
-  sunset: { top: 0x6f74c8, hor: 0xffb877, fog: 0xf3b98e, near: 460, far: 1250,
+  sunset: { top: 0x6f74c8, hor: 0xffb877, fog: 0xf3b98e, near: 170, far: 680,
          sun: 0xffb877, si: 2.6, hs: 0xf6c49a, hg: 0x8a6a52, hi: 1.15, em: 0xe8a87e,
          pos: [-210, 42, -80], glow: 2.2, expo: 1.2 }
 };
@@ -1961,6 +2023,7 @@ function setSky(which) {
   skyNow = which;
   const L = looks[which];
   scene.fog.color.setHex(L.fog);
+  skyNowNear = L.near; skyNowFar = L.far;
   scene.fog.near = L.near; scene.fog.far = L.far;
   sun.color.setHex(L.sun);
   sun.intensity = L.si;
@@ -2003,9 +2066,11 @@ $('bMenu').onclick = () => openMenu();
 const camPos = new THREE.Vector3(0, 16, -80);
 const camLook = new THREE.Vector3(0, 3, -40);
 let cineAngle = 0, camFov = 58, camZoom = 1;
-/* 3/4 shoulder chase: offset to the right and slightly ahead so the red header
-   and the swath it cuts are always visible beside the machine */
-const CAM_Y = 20.5, CAM_D = 23, CAM_A = 10, CAM_X = 7.5;
+/* Low 3/4 chase: close enough that the machine fills a good part of the frame,
+   high enough to see over the crop, and aimed far enough ahead that the sky
+   and the horizon stay in shot (the old rig pitched 29 deg down, which put the
+   horizon above the top of the screen - no sky at all). */
+const CAM_Y = 13.4, CAM_D = 20.5, CAM_A = 16, CAM_X = 5.5;
 const wantPos = new THREE.Vector3(), wantLook = new THREE.Vector3();
 
 const BLOCKERS = [
@@ -2040,18 +2105,18 @@ function updateCamera(dt) {
   const h = state.heading;
   const sn = Math.sin(h), cs = Math.cos(h);
   if (!state.started) {
-    /* menu: a slow showcase orbit around the whole plot */
-    cineAngle += dt * 0.1;
+    /* menu: a low showcase orbit past the combine with the barn + sky behind */
+    cineAngle += dt * 0.085;
     const bb = shapeBox(lv().shape);
-    const r = Math.max(bb[0], bb[1]) * 1.35 + 34;
-    const cx = Math.sin(cineAngle) * r, cz = Math.cos(cineAngle) * r;
-    wantPos.set(cx, r * 0.62 + 12, cz);
-    wantLook.set(0, 4, 0);
+    const r = Math.max(bb[0], bb[1]) * 0.78 + 34;
+    const cx = harv.position.x + Math.sin(cineAngle) * r, cz = harv.position.z + Math.cos(cineAngle) * r;
+    wantPos.set(cx, 9.5 + Math.sin(cineAngle * 1.7) * 2.0, cz);
+    wantLook.set(harv.position.x, 7.5, harv.position.z);
   } else if (camMode === 'follow') {
-    const D = CAM_D * camZoom;
-    wantPos.set(harv.position.x - sn * D + cs * CAM_X, CAM_Y + Math.abs(state.speed) * 0.09,
+    const D = (CAM_D + Math.abs(state.speed) * 0.24) * camZoom;
+    wantPos.set(harv.position.x - sn * D + cs * CAM_X, CAM_Y + Math.abs(state.speed) * 0.055,
       harv.position.z - cs * D - sn * CAM_X);
-    wantLook.set(harv.position.x + sn * CAM_A - cs * 1.5, 2.2, harv.position.z + cs * CAM_A + sn * 1.5);
+    wantLook.set(harv.position.x + sn * CAM_A - cs * 1.2, 3.0, harv.position.z + cs * CAM_A + sn * 1.2);
   } else if (camMode === 'over') {
     wantPos.set(0, 138, 142);
     wantLook.set(0, 0, -22);
@@ -2074,14 +2139,27 @@ function updateCamera(dt) {
   if (camMode !== 'over') clearSight(camPos, camLook);
 
   shake = Math.max(0, shake - dt * 2.6);
-  const sh = shake * shake * 0.5;
+  cutShake = Math.max(0, cutShake - dt * 3.4);
+  const sh = shake * shake * 0.55 + cutShake * 0.055;
   camera.position.set(
     camPos.x + rnd(-sh, sh),
-    camPos.y + rnd(-sh, sh),
+    camPos.y + rnd(-sh, sh) * 1.3,
     camPos.z + rnd(-sh, sh));
   camera.lookAt(camLook);
+  /* a whisper of roll while cornering + the impact shake, so the machine feels
+     like it has weight */
+  camera.rotateZ(-state.steer * clamp(Math.abs(state.speed) / MAXF, 0, 1) * 0.035
+    + Math.sin(clockT * 37) * shake * 0.02);
 
-  const wantFov = 56 + Math.min(1, Math.abs(state.speed) / MAXF) * 8 + (camMode === 'over' ? -8 : 0);
+  /* the overview sits 140 units up: at ground-level fog distances the whole
+     world turns to milk, so pull the fog back while that camera is live */
+  const fogNear = camMode === 'over' ? skyNowFar * 0.75 : skyNowNear;
+  const fogFar = camMode === 'over' ? skyNowFar * 2.6 : skyNowFar;
+  scene.fog.near = damp(scene.fog.near, fogNear, 3, dt);
+  scene.fog.far = damp(scene.fog.far, fogFar, 3, dt);
+
+  const wantFov = 55 + Math.min(1, Math.abs(state.speed) / MAXF) * 9 + (camMode === 'over' ? -8 : 0)
+    + (camMode === 'follow' ? 0 : 4);
   camFov = damp(camFov, wantFov, 3, dt);
   if (Math.abs(camera.fov - camFov) > 0.01) { camera.fov = camFov; camera.updateProjectionMatrix(); }
 }
@@ -2240,8 +2318,10 @@ function harvestStep(now) {
   }
   stalkMesh.instanceMatrix.needsUpdate = true;
   headMesh.instanceMatrix.needsUpdate = true;
+  stubMesh.instanceMatrix.needsUpdate = true;
   stalkMesh.instanceColor.needsUpdate = true;
   headMesh.instanceColor.needsUpdate = true;
+  stubMesh.instanceColor.needsUpdate = true;
 
   /* chaff plume thrown out behind the machine */
   const fx = sn, fz = cs, rx = cs, rz = -sn;
@@ -2259,6 +2339,9 @@ function harvestStep(now) {
 
   /* ---- grain, score and the cutting chain ---- */
   const n = cutNow.length;
+  /* the header bites: a constant low rumble in the camera while the crop is
+     being cut, scaled by how fast we are eating it */
+  cutShake = Math.min(1, cutShake + 0.16 + n * 0.05);
   state.cut += n;
   state.tank = Math.min(state.tankCap, state.tank + n);
   state.combo += n;
@@ -2375,7 +2458,7 @@ function unloadStep(dt) {
   tankGrain.scale.y = 0.02 + (state.tank / state.tankCap) * 0.95;
 
   /* unload pad + beacon glow when the tank is getting full */
-  const need = clamp((state.tank / state.tankCap - 0.7) / 0.3, 0, 1);
+  const need = clamp((state.tank / state.tankCap - 0.45) / 0.35, 0, 1);
   const pulse = 0.5 + 0.5 * Math.sin(clockT * 3.4);
   padRing.material.opacity = need * (0.16 + 0.20 * pulse);
   beaconBeam.material.opacity = need * (0.04 + 0.06 * pulse);
@@ -2556,7 +2639,7 @@ function autoDrive(dt) {
 }
 
 /* ============================== driving ============================== */
-let exhaustT = 0, dustT = 0, clockT = 0, mudT = 0, lastSlosh = 0;
+let exhaustT = 0, dustT = 0, clockT = 0, mudT = 0, lastSlosh = 0, skidT = 0;
 function drive(dt) {
   const active = state.started && !state.finished && !state.over;
   let thr = 0, steer = 0, brake = false;
@@ -2598,12 +2681,31 @@ function drive(dt) {
   state.speed -= state.speed * 1.7 * state.mud * dt;
   state.speed = clamp(state.speed, -MAXR, MAXF * (0.45 + 0.55 * grip));
 
-  state.steer = damp(state.steer, steer, 12, dt);
+  /* snappy input: the wheel winds on fast and comes off faster */
+  state.steer = damp(state.steer, steer, steer !== 0 ? 17 : 22, dt);
   state.speed -= state.speed * Math.abs(state.steer) * 0.3 * dt;
 
-  const auth = clamp(Math.abs(state.speed) / 3.8, 0, 1) * Math.sign(state.speed || 1);
-  const rate = 2.2 * (1 - 0.44 * Math.abs(state.speed) / MAXF);
+  /* car-like: a little authority at a crawl (so you can always line up a row)
+     and a calmer rate at speed so it never feels twitchy on the straights */
+  const auth = clamp(0.2 + Math.abs(state.speed) / 3.2, 0, 1.18) * Math.sign(state.speed || 1);
+  const rate = 2.55 * (1 - 0.42 * Math.abs(state.speed) / MAXF);
   state.heading += state.steer * auth * rate * dt;
+
+  /* dirt sprayed off the outside wheels when the machine is wound over */
+  if (Math.abs(state.steer) > 0.55 && Math.abs(state.speed) > 6.5) {
+    skidT -= dt;
+    if (skidT <= 0) {
+      skidT = 0.07;
+      const rx2 = Math.cos(state.heading), rz2 = -Math.sin(state.heading);
+      const s2 = -Math.sign(state.steer);
+      for (const w of [-2.1, 2.1]) {
+        puffPool.spawn(harv.position.x - Math.sin(state.heading) * 1.9 + rx2 * w * s2, 0.45,
+          harv.position.z - Math.cos(state.heading) * 1.9 + rz2 * w * s2,
+          rnd(-1.4, 1.4), rnd(1.2, 2.6), rnd(-1.4, 1.4),
+          rnd(0.8, 1.5), rnd(0.4, 0.7), 0xd6c39a, 6);
+      }
+    }
+  }
 
   const dx = Math.sin(state.heading) * state.speed * dt;
   const dz = Math.cos(state.heading) * state.speed * dt;
@@ -2776,7 +2878,7 @@ function updateHUD() {
   ui.hint.classList.toggle('hot', hot);
 
   const showWay = state.started && !state.finished && !state.over &&
-    (state.tank > state.tankCap * 0.8 || auto.mode === 'toBarn');
+    (state.tank > state.tankCap * 0.45 || auto.mode === 'toBarn');
   ui.way.classList.toggle('show', showWay);
   if (showWay) {
     const ddx = UNLOAD.x - harv.position.x, ddz = UNLOAD.z - harv.position.z;
@@ -2820,6 +2922,7 @@ function startLevel(i) {
   setSky(L.sky);
   stalkMesh.instanceMatrix.needsUpdate = true;
   headMesh.instanceMatrix.needsUpdate = true;
+  stubMesh.instanceMatrix.needsUpdate = true;
   mapDraw();
   updateHUD();
 }
