@@ -19,12 +19,15 @@ h2{font-size:30px;color:#173a4a;margin-bottom:8px}
 .btn:hover{transform:translateY(-2px)}
 .btn.alt{background:#19b5a5;box-shadow:0 5px 0 #0f8a7d}
 .btn.small{font-size:15px;padding:8px 18px}
-#lvcards{display:grid;grid-template-columns:repeat(4,132px);gap:12px;margin:10px 0}
+#lvcards{display:grid;grid-template-columns:repeat(4,128px);gap:10px;margin:10px 0}
 .lv{background:linear-gradient(180deg,#f2fbff,#dceff7);border:3px solid #1d4457;border-radius:14px;padding:10px 6px;
  cursor:pointer;pointer-events:auto;position:relative;transition:transform .1s;box-shadow:0 3px 0 rgba(18,56,74,.22)}
 .lv:hover{border-color:#19b5a5;transform:translateY(-3px);box-shadow:0 6px 0 rgba(18,56,74,.22)}
 .lv .num{font-size:22px;font-weight:bold;color:#173a4a}
-.lv .nm{font-size:11px;color:#3b6a7d;min-height:26px}
+.lv .nm{font-size:11px;color:#3b6a7d;min-height:14px;font-weight:bold}
+.lv .tg{font-size:9.5px;color:#0f8a7d;background:#dff7f3;border-radius:6px;padding:1px 3px;margin:3px 0 4px;min-height:22px;letter-spacing:.2px}
+.lv.mode{background:linear-gradient(180deg,#fff3e6,#ffe0c2)}
+.lv.mode .tg{color:#b05a00;background:#ffe6cc}
 .lv .st{font-size:15px;letter-spacing:2px}
 .lv .st .on{color:#ffb422}.lv .st .off{color:#cfe0e8}
 .lv .bst{font-size:10px;color:#6d93a3}
@@ -46,11 +49,19 @@ h2{font-size:30px;color:#173a4a;margin-bottom:8px}
 #rbar u{position:absolute;top:-15px;font-size:9px;color:#b5822a;text-decoration:none;font-weight:bold}
 #chipScore{top:14px;right:16px;text-align:right;min-width:120px}
 #chipScore b{font-size:26px;color:#ff6b57;letter-spacing:1px}
-#combo{position:absolute;top:66px;left:50%;transform:translateX(-50%) scale(.7);font-size:25px;font-weight:bold;color:#fff;
+#combo{position:absolute;top:112px;left:50%;transform:translateX(-50%) scale(.7);font-size:25px;font-weight:bold;color:#fff;
  background:linear-gradient(180deg,#ff8a5c,#f0503a);border:3px solid #1d4457;border-radius:12px;padding:3px 12px;
  box-shadow:0 4px 0 rgba(18,56,74,.28);opacity:0;transform:scale(.7);transition:opacity .18s,transform .18s}
 #combo.on{opacity:1;transform:translateX(-50%) scale(1)}
 #hearts{top:104px;left:16px;font-size:17px;letter-spacing:2px;padding:5px 12px}
+#coinChip{top:104px;left:112px;padding:5px 12px;font-size:17px;display:flex;align-items:center;gap:7px}
+#coinChip b{font-size:19px;color:#c98600}
+#coinDot{width:15px;height:15px;border-radius:50%;background:radial-gradient(circle at 35% 32%,#fff3bd,#ffb422 60%,#c98600);border:2px solid #8a5a00}
+#clockChip{top:14px;left:50%;transform:translateX(-50%);margin-top:52px;padding:4px 16px;text-align:center;display:none}
+#clockChip b{font-size:27px;color:#ff6b57;letter-spacing:1px}
+#clockChip.warn b{color:#e02a4a}
+#liftTag{position:absolute;top:150px;left:50%;transform:translateX(-50%);font-size:15px;font-weight:bold;color:#0d6f80;
+ background:linear-gradient(180deg,#e8fdff,#a8ecf7);border:3px solid #1d4457;border-radius:11px;padding:2px 12px;display:none;box-shadow:0 3px 0 rgba(18,56,74,.25)}
 #hearts .h{color:#ff4d6d}#hearts .h.off{color:#cbd9de}
 #jet{position:absolute;left:16px;top:156px;width:210px;height:16px;background:rgba(255,253,247,.92);
  border:3px solid #1d4457;border-radius:9px;overflow:hidden;box-shadow:0 4px 0 rgba(18,56,74,.24)}
@@ -88,6 +99,9 @@ h2{font-size:30px;color:#173a4a;margin-bottom:8px}
     <div class="chip" id="chipScore"><span class="lbl">SCORE</span><b id="scoreTxt">0</b></div>
     <div id="combo"></div>
     <div class="chip" id="hearts"></div>
+    <div class="chip" id="coinChip"><span id="coinDot"></span><b id="coinTxt">0</b></div>
+    <div class="chip" id="clockChip"><span class="lbl">TIME LEFT</span><b id="clockTxt">90</b></div>
+    <div id="liftTag">UPDRAFT — jet refilled</div>
     <div id="jet"><div id="jetFill"></div></div><div id="jlbl">JET PACK</div>
     <div id="altLbl">0 m</div>
     <div id="altCap" style="position:absolute;right:16px;top:118px;font-size:10px;letter-spacing:2.4px;font-weight:bold;color:#12384a;text-shadow:0 1px 0 rgba(255,255,255,.7)">ALTITUDE</div>
@@ -191,7 +205,8 @@ const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:
   'c+=vec3(1.,.86,.62)*pow(s,7.)*.10;'+
   'c+=(hash(gl_FragCoord.xy)-.5)*.012;'+            // kill banding
   'gl_FragColor=vec4(c,1.);}'})
-scene.add(new THREE.Mesh(new THREE.SphereGeometry(2600,32,20),skyMat));
+const skyDome=new THREE.Mesh(new THREE.SphereGeometry(2600,32,20),skyMat);
+skyDome.frustumCulled=false;scene.add(skyDome);   // rides the camera so the horizon never breaks
 
 scene.add(new THREE.HemisphereLight(0xcdeeff,0x9ac488,1.15));
 const sun=new THREE.DirectionalLight(0xfff2cf,2.0);sun.position.set(120,300,80);
@@ -225,24 +240,25 @@ function fieldTexture(){const S=1024;const c=document.createElement('canvas');c.
  x.strokeStyle='#6fb4c8';x.lineWidth=7;x.stroke();
  for(let i=0;i<7;i++){x.fillStyle='#3f92b8';x.beginPath();
   x.ellipse(rr()*S,rr()*S,26+rr()*54,18+rr()*34,rr()*3,0,7);x.fill()}
- const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(4,4);
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(9,9);
  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000),
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000),
  new THREE.MeshLambertMaterial({map:fieldTexture()}));
 ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
 // distant hill silhouettes on the horizon (unlit, hand-tinted = aerial perspective)
 function ridgeRing(radius,base,hMin,hMax,seed,col){const N=200,rr=mulberry32(seed),pos=[],h=[];
  for(let i=0;i<=N;i++){const a=i/N*6.283;
-  h.push(base+(Math.sin(a*3.1+seed)*.5+Math.sin(a*7.3+seed*2)*.3+rr()*.45+.2)*(hMax-base))}
+  h.push(base+(Math.sin(a*3.1+seed)*.5+Math.sin(a*7.3+seed*2)*.3+rr()*.16+.25)*(hMax-base))}
  for(let i=0;i<N;i++){const a0=i/N*6.283,a1=(i+1)/N*6.283;
   const x0=Math.cos(a0)*radius,z0=Math.sin(a0)*radius,x1=Math.cos(a1)*radius,z1=Math.sin(a1)*radius;
   pos.push(x0,-30,z0, x1,-30,z1, x0,h[i],z0, x1,-30,z1, x1,h[i+1],z1, x0,h[i],z0)}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:col,fog:false,side:THREE.DoubleSide}));
- m.renderOrder=-1;return m}
-scene.add(ridgeRing(2500,-40,140,420,3.1,0x9fc6dc));
-scene.add(ridgeRing(1750,-40,90,300,7.7,0x86b3ce));
-scene.add(ridgeRing(1150,-30,50,190,13.3,0x6f9fbb));
+ m.renderOrder=-1;m.frustumCulled=false;ridges.push(m);return m}
+const ridges=[];
+scene.add(ridgeRing(3000,-40,110,400,3.1,0xc3dcea));
+scene.add(ridgeRing(2100,-40,70,270,7.7,0xa9c8de));
+scene.add(ridgeRing(1400,-30,34,150,13.3,0x8fb2cd));
 // ---- village: conifers, broadleaves, barns, hay bales (instanced, shadowed)
 {const m=new THREE.Matrix4(),q=new THREE.Quaternion(),s=new THREE.Vector3(),p=new THREE.Vector3();
  const C=new THREE.Color();
@@ -470,10 +486,32 @@ function resetScarf(){for(const p of scarfPts)p.copy(player.position)}
 scene.add(player);
 
 // ================= landing pad =================
-const padGroup=new THREE.Group();let padBeacon,padRing,padTarget;
+const padGroup=new THREE.Group();let padBeacon,padRing,padTarget,padLights=[];
 {
  const base=new THREE.Mesh(new THREE.CylinderGeometry(12,13,1,32),new THREE.MeshLambertMaterial({color:0xf4f6ff}));base.position.y=.5;base.receiveShadow=true;padGroup.add(base);
- const top=new THREE.Mesh(new THREE.CircleGeometry(11,32),new THREE.MeshLambertMaterial({color:0xff6b57}));top.rotation.x=-Math.PI/2;top.position.y=1.02;top.receiveShadow=true;padGroup.add(top);
+ // painted deck: rings, chevrons and a bullseye, drawn once into a canvas
+ const pc=document.createElement('canvas');pc.width=pc.height=256;const px2=pc.getContext('2d');
+ px2.fillStyle='#ff6b57';px2.fillRect(0,0,256,256);
+ px2.strokeStyle='#fff6e8';px2.lineWidth=9;
+ for(const r of[112,84,44]){px2.beginPath();px2.arc(128,128,r,0,7);px2.stroke()}
+ px2.fillStyle='#ffd166';px2.beginPath();px2.arc(128,128,24,0,7);px2.fill();
+ px2.fillStyle='#fff6e8';
+ for(let i=0;i<4;i++){px2.save();px2.translate(128,128);px2.rotate(i*Math.PI/2);
+  px2.beginPath();px2.moveTo(-15,-96);px2.lineTo(0,-70);px2.lineTo(15,-96);px2.closePath();px2.fill();px2.restore()}
+ const ptex=new THREE.CanvasTexture(pc);ptex.colorSpace=THREE.SRGBColorSpace;ptex.anisotropy=8;
+ const top=new THREE.Mesh(new THREE.CircleGeometry(11,32),new THREE.MeshLambertMaterial({map:ptex}));top.rotation.x=-Math.PI/2;top.position.y=1.02;top.receiveShadow=true;padGroup.add(top);
+ // corner beacons so the pad reads as a landing site from 300 m
+ padLights=[];
+ for(let i=0;i<4;i++){const a=i*Math.PI/2+.78,x=Math.cos(a)*11.4,z=Math.sin(a)*11.4;
+  const post=new THREE.Mesh(new THREE.CylinderGeometry(.28,.36,3.4,8),new THREE.MeshLambertMaterial({color:0xe8eef5}));
+  post.position.set(x,2.6,z);padGroup.add(post);
+  const bulb=new THREE.Mesh(new THREE.SphereGeometry(.72,12,10),new THREE.MeshBasicMaterial({color:0x7ff0e0,fog:false}));
+  bulb.position.set(x,4.5,z);padGroup.add(bulb);
+  const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0x5cffd8,transparent:true,opacity:.6,depthWrite:false,fog:false,blending:THREE.AdditiveBlending}));
+  gl.scale.set(7,7,1);gl.position.set(x,4.5,z);padGroup.add(gl);padLights.push(gl)}
+ // a mown clearing under the pad, so the landing site is not a random field
+ const cl=new THREE.Mesh(new THREE.CircleGeometry(46,40),new THREE.MeshLambertMaterial({color:0x8fc46a}));
+ cl.rotation.x=-Math.PI/2;cl.position.y=.06;cl.receiveShadow=true;padGroup.add(cl);
  padRing=new THREE.Mesh(new THREE.TorusGeometry(6,.4,8,36),new THREE.MeshLambertMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:.7}));
  padRing.rotation.x=Math.PI/2;padRing.position.y=1.06;padGroup.add(padRing);
  padTarget=new THREE.Mesh(new THREE.RingGeometry(1.6,2.4,24),new THREE.MeshBasicMaterial({color:0xffb422,transparent:true,opacity:.9,side:THREE.DoubleSide,fog:false}));
@@ -489,25 +527,30 @@ guideBeam.visible=false;scene.add(guideBeam);
 const PATHN=7;const pathGeo=new THREE.BufferGeometry();
 const pathArr=new Float32Array(PATHN*3);
 pathGeo.setAttribute('position',new THREE.BufferAttribute(pathArr,3));
-const pathLine=new THREE.Line(pathGeo,new THREE.LineBasicMaterial({color:0xfff2c8,transparent:true,opacity:.45,depthWrite:false,fog:false}));
+const pathLine=new THREE.Line(pathGeo,new THREE.LineBasicMaterial({color:0xffd873,transparent:true,opacity:.8,depthWrite:false,fog:false}));
 pathLine.frustumCulled=false;pathLine.visible=false;scene.add(pathLine);
 // ================= levels =================
 const LEVELS=[
- {name:'First Fall',   height:420,rings:16,radius:7.0,fall:16,gusts:0,crows:0,storms:0,moving:false,hint:'Thread the rings!'},
- {name:'Windy Fields', height:480,rings:18,radius:6.6,fall:17,gusts:3,crows:0,storms:0,moving:false,hint:'New: cyan wind gusts shove you sideways'},
- {name:'Crow Patrol',  height:520,rings:20,radius:6.3,fall:18,gusts:2,crows:5,storms:0,moving:false,hint:'New: crows — the red halo is their kill zone'},
- {name:'Storm Alley',  height:560,rings:22,radius:6.0,fall:19,gusts:3,crows:3,storms:3,moving:false,hint:'New: storm clouds and lightning'},
- {name:'Spin Rings',   height:580,rings:22,radius:5.8,fall:20,gusts:2,crows:3,storms:2,moving:true, hint:'New: rings drift — lead your target'},
- {name:'The Gauntlet', height:640,rings:24,radius:5.5,fall:21,gusts:4,crows:6,storms:4,moving:true, hint:'Everything at once. Stay calm.'},
- {name:'Deep Drop',    height:720,rings:26,radius:5.2,fall:23,gusts:4,crows:7,storms:5,moving:true, hint:'Long fall — ration the jet pack'},
- {name:'Eye of Storm', height:800,rings:28,radius:4.9,fall:25,gusts:5,crows:8,storms:7,moving:true, hint:'The hardest drop. Perfect line or nothing.'},
+ {name:'First Fall',   height:420,rings:16,radius:7.0,fall:16,gusts:0,crows:0,storms:0,vortex:0,coins:5,ups:1,moving:false,tag:'Rings + landing',hint:'Thread the rings! Gold coins refill your jet pack.'},
+ {name:'Windy Fields', height:480,rings:18,radius:6.6,fall:17,gusts:3,crows:0,storms:0,vortex:0,coins:6,ups:1,moving:false,tag:'Wind gusts',hint:'New: cyan wind gusts shove you sideways'},
+ {name:'Crow Patrol',  height:520,rings:20,radius:6.3,fall:18,gusts:2,crows:5,storms:0,vortex:0,coins:6,ups:2,moving:false,tag:'Crows + updrafts',hint:'New: crows — the red halo is their kill zone'},
+ {name:'Storm Alley',  height:560,rings:22,radius:6.0,fall:19,gusts:3,crows:3,storms:3,vortex:0,coins:7,ups:2,moving:false,tag:'Storms',hint:'New: storm clouds and lightning'},
+ {name:'Spin Rings',   height:580,rings:22,radius:5.8,fall:20,gusts:2,crows:3,storms:2,vortex:0,coins:8,ups:2,moving:true,tag:'Moving gates',hint:'New: rings drift — lead your target'},
+ {name:'The Gauntlet', height:640,rings:24,radius:5.5,fall:21,gusts:4,crows:6,storms:4,vortex:0,coins:9,ups:3,moving:true,tag:'All hazards',hint:'Everything at once. Stay calm.'},
+ {name:'Deep Drop',    height:720,rings:26,radius:5.2,fall:23,gusts:4,crows:7,storms:5,vortex:0,coins:10,ups:3,moving:true,tag:'Long fall',hint:'Long fall — ration the jet pack, use updrafts'},
+ {name:'Eye of Storm', height:800,rings:28,radius:4.9,fall:25,gusts:5,crows:8,storms:7,vortex:0,coins:11,ups:4,moving:true,tag:'Hard drop',hint:'The hardest drop. Perfect line or nothing.'},
+ {name:'Vortex Alley', height:840,rings:28,radius:5.0,fall:25,gusts:5,crows:8,storms:6,vortex:5,coins:12,ups:4,moving:true,tag:'NEW: whirlwinds',hint:'New: whirlwinds suck you in — cut wide around them'},
+ {name:'Terminal Sky', height:940,rings:30,radius:4.7,fall:27,gusts:6,crows:9,storms:8,vortex:6,coins:14,ups:4,moving:true,tag:'FINAL DROP',hint:'Everything, everywhere. No mercy.'},
+ {name:'SKY RUN',      height:1000,rings:0,radius:5.6,fall:26,gusts:4,crows:6,storms:5,vortex:4,coins:9,ups:2,moving:true,endless:true,tag:'ENDLESS',hint:'Endless: one 40 second drop — thread everything, score as high as you can'},
 ];
+const ENDLESS_TIME=45,END_TARGET=9000;
 const PAD_HIT=12,CHUTE_Y=86;
 let LV=null;
 let save={stars:{},best:{},score:{}};
 try{const s=JSON.parse(localStorage.getItem('dive.save'));if(s&&s.stars)save=Object.assign(save,{stars:s.stars||{},best:s.best||{},score:s.score||{}})}catch(e){}
 const ALLUNLOCK=location.hash.includes('all');
-const unlocked=i=>ALLUNLOCK||i===0||save.stars[i-1]>0;
+const totalStars=()=>{let n=0;for(const k in save.stars)n+=save.stars[k]||0;return n};
+const unlocked=i=>ALLUNLOCK||i===0||save.stars[i-1]>0||(LEVELS[i].endless&&totalStars()>=12);
 
 // ---- rings: a glowing hoop with a membrane, nubs and a halo, so a gate reads at 400 m
 const RG={hoop:new THREE.TorusGeometry(1,.115,10,44),mem:new THREE.CircleGeometry(.97,40),
@@ -527,33 +570,87 @@ function makeRing(){const g=new THREE.Group();
   n.quaternion.setFromUnitVectors(RG.UP,V.set(Math.cos(a),0,Math.sin(a)));g.add(n)}
  g.userData={hoop,mem,halo};return g}
 
+// ---- new content: gold coin, updraft column, whirlwind
+const CG={disc:new THREE.CylinderGeometry(1.45,1.45,.3,20),rim:new THREE.TorusGeometry(1.45,.17,8,22)};
+function makeCoin(){const g=new THREE.Group();
+ const mm=new THREE.MeshLambertMaterial({color:0xffd24a,emissive:0xff9b10,emissiveIntensity:.9});
+ const d=new THREE.Mesh(CG.disc,mm);d.rotation.x=Math.PI/2;g.add(d);
+ const r=new THREE.Mesh(CG.rim,new THREE.MeshLambertMaterial({color:0xfff0b0,emissive:0xffc247,emissiveIntensity:1.1}));g.add(r);
+ const star=new THREE.Mesh(new THREE.CylinderGeometry(.62,.62,.36,5),new THREE.MeshLambertMaterial({color:0xfffbe8,emissive:0xffe08a,emissiveIntensity:1.2}));
+ star.rotation.x=Math.PI/2;g.add(star);
+ const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xffcc55,transparent:true,opacity:.4,depthWrite:false,fog:false,blending:THREE.AdditiveBlending}));
+ halo.scale.set(4.6,4.6,1);g.add(halo);
+ g.userData={halo:halo};return g}
+const UP={ring:new THREE.TorusGeometry(5.2,.32,8,26),col:new THREE.CylinderGeometry(5,5,26,16,1,true)};
+function makeUpdraft(){const g=new THREE.Group();
+ const rm=new THREE.MeshLambertMaterial({color:0x7ff0ff,emissive:0x18c6e8,emissiveIntensity:1.2});
+ for(let i=0;i<4;i++){const t=new THREE.Mesh(UP.ring,rm);t.rotation.x=Math.PI/2;t.position.y=i*7-10;t.userData.i=i;g.add(t)}
+ const col=new THREE.Mesh(UP.col,new THREE.MeshBasicMaterial({color:0x6fe8ff,transparent:true,opacity:.16,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
+ col.position.y=0;g.add(col);
+ const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0x66e8ff,transparent:true,opacity:.42,depthWrite:false,fog:false,blending:THREE.AdditiveBlending}));
+ halo.scale.set(12,12,1);g.add(halo);
+ g.userData={halo:halo,col:col};return g}
+const VX={fun:new THREE.ConeGeometry(1,1,14,1,true),rib:new THREE.TorusGeometry(1,.1,6,20)};
+function makeVortex(){const g=new THREE.Group();
+ const fm=new THREE.MeshLambertMaterial({color:0xbfe4f2,emissive:0x2f6f8c,emissiveIntensity:.7,transparent:true,opacity:.55,side:THREE.DoubleSide,flatShading:true});
+ const rings=[];
+ for(let i=0;i<6;i++){const t=new THREE.Mesh(VX.rib,new THREE.MeshLambertMaterial({color:0xeaf7ff,emissive:0x59c8e8,emissiveIntensity:1,flatShading:true}));
+  t.rotation.x=Math.PI/2;g.add(t);rings.push(t)}
+ const funnel=new THREE.Mesh(VX.fun,fm);funnel.scale.set(11,34,11);funnel.position.y=-4;g.add(funnel);
+ // debris orbiting inside the funnel
+ const dg=new THREE.BoxGeometry(1.1,1.1,1.1);
+ const deb=new THREE.InstancedMesh(dg,new THREE.MeshLambertMaterial({color:0x8a6a4a,flatShading:true}),10);g.add(deb);
+ const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xff7a3c,transparent:true,opacity:.4,depthWrite:false,fog:false,blending:THREE.AdditiveBlending}));
+ halo.scale.set(30,30,1);g.add(halo);
+ const warn=new THREE.Mesh(new THREE.RingGeometry(15,17.5,32),new THREE.MeshBasicMaterial({color:0xff7a3c,transparent:true,opacity:.5,side:THREE.DoubleSide,depthWrite:false,fog:false}));
+ warn.rotation.x=-Math.PI/2;warn.position.y=-17;g.add(warn);
+ g.userData={halo:halo,rings:rings,deb:deb,funnel:funnel,warn:warn};return g}
+
 function clearLevel(){if(!LV)return;
  for(const r of LV.rings){scene.remove(r.mesh);r.mHoop.dispose();r.mMem.dispose();r.mHalo.dispose()}
  for(const c of LV.crows)scene.remove(c.g);
  for(const s of LV.storms)scene.remove(s.g);
  for(const g of LV.gusts)scene.remove(g.vis);
+ for(const c of LV.coins)scene.remove(c.g);
+ for(const u of LV.ups)scene.remove(u.g);
+ for(const v of LV.vortex)scene.remove(v.g);
  if(LV.nearClouds){scene.remove(LV.nearClouds);LV.nearClouds.geometry.dispose()}
  LV=null}
 
-function buildLevel(idx){
- clearLevel();
- const P=LEVELS[idx];R=mulberry32(idx*977+13);
- LV={idx,P,rings:[],crows:[],storms:[],gusts:[],got:0,total:P.rings,missed:0};
- let px=0,pz=0,ang=R()*6.283;
- const gap=(P.height-100)/(P.rings+1);
- for(let i=0;i<P.rings;i++){
-  const y=P.height-45-i*gap;
-  const conv=Math.max(0,(i-(P.rings-4))/3);          // last rings funnel toward the pad
-  ang+=(R()-.5)*2.2;const step=(15+R()*21)*(1-conv*.62);
-  px=clamp(px+Math.cos(ang)*step,-80,80)*(1-conv*.4);pz=clamp(pz+Math.sin(ang)*step,-80,80)*(1-conv*.4);
-  const mesh=makeRing();mesh.scale.setScalar(P.radius);mesh.position.set(px,y,pz);
-  scene.add(mesh);
-  LV.rings.push({x:px,y:y,z:pz,R:P.radius,mesh:mesh,got:false,passed:false,flash:0,pop:0,fade:0,
-   mHoop:mesh.userData.hoop.material,mMem:mesh.userData.mem.material,mHalo:mesh.userData.halo.material,
-   bx:px,bz:pz,moving:P.moving&&R()<.55,amp:9+R()*13,spd:.45+R()*.7,ph:R()*6.283,tick:null})}
+function addRing(x,y,z,moving){
+ const mesh=makeRing();mesh.scale.setScalar(LV.P.radius);mesh.position.set(x,y,z);scene.add(mesh);
+ const r={x:x,y:y,z:z,R:LV.P.radius,mesh:mesh,got:false,passed:false,flash:0,pop:0,fade:0,
+  mHoop:mesh.userData.hoop.material,mMem:mesh.userData.mem.material,mHalo:mesh.userData.halo.material,
+  bx:x,bz:z,moving:moving,amp:9+R()*13,spd:.45+R()*.7,ph:R()*6.283,tick:null};
+ LV.rings.push(r);return r}
+// rings are generated in chunks so SKY RUN can stream an endless column
+function genRings(n){
+ const P=LV.P;
+ for(let i=0;i<n;i++){
+  const y=LV.gen.y-LV.gap;
+  const conv=P.endless?0:Math.max(0,(LV.rings.length-(P.rings-4))/3);
+  LV.gen.ang+=(R()-.5)*2.2;
+  // the lateral step is scaled to the fall speed: a fast drop must not demand a
+  // lateral run the jet pack cannot make in the second it has
+  const step=(15+R()*21)*clamp(18/P.fall,.6,1.15)*(1-conv*.62),k=1-conv*.4;
+  LV.gen.px=clamp(LV.gen.px+Math.cos(LV.gen.ang)*step,-80,80)*k;
+  LV.gen.pz=clamp(LV.gen.pz+Math.sin(LV.gen.ang)*step,-80,80)*k;
+  addRing(LV.gen.px,y,LV.gen.pz,P.moving&&R()<(P.endless?.6:.55));
+  LV.gen.y=y}
+ genExtras(Math.max(0,LV.rings.length-n-2),LV.rings.length);
+}
+function anchor(a,b){return LV.rings[Math.min(LV.rings.length-1,Math.max(0,a+((R()*Math.max(1,b-a))|0)))]}
+function addCoin(x,y,z){const g=makeCoin();g.position.set(x,y,z);scene.add(g);
+ LV.coins.push({g:g,x:x,y:y,z:z,taken:false,ph:R()*6.283})}
+function addUpdraft(x,y,z){const g=makeUpdraft();g.position.set(x,y,z);scene.add(g);
+ LV.ups.push({g:g,x:x,y:y,z:z,used:false,cool:0,ph:R()*6.283})}
+function addVortex(x,y,z){const g=makeVortex();g.position.set(x,y,z);scene.add(g);
+ LV.vortex.push({g:g,x:x,y:y,z:z,ph:R()*6.283,spin:.9+R()*.7,hit:0,rad:15+R()*5})}
+function genExtras(a,b){
+ const P=LV.P,E=!!P.endless,lo=E?-1e9:60,hi=P.height-40;
  for(let i=0;i<P.crows;i++){
-  const r0=LV.rings[(R()*LV.rings.length)|0];
-  const cx=clamp(r0.x+(R()-.5)*36,-82,82),cz=clamp(r0.z+(R()-.5)*36,-82,82),y=clamp(r0.y+(R()-.5)*40,60,P.height-40);
+  const r0=anchor(a,b);
+  const cx=clamp(r0.x+(R()-.5)*36,-82,82),cz=clamp(r0.z+(R()-.5)*36,-82,82),y=clamp(r0.y+(R()-.5)*40,lo,hi);
   const g=new THREE.Group();
   const body=new THREE.Mesh(new THREE.SphereGeometry(1.3,10,8),new THREE.MeshLambertMaterial({color:0x2b2f3e}));body.scale.set(1,.8,1.6);body.castShadow=true;g.add(body);
   const hm=new THREE.Mesh(new THREE.SphereGeometry(.62,8,7),new THREE.MeshLambertMaterial({color:0x22263a}));hm.position.set(0,.55,1.7);g.add(hm);
@@ -566,37 +663,75 @@ function buildLevel(idx){
   g.position.set(cx,y,cz);scene.add(g);
   LV.crows.push({g:g,wl:wl,wr:wr,halo:halo,cx:cx,cz:cz,y:y,rad:13+R()*22,spd:.45+R()*.55,ph:R()*6.283,near:false})}
  for(let i=0;i<P.storms;i++){
-  const r0=LV.rings[(R()*LV.rings.length)|0];
-  const cx=clamp(r0.x+(R()-.5)*32,-82,82),cz=clamp(r0.z+(R()-.5)*32,-82,82),y=clamp(r0.y+(R()-.5)*40,60,P.height-40);
+  const r0=anchor(a,b);
+  const cx=clamp(r0.x+(R()-.5)*32,-82,82),cz=clamp(r0.z+(R()-.5)*32,-82,82),y=clamp(r0.y+(R()-.5)*40,lo,hi);
   const g=new THREE.Group();const sm=new THREE.MeshLambertMaterial({color:0x707a99,emissive:0x39406a,emissiveIntensity:.7,flatShading:true});
   for(let k=0;k<7;k++){const s=new THREE.Mesh(new THREE.SphereGeometry(2.6+R()*2.4,8,7),sm);s.position.set((R()-.5)*10,(R()-.5)*3.5,(R()-.5)*10);g.add(s)}
   const rim=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xff3355,transparent:true,opacity:.45,depthWrite:false,fog:false}));rim.scale.set(28,28,1);g.add(rim);
   const bolt=new THREE.Mesh(new THREE.CylinderGeometry(.2,.55,16,5),new THREE.MeshBasicMaterial({color:0xfff6b0,fog:false}));bolt.position.y=-9;bolt.visible=false;g.add(bolt);
   g.position.set(cx,y,cz);scene.add(g);
   LV.storms.push({g:g,rim:rim,bolt:bolt,y:y,cx:cx,cz:cz,drift:2+R()*4,ph:R()*6.283,near:false,flash:0,bt:1+R()*3})}
- const gm=new THREE.MeshLambertMaterial({color:0x29c4f0,emissive:0x1490c0,emissiveIntensity:.85,transparent:true,opacity:.9,flatShading:true});
+ // gusts read as a wind corridor: a translucent tube with streaks running down it
+ const gm=new THREE.MeshBasicMaterial({color:0x5fe4ff,transparent:true,opacity:.05,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending,fog:false});
+ const gsm=new THREE.MeshBasicMaterial({color:0xd8faff,transparent:true,opacity:.4,depthWrite:false,blending:THREE.AdditiveBlending,fog:false});
  for(let i=0;i<P.gusts;i++){
-  const r0=LV.rings[(R()*LV.rings.length)|0];const y=clamp(r0.y+(R()-.5)*30,60,P.height-40),dirA=R()*6.283;
+  const r0=anchor(a,b);const y=clamp(r0.y+(R()-.5)*30,lo,hi),dirA=R()*6.283;
   const vis=new THREE.Group();
-  for(let k=0;k<7;k++){const c=new THREE.Mesh(new THREE.ConeGeometry(1.6,4.6,4),gm);const a=k/7*6.283;
-   c.position.set(Math.cos(a)*15,(k%3-1)*5,Math.sin(a)*15);c.rotation.z=-Math.PI/2;vis.add(c)}
+  const tube=new THREE.Mesh(new THREE.CylinderGeometry(10,10,56,12,1,true),gm);
+  tube.rotation.z=Math.PI/2;vis.add(tube);
+  const streaks=[];
+  for(let k=0;k<12;k++){const s=new THREE.Mesh(new THREE.BoxGeometry(9,.5,.5),gsm);
+   s.position.set((R()-.5)*54,(R()-.5)*18,(R()-.5)*18);vis.add(s);streaks.push(s)}
+  const cap1=new THREE.Mesh(new THREE.TorusGeometry(10,.45,6,22),new THREE.MeshBasicMaterial({color:0x8ff0ff,transparent:true,opacity:.4,fog:false}));
+  cap1.rotation.y=Math.PI/2;cap1.position.x=-28;vis.add(cap1);
+  const cap2=cap1.clone();cap2.position.x=28;vis.add(cap2);
   vis.position.set(clamp(r0.x+(R()-.5)*40,-80,80),y,clamp(r0.z+(R()-.5)*40,-80,80));vis.rotation.y=-dirA;scene.add(vis);
-  LV.gusts.push({y0:y-11,y1:y+11,dx:Math.cos(dirA),dz:Math.sin(dirA),force:13+R()*9,vis:vis})}
+  LV.gusts.push({y0:y-10,y1:y+10,cx:vis.position.x,cz:vis.position.z,
+   dx:Math.cos(dirA),dz:Math.sin(dirA),force:15+R()*9,vis:vis,streaks:streaks})}
+ // ---- gold coins: single sparks or a trail of three strung along the next leg
+ const nc=P.coins/Math.max(1,Math.ceil((b-a)/6));
+ for(let i=0;i<nc;i++){
+  const i0=clamp(a+((R()*Math.max(1,b-a-1))|0),0,LV.rings.length-2);
+  const r0=LV.rings[i0],r1=LV.rings[i0+1];
+  const dx=r1.x-r0.x,dz=r1.z-r0.z,l=Math.hypot(dx,dz)||1,nx=-dz/l,nz=dx/l;
+  const trail=R()<.5?3:1,lat0=(R()-.5)*16;
+  for(let k=0;k<trail;k++){const t=.25+k*.22,lat=lat0+(k-1)*3.5;
+   addCoin(r0.x+dx*t+nx*lat,r0.y+(r1.y-r0.y)*t,r0.z+dz*t+nz*lat)}
+ }
+ // ---- updrafts sit just off the line: a small detour that pays for itself
+ for(let i=0;i<Math.ceil(P.ups/Math.max(1,Math.ceil((b-a)/8)));i++){
+  const r0=anchor(a,b),side=R()<.5?-1:1,d=9+R()*11,an=R()*6.283;
+  addUpdraft(clamp(r0.x+Math.cos(an)*d*side,-84,84),clamp(r0.y+(R()-.5)*22,lo,hi),clamp(r0.z+Math.sin(an)*d*side,-84,84))}
+ // ---- whirlwinds: far enough off the line that a wide cut avoids them
+ for(let i=0;i<Math.ceil(P.vortex/Math.max(1,Math.ceil((b-a)/6)));i++){
+  const r0=anchor(a,b),an=R()*6.283,d=20+R()*16;
+  addVortex(clamp(r0.x+Math.cos(an)*d,-86,86),clamp(r0.y+(R()-.5)*26,lo,hi),clamp(r0.z+Math.sin(an)*d,-86,86))}
+}
+function buildLevel(idx){
+ clearLevel();
+ const P=LEVELS[idx];R=mulberry32(idx*977+13);
+ LV={idx,P,rings:[],crows:[],storms:[],gusts:[],coins:[],ups:[],vortex:[],got:0,total:P.rings,
+  missed:0,coinsGot:0,endless:!!P.endless,clock:ENDLESS_TIME,chunk:0};
+ LV.gap=P.endless?22:(P.height-100)/(P.rings+1);
+ LV.gen={px:0,pz:0,ang:R()*6.283,y:P.height-45+LV.gap};
+ if(P.endless)genRings(16);else{genRings(P.rings);LV.rings.slice(0).forEach((r,i)=>{
+   const d=document.createElement('div');d.className='altTick';
+   d.style.top=(100-clamp(r.y/P.height,0,1)*100)+'%';$('alt').appendChild(d);r.tick=d})}
  // near-path cloud puffs: parallax + speed feedback, kept clear of the ring line
  {const gs=[];
-  for(let c=0;c<14;c++){
+  for(let c=0;c<16;c++){
    const r0=LV.rings[(R()*LV.rings.length)|0];
-   const a=R()*6.283,d=105+R()*85;                     // far enough to frame, never block
-   gs.push(puffCloud(R,r0.x+Math.cos(a)*d,r0.y+(R()-.72)*52,r0.z+Math.sin(a)*d,5+((R()*4)|0),7+R()*9))}
+   const an=R()*6.283,d=165+R()*120;                   // far enough to frame, never block
+   gs.push(puffCloud(R,r0.x+Math.cos(an)*d,r0.y+(R()-.72)*52,r0.z+Math.sin(an)*d,5+((R()*4)|0),7+R()*9))}
   const im=new THREE.Mesh(mergeGeometries(gs,false),cloudMat);
   gs.forEach(g=>g.dispose());im.frustumCulled=false;scene.add(im);LV.nearClouds=im}
- padGroup.position.set(0,0,0);
- player.position.set(LV.rings[0].x,P.height+16,LV.rings[0].z);
+ padGroup.visible=!P.endless;
+ player.position.set(LV.rings[0].x,LV.rings[0].y+(P.endless?44:30),LV.rings[0].z);
  player.rotation.set(0,0,0);player.scale.setScalar(PSC);
  buildAltTicks();
 }
 function buildAltTicks(){const alt=$('alt');for(const e of alt.querySelectorAll('.altTick,.u2'))e.remove();
- if(!LV)return;
+ if(!LV||LV.endless)return;
  for(const r of LV.rings){const d=document.createElement('div');d.className='altTick';
   d.style.top=(100-clamp(r.y/LV.P.height,0,1)*100)+'%';alt.appendChild(d);r.tick=d}
  // the altitude readout rides the marker, so your eye never has to hunt for it
@@ -606,7 +741,8 @@ function buildAltTicks(){const alt=$('alt');for(const e of alt.querySelectorAll(
 // ================= state =================
 let mode='menu',curLv=0,freeze=0,trauma=0,tGlobal=0,hintT=0,introT=0,roll=0;
 const S={x:0,y:0,z:0,vx:0,vz:0,hearts:3,invuln:0,combo:0,bestCombo:0,score:0,jet:1,
- boost:false,flare:false,ended:false,chute:false,chuteT:0,time:0,squash:0,landed:0,jetEmpty:false};
+ boost:false,flare:false,ended:false,chute:false,chuteT:0,time:0,squash:0,landed:0,jetEmpty:false,
+ lift:0,vcool:0};
 const mouse={x:0,y:0,has:false};
 const keys={};
 function setMouse(cx,cy){mouse.x=cx/innerWidth*2-1;mouse.y=-(cy/innerHeight*2-1);mouse.has=true}
@@ -630,9 +766,19 @@ function floatText(txt,x,y,col,size){const d=document.createElement('div');d.cla
 function worldToScreen(v){V4.copy(v).project(camera);return{x:(V4.x*.5+.5)*innerWidth,y:(-V4.y*.5+.5)*innerHeight,behind:V4.z>1}}
 
 function updHUD(){
- $('ringsTxt').innerHTML=LV.got+'<span>/'+LV.total+'</span>';
- $('rbarFill').style.width=(LV.got/LV.total*100)+'%';
- $('chipRings').classList.toggle('done',LV.got/LV.total>=.95);
+ if(LV.endless){
+  const p=clamp(S.score/END_TARGET,0,1);
+  $('ringsTxt').innerHTML=S.score+'<span>/'+END_TARGET+'</span>';
+  $('rbarFill').style.width=(p*100)+'%';
+  $('chipRings').classList.toggle('done',p>=1);
+ }else{
+  $('ringsTxt').innerHTML=LV.got+'<span>/'+LV.total+'</span>';
+  $('rbarFill').style.width=(LV.got/LV.total*100)+'%';
+  $('chipRings').classList.toggle('done',LV.got/LV.total>=.95);
+ }
+ if($('coinTxt').dataset.n!==String(LV.coinsGot)){$('coinTxt').dataset.n=LV.coinsGot;$('coinTxt').textContent=LV.coinsGot}
+ const ck=$('clockTxt'),ct=Math.max(0,Math.ceil(LV.clock));
+ if(ck.dataset.n!==String(ct)){ck.dataset.n=ct;ck.textContent=ct;$('clockChip').classList.toggle('warn',ct<=15)}
  const hc=$('hearts');if(hc.dataset.n!==String(S.hearts)){hc.dataset.n=S.hearts;let h='';
   for(let i=0;i<3;i++)h+='<span class="h'+(i<S.hearts?'':' off')+'">♥</span>';hc.innerHTML=h}
  const c=$('combo');c.classList.toggle('on',S.combo>1);if(S.combo>1)c.textContent='COMBO ×'+S.combo;
@@ -644,49 +790,60 @@ function banner(t,sub,ms){const b=$('banner');b.innerHTML=sub?t+'<small>'+sub+'<
 
 function startLevel(i){curLv=i;buildLevel(i);
  Object.assign(S,{x:player.position.x,y:player.position.y,z:player.position.z,vx:0,vz:0,hearts:3,invuln:1.4,
-  combo:0,bestCombo:0,score:0,jet:1,boost:false,flare:false,ended:false,chute:false,chuteT:0,time:0,squash:0,landed:0,jetEmpty:false});
+  combo:0,bestCombo:0,score:0,jet:1,boost:false,flare:false,ended:false,chute:false,chuteT:0,time:0,squash:0,landed:0,jetEmpty:false,lift:0,vcool:0});
+ LV.coinsGot=0;LV.clock=ENDLESS_TIME;
  chute.visible=false;chute.scale.setScalar(1);player.visible=true;
  camera.position.set(player.position.x,player.position.y+43,player.position.z-54);camera.lookAt(player.position);
  resetScarf();trauma=0;freeze=0;introT=1.1;hintT=i===0?6:2.6;roll=0;mode='play';
  $('menu').style.display='none';$('select').style.display='none';$('end').style.display='none';
  $('pause').style.display='none';$('hud').style.display='block';
- $('chipLv').innerHTML='DROP <b>'+(i+1)+'</b> — '+LEVELS[i].name+(save.best[i]?' &nbsp;·&nbsp; best '+save.best[i]+'%':'');
+ const E=LV.endless;
+ $('clockChip').style.display=E?'block':'none';
+ for(const id of['alt','altCap','altLbl'])$(id).style.display=E?'none':'';
+ $('chipRings').querySelector('.lbl').textContent=E?'SCORE TARGET':'GATES THREADED';
+ $('chipLv').innerHTML=E?'<b>SKY RUN</b> — endless drop'
+  :'DROP <b>'+(i+1)+'</b> — '+LEVELS[i].name+(save.best[i]?' &nbsp;·&nbsp; best '+save.best[i]+'%':'');
  const rb=$('rbar');for(const e of rb.querySelectorAll('i,u'))e.remove();
- [['2★',.7],['3★',.95]].forEach(([t,p])=>{const k=document.createElement('i');k.style.left=(p*100)+'%';rb.appendChild(k);
+ (E?[['2★',.66],['3★',1]]:[['2★',.7],['3★',.95]]).forEach(([t,p])=>{
+  const k=document.createElement('i');k.style.left=(p*100)+'%';rb.appendChild(k);
   const l=document.createElement('u');l.textContent=t;l.style.left='calc('+(p*100)+'% - 6px)';rb.appendChild(l)});
- $('hint').style.opacity=1;updHUD();banner('DROP '+(i+1),LEVELS[i].hint,1500)}
+ $('hint').style.opacity=1;updHUD();banner(E?'SKY RUN':('DROP '+(i+1)),LEVELS[i].hint,1500)}
 
 function doPause(){if(mode!=='play')return;mode='pause';$('pause').style.display='flex';$('hud').style.display='none';if(AC)windGain.gain.setTargetAtTime(0,AC.currentTime,.05)}
 function doResume(){if(mode!=='pause')return;mode='play';$('pause').style.display='none';$('hud').style.display='block';clock.getDelta()}
 
 function endLevel(win,why){if(S.ended)return;S.ended=true;S.won=win;
  $('combo').classList.remove('on');$('ringArrow').style.display='none';
- const pct=Math.round(LV.got/LV.total*100);let stars=0;
- const timeBonus=win?Math.max(0,Math.round((150-S.time)*7)):0;
+ const E=LV.endless,pct=E?0:Math.round(LV.got/LV.total*100);let stars=0;
+ const timeBonus=(win&&!E)?Math.max(0,Math.round((150-S.time)*7)):0;
  if(win){S.score+=timeBonus+S.landed;
-  stars=pct>=95?3:pct>=70?2:1;
+  stars=E?(S.score>=END_TARGET?3:S.score>=END_TARGET*.66?2:1):pct>=95?3:pct>=70?2:1;
   if(!save.stars[curLv]||save.stars[curLv]<stars)save.stars[curLv]=stars;
-  if(!save.best[curLv]||pct>save.best[curLv])save.best[curLv]=pct;
+  if(E){if(!save.best[curLv]||S.score>save.best[curLv])save.best[curLv]=S.score}
+  else if(!save.best[curLv]||pct>save.best[curLv])save.best[curLv]=pct;
   if(!save.score[curLv]||S.score>save.score[curLv])save.score[curLv]=S.score;
   try{localStorage.setItem('dive.save',JSON.stringify(save))}catch(e){}
+  const bp=E?player.position:V.set(0,5,0);
   sLand();trauma=Math.min(trauma+.5,1);
-  burst(V.set(0,5,0),70,0xffb422,17,1.3,1.6,-7);burst(V.set(0,8,0),60,0xff6b57,21,1.2,1.8,-6);
-  burst(V.set(0,11,0),50,0x35e0c8,25,1.1,2,-5);burst(V.set(0,6,0),40,0xffffff,14,.9,1.4,-4);
-  shock(V.set(0,2,0),3,15,.7,0xffb422);shock(V.set(0,2,0),3,22,.9,0x9dffe8);
+  burst(V.set(bp.x,bp.y+3,bp.z),70,0xffb422,17,1.3,1.6,-7);burst(V.set(bp.x,bp.y+6,bp.z),60,0xff6b57,21,1.2,1.8,-6);
+  burst(V.set(bp.x,bp.y+9,bp.z),50,0x35e0c8,25,1.1,2,-5);burst(V.set(bp.x,bp.y+4,bp.z),40,0xffffff,14,.9,1.4,-4);
+  shock(V.set(bp.x,bp.y+1,bp.z),3,15,.7,0xffb422);shock(V.set(bp.x,bp.y+1,bp.z),3,22,.9,0x9dffe8);
   $('flash').style.background='#ffffff';$('flash').style.opacity=.4;setTimeout(()=>{$('flash').style.opacity=0},120);
-  banner(stars===3?'PERFECT DROP!':'LANDED!','+'+S.landed+' landing  ·  +'+timeBonus+' time bonus',1800);
+  if(E)banner(stars===3?'SKY LEGEND!':'TIME!',S.score+' points  ·  '+LV.got+' gates  ·  '+LV.coinsGot+' coins',1800);
+  else banner(stars===3?'PERFECT DROP!':'LANDED!','+'+S.landed+' landing  ·  +'+timeBonus+' time bonus',1800);
  }else{sLose();trauma=1.1;
   banner(why==='crash'?'CRASHED!':'MISSED THE PAD!',why==='crash'?'You ran out of hearts':'Steer onto the beacon pad',1800);
   $('flash').style.background='#ff3355';$('flash').style.opacity=.5;setTimeout(()=>{$('flash').style.opacity=0},140)}
  setTimeout(()=>{
   $('hud').style.display='none';$('end').style.display='flex';
-  $('endtitle').textContent=win?('Drop '+(curLv+1)+' complete!'):(why==='crash'?'You crashed!':'You missed the landing pad!');
+  $('endtitle').textContent=win?(E?'Sky Run over!':('Drop '+(curLv+1)+' complete!')):(why==='crash'?'You crashed!':'You missed the landing pad!');
   let st='';if(win){for(let i=0;i<3;i++)st+='<span class="'+(i<stars?'on':'off')+'">★</span>'}
   else st='<span style="font-size:40px;color:#ff5470">✖</span>';
   $('stars').innerHTML=st;
-  $('resultstats').innerHTML='Rings <b>'+LV.got+'/'+LV.total+'</b> ('+pct+'%) &nbsp;·&nbsp; Best combo <b>×'+S.bestCombo+'</b><br>'+
-   'Score <b>'+S.score+'</b> &nbsp;·&nbsp; Time <b>'+S.time.toFixed(1)+'s</b>'+(save.best[curLv]?' &nbsp;·&nbsp; Best <b>'+save.best[curLv]+'%</b>':'');
-  $('btnNext').style.display=(win&&curLv<LEVELS.length-1)?'':'none';
+  $('resultstats').innerHTML=(E?'Gates <b>'+LV.got+'</b> &nbsp;·&nbsp; Coins <b>'+LV.coinsGot+'</b>'
+    :'Rings <b>'+LV.got+'/'+LV.total+'</b> ('+pct+'%)')+' &nbsp;·&nbsp; Best combo <b>×'+S.bestCombo+'</b><br>'+
+   'Score <b>'+S.score+'</b> &nbsp;·&nbsp; Time <b>'+S.time.toFixed(1)+'s</b>'+(save.best[curLv]&&!E?' &nbsp;·&nbsp; Best <b>'+save.best[curLv]+'%</b>':'');
+  $('btnNext').style.display=(win&&!E&&curLv<LEVELS.length-1)?'':'none';
  },1600)}
 
 function hurt(pos){if(S.invuln>0||S.ended)return;
@@ -704,6 +861,7 @@ const clock=new THREE.Clock();
 let _fall=16;
 function curFall(){if(!LV)return 16;let f=LV.P.fall;
  if(S.chute)f=10.5;else{if(S.boost&&S.jet>0)f*=1.6;if(S.flare)f*=.55}
+ if(S.lift>0)f*=.32;
  return f}
 
 function tick(){requestAnimationFrame(tick);
@@ -711,16 +869,25 @@ function tick(){requestAnimationFrame(tick);
  let rdt=dt;if(freeze>0){freeze-=dt;rdt=dt*.07}
  if(mode==='play'){if(S.ended)updateEnd(rdt);else{updatePlay(rdt);if(introT<=0)S.time+=rdt}}
  else if(mode!=='pause'){const a=tGlobal*.07;   // paused keeps the last gameplay camera
-  camera.position.set(Math.sin(a)*150,72+Math.sin(tGlobal*.3)*7,Math.cos(a)*150);
-  camera.lookAt(0,26,0);camera.fov+=(58-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix()}
+  // menu backdrop: orbit the ring column at mid height so you see sky, gates and the village
+  const my=(LV?clamp(LV.P.height*.42,120,520):220);
+  camera.position.set(Math.sin(a)*132,my+34+Math.sin(tGlobal*.3)*8,Math.cos(a)*132);
+  camera.lookAt(0,my-46,0);camera.fov+=(62-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix()}
+ skyDome.position.set(camera.position.x,camera.position.y,camera.position.z);
+ for(const r of ridges)r.position.set(camera.position.x,0,camera.position.z);
+ // aerial perspective scales with height, so SKY RUN at 1700 m does not swim in white haze
+ const fogFar=clamp(1250+camera.position.y*.95,1250,2900);
+ scene.fog.far=fogFar;scene.fog.near=fogFar*.22;
  sun.position.set(player.position.x+120,player.position.y+280,player.position.z+90);
  sun.target.position.set(player.position.x,player.position.y-40,player.position.z);
  padBeacon.material.opacity=(S.chute?.17:.07)+Math.sin(tGlobal*3)*.03;
  padBeacon.visible=!(S.ended||player.position.y<48);   // never wash out the landing
  padRing.material.emissiveIntensity=.5+Math.sin(tGlobal*2.4)*.3;
+ for(let i=0;i<padLights.length;i++)padLights[i].material.opacity=.35+Math.sin(tGlobal*4+i*1.6)*.3;
  padTarget.rotation.z+=rdt*.6;
- if(LV)for(let i=0;i<LV.gusts.length;i++){const g=LV.gusts[i];g.vis.rotation.y+=rdt*.8;
-  for(let k=0;k<g.vis.children.length;k++)g.vis.children[k].position.y+=Math.sin(tGlobal*4+k+i)*rdt*2}
+ if(LV)for(let i=0;i<LV.gusts.length;i++){const g=LV.gusts[i];
+  for(let k=0;k<g.streaks.length;k++){const s=g.streaks[k];s.position.x+=rdt*(30+k*2);
+   if(s.position.x>28){s.position.x=-28;s.position.y=(Math.random()-.5)*18;s.position.z=(Math.random()-.5)*18}}}
  updateShocks(rdt);updateParts(rdt);
  updateStreaks(rdt,player.position.y,mode==='play'?_fall:5,mode==='play'&&!S.ended);
  if(AC&&mode==='play')windGain.gain.setTargetAtTime(S.ended?0:clamp(.02+_fall*.005,0,.2),AC.currentTime,.12);
@@ -750,12 +917,18 @@ function updatePlay(dt){
  S.flare=!!(keys.ShiftLeft||keys.ShiftRight);
  const ddx=tx-player.position.x,ddz=tz-player.position.z,dd=Math.hypot(ddx,ddz);
  let desX=0,desZ=0;
- if(dd>1.6){const sp=Math.min((S.boost&&S.jet>0?36:27)*(S.chute?.85:1),dd*3.4)*(S.flare?.7:1);desX=ddx/dd*sp;desZ=ddz/dd*sp}
+ if(dd>1.6){const sp=Math.min((S.boost&&S.jet>0?40:31)*(S.chute?.85:1),dd*3.4)*(S.flare?.7:1);desX=ddx/dd*sp;desZ=ddz/dd*sp}
  const k=1-Math.exp(-dt*(S.flare?5.5:9));
  S.vx+=(desX-S.vx)*k;S.vz+=(desZ-S.vz)*k;
  // ---- gusts
- for(const g of LV.gusts)if(py<g.y1&&py>g.y0){S.vx+=g.dx*g.force*dt;S.vz+=g.dz*g.force*dt;
-  if(Math.random()<dt*26)spawnP(player.position.x+(Math.random()-.5)*22,py+(Math.random()-.5)*16,player.position.z+(Math.random()-.5)*22,g.dx*26,0,g.dz*26,0xdff6ff,1.5,.5)}
+ // a gust only bites inside its visible corridor, so it can be planned around
+ for(const g of LV.gusts){
+  if(py<g.y0||py>g.y1)continue;
+  const gx=player.position.x-g.cx,gz=player.position.z-g.cz;
+  const along=gx*g.dx+gz*g.dz,perp=Math.abs(-gx*g.dz+gz*g.dx);
+  if(perp>11||Math.abs(along)>29)continue;
+  S.vx+=g.dx*g.force*dt;S.vz+=g.dz*g.force*dt;
+  if(Math.random()<dt*26)spawnP(player.position.x+(Math.random()-.5)*18,py+(Math.random()-.5)*14,player.position.z+(Math.random()-.5)*18,g.dx*26,0,g.dz*26,0xdff6ff,1.5,.5)}
  // ---- jet pack
  const boosting=S.boost&&S.jet>0&&!S.chute;
  S.jet=clamp(S.jet+(boosting?-dt*.24:dt*.17),0,1);
@@ -778,9 +951,9 @@ function updatePlay(dt){
  const fk=(boosting?1.45:.85)*(1+Math.sin(tGlobal*40)*.22);
  flameMesh.scale.set(boosting?1.25:.8,fk,boosting?1.25:.8);
  flameCore.scale.set(1,fk*.9,1);
- flameGlow.material.opacity=fl?(boosting?.72:.4):0;
- flameGlow.scale.setScalar(boosting?4.2:2.6);
- glowLight.intensity=S.chute?.2:(boosting?3.2:.9);
+ flameGlow.material.opacity=fl?(boosting?.55:.28):0;
+ flameGlow.scale.setScalar(boosting?3.1:2.0);
+ glowLight.intensity=S.chute?.2:(boosting?2.2:.6);
  // ---- scarf: kinematic ribbon streamed by the relative wind (a lag chain collapses at
  // 20 m/s, so the points are placed explicitly and only the direction is smoothed)
  {const seg=.4*PSC;
@@ -797,7 +970,7 @@ function updatePlay(dt){
  // invulnerable: stay visible, stutter the size instead of blinking out completely
  if(S.invuln>0){S.invuln-=dt;if(Math.floor(tGlobal*18)%4===3)player.scale.multiplyScalar(.9)}
  // ---- chute
- if(!S.chute&&py<CHUTE_Y&&!S.ended){S.chute=true;S.chuteT=0;chute.visible=true;sChute();
+ if(!S.chute&&py<CHUTE_Y&&!S.ended&&!P.endless){S.chute=true;S.chuteT=0;chute.visible=true;sChute();
   burst(player.position,26,0xffffff,10,1.7,.8);shock(player.position,1,6,.4,0xffffff);
   banner('CHUTE!','steer onto the pad',1300);
   $('flash').style.background='#ffffff';$('flash').style.opacity=.22;setTimeout(()=>{$('flash').style.opacity=0},140)}
@@ -852,8 +1025,8 @@ function updatePlay(dt){
  }
  if(nextRing&&!S.ended){
   guideBeam.visible=true;guideBeam.position.set(nextRing.x,nextRing.y,nextRing.z);
-  guideBeam.scale.set(nextRing.R*.5,30,nextRing.R*.5);
-  guideBeam.material.opacity=.03+Math.sin(tGlobal*4)*.014;
+  guideBeam.scale.set(nextRing.R*.34,22,nextRing.R*.34);
+  guideBeam.material.opacity=.018+Math.sin(tGlobal*4)*.008;
   let n=0;pathArr[n++]=player.position.x;pathArr[n++]=player.position.y;pathArr[n++]=player.position.z;
   for(const r of LV.rings){if(n+3>PATHN*3)break;if(r.got||r.passed)continue;
    pathArr[n++]=r.x;pathArr[n++]=r.y;pathArr[n++]=r.z}
@@ -863,8 +1036,8 @@ function updatePlay(dt){
  // the upcoming gate pulses so the line reads at a glance; everything else stays calm
  for(const r of LV.rings){if(r.pop>0||r.fade>0||r.got)continue;
   const isN=r===nextRing;
-  r.mHalo.opacity=isN?.46+Math.sin(tGlobal*5)*.14:.18;
-  r.mesh.userData.halo.scale.setScalar(isN?4.6:3.2);
+  r.mHalo.opacity=isN?.40+Math.sin(tGlobal*5)*.12:.10;
+  r.mesh.userData.halo.scale.setScalar(isN?4.2:2.6);
   r.mHoop.emissiveIntensity=isN?1.15+Math.sin(tGlobal*5)*.3:.8}
  // ---- crows
  for(const c of LV.crows){
@@ -892,6 +1065,81 @@ function updatePlay(dt){
   else if(d<11.5&&!st.near){st.near=true;blip(95,.22,'sawtooth',.1);trauma=Math.min(trauma+.22,1)}
   else if(d>17)st.near=false;
  }
+ // ---- SKY RUN: stream more column ahead of you and keep the clock honest
+ if(P.endless&&!S.ended){
+  LV.clock-=dt;
+  if(LV.clock<=0||player.position.y<72){LV.clock=Math.max(0,LV.clock);updHUD();endLevel(true,'time')}
+  if(LV.gen.y-player.position.y>300){
+   genRings(9);
+   if(LV.rings.length>52){LV.rings.splice(0,LV.rings.length-52);
+    for(const c of LV.crows)if(c.g.position.y>player.position.y+180)c.g.visible=false;
+    for(const v of LV.vortex)v.g.visible=v.g.position.y<player.position.y+200}
+   for(let i=LV.coins.length-1;i>=0;i--)if(LV.coins[i].taken||LV.coins[i].y>player.position.y+120){
+    scene.remove(LV.coins[i].g);LV.coins.splice(i,1)}
+   for(let i=LV.ups.length-1;i>=0;i--)if(LV.ups[i].y>player.position.y+160){
+    scene.remove(LV.ups[i].g);LV.ups.splice(i,1)}
+   for(let i=LV.vortex.length-1;i>=0;i--)if(LV.vortex[i].y>player.position.y+240){
+    scene.remove(LV.vortex[i].g);LV.vortex.splice(i,1)}
+  }
+  const cs=Math.ceil(LV.clock);
+  if(cs!==LV._lc||S.score!==LV._ls){LV._lc=cs;LV._ls=S.score;updHUD()}
+ }
+ // ---- coins: +score, and they are the only way to refill the jet pack mid-fall
+ if(S.lift>0)S.lift-=dt;
+ $('liftTag').style.display=S.lift>0?'block':'none';
+ for(const c of LV.coins){
+  if(c.taken)continue;
+  c.g.rotation.y+=dt*3.2;c.g.position.y=c.y+Math.sin(tGlobal*2.4+c.ph)*.7;
+  c.g.userData.halo.material.opacity=.18+Math.sin(tGlobal*4+c.ph)*.08;
+  const dx=c.g.position.x-player.position.x,dy=c.g.position.y-player.position.y,dz=c.g.position.z-player.position.z;
+  if(dx*dx+dy*dy+dz*dz<13){
+   c.taken=true;c.g.visible=false;LV.coinsGot++;
+   const pts=120*Math.min(Math.max(S.combo,1),6);S.score+=pts;
+   S.jet=clamp(S.jet+.4,0,1);
+   burst(c.g.position,18,0xffd24a,12,1.5,.7);burst(c.g.position,8,0xfff6c8,7,1.1,.5);
+   shock(c.g.position,1,5,.3,0xffd24a);blip(880+Math.min(S.combo,6)*60,.12,'triangle',.18);
+   const sp=worldToScreen(c.g.position);if(!sp.behind)floatText('+'+pts,sp.x,sp.y,'#e0a300',20);
+   updHUD()}}
+ // ---- updraft columns: a detour that refills the jet and floats you
+ for(const u of LV.ups){
+  for(let i=0;i<u.g.children.length;i++){const t=u.g.children[i];
+   if(t.userData.i!==undefined){t.position.y=((t.userData.i*7+tGlobal*9)%28)-14;
+    t.scale.setScalar(.7+Math.abs(Math.sin(tGlobal*2+t.userData.i))*.45);
+    t.material.emissiveIntensity=1+Math.sin(tGlobal*4+t.userData.i)*.4}}
+  u.g.userData.col.material.opacity=.12+Math.sin(tGlobal*3+u.ph)*.05;
+  u.g.userData.halo.material.opacity=u.used?.12:.34+Math.sin(tGlobal*3.4+u.ph)*.14;
+  if(u.used)continue;
+  const dx=u.x-player.position.x,dy=u.y-player.position.y,dz=u.z-player.position.z;
+  if(dx*dx+dy*dy*.55+dz*dz<44){
+   u.used=true;S.jet=1;S.lift=1.5;S.jetEmpty=false;
+   banner('UPDRAFT!','jet refilled',900);
+   burst(player.position,30,0x7ff0ff,15,1.8,1);burst(player.position,14,0xffffff,9,1.3,.7);
+   shock(player.position,2,11,.5,0x7ff0ff);
+   S.score+=60;blip(392,.5,'sine',.22,400);blip(784,.4,'triangle',.12,300);updHUD()}}
+ // ---- whirlwinds: suction that drags you off the line, damage if you sit in it
+ for(const v of LV.vortex){
+  const U=v.g.userData;
+  for(let i=0;i<U.rings.length;i++){const t=U.rings[i],k=(i/U.rings.length);
+   const yy=-16+k*30,rr=2.5+k*8.5;
+   t.position.y=yy+Math.sin(tGlobal*2+i)*.6;t.scale.set(rr,rr,1);
+   t.rotation.z=tGlobal*v.spin*(1.6-k)}
+  U.funnel.rotation.y=tGlobal*v.spin*1.4;
+  U.warn.material.opacity=.3+Math.sin(tGlobal*5+v.ph)*.2;
+  {const m=new THREE.Matrix4(),q=new THREE.Quaternion(),sv=new THREE.Vector3(),pv=new THREE.Vector3();
+   for(let i=0;i<10;i++){const a=tGlobal*(1.6+v.spin)+i*.628,k=(i/10),rr=3+k*7;
+    pv.set(Math.cos(a)*rr,-14+((i*3.1+tGlobal*7)%28),Math.sin(a)*rr);
+    q.setFromAxisAngle(WUP,a*2);sv.setScalar(.7+k*.9);m.compose(pv,q,sv);U.deb.setMatrixAt(i,m)}
+   U.deb.instanceMatrix.needsUpdate=true}
+  if(S.vcool>0)S.vcool-=dt;
+  const dx=v.g.position.x-player.position.x,dz=v.g.position.z-player.position.z,d=Math.hypot(dx,dz);
+  if(d<26&&Math.abs(v.g.position.y-player.position.y)<40){
+   const pull=(1-d/26)*(d<4?6:20)*dt;              // spiral in, but you can fight it
+   S.vx-=dx/(d||1)*pull*3;S.vz-=dz/(d||1)*pull*3;
+   if(Math.random()<dt*22){const a=Math.random()*6.283,rr=4+Math.random()*10;
+    spawnP(v.g.position.x+Math.cos(a)*rr,player.position.y+(Math.random()-.5)*20,v.g.position.z+Math.sin(a)*rr,
+     -dx*.9,fall*.5,-dz*.9,0xdff2ff,1.4,.6)}
+   if(d<v.rad*.55&&S.vcool<=0){S.vcool=1.4;hurt(v.g.position);
+    floatText('CAUGHT IN THE VORTEX!',innerWidth/2,innerHeight*.6,'#ff8a3c',20)}}}
  // ---- HUD
  const altFrac=clamp(player.position.y/P.height,0,1);
  $('altPip').style.top=((1-altFrac)*100)+'%';
@@ -919,14 +1167,18 @@ function updatePlay(dt){
  }
  // ---- camera
  const spd=Math.hypot(S.vx,S.vz);
- const back=(S.chute?17:19)+(boosting?2.5:0)-Math.min(spd*.04,2.5);
- const up=S.chute?12:14;
+ // A shallow chase rig: the camera sits high and far and looks only ~32 degrees down the fall
+ // line, so the horizon, the cloud decks and the receding ground all stay in frame. A steep
+ // "look straight down" rig turned the whole game into a top-down map.
+ const back=(S.chute?22:31)+(boosting?3:0)-Math.min(spd*.05,3);
+ const up=S.chute?14:16;
+ const lookY=S.chute?-9:-10,lookZ=S.chute?12:8;
  const ik=introT>0?introT/1.1:0;
- V.set(player.position.x-S.vx*.2,player.position.y+up+ik*30,player.position.z-back-ik*34);
+ V.set(player.position.x-S.vx*.2,player.position.y+up+ik*26,player.position.z-back-ik*26);
  camera.position.lerp(V,1-Math.exp(-dt*(introT>0?3:8)));
  if(trauma>0){trauma=Math.max(0,trauma-dt*1.7);const s=trauma*trauma*.9;
   camera.position.x+=(Math.random()-.5)*s;camera.position.y+=(Math.random()-.5)*s;camera.position.z+=(Math.random()-.5)*s}
- camera.lookAt(player.position.x+S.vx*.06,player.position.y+(S.chute?-12:-22),player.position.z+(S.chute?12:8)+S.vz*.06);
+ camera.lookAt(player.position.x+S.vx*.06,player.position.y+lookY,player.position.z+lookZ+S.vz*.06);
  roll+=(clamp(-S.vx*.006,-.12,.12)-roll)*Math.min(1,dt*4);
  camera.rotateZ(roll);
  updArrow(nextRing);
@@ -945,7 +1197,7 @@ function updateEnd(dt){
    burst(player.position,45,0x8fd06c,17,2.5,1.3,-8);burst(player.position,26,0x9a7b4f,14,2.2,1.1,-8)}
  }
  const a=tGlobal*.4;
- const h=S.won?11:12,r=25;
+ const h=S.won?14:16,r=42;
  V.set(player.position.x+Math.sin(a)*r,player.position.y+h,player.position.z+Math.cos(a)*r);
  camera.position.lerp(V,1-Math.exp(-dt*2.5));
  camera.lookAt(player.position.x,player.position.y+1.6,player.position.z);
@@ -972,12 +1224,13 @@ function showSelect(){mode='select';$('menu').style.display='none';$('end').styl
  $('pause').style.display='none';$('select').style.display='flex';
  $('hud').style.display='none';$('vig').style.opacity=0;guideBeam.visible=false;pathLine.visible=false;
  const c=$('lvcards');c.innerHTML='';
- LEVELS.forEach((L,i)=>{const d=document.createElement('div');d.className='lv'+(unlocked(i)?'':' lock');
+ LEVELS.forEach((L,i)=>{const d=document.createElement('div');d.className='lv'+(unlocked(i)?'':' lock')+(L.endless?' mode':'');
   const st=save.stars[i]||0;
   let sOn='',sOff='';for(let k=0;k<st;k++)sOn+='★';for(let k=st;k<3;k++)sOff+='★';
-  d.innerHTML='<div class="num">'+(i+1)+'</div><div class="nm">'+L.name+'</div>'+
+  d.innerHTML='<div class="num">'+(L.endless?'∞':(i+1))+'</div><div class="nm">'+L.name+'</div>'+
+   '<div class="tg">'+L.tag+'</div>'+
    '<div class="st"><span class="on">'+sOn+'</span><span class="off">'+sOff+'</span></div>'+
-   '<div class="bst">'+(save.best[i]?save.best[i]+'% · '+save.score[i]:'—')+'</div>';
+   '<div class="bst">'+(L.endless?(save.best[i]?save.best[i]+' pts':'—'):(save.best[i]?save.best[i]+'% · '+save.score[i]:'—'))+'</div>';
   if(unlocked(i))d.onclick=()=>{sUI();startLevel(i)};
   c.appendChild(d)})}
 $('btnPlay').onclick=()=>{audioInit();sUI();showSelect()};
@@ -994,6 +1247,10 @@ window.__dbg=()=>{const nr=LV?LV.rings.find(r=>!r.got&&!r.passed):null;const sp=
   camY:+camera.position.y.toFixed(1),pitch:+camera.rotation.x.toFixed(3),fov:+camera.fov.toFixed(1),
   pad:(function(){const s=worldToScreen(V.set(0,1.5,0));return [Math.round(s.x),Math.round(s.y),s.behind]})(),
   nxt:nr?[+nr.x.toFixed(1),+nr.y.toFixed(1),+nr.z.toFixed(1)]:null,
+  nd:nr?+Math.hypot(nr.x-player.position.x,nr.y-player.position.y,nr.z-player.position.z).toFixed(1):-1,
+  vx:LV?LV.vortex.map(v=>+Math.hypot(v.x-player.position.x,v.y-player.position.y,v.z-player.position.z).toFixed(0)):[],
+  ups:LV?LV.ups.filter(u=>!u.used).map(u=>+Math.hypot(u.x-player.position.x,u.y-player.position.y,u.z-player.position.z).toFixed(0)):[],
   nscr:sp?[Math.round(sp.x),Math.round(sp.y),sp.behind]:null}};
+buildLevel(0);          // a real world behind the menu, so the backdrop is not a blur of grass
 tick();
 </script></body></html>
