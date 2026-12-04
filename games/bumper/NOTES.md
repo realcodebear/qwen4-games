@@ -1,102 +1,103 @@
 # Bumper Brawl — notes
 
 Toy-plastic sumo with bumper cars. One self-contained file: `games/bumper/index.html`
-(~2500 lines, three r187 + `RoomEnvironment` / `RoundedBoxGeometry` / `BufferGeometryUtils`).
+(~2650 lines, three r187 + `RoomEnvironment` / `RoundedBoxGeometry` / `BufferGeometryUtils`
+/ post-processing).
 
-## Round 1 (this round) — camera, controls, game feel, levels
+## Round 2 — art direction pass (this round)
 
-The old build was "correct but dead": a 55° top-down camera 40 units out made the cars
-30 px blobs on a plate of cereal, nothing in the world read as a place, and there was no
-progression at all. Everything below is a rewrite of a whole system, not a tweak.
+Round 1 fixed the camera, the feel and the level structure. The picture was still a
+prototype: a flat gradient backdrop, black doughnut cars on a pale plate, and a HUD made
+of generic cream boxes. This round rewrote the whole visual layer.
 
-**1. Camera (biggest change).** Elevation 55° → 40°, distance `R*1.94` instead of `R*2.42+5`,
-so the whole arena still fits but every car is ~2.5× bigger on screen. The frame leans 42%
-towards the action (clamped to 26% of R so the near lip never leaves the shot), pulls in a
-little when the cars bunch up, kicks the FOV on boost/speed, rolls slightly on big shakes,
-and — new — **dips down after a car that goes over the lip** and follows it for ~1.9 s.
-`C` toggles a close camera. The distance is solved from the FOV and the window aspect
-(`max(vertical fit, horizontal fit)`), so the arena stays fully framed on narrow windows and
-as the floor sinks. On the menu the frustum is offset so the arena sits on the right of the
-sheet instead of hidden behind it (offset only above 1100 px wide). The spectator ring keeps a
-minimum radius so it never follows a tiny late-round floor under the camera.
+**The 10 problems I set out to fix, and what I did**
 
-**2. World.** The sea shader was rewritten (two outward swells, crests, a foamy collar that
-hugs the live arena radius, glitter, distance haze) and the fine detail is faded with distance
-— that killed the horrible moiré starburst that appeared whenever the camera looked across
-the water. Added 12 **balloon floats with bobbing spectators** ringing the arena (they jump
-when `crowdCheer()` fires), plus beach balls, rubber ducks and sailboats on the water.
+1. **The background was a flat blue gradient with psychedelic radial bands** — no sky, no
+   horizon, no depth. Rewrote the sky dome (three stops + a sun disc/halo along `SUN`) and
+   the sea: one swell system in a rotated frame, a turquoise halo, a foam collar, and a
+   dissolve into the sky colour so sea and dome share one seam. Two cloud families now:
+   a low deck below the platform and a bank sitting on the horizon line.
+2. **The cars read as black rubber doughnuts.** The bumper ring is now fat **cream** with a
+   team-coloured top trim, the body is bigger and brighter, there are inverted-hull ink
+   outlines on body/head/ring/eyes, googly eyes sit on the hood cowl tilted up so the high
+   camera sees them, the head+cap+pom is taller, the antenna is taller with a glowing ball,
+   and the wheels poke out under the ring for a real silhouette. A white hood chevron makes
+   the heading readable from straight above.
+3. **The floor was a washed-out cream plate with 150 pastel dots that read as dirt.** Now:
+   16 sunburst panels, three bold guide rings with distance ticks, a printed rosette + star
+   in the middle, soft tyre scuffs, a fine grain, a bowl-shaped vignette, and a **28-segment
+   red/cream danger stripe drawn live at the crumbling lip** so the edge hazard is always
+   visible however far the floor has gone.
+4. **Lighting was flat and shadowless.** Real key/fill/rim trio: the key comes from up and
+   behind so every car throws a long soft shadow *towards* the camera, plus a cool rim, a
+   warm low kick, a low hemisphere and `NeutralToneMapping` at 0.92 exposure.
+5. **The rim was a patchwork** of red/white skirt plus alternating blue/white curb dominoes
+   at two heights. Now one clean continuous cream coping ring, and the danger lives on the
+   floor instead.
+6. **The frame edges were litter** — balloons on white slabs, a blue boat slab, beach balls.
+   The crowd is now 10 pool-floaty rings with striped parasols at the back and two waving
+   spectators each; the toys are fewer, bigger and further out; the sailboats live on the
+   horizon. A soft dark pool on the water grounds the platform.
+7. **The HUD was four identical cream cards.** Rebuilt as printed toy stickers: dot-print
+   card texture, chunky ink outline, hard drop shadow, slight tilt, round face badges, a red
+   ribbon round plaque, a star trophy chip, hazard chips moved to the bottom centre, boost
+   gauge bottom-left with a bolt, power-up timers bottom-right.
+8. **Pop-ups and banners piled on each other.** Pop-ups now avoid each other and stay out
+   of the banner band; the banner moved up with a dark subtitle plate; the EDGE warning is
+   a red chip at the bottom instead of text over the action.
+9. **No image finish.** `EffectComposer` → `RenderPass` → subtle `UnrealBloomPass`
+   (strength .16, threshold 1.35 — only the spark and the additive glows) → a grade pass
+   (saturation, contrast, warm highlights / cool shadows, vignette, a `uFlash` that fires on
+   big bonks and round wins) → `OutputPass`.
+10. **The camera framing was wrong in both directions.** Replaced the closed-form distance
+    with `fitDistance()`: it projects ten points on the lip and pulls the camera in/out
+    until the ring fills 84% of the frame (66/80% on the menu, which slides the picture
+    right of the sheet). The look target now catches up faster than the position, and the
+    follow-lean after a car falls was cut from 0.60R to 0.30R — the old values threw the
+    arena out of shot.
 
-**3. Cars read.** Painted contact-shadow blob under every car (real shadows alone were
-invisible), a team-coloured ground ring per car, a white ring + chevron for the player,
-drift skid marks (correctly oriented quads), boost exhaust puffs, drift sparks.
+Also fixed on the way: the sail instance colour was tinting the sail red/blue (it is a
+multiplied map); the cloud puffs were pure white blobs with no shading; splash droplets were
+pure white and read as litter; the menu sheet is now a playset box with a stitched inner
+border and a strip of tape; the win/lose score row is four sticker cards with the winner
+highlighted.
 
-**4. Controls / feel.** `Shift` = drift (grip 0.24, +42% steering, sparks, skid marks),
-`P`/`Esc` = pause with Resume / Restart round / Cup select, `C` camera, `M` mute,
-`R` restart, `Enter`/`Space` start from the menus. Steering now works at low speed so you
-are never stuck facing the sea. Engine drone (saw+square through a lowpass) follows speed.
-**Clutch save**: `Space` while you are falling (once per fall) hops you back onto the lip
-with a green shockwave and a "SAVE!" pop — the single best "one more try" moment in the game.
+## Still weak (honest list for round 3)
 
-**5. AI.** Targeting rewritten: it scores rivals by *closeness to the lip*, distance and
-whether it is already on the centre side, then lines up on the inside and commits (aims past
-them) instead of orbiting. Anti-stalemate: a `quiet` timer makes everyone impatient after 7 s
-and toasts "nobody is falling"; a `ramp` keeps the AI from being maniacal in the first 4.5 s
-of a round so the player is not shoved out before they touch a key.
-
-**6. Levels + progression (was missing entirely).** Four cups (`PLAYSET / HARBOUR / STORM BAY /
-TOYBOX PRO`) each a best-of-5 with its own radii, hazard schedule and AI aggression.
-Stars per cup (1 = win, 2 = lose one round, 3 = 3-0 sweep), trophy shelf, cup unlocking,
-`localStorage` save, `#all` in the URL unlocks everything. Level select lives on the start
-screen; the win panel offers "next cup ▸".
-
-**7. Juice.** Confetti instanced burst on every KO and on winning, floor shockwave rings on
-boost and big bonks, foam rings on the water where cars land, KO toast ("ZIGGY knocked out
-YOU"), card squash on hit, slow-mo + hit-stop when you personally splash, edge danger
-vignette + "EDGE!" warning.
-
-**8. HUD.** Compact cards (the old ones were huge and duplicated "YOU"), cup name, round
-`n / 5` with pips, star counter, boost bar that glows green when ready and names its keys,
-power-up timers, hazard chips.
-
-**9. Rounds resolve.** Sinking floor is faster, `SINK_MIN` 3.4, `ENTER` fast-forwards the
-floor when you are already out, and a simultaneous 4-car splash is now "MUTUAL DESTRUCTION"
-instead of silently counting as a loss.
-
-**10. Bug fixes.** Skid-mark quaternion was wrong (they drew as random scratches); the boat
-sail was perpendicular to the hull; the crowd parasols hid the spectators; `clearViewOffset`
-was being called every frame; the boost cooldown constant was duplicated in two places.
-
-## Still weak (honest list for round 2)
-
-- **Rounds can end too fast and too randomly.** The AI is good at shoving now, so a round is
-  often over in 10-20 s and sometimes everybody goes in at once. Needs a difficulty/pacing
-  pass: maybe a "last car standing" bonus, or AI that hesitates when it is already near the lip.
-- **The player has no defence.** There is no block/brake/parry, so being lined up on by two
-  cars is usually fatal. The clutch save only works over the lip.
-- **Spectating is boring.** Once you are out you watch for up to 30 s. A "skip to result"
-  button or a fast-forward would help.
-- **Sound is still untested by ear.** The new engine drone and the crowd cheer in particular
-  are set by eye against the node graph; the cheer may be hissy and the engine may buzz.
-- **No touch / gamepad controls**, and no way to rebind.
+- **The sea is clean but quiet.** The swell amplitude fades out past ~90 units, so anything
+  beyond the crowd rings is a flat blue field. It needs a second, much larger and slower
+  graphic element (swell bands, a current, foam patches) that cannot alias.
+- **The foam collar around the platform is barely visible.** It is mostly hidden by the
+  platform's own skirt from a 40° camera; only the side lobes catch the eye.
+- **Bloom is almost invisible.** Threshold 1.35 was needed to stop the floor glowing, so the
+  sparks and the antenna barely bloom. A separate emissive-only layer or a brighter spark
+  would let the glow read without washing the arena.
+- **Shadows are soft but short**, so on the bright floor they still read as a dark blob
+  rather than a cast shadow. A slightly lower sun angle would help — the sky glow position
+  would have to move with it.
+- **The power-up crates were never seen in a screenshot.** They may be spawning and being
+  collected instantly; their art (a letter box) has not been reviewed at all this round.
+- **Rounds still end too fast and too randomly** (carried over from round 1). No pacing pass
+  has happened: a round is often over in 10-20 s and sometimes everybody goes in at once.
+- **The player has no defence** — no block/brake/parry, so being lined up on by two cars is
+  usually fatal. The clutch save only works over the lip.
+- **Spectating is still boring** once you are out; the only escape is ENTER to fast-forward.
+- **Sound is still untested by ear** — the engine drone and the crowd cheer in particular.
+- **No touch/gamepad controls**, no rebinding, no music.
 - **The spinning bar collision is still a 2D segment test**, so height is ignored.
-- **Power-ups are still only 3 kinds** and the crates fall straight through the floor tiles
-  that crumble; no negative pickups.
-- **No music**, just SFX + engine.
-- **Cars still read as blobs at a glance** — the googly eyes only show at the close camera.
-  Bigger heads or a clearer silhouette per character would fix it.
-- **Confetti scraps can look like litter** sitting on the floor for a second before they fall.
-- **No per-round objective variety** — every round is the same "be last" goal with hazards
-  changed. A round with a twist (collect 3 crates, survive 20 s) would add variety.
+- **Only 3 power-ups**, no negative pickups, and crates still fall through crumbling tiles.
+- **Cars are better but still similar to each other** — the four personalities are only
+  legible from the name plate, not from the model.
 
 ## Older rounds (summary)
 
-- Built the whole game: arcade car physics (forward/lateral split, grip vs drift, mass,
-  momentum, impact spin), impulse car-vs-car collisions with an aggressor bonus and
-  tangential friction, 3 AI personalities, power-ups (big / magnet / springs), hazards
-  (bouncy barber-pole posts, spinning bar, oil slick), a shrinking crumbling arena with
-  instanced debris, a canvas-drawn floor that is clipped and re-uploaded as the radius
-  changes, hit-stop, screen shake, squash-and-stretch, comic BONK pop-ups, Web Audio only.
-- Fixed on the way: the underside cylinders were scaled on the wrong axes (an 80-unit slab
-  through the screen), the underside caps hid the floor texture, a `transparent` floor
-  material covered the particles, point sprites did not rasterise at all in headless Chrome
-  (particles rewritten as InstancedMesh), and the player used to spawn facing the edge.
+- **Round 1** — camera lowered and fitted to the action; sea/crowd/toys added; painted
+  contact shadows and team ground rings; drift (Shift), pause, camera toggle, clutch save;
+  AI targeting rewritten around "who is closest to the lip"; four cups with stars, unlocks
+  and a save; KO toast, confetti, slow-mo and hit-stop; HUD compacted; bug fixes (skid
+  quaternion, boat sail, `clearViewOffset` each frame, duplicated boost constant).
+- **Original build** — arcade car physics with grip/drift/mass/impulse collisions and an
+  aggressor bonus, three AI personalities, power-ups (big/magnet/springs), hazards (bouncy
+  posts, spinning bar, oil), a shrinking crumbling arena with instanced debris, a canvas
+  floor clipped and re-uploaded as the radius changes, hit-stop, screen shake, squash and
+  stretch, comic BONK pop-ups, Web Audio only.
