@@ -1,91 +1,91 @@
 # Kaiju! Toy City Rampage - marathon 21
 
 ## Pitch
-You are a 15-unit-tall (40 m "toy scale") monster loose in a sunny tilt-shift toy metropolis.
-WASD to lumber around, SPACE to leap (hold = higher), SPACE again mid-air to SLAM.
-**Walking straight through a building crushes it** - that trample is the core verb, the slam is
-the burst. Flatten X% of the city before the clock dies; the army (tanks, dive-bombing jets,
-missile helis) fights back and escalates as you wreck more. Stars for speed + HP kept.
+You are a 40 m "toy scale" monster loose in a sunny tilt-shift toy metropolis.
+WASD to lumber, SPACE to leap (hold = higher), SPACE again mid-air to SLAM.
+Walking straight through a building crushes it; the slam is the burst. Flatten X% of the
+city before the clock dies while the army (tanks, jets, missile helis) escalates.
+Stars for speed + HP kept. 6 levels, 4 skins, best scores in localStorage, `#all` unlocks.
 
-## Round 1 (this round) - bugs, controls, camera, game feel
-The old build was structurally fine but played badly. Ten problems found by playing it with
-shot.mjs and looking at every PNG:
+## Round 1 (kept) - bugs, controls, camera, game feel
+Camera crane/orbit solver (12 candidate angles, occlusion test, lift/pull-in); camera-relative
+WASD, variable jump, slam dive, lean, trample drag; buildings replaced collision with trample
+damage + wobble/flash/topple/rubble; denser city with per-level seed and a guaranteed starter
+ring; full monster rig (neck, hinged jaw, 4 legs, arms, 4-segment tail, back plates, walk cycle);
+enemies that orbit and lead their shots + a global fire gate so the army cannot lock on at once;
+HUD chips + canvas minimap + off-screen threat arrows; pause/restart/blur-pause; 6 tuned levels.
 
-1. **Camera glued to the monster's back / inside geometry.** Occlusion pull-in to 13 units made
-   the kaiju fill the frame; turning could swing the camera in front of it. Unplayable framing.
-2. **Nothing to destroy in the first 10 s.** Spawn was cleared to r=16 while the slam radius was
-   15, so the first slam always hit empty road - the promised hook never happened.
-3. **Buildings were flat untextured boxes** - one box per building, no windows, no roofs, no
-   skyline variation. Read as a prototype, not a toy metropolis.
-4. **The monster was a box-pile** (green turtle from behind): no neck, no jaw, legs invisible
-   from the chase view, a huge cone tail dragging on the ground, no walk cycle.
-5. **Mushy controls.** WASD was relative to the monster's yaw which itself chased the input, so
-   W could drive you backwards on screen; accel lerp dt*8 felt slow; jump apex 6 units.
-6. **Buildings blocked the monster.** A 40 m kaiju was stopped dead by a 10 m box with no damage,
-   no sound, no feedback.
-7. **Enemies were invisible and irrelevant.** Jets flew at y=32 outside the frustum and dropped
-   bombs on a fixed road line 16 m away from you; tank lasers were 1 px; helis orbited off-frame.
-   Damage felt arbitrary.
-8. **No pause, no restart key**, no auto-pause on focus loss.
-9. **HUD was bland and uninformative** - money had no purpose, no combo, no way to find targets,
-   the level-name banner sat in the middle of the action.
-10. **Static world**: cars never respawned, collapsed blocks left a tiny dark pad that looked
-    like a bug, no escalation, menus murky, win panel buttons stacked vertically.
+## Round 2 (this round) - art direction pass
+Played it with shot.mjs (start, select, first seconds, run, jump, slam, trample, dusk L5/L6,
+pause, win) and looked at every PNG. The 10 worst things:
 
-### What changed (whole systems rewritten)
-- **Camera** (new `updateCamera`): crane/orbit solver. Each frame it samples 12 candidate angles
-  around the kaiju, tests the camera arm against building AABBs and picks the clearest: crane up
-  over the roof (lift up to 28), slide round, or pull in - with a penalty for endings pressed
-  against a wall. Fast pull-in / slow release smoothing, position lerp, FOV kick (slam/sprint/win),
-  turn roll, decaying positional shake. Base dist 41, height 23, fov 59.
-- **Controls**: camera-relative WASD, accel `1-0.0009^dt` (~0.15 s to top speed), fast friction
-  stop, variable jump height (hold SPACE = low gravity for 0.36 s), slam dive at -56 with
-  heavy gravity, lean into turns, trample drag (0.62x speed inside a building).
-- **Destruction**: building collision removed and replaced with **trample damage** (130+9*speed
-  per second while grounded, 90/s while ramming in the air). Slam radius 24, 210 -> 80 damage by
-  distance. Buildings wobble, flash white, then topple (tilt + sink) into a rubble slab with a
-  scorch decal, debris, dust, fire and a shockwave.
-- **City**: window texture built on a canvas with a **per-instance UV scale attribute** injected
-  via `onBeforeCompile` (windows stay world-sized on every box), roof cap instanced mesh,
-  antennas on towers, concrete lot pads, park blocks with trees, spawn plaza ring, denser
-  1-3 buildings per block, downtown height falloff, **per-level city seed**, guaranteed ring of
-  four starter towers at r=19 so the first slam always connects.
-- **Monster**: full rig - torso group, neck+head with hinged jaw, eyes/brows/horns, 4 legs with
-  claws, 2 arms with forearms and claws, 4-segment nested tail, 6 back plates. Diagonal walk
-  cycle, body bob, lean, tail whip, squash-and-stretch, crouch on landing, slam pose (arms up,
-  jaw open), roar on level start.
-- **Enemies**: jets now orbit over the kaiju, then bomb its *predicted* position (red ground
-  markers + off-screen arrows); tanks drive to range, aim with a thick pulsing laser and an
-  impact marker, then fire leading shells; helis orbit at 30 with searchlight cones and dodgeable
-  homing missiles. A global **fire gate** (`S.fireGate`, gap 2.4 - 0.22*level) stops the whole
-  army locking on at once - that was killing the player in 15 s.
-- **HUD**: goal chip with progress bar, chain multiplier chip (+$%), alert chip, HP bar with hit
-  shake, **canvas minimap** (buildings/enemies/heading), off-screen threat arrows, money tick,
-  slam-ready charge bar, hint that fades after 9 s, banner moved out of the play area.
-- **Flow**: P/ESC pause panel, R restart, auto-pause on blur, best scores per level, 4th skin at
-  14 stars, 3x2 level grid with army/time info, horizontal end-panel buttons, escalation waves
-  (+1 tank at 18%, +1 jet at 45% of the city) , brighter menus with blur.
-- **Difficulty retune** after measuring: targets 17/19/21/23/25/27% over 85-115 s, fewer helis
-  and jets on the mid levels, damage per hit cut (shell 9, bomb 14, missile 12), fire gap
-  2.7 - 0.22*level, out-of-combat regen 3.2/s. Standing perfectly still on level 6 now dies in
-  ~12 s (should), a moving player has room to breathe.
+1. **The facade UV patch never worked.** `onBeforeCompile` in r187 receives `parameters`, whose
+   `vertexShader` still contains `#include <uv_vertex>` - the old string replace targeted the
+   *resolved* chunk, so it silently did nothing. Every building had ONE giant window per face and
+   read as a cardboard box.
+2. **Camera ended inside buildings.** The solver's last resort was "pull in", which parked the
+   camera in a wall; whole frames were a flat tan slab with the monster hidden.
+3. **Menus showed no monster and leaked UI.** The menu camera orbited the *city* at r=104, so the
+   hero was never on screen; `gotoSel()` never hid `#startScr`, so the title copy bled through the
+   level grid.
+4. **Lighting was flat and one-note.** Single hemi+sun, no sun disc, no fill, no contact shadows -
+   the city floated on a green plane with an empty horizon.
+5. **Dusk levels were a mismatch**: orange sky, midday-lit buildings, near-black asphalt
+   (`map` multiplied a dark `color`).
+6. **Streets were a chessboard**: flat quads, no sidewalks, curbs, crosswalks or road texture.
+7. **HUD**: the chain chip collided with / got clipped by the goal chip, money floated in mid-air
+   at an arbitrary height, HP bar was a bare grey pill, the minimap was a black square of white
+   dots with no goal direction.
+8. **Debris were saturated building-coloured cubes** the size of a car - read as placeholder blocks.
+9. **The monster was a smooth green blob** (no surface detail, spikes flat, 0.82 scale = small).
+10. **No atmosphere**: no hills, no skyline depth, fog started too far out.
 
-Verified by shots: start, select (+`#all`), first 10 s of play, run, jump, slam, trample chain
-x4, tanks/jets/helis at level 5 (dusk), pause, win (3 stars), lose. 60 fps, ~230 draw calls,
-~100k tris, zero console errors over ~20 runs.
+### What changed
+- **Facades (fixed for real)**: 128px tile = one floor x one bay (reveal, gradient glass with a
+  reflection streak, mullion, sill shadow, plaster grain), tiled per instance with the
+  `aUvw` attribute; patch now appends after `#include <uv_vertex>` and logs if it ever stops
+  matching. Separate dusk tile with warm lit glass + higher metalness/lower roughness.
+- **Buildings**: wide podium base steps every tower off the street, thinner lighter roof cap,
+  instanced rooftop AC units, antennas kept, and a **soft contact-shadow decal under every
+  building** (instanced, `softTexture`) which finally grounds the city.
+- **Camera**: play arm now 40 out / 20.5 up (was 41/23) with the look point lower - the monster is
+  bigger in frame and the roofline clears. Occlusion scoring now prefers **craning up to 52 units**
+  over pulling in, plus a hard safety net that lifts the camera out of any building it lands in.
+- **Menu hero camera**: new `menuOrbit()` samples 28 angles x 12 points for the clearest sight line
+  to the monster and drifts to it; the camera is also lifted out of walls; the 4 starter towers fold
+  away on menus so the plaza is clear; a camera-side fill light keeps the hero out of shadow. The
+  monster is framed off-centre right and the start screen became a left-hand text column over a
+  3D hero shot.
+- **Sky / light**: sky dome shader now has three colour stops, a horizon haze band, a sun disc,
+  inner halo and wide bloom; per-preset sun direction drives the directional light (dusk = low,
+  warm, long shadows), a cool fill light, fog range and exposure. Distant **hill ring** (64 instanced
+  cones, fogged) closes the horizon.
+- **Streets**: asphalt canvas texture with grain and cracks, zebra crosswalks at all 100
+  intersections, and block pads are now raised **sidewalk boxes** with curbs; trees lifted to match.
+- **HUD**: chips restyled (gradient, inner highlight, cool border), goal/time stay centred, the
+  chain chip moved into its own centred wrapper row below them (no more collision/clipping), money
+  became a labelled "WRECKAGE VALUE" panel top-right, HP bar got depth, the level name got a plate,
+  the hint became a slim pill, and the **minimap** was redrawn (gradient, blue roads, gold pulsing
+  ring on the densest standing cluster = where to rampage next).
+- **Monster**: procedural hide texture (dorsal blotches, scale rows, top sheen) on body and belly,
+  emissive-tinted spikes, scale 0.82 -> 0.95.
+- **Debris**: smaller, desaturated toward rubble grey, tighter size range.
+- Level select: lock icons, `x` separators, gold best score, no ghost panel behind.
 
-## Still weak (start the next round here)
-- **Camera can still be crowded** in the densest blocks: the solver picks the least-bad angle
-  (12 candidates, crane/orbit/pull-in, endpoint penalty +15 units) but a tower right beside the
-  camera can still eat a third of the frame. Next step: x-ray fade on the true occluder, or a
-  short "look around" auto-orbit while idle.
-- **Destruction rate is path-dependent**: a straight run down empty streets gives ~0.4
-  buildings/s, a good slam route 1.2/s+. Levels are tuned by measurement, not by a human pass;
-  level 6 (27% of ~140 blocks in 115 s) is the one to playtest first.
-- **No audio check** - everything is headless. Mix, volume balance and the roar/jet sounds are
-  untested by ear.
-- **No touch/gamepad controls.**
-- Trees, street props and the hedge are indestructible - the kaiju walks through them silently.
-- Cars respawn but there are no pedestrians, so the streets feel emptier than they should.
-- The monster still has no spine bend or head-turn-look-at; the walk cycle is procedural sine.
-- Minimap does not show the destruction goal direction (no hint where the densest blocks are).
+Verified with shot.mjs: start (hero), select, first seconds, run, jump, slam, trample chain,
+dusk L5/L6, pause, win panel, restart. **Zero console errors** on every run, ~60 fps.
+
+## Still weak (next round starts here)
+- **Camera still cranes very high in the densest blocks** (score prefers lift <= 52 over sliding);
+  the monster can end up small in frame. Consider an x-ray fade on the single true occluder instead.
+- **No post-processing**: no bloom on the dusk windows, no depth-of-field on the hero shot; the
+  tilt-shift is only a CSS blur band, which reads as "blurry top/bottom" rather than miniature.
+- **Rubble is still instanced cubes** that vanish; a collapsed block leaves a flat dark pad plus a
+  scorch decal. Persistent rubble mounds would sell destruction much harder.
+- **The monster still has no face read from the chase camera** (you never see the head), no spine
+  bend, no head-look-at, and the walk cycle is still procedural sine.
+- **Enemies are unchanged from round 1** and were not re-reviewed visually this round: tank/jet/heli
+  silhouettes are still basic primitives, jets fly at y=21-34 (often off-frame), no tracer/bomb art.
+- **Dusk is brighter now but still muddy** - the pink asphalt tint and purple fill fight each other.
+- Cars still respawn instantly, no pedestrians, trees/props still indestructible.
+- **No audio check** (headless) and no touch/gamepad support.
