@@ -2,116 +2,96 @@
 
 ## Pitch
 Bandit rider sprinting the tops of a freight train through a canyon. One run = one level
-(1-3 min): weave across the cars, jump tanks and broken gaps, slide under pipes, punch or
-stomp bandits, hit the loot quota, reach the green gate. 3 hearts, 3 stars, best score in
-localStorage, level select, `#all` / `#lvlN` / `#win` / `#lose` hash routes, `window.DBG`.
+(1-3 min): weave across the cars, jump hurdles and tanks, slide under pipes, dodge crate
+stacks and steam vents, punch or stomp bandits, hit the loot quota, beat the three score
+gates, reach the green gate. 3 hearts, 3 stars, best score in localStorage, level select,
+`#all` / `#lvlN` / `#win` / `#lose` hash routes, `window.DBG`.
 
 ## Architecture
 Treadmill rig: train + cars static in world space, player runs +z, scenery scrolls back.
 Cars are streamed 230 m ahead and culled behind; each car owns `obs` (colliders), `items`,
-`bands`, `drums`, an optional `slick` and an optional `ground` segment list (trestles).
-Two pooled Points particle systems (additive sparks + normal dust), pooled bullets / bombs /
-explosion fireballs, Web Audio sfx + a speed-driven wind bed, fixed-offset chase camera,
-EffectComposer (bloom + grade) post chain. Per-level `PALS[]` art direction re-tints every
-registered material (`TINT[]`), the lights, fog, sky and sun sprites.
+`bands`, `drums`, `vents`, an optional `slick` and an optional `ground` segment list.
+Two pooled Points particle systems, pooled bullets / bombs / fireballs, Web Audio sfx +
+a speed-driven wind bed + a wheel-clack rhythm, fixed-offset chase camera, EffectComposer
+(bloom + grade). Per-level `PALS[]` re-tints every registered material, lights, fog, sky.
 
 ## ROUND 1 — bugs, controls, camera, game feel
-Camera re-centred; fixed the `S.vx` NaN; player no longer blinks during invulnerability; deck
-curb; real `rearGap` that sprint opens and brake closes; underframes/handrails; speed streaks;
-bigger loot; fairer crate colliders; bandit telegraph; pause screen; jump buffer, coyote time,
-squash/stretch, lateral inertia.
+Camera re-centred; fixed the `S.vx` NaN; real `rearGap`; deck curb; underframes; speed
+streaks; bandit telegraph; pause; jump buffer, coyote time, squash/stretch, lateral inertia.
 
 ## ROUND 2 — art direction pass
-Canyon rebuilt as a displaced heightfield ribbon; river moved to the canyon floor; new sky
-dome with baked sun glow, stars and parallax clouds; per-level palettes; 2048 shadow map with a
-low sun and a trailing rim fill; bloom + grade post chain; hero and bandits rebuilt as
-characters; plank/rock/wall textures; railway-kit HUD.
+Displaced canyon ribbon; river on the floor; sky dome with baked sun and stars; per-level
+palettes; 2048 shadow map; bloom + grade; characters rebuilt; plank/rock/wall textures.
 
-## ROUND 3 — NEW CONTENT (this round)
+## ROUND 3 — new content
+5 new car kinds (coal, oil, drum, box, trestle), the SHARPSHOOTER, whiskey + dynamite,
+6 new runs (14 total), the endless LONG HAUL mode, 5 new palettes, level-select tips.
+
+## ROUND 4 — fun and depth (this round)
 
 ### The 10 worst problems, as seen in the screenshots
-1. **The canyon was a brown tube.** `WALLX=33` with 50 m walls filled 90 % of the frame; no sky,
-   no river, no depth. Every shot was two brown sheets meeting the train.
-2. **The train had no ground.** A 6.6 m embankment under the deck meant the canyon floor and the
-   river were visible right beside the wheels, so the train read as a plank over a canal.
-3. **Bandits you had already passed became giant foreground blockers** — a black hat filling the
-   right half of the frame, because nothing was culled once it was behind the player.
-4. **Death was instant and chained.** 3 hearts gone in 2.5 s on level 8: `inv` 1.9 s plus a 2 m
-   backward shove that put you straight into the next obstacle.
-5. **Level names and hazards were pure repetition.** 8 levels, 5 car kinds, all chosen from a
-   random pool — no new idea after level 3, so runs 5-8 were "the same thing, faster".
-6. **No pickups, no abilities, no recovery.** Loot and gold were the only items; a lost heart was
-   gone for the run, so there was no risk/reward decision and no reason to take a lane.
-7. **Hazards had no shared visual language.** The green "slide" bar, the crate chevron and the
-   tank hazard stripes were three unrelated cues; the floating green bar read as a random line.
-8. **Nothing was destructible and nothing moved.** Every obstacle was static set dressing, so
-   punching was only useful against bandits.
-9. **The wall texture repeated identically for 2.2 km** and read as draped fabric; no per-region
-   variation, no crevice shading.
-10. **The bottom progress bar was 13 px, half-transparent and unreadable**, and the level-select
-    cards showed no hint of what a run actually contains.
+1. **The canyon walls were striped curtain fabric.** Hard full-width sedimentary bands,
+   a smooth 13-row surface, one long repeat and no surface relief. 60 % of every frame.
+2. **The camera sat too high and too far back.** The rider was a small figure at the bottom
+   of a vanishing-point tunnel; you could not read the deck 20 m ahead.
+3. **Long empty runways.** A flat car carried no obstacle at all, so half the deck was blank
+   and the run had no rhythm — nothing to do for 40-80 m at a time.
+4. **No risk/reward.** The safe middle lane scored the same as threading a hurdle at speed.
+   Nothing rewarded skill, so optimal play was to do nothing.
+5. **No mid-run goal.** The only numbers were loot and score; there was no answer to
+   "am I doing well?", so a run had no arc and no reason to push.
+6. **The combo was invisible.** It decayed silently and the multiplier was a text string;
+   you could not feel the chain slipping away.
+7. **The train made no train sound.** The audio bed was a hiss; no wheel rhythm, no boots.
+8. **No clean-run reward.** Three hearts was a passive stat, not a challenge you could chase.
+9. **The end panel did not say what to chase next**, so there was no "one more try" hook.
+10. **The sky gradient banded into a rainbow arc** across the top of the frame in several
+    palettes (grade pass over-saturating an 8-bit gradient).
 
-### New content added
-- **5 new car kinds.** `coal` — a lumpy heap you must jump (`LUMP` displaced icosahedron + glinting
-  shards). `oil` — a slick that removes your grip: slow to turn, slow to stop, camera roll, skid
-  sfx and sheen. `drum` — rolling barrels that travel down the deck at you; punch one to blow it
-  up (+180, combo) or dodge. `box` — a dark boxcar with a slide-under door, lanterns inside and a
-  bonus bag, so the tunnel is worth entering (and jumping inside hits the roof). `trestle` — two
-  deck stubs over an 11 m hole carried on real viaduct towers that run down to the canyon floor.
-  `groundAt()` now reads a per-car `ground` segment list so trestles actually have holes.
-- **A second enemy: the SHARPSHOOTER** (levels 10 and 13). Olive duster, wide brim, long rifle.
-  He holds his ground, paints a red **laser sight** for 0.85 s with a brightening muzzle glint,
-  then fires a pooled bullet at chest height. Slide under it, jump it, or punch it out of the air
-  (+90 DEFLECT). He also shuffles to keep you in his arc.
-- **Two new pickups.** Whiskey flask = +1 heart (up to 4, green flash + heal chord). Dynamite =
-  +1 bomb, thrown with **E**: an arcing throw that detonates on impact or after 1.5 s, clearing
-  every obstacle, bandit and barrel in a 5.6 m radius with a fireball, shockwave ring, point-light
-  flash, chunks, camera shake and hit-stop. Obstacles keep a `hide` mesh list so a smash actually
-  removes the thing you hit.
-- **6 new runs, 14 total.** The difficulty curve now *introduces* each mechanic instead of just
-  speeding up: 6 Coal Dump (coal + oil), 7 Lantern Night (drums), 8 Boxcar Line, 9 Trestle Ridge,
-  10 Sharpshooters, 11 Narrow Iron, 12 Canyon Run, 13 The Last Drop. Levels 1-5 are untouched.
-- **A bonus mode: THE LONG HAUL** (endless). Unlocked by finishing run 13 (or `#all`). The consist
-  accelerates with distance, every 500 m is a checkpoint bonus + a dynamite resupply, the score is
-  the score and the best distance/score is saved. Stars at 600 / 1400 / 2500 m.
-- **5 new palettes** (jade gorge, ash fall, silver night, ember night, +1) so runs 9-13 are not
-  all the same red dusk.
-- **Level-select cards now carry a one-line tip** naming the new mechanic, 5 columns, scrollable,
-  and the endless card is visually distinct.
-
-### Fixes
-1. Canyon widened `WALLX` 33 → 64, floor lowered -42 → -58, walls re-noised with a per-column tone
-   and **baked crevice/ledge vertex colours** so the 2.2 km sheet finally varies.
-2. Embankment widened to 18 m and darkened: the train rides a real causeway, the canyon floor and
-   river are now 20 m+ away and read as depth. Boulders/mesas/cacti pushed out and shrunk.
-3. Bandits are hidden once the player has run past them — no more giant hats in the lens.
-4. `inv` 1.9 → 2.4 s, the post-hit backward shove cut 2.0 → 1.1 m, late-level speeds pulled back
-   (27 m/s max instead of 30) so a hit is survivable and the run is a run.
-5. Popups are de-conflicted: they no longer stack on the same pixels.
-6. Speed/sun halo reduced (it was a 300-unit white wash over the whole frame), bed tint fixed for
-   night, `GUST!` chip now actually turns off when the gust ends.
-7. HUD: DYNO chip with the `[E]` key, endless-aware loot/dist/bar, bigger readable bottom bar.
-8. Start screen rewritten for the new content; idle camera reframed to a three-quarter shot with
-   the rider clear of the buttons; menu scrim darkened for legibility.
+### What changed
+- **Canyon walls rebuilt.** New seamless 512 rock tile (wavy beds with wrap copies, lit
+  ledge lips, 100+ vertical erosion fractures, three scales of pitting) used as both
+  `map` and `bumpMap` (bumpScale 2.6). Geometry densified 260x13 -> 560x30 with an fbm
+  gully/buttress displacement carved into the face, per-vertex crevice shading, warm
+  low beds / cool crest, and a 0.84 value drop so the lit deck and the rider always pop.
+- **Camera reframed**: y 4.05 -> 3.15, z -6.7 -> -5.5, look-at 1.15 -> 1.55, FOV 58 -> 64
+  with a bigger speed punch (+7 on sprint). The deck ahead is now readable.
+- **Three new deck hazards** so a flat car is never empty (density scales with the run:
+  62 % base, +24 % mid, +18 % late): HURDLE (rail across the deck — jump it),
+  STACK (three crates on one side — dodge it, the other lane stays open) and
+  STEAM VENT (run 5+): a nozzle that glows and hisses for 0.6 s, then blasts the near
+  half of the deck for 0.7 s. Take the other lane or time it.
+- **NEAR MISS / AIR system** — the risk engine. Brushing within 1.9 m of a collider pays
+  CLOSE! +70, clearing one in the air pays AIR! +180, both add combo, sparks, shake and a
+  short bullet-time (time scale dips to 0.42-0.58 and eases back). Ten close calls in a
+  run pays DAREDEVIL +600.
+- **Three star gates per run**, shown live as pips under the score with a countdown to the
+  next one. Crossing a gate fires a chime, a gold flash, a burst and a shake. Stars now come
+  from the score gates (not just loot+hearts); missing the loot quota caps you at two.
+- **FLAWLESS +2500**: a HUD chip that is live for the whole run and flips to LOST the
+  moment you are hit. A clean win gets a special panel title.
+- **Audio**: a wheel-clack rhythm locked to train speed, boot taps on the planks, plus
+  whoosh / air / steam / star chime cues on the new systems.
+- **Grade pass** de-saturated (1.10 -> 1.04) and dithered harder — the rainbow arc is gone.
+- **Combo timer bar** under the score, and the level-select cards now print the target score.
+- Start screen rewritten around the new scoring; the hint line no longer sits on the bar.
 
 ### Verified with shot.mjs
-Zero console errors on the plain start, `#all`, `#lvl9/10/11/13`, endless, the win panel, the lose
-panel, the level-select screen, and a full play session with sprint/strafe/jump/slide/punch/throw.
+Zero console errors on the menu, level select, levels 1/2/3/5/7/9/10, a full play session
+(sprint, strafe, slide, punch, win) and both end panels. `DBG.cnt()` confirms hurdles,
+stacks and vents are spawning.
 
-### Still weak (round 4 starts here)
-- **The canyon still reads as draped fabric up close.** The vertex colours help at distance but the
-  wall still has no normal/roughness map and the strata are one long repeat.
-- **The embankment is a big flat slab.** It needs a rock face, not a textured box — a displaced
-  ribbon like the walls, or scree/riprap along its shoulders.
-- **Nobody has finished a run with a keyboard yet.** Balance is still arithmetic. The bot dies at
-  150 m on run 13; a human will do better but the star thresholds and loot quotas are guesses.
-- **No touch/gamepad input.**
-- **Audio has never been heard.** The new boom/shot/throw/heal cues are set by node graph only.
-- **The sharpshooter has no off-screen warning** — if he is behind you or in a boxcar you get shot
-  with no cue. Also he never ducks or relocates, so he is easy to cheese once you learn the rhythm.
-- **Oil is not very felt.** The grip loss is subtle at speed; it needs a visible stumble animation
-  and a longer/skinnier slick to be a real obstacle.
-- **The boxcar interior is still bright enough to see** — the "dark tunnel" idea is only half done;
-  it wants a real light cutoff or an interior fog volume.
-- **Endless mode is thin**: it reuses the run generator with a speed ramp. No escalating wave
-  structure, no modifiers, no milestone set pieces.
+### Still weak (round 5 starts here)
+- **Nobody has played this with a keyboard yet.** The density numbers are arithmetic; a
+  bot holding W dies at ~160 m on run 10. The star gates are estimated, not measured.
+- **The steam vent has never been seen in a screenshot** — `DBG.haz()` kept returning -1
+  even though `DBG.cnt()` counts vents, so it is unverified visually and possibly unfair.
+- **The whole palette is still brown on brown.** The walls are darker now but the deck, the
+  train and the canyon are the same hue; the play lane pops by value only.
+- **Set pieces / level identity**: every run is still a random pool of car kinds. There is
+  no named gauntlet, no boss car, no scripted moment — variety comes from mixes only.
+- **No touch or gamepad input.**
+- **The sharpshooter still has no off-screen warning** and can be cheesed.
+- **Oil slicks are still subtle** — no stumble animation, short slick.
+- **Endless mode is thin**: run generator + a speed ramp, no waves or modifiers.
+- **No music**, only sfx and a wind bed.
