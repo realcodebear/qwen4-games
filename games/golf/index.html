@@ -62,10 +62,10 @@
   #hint kbd{font-family:inherit;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.15);
     border-radius:5px;padding:1px 6px;font-size:10.5px;color:#e8f2ff;margin-right:2px}
 
-  #power{bottom:16px;left:50%;transform:translateX(-50%) translateY(10px);width:330px;padding:11px 15px 12px;
+  #power{bottom:66px;left:50%;transform:translateX(-50%) translateY(10px);width:330px;padding:11px 15px 12px;
     opacity:0;pointer-events:none;transition:opacity .16s,transform .16s}
   #power.on{opacity:1;transform:translateX(-50%) translateY(0)}
-  body.aiming #hint{opacity:0!important}
+  body.aiming #hint{opacity:0!important;transition:none!important}
   #power .lbl{font-size:10px;letter-spacing:3px;color:#8fcfe8;font-weight:700;display:flex;
     justify-content:space-between;align-items:baseline;margin-bottom:7px}
   #power .lbl b{color:#fff;font-size:13px;letter-spacing:1px}
@@ -82,12 +82,15 @@
   #ghost{position:fixed;left:0;top:0;z-index:4;pointer-events:none;opacity:0;transition:opacity .3s}
   #ghost.on{opacity:1}
   #ghost .rot{position:absolute;left:0;top:0;transform-origin:0 0}
-  #ghost .dot{position:absolute;left:-9px;top:-9px;width:18px;height:18px;border-radius:50%;
-    background:radial-gradient(circle,#fff,rgba(95,228,255,.15) 70%);box-shadow:0 0 16px rgba(95,228,255,.9);
+  #ghost .dot{position:absolute;left:-11px;top:-11px;width:22px;height:22px;border-radius:50%;
+    background:radial-gradient(circle,#fff,rgba(95,228,255,.35) 65%);
+    box-shadow:0 0 0 3px rgba(6,8,26,.85),0 0 20px rgba(95,228,255,1);
     animation:gd 1.5s cubic-bezier(.5,0,.3,1) infinite}
-  #ghost .lbl{position:absolute;left:26px;top:16px;white-space:nowrap;font-size:10px;letter-spacing:2.6px;
-    font-weight:800;color:#dff3ff;background:rgba(8,10,30,.78);border:1px solid rgba(140,220,255,.4);
-    border-radius:999px;padding:4px 11px;animation:gl 1.5s ease-in-out infinite}
+  /* the label used to sit 26 px right of the ball at 10 px on a 78% panel: unreadable over
+     the fairway. Bigger, opaque, and pinned below-left where the void usually is. */
+  #ghost .lbl{position:absolute;left:-58px;top:34px;white-space:nowrap;font-size:11px;letter-spacing:2.6px;
+    font-weight:800;color:#fff;background:rgba(6,8,26,.94);border:1px solid rgba(140,220,255,.75);
+    border-radius:999px;padding:6px 14px;box-shadow:0 6px 20px rgba(0,0,0,.6);animation:gl 1.5s ease-in-out infinite}
   @keyframes gd{0%{transform:translateX(0) scale(1)}45%{transform:translateX(96px) scale(.75)}
     70%{transform:translateX(96px) scale(.75)}100%{transform:translateX(0) scale(1)}}
   @keyframes gl{0%,35%{opacity:0}50%,80%{opacity:1}100%{opacity:0}}
@@ -866,7 +869,7 @@ const islands = [];
 let moonMesh = null;
 {
   const craterTex = canvasTex(1024, 1024, (ctx, w, h) => {
-    ctx.fillStyle = '#6f6d78'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#3d3b48'; ctx.fillRect(0, 0, w, h);
     // broad tonal patches
     for (let i = 0; i < 40; i++) {
       const x = Math.random() * w, y = Math.random() * h, r = 60 + Math.random() * 240;
@@ -908,7 +911,7 @@ let moonMesh = null;
   moonMesh = new THREE.Mesh(new THREE.CircleGeometry(230, 96),
     new THREE.MeshStandardMaterial({
       map: craterTex, normalMap: bumpish, normalScale: new THREE.Vector2(0.55, 0.55),
-      roughness: 1, metalness: 0.0, color: 0x9a97a6, envMapIntensity: 0.16, fog: true,
+      roughness: 1, metalness: 0.0, color: 0x6a6778, envMapIntensity: 0.10, fog: true,
     }));
   moonMesh.rotation.x = -Math.PI / 2;
   moonMesh.position.y = MOON_Y;
@@ -1033,8 +1036,21 @@ const ballMesh = new THREE.Mesh(
 );
 ballMesh.castShadow = true;
 scene.add(ballMesh);
-const ballGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex(0xbfe8ff, true), transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }));
-ballGlow.scale.setScalar(1.0);
+// Fresnel rim shell: a 0.44 m sphere on a lit mint lane has no edge against the background.
+// A back-facing additive shell burns a bright outline onto whatever is behind it, so the ball
+// is the highest-contrast thing on screen at any angle.
+const ballRim = new THREE.Mesh(
+  new THREE.SphereGeometry(BALL_R * 1.28, 28, 20),
+  new THREE.ShaderMaterial({
+    uniforms: { col: { value: new THREE.Color(0xbfe8ff) }, k: { value: 1 } },
+    transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }',
+    fragmentShader: 'varying vec3 vN; varying vec3 vV; uniform vec3 col; uniform float k; void main(){ float f=pow(1.0-abs(dot(normalize(vN),normalize(vV))),2.2); gl_FragColor=vec4(col*f*1.6*k,f*0.95*k); }',
+  })
+);
+scene.add(ballRim);
+const ballGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex(0xbfe8ff, true), transparent: true, opacity: 0.30, depthWrite: false, blending: THREE.AdditiveBlending }));
+ballGlow.scale.setScalar(1.25);
 scene.add(ballGlow);
 // x-ray dot so the ball is never truly lost behind geometry
 const ballXray = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex(0xe8f4ff, true), transparent: true, opacity: 0.5, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
@@ -3199,16 +3215,22 @@ function stepBall(b, dt) {
 // ---------- shot preview: run the real physics on a dummy ball ----------
 const previewPts = [];
 let previewFell = false;
+// Furthest point the preview ball gets to, measured along the shot line. The old readout
+// used a straight chord from the tee to wherever the sim happened to stop, so a shot that
+// sailed 10 m past the pin and rolled back read "REACHES 3.8 M" — the number lied.
+let previewReach = 0, previewRest = new THREE.Vector3();
 function simulateShot(dir, speed) {
   previewPts.length = 0;
   previewFell = false;
   PV.pos.copy(B.pos); PV.vel.copy(dir).multiplyScalar(speed);
   PV.grounded = false; PV.groundOb = null; PV.hit = false;
   const dt = 1 / 60;
-  let hits = 0, quiet = 0;
+  let hits = 0, quiet = 0, maxAlong = 0;
   for (let i = 0; i < 460; i++) {
     stepBall(PV, dt);
     if (i % 2 === 0) previewPts.push(PV.pos.x, PV.pos.y, PV.pos.z);
+    const along = (PV.pos.x - B.pos.x) * dir.x + (PV.pos.z - B.pos.z) * dir.z;
+    if (along > maxAlong) maxAlong = along;
     if (PV.hit) { hits++; quiet = 0; if (hits >= 6) break; }
     else quiet++;
     if (PV.pos.y < -8 || Math.abs(PV.pos.x) > 40 || Math.abs(PV.pos.z) > 40) { previewFell = true; break; }
@@ -3216,6 +3238,8 @@ function simulateShot(dir, speed) {
     if (PV.grounded && PV.vel.length() < 0.45) break;
     if (hits > 0 && quiet > 100) break; // bounced then nothing happening for ~1.7 s
   }
+  previewReach = maxAlong;
+  previewRest.copy(PV.pos);
   return PV.pos.clone();
 }
 
@@ -3665,12 +3689,19 @@ function framingDist(yaw, pitch) {
   // the whole course is the floor: on a 12 m lane that keeps both ends in shot.
   let want = d;
   if (S.fitPts && S.fitPts.length) want = Math.max(want, fitDist(cam.focus, S.fitPts, yaw, pitch, 0.46) * 0.46);
-  return Math.max(11.0, Math.min(16.0, want));
+  // 11 m used to be the floor: on a 12 m lane that left the course in the middle 45% of the
+  // frame with the ball eight pixels across and half the screen empty regolith. The ball +
+  // pin fit above already guarantees the two things that matter are on screen, so the floor
+  // only has to keep the camera out of the geometry.
+  return Math.max(7.6, Math.min(13.0, want));
 }
 function updateCameraTarget(dt) {
   const h = HOLES[S.holeIdx];
   const yaw = S.baseYaw + view.yawOff;
-  const pitch = Math.max(0.17, Math.min(1.25, h.cam.pitch + view.pitchOff));
+  // A hard ceiling on look-down: at pitch >= 0.47 rad the top edge of a 54 deg frame falls
+  // BELOW the horizon, so the black sky and the Earth leave the picture entirely and the whole
+  // screen becomes regolith. Capping it keeps an earthrise band at the top of every hole.
+  const pitch = Math.max(0.20, Math.min(0.40, h.cam.pitch + view.pitchOff + 0.05));
   const moving = S.state === 'rolling' || S.state === 'falling';
   S.holeT += dt;
   if (S.state === 'menu') {
@@ -3723,7 +3754,9 @@ function updateCameraTarget(dt) {
     }
     // dolly in for the first moments of travel (the ball is the story), then open out
     const tt = Math.min(1, S.travelT / 0.75);
-    const dolly = 0.93 + 0.07 * tt;
+    // Travel pulls back: with the new tight aim distance the follow camera was cropping the
+    // lane off the left edge and leaving half the frame as empty regolith while the ball rolled.
+    const dolly = (1.16 + 0.16 * tt);
     cam.tDist = framingDist(yaw, pitch) * dolly * view.distMul + (S.loopAnim ? 1.5 : 0);
     cam.tPitch = Math.min(1.25, pitch + 0.03);
   }
@@ -3823,6 +3856,12 @@ canvas.addEventListener('pointerdown', e => {
     updateAim(e.clientX, e.clientY);
     powerEl.classList.add('on');
     document.body.classList.add('aiming');
+    // the grab has to answer immediately or the first second of every hole feels dead:
+    // squash the ball, pop a ring off the turf and play a soft tick, all on pointerdown.
+    squash = 1; readyRing.material.opacity = 0.5; readyRing.scale.setScalar(1);
+    readyRing.position.set(B.pos.x, B.pos.y - BALL_R + 0.03, B.pos.z);
+    tone(520, 0.05, 'triangle', 0.09, 780);
+    hideGhost();
   }
 });
 canvas.addEventListener('pointermove', e => {
@@ -3954,8 +3993,10 @@ const beadTex = canvasTex(64, 64, (ctx, w, h) => {
   ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
 });
 const aimDots = new THREE.InstancedMesh(
-  new THREE.PlaneGeometry(0.26, 0.26),
-  new THREE.MeshBasicMaterial({ map: beadTex, vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }),
+  new THREE.PlaneGeometry(0.62, 0.62),
+  // NormalBlending, not additive: an additive bead over pale mint turf and lavender hull
+  // adds almost nothing and the whole preview vanished. A solid tinted dot reads on anything.
+  new THREE.MeshBasicMaterial({ map: beadTex, vertexColors: true, transparent: true, opacity: 1.0, depthWrite: false, depthTest: false, blending: THREE.NormalBlending }),
   AIM_N
 );
 {
@@ -3963,16 +4004,18 @@ const aimDots = new THREE.InstancedMesh(
   g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
 }
 aimDots.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(AIM_N * 3), 3);
-aimDots.count = 0; aimDots.frustumCulled = false;
+aimDots.count = 0; aimDots.frustumCulled = false; aimDots.renderOrder = 12;
 scene.add(aimDots);
-const landRing = new THREE.Mesh(new THREE.RingGeometry(0.26, 0.4, 40),
-  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+// the landing marker used to be a 0.4 m additive ring: invisible on pale mint turf. Solid,
+// depth-tested off (so a pylon never eats it) and nearly twice the size.
+const landRing = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.66, 44),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, depthTest: false }));
 landRing.rotation.x = -Math.PI / 2;
 landRing.visible = false;
 scene.add(landRing);
 // a second, slower ring under it: reads as "the ball stops here"
-const stopRing = new THREE.Mesh(new THREE.RingGeometry(0.44, 0.5, 44),
-  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+const stopRing = new THREE.Mesh(new THREE.RingGeometry(0.78, 0.9, 48),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false, depthTest: false }));
 stopRing.rotation.x = -Math.PI / 2;
 stopRing.visible = false;
 scene.add(stopRing);
@@ -3999,7 +4042,7 @@ const dialMat = new THREE.ShaderMaterial({
       gl_FragColor = vec4(c, alpha);
     }`,
 });
-const dial = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), dialMat);
+const dial = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.4), dialMat);
 dial.rotation.x = -Math.PI / 2;
 dial.visible = false;
 scene.add(dial);
@@ -4019,7 +4062,7 @@ scene.add(readyRing);
 let readyT = 9;
 
 const _cA = new THREE.Color(0x5fe4ff), _cB = new THREE.Color(0x7ff0c4), _cC = new THREE.Color(0xffcf6b), _cD = new THREE.Color(0xff6fb2);
-const _cT = new THREE.Color(), _cP = new THREE.Color();
+const _cT = new THREE.Color(), _cP = new THREE.Color(), _cWhite = new THREE.Color(0xffffff);
 function powerColor(p, out) {
   if (p < 0.34) out.lerpColors(_cA, _cB, p / 0.34);
   else if (p < 0.7) out.lerpColors(_cB, _cC, (p - 0.34) / 0.36);
@@ -4060,7 +4103,7 @@ function updateAimVisuals(dt) {
   const speed = shotSpeed(p);
   const land = simulateShot(aim.dir, speed);
   // smoothed: on holes with moving parts (windmill, ferry) the raw number flickered every frame
-  const rawReach = Math.hypot(land.x - B.pos.x, land.z - B.pos.z);
+  const rawReach = Math.max(previewReach, Math.hypot(land.x - B.pos.x, land.z - B.pos.z));
   aimReach = aim.smooth === undefined || previewFell ? rawReach : aim.smooth + (rawReach - aim.smooth) * Math.min(1, dt * 9);
   aim.smooth = aimReach;
   // subsample: the raw preview is one point every 1/30 s, which at 8 m/s is closer together
@@ -4077,7 +4120,7 @@ function updateAimVisuals(dt) {
     _dummy.scale.setScalar((0.85 - k * 0.3) * (0.9 + 0.12 * Math.sin(i * 0.5 - performance.now() / 130)));
     _dummy.updateMatrix();
     aimDots.setMatrixAt(i, _dummy.matrix);
-    _cP.copy(_cT).multiplyScalar(0.7 + 0.35 * (1 - k));
+    _cP.copy(_cT).lerp(_cWhite, 0.45).multiplyScalar(0.95 + 0.25 * (1 - k));
     aimDots.instanceColor.setXYZ(i, _cP.r, _cP.g, _cP.b);
   }
   aimDots.count = n;
@@ -4121,7 +4164,7 @@ function updateAimVisuals(dt) {
     reachEl.textContent = 'INTO THE VOID';
     reachEl.style.color = '#ff6fb2';
   } else {
-    reachEl.textContent = 'REACHES ' + aimReach.toFixed(1) + ' M';
+    reachEl.textContent = aimReach >= pinD + 0.35 ? 'PAST THE PIN ' + aimReach.toFixed(1) + ' M' : 'REACHES ' + aimReach.toFixed(1) + ' M';
     reachEl.style.color = aimReach >= pinD - 0.35 ? '#7ff0c4' : '#ffcf6b';
   }
   pinEl.textContent = 'PIN ' + pinD.toFixed(1) + ' M';
@@ -4130,6 +4173,7 @@ function updateAimVisuals(dt) {
 const ghostEl = $('ghost'), ghostRot = $('ghostrot');
 const _gp = new THREE.Vector3();
 let ghostOn = false;
+function hideGhost() { ghostOn = false; ghostEl.classList.remove('on'); }
 function updateGhost() {
   const want = S.state === 'ready' && S.strokes === 0 && S.holeT > 1.1 && !aim.active && !paused && !transitioning;
   if (want !== ghostOn) { ghostOn = want; ghostEl.classList.toggle('on', want); }
@@ -4255,7 +4299,12 @@ function loadHole(i) {
   updateCameraTarget(0.016);
   cam.dist = cam.tDist * 1.15;
   // high enough to clear the regolith disc: anything lower is hidden behind the horizon
-  placeEarth(S.center, S.baseYaw, h.cam.pitch, 0.11, -0.028);
+  // dead centre: the top-middle strip between the HUD and the scorecard chip is the only part
+  // of the sky that is never covered by UI, and the Earth was sitting under SCORECARD
+  // Anchored to the LIVE camera yaw, not the lane yaw: the play camera sits view.yawOff (0.42
+  // rad by default) off the lane axis, so an earthrise "beside the lane" landed 570 px to the
+  // right — straight under the SCORECARD chip. Now it always sits in the clear sky band.
+  placeEarth(S.center, cam.yaw, cam.pitch, -0.24, 0.030);
   S.state = 'ready';
   S.popT = 0;
   updateHUD();
@@ -4646,8 +4695,11 @@ function frame(now) {
   const bs = Math.max(0.01, pop * sunkScale);
   ballMesh.scale.set(bs * (1 + sq * 0.7), bs * (1 - sq), bs * (1 + sq * 0.7));
   ballMesh.position.copy(B.pos);
+  ballRim.position.copy(B.pos);
+  ballRim.scale.copy(ballMesh.scale);
+  ballRim.material.uniforms.k.value = 0.85 + Math.min(0.6, B.vel.length() * 0.05);
   ballGlow.position.copy(B.pos);
-  ballGlow.material.opacity = 0.03 + Math.min(0.085, B.vel.length() * 0.011);
+  ballGlow.material.opacity = 0.10 + Math.min(0.16, B.vel.length() * 0.016);
   ballXray.position.copy(B.pos).add(new THREE.Vector3(0, 0.02, 0));
   ballXray.scale.setScalar(0.3 + Math.min(0.2, B.vel.length() * 0.022));
   ballXray.material.opacity = S.state === 'sunk' ? 0 : 0.085;
@@ -4763,6 +4815,7 @@ window.__dbg = () => {
     mid: [Math.round((cp.x * 0.5 + 0.5) * 100), Math.round((-cp.y * 0.5 + 0.5) * 100)],
     dist: Math.round(cam.dist * 10) / 10, yaw: Math.round(cam.yaw * 100) / 100, pitch: Math.round(cam.pitch * 100) / 100,
     reach: Math.round(aimReach * 10) / 10, pow: Math.round(aim.power * 100) / 100, fps,
+    dots: aimDots.count, dvis: aimDots.visible, dyaw: Math.round(cam.yaw * 100) / 100,
     dir: [Math.round(aim.dir.x * 100) / 100, Math.round(aim.dir.z * 100) / 100],
     ball: [Math.round(B.pos.x * 10) / 10, Math.round(B.pos.y * 100) / 100, Math.round(B.pos.z * 10) / 10],
     grounded: B.grounded, padCd: Math.round((B.padCd || 0) * 100) / 100,
