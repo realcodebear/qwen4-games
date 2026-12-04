@@ -8,55 +8,74 @@ glows so the rhythm is learnable in 2 strokes.
 rocks (+25 CLOSE!), hop logs (+60 AIR), dodge rocks/whirlpools/banks (3 hull hearts), reach the
 finish arch before the clock dies. 1-3 stars (3 = every gate, zero crashes), best score in
 localStorage, next river unlocks, `#all` opens everything.
-**Feel:** downstream-only travel — every mistake trades speed for safety. GET READY → GO! countdown
-with slow ramp-in, boost pads punch FOV + cyan speed vignette, hit-stop + shake + red flash on hits.
 
-## Structure (unchanged skeleton)
-- `games/rapids/index.html` — one file, three r187 import map, no other libs.
-- River = generated `ribbon()` (water strip + sand/grass/cliff banks), `riverX(z)` two-sine centreline.
-- Water: MeshStandardMaterial + onBeforeCompile waves + canvas texture; hazards carry foam collars.
-- Obstacles: rocks (foam collar), hop-able logs, whirlpools (pull + eat boost), current boosts,
-  slalom gates (banners + orange buoys + pennants + lanterns at night/storm), start/finish arches.
-- Weather per level: dawn/day/night(fireflies)/storm(rain)/sunset; fog density = difficulty knob.
-- Pooled particles/rings/float-text; InstancedMesh decor; Web Audio SFX (swish, thud, chime, arpeggio).
-- Screens: menu w/ live demo behind card -> level select w/ stars/locks/best -> play -> win/lose ->
-  pause on P. `window.DBG` (st/start/tp/g1/w1/b1/near/kill/win/big/night/storm/sun) for testing.
+## Structure
+- `games/rapids/index.html` — one file, three r187 import map, postprocessing addons, no other libs.
+- River = generated `ribbon()` (water strip + banks). `ribbon(z0,z1,step,profile,colorFn,attrFn)`
+  now optionally bakes an `aEdge` attribute (0 = mid-stream, 1 = bank) used by the water shader.
+- **Water = custom ShaderMaterial**: vertex waves + analytic normals, depth ramp (deep centre →
+  shallow banks), 3 scrolling fbm layers for downstream flow, bank foam, whitewater ribs, crest
+  highlight, fresnel sky reflection, sun glitter, manual fog. All weather palettes in `WEATHER`.
+- Sky = one ShaderMaterial: gradient + horizon haze + sun glow + drifting fbm clouds + stars
+  (night) + lightning flash uniform; plus a tight core/halo sun sprite pair.
+- Post: EffectComposer → RenderPass → UnrealBloom → custom grade (vignette, saturation, warm tint,
+  boost radial speed-streaks + chromatic aberration, damage red rim, film grain) → OutputPass.
+- Obstacles: rocks (foam collar), bark logs w/ end-grain + knots, whirlpools (spiral decal + funnel
+  cone + glow rim), boost pads (chevron runway + halo), gates (yellow arch + numbered banner +
+  buoys + pennants + glowing water line), start/finish arches.
+- Decor: instanced trunks, 3-lobe broadleaf canopies, conifer tiers, bushes, waterline reeds,
+  pebbles — all with per-instance HSL variation (`vary()`).
+- Pooled particles/rings(soft ring texture)/float-text; Web Audio SFX; screens: menu (blurred live
+  demo) → level select → play → win/lose; pause on P. `window.DBG` for testing.
 
-## Round 1 (this round) — bugs, controls, camera, game feel
-Found and fixed 10 problems (verified with shot.mjs, ~20 screenshots, zero console errors):
-1. **Menu never showed** — boot `startLevel(demo)` hid the menu card; game booted into raw gameplay.
-   Fixed: demo start no longer hides UI screens. (Was the single worst bug.)
-2. **Start banner blocked the camera** — a red/white striped wall filled half the screen for the
-   first second. Banner moved to z=-14 (behind the raft).
-3. **Stroke rhythm invisible** — added bottom HUD: ◀ ▶ paddle buttons that glow on the side you
-   should hit next (0.85 s window), flash on hit, plus a boost meter bar between them.
-4. **Foam collars were underwater** — decals at y≈0.08 vs wave amplitude 0.19. Raised all water
-   decals (rocks/logs/whirl/boost/rings/wake) to y≥0.22, cut wave amplitude, redrew texFoam as a
-   bright collar ring. Hazards are now readable at distance.
-5. **No progress/goal readout** — added top progress bar with raft dot + per-gate ticks that turn
-   green/white on pass/miss, and a floating ▼ arrow over the next gate (screen-clamped).
-6. **Abrupt start** — added GET READY (raft glides at 35 % flow) → GO! pop + free boost + chime.
-7. **Static camera on bends** — camera x now blends raft with river centreline; look-ahead scales
-   with speed (14 + spd*0.55 m); height grows with speed. Bends no longer throw the raft off-frame.
-8. **Gates read as floating planks** — square flags → triangular pennants, added orange buoys at
-   both gate posts, missGate now updates HUD + progress tick.
-9. **Win/lose popped the panel instantly** — raft now decelerates to 22 % flow, panel delayed
-   ~0.9 s so the crash/confetti beat lands first.
-10. **Misc**: whirlpools animate at 30 m (were 12 m), hull could go negative after death
-    (hurt() now requires state==='play'), added near-miss bonus (+25 CLOSE! with sparks) for
-    threading rocks, boost speed vignette (#vig).
+## Round 1 — bugs, controls, camera, game feel
+Menu never showed on boot; start banner blocked the camera; stroke rhythm was invisible (added the
+◀▶ pads); foam collars were underwater; no progress readout (added the top bar + gate arrow);
+abrupt start (added GET READY→GO); static camera on bends; gates read as floating planks; win/lose
+popped instantly; misc (whirl range, hull clamp, near-miss bonus, boost vignette).
 
-## Still weak (for next rounds)
-- **Water is still a displaced standard material** — no refraction, no rock-reactive foam; bank
-  vertex colours band slightly close-up. The single biggest visual upgrade left.
-- **Rivers are one open channel per level** — no eddies, drops, side-channels or waterfalls; levels
-  differ only by density/speed/weather. A "drop" mechanic (fall off a ledge, paddle to land flat)
-  would add variety and tension.
-- **Whirlpools are still soft danger** — they pull and eat boost but never capsize. A flip +
-  mash-to-recover mini-mechanic would make them scary.
-- **Difficulty curve untested by humans** — stroke window 0.85 s, boost decay 0.75 and level 6-8
-  speeds are script-tuned; the rhythm UI should help but may still be too fast late-game.
-- No music (SFX only), no touch controls (keyboard/mouse only; click = hop).
-- Log hop window (y>0.75 over log) is tight and has no telegraph besides foam; a hop-timing
-  indicator would help.
-- Stars are gate/crash based only — no separate time medal.
+## Round 2 (this round) — art direction overhaul
+Played ~20 screenshots first. The 10 worst problems and the fixes:
+1. **Water was flat plastic cyan** (a smeary canvas texture on MeshStandardMaterial). → Replaced
+   with the custom shader above: depth ramp, flowing fbm streaks, bank foam, whitewater, fresnel
+   sky reflection, sun glitter, waves with analytic normals.
+2. **No rapids anywhere** — the river read as a canal. → Whitewater ribs + crest foam in the shader,
+   denser/streakier foam noise, deeper colour palette per weather (all 5 weathers re-tuned).
+3. **Banks were 3 hard flat bands on huge triangles.** → New 10-point profile, noise-displaced
+   heights, 4 m rows, per-vertex mottling, a wet-shore band, and a procedural mottled ground texture
+   multiplied over the vertex colours; per-weather sand/grass/rock palettes.
+4. **Trees/bushes/rocks were identical green blobs.** → 3-lobe broadleaf canopies, conifers,
+   bushes, waterline reeds, pebbles; per-instance colour jitter; rock + bark canvas textures.
+5. **Sky was a flat gradient with a blown-out sun blob.** → New sky shader (haze, clouds, stars,
+   lightning, tight sun glow) + a small core/halo sprite; the huge white bloom is gone.
+6. **No post-processing at all.** → Bloom + grade pass (vignette, saturation, warm/cool tint, boost
+   speed streaks + chromatic aberration, damage rim, grain), weather-driven bloom strength.
+7. **Raft/crew/paddles looked broken and the shadow was a black disc.** → Paddle/blade alignment,
+   crew bob, brighter materials, camera lowered (5.3→4.35) so the composition is river-first.
+8. **Wake was two dotted lines.** → New turbulent V-trail texture (stern churn, Kelvin arms, bow
+   wave), speed-scaled; splash rings got a soft ring texture (the old hard white donut is gone).
+9. **Gates read as red/white finish planks; whirlpool was faint; logs were sticks; boosts small.** →
+   Arched gates with "GATE n" banners, banded buoys, pennants and a glowing water line; whirlpool
+   resized to the real danger radius with a dark funnel + thick spiral arms; logs got bark, end
+   grain and knots; boost pads became chevron runways with halos.
+10. **HUD/menu were generic dark boxes.** → Themed chips with captions (RIVER/GATES/TIME/SCORE/
+    BOOST), START–FINISH progress bar, key-labelled paddle pads, gold combo, blurred live demo
+    behind a lighter menu scrim, restyled level cards, panels and buttons.
+
+Also fixed while shooting: pebbles/logs rendered near-black because the new maps multiplied the
+old dark base colours; conifers read as black triangles; ambient raised +0.14 so shaded sides are
+not crushed; damage flash no longer paints the whole screen red.
+
+## Still weak (honest, for round 3)
+- **Terrain silhouette is still smooth**: the banks are one continuous ribbon, so from low angles
+  they look like a paper fan. Real shape (boulders jutting into the channel, side-channels, rock
+  walls, a drop/waterfall section) is still missing — the biggest remaining upgrade.
+- **The dawn sky is grey-lavender rather than a sunrise**; cloud contrast is subtle and lightning
+  is wired but never fires. No rain splashes on the water, no god rays.
+- **Trees are still stylised blobs**; no wind sway, no per-tree LOD, no autumn/snow palettes.
+- **Whirlpool still can't capsize you** — it only pulls and eats boost; no mash-to-recover flip.
+- **No music**, no touch controls, and the log hop window is still tight with no telegraph.
+- **Stars are gate/crash based only** (no time medal); difficulty curve is still script-tuned and
+  untested by humans — levels 6-8 may be too fast.
+- Wake quad is a single flat texture; a scrolling/animated wake or a real bow-wave mesh would sell
+  speed better at high boost.
