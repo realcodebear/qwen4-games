@@ -1,92 +1,77 @@
 # IRON HORSE — train-top heist (marathon 16)
 
 ## Pitch
-You are a bandit rider sprinting the tops of a freight train tearing through a canyon.
-**Hook (first 10 seconds):** you are *on* a moving train — the world streams past the rails,
-the steam loco ahead belches smoke, loot bags glow on the decks and a bandit is already
-walking towards you. W/Space/Shift/click in the first five seconds and you are already
-dodging, jumping and punching.
-**Core loop:** one run = one level (1–3 min). Run the consist at train speed, weave across
-the cars, jump water tanks and broken gaps, slide under low pipes, punch or stomp bandits,
-collect the loot quota, reach the green gate at the end. 3 hearts. Dust wall behind you eats
-anyone who dawdles. Stars for finishing / quota / no damage. Best score + stars per run in
-localStorage, run N+1 unlocks when run N has a star, `#all` opens everything.
-**Difficulty curve:** 1 flat+crate → 2 tanks → 3 pipes+gaps → 4 bandits → 5 wind gusts →
-6 dusk lanterns (night lighting) → 7 narrow cars → 8 night storm, fastest, most of everything.
-**Why it is different:** no existing game is a *vehicle the player runs across*; the genre
-(platform-runner brawler on a moving train), the controls (pace/strafe/jump/slide/punch),
-the camera (low 3/4 chase looking *down the length of the train*) and the art (painted
-desert-western canyon, rusty iron, lantern dusk) all differ from harvest/hayrun/neon (driving),
-dive/powder (falling/snowboarding), kaiju (ground rampage), ghosthunt (FPS), sandcastle (TD).
-**Mistakes it avoids (the 8 I wrote down before coding):**
-1. *Camera crops / void / clips geometry* — the camera is fixed-offset from the player and
-   above the tallest obstacle (1.7 m), so nothing can occlude it; the playfield fills the frame
-   because the train runs corner-to-corner, not as a slab in the middle.
-2. *Square untextured particles / wrong attribute names / bursts inside the near plane* —
-   one shared soft radial canvas texture for both point systems, attributes named
-   `aColor/aSize/aAlpha`, and `gl_PointSize` clamped to 120 px.
-3. *Emissive/bloom blowout* — no post-processing at all; emissive stays ≤1.3 and the sun disc
-   is a sprite at 0.75 opacity, so nothing turns into a white blob.
-4. *Two counters for one fact* — loot is `S.loot` only (the HUD, the panel and the star rule
-   all read it); `S.got` was deleted rather than mirrored.
-5. *Unwritten state transitions* — `setMode()` is the only place that shows/hides screens and
-   every transition goes through it (`startLevel` ends with `setMode('play')`), and the menu
-   renders a live cinematic of the train instead of an empty void.
-6. *Difficulty tuned by arithmetic with no forgiveness* — 1.9 s invulnerability after every hit,
-   a bandit stun+shove so one bandit cannot chain-hit, respawn on the nearest solid car, and
-   every hazard has a bright telegraph (yellow chevrons before tanks, a glowing green bar under
-   pipes) so deaths read as fair.
-7. *No juice* — every action has particles + sound + shake + hit-stop + a floating score popup:
-   punch/spark burst, BONK pop, stomp bounce, landing dust, slide sparks, hurt flash + red burst,
-   gold-bar flash, confetti-ish spark burst on win.
-8. *Weak legibility* — the HUD is dark chips with bright text over a bright scene, hazards use a
-   repeated yellow/black chevron + green language, the loot quota chip flips green with a hint
-   line, and an edge arrow points at the next loot bag or the gate.
+Bandit rider sprinting the tops of a freight train through a canyon. One run = one level
+(1-3 min): weave across the cars, jump tanks and broken gaps, slide under pipes, punch or
+stomp bandits, hit the loot quota, reach the green gate. 3 hearts, 3 stars, best score in
+localStorage, level select, `#all` / `#lvlN` / `#win` / `#lose` hash routes, `window.DBG`.
 
-## What I built
-Single file, ~1200 lines. Treadmill rig: the train and its cars are static in world space and
-the player runs along +z, while every piece of scenery (boulders, mesas, cacti, lantern posts,
-sleepers, wall/floor/bed textures) scrolls backwards — cheap, stable, and it reads as speed.
-Cars stream in ahead and are culled behind; each car is one of 5 kinds built from shared
-geometries (flat / tank / pipe / crate stack / short "break" with a 6 m gap you must jump) and
-gets one of three deck skins so the wagons read as separate. Steam locomotive rides a fixed
-62 m ahead of the player (correct for a train) with a smoke plume and ember particles.
-Particles: two pooled Points systems (additive sparks + normal-blend dust/smoke, 520 each) with
-a soft radial sprite. Web Audio: jump/land/punch/stomp/hit/loot/gold/fall/win/lose/ui/warn plus a
-speed-driven filtered-noise wind bed. 8 levels, 3 stars, best scores, level select with locks,
-start screen, win/lose panels, `#all`, `#lvlN`, `#win`, `#lose` hash routes and a `window.DBG`
-(dump/bandit/ko/obs/win/give) that paid for itself repeatedly.
+## Architecture (unchanged, still works)
+Treadmill rig: train + cars static in world space, player runs +z, scenery scrolls back.
+5 car kinds (flat/tank/pipe/crate/break) x 3 deck skins, streamed 230 m ahead, culled behind.
+Two pooled Points particle systems (additive sparks + normal dust), Web Audio sfx + a
+speed-driven wind bed, fixed-offset chase camera.
 
-## Bugs this round (all found and fixed)
-- `const wx = c.z0 + b.x` — added the car's **z** origin to a bandit's **lateral** x, so the punch
-  hit test could never pass. Cost 20 minutes because the code "looked right". Lateral coordinates
-  must never touch a z term.
-- A decor record stored the *mesh* under a key the scroll loop treated as a *material*
-  (`d.bed.map` undefined) → per-frame TypeError. Store both, named `bed` / `bedM`.
-- I pasted the loco/smoke block into `updateIdle` instead of `update` (identical anchor lines in
-  both) — the loco sat frozen behind the player. When two functions share anchor text, include a
-  third unique line in the edit.
-- Wall planes rotated `s*PI/2` had their normals pointing *out* of the canyon; one wall rendered
-  unlit and ate 40% of the frame. `-s*PI/2` fixed it.
-- A single directional light lights exactly one canyon wall; the other goes black. Added a warm
-  (day) / cool (night) fill light that follows the player.
-- Sandboxed Bash rejects any heredoc/one-liner containing quotes inside `{...}`, so the import
-  map and all JS had to go in through the Edit tool with placeholders.
+## ROUND 1 — bugs, controls, camera, game feel
 
-## Still weak (start the next round here)
-- **Nobody has played it.** All eight levels are structurally verified (I teleported to every
-  obstacle kind and confirmed the jump clears the tank and the takedown registers), but no level
-  has been *finished* by a human, so the star thresholds, the loot quotas and the dust-wall
-  pacing are guesses.
-- **Bandits are dumb** — straight-line chase, no telegraph before they lunge, and they can walk
-  off the far end of a car. A wind-up squash + a simple strafe-around would help.
-- **The dust wall is invisible in practice** — it sits behind the camera most of the time, so the
-  "you are being left behind" pressure is only felt as a HUD-less shove. It wants an on-screen
-  rear-view cue or a rising rumble.
-- **No pause, no gamepad, no touch.** Mobile is untested; the game is keyboard-first.
-- **Audio has never been heard** (headless) — the wind bed level and the punch/stomp mix are set
-  by node graph, not by ear.
-- **No bloom / speed lines.** The sense of speed comes from scrolling scenery and wheel spin;
-  a subtle radial streak pass at high pace would sell levels 7–8 more.
-- **The canyon is procedurally identical on every run** (recycled decor). A per-level landmark
-  (tunnel, trestle bridge, burning water tower) would make the runs memorable.
+### The 10 worst problems I found by playing (screenshots) and what I did
+1. **The camera was off-centre and far too low.** Constant `-2.3` x offset, y 5.4, look z +11.
+   The player sat left of frame and the deck ate the bottom half. -> Removed the offset,
+   y 4.05, z -6.7, look z +13, tighter lerps. The rider is now dead centre with clear sight
+   40 m down the consist.
+2. **`camera.rotation.z += ...S.vx...` — `S.vx` does not exist.** NaN rotation matrix = the
+   whole scene rendered as flat fog colour (I lost 15 min to a blank tan screen). Now `P.vx`,
+   and it doubles as a strafe roll.
+3. **The player model blinked out of existence** for the first 1.2 s (invuln flicker at 18 Hz).
+   You could not see your own character in the opening seconds. -> Always visible; invuln is
+   now a pulsing red aura sprite.
+4. **Walking sideways off the deck was the main way to die.** A 600 ms `D` tap = "FELL OFF".
+   -> The deck now has a curb (`|x| <= halfW-0.1`) with a bump + shake. Falls only come from
+   broken gaps and shoves, which reads as fair.
+5. **The dust wall was pure fiction.** `rearZ` grew at 0.855x train speed so it could never
+   catch you unless you held `S`, and it always sat behind the camera. -> Replaced with a
+   `rearGap` that only closes when you brake and opens when you sprint (so `W` now has a real
+   job), plus a red edge veil, a top warning bar, a DUST CLOSING chip, rumble shake and dust
+   particles thrown forward past the camera.
+6. **It did not look like a train.** A bare plank walkway on a 13 m sand-coloured embankment
+   that read as desert ground. -> 7.6 m dark ballast, a deep dark underframe + solebar per
+   car, bright edge trim, and thin handrails with posts along both sides. Now unmistakably
+   rolling stock.
+7. **No sense of speed.** -> 90-line additive speed streaks pooled around the camera, intensity
+   scaled by level speed and boosted while sprinting; FOV widens with pace; sprint adds roll.
+8. **Loot was invisible from a distance** (small yellow spheres). -> Bigger bags with a knot
+   and band, brighter halo, and a warm light shaft on each so the route is legible 40 m out.
+9. **The canyon was two flat brown slabs** and the sun was a blown-out white blob filling the
+   frame. -> New stratified wall texture (dark base to sunlit crest), sun shrunk to a 46 px
+   warm disc moved out of the play corridor.
+10. **Unfair / unreadable hazards.** Crate colliders spanned almost the whole deck while the
+    visible stack was only on one side; bandits chased in a straight line with no warning;
+    `Esc` dumped you to the menu and lost the run. -> Crate collider hugs the visible stack
+    with a hazard chevron marking the safe lane; brighter crate wood; bandits now crouch and
+    glow for 0.42 s before lunging; `Esc`/`P` opens a real pause screen; night levels got more
+    fill/rim light so the far wall is not pure black.
+
+Also: jump buffer + coyote time, variable jump, squash/stretch on jump/land/air, lateral
+inertia (0.05 s attack / 0.1 s release), input cleared on restart, `window.__dbg()` for the
+shot tool's autopilot, start-screen text rewritten to explain sprint-vs-dust.
+
+### Verified with shot.mjs
+Zero console errors on `#lvl3 #lvl4 #lvl6 #lvl8 #win #lose #all` and plain start.
+Screenshots cover start screen, first seconds, sprint, strafe, jump, slide, brake, dust
+warning, pause, night levels, win panel and lose panel.
+
+### Still weak (next round starts here)
+- **Nobody has finished a level with a keyboard.** The autopilot only punches, so it dies in
+  ~12 s; obstacle spacing, loot quotas and star thresholds are still arithmetic, not playtest.
+- **No human-tuned difficulty.** Level 1 may still be too sparse (flat/flat/crate only) and
+  levels 7-8 may be impossible; the dust pacing (38 m start, 0.55 factor) is a guess.
+- **Bands have no group behaviour** — each winds up independently, so two bandits can chain
+  you. No "dodge" reward and no reason to punch instead of jumping over.
+- **No touch/gamepad input.** Keyboard only, untested on mobile.
+- **Audio has never been heard.** Mix set by node graph, not by ear.
+- **The canyon is still recycled decor** — no per-level landmark (tunnel, trestle, burning
+  water tower) to make runs memorable.
+- **The loco is a fixed 62 m ahead** and never interacts; a moment where it slows for a
+  signal or you have to cross a coupling would add a lot.
+- **Popups can spawn behind the player** and overlap the HUD; no clamping.
+- **No bloom / chromatic edge** — night levels would benefit from a very light bloom pass.
