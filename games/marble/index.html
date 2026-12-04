@@ -153,7 +153,11 @@
     gap:clamp(4px,.55vw,8px);justify-content:center;width:100%}
   /* set from JS by fitLevelGrid: the catalogue is solved to fit the window */
   #lvls.tight .lv .mech{display:none}
-  #lvls.tight .lv .t{min-height:0;font-size:clamp(6.4px,.76vw,9px);overflow-wrap:anywhere}
+  /* round 5: `overflow-wrap:anywhere` broke board names mid-word in the tight
+     layout ("Launchpa/d"). Names are allowed to wrap at spaces only, and the
+     type is a touch smaller so the whole word still fits the narrow card. */
+  #lvls.tight .lv .t{min-height:0;font-size:clamp(5.6px,.66vw,8.4px);letter-spacing:0;
+    overflow-wrap:normal;word-break:normal;hyphens:none}
   #lvls.tight .lv .b{font-size:7px}
   @media (max-width:1180px){#lvls{grid-template-columns:repeat(7,1fr)}}
   @media (max-width:900px){#lvls{grid-template-columns:repeat(6,1fr)}}
@@ -404,6 +408,9 @@ const cellZ = cz => (cz + 0.5) * CELL - HALF;
             last pin you lit instead of wiping the whole board
    sweepers:[{axis:'z'|'x',from,to,speed,phase,th}] a full-width crusher bar that
             sweeps the board; it shoves you, and pins you flat if it reaches a wall
+   gusts:   [{x,z,dir:[dx,dz],power,r,period,phase}] a brass bellows that fires a
+            blast of air down its lane for a third of every period — the same
+            lane is safe, then a shove, then safe again
    needGems: true — the cup stays sealed until every gem on the board is taken
    Every board is open from the level select — there is no unlock progression. */
 /* Every board is ONE wood family: the plate is the light tone, the walls and
@@ -513,7 +520,7 @@ const LEVELS = [
     holes: [[1, 6], [6, 6], [11, 5], [5, 2]],
   },
   { // 12 --------------------------------------------------------------
-    name: "Launchpad", tag: "launch pads", mech: "boost pads",
+    name: "Launch Pad", tag: "launch pads", mech: "boost pads",
     hint: "chevron pads fire you hard — aim them at the gap",
     start: [1, 1], goal: [11, 11], stars: [22, 40], pal: "cool",
     walls: [[6, 1, 1, 4], [6, 7, 1, 5]],
@@ -523,7 +530,7 @@ const LEVELS = [
     gems: [[4, 6], [10, 8]],
   },
   { // 13 --------------------------------------------------------------
-    name: "Drawbridge", tag: "turning planks", mech: "rotating bridges",
+    name: "The Drawbridge", tag: "turning planks", mech: "rotating bridges",
     hint: "the planks swing — cross only while they bridge the gap",
     start: [1, 1], goal: [11, 11], stars: [30, 55], pal: "void",
     pits: [[3, 1, 2, 11], [8, 1, 2, 11]],
@@ -581,7 +588,7 @@ const LEVELS = [
     gems: [[6, 6], [11, 8]],
   },
   { // 19 --------------------------------------------------------------
-    name: "Crumbstone", tag: "keep moving", mech: "crumbling plates",
+    name: "Crumb Stone", tag: "keep moving", mech: "crumbling plates",
     hint: "the cracked plates fall the moment you touch them — do not stop",
     start: [1, 1], goal: [11, 11], stars: [30, 56], pal: "moss",
     pits: [[3, 1, 7, 11]],
@@ -681,7 +688,7 @@ const LEVELS = [
     gems: [[1, 11], [11, 1]],
   },
   { // 28 --------------------------------------------------------------
-    name: "Escapement", tag: "the locks will close on you", mech: "timed shutters · 2 marbles",
+    name: "The Escapement", tag: "the locks will close on you", mech: "timed shutters · 2 marbles",
     hint: "each key holds its shutter open for nine seconds only — plan the whole route first",
     starts: [[1, 1], [11, 11]], goal: [6, 6], stars: [78, 130], pal: "void", hold: 9,
     shutters: [{ x: 4, z: 4, w: 5, h: 1 }, { x: 4, z: 8, w: 5, h: 1 },
@@ -755,6 +762,24 @@ const LEVELS = [
     holes: [[6, 2], [1, 6], [11, 6], [6, 6], [4, 10], [8, 4]],
     gems: [[1, 4], [11, 4], [6, 5], [1, 9], [11, 9]],
     checks: [[6, 5]],
+  },
+  { // 34 — the bellows ------------------------------------------------------
+    name: "Bellows Gallery", tag: "air that comes and goes", mech: "pulsing air jets",
+    hint: "three bellows fire on a rhythm — cross a lane while it is quiet",
+    /* An open room, ringed by three brass bellows that fire along a lane each.
+       A boost pad is a constant you learn once; a bellows opens for a second of
+       every three and a bit, so the same lane is safe, then lethal, then safe.
+       The two gems sit at the ends of two of the lanes: the reward is the ride. */
+    start: [1, 1], goal: [11, 11], stars: [46, 80], pal: "cool",
+    holes: [[6, 4], [4, 6], [8, 6], [6, 8], [6, 6]],
+    bumpers: [[3, 9], [9, 3]],
+    gusts: [
+      { x: 2, z: 2, dir: [1, 0], power: 11, r: 3.4, period: 3.4, phase: 0 },
+      { x: 10, z: 6, dir: [0, 1], power: 11, r: 3.4, period: 3.4, phase: 1.15 },
+      { x: 6, z: 10, dir: [-1, 0], power: 11, r: 3.4, period: 3.4, phase: 2.3 },
+    ],
+    gems: [[1, 11], [11, 1]],
+    checks: [[1, 7]],
   },
 ];
 /* --------------------------------------------------------------- renderer */
@@ -1023,14 +1048,20 @@ function makeShaftTex() {
      its own sawn lip — the readable band of the gradient has to start at about
      28% down, not at 0. With the bright band at the very top every chasm on the
      board was a flat black rectangle with no depth in it at all. */
+  /* Round 5: the old gradient put a wide BRIGHT sawn lip across the top third of
+     the shaft. Seen from above at any tilt that lit band filled the whole mouth
+     of the hole, so half the holes on the board read as pale wooden discs — a
+     bump, not a hole. The lip is now a thin hot edge and the shaft goes dark
+     immediately, so every hole reads as a void from every angle. */
   const grd = g.createLinearGradient(0, 0, 0, 512);
-  grd.addColorStop(0.000, "#d8ac6c");
-  grd.addColorStop(0.240, "#c1904f");
-  grd.addColorStop(0.300, "#8d6535");
-  grd.addColorStop(0.430, "#5a3f1e");
-  grd.addColorStop(0.620, "#33240f");
-  grd.addColorStop(0.820, "#1b1209");
-  grd.addColorStop(1.000, "#0d0906");
+  grd.addColorStop(0.000, "#8a6535");
+  grd.addColorStop(0.045, "#a87c42");
+  grd.addColorStop(0.085, "#4a3216");
+  grd.addColorStop(0.160, "#241706");
+  grd.addColorStop(0.340, "#120b04");
+  grd.addColorStop(0.620, "#080502");
+  grd.addColorStop(0.820, "#050302");
+  grd.addColorStop(1.000, "#000000");
   g.fillStyle = grd; g.fillRect(0, 0, 16, 512);
   /* vertical saw marks in the timber band so the lip has some texture */
   for (let i = 0; i < 16; i++) {
@@ -1271,6 +1302,12 @@ const BOOST_TEX = {
   s: arrowTex("s", "rgba(255,206,132,ALPHA)", true),
   w: arrowTex("w", "rgba(255,206,132,ALPHA)", true),
 };
+const GUST_TEX = {
+  n: arrowTex("n", "rgba(190,226,255,ALPHA)", true),
+  e: arrowTex("e", "rgba(190,226,255,ALPHA)", true),
+  s: arrowTex("s", "rgba(190,226,255,ALPHA)", true),
+  w: arrowTex("w", "rgba(190,226,255,ALPHA)", true),
+};
 const GATE_TEX = {
   n: arrowTex("n", "rgba(150,255,196,ALPHA)", false),
   e: arrowTex("e", "rgba(150,255,196,ALPHA)", false),
@@ -1348,6 +1385,33 @@ function makeMarbleTex(base, ribbon, accent) {
   return t;
 }
 
+/* the start pad: a turned brass plate with concentric tool marks and four
+   witness marks, so it never reads as a hole in the floor */
+function makePadTex() {
+  const S = 256, c = canvasOf(S), g = c.getContext("2d");
+  const R = rng(4412);
+  g.fillStyle = "#c9a568"; g.fillRect(0, 0, S, S);
+  for (let r = 6; r < S / 2; r += 3) {
+    g.strokeStyle = "rgba(" + (r % 6 ? "255,240,205," : "90,62,26,") + (0.05 + R() * 0.13) + ")";
+    g.lineWidth = 1 + R();
+    g.beginPath(); g.arc(S / 2, S / 2, r, 0, Math.PI * 2); g.stroke();
+  }
+  g.strokeStyle = "rgba(70,46,18,0.55)"; g.lineWidth = 5;
+  g.beginPath(); g.arc(S / 2, S / 2, S * 0.40, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = "rgba(255,246,214,0.5)"; g.lineWidth = 2;
+  g.beginPath(); g.arc(S / 2, S / 2, S * 0.355, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = "rgba(66,42,16,0.7)";
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2 + Math.PI / 4;
+    g.save(); g.translate(S / 2 + Math.cos(a) * S * 0.30, S / 2 + Math.sin(a) * S * 0.30);
+    g.rotate(a); g.fillRect(-3, -9, 6, 18); g.restore();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+
 /* keyhole decal for the brass key plates */
 function makeKeyTex() {
   const S = 128, c = canvasOf(S), g = c.getContext("2d");
@@ -1414,6 +1478,7 @@ const texGlow = makeBlobTex(false);
 const texHard = makeBlobTex(true);
 const texAO = makeAOTex();
 const texShaft = makeShaftTex();
+const texPad = makePadTex();
 const texPitFloor = makePitFloorTex();
 const texBeltBase = makeBeltTex();
 const texGate = makeGateTex();
@@ -1432,7 +1497,9 @@ for (const w of [WD.wall, WD.frame, WD.desk]) { w.map.repeat.set(1.4, 1.4); w.ro
 const MAT = {
   board: new THREE.MeshPhysicalMaterial({
     map: texPlate, bumpMap: texPlate, bumpScale: 0.16, roughnessMap: texPlateR, color: "#c08d51",
-    roughness: 1, metalness: 0, clearcoat: 0.55, clearcoatRoughness: 0.2, envMapIntensity: 0.5,
+    /* round 5: a tight clearcoat lobe on the plate turned into a blown white
+       patch the moment the board tilted into the lamp. Wider, weaker lobe. */
+    roughness: 1, metalness: 0, clearcoat: 0.22, clearcoatRoughness: 0.46, envMapIntensity: 0.42,
   }),
   wall: new THREE.MeshPhysicalMaterial({
     map: texWall, bumpMap: texWall, bumpScale: 0.22, roughnessMap: WD.wall.rough, color: "#8a5a2c",
@@ -1632,8 +1699,11 @@ scene.add(ROOM);
   /* a couple of workshop things nearer the tray so the bench is not bare: a
      pencil and a steel rule. Both are inside the shadow frustum, so they land. */
   {
+    /* round 5: this used to be a cool steel rule, and on screen it was the one
+       blue-grey object in a strictly warm scene — it read as a stray prop from
+       another game. It is a brass rule now: same shape, the palette's only metal. */
     const rule = new THREE.Mesh(new RoundedBoxGeometry(6.4, 0.06, 0.7, 2, 0.02),
-      new THREE.MeshStandardMaterial({ color: "#6b727c", metalness: 0.88, roughness: 0.46, envMapIntensity: 0.45 }));
+      new THREE.MeshStandardMaterial({ color: "#b98d4e", metalness: 0.8, roughness: 0.5, envMapIntensity: 0.5 }));
     rule.position.set(11.7, -2.0, -0.4);
     rule.rotation.y = 0.52;
     rule.castShadow = true; rule.receiveShadow = true;
@@ -1755,7 +1825,7 @@ scene.add(tray);
   ng.fillText("MARBLE  LABYRINTH", 512, 78);
   ng.font = "30px Georgia, serif";
   ng.fillStyle = "rgba(64,42,12,.75)";
-  ng.fillText("· HAND-CUT BOARDS · 33 TO PLAY ·", 512, 146);
+  ng.fillText("· HAND-CUT BOARDS · " + LEVELS.length + " TO PLAY ·", 512, 146);
   const nt = new THREE.CanvasTexture(nc);
   nt.colorSpace = THREE.SRGBColorSpace;
   nt.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -1782,8 +1852,12 @@ const boxGeo = new RoundedBoxGeometry(1, 1, 1, 2, 0.045);
 const marbleGeo = new THREE.SphereGeometry(MR, 48, 32);
 const ballMeshes = [], ballShadows = [];
 const BALL_COLS = ["#eef2f8", "#f2a63c", "#7fd8ae"];
+/* Round 5: the player's marble was near-white glass with an emissive core, which
+   on a lit wooden plate clipped to a featureless white dot — you could not see
+   which way it was rolling and it did not read as the "shiny steel marble" the
+   brief asks for. It is now polished chrome with a blue ribbon. */
 const MARBLE_SKINS = [
-  { base: "#f4f7ff", ribbon: "#2f6fd8", accent: "#8fb6ee" },   /* the player's: white glass, blue ribbon */
+  { base: "#8e9cb4", ribbon: "#2f6fd8", accent: "#e8eef8" },   /* the player's: chrome, blue ribbon */
   { base: "#ffb84a", ribbon: "#c2410c", accent: "#ffe0a0" },
   { base: "#7fe0b4", ribbon: "#0f766e", accent: "#c8f5e2" },
 ];
@@ -1791,10 +1865,10 @@ for (let i = 0; i < 3; i++) {
   const sk = MARBLE_SKINS[i];
   const m = new THREE.MeshPhysicalMaterial({
     map: makeMarbleTex(sk.base, sk.ribbon, sk.accent),
-    color: "#ffffff", metalness: 0.05, roughness: 0.07,
-    envMapIntensity: 1.5, clearcoat: 1, clearcoatRoughness: 0.04,
+    color: "#ffffff", metalness: i === 0 ? 0.92 : 0.15, roughness: i === 0 ? 0.13 : 0.07,
+    envMapIntensity: i === 0 ? 1.9 : 1.5, clearcoat: 1, clearcoatRoughness: 0.04,
     transmission: 0, ior: 1.5,
-    emissive: new THREE.Color(sk.base).multiplyScalar(0.12),
+    emissive: new THREE.Color(sk.base).multiplyScalar(i === 0 ? 0.0 : 0.12),
   });
   const mesh = new THREE.Mesh(marbleGeo, m);
   mesh.castShadow = true; mesh.receiveShadow = true;
@@ -1820,6 +1894,7 @@ let gemList = [], wayList = [], fadeList = [], wellList = [], blinkList = [], ti
 let keyList = [], shutList = [], orbit = null, keysGot = 0;
 let beltList = [], wardenList = [], wreckList = [], checkList = [], lastCheck = null, checksLit = 0;
 let sweepList = [];
+let gustList = [];
 let goalAt = { x: 0, z: 0 }, startAts = [], balls = [];
 let goalMesh = null, goalHalo = null, goalBeam = null, goalCupMat = null, goalShaft = null;
 let darkMode = false, wayDone = 0, gemGot = 0, gemsTotal = 0;
@@ -2047,6 +2122,7 @@ function buildLevel(idx) {
   keyList = []; shutList = []; orbit = null; tileList = [];
   beltList = []; wardenList = []; wreckList = []; checkList = [];
   sweepList = [];
+  gustList = [];
   lastCheck = null; checksLit = 0;
   wayDone = 0; gemGot = 0; keysGot = 0; gemScore = 0;
   gemsTotal = (L.gems || []).length;
@@ -2308,18 +2384,23 @@ function buildLevel(idx) {
   caps.instanceMatrix.needsUpdate = true; caps.computeBoundingSphere();
   ao.instanceMatrix.needsUpdate = true; ao.computeBoundingSphere();
   levelGroup.add(inst, caps, ao);
-  /* ---- start pads: a machined recess with a brass ring ---- */
+  /* ---- start pads ----
+     Round 5: the pad used to be a near-black disc, which from the play camera is
+     indistinguishable from a hole — players read their own start square as the
+     first trap on the board. It is now a machined brass plate: bright metal,
+     concentric turns and four witness marks, so it reads as hardware. */
   startAts = (L.starts || [L.start]).map(s => ({ x: cellX(s[0]), z: cellZ(s[1]) }));
-  const padRing = new THREE.RingGeometry(0.34, 0.44, 32);
-  const padDisc = new THREE.CircleGeometry(0.34, 28);
+  const padRing = new THREE.RingGeometry(0.40, 0.50, 36);
+  const padDisc = new THREE.CircleGeometry(0.40, 36);
+  const padMat = new THREE.MeshStandardMaterial({
+    map: texPad, color: "#e2bd7c", metalness: 0.55, roughness: 0.42, envMapIntensity: 1.1,
+  });
   for (const s of startAts) {
     const r = new THREE.Mesh(padRing, MAT.brassDark);
     r.rotation.x = -Math.PI / 2; r.position.set(s.x, 0.014, s.z);
     levelGroup.add(r);
-    const d2 = new THREE.Mesh(padDisc, new THREE.MeshStandardMaterial({
-      color: "#1b1410", roughness: 0.9, metalness: 0.1,
-    }));
-    d2.rotation.x = -Math.PI / 2; d2.position.set(s.x, 0.01, s.z);
+    const d2 = new THREE.Mesh(padDisc, padMat);
+    d2.rotation.x = -Math.PI / 2; d2.position.set(s.x, 0.011, s.z);
     levelGroup.add(d2);
   }
 
@@ -3023,6 +3104,62 @@ function buildLevel(idx) {
     });
   }
 
+  /* ---- gusts: brass bellows that fire a blast of air on a rhythm ----
+     Round 5's new mechanic. A boost pad is a constant, so you learn one line and
+     ride it forever; a bellows *pulses*, so the same lane is a timing puzzle. */
+  for (const gu of L.gusts || []) {
+    const gx = cellX(gu.x), gz = cellZ(gu.z);
+    const dl = Math.hypot(gu.dir[0], gu.dir[1]) || 1;
+    const dx = gu.dir[0] / dl, dz = gu.dir[1] / dl;
+    const r = (gu.r || 2.4) * CELL;
+    const dirKey = Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? "e" : "w") : (dz > 0 ? "s" : "n");
+    const g = new THREE.Group();
+    g.position.set(gx, 0, gz);
+    /* the mouth of the bellows sits behind the blast */
+    const noz = new THREE.Group();
+    noz.position.set(-dx * 0.66, 0, -dz * 0.66);
+    noz.rotation.y = Math.atan2(dx, dz);
+    const bellowsMat = new THREE.MeshStandardMaterial({
+      color: "#d7ab63", metalness: 0.85, roughness: 0.3, envMapIntensity: 1.1,
+      emissive: new THREE.Color(0x2a1a06), emissiveIntensity: 0,
+    });
+    const bellows = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.42, 0.78, 20), bellowsMat);
+    bellows.position.y = 0.39; bellows.castShadow = true; bellows.receiveShadow = true;
+    noz.add(bellows);
+    /* two turned rings so the silhouette reads as a bellows, not a cup */
+    for (const y of [0.2, 0.44]) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.33 - y * 0.1, 0.045, 8, 20), MAT.brassDark);
+      band.rotation.x = Math.PI / 2; band.position.y = y;
+      noz.add(band);
+    }
+    const mouth = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.26, 0.12, 20), MAT.brassDark);
+    mouth.position.y = 0.8;
+    noz.add(mouth);
+    g.add(noz);
+    /* the reach is painted on the plate so you can read it at rest, and it
+       flares white for the length of the blast */
+    const decalMat = new THREE.MeshBasicMaterial({
+      map: GUST_TEX[dirKey], color: "#cfe8ff", transparent: true, opacity: 0.3,
+      depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    });
+    const decal = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), decalMat);
+    decal.rotation.x = -Math.PI / 2;
+    decal.position.set(dx * r * 0.42, 0.017, dz * r * 0.42);
+    decal.renderOrder = 3;
+    g.add(decal);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.07, r, 48), new THREE.MeshBasicMaterial({
+      color: "#8fc6ff", transparent: true, opacity: 0.22, depthWrite: false, toneMapped: false,
+    }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.015; ring.renderOrder = 2;
+    g.add(ring);
+    levelGroup.add(g);
+    gustList.push({
+      x: gx, z: gz, dx, dz, r, power: gu.power || 26,
+      period: gu.period || 3.0, phase: gu.phase || 0, on: false, t: gu.phase || 0,
+      decal: decalMat, ring: ring.material, noz: noz, puff: 0,
+    });
+  }
+
   /* ---- brass checkpoint pins: light one and a drop puts you back here ---- */
   for (const ck of L.checks || []) {
     const cx = cellX(ck[0]), cz = cellZ(ck[1]);
@@ -3468,6 +3605,17 @@ function stepBall(b, dt) {
     b.vx += (bl.dx * bl.speed - b.vx) * grip;
     b.vz += (bl.dz * bl.speed - b.vz) * grip;
   }
+  /* a bellows blast: strongest at the mouth, falling off with distance, and
+     only while the bellows is actually open */
+  for (const gu of gustList) {
+    if (!gu.on) continue;
+    const ddx = b.x - gu.x, ddz = b.z - gu.z;
+    const dd = Math.hypot(ddx, ddz);
+    if (dd > gu.r) continue;
+    const fall = 0.35 + 0.65 * (1 - dd / gu.r);
+    ax += gu.dx * gu.power * fall;
+    az += gu.dz * gu.power * fall;
+  }
   for (const wl of wellList) {
     const dx = wl.x - b.x, dz = wl.z - b.z;
     const d2 = Math.hypot(dx, dz);
@@ -3797,6 +3945,26 @@ function updateKinematics(dt, now) {
     sw.band.emissiveIntensity = 0.35 + hot * 1.3;
     sw.deck.emissiveIntensity = 0.3 + hot * 0.9;
     sw.glow.opacity = 0.22 + hot * 0.45;
+  }
+
+  /* bellows: a hard click open, a long decay. The puff is a burst of pale dust
+     at the mouth plus a decal flare, so the rhythm is readable from far away. */
+  for (const gu of gustList) {
+    const was = gu.on;
+    gu.t += dt;
+    const ph = ((gu.t / gu.period) % 1 + 1) % 1;
+    gu.on = ph < 0.34;
+    const k = gu.on ? 1 - ph / 0.34 : 0;
+    gu.decal.opacity = 0.16 + k * 0.8;
+    gu.ring.opacity = 0.12 + (gu.on ? 0.3 * k : 0.1);
+    const sq = gu.on ? 1 + k * 0.22 : 1;
+    gu.noz.scale.set(1 + (gu.on ? k * 0.12 : 0), sq, 1 + (gu.on ? k * 0.12 : 0));
+    if (gu.on && !was) {
+      gu.puff = 1;
+      burst(gu.x + gu.dx * 0.7, 0.35, gu.z + gu.dz * 0.7, 0xcfe4ff, 6);
+      SFX.tick();
+    }
+    if (gu.puff > 0) gu.puff = Math.max(0, gu.puff - dt * 1.6);
   }
 
   /* checkpoint pins: idle bob, then a lit pop */
@@ -4763,6 +4931,20 @@ function drawThumb(cv, L) {
     g.strokeRect(-u * 0.24, -u * 0.24, u * 0.48, u * 0.48);
     g.restore();
   }
+  if (L.gusts) for (const gu of L.gusts) {
+    /* the bellows mouth and the lane its blast rakes */
+    const bx = cx(gu.x + 0.5), by = cy(gu.z + 0.5);
+    const gl = Math.hypot(gu.dir[0], gu.dir[1]) || 1;
+    const ux = gu.dir[0] / gl, uz = gu.dir[1] / gl;
+    g.strokeStyle = "rgba(150,200,255,.5)"; g.lineWidth = u * 0.44;
+    g.setLineDash([u * 0.4, u * 0.3]);
+    g.beginPath(); g.moveTo(bx, by);
+    g.lineTo(bx + ux * gu.r / CELL * u, by + uz * gu.r / CELL * u); g.stroke();
+    g.setLineDash([]);
+    g.fillStyle = "#bcdcff";
+    g.beginPath(); g.arc(bx, by, u * 0.3, 0, 7); g.fill();
+    g.strokeStyle = "#5f8fc8"; g.lineWidth = Math.max(1, u * 0.1); g.stroke();
+  }
   if (L.orbit) {
     /* the cup's rail: a dashed brass circle round the board centre */
     const ox = cx(GRID / 2), oy = cy(GRID / 2), orr = L.orbit.r / CELL * u;
@@ -4923,6 +5105,7 @@ function objectiveText(i) {
   if ((L.wreckers || []).length) parts.push("time the <b>swinging arms</b>");
   if ((L.belts || []).length) parts.push("mind the <b>conveyors</b>");
   if ((L.sweepers || []).length) parts.push("outrun the <b>crusher bar</b>");
+  if ((L.gusts || []).length) parts.push("wait out the <b>air blasts</b>");
   if (L.needGems) parts.unshift("take <b>every gem</b> to unseal the cup");
   if ((L.checks || []).length) parts.push("light the <b>" + L.checks.length + " checkpoint pins</b>");
   if (L.timeLimit) parts.push("beat the <b>" + L.timeLimit + "s</b> clock");
@@ -5187,7 +5370,11 @@ addEventListener("resize", onResize);
 /* ==================================================================== boot */
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.22, 0.7, 0.9);
+/* Round 5: the old threshold (0.9) sat *below* the brightness of lit varnished
+   wood, so as soon as the board tilted into the lamp the whole lower half of the
+   plate bloomed into a white wash that swallowed the holes and the maker's
+   plate. Only genuinely emissive things (the cup, gems, sparks) bloom now. */
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.30, 0.55, 1.35);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
