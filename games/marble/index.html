@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Marble Labyrinth</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#120c07;
+    font-family:Georgia,"Times New Roman",serif;color:#f6e9cf;user-select:none;-webkit-user-select:none}
+  canvas{display:block;touch-action:none}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:2;
+    background:radial-gradient(ellipse at 50% 42%,rgba(0,0,0,0) 42%,rgba(0,0,0,.55) 100%)}
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;left:16px;top:14px;z-index:5;pointer-events:none;opacity:0;transition:opacity .4s}
+  #hud.on{opacity:1}
+  .plaque{background:linear-gradient(#f7ebd2,#e8d3ac);color:#4a2f14;
+    border:2px solid #8a5a26;border-radius:10px;padding:8px 14px;
+    box-shadow:0 6px 18px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.6)}
+  #lvlName{font-size:19px;font-weight:700;letter-spacing:.4px}
+  #lvlSub{font-size:12px;opacity:.72;letter-spacing:1.4px;text-transform:uppercase;margin-top:1px}
+  #timerBox{position:fixed;right:16px;top:14px;z-index:5;text-align:right;opacity:0;transition:opacity .4s;pointer-events:none}
+  #timerBox.on{opacity:1}
+  #time{font-size:31px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+  #best{font-size:12px;opacity:.75;letter-spacing:1px;margin-top:3px;font-variant-numeric:tabular-nums}
+  #falls{font-size:12px;opacity:.6;letter-spacing:1px;margin-top:1px}
+  #hint{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:5;
+    font-size:13.5px;letter-spacing:.3px;opacity:0;transition:opacity .6s;pointer-events:none;
+    background:rgba(30,18,9,.62);border:1px solid rgba(214,164,92,.35);padding:7px 18px;border-radius:20px}
+  #hint.on{opacity:.95}
+  #toast{position:fixed;left:50%;top:96px;transform:translateX(-50%) scale(.9);z-index:6;
+    font-size:24px;font-weight:700;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;
+    text-shadow:0 3px 12px rgba(0,0,0,.8);color:#ffd9a0}
+  #toast.on{opacity:1;transform:translateX(-50%) scale(1)}
+  /* ---------- screens ---------- */
+  .screen{position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 50% 45%,rgba(24,14,6,.55),rgba(10,6,3,.88))}
+  .screen.on{display:flex}
+  .card{background:linear-gradient(#fbf1dc,#e9d5ae);color:#4a2f14;border:3px solid #8a5a26;
+    border-radius:16px;padding:26px 34px 24px;text-align:center;min-width:430px;
+    box-shadow:0 22px 60px rgba(0,0,0,.6),inset 0 2px 0 rgba(255,255,255,.7),inset 0 -3px 0 rgba(140,90,40,.25)}
+  .card h1{margin:0;font-size:39px;letter-spacing:1.5px;color:#7a3f12;
+    text-shadow:0 1px 0 rgba(255,255,255,.55)}
+  .card h2{margin:0 0 4px;font-size:31px;color:#7a3f12}
+  .rule{height:2px;margin:12px auto 14px;width:78%;
+    background:linear-gradient(90deg,rgba(138,90,38,0),rgba(138,90,38,.7),rgba(138,90,38,0))}
+  .how{font-size:14.5px;line-height:1.5;opacity:.85;margin-bottom:16px}
+  .how b{color:#8a4a14}
+  .lvls{display:flex;gap:12px;justify-content:center;margin-bottom:6px}
+  .lv{flex:1;background:linear-gradient(#fff8e8,#f0dfba);border:2px solid #a9773a;border-radius:11px;
+    padding:12px 8px 10px;cursor:pointer;font-family:inherit;color:#4a2f14;transition:transform .12s,box-shadow .12s;
+    box-shadow:0 3px 0 #a9773a,0 8px 16px rgba(0,0,0,.25)}
+  .lv:hover{transform:translateY(-2px);box-shadow:0 5px 0 #a9773a,0 12px 20px rgba(0,0,0,.3)}
+  .lv:active{transform:translateY(2px);box-shadow:0 1px 0 #a9773a}
+  .lv .n{font-size:11px;letter-spacing:2px;opacity:.6;text-transform:uppercase}
+  .lv .t{font-size:17px;font-weight:700;margin:3px 0 6px;color:#7a3f12}
+  .lv .b{font-size:12.5px;opacity:.8;font-variant-numeric:tabular-nums}
+  .btnrow{display:flex;gap:12px;justify-content:center;margin-top:16px}
+  .btn{background:linear-gradient(#c9752e,#a2511a);color:#fff5e2;border:none;border-radius:10px;
+    padding:11px 22px;font-size:16px;font-weight:700;font-family:inherit;cursor:pointer;
+    box-shadow:0 4px 0 #6f3610,0 8px 16px rgba(0,0,0,.3)}
+  .btn:hover{filter:brightness(1.07)}
+  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #6f3610}
+  .btn.ghost{background:linear-gradient(#f2e3c4,#dcc49a);color:#5c3a17;box-shadow:0 4px 0 #a9773a}
+  #statLine{font-size:15px;margin-top:4px}
+  #statLine b{color:#8a4a14;font-size:22px;font-variant-numeric:tabular-nums}
+  #newBest{color:#b3541b;font-weight:700;font-size:14px;letter-spacing:1px;height:18px;margin-top:4px}
+  #muteBtn{position:fixed;right:16px;bottom:14px;z-index:11;background:rgba(30,18,9,.6);
+    border:1px solid rgba(214,164,92,.4);color:#f0dcb8;border-radius:9px;padding:7px 12px;
+    font-family:inherit;font-size:12.5px;cursor:pointer;letter-spacing:.5px}
+  #muteBtn:hover{background:rgba(50,30,14,.75)}
+  #menuBtn{position:fixed;left:16px;bottom:14px;z-index:11;background:rgba(30,18,9,.6);
+    border:1px solid rgba(214,164,92,.4);color:#f0dcb8;border-radius:9px;padding:7px 12px;
+    font-family:inherit;font-size:12.5px;cursor:pointer;letter-spacing:.5px;display:none}
+  #menuBtn.on{display:block}
+  #menuBtn:hover{background:rgba(50,30,14,.75)}
+  .small{font-size:12px;opacity:.6;letter-spacing:1.2px;text-transform:uppercase;margin-top:14px}
+</style>
+</head>
+<body>
+<div id="vignette"></div>
+
+<div id="hud">
+  <div class="plaque">
+    <div id="lvlName">Level 1</div>
+    <div id="lvlSub">warm-up</div>
+  </div>
+</div>
+<div id="timerBox" class="plaque">
+  <div id="time">0.00</div>
+  <div id="best">best --.--</div>
+  <div id="falls">drops 0</div>
+</div>
+<div id="hint">Tilt with <b>WASD</b> / arrows, or drag the mouse &nbsp;·&nbsp; reach the golden cup &nbsp;·&nbsp; <b>R</b> restarts</div>
+<div id="toast"></div>
+<button id="muteBtn">sound: on</button>
+<button id="menuBtn">&#9664; levels</button>
+
+<div id="menu" class="screen on">
+  <div class="card">
+    <h1>MARBLE LABYRINTH</h1>
+    <div class="rule"></div>
+    <div class="how">Tilt the varnished board with <b>W A S D</b> or the arrow keys
+      (or drag the mouse) and roll the steel marble to the <b>golden cup</b>.<br>
+      Fall down a hole and the level starts over.</div>
+    <div class="lvls" id="lvls"></div>
+    <div class="small">three boards &nbsp;·&nbsp; best times are kept</div>
+  </div>
+</div>
+
+<div id="done" class="screen">
+  <div class="card">
+    <h2 id="doneTitle">Level complete</h2>
+    <div class="rule"></div>
+    <div id="statLine">time <b>0.00</b> s</div>
+    <div id="newBest"></div>
+    <div class="btnrow">
+      <button class="btn" id="nextBtn">Next level</button>
+      <button class="btn ghost" id="replayBtn">Replay</button>
+      <button class="btn ghost" id="menuBtn2">Levels</button>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">{"imports":{"three":"../../vendor/three.module.js","three/addons/":"../../vendor/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+/* ==================================================================== setup */
+const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+
+const CELL = 1.1;                 // size of one maze cell
+const GRID = 13;                  // cells per side
+const BOARD = CELL * GRID;        // board width in world units
+const HALF = BOARD / 2;
+const WALL_H = 1.0;               // maze wall height
+const MR = 0.3;                   // marble radius
+const HOLE_R = 0.5;               // hole radius (visual)
+const FALL_R = 0.4;               // distance that counts as "in the hole"
+const GOAL_R = 0.42;
+const MAX_TILT = 0.135;           // radians
+const GRAV = 26;                  // acceleration scale
+const REST = 0.44;                // wall bounciness
+const BOARD_T = 0.42;             // board thickness
+
+/* =================================================================== levels */
+/* walls: [cellX, cellZ, w, h]   holes: [cellX, cellZ]  start/goal: [cellX, cellZ] */
+const LEVELS = [
+  {
+    name: 'Warm-Up', sub: 'gentle slopes',
+    start: [1, 1], goal: [11, 11],
+    walls: [
+      [0, 0, 13, 1], [0, 12, 13, 1], [0, 0, 1, 13], [12, 0, 1, 13],
+      [0, 4, 6, 1], [7, 4, 3, 1], [11, 4, 2, 1],
+      [0, 8, 2, 1], [3, 8, 3, 1], [7, 8, 6, 1],
+      [4, 0, 1, 2], [4, 3, 1, 7], [4, 11, 1, 2],
+      [8, 0, 1, 6], [8, 7, 1, 3], [8, 11, 1, 2],
+    ],
+    holes: [[6, 6], [2, 10], [10, 2]],
+    mover: null,
+  },
+  {
+    name: 'Crossroads', sub: 'narrow turns',
+    start: [1, 1], goal: [11, 11],
+    walls: [
+      [0, 0, 13, 1], [0, 12, 13, 1], [0, 0, 1, 13], [12, 0, 1, 13],
+      [0, 4, 2, 1], [3, 4, 3, 1], [7, 4, 3, 1], [11, 4, 2, 1],
+      [0, 8, 2, 1], [3, 8, 7, 1], [11, 8, 2, 1],
+      [4, 0, 1, 2], [4, 3, 1, 7], [4, 11, 1, 2],
+      [8, 0, 1, 6], [8, 7, 1, 3], [8, 11, 1, 2],
+      [1, 2, 2, 1], [6, 1, 2, 1], [10, 5, 2, 1], [1, 6, 1, 1],
+      [5, 11, 1, 1], [11, 6, 1, 1], [2, 9, 1, 1],
+    ],
+    holes: [[2, 6], [2, 10], [6, 6], [10, 6], [6, 2]],
+    mover: null,
+  },
+  {
+    name: 'The Gauntlet', sub: 'mind the slider',
+    start: [1, 1], goal: [11, 11],
+    walls: [
+      [0, 0, 13, 1], [0, 12, 13, 1], [0, 0, 1, 13], [12, 0, 1, 13],
+      [1, 4, 2, 1], [4, 4, 6, 1], [11, 4, 2, 1],
+      [1, 8, 1, 1], [3, 8, 6, 1], [10, 8, 3, 1],
+      [3, 1, 1, 2], [5, 2, 3, 1], [9, 1, 1, 2],
+      [5, 10, 3, 1], [10, 9, 1, 2], [2, 10, 1, 1],
+    ],
+    holes: [[4, 6], [8, 6], [6, 1], [6, 3], [3, 9], [8, 11], [11, 9]],
+    mover: { z: 6, w: 1.35, h: 1.35, min: 2.4, max: 9.6, speed: 1.15 },
+  },
+];
+
+const cellX = cx => (cx + 0.5) * CELL - HALF;
+const cellZ = cz => (cz + 0.5) * CELL - HALF;
+
+/* ------------------------------------------------------------------ renderer */
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.94;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x140d07);
+
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.5, 200);
+camera.position.set(0, 15.2, 13.2);
+camera.lookAt(0, -0.9, 0.7);
+
+/* ------------------------------------------------- environment (room + PMREM) */
+{
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  const env = pmrem.fromScene(new RoomEnvironment(), 0.04);
+  scene.environment = env.texture;
+  scene.environmentIntensity = 0.34;
+  pmrem.dispose();
+}
+
+/* --------------------------------------------------------------------- lights */
+const key = new THREE.DirectionalLight(0xffdcae, 2.35);
+key.position.set(-9, 17, 8);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.camera.near = 4;
+key.shadow.camera.far = 52;
+key.shadow.camera.left = -13;
+key.shadow.camera.right = 13;
+key.shadow.camera.top = 13;
+key.shadow.camera.bottom = -13;
+key.shadow.bias = -0.0009;
+key.shadow.normalBias = 0.022;
+key.shadow.radius = 2.4;
+scene.add(key);
+
+const rim = new THREE.DirectionalLight(0x9dc0ff, 0.55);
+rim.position.set(11, 9, -10);
+scene.add(rim);
+
+scene.add(new THREE.HemisphereLight(0xffd9b0, 0x2e1c0e, 0.34));
+
+const fill = new THREE.PointLight(0xffcf9c, 14, 30, 2);
+fill.position.set(-7, 11, 9);
+scene.add(fill);
+
+/* ================================================================ textures */
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s ^= s << 13; s >>>= 0;
+    s ^= s >> 17;
+    s ^= s << 5; s >>>= 0;
+    return s / 4294967296;
+  };
+}
+
+/* draws a varnished wood grain texture on a canvas */
+function makeWood(o) {
+  const S = o.size || 1024;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d');
+  const R = rng(o.seed || 7);
+  g.fillStyle = o.base;
+  g.fillRect(0, 0, S, S);
+
+  // broad tonal bands along the grain
+  for (let i = 0; i < 30; i++) {
+    const y = R() * S;
+    const h = 26 + R() * 150;
+    const grd = g.createLinearGradient(0, y, 0, y + h);
+    const a = 0.1 + R() * 0.16;
+    grd.addColorStop(0, 'rgba(0,0,0,0)');
+    grd.addColorStop(0.5, hexA(R() < 0.55 ? o.dark : o.light, a));
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, y - h, S, h * 2);
+  }
+
+  // grain lines: broad, wavy, clearly visible
+  const lines = o.lines || 90;
+  for (let i = 0; i < lines; i++) {
+    const x0 = R() * S;
+    const amp = 6 + R() * 34;
+    const freq = 0.0016 + R() * 0.0055;
+    const ph = R() * 7;
+    const w = 1.6 + R() * 7;
+    const dark = R() < 0.68;
+    g.strokeStyle = hexA(dark ? o.dark : o.light,
+      (dark ? 0.1 + R() * 0.3 : 0.07 + R() * 0.2) * (o.contrast || 1));
+    g.lineWidth = w;
+    g.beginPath();
+    for (let y = 0; y <= S; y += 10) {
+      const x = x0 + Math.sin(y * freq + ph) * amp + Math.sin(y * freq * 3.3 + ph * 2) * amp * 0.3;
+      if (y === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+
+  // a few dark figure lines for depth
+  for (let i = 0; i < 5; i++) {
+    const x0 = R() * S;
+    const amp = 10 + R() * 40;
+    const freq = 0.001 + R() * 0.004;
+    const ph = R() * 7;
+    g.strokeStyle = hexA(o.dark, 0.1 + R() * 0.14);
+    g.lineWidth = 1.5 + R() * 2.5;
+    g.beginPath();
+    for (let y = 0; y <= S; y += 10) {
+      const x = x0 + Math.sin(y * freq + ph) * amp;
+      if (y === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+
+  // a couple of cathedral arches / knots
+  const knots = o.knots === undefined ? 1 : o.knots;
+  for (let k = 0; k < knots; k++) {
+    const kx = R() * S;
+    const ky = R() * S;
+    for (let i = 0; i < 14; i++) {
+      const rr = 8 + i * (6 + R() * 6);
+      g.strokeStyle = hexA(o.dark, 0.03 + R() * 0.05);
+      g.lineWidth = 1 + R() * 2;
+      g.beginPath();
+      g.ellipse(kx, ky, rr * 0.45, rr * 1.7, 0, 0, Math.PI * 2);
+      g.stroke();
+    }
+  }
+
+  // speckle noise
+  const img = g.getImageData(0, 0, S, S);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const n = (R() - 0.5) * (o.noise === undefined ? 16 : o.noise);
+    d[i] += n; d[i + 1] += n; d[i + 2] += n;
+  }
+  g.putImageData(img, 0, 0);
+
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+
+function hexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+}
+
+const texBoard = makeWood({ base: '#c8955a', dark: '#8d5c2c', light: '#e8c48d', seed: 11, lines: 78, knots: 1, contrast: 1.15 });
+const texWall = makeWood({ base: '#8c5626', dark: '#4d2b0f', light: '#b57f43', seed: 23, lines: 70, knots: 1, contrast: 1.35 });
+const texFrame = makeWood({ base: '#613a1d', dark: '#38200c', light: '#8a5a31', seed: 41, lines: 66, knots: 2, contrast: 1.35 });
+const texDesk = makeWood({ base: '#432c1b', dark: '#241608', light: '#5f4127', seed: 67, lines: 60, knots: 3, contrast: 1.4, noise: 10 });
+
+function rep(tex, r) { const t = tex.clone(); t.needsUpdate = true; t.repeat.set(r, r); return t; }
+
+/* ================================================================ materials */
+const MAT = {
+  board: new THREE.MeshPhysicalMaterial({
+    map: rep(texBoard, 0.1), bumpMap: rep(texBoard, 0.1), bumpScale: 0.5,
+    roughness: 0.34, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.14,
+    envMapIntensity: 0.5,
+  }),
+  wall: new THREE.MeshPhysicalMaterial({
+    map: rep(texWall, 0.55), bumpMap: rep(texWall, 0.55), bumpScale: 0.4,
+    roughness: 0.4, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.3,
+    envMapIntensity: 0.4,
+  }),
+  frame: new THREE.MeshPhysicalMaterial({
+    map: rep(texFrame, 0.28), bumpMap: rep(texFrame, 0.28), bumpScale: 0.4,
+    roughness: 0.38, metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.25,
+    envMapIntensity: 0.4,
+  }),
+  desk: new THREE.MeshStandardMaterial({
+    map: rep(texDesk, 0.09), bumpMap: rep(texDesk, 0.09), bumpScale: 0.25,
+    roughness: 0.62, metalness: 0, envMapIntensity: 0.25,
+  }),
+  brass: new THREE.MeshStandardMaterial({ color: 0xc99a3e, metalness: 1, roughness: 0.26, envMapIntensity: 1.15 }),
+  brassDark: new THREE.MeshStandardMaterial({ color: 0x8d6a26, metalness: 1, roughness: 0.42, envMapIntensity: 0.9 }),
+  marble: new THREE.MeshPhysicalMaterial({
+    color: 0xdfe7f2, metalness: 1, roughness: 0.085, envMapIntensity: 2.6,
+    clearcoat: 0.5, clearcoatRoughness: 0.04,
+  }),
+  holeDark: new THREE.MeshStandardMaterial({ color: 0x120a05, roughness: 1, metalness: 0, side: THREE.DoubleSide }),
+  rim: new THREE.MeshStandardMaterial({ color: 0x3a2412, roughness: 0.75, metalness: 0.1 }),
+  glow: new THREE.MeshStandardMaterial({
+    color: 0xffca72, emissive: 0xffa53a, emissiveIntensity: 2.6, roughness: 0.35, metalness: 0,
+  }),
+};
+
+/* ==================================================================== desk */
+const desk = new THREE.Mesh(new THREE.PlaneGeometry(110, 110), MAT.desk);
+desk.rotation.x = -Math.PI / 2;
+desk.position.y = -1.82;
+desk.receiveShadow = true;
+scene.add(desk);
+
+/* soft warm pool of light on the desk, drawn with a radial gradient texture */
+{
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(128, 128, 10, 128, 128, 126);
+  grd.addColorStop(0, 'rgba(255,190,120,0.42)');
+  grd.addColorStop(0.55, 'rgba(255,170,100,0.13)');
+  grd.addColorStop(1, 'rgba(255,160,90,0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const pool = new THREE.Mesh(
+    new THREE.PlaneGeometry(56, 56),
+    new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
+  );
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.set(1.5, -1.8, 1.5);
+  scene.add(pool);
+}
+
+/* ==================================================================== tray */
+const TRAY_IN = 8.35;      // inner half size of the fixed frame
+const TRAY_OUT = 9.85;     // outer half size
+const TRAY_TOP = 0.38;
+const TRAY_BOT = -1.8;
+
+const tray = new THREE.Group();
+scene.add(tray);
+{
+  const t = (TRAY_OUT - TRAY_IN);
+  const hgt = TRAY_TOP - TRAY_BOT;
+  const yc = (TRAY_TOP + TRAY_BOT) / 2;
+  const mid = (TRAY_IN + TRAY_OUT) / 2;
+  const geoZ = new RoundedBoxGeometry(t, hgt, TRAY_OUT * 2, 3, 0.07);
+  const geoX = new RoundedBoxGeometry(TRAY_OUT * 2, hgt, t, 3, 0.07);
+  for (let i = 0; i < 4; i++) {
+    const m = new THREE.Mesh(i < 2 ? geoZ : geoX, MAT.frame);
+    if (i === 0) m.position.set(-mid, yc, 0);
+    if (i === 1) m.position.set(mid, yc, 0);
+    if (i === 2) m.position.set(0, yc, -mid);
+    if (i === 3) m.position.set(0, yc, mid);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    tray.add(m);
+  }
+  // brass corner fittings + screws
+  const capGeo = new RoundedBoxGeometry(1.75, 0.16, 1.75, 3, 0.06);
+  const legGeo = new RoundedBoxGeometry(1.75, 0.5, 0.14, 2, 0.05);
+  const screwGeo = new THREE.CylinderGeometry(0.11, 0.13, 0.07, 14);
+  for (let sx = -1; sx <= 1; sx += 2) for (let sz = -1; sz <= 1; sz += 2) {
+    const cx = sx * (TRAY_IN + TRAY_OUT) / 2;
+    const cz = sz * (TRAY_IN + TRAY_OUT) / 2;
+    const cap = new THREE.Mesh(capGeo, MAT.brass);
+    cap.position.set(cx, TRAY_TOP + 0.05, cz);
+    cap.castShadow = true;
+    tray.add(cap);
+    for (let k = 0; k < 2; k++) {
+      const leg = new THREE.Mesh(legGeo, MAT.brass);
+      if (k === 0) { leg.position.set(cx - sx * 0.87, TRAY_TOP - 0.2, cz); leg.rotation.y = Math.PI / 2; }
+      else leg.position.set(cx, TRAY_TOP - 0.2, cz - sz * 0.87);
+      leg.castShadow = true;
+      tray.add(leg);
+    }
+    const sc = new THREE.Mesh(screwGeo, MAT.brassDark);
+    sc.position.set(cx, TRAY_TOP + 0.14, cz);
+    tray.add(sc);
+  }
+  // brass name plate on the front rail
+  const nc = document.createElement('canvas');
+  nc.width = 512; nc.height = 96;
+  const ng = nc.getContext('2d');
+  ng.fillStyle = '#c9a04a';
+  ng.fillRect(0, 0, 512, 96);
+  ng.strokeStyle = 'rgba(90,60,20,.55)';
+  ng.lineWidth = 5;
+  ng.strokeRect(8, 8, 496, 80);
+  ng.fillStyle = '#4a3110';
+  ng.font = 'bold 44px Georgia, serif';
+  ng.textAlign = 'center';
+  ng.textBaseline = 'middle';
+  ng.fillText('MARBLE LABYRINTH', 256, 50);
+  const nt = new THREE.CanvasTexture(nc);
+  nt.colorSpace = THREE.SRGBColorSpace;
+  nt.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const plate = new THREE.Mesh(
+    new THREE.BoxGeometry(5.2, 0.95, 0.06),
+    [MAT.brass, MAT.brass, MAT.brass, MAT.brass,
+      new THREE.MeshStandardMaterial({ map: nt, metalness: 0.85, roughness: 0.34, envMapIntensity: 1 }),
+      MAT.brass]
+  );
+  plate.position.set(0, -0.45, TRAY_OUT + 0.03);
+  tray.add(plate);
+}
+
+/* --------------------------------------------------- tilting board + marble */
+const boardGroup = new THREE.Group();
+scene.add(boardGroup);
+
+let levelGroup = null;      // rebuilt per level
+const marble = new THREE.Mesh(new THREE.SphereGeometry(MR, 48, 32), MAT.marble);
+marble.castShadow = true;
+marble.receiveShadow = true;
+boardGroup.add(marble);
+
+/* ============================================================== level build */
+const boxGeo = new RoundedBoxGeometry(1, 1, 1, 2, 0.05);
+const marbleGeo = marble.geometry;
+
+let levelIndex = 0;
+let colliders = [];          // static AABBs
+let holes = [];              // {x,z}
+let goalAt = { x: 0, z: 0 };
+let startAt = { x: 0, z: 0 };
+let mover = null;            // {mesh, box, min, max, speed, t, w, h, z, x, vx}
+let goalGlow = null;
+let goalLight = null;
+let goalHalo = null;
+
+/* merge wall rects into non-overlapping boxes (greedy: right, then down) */
+function mergeRects(rects) {
+  const occ = [];
+  const used = [];
+  for (let z = 0; z < GRID; z++) {
+    occ.push(new Array(GRID).fill(false));
+    used.push(new Array(GRID).fill(false));
+  }
+  for (const r of rects) {
+    for (let z = r[1]; z < r[1] + r[3]; z++) {
+      for (let x = r[0]; x < r[0] + r[2]; x++) {
+        if (x >= 0 && z >= 0 && x < GRID && z < GRID) occ[z][x] = true;
+      }
+    }
+  }
+  const out = [];
+  for (let z = 0; z < GRID; z++) {
+    for (let x = 0; x < GRID; x++) {
+      if (!occ[z][x] || used[z][x]) continue;
+      let w = 1;
+      while (x + w < GRID && occ[z][x + w] && !used[z][x + w]) w++;
+      let h = 1;
+      grow: while (z + h < GRID) {
+        for (let i = 0; i < w; i++) if (!occ[z + h][x + i] || used[z + h][x + i]) break grow;
+        h++;
+      }
+      for (let dz = 0; dz < h; dz++) for (let dx = 0; dx < w; dx++) used[z + dz][x + dx] = true;
+      out.push({ x: x, z: z, w: w, h: h });
+    }
+  }
+  return out;
+}
+
+function disposeGroup(g) {
+  g.traverse(o => {
+    if (o.geometry && o.geometry !== boxGeo && o.geometry !== marbleGeo) o.geometry.dispose();
+  });
+  if (g.parent) g.parent.remove(g);
+}
+
+function buildLevel(idx) {
+  levelIndex = idx;
+  const L = LEVELS[idx];
+  if (levelGroup) disposeGroup(levelGroup);
+  holes = [];
+  levelGroup = new THREE.Group();
+  boardGroup.add(levelGroup);
+
+  /* ---- board plate with real holes punched through ---- */
+  const holePts = L.holes.map(h => ({ x: cellX(h[0]), z: cellZ(h[1]) }));
+  const shape = new THREE.Shape();
+  shape.moveTo(-HALF, -HALF);
+  shape.lineTo(HALF, -HALF);
+  shape.lineTo(HALF, HALF);
+  shape.lineTo(-HALF, HALF);
+  shape.closePath();
+  for (const h of holePts) {
+    const p = new THREE.Path();
+    p.absarc(h.x, -h.z, HOLE_R, 0, Math.PI * 2, true);
+    shape.holes.push(p);
+  }
+  const plateGeo = new THREE.ExtrudeGeometry(shape, {
+    depth: BOARD_T, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.025,
+    bevelSegments: 1, curveSegments: 28,
+  });
+  plateGeo.rotateX(-Math.PI / 2);
+  plateGeo.computeBoundingBox();
+  plateGeo.translate(0, -plateGeo.boundingBox.max.y, 0);
+  const plate = new THREE.Mesh(plateGeo, MAT.board);
+  plate.receiveShadow = true;
+  plate.castShadow = true;
+  levelGroup.add(plate);
+
+  /* ---- hole rims + dark shafts ---- */
+  const rimGeo = new THREE.RingGeometry(HOLE_R, HOLE_R + 0.07, 32);
+  const shaftGeo = new THREE.CylinderGeometry(HOLE_R * 0.99, HOLE_R * 0.86, 0.75, 26, 1, true);
+  for (const h of holePts) {
+    const rim = new THREE.Mesh(rimGeo, MAT.rim);
+    rim.rotation.x = -Math.PI / 2;
+    rim.position.set(h.x, 0.004, h.z);
+    levelGroup.add(rim);
+    const shaft = new THREE.Mesh(shaftGeo, MAT.holeDark);
+    shaft.position.set(h.x, -0.4, h.z);
+    levelGroup.add(shaft);
+    holes.push({ x: h.x, z: h.z });
+  }
+
+  /* ---- maze walls (instanced) ---- */
+  const boxes = mergeRects(L.walls);
+  const inst = new THREE.InstancedMesh(boxGeo, MAT.wall, boxes.length);
+  inst.castShadow = true;
+  inst.receiveShadow = true;
+  const m4 = new THREE.Matrix4();
+  const q0 = new THREE.Quaternion();
+  const pos = new THREE.Vector3();
+  const scl = new THREE.Vector3();
+  colliders = [];
+  boxes.forEach((b, i) => {
+    const w = b.w * CELL;
+    const d = b.h * CELL;
+    const cx = b.x * CELL - HALF + w / 2;
+    const cz = b.z * CELL - HALF + d / 2;
+    pos.set(cx, WALL_H / 2 - 0.01, cz);
+    scl.set(w + 0.004, WALL_H, d + 0.004);
+    m4.compose(pos, q0, scl);
+    inst.setMatrixAt(i, m4);
+    colliders.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2 });
+  });
+  inst.instanceMatrix.needsUpdate = true;
+  inst.computeBoundingSphere();
+  levelGroup.add(inst);
+
+  /* ---- start pad ---- */
+  startAt = { x: cellX(L.start[0]), z: cellZ(L.start[1]) };
+  const pad = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.38, 30), MAT.brassDark);
+  pad.rotation.x = -Math.PI / 2;
+  pad.position.set(startAt.x, 0.006, startAt.z);
+  levelGroup.add(pad);
+
+  /* ---- goal cup ---- */
+  goalAt = { x: cellX(L.goal[0]), z: cellZ(L.goal[1]) };
+  const cup = new THREE.Group();
+  cup.position.set(goalAt.x, 0, goalAt.z);
+  const prof = [
+    new THREE.Vector2(0.0, -0.2), new THREE.Vector2(0.16, -0.19), new THREE.Vector2(0.3, -0.12),
+    new THREE.Vector2(0.4, 0.0), new THREE.Vector2(0.48, 0.16), new THREE.Vector2(0.54, 0.22),
+  ];
+  const cupMesh = new THREE.Mesh(new THREE.LatheGeometry(prof, 34), new THREE.MeshStandardMaterial({
+    color: 0xd8ab4c, metalness: 1, roughness: 0.22, envMapIntensity: 1.3, side: THREE.DoubleSide,
+  }));
+  cupMesh.castShadow = true;
+  cupMesh.receiveShadow = true;
+  cup.add(cupMesh);
+  goalGlow = new THREE.Mesh(new THREE.CircleGeometry(0.28, 26), MAT.glow);
+  goalGlow.rotation.x = -Math.PI / 2;
+  goalGlow.position.y = -0.18;
+  cup.add(goalGlow);
+  goalLight = new THREE.PointLight(0xffb347, 2.2, 5.0, 2);
+  goalLight.position.set(0, 0.45, 0);
+  cup.add(goalLight);
+  goalHalo = new THREE.Mesh(
+    new THREE.RingGeometry(0.66, 0.84, 44),
+    new THREE.MeshBasicMaterial({ color: 0xffa63c, transparent: true, opacity: 0.3, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  goalHalo.rotation.x = -Math.PI / 2;
+  goalHalo.position.y = 0.008;
+  cup.add(goalHalo);
+  levelGroup.add(cup);
+
+  /* ---- moving wall ---- */
+  mover = null;
+  if (L.mover) {
+    const M = L.mover;
+    const mg = new RoundedBoxGeometry(M.w, WALL_H * 0.92, M.h, 3, 0.06);
+    const mm = new THREE.Mesh(mg, new THREE.MeshPhysicalMaterial({
+      map: rep(texWall, 0.9), bumpMap: rep(texWall, 0.9), bumpScale: 0.3,
+      roughness: 0.35, clearcoat: 0.4, envMapIntensity: 0.45,
+    }));
+    mm.castShadow = true;
+    mm.receiveShadow = true;
+    mm.position.set(cellX(M.min), WALL_H * 0.46, cellZ(M.z));
+    levelGroup.add(mm);
+    mover = {
+      mesh: mm, min: cellX(M.min), max: cellX(M.max), speed: M.speed, t: 0,
+      w: M.w, h: M.h, z: cellZ(M.z), x: cellX(M.min), vx: 0,
+      box: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 },
+    };
+  }
+  resetMarble();
+}
+
+/* ================================================================== physics */
+const P = {
+  x: 0, z: 0, vx: 0, vz: 0, y: MR,
+  state: 'idle',        // idle | roll | fall | win
+  vy: 0, t: 0, fade: 1,
+};
+const spin = new THREE.Quaternion();
+const dq = new THREE.Quaternion();
+const axisV = new THREE.Vector3();
+
+function resetMarble() {
+  P.x = startAt.x; P.z = startAt.z;
+  P.vx = 0; P.vz = 0; P.y = MR; P.vy = 0;
+  P.state = 'roll'; P.t = 0; P.fade = 1;
+  spin.identity();
+  marble.quaternion.identity();
+  marble.position.set(P.x, P.y, P.z);
+  marble.scale.setScalar(1);
+  marble.visible = true;
+  MAT.marble.opacity = 1;
+  MAT.marble.transparent = false;
+}
+
+function circleBox(box, rest) {
+  const cx = clamp(P.x, box.minX, box.maxX);
+  const cz = clamp(P.z, box.minZ, box.maxZ);
+  let dx = P.x - cx;
+  let dz = P.z - cz;
+  const d2 = dx * dx + dz * dz;
+  if (d2 > MR * MR) return 0;
+  let nx, nz, d = Math.sqrt(d2);
+  if (d > 1e-5) {
+    nx = dx / d; nz = dz / d;
+    P.x += nx * (MR - d);
+    P.z += nz * (MR - d);
+  } else {
+    const l = P.x - box.minX, r = box.maxX - P.x, t = P.z - box.minZ, b = box.maxZ - P.z;
+    const m = Math.min(l, r, t, b);
+    if (m === l) { nx = -1; nz = 0; P.x = box.minX - MR; }
+    else if (m === r) { nx = 1; nz = 0; P.x = box.maxX + MR; }
+    else if (m === t) { nx = 0; nz = -1; P.z = box.minZ - MR; }
+    else { nx = 0; nz = 1; P.z = box.maxZ + MR; }
+  }
+  let rvx = P.vx - (box.vx || 0);
+  let rvz = P.vz - (box.vz || 0);
+  const vn = rvx * nx + rvz * nz;
+  if (vn >= 0) return 0;
+  const e = -vn < 0.5 ? 0.05 : rest;
+  rvx -= (1 + e) * vn * nx;
+  rvz -= (1 + e) * vn * nz;
+  rvx *= 0.985; rvz *= 0.985;
+  P.vx = rvx + (box.vx || 0);
+  P.vz = rvz + (box.vz || 0);
+  return -vn;
+}
+
+function stepPhysics(dt) {
+  if (P.state !== 'roll') return;
+  // gravity along the tilted board plane
+  const ax = -GRAV * Math.sin(tilt.z);
+  const az = GRAV * Math.sin(tilt.x);
+  P.vx += ax * dt;
+  P.vz += az * dt;
+  // rolling friction
+  const damp = Math.exp(-0.75 * dt);
+  P.vx *= damp;
+  P.vz *= damp;
+  P.x += P.vx * dt;
+  P.z += P.vz * dt;
+
+  // mover velocity for this step
+  if (mover) {
+    mover.t += dt;
+    const span = mover.max - mover.min;
+    const nx = mover.min + span * (0.5 - 0.5 * Math.cos(mover.t * mover.speed));
+    mover.vx = (nx - mover.x) / dt;
+    mover.x = nx;
+    mover.box.minX = mover.x - mover.w / 2;
+    mover.box.maxX = mover.x + mover.w / 2;
+    mover.box.minZ = mover.z - mover.h / 2;
+    mover.box.maxZ = mover.z + mover.h / 2;
+    mover.mesh.position.x = mover.x;
+  }
+
+  let hit = 0;
+  for (let it = 0; it < 2; it++) {
+    for (const b of colliders) hit = Math.max(hit, circleBox(b, REST));
+    if (mover) hit = Math.max(hit, circleBox(mover.box, REST));
+  }
+  if (hit > 0.55) SFX.click(hit);
+
+  // holes
+  for (const h of holes) {
+    const dx = P.x - h.x;
+    const dz = P.z - h.z;
+    if (dx * dx + dz * dz < FALL_R * FALL_R) { startFall(); return; }
+  }
+  // goal
+  const gx = P.x - goalAt.x;
+  const gz = P.z - goalAt.z;
+  if (gx * gx + gz * gz < GOAL_R * GOAL_R) winLevel();
+}
+
+function startFall() {
+  if (P.state !== 'roll') return;
+  P.state = 'fall';
+  P.t = 0;
+  P.vy = -0.6;
+  SFX.fall();
+  showFallToast();
+}
+
+function winLevel() {
+  if (P.state !== 'roll') return;
+  P.state = 'win';
+  P.t = 0;
+  SFX.win();
+}
+
+function updateMarble(dt) {
+  if (P.state === 'roll') {
+    marble.position.set(P.x, MR, P.z);
+    const sp = Math.hypot(P.vx, P.vz);
+    if (sp > 0.001) {
+      axisV.set(P.vz / sp, 0, -P.vx / sp);
+      dq.setFromAxisAngle(axisV, sp * dt / MR);
+      spin.premultiply(dq);
+      marble.quaternion.copy(spin);
+    }
+  } else if (P.state === 'fall') {
+    P.t += dt;
+    P.vy -= GRAV * 0.55 * dt;
+    P.y += P.vy * dt;
+    P.x += P.vx * dt * 0.4;
+    P.z += P.vz * dt * 0.4;
+    P.vx *= Math.exp(-2 * dt);
+    P.vz *= Math.exp(-2 * dt);
+    marble.position.set(P.x, P.y, P.z);
+    const sp = Math.hypot(P.vx, P.vz);
+    if (sp > 0.001) {
+      axisV.set(P.vz / sp, 0, -P.vx / sp);
+      dq.setFromAxisAngle(axisV, sp * dt / MR);
+      spin.premultiply(dq);
+      marble.quaternion.copy(spin);
+    }
+    if (P.t > 0.55) {
+      const k = clamp((P.t - 0.55) / 0.35, 0, 1);
+      marble.scale.setScalar(1 - k * 0.9);
+      MAT.marble.transparent = true;
+      MAT.marble.opacity = 1 - k;
+    }
+    if (P.t > 0.95) {
+      drops++;
+      updateHud();
+      buildLevel(levelIndex);
+      timer = 0;
+    }
+  } else if (P.state === 'win') {
+    P.t += dt;
+    const k = clamp(P.t / 0.45, 0, 1);
+    marble.position.set(lerp(P.x, goalAt.x, k), lerp(MR, 0.03, k), lerp(P.z, goalAt.z, k));
+    if (P.t > 0.75 && !P.done) { P.done = true; finishLevel(); }
+  }
+}
+
+/* ==================================================================== audio */
+const SFX = {
+  ctx: null, master: null, rollGain: null, rollBand: null, rollSrc: null, noise: null, on: true,
+  init() {
+    if (this.ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = this.ctx = new AC();
+    this.master = ctx.createGain();
+    this.master.gain.value = 0.85;
+    this.master.connect(ctx.destination);
+    // white noise buffer, reused for rolling + clicks
+    const len = ctx.sampleRate * 2;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      last = last * 0.72 + w * 0.28;
+      d[i] = last * 0.9;
+    }
+    this.noise = buf;
+    // rolling rumble: looping noise through a moving band pass
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = 320;
+    band.Q.value = 0.9;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 2200;
+    const g = ctx.createGain();
+    g.gain.value = 0;
+    src.connect(band); band.connect(lp); lp.connect(g); g.connect(this.master);
+    src.start();
+    this.rollSrc = src; this.rollBand = band; this.rollGain = g;
+  },
+  setRoll(speed) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const v = this.on ? clamp(speed / 7, 0, 1) : 0;
+    this.rollGain.gain.setTargetAtTime(v * 0.16, t, 0.06);
+    this.rollBand.frequency.setTargetAtTime(240 + speed * 130, t, 0.08);
+  },
+  click(v) {
+    if (!this.ctx || !this.on) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const amp = Math.min(0.42, 0.045 + v * 0.075);
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.playbackRate.value = 0.9 + Math.random() * 0.4;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 780 + Math.random() * 900;
+    bp.Q.value = 1.6;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(amp, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.085);
+    src.connect(bp); bp.connect(g); g.connect(this.master);
+    src.start(t); src.stop(t + 0.1);
+    const o = ctx.createOscillator();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(230 + Math.random() * 90, t);
+    o.frequency.exponentialRampToValueAtTime(120, t + 0.07);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(amp * 0.5, t);
+    og.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+    o.connect(og); og.connect(this.master);
+    o.start(t); o.stop(t + 0.09);
+  },
+  tone(freq, dur, amp, type, when) {
+    if (!this.ctx || !this.on) return;
+    const ctx = this.ctx, t = ctx.currentTime + (when || 0);
+    const o = ctx.createOscillator();
+    o.type = type || 'sine';
+    o.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(amp, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(this.master);
+    o.start(t); o.stop(t + dur + 0.05);
+  },
+  fall() {
+    if (!this.ctx || !this.on) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(430, t);
+    o.frequency.exponentialRampToValueAtTime(85, t + 0.6);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.22, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.65);
+    o.connect(g); g.connect(this.master);
+    o.start(t); o.stop(t + 0.7);
+  },
+  win() {
+    this.tone(660, 0.5, 0.16, 'sine', 0);
+    this.tone(880, 0.5, 0.14, 'sine', 0.11);
+    this.tone(1320, 0.7, 0.12, 'sine', 0.22);
+  },
+  tick() { this.tone(520, 0.09, 0.07, 'triangle', 0); },
+};
+
+/* ===================================================================== tilt */
+const tilt = { x: 0, z: 0 };
+const tiltT = { x: 0, z: 0 };
+const keys = Object.create(null);
+let dragging = false;
+let dragBase = { x: 0, y: 0, tx: 0, tz: 0 };
+
+addEventListener('keydown', e => {
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  keys[e.code] = true;
+  SFX.init();
+  if (e.code === 'KeyM') toggleMute();
+  if (e.code === 'KeyR' && mode === 'play') { buildLevel(levelIndex); timer = 0; P.done = false; SFX.tick(); }
+  if (e.code === 'Escape' && mode !== 'menu') toMenu();
+  if (mode === 'menu') {
+    if (e.code === 'Digit1') startLevel(0);
+    if (e.code === 'Digit2') startLevel(1);
+    if (e.code === 'Digit3') startLevel(2);
+    if (e.code === 'Enter') startLevel(Math.min(2, unlocked));
+  }
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+const cv = renderer.domElement;
+cv.addEventListener('pointerdown', e => {
+  SFX.init();
+  if (mode !== 'play') return;
+  dragging = true;
+  dragBase = { x: e.clientX, y: e.clientY, tx: tiltT.x, tz: tiltT.z };
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  tiltT.z = clamp(dragBase.tz + (e.clientX - dragBase.x) * 0.0016, -MAX_TILT, MAX_TILT);
+  tiltT.x = clamp(dragBase.tx + (e.clientY - dragBase.y) * 0.0016, -MAX_TILT, MAX_TILT);
+});
+addEventListener('pointerup', () => { dragging = false; });
+addEventListener('pointercancel', () => { dragging = false; });
+
+function updateTilt(dt) {
+  if (!dragging && mode === 'play') {
+    const up = keys.KeyW || keys.ArrowUp;
+    const dn = keys.KeyS || keys.ArrowDown;
+    const lf = keys.KeyA || keys.ArrowLeft;
+    const rt = keys.KeyD || keys.ArrowRight;
+    tiltT.x = (dn ? MAX_TILT : 0) + (up ? -MAX_TILT : 0);
+    tiltT.z = (lf ? MAX_TILT : 0) + (rt ? -MAX_TILT : 0);
+  } else if (mode !== 'play' && !dragging) {
+    tiltT.x = 0; tiltT.z = 0;
+  }
+  const k = 1 - Math.exp(-9 * dt);
+  tilt.x = lerp(tilt.x, tiltT.x, k);
+  tilt.z = lerp(tilt.z, tiltT.z, k);
+  boardGroup.rotation.set(tilt.x, 0, tilt.z);
+}
+
+/* ======================================================================= UI */
+const $ = id => document.getElementById(id);
+const elHud = $('hud'), elTimer = $('timerBox'), elTime = $('time'), elBest = $('best'),
+  elFalls = $('falls'), elName = $('lvlName'), elSub = $('lvlSub'), elHint = $('hint'),
+  elToast = $('toast'), elMenu = $('menu'), elDone = $('done'), elLvls = $('lvls'),
+  elStat = $('statLine'), elNewBest = $('newBest'), elDoneTitle = $('doneTitle'), elMute = $('muteBtn'),
+  elMenuBtn = $('menuBtn');
+
+const BEST_KEY = 'marbleLab.best.v1';
+let best = [null, null, null];
+try {
+  const raw = localStorage.getItem(BEST_KEY);
+  if (raw) { const p = JSON.parse(raw); if (Array.isArray(p)) best = [p[0] || null, p[1] || null, p[2] || null]; }
+} catch (e) { /* storage unavailable */ }
+function saveBest() { try { localStorage.setItem(BEST_KEY, JSON.stringify(best)); } catch (e) { } }
+
+const fmt = t => (t === null || t === undefined) ? '--.--' : t.toFixed(2);
+
+let mode = 'menu';       // menu | play | done
+let timer = 0;
+let drops = 0;
+let unlocked = 0;
+let lastTime = 0;
+let hintTimer = 0;
+
+function buildMenu() {
+  elLvls.innerHTML = '';
+  LEVELS.forEach((L, i) => {
+    const b = document.createElement('button');
+    b.className = 'lv';
+    b.innerHTML = '<div class="n">board ' + (i + 1) + '</div><div class="t">' + L.name +
+      '</div><div class="b">' + L.holes.length + ' holes &nbsp;·&nbsp; best ' + fmt(best[i]) + '</div>';
+    b.onclick = () => { SFX.init(); SFX.tick(); startLevel(i); };
+    elLvls.appendChild(b);
+  });
+}
+
+function updateHud() {
+  const L = LEVELS[levelIndex];
+  elName.textContent = 'Board ' + (levelIndex + 1) + ' — ' + L.name;
+  elSub.textContent = L.sub;
+  elBest.textContent = 'best ' + fmt(best[levelIndex]);
+  elFalls.textContent = 'drops ' + drops;
+}
+
+function startLevel(i) {
+  levelIndex = clamp(i, 0, LEVELS.length - 1);
+  buildLevel(levelIndex);
+  timer = 0;
+  drops = 0;
+  P.done = false;
+  mode = 'play';
+  elMenu.classList.remove('on');
+  elDone.classList.remove('on');
+  elHud.classList.add('on');
+  elTimer.classList.add('on');
+  elMenuBtn.classList.add('on');
+  elHint.classList.add('on');
+  hintTimer = 9;
+  updateHud();
+}
+
+function toMenu() {
+  mode = 'menu';
+  elMenu.classList.add('on');
+  elDone.classList.remove('on');
+  elHud.classList.remove('on');
+  elTimer.classList.remove('on');
+  elMenuBtn.classList.remove('on');
+  elHint.classList.remove('on');
+  buildMenu();
+}
+
+let toastT = 0;
+function toast(msg, color) {
+  elToast.textContent = msg;
+  elToast.style.color = color || '#ffd9a0';
+  elToast.classList.add('on');
+  toastT = 1.5;
+}
+function showFallToast() { toast('dropped — board reset', '#ff9f6b'); }
+
+function finishLevel() {
+  const t = timer;
+  const prev = best[levelIndex];
+  const isBest = (prev === null || t < prev);
+  if (isBest) { best[levelIndex] = t; saveBest(); }
+  unlocked = Math.max(unlocked, Math.min(LEVELS.length - 1, levelIndex + 1));
+  P.state = 'idle';
+  mode = 'done';
+  const last = levelIndex === LEVELS.length - 1;
+  elDoneTitle.textContent = last ? 'All boards complete!' : 'Board ' + (levelIndex + 1) + ' complete';
+  elStat.innerHTML = 'time <b>' + fmt(t) + '</b> s &nbsp;·&nbsp; best <b>' + fmt(best[levelIndex]) + '</b> s';
+  elNewBest.textContent = isBest ? '★ new personal best ★' : '';
+  $('nextBtn').style.display = last ? 'none' : '';
+  elDone.classList.add('on');
+  updateHud();
+}
+
+$('nextBtn').onclick = () => { SFX.tick(); startLevel(levelIndex + 1); };
+$('replayBtn').onclick = () => { SFX.tick(); startLevel(levelIndex); };
+$('menuBtn2').onclick = () => { SFX.tick(); toMenu(); };
+elMenuBtn.onclick = () => { SFX.tick(); toMenu(); };
+
+function toggleMute() {
+  SFX.on = !SFX.on;
+  elMute.textContent = 'sound: ' + (SFX.on ? 'on' : 'off');
+  if (!SFX.on) SFX.setRoll(0);
+}
+elMute.onclick = () => { SFX.init(); toggleMute(); };
+
+/* ============================================================ post + render */
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.38, 0.62, 0.88);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
+});
+
+buildMenu();
+buildLevel(0);
+P.state = 'idle';
+
+const clock = new THREE.Clock();
+let acc = 0;
+const FIXED = 1 / 120;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, clock.getDelta());
+  const now = clock.elapsedTime;
+
+  updateTilt(dt);
+
+  if (mode === 'play') {
+    acc += dt;
+    let n = 0;
+    while (acc >= FIXED && n < 12) { stepPhysics(FIXED); acc -= FIXED; n++; }
+    if (acc > FIXED) acc = 0;
+    if (P.state === 'roll') {
+      timer += dt;
+      elTime.textContent = timer.toFixed(2);
+    }
+    SFX.setRoll(P.state === 'roll' ? Math.hypot(P.vx, P.vz) : 0);
+    if (hintTimer > 0) {
+      hintTimer -= dt;
+      if (hintTimer <= 0) elHint.classList.remove('on');
+    }
+  } else {
+    SFX.setRoll(0);
+  }
+
+  updateMarble(dt);
+
+  // goal glow pulse
+  if (goalLight) {
+    const p = 0.75 + 0.25 * Math.sin(now * 2.6);
+    goalLight.intensity = 3.0 * p + (P.state === 'win' ? 5 : 0);
+    MAT.glow.emissiveIntensity = 2.1 + 0.9 * p;
+    goalHalo.material.opacity = 0.28 + 0.16 * p;
+    goalHalo.scale.setScalar(1 + 0.06 * Math.sin(now * 2.6));
+  }
+
+  if (toastT > 0) {
+    toastT -= dt;
+    if (toastT <= 0) elToast.classList.remove('on');
+  }
+
+  composer.render();
+}
+animate();
+</script>
+</body>
+</html>
