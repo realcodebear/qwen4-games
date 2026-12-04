@@ -6,83 +6,97 @@ R2 (kept): full art pass - ACES + bloom, brighter wheat, stubble, steep 3/4
 chase cam + sight-line guard, new skies, mountains/clouds/trees/pond/windmill/
 yard props, glassmorphism HUD. R3/R4 (kept): 10-level campaign with shapes,
 stars, skins, localStorage, golden sheaves, chain multiplier, popups, load
-count, per-level goals and clocks.
-R5 (kept): wheat reshaped into slim stalks + tapered ear, plots enlarged to
-fill the yard, sky/fog matched, neighbouring farms + hedgerows, camera raised.
+count, per-level goals and clocks. R5 (kept): slim wheat stalks, plots enlarged
+to fill the yard, sky/fog matched, neighbouring farms + hedgerows.
+R6 (kept): camera rebuilt for sky-in-frame + feel, wheat tuft v2, own stubble
+mesh, fog/horizon retune, smaller dust, steering authority, guidance at 45%.
 
-## Round 6 (this round) - focus: bugs, controls, camera, game feel
-Playtested with 8+ screenshots: menu, first seconds of play, driving, turning,
-all 3 cameras, day + sunset, auto drive, win panel, fail panel, restart.
+## Round 7 (this round) - focus: visual quality / art direction
+Playtested with 16 screenshots: menu, first seconds, driving, turning, day,
+sunset, overview, cinematic, win panel, dust/straw close-ups.
 
-### The 10 worst problems found at the start of the round
-1. **No sky in the chase camera at all.** The follow rig pitched the camera
-   29 deg down with a 56 deg FOV, so the horizon sat above the top edge of the
-   screen. Every gameplay shot was ground and haze.
-2. **Wheat still read as yellow cheese wedges.** Five wide stacked boxes per
-   cell = a stepped pyramid, flat saturated yellow, identical grid rhythm.
-3. **The cut swath was a field of flat brown diamonds** - the old "stubble"
-   was the same head geometry squashed and widened 1.32x, so harvested ground
-   looked like scattered rubble plates.
-4. **The horizon was a grey-green wash**: fog near/far were 420/1150 so the
-   mountains at r 430-620 were only 25% fogged and read as grey lumps.
-5. **The dust puffs were giant pale cubes.** puffPool boxes were 0.6 units and
-   spawned at scale 1.2-2.2 (up to 1.3 units) at 42% opacity - behind the
-   header they looked like a trail of white rubble.
-6. **Steering was dead at low speed** (authority ramped from 0 at 0 km/h) and
-   the wheel wound on slowly, so lining up a row took two attempts.
-7. **The camera never reacted to what it was doing** - no shake, roll or FOV
-   change while cutting, so driving through wheat felt like driving on grass.
-8. **The barn gave no guidance until the tank was 80% full**, by which time you
-   had 20 s of clock left and no idea where the pad was.
-9. **The menu backdrop was an ugly top-down of the plot** with the grey
-   mountains in shot and the combine invisible; the overlay was so dark it
-   looked like a bug.
-10. **The overview camera turned the whole world to milk** because it sits 140
-    units up while the fog was tuned for a ground-level camera.
+### The 10 worst problems at the start of the round
+1. **Everything was paper.** Every material was MeshLambert - no specular
+   anywhere, so the combine, silo, glass and paint all read as flat card.
+2. **The lighting was flat and washed out.** sun 2.0 + hemi 0.55 + a strong
+   ambient pushed the crop and the soil through ACES into white; nothing had
+   a bright side and a dark side.
+3. **Shadows were mush.** `normalBias 0.6` on a 300-unit shadow frustum meant
+   the combine barely cast a contact shadow, and the map was static at the
+   world centre so detail far from it was blurry or missing.
+4. **The dust puffs were literal cubes** - 0.4-unit opaque-ish boxes at 30%
+   opacity, up to 0.9 units, which read as white rubble tumbling behind the
+   machine. The straw "particles" were the same cubes, only brown.
+5. **The crop could not close over the soil.** Seven thin stems per 2-unit
+   cell left the bed showing everywhere, so the field looked like a carrot
+   field of scattered sprouts rather than a wheat canopy.
+6. **The soil was dark chocolate** and the cut swath was indistinguishable
+   from unploughed ground; the stubble was too short to read.
+7. **The horizon was three problems at once**: white paper-cone mountains at
+   r 470 close enough to be in the shot, a milk-white fog band starting at
+   150 units, and neighbouring farm patches that from the overview camera were
+   flat untextured tan trapezoids floating in the grass.
+8. **The combine disappeared into the crop.** The header was the same red as
+   the body trim, the rear grille caught the blue fill light and turned cyan,
+   and the camera sat low enough that the wheat hid the whole machine.
+9. **The HUD was a debug panel**: 25px title, four equal-weight 14px bars, a
+   1.5px grey border, and a minimap that was one flat beige square.
+10. **Sunset was a pink fog bath** - a low sun pointing away from the camera,
+    a pink hemi dome and no fill, so every unlit face (including the barn
+    roof) went to black.
 
 ### What changed
-- **Camera rebuilt for feel.** Follow rig is now CAM_Y 13.4 / D 20.5 / look 16
-  ahead at y 3.0 -> a 15 deg pitch, so the machine, the header, the swath and a
-  real band of sky are all in frame. Distance grows with speed (+0.24/unit),
-  FOV 55 -> 64 with speed, the camera rolls 2 deg into corners, and cutting
-  wheat adds a continuous low rumble (`cutShake`) on top of the impact shake.
-- **Wheat rebuilt again, as a tuft**: three grain ears at different heights and
-  offsets plus four thin leaf spikes, drawn with a steeper baked base-to-tip
-  gradient. 13 boxes per plant, ~60 fps. Colour pushed to warm gold (H .103,
-  S .95, L .38-.55) with the old three-frequency patchiness kept.
-- **Stubble is its own InstancedMesh** (3 short spikes, 0.35 units) in pale
-  straw; cut cells now zero the stalk and head instead of squashing them into
-  plates. The harvested strip reads as dark soil with straw stubble.
-- **Sky/horizon**: fog near/far 150/620 (day) and 170/680 (sunset) with the fog
-  colour identical to the sky horizon, mountains lowered to 30-74 units, moved
-  out to r 470-660 and tinted blue-grey, so the horizon is soft blue haze.
-- **Dust puffs** shrunk to 0.4 units at 30% opacity; skid dust added when the
-  machine is wound over above 6.5 speed.
-- **Steering**: input damping 17 on / 22 off, authority floor 0.2 so you can
-  always nudge the machine into line, turn rate 2.55 rad/s easing to 1.48.
-- **Guidance**: the unload pad ring, beacon beam and the BARN arrow now appear
-  at 45% tank instead of 80%.
-- **Menu**: low orbiting camera at the combine's shoulder with sky in shot;
-  overlay lightened (blur 1.5px, max dark 0.52).
-- **Per-camera fog**: the overview lerps the fog out to 2.6x range so the farm
-  stays readable from 140 units up.
+- **Materials**: `M()` is now MeshPhong (shininess + a dark specular) for every
+  prop and the machine; a new `ML()` (Lambert) is used only for the ground and
+  the instanced crop where the specular costs frames and adds nothing.
+- **Light rig**: sun 1.85 with a 190-unit shadow box that **rides with the
+  harvester** every frame (crisp contact shadows everywhere), `normalBias`
+  0.6 -> 0.32, a new cool `fill` directional from the opposite side, hemi
+  rebalanced, exposure 1.18 -> 0.96, and the sun disc narrowed so bloom stops
+  blowing a white hole in the sky.
+- **Wheat rebuilt as a real tuft**: new `mergeBlades()` builds each blade with
+  its pivot at the soil, leans it and yaws it, and bakes a two-tone gradient
+  (dark root -> bright tip, cooler stem / warmer ear) into the vertex colours,
+  so the canopy fakes its own occlusion. 9 stems + 5 leaves + 5 ears per plant,
+  instance scale pushed to 1.8-2.35 so the canopy closes, hue pushed to a
+  warmer gold, and only the ears cast shadow (the stems were 20 fps of
+  invisible shadow work).
+- **Particles rewritten**: straw is now a 0.62 x 0.1 sliver that tumbles, grain
+  a small kernel, and dust is a new **GL-point sprite pool** (`makeDustPool`,
+  one draw call, soft radial falloff in the fragment shader, per-particle size,
+  alpha and colour, dust grows and drifts as it fades) - no cubes anywhere.
+- **Soil**: new tilled texture - lit ridge crests, shaded troughs, straw
+  flecks and sun-bleached drifts - plus taller, paler stubble so the cut swath
+  reads immediately.
+- **Horizon**: mountains pushed to r 640-900 and tinted blue-grey, fog pushed
+  to 250/780 (day) and 240/780 (sunset) so they melt into haze, and the
+  neighbouring farm patches got a crop-row texture + a softer headland strip.
+- **Combine**: deep-green body with real specular, cream cab, **amber cutter
+  bar** with a dark knife rail under it, non-cyan grille.
+- **Camera**: 15.6 high / 21.5 back / look 3.8 - the machine clears the crop
+  but the header, the swath and a band of sky are all still in frame.
+- **Sunset**: warm low sun (2.75) from higher up so it rakes across the crop,
+  purple-violet fill, warmer hemi, exposure 1.0 - golden hour instead of pink
+  fog.
+- **HUD**: tighter panel (21px title, 12.5px rows, 10px bars), a gold hairline
+  under the title, a bigger tabular clock, warmer borders, and a minimap with
+  darker grass, a grid, brighter standing wheat and a darker cut colour.
+- Popups got a 4-way dark outline so they stay readable over bright wheat.
 
 ### Still weak (start the next round here)
-- **The wheat tuft is still recognisably boxy up close** - from the chase cam
-  it reads as wheat, but a cinematic pass shows spikes. A crossed-plane canopy
-  with a wind shader would fix it properly.
-- **The soil in the swath is very dark chocolate**; the stubble reads but the
-  contrast is a little muddy. A lighter tilled texture + a straw windrow ridge
-  along each pass would sell the harvest more.
-- **Auto drive still wanders on the headland U-turns** on the big square
-  plots (it cuts a clean serpentine in the middle but drifts a metre or two
-  over the fence at the ends).
-- **The header is hard to read from behind** - it is the same red as the
-  body trim and disappears against the crop at sunset. A bright yellow cutter
-  bar and a header-down shadow would help.
-- **No cut-scene for level start**: the machine just appears; a 1 s "engine
-  start" beat (reel spin-up, exhaust puff, camera sweep) would make the first
-  10 seconds land harder.
-- Sunset still costs ~15% of the frame budget versus day in headless Chrome.
+- **The tuft still reads as a spiky shrub up close** (like a small palm). A
+  crossed-plane canopy with a wind shader, or 3D-angled blade quads, is the
+  honest fix; the box version has now given what it can.
+- **Cut ground is a flat brown plane.** A windrow ridge of straw piled along
+  each pass, and tyre tracks in the soil, would sell the harvest far better
+  than the current stubble alone.
+- **The combine is still a green box from behind.** The cab, the auger and the
+  grain tank are the story and none of them read at chase distance; it needs a
+  silhouette pass (tapered body, visible auger, darker glass).
+- **Dust is now subtle but so subtle it barely exists** at 0.105 alpha; it
+  wants a warmer tan colour and a few big slow puffs on impacts instead.
+- **No level-start beat**: the machine just appears in the field.
+- The overview camera still shows the farm as a flat toy map; it could use a
+  slow drift and a vignette to feel intentional.
 - `window.__h` debug hook is still in the file.
 - Sound mix is still unverifiable headless.
