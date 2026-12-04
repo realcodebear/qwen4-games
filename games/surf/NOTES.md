@@ -2,80 +2,83 @@
 
 ## What the game is
 Chase-cam surfing on one long living wave. Ride the face (A/D carve up & down, W pump,
-S stall/duck), launch off the lip with Space for spins/flips/grabs, duck into barrels for
-big points, collect golden shells for combo. 7 beaches, 1-3 stars, boards + wetsuits unlock.
-`#all` in the URL unlocks everything. Wave height varies down the line (sets & lulls).
+S stall/duck), launch off the lip with Space for spins/flips/grabs, duck into barrels,
+collect golden shells for combo. **9 beaches + an endless Score Attack mode**, 1-3 stars,
+boards + wetsuits unlock. `#all` unlocks everything. Sets & lulls vary the wave down the line.
 
 ## Round 1 — bugs, camera, game feel
-Fixed the fatal `G.auto` attract-mode bug (keys did nothing), rebuilt the chase rig
-(down-the-line, swings outboard into carves), gave the wave a real lip + sets and lulls,
-re-based scoring so the targets are reachable, fixed the dead Space launch, spins count in
-180s with a live degree counter, level 1 got hazards, shells are readable and magnetised,
-bigger wipeout, HUD reworked (board pips, ride timer, target, face-height gauge).
+Killed the dead attract-mode bug, rebuilt the chase rig, gave the wave a real lip + sets
+and lulls, re-based scoring, fixed the dead Space launch, spins count in 180s, hazards,
+shells magnetised, bigger wipeout, HUD reworked.
 
-## Round 2 (this round) — art direction: lighting, water, materials, HUD
-### The 10 worst problems, seen in shot.mjs frames
-1. **The wave face was a featureless flat cyan wall** filling the right half of every frame —
-   no ripples, no form, no glitter. It read as a plastic sheet / fog.
-2. **Everything was washed-out grey-blue.** "Sunny tropical" looked like an overcast morning:
-   fog started at 340 m, the sky never reached full blue, clouds were grey blobs.
-3. **The rider was a silhouette.** The sun sat in front of the camera, so the surfer's back
-   (the only side we ever see) was unlit — a red slab with a black dot for a head.
-4. **The lip was a milky veil**, not a curl: a 1 m translucent sheet smeared across the frame.
-5. **The beach was a flat tan plane** with sparse props — no grain, no wet/dry separation.
-6. **The far-field water was covered in white "scratch" streaks** (two hard sine lines) that
-   read as rendering artefacts, not swell.
-7. **Composition:** the rider was ~55 px tall in a frame that was 45% empty sky; fov 60-69.
-8. **Menu was an opaque cream slab** over a navy void — you never saw the world you were about to surf.
-9. **Trick HUD lied**: on the ground it showed a green "0° RELEASE - LAND IT" (0 is a multiple of 180).
-10. **Nothing popped**: bloom 0.26/0.9, exposure 0.98, grade saturation 1.14 — flat and timid.
+## Round 2 — art direction: lighting, water, materials, HUD
+Re-lit and re-textured the water (ripple normals, form shading, cast shadow, striations),
+moved the sun to a low side key, sky/fog/exposure/saturation up, rebuilt the lip curl,
+procedural sand texture, tighter camera, translucent menu, trick HUD fix, softened far swell.
+
+## Round 3 (this round) — camera that shows the world + real new content
+### The 10 worst problems I saw in shot.mjs frames
+1. **The tropical set was invisible during play.** The wave wall (9-16 m) sat between the
+   camera and the beach, so 50% of every frame was flat open sea and 25% empty sky. Palms,
+   huts, parasols, lighthouse and cliffs only appeared during an aerial.
+2. **The camera floated absurdly above the rider on big waves** (levels 5-7 + sets), pushing
+   him into the bottom 15% of the frame, half cut off.
+3. **Nothing new after beach 1.** 7 levels were reskins: same 4 static hazards, same goals.
+4. **Hazards had zero telegraph.** Rocks/jellies/log-sized things are 1-2 px until they hit you.
+5. **No rhythm.** The ride was a flat 60-90 s of identical scoring; nothing to build to.
+6. **The wake trail rendered as a hard-edged opaque white quad** right under the board.
+7. **Shell halos blew out** to giant yellow donuts as they approached the camera.
+8. **The menu grid was 7 identical cream cells**; no sense of a bonus mode or escalation.
+9. **The night/dusk idea was unused** — every beach was the same midday palette.
+10. **Score Attack / long-run play did not exist** — no "one more try" mode, no global best.
 
 ### What I changed
-- **Water shader re-lit and re-textured** (the big one):
-  added a `rip()` ripple height field sampled 3x to perturb the normal, so every square metre of
-  the face has moving chop and real specular; deepened the colour ramp (pale surf at the sand →
-  jade face → deep blue channel), added form shading (dark trough, lit wall), a cast shadow the
-  crest throws onto the face below it, thin-water glow under the lip, long striations of thick
-  water running down the wall, fine grain, a much stronger sun-glitter path, and stronger
-  sub-surface glow through the lip.
-- **Sun moved to a low side key** `(-0.82, 0.44, 0.20)`: the rider is now side-lit and readable,
-  shadows stretch across the wave and the beach, and the water gets a proper glitter field.
-  Added a warm sand-bounce fill from behind the camera + a cool rim light; hemi rebalanced.
-- **Sky/fog/exposure/grade**: sky reaches full blue by 35° elevation instead of 55°, fog pushed to
-  520-2500 m (ocean 300-1500) so the beach is no longer dissolved, exposure 0.98 → 1.06,
-  saturation 1.14 → 1.24, bloom 0.44/0.62/0.80.
-- **Lip rebuilt**: fatter curl (R = 18% of wave height, 1.25-3.0 m), 13 sweep segments, sections
-  peel away down the line so the crest is not a solid fence, and the shader now renders it as
-  water — jade body, churning white where it is thrown, dark glassy underside, crisp edge,
-  faded out past 120 m so it stops veiling the face.
-- **Beach**: procedural sand-grain/ripple canvas texture (repeat 34x170) on the sand, deeper wet
-  band, warmer dry sand, greener vegetation line. Clouds are warm-white cumulus now.
-- **Camera**: tighter and lower (dist 7.7→6.5, h 3.0→2.45, ahead 20.5→16.5, fov 60→56) — the
-  rider is ~35% bigger and the wave dominates the frame; aerial/tube/wipeout rigs scaled to match.
-- **Menu**: blurred translucent panel over a darker vignette, attract camera re-aimed down the
-  line toward the beach so the world is visible behind the panel.
-- **Trick HUD** only turns green ("RELEASE - LAND IT") once a spin or flip has actually started.
-- **Far-field swell lines** softened to one gentle set line instead of two hard scratches.
+- **Camera rewritten around "ride just above the lip"** (the big one). The rig now targets
+  `crestY + 1.45`, clamped to `py + 5.6` so monster sets can't throw the rider off screen,
+  with the look point pulled inboard (`side2 -2.2`) and pitched lower (`up 0.45`). Result:
+  you look **down the face and over the lip** — the whole tropical set (palms, huts, parasols,
+  lighthouse, cliffs, beach shadows) is in frame the entire ride, and the wave reads as a
+  ribbon of water instead of a wall. Tube/aerial/wipeout rigs unchanged in spirit.
+- **NEW MECHANIC — SET WAVES.** Every 22-38 s a set rolls through for 19 s: the whole wave
+  scales up 22% (ocean + lip `scale.y`), an orange pulsing **SET WAVE x2** chip counts down
+  with a draining bar, and **every point source doubles** (flow, tricks, tubes, shells).
+  Banner + cheer + flash + shake on arrival. It is now a rhythm you play around, not a flat ride.
+- **NEW HAZARD — DRIFTWOOD LOGS.** A 6.4 m rolling log with bark bands, branch stubs, a wake
+  halo and a spin; it **drifts across the face** (`driftFp`), so unlike every old hazard it
+  moves in the direction you have to dodge. Elliptical hit box, wood-chip burst on impact.
+- **NEW MODE — SCORE ATTACK (endless).** No finish line: one endless wave, 3 wipeouts,
+  escalating hazards, all 5 hazard types live from the start, stars from score
+  (6k / 13k / 24k), best score in localStorage, own panel copy ("Legend of the Reef").
+  Unlocks at 4 total stars; orange grid cell marked BONUS MODE.
+- **TWO NEW BEACHES.** 8 *Driftwood Run* (logs as the headline hazard) and
+  9 *Moonlight Reef* — a real **night level**: indigo sky, cool moonlight key, dimmer hemi,
+  tighter fog, cool grade, glowing turquoise water. Looks completely different from beach 1.
+- **HAZARD TELEGRAPH.** A bottom-centre warning pill shows the nearest threat within 90 m,
+  its distance, and which way to move ("DRIFTWOOD 24 m · CARVE UP ▲" / "YOU ARE IN THE LINE"),
+  turning red and blinking inside 26 m.
+- Fixes: trail ribbon now fades in at the tail (no hard quad), shell halo shrunk and
+  distance-attenuated, save arrays padded for the new levels, endless HUD shows distance
+  ridden / shells collected / star pace instead of a distance target.
 
 ### Verified with shot.mjs
-Menu, ride, carve up/down, aerial + spin counter, beach view, `#all`. Zero console errors.
+Menu (10 cells), beach 1/4/7/8/9 rides, set wave, Score Attack run + 3-star end panel,
+wipeout + fail panel, `#all`. Zero console errors.
 
 ### Still weak — start the next round here (be honest)
-- **The lower half of the wave face is still a smooth gradient.** The ripple normals only bite in
-  the mid-field; within ~8 m of the camera the surface is still too smooth, and the near-lip
-  quarter of the wall is pale. It needs higher-frequency detail and a darker, more saturated
-  face colour near the bottom of the frame.
-- **The lip is better but still not a barrel.** It reads as a curling edge now, not a hollow
-  tube. There is no hood/curtain mesh over the rider inside a tube, so the tube moment is still
-  only "camera tucks in + slow-mo".
-- **The composition is still water-heavy.** At mid-face height the left 50% of the frame is open
-  sea; the tropical set (palms, huts, lighthouse, cliffs) is only visible when you carve high.
-  A more inboard camera, or a shoreline that bends into the frame, would fix it.
-- **The surfer is still the weakest model in the frame**: blocky torso, no shirt detail, no
-  board shorts, and the limbs read as sticks at speed. Needs a proper stylised character pass.
-- **Clouds are flat-shaded icosahedra** — brighter now, but still blobs, not cumulus silhouettes.
-- **No hazard telegraph in the HUD** (rocks/jellies are visible but small and unmarked in your lane).
+- **The wave still has no volume.** From above it is a surface sheet; the lip is a white
+  ridge, not a hollow barrel. There is no hood/curtain mesh over the rider in a tube.
+- **The lower-left third of the frame is a smooth cyan gradient.** Near-field ripple detail
+  still dies out; the face needs higher-frequency chop and a darker, more saturated trough.
+- **The rider is still a doll.** He stands bolt upright; no crouch, bent knees or board angle
+  that reads at speed, and arms stick straight out. Needs a real pose pass.
+- **Beach props look scattered and floaty.** The dark rocks on the sand read as debris,
+  parasols/huts have no contact shadows, and the sea stacks are white-ringed blobs.
 - **Score targets are still estimated, not measured** by a bot that actually plays the level.
-- **Audio is sparse**: no music bed, no crowd, no carve whoosh on a direction change.
-- **The sand texture repeats visibly** in the mid-distance (34x170 tiling) — needs a second,
-  larger-scale variation layer.
+  I have not verified that any beach is winnable at 3 stars.
+- **Set waves are visual + a multiplier only.** They should also change the wave shape
+  (bigger lip, more barrels) and spawn a reward line of shells.
+- **Audio is sparse**: no music bed, no crowd, no carve whoosh on a direction change,
+  and the set wave has no audio build-up.
+- **Logs and jellies share the same "static blob" read at distance**; the telegraph pill
+  helps but the objects themselves need silhouettes that read at 80 m.
+- **No difficulty options / no practice mode**, and no per-level leaderboard beyond best score.
