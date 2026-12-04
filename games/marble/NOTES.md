@@ -1,146 +1,124 @@
 # Marble Labyrinth — iteration notes
 
-## Round 3 (new content: conveyors, an enemy, swinging arms, checkpoints — 31 boards)
+## Round 4 (fun + depth: a chasing hazard, a sealed-cup goal, machinery you can hear)
 
-Round 2 was the art pass. This round was assigned **new content**, so the work is
-four new systems, three new boards, and a rewrite of the fail loop — plus the ten
-worst things visible in the screenshots.
+Round 3 added conveyors, an enemy, wreckers and checkpoints. Round 4 was assigned
+**fun and depth**: more reasons to keep playing, more variety, and juice. It also
+had to leave the ten worst things I could see in the screenshots.
 
-### The 10 worst problems, all read off shot.mjs screenshots
-1. **A drop flooded the whole viewport with red.** `#flash.bad` was a
-   `rgba(206,28,12,.6)` wash over the entire window: board, HUD and maker's plate
-   all went blood-colour for 0.4 s, hiding the drop marker you are meant to look at.
-2. **Every pit was a flat black cut-out.** The shaft gradient put its bright lip in
-   the top 2% of the texture — but the plate is 0.47 thick, so the top half unit of
-   every chasm is hidden behind its own sawn edge. What you actually see starts 28%
-   down, where that gradient was already `#22180c`. Boards 6, 13, 19, 22 and 26
-   looked like the photograph had pieces missing out of it.
-3. **Board 11 was unplayable.** Dark mode ran key at 8.5%, sky at 6% and the
-   environment at 5%: the right half of the tray was genuinely invisible, so you
-   could not see a wall you were about to hit.
-4. **The win panel killed its own celebration.** `.screen` dims to
-   `rgba(4,4,5,.86)`; the confetti was invisible behind it and the board went black.
-5. **Level cards ate their own text.** "The Grand Cab…", "Grand Clockwo…",
-   "KEY PLATES & SHU…" — `nowrap` + ellipsis on a 100 px card.
-6. **A drop wiped the whole board — and on multi-marble boards it did not even
-   happen.** The reset only fired when *no* marble was rolling, so if one of two
-   fell while the other lived, the game sat there permanently one marble short and
-   could never be won.
-7. **The bench props cast no shadow.** The rack and the board stack sit at
-   x = ±12–14 and the key light's shadow frustum was ±13, so they were outside it
-   and read as flat paste-ons on an empty bench.
-8. **The HUD was cluttered and floating.** The hint toast sat dead centre over the
-   tray's own maker's plate; the speed gauge hung unattached in mid-air; the tilt
-   dial was nearly invisible.
-9. **The camera cropped the tray.** Drift is a pure translation (round 1), so every
-   bit of it pushed a corner bracket off frame — visible on boards 13 and 20.
-10. **Nothing in the game could come at you.** 28 static puzzles and timers: no
-    adversary, no moving hazard to react to, no reason to be anywhere but the
-    shortest line.
+### The 10 worst problems, read off shot.mjs screenshots
+1. **Nothing on the board could come and get you.** 30 of 31 boards were static
+   puzzles you solve at your own pace; the warden shoves but never threatens.
+2. **A new goal type was missing.** Every board was "reach the cup", optionally
+   after keys or rings. There was no board with a *clock plus a shopping list*.
+3. **The hint bar sat on top of the board.** Bottom-centre, over the tray's near
+   rows: on boards with a bottom-row cup or holes (6, 26, 31, 32) it hid them.
+4. **The crusher-less boards had no floor-level warning system.** Belts, wardens
+   and wreckers all move, but only the wreckers paint their reach.
+5. **The machinery was silent.** The conveyors and the warden had no sound at
+   all; the only new noise in round 3 was one clank. A moving threat you cannot
+   hear is a threat you walk into.
+6. **Cards broke their own names mid-word** — "Springboar/d", "Wheelwor/ks".
+7. **The maker's plate still said "28 TO PLAY"** with 33 boards on the shelf.
+8. **Board 32's start pad would have been inside the crusher** — a respawn-into-
+   crush loop, found by teleporting the marble onto the start and waiting.
+9. **The swept lane was invisible.** The first attempt painted it with the hazard
+   stripe map tinted dark red at 62% — it did not read at all on the lit plate.
+10. **The bar's hazard deck was hidden under its own brass cap**, so a still
+    frame showed a plain gold plank, i.e. scenery, not a threat.
 
 ### What changed
-**Fail loop rewritten.** A dropped marble now comes back instead of the board being
-rebuilt: it respawns on the last **checkpoint pin** it lit if the board has any,
-otherwise on its own start pad. Gems and lit rings stay collected, the clock keeps
-running, and the lost clock is the penalty. That also kills the one-marble-short
-soft-lock.
+**New mechanic — the crusher bar (`sweepers`).** A full-width iron bar on brass
+rails that rakes the board on an eased piston stroke (slow at both ends, fastest
+in the middle, so it is always readable). It shoves you with its own velocity in
+the open, and it **flattens you if it gets you against a wall**: the pinch test
+is "touching the bar AND touching any static collider for 0.1 s", which fires
+sparks, a 0.07 s hit-stop, a 0.34 shake, a `CRUSHED` callout and a drop. The
+lane it rakes is painted dark with two hot kerbs at the ends of the stroke, and
+the deck is a hazard-striped plane that flares with its speed. Board 32's stroke
+deliberately stops two rows short of the start pad.
 
-**New mechanic 1 — brass slat conveyors** (`belts`). A recessed channel of scrolling
-machined slats with brass rails and a dark chevron decal per belt, so a still frame
-still says which way the floor runs. Physics pulls the marble's velocity toward the
-belt's surface speed at a fixed grip: riding one at 3.4 is ~8 u/s, fighting it is
-~1 u/s. Slow, never impossible.
+**New goal type — the sealed cup (`needGems`).** `cupUnlocked()` is now the single
+gate for the cup (it used to be two copies of the waypoint test). On a
+`needGems` board the cup stays red and dead until every gem is taken, so the
+board becomes a clock-and-route problem instead of a maze.
 
-**New mechanic 2 — the Warden** (`wardens`). A 1.04-unit steel ball with a hot brass
-equator, a red eye and a pulsing pool of light that rolls a painted patrol lane
-(ping-pong or loop) and shoves you with its own velocity into the bounce — sparks,
-hit-stop, shake and a "WARDEN!" callout.
+**Two new boards, 31 → 33, all still open, both tested by rolling:**
+- **32 Sweep Works** (`rust`) — no static walls at all, because the bar would
+  shear through them: nine holes and three bumpers in an open field, one gem in
+  the swept zone, the second at the safe edge, a checkpoint pin on the safe row.
+  The bar starts far away and arrives, so you cannot camp.
+- **33 Gem Rush** (`void`) — 80 s clock, two shelves with gaps at the edges, five
+  gems (two per side lane, one in the middle behind a hole), a checkpoint on the
+  middle gem, and a cup that will not open until the fifth gem is in.
 
-**New mechanic 3 — wreckers** (`wreckers`). A brass post, a swinging arm and a
-polished brass ball on a cable sweeping an arc over the board. Its reach is painted
-on the plate as an inlaid bronze fan with a bright brass rim that flares as the ball
-passes through the middle. Brass, not steel, so it is never mistaken for a warden.
+**Sound.** A machine drone (sawtooth + resonant lowpass) whose gain follows
+whether a belt or a crusher is under the marble and whose pitch follows speed,
+plus a low `warn` pulse that fires faster the closer a warden gets — you hear
+the warden before you see it. Both are silenced outside play.
 
-**Checkpoint pins** (`checks`). A brass pin on a machined pad: dim amber until you
-roll over it, then it lights green, pops and stays lit. HUD chip, level-card badge,
-objective line and thumbnail all account for them.
-
-**Three new boards, 28 → 31, each harder than the last:**
-- **29 Slat Works** — two full-width conveyor bands running opposite ways with a dry
-  row of stepping stones between them. Ride east, fight west.
-- **30 The Warden** — a warden sweeping the whole middle lane plus a second working
-  the goal approach, a short eastbound belt and two checkpoint pins.
-- **31 Clockwork Fury** — the finale: two marbles, two wardens (one horizontal, one
-  vertical), two swinging arms, a belt, two gems and both checkpoint pins.
-
-**Ten fixes.** The flash is now a rim of colour at the edge of the frame only. The
-shaft gradient's readable band moved down to 28%, the shaft is 1.7 deep not 2.0, and
-every pit gets a real plank floor two units down. Dark mode runs key 20%, sky 30%,
-environment 20% with a wider, softer lantern. `#done` uses a light scrim and the win
-fires two confetti volleys, a ring and a gold flash. Card titles wrap to two lines.
-The shadow frustum went to ±19 so the props cast. The hint moved to the left above
-the tilt dial and the speed gauge got a mounting plate. Camera drift is clamped to a
-third of its old amount.
-
-**Level grid solved by measurement.** `fitLevelGrid()` measures the real card height
-and picks the column count that fits, trying 13 → 12 → 11 … and dropping the mechanic
-captions before it will go narrow; re-run on resize. Checked at 1280×720, 1600×900,
-900×600 and 430×880, with and without saved records: all 31 cards visible, nothing
-clipped.
+**Ten fixes.** The hint moved to the empty left column under the objective plate
+(clear of the tray at every board). The swept lane is a flat dark scorch, which
+actually reads. The bar's deck was raised above its cap. Names shortened where a
+single word broke ("Pinwheels", "Launchpad"). The plate says 33. Thumbnails now
+draw the raked lane, the parked bar and a red seal ring round a locked cup. The
+objective line spells out the crusher and the sealed cup.
 
 ### Verified with shot.mjs
-~70 screenshots. All 31 boards build with **zero console errors** (swept in four
-batches). Board 29 played: belt carry, checkpoint lit, drop → respawn on the pin
-(drops 1, position back on the pin, gems kept). Board 30: teleporting the marble onto
-the warden shoves it 2.6 units. Board 31: both marbles moved, wardens and wreckers
-animate, 58 fps. Win panel, pause, dark board and the grid at four sizes checked.
+All 33 boards built in four batches — **zero console errors**. Board 32 played:
+bar shoves, the safe start no longer crush-loops (6 s parked, 0 drops), gem and
+checkpoint chips update, win panel with 3★ and a new personal best. Board 33:
+clock counts down from 80, cup sealed with 0/5 gems, all five gems render, the
+layout is solvable on foot (checked cell by cell). Grid checked at 1280×720 and
+900×600 with 33 cards: nothing clipped.
 
-### Still weak (honest list for round 4)
+### Still weak (honest list for round 5)
 - **Nobody has finished a board at speed.** Wins are still forced with `__M.tp()`
-  next to the cup, so the star times are arithmetic, not play. Boards 6, 13, 15, 16,
-  26 and now 31 have never been solved by anyone.
-- **The new boards are tuned on paper.** Belt grip, warden speed and wrecker arcs are
-  numbers I have not felt for two minutes straight. Board 31 in particular may be
-  unfair — two wardens, two arms and two marbles is a lot of simultaneous timing.
-- **The pits are better, not fixed.** The gradient reads as depth at the lip, but the
-  middle of a 12-unit channel is still very dark; the plank floor is rarely in view
-  at this camera angle.
-- **The bench is less empty but still bare.** Four props now (rack, board stack,
-  steel rule, pencil) and they all cast, but 60% of the frame is still plain wood.
-- **No sound for the new systems beyond a clank.** The conveyors are silent and the
-  warden has no approach cue, which matters more now that it is a moving threat.
-- **Touch is still second-class**: drag-to-tilt only, no virtual stick, no recentre.
-- **The camera still cannot follow the marble** properly — drift must stay a pure
-  translation, so it is clamped to almost nothing.
-- **Level rebuild still hitches** a frame or two on upload; the next board is not
-  pre-warmed during the win panel.
-- **The wreckers' fan is opaque geometry**, because a transparent quad laid on the
-  plate keeps losing the depth test and vanishes. That cost an hour; it also means
-  the fan cannot fade or be hidden per state.
+  next to the cup, so the star times are arithmetic, not play. Boards 6, 13, 15,
+  16, 26 and 31 have never been solved by anyone.
+- **Board 32 is tuned on paper.** The bar's speed, the pinch threshold (0.1 s)
+  and how often it actually catches a moving marble are guesses. It may be too
+  gentle — the safe two rows make camping possible, and nothing punishes camping.
+- **Board 33's 80 s may be far too long**; nobody has run it with the clock.
+- **No reward layer beyond stars.** Gems give score, but there are no per-board
+  challenge badges (no-drops / all-gems / under-par) and no reason to replay a
+  board you have 3★ on. That was the biggest "depth" idea I did not get to.
+- **The frame is still half empty bench.** 60% of the pixels are plain wood; the
+  props cast but the composition does not use the sides.
+- **The warden is still hard to see** on the `rust` palette — a dark steel ball
+  on orange wood reads as a hole. It has a glow pool and a painted lane now, but
+  it needs a brighter core or a lighter palette to be unmissable.
+- **The wreckers' fans are still opaque geometry**, so they cannot fade.
+- **Touch is still drag-only**, and the camera still cannot follow the marble.
+- **Level rebuild hitches** a frame or two; the next board is not pre-warmed.
+- **The hum is one voice for two machines** — a belt and a crusher sound the same.
 
 ---
 
 ## Earlier rounds (compressed)
 
+**Round 3 — "conveyors, an enemy, swinging arms, checkpoints" (28 → 31 boards).**
+Brass slat belts with a fixed grip; the Warden, a steel ball that patrols a
+painted lane and shoves you; wreckers, brass arms sweeping a painted fan; brass
+checkpoint pins that a drop returns you to instead of wiping the board (this also
+killed the one-marble-short soft-lock on multi-marble boards). Flash became an
+edge rim, pits got a plank floor and a readable shaft gradient, dark mode was
+re-lit, the win panel got a light scrim, cards wrap, the shadow frustum widened
+to ±19 and the level grid became a measured fit.
+
 **Round 2 — "the wood, the room, the light, the HUD".** `makeWood` rewritten as a
 plank generator with a derived roughness map; one wood family (brass is the only
-metal, mood comes from the light and the sky); a real room (bench pad, lit back wall,
-lamp pool with the tray's hole punched out, marble rack, board stack, dust); the lamp
-rebalanced into a cone; pits given a router-cut funnel, kerb and studs; the goal cup
-made into a machined collar with a cavity and a light column; gravity wells replaced
-with a spiral shader; the HUD rebuilt (brass arc gauge, spirit level, objective line);
-confetti on a win and a drop marker; boards 26–28 (pulse floor, live rubber, timed
-shutters).
+metal); a real room (bench pad, lit back wall, lamp pool with the tray's hole
+punched out, marble rack, board stack, dust); pits given a router-cut funnel,
+kerb and studs; the goal cup made into a machined collar with a light column;
+gravity wells replaced with a spiral shader; the HUD rebuilt; boards 26–28.
 
 **Round 1 — "25 boards, all open, the rendering bugs that were killing it".**
-`isUnlocked` deleted, every card clickable; the grid rebuilt on `1fr` columns; the
-camera's drift/shake made pure translations; pits closed with `BackSide` boxes; zone
-decals punch their holes properly; the marble made into a cat's-eye glass ball;
-elevation raised so bottom-row cups are not buried; combo multiplier and honest star
-gates.
+`isUnlocked` deleted; the grid rebuilt on `1fr` columns; the camera's drift and
+shake made pure translations; pits closed with `BackSide` boxes; the marble made
+into a cat's-eye glass ball; combo multiplier and honest star gates.
 
-**Round 0 and before — 22 boards, five new mechanics, scoring and juice.** Grew the
-game from 17 to 22 hand-cut boards (phasing walls, crumbling plates, gravity wells,
-waypoints, teleporters), fixed two boards that were literally unsolvable, fixed
-`ExtrudeGeometry` self-corruption when a crumbling plate sat inside a pit, split the
-board and tray, and added pause, floating score text, hit-stop and screen shake.
+**Round 0 and before — 22 boards, five new mechanics, scoring and juice.** Phasing
+walls, crumbling plates, gravity wells, waypoints, teleporters; two literally
+unsolvable boards fixed; `ExtrudeGeometry` self-corruption fixed; board and tray
+split; pause, floating score text, hit-stop and screen shake.
