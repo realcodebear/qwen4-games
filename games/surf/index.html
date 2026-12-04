@@ -107,8 +107,10 @@
   /* ---------- overlays ---------- */
   .ovl{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
     text-align:center;z-index:8;pointer-events:auto}
-  #menu{background:radial-gradient(ellipse at 50% 34%,rgba(255,246,224,.26),rgba(6,54,78,.52) 78%,rgba(4,36,56,.66))}
-  #menuPanel{width:min(760px,95vw);padding:20px 26px 20px}
+  #menu{background:radial-gradient(ellipse at 50% 40%,rgba(255,246,224,.05),rgba(4,44,66,.34) 72%,rgba(3,30,48,.62))}
+  #menuPanel{width:min(720px,95vw);padding:18px 24px 18px;background:linear-gradient(180deg,rgba(255,250,238,.90),rgba(255,241,216,.84));
+    backdrop-filter:blur(7px) saturate(1.15);-webkit-backdrop-filter:blur(7px) saturate(1.15);
+    border-radius:22px;box-shadow:0 24px 60px rgba(4,40,60,.45),inset 0 0 0 2px rgba(255,255,255,.75),inset 0 -3px 0 rgba(190,150,96,.26)}
   #title{font-size:clamp(38px,6vw,62px);line-height:.94;letter-spacing:.02em;font-weight:800;margin:0;color:#0b6d86;
     text-shadow:0 3px 0 #fff,0 8px 22px rgba(6,70,95,.35)}
   #title em{font-style:normal;color:#ff8a3d;text-shadow:0 3px 0 #fff2d8,0 8px 22px rgba(180,80,0,.3)}
@@ -328,7 +330,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'hi
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.98;
+renderer.toneMappingExposure = 1.06;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -338,8 +340,8 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.4, 3000);
 camera.position.set(4, 8, -12);
 
-const SUN_DIR = new THREE.Vector3(-0.42, 0.5, 0.62).normalize();
-const sun = new THREE.DirectionalLight(0xfff0d2, 2.35);
+const SUN_DIR = new THREE.Vector3(-0.82, 0.44, 0.20).normalize();
+const sun = new THREE.DirectionalLight(0xfff2d6, 2.5);
 sun.position.copy(SUN_DIR).multiplyScalar(120);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -349,15 +351,19 @@ sun.shadow.camera.top = 80; sun.shadow.camera.bottom = -80;
 sun.shadow.bias = -0.0012; sun.shadow.normalBias = 0.5;
 scene.add(sun);
 scene.add(sun.target);
-const hemi = new THREE.HemisphereLight(0xbfe8ff, 0xf0dcae, 0.85);
+const hemi = new THREE.HemisphereLight(0xbfe8ff, 0xf0dcae, 0.72);
 scene.add(hemi);
-const fill = new THREE.DirectionalLight(0x9fd8ff, 0.42);
-fill.position.set(40, 26, -60);
+// warm bounce off the sand + sky fill from behind the camera, so the rider never goes to silhouette
+const fill = new THREE.DirectionalLight(0xffe3bb, 0.62);
+fill.position.set(26, 14, -46);
 scene.add(fill);
+const rim = new THREE.DirectionalLight(0x9fe8ff, 0.34);
+rim.position.set(-30, 18, 40);
+scene.add(rim);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.26, 0.5, 0.9);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.44, 0.62, 0.80);
 composer.addPass(bloom);
 const GradeShader = {
   uniforms: { tDiffuse: { value: null }, uWarm: { value: 0.5 }, uVig: { value: 0.9 }, uChroma: { value: 0 }, uFlash: { value: 0 } },
@@ -372,7 +378,7 @@ const GradeShader = {
       c.g=texture2D(tDiffuse,uv).g;
       c.b=texture2D(tDiffuse,uv-d*ca).b;
       float l=dot(c,vec3(0.299,0.587,0.114));
-      c=mix(vec3(l),c,1.14);                       // saturation
+      c=mix(vec3(l),c,1.24);                       // saturation
       c*= mix(vec3(1.0),vec3(1.06,1.0,0.93),uWarm); // warm highs
       c*= mix(vec3(1.0),vec3(0.94,0.99,1.06),1.0-l);// cool shadows
       c+=uFlash*vec3(1.0,0.98,0.92);
@@ -401,8 +407,9 @@ const sky = new THREE.Mesh(
       void main(){
         vec3 d=normalize(vD);
         float h=clamp(d.y*1.25+0.06,-1.0,1.0);
-        vec3 c=mix(uHor,uMid,smoothstep(-0.02,0.34,h));
-        c=mix(c,uTop,smoothstep(0.22,0.92,h));
+        vec3 c=mix(uHor,uMid,smoothstep(-0.02,0.26,h));
+        c=mix(c,uTop,smoothstep(0.06,0.62,h));
+        c=mix(c,uTop*0.86,smoothstep(0.55,1.0,h));
         float sd=max(dot(d,normalize(uSun)),0.0);
         c+=vec3(1.0,0.86,0.6)*pow(sd,1400.0)*6.0;         // disc
         c+=vec3(1.0,0.80,0.48)*pow(sd,40.0)*0.30;         // inner glow
@@ -432,7 +439,7 @@ scene.add(glare);
 const cloudGeo = new THREE.IcosahedronGeometry(1, 1);
 { const p = cloudGeo.attributes.position; for (let i = 0; i < p.count; i++) { p.setY(i, p.getY(i) * 0.55); } cloudGeo.computeVertexNormals(); }
 const CLOUD_N = 42 * 6;
-const clouds = new THREE.InstancedMesh(cloudGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xe8f4ff, emissiveIntensity: 0.55, flatShading: true }), CLOUD_N);
+const clouds = new THREE.InstancedMesh(cloudGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xfff3df, emissiveIntensity: 0.95, flatShading: true }), CLOUD_N);
 clouds.frustumCulled = false;
 {
   const d = new THREE.Object3D();
@@ -548,6 +555,13 @@ const oceanMat = new THREE.ShaderMaterial({
       float a=hash(i),b=hash(i+vec2(1.0,0.0)),c=hash(i+vec2(0.0,1.0)),d=hash(i+vec2(1.0,1.0));
       return mix(mix(a,b,f.x),mix(c,d,f.x),f.y); }
     float fbm(vec2 p){ float v=0.0,a=0.55; for(int i=0;i<3;i++){ v+=a*vnoise(p); p=p*2.07+11.3; a*=0.5; } return v; }
+    // fine chop running down the face: drives the ripple normals and the sun glitter
+    float rip(vec2 p){
+      return sin(p.x*2.7 + p.y*1.15)*0.42
+           + sin(p.x*1.31 - p.y*2.05 + 1.7)*0.30
+           + sin((p.x+p.y)*3.9)*0.14
+           + fbm(p*1.35)*0.85;
+    }
     void main(){
       vec3 N = normalize(cross(dFdx(vW), dFdy(vW)));
       if(!gl_FrontFacing) N = -N;
@@ -555,13 +569,22 @@ const oceanMat = new THREE.ShaderMaterial({
       vec3 V = normalize(cameraPosition - vW);
       vec3 L = normalize(uSun);
       float zc = vW.z + uScroll;
-      // ---- base water colour: bright aqua face, deep ocean outside, pale at the shore ----
-      float offFace = smoothstep(0.0, 9.0, vW.x - ${TROUGH_X.toFixed(1)});
-      vec3 col = mix(uMid, uDeep, offFace);
-      col = mix(col, uShallow, smoothstep(0.72,1.0,vFace)*0.20);       // thin water near the lip
-      col = mix(uShallow, col, smoothstep(${SHORE_X.toFixed(1)}, ${(SHORE_X + 13).toFixed(1)}, vW.x));
-      col = mix(col, uDeep, smoothstep(60.0, 420.0, vW.x));
-      col *= 0.66 + 0.40*smoothstep(0.0,0.62,vFace);                   // the face is deeper than the sea
+      float det = 1.0 - smoothstep(90.0, 420.0, vDist);   // micro detail dies off with distance
+      // ---- ripple normals: the wave face is never a flat sheet of plastic ----
+      vec2 dp = vec2(vW.x*1.05, zc*0.55 - uTime*2.2);
+      float eh = 0.085;
+      float h0 = rip(dp), hx = rip(dp + vec2(eh,0.0)), hz = rip(dp + vec2(0.0,eh));
+      vec3 Ng = N;
+      N = normalize(N + vec3(-(hx-h0), 0.0, -(hz-h0)) * (2.6*det));
+      // ---- base water colour: pale surf at the sand, jade face, deep blue channel ----
+      vec3 col = mix(uShallow*0.92, uMid, smoothstep(${(SHORE_X).toFixed(1)}, -13.0, vW.x));
+      col = mix(col, uDeep, smoothstep(-2.0, 55.0, vW.x));
+      col = mix(col, uDeep*0.88, smoothstep(120.0, 520.0, vW.x));
+      col *= 0.72 + 0.36*smoothstep(0.02, 0.62, vFace);               // form: dark trough, lit wall
+      col = mix(col, uDeep*1.14, smoothstep(0.05,0.55,vFace)*0.34);   // deeper water on the face
+      col = mix(col, mix(uMid,uShallow,0.42), smoothstep(0.60,1.0,vFace)*0.34);
+      // the wave throws a shadow of itself onto the face just under the crest
+      col *= 1.0 - 0.30*smoothstep(0.60,0.88,vFace)*(1.0-smoothstep(0.90,1.0,vFace));  // thin water under the lip
       // ---- flow streaks: fixed in WAVE space, so they stream past the rider ----
       float streak = fbm(vec2(vW.x*0.55, zc*0.028 - uTime*0.22));
       float grain  = fbm(vec2(vW.x*1.9, zc*0.11) + vec2(uTime*0.2,-uTime*0.7));
@@ -571,11 +594,17 @@ const oceanMat = new THREE.ShaderMaterial({
       float onFace = smoothstep(0.004,0.06,vFace);
       // flowing lace lines down the face — the main speed cue
       float lace = flow * smoothstep(0.02,0.18,vFace);
-      col = mix(col, vec3(0.74,0.94,0.98), lace*0.42);
-      col = mix(col, col*0.70, (1.0-flow)*0.32*onFace);
+      col = mix(col, vec3(0.78,0.96,0.99), lace*0.40);
+      col = mix(col, col*0.66, (1.0-flow)*0.40*onFace);
+      // long striations of thick water running down the wall
+      float stri = smoothstep(0.44,0.70, fbm(vec2(vW.x*2.4+3.0, zc*0.075 - uTime*0.42)));
+      col = mix(col, col*1.34 + vec3(0.03,0.12,0.13), stri*onFace*0.60*(0.35+0.65*det));
       // swell chop bands running down the line
       float band = sin(zc*0.55 + vW.x*0.22 + f1*4.0);
-      col *= 1.0 + band*0.075*onFace;
+      col *= 1.0 + band*0.075*onFace*det;
+      // fine grain: the surface never reads as smooth vinyl
+      float fine = fbm(vec2(vW.x*4.2, zc*1.1) + vec2(uTime*0.15,-uTime*1.5));
+      col *= 0.955 + 0.09*fine;
       float crest  = smoothstep(0.86,1.05,vFace)*0.92;
       // patchy whitewater behind the lip, with open water showing through
       float churn = fbm(vec2(vW.x*0.62 + 4.0, zc*0.26));
@@ -598,24 +627,25 @@ const oceanMat = new THREE.ShaderMaterial({
       foam = max(foam, inside*smoothstep(0.34,0.66,churn)*0.7);
       // sets of lines breaking offshore — the open half of the frame is never empty
       float far = smoothstep(6.0, 30.0, vW.x - ${(TROUGH_X).toFixed(1)});
-      float s1 = sin(vW.x*0.16 + zc*0.05 - uTime*0.8 + streak*11.0);
-      float s2 = sin(vW.x*0.07 + zc*0.026 - uTime*0.45 + streak*6.0);
-      float wl = smoothstep(0.90,1.0,s1)*0.55 + smoothstep(0.94,1.0,s2)*0.5;
-      wl *= far*smoothstep(0.42,0.85,streak+grain*0.35)*(1.0-smoothstep(150.0,520.0,vDist));
+      float s1 = sin(vW.x*0.115 + zc*0.038 - uTime*0.6 + streak*7.0);
+      float wl = smoothstep(0.90,1.0,s1)*0.62;
+      wl *= far*smoothstep(0.40,0.86,streak+grain*0.35)*(1.0-smoothstep(150.0,520.0,vDist));
       foam = max(foam, wl*0.7);
       col += vec3(0.02,0.05,0.05)*wl;
-      col *= mix(0.55, 1.0, smoothstep(-0.15, 0.45, N.y));
+      col *= 0.86 + 0.26*max(dot(N,L),0.0);
+      col *= mix(0.55, 1.0, smoothstep(-0.15, 0.45, Ng.y));
       vec3 H = normalize(L+V);
       float ndh = max(dot(N,H),0.0);
-      float spec = pow(ndh, 420.0)*1.9 + pow(ndh,34.0)*0.10;
+      float spec = pow(ndh, 240.0)*2.6 + pow(ndh,26.0)*0.15;
       float fres = pow(1.0-max(dot(N,V),0.0), 5.0);
-      vec3 refl = mix(uSkyCol, uDeep, 0.62);
-      col = mix(col, refl, clamp(fres*0.30,0.0,0.24));
-      float glitter = smoothstep(0.60,0.96,vnoise(vW.xz*2.6+uTime*1.4))*pow(ndh,54.0);
-      col += vec3(1.0,0.94,0.80)*(spec+glitter*1.9)*(1.0-foam);
+      vec3 refl = mix(uSkyCol, uMid, 0.34);
+      col = mix(col, refl, clamp(fres*0.44,0.0,0.30)*(1.0-foam));
+      // the sun path: a living sheet of glitter on the water
+      float glitter = smoothstep(0.50,0.93, vnoise(vW.xz*3.1 + vec2(uTime*1.5,-uTime*2.1)));
+      col += vec3(1.0,0.95,0.82)*(spec + glitter*pow(ndh,20.0)*2.2*det)*(1.0-foam);
       // translucent glowing lip (light through the wave)
-      float sss = pow(max(dot(V,-L),0.0),3.2)*smoothstep(0.58,1.0,vFace);
-      col += mix(uMid,uShallow,0.5)*sss*0.30;
+      float sss = pow(max(dot(V,-L),0.0),2.6)*smoothstep(0.35,1.0,vFace);
+      col += mix(uMid,uShallow,0.72)*sss*0.50;
       col *= 1.0 - clamp(vBar,0.0,1.0)*0.24;
       float bub = fbm(vec2(vW.x*3.2, zc*0.85) + vec2(0.0,-uTime*0.3));
       vec3 foamCol = mix(vec3(0.55,0.78,0.88), vec3(0.99,1.0,1.0), smoothstep(0.30,0.78,bub));
@@ -692,7 +722,7 @@ function buildOcean(H) {
 
 /* --- the lip: a sheet of water thrown FORWARD over the face. This is what makes
        it read as a wave (and gives the barrel something to hang over you). --- */
-const LZ = 420, LC = 9;
+const LZ = 300, LC = 13;
 let lip = null;
 const lipUni = {
   uTime: { value: 0 }, uScroll: { value: 0 }, uWaveH: { value: 9 }, uCurl: { value: 1 },
@@ -705,18 +735,20 @@ function buildLip(H) {
   const pos = new Float32Array((LZ + 1) * LC * 3), aa = new Float32Array((LZ + 1) * LC), idx = [];
   for (let i = 0; i <= LZ; i++) {
     const s = i / LZ;
-    const zz = oceanZ(s * 0.16);                    // only the near field needs a lip
+    const zz = oceanZ(s * 0.115);                   // only the near field needs a lip
     const h = H * waveEnv(zz);
-    // half-circle roll hanging off the lip: the sheet throws forward over the face
-    const R = clamp(h * 0.105, 0.6, 1.25) * (0.62 + 0.38 * waveEnv(zz));
+    // a fat half-circle of water thrown forward over the face: this is the curl
+    const R = clamp(h * 0.185, 1.25, 3.0) * (0.58 + 0.42 * waveEnv(zz));
     for (let j = 0; j < LC; j++) {
       const u = j / (LC - 1);
-      const phi = lerp(-0.12, Math.PI * 1.02, Math.pow(u, 0.95));
+      const phi = lerp(-0.18, Math.PI * 1.06, Math.pow(u, 0.92));
       const k = i * LC + j;
-      pos[k * 3] = LIP_X + R * Math.sin(phi);
-      pos[k * 3 + 1] = h - R * (1 - Math.cos(phi)) - R * 0.06;
+      // sections of the lip peel away down the line, so the crest is not a solid fence
+      const brk = waveEnv(zz * 1.7 + 2.1);
+      pos[k * 3] = LIP_X + R * Math.sin(phi) * (0.80 + 0.30 * brk);
+      pos[k * 3 + 1] = h - R * (1 - Math.cos(phi)) - R * 0.05;
       pos[k * 3 + 2] = zz;
-      aa[k] = u;
+      aa[k] = u * (0.55 + 0.45 * brk);
     }
   }
   for (let i = 0; i < LZ; i++) for (let j = 0; j < LC - 1; j++) {
@@ -755,7 +787,7 @@ const lipMat = new THREE.ShaderMaterial({
       gl_Position = projectionMatrix*viewMatrix*wp;
     }`,
   fragmentShader: `
-    uniform vec3 uMid,uShallow,uSkyCol,uFogCol,uSun; uniform float uFogNear,uFogFar,uTime;
+    uniform vec3 uMid,uShallow,uDeep,uSkyCol,uFogCol,uSun; uniform float uFogNear,uFogFar,uTime;
     varying float vU,vDist; varying vec3 vW;
     float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
     float vnoise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);
@@ -767,13 +799,22 @@ const lipMat = new THREE.ShaderMaterial({
       if(!gl_FrontFacing) N = -N;
       vec3 V = normalize(cameraPosition - vW);
       vec3 L = normalize(uSun);
-      float lace = fbm(vec2(vW.x*3.4, vW.z*0.75 - uTime*1.9));
-      float a = smoothstep(0.0,0.14,vU)*0.46;              // solid at the root, wispy at the tip
-      a *= smoothstep(0.26,0.74,lace)*1.35;
-      vec3 col = mix(mix(uMid,uShallow,0.4), vec3(1.0), 0.35+0.6*lace);
+      float lace = fbm(vec2(vW.x*2.6, vW.z*0.62 - uTime*1.9));
+      float lace2 = fbm(vec2(vW.x*7.0, vW.z*1.7 - uTime*3.4));
+      // solid water at the root of the curl, breaking into spray at the tip
+      float a = 0.30 + 0.26*smoothstep(0.0,0.35,vU);
+      a *= smoothstep(0.24,0.66,lace*0.7+lace2*0.3)*1.35;
+      a *= 1.0 - smoothstep(0.70,1.0,vU)*0.55;
+      a *= 1.0 - smoothstep(120.0, 320.0, vDist);
+      // deep jade water in the body, churning white where it is thrown
+      vec3 col = mix(mix(uMid,uShallow,0.30), mix(uMid,uShallow,0.85), smoothstep(0.0,0.55,vU));
+      col = mix(col, vec3(0.99,1.0,1.0), smoothstep(0.42,0.95,lace2)*0.55 + smoothstep(0.55,1.0,vU)*0.42);
+      // the underside of the curl is shaded and glassy
+      float under = smoothstep(0.15,-0.55,N.y);
+      col = mix(col, mix(uMid,uDeep,0.45)*0.72, under*0.62);
       float ndh = max(dot(N,normalize(L+V)),0.0);
-      col += vec3(1.0,0.95,0.82)*pow(ndh,90.0)*0.9;
-      col = mix(col, mix(uSkyCol,vec3(1.0),0.5), pow(1.0-max(dot(N,V),0.0),3.0)*0.5);
+      col += vec3(1.0,0.95,0.82)*pow(ndh,110.0)*1.1;
+      col = mix(col, mix(uSkyCol,vec3(1.0),0.5), pow(1.0-max(dot(N,V),0.0),3.0)*0.42);
       float fog = smoothstep(uFogNear,uFogFar,vDist);
       col = mix(col, uFogCol, fog);
       gl_FragColor = vec4(col, clamp(a,0.0,1.0)*(1.0-fog*0.9));
@@ -913,13 +954,32 @@ function bushGeo(seed) {
 // --- sand ---
 const SAND_W = 300, SAND_L = 1500;
 let sandMesh = null;
+// a procedural sand grain / ripple texture so the beach is not a flat tan sheet
+const sandTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d');
+  x.fillStyle = '#ffffff'; x.fillRect(0, 0, 256, 256);
+  const im = x.getImageData(0, 0, 256, 256), d = im.data;
+  for (let i = 0; i < 256 * 256; i++) {
+    const px = i % 256, py = (i / 256) | 0;
+    const rip = Math.sin(py * 0.32 + Math.sin(px * 0.045) * 3.2) * 0.5 + 0.5;
+    const g = Math.random();
+    const v = 216 + rip * 26 + g * 22;
+    d[i * 4] = v; d[i * 4 + 1] = v * 0.985; d[i * 4 + 2] = v * 0.94; d[i * 4 + 3] = 255;
+  }
+  x.putImageData(im, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(34, 170);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+})();
 function buildSand(hex) {
   if (sandMesh) { scene.remove(sandMesh); sandMesh.geometry.dispose(); }
   const g = new THREE.PlaneGeometry(SAND_W, SAND_L, 46, 120);
   g.rotateX(-Math.PI / 2);
   g.translate(SHORE_X - SAND_W / 2, 0, SAND_L / 2 - 220);
   const p = g.attributes.position, col = new Float32Array(p.count * 3);
-  const dry = new THREE.Color(hex), wet = new THREE.Color(hex).multiplyScalar(0.72), veg = new THREE.Color(0x7fae5c);
+  const dry = new THREE.Color(hex).multiplyScalar(1.04), wet = new THREE.Color(hex).multiplyScalar(0.60), veg = new THREE.Color(0x6fa84f);
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i);
     const inland = SHORE_X - x;
@@ -933,7 +993,7 @@ function buildSand(hex) {
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.computeVertexNormals();
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: sandTex });
   sandMesh = new THREE.Mesh(g, m);
   sandMesh.receiveShadow = true;
   scene.add(sandMesh);
@@ -1382,10 +1442,10 @@ function applyLevelLook() {
   oceanUni.uMid.value.setHex(L.sea[1]);
   oceanUni.uShallow.value.setHex(L.sea[2]);
   oceanUni.uFogCol.value.setHex(L.sky[1]).lerp(new THREE.Color(L.fog), 0.4);
-  oceanUni.uFogNear.value = 180; oceanUni.uFogFar.value = 950;
+  oceanUni.uFogNear.value = 300; oceanUni.uFogFar.value = 1500;
   skyUni.uTop.value.setHex(L.sky[0]); skyUni.uMid.value.setHex(L.sky[1]); skyUni.uHor.value.setHex(L.sky[2]);
   oceanUni.uSkyCol.value.setHex(L.sky[1]);
-  scene.fog = new THREE.Fog(L.fog, 340, 1500);
+  scene.fog = new THREE.Fog(L.fog, 520, 2500);
   hemi.color.setHex(L.sky[1]); hemi.groundColor.setHex(L.sand);
   sun.color.setHex(G.level === 6 ? 0xffd9a0 : 0xfff0d2);
   grade.uniforms.uWarm.value = G.level === 6 ? 1.15 : 0.5;
@@ -1643,7 +1703,8 @@ function updateTrickHud() {
   const t = trickParts();
   const deg = Math.max(t.spinDeg, t.flipDeg);
   elTrickDeg.textContent = deg + '°';
-  const ok = nearHalf(G.spin) < 0.55 && nearHalf(G.flip) < 0.55 && Math.abs(G.spinV) < 9 && Math.abs(G.flipV) < 9;
+  const started = t.spins > 0 || t.flips > 0;
+  const ok = started && nearHalf(G.spin) < 0.55 && nearHalf(G.flip) < 0.55 && Math.abs(G.spinV) < 9 && Math.abs(G.flipV) < 9;
   elTrick.classList.toggle('ready', ok);
   const bits = [];
   if (t.spins) bits.push(t.spins * 180 + '° SPIN');
@@ -1859,20 +1920,20 @@ function updateCamera(dt, real) {
   }
   const px = surferX(), py = G.y;
   // desired framing: chase cam down the line, wave wall on the right, open sea left
-  let dist = 7.7, h = 3.0, side = 1.25, ahead = 20.5, side2 = -0.8, fov = 60, up = 0.95;
-  if (G.air) { dist = 9.4; h = 3.5; side = 2.2; ahead = 15.0; side2 = -0.7; fov = 66; up = 0.5; }
-  if (G.tube > 0) { dist = 5.8; h = 1.15; side = 1.1; ahead = 19.0; side2 = -0.3; fov = 56; up = 0.9; }
-  if (G.wipe > 0) { dist = 7.6; h = 3.8; side = 2.6; ahead = 10.0; side2 = -1.0; fov = 63; up = 0.7; }
+  let dist = 7.4, h = 2.85, side = 1.2, ahead = 18.5, side2 = -0.9, fov = 58, up = 0.85;
+  if (G.air) { dist = 8.6; h = 3.2; side = 2.1; ahead = 13.5; side2 = -0.8; fov = 63; up = 0.45; }
+  if (G.tube > 0) { dist = 5.2; h = 1.05; side = 1.0; ahead = 17.0; side2 = -0.3; fov = 54; up = 0.85; }
+  if (G.wipe > 0) { dist = 7.2; h = 3.6; side = 2.5; ahead = 9.0; side2 = -1.0; fov = 61; up = 0.65; }
   if (G.state === 'menu') {
     // slow cinematic drift so the beach, the wave and the rider all get seen
     const a = Math.sin(G.t * 0.13);
-    dist = 12.5 + a * 2.5; h = 4.6 + a * 1.1; side = 7.5 + a * 3.0;
-    ahead = 9.0; side2 = -8.5; fov = 58; up = 1.6;
+    dist = 11.0 + a * 2.2; h = 4.2 + a * 0.9; side = 6.4 + a * 2.4;
+    ahead = 15.0; side2 = -7.5; fov = 62; up = 1.2;
   }
   // swing the rig outboard to lead the carve — makes turning read
   const lead = clamp(G.fpV * 1.9, -1, 1);
   if (G.state !== 'menu') { side += lead * 1.15; side2 -= lead * 1.5; }
-  fov += clamp((G.spd - G.lv.baseSpeed) * 1.15, -4, 9);
+  fov += clamp((G.spd - G.lv.baseSpeed) * 1.05, -3, 8);
   const k = 1 - Math.exp(-real * (G.tube > 0 ? 9 : 6.0));
   const camFp0 = clamp(G.fp - 0.30, 0, 1);
   const crestY = waveY(1) - 0.3;
