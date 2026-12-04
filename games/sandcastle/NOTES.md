@@ -8,88 +8,92 @@ bucket cannons (water drops), beachball mortars (AoE), shade parasols (slow), **
 Fixed self-framing orbit camera over a fully 3D island.
 
 - Hook (10 s): burrows rumble, crabs pop out, you slap your first cannon into the sand.
-  Build countdown + "call wave early for bonus shells".
+  Build countdown + "call wave early for bonus shells" + an **INCOMING** preview of the next wave.
 - Core loop: **12 beaches**, 3-6 waves each, shell economy, 3 tower upgrades, 1-3 stars by castle HP.
 - Debug hashes: `#all` unlock, `#lvlN`, `#win`, `#lose`, `#cast`, `#dbg`; `window.DBG`
   (start, place, give, spawn, skip, win, lose, state, towers, foes, beam, proj) drives shot.mjs.
 
-## Rounds before marathon-sandcastle-R04
+## Rounds before marathon-sandcastle-R05
 - **R00** built the game (3 towers, 4 enemies, wall-blocking AI, predictive lobs, pooled
   particles/chunks/rings/floats, Web Audio sfx, menus, stars, burrow telegraphs, shake, hit-stop).
 - **R01** bugs + feel: real camera rig, sticky build selection, tower select/upgrade/sell/pause/2x,
   ghost footprint + range + keep-out, HP bars, occlusion "!" markers, bigger models, sky dome.
-- **R02** art direction: shader ocean (depth ramp, breakers, wash, glitter), 512 px sand + bump map,
-  damp-sand gradient, warm sun + PMREM environment, ACES, rebuilt castle/palms/burrows, signboard HUD.
-- **R03** content: **shellback** (armoured) + **sandworm** (tunnels, bursts out) enemies; **sun ray**
-  beam tower + **crab trap** tower; beaches 9-12 (ARMOR / WORMS / EVERYTHING / FINAL); camera re-fit;
-  sea crests + caustics; rebuilt burrows; crab leg stride; status tints; 6-card build bar.
+- **R02** art direction: shader ocean, 512 px sand + bump map, warm sun + PMREM environment, ACES,
+  rebuilt castle/palms/burrows, signboard HUD.
+- **R03** content: shellback + sandworm enemies; sun ray beam + crab trap towers; beaches 9-12.
+- **R04** fun/depth: tower unlock curve (beach 1 only has wall+bucket), score + medals + GOLD badge,
+  mission strip + wave dots, Web Audio ambience bed, camera re-fit, layout fixes.
 
-## Round 4 (this round) — FUN, DEPTH, REWARDS
+## Round 5 (this round) — the island was a flat pancake; rebuild it
 ### The 10 worst problems I saw in shot.mjs screenshots
-1. **All 6 towers were available on beach 1.** With 135 shells and a 130-shell sun lens in the bar,
-   the first beaches were a solved puzzle and there was nothing to work towards. No unlock curve.
-2. **No goal, no progress, no score.** The only HUD facts were "castle 100%" and "N enemies left".
-   Nothing told you how long the beach was, which wave you were on out of how many, or what a good
-   run looked like — so there was no reason to replay a beach.
-3. **The camera cropped the island.** The fit used `r=9.8` for the near shore, so the whole near
-   half of the beach sat under the build bar in every screenshot. It read as a broken coin.
-4. **The wave-countdown pill overlapped the build cards** ("Wave 1 in 13s" / "Call now" painted
-   straight over the Beachball Mortar card).
-5. **The beach face cylinder is `DoubleSide`, so from the 45° gameplay camera the far inner wall
-   shows through the island as two hard dark-brown wedges** on the far shoreline, every single shot.
-6. **The game is silent except for blips.** No surf, no wind, no music — the "beach" has no sound
-   of a beach, and a 3-minute level has no soundtrack at all.
-7. **The end panel showed no score, no bonus and no best.** `save.best` existed but was never
-   written to the panel, so beating your own run was invisible.
-8. **Level cards were 12 identical grey slabs.** No best score, no gold badge, no sense of a
-   campaign being finished — only stars.
-9. **Losing a tower had no consequence anywhere.** No counter, no warning, no penalty in the score,
-   so selling/rebuilding cost-free was strictly optimal.
-10. **Beach 1 was trivially easy and unmeasured** — 5 crabs, 135 shells, two cannons and nothing
-   happened; the first 90 seconds taught nothing.
+1. **The island was a flat `CircleGeometry` disc with a separate `DoubleSide` cylinder "beach face".**
+   From the 45° camera that cone's far inner wall projected *above* the island rim, so every single
+   screenshot had two hard dark-brown wedges on the shoreline (the thing R03 and R04 both failed to
+   kill). It read as a cracked hockey puck.
+2. **The sea was flat blotchy "watercolour paper" blue** filling ~45 % of the frame, with no depth
+   gradient anywhere: the depth ramp was tuned over 60 units but the whole visible sea only spans
+   ~22 units, so it never reached the deep colour. It was one pale fill.
+3. **The sand was desaturated grey-beige**, uniform, with no dunes, no wet band and no waterline.
+   The "beach" did not read as a beach.
+4. **The win/lose card hid the island completely** — the camera pulled back into empty sea and the
+   panel sat dead centre, so the two most important moments of a level showed a grey void.
+5. **The start screen had no backdrop**: the title sat straight on top of the castle and the palms
+   and the key line was unreadable.
+6. **Locked build cards were 42 % transparent**, so the 3D burrows and sand showed *through* the
+   cards and it looked like a z-fighting glitch rather than a lock.
+7. **The pause overlay had no scrim at all** — "PAUSED" floated over a fully lit, still-bright HUD.
+8. **Crabs were tiny unreadable blobs** at gameplay distance; you could not tell a crab from a
+   hermit crab from a king.
+9. **The score rewarded doing nothing**: a run with zero towers still earned the "+150 NO TOWER
+   LOST" chip and 1000+ points, and banking shells scored 1:1.
+10. **Beach 1 taught nothing** (135 shells, 5/9/8 crabs) and **there was no way to see what was
+    coming next wave** before you spent your shells.
 
 ### What changed
-- **Tower unlock curve.** `LEVELS[i].av` now gates the build bar: 1-2 wall+bucket, 3 +mortar,
-  4 +parasol, 5-8 +sun ray, 9-12 +crab trap. Locked cards are greyed with a `B<n>` badge and the
-  "beach it unlocks on"; clicking or pressing the key plays a *nope* and names the beach. Every new
-  tool now arrives as a **reward**, and each beach is fought with a different toolkit. `#all` bypasses.
-- **Score + medals.** `levelScore()` = kills x14 + castle% x8 + leftover shells + 150 for losing no
-  tower + up to 160 for calling waves early (early-call bonus raised 3/s -> 4/s so speed is worth
-  something). Saved as `save.best[i]`; a **GOLD SANDBOX** badge is saved for a 100%-integrity win.
-  End panel now shows SCORE, the bonus chips, GOLD, and a pulsing **NEW BEST SCORE!**.
-- **Mission HUD.** New left-hand mission strip: `GOAL · survive N waves` plus a live
-  `● GOLD RUN · keep 100%` / `GOLD LOST · castle at N%` chip and a `TOWERS LOST` warning. New
-  **wave dots** under the integrity bar fill as waves clear, so the beach has a visible length.
-- **Ambience engine.** A looping Web Audio bed built from one 3 s noise buffer: LFO-pumped surf
-  wash, a band-passed spray hiss and a warm wind body, plus a slow pentatonic triangle-wave loop
-  over a 4-chord cycle that gets slightly louder as the wave gets busier. `M` or the ♪ button mutes.
-- **Camera re-fit.** All 20 shoreline fit points now run from `r=14.1` (far) to `r=10.6` (near) and
-  the frame bounds are `x ±.96`, `y +.74 / -.62`, so the whole island — every burrow on the sides —
-  stays on screen instead of hiding under the HUD.
-- **Layout fixes.** Wave countdown moved from `bottom:106` to `bottom:140` (clear of the cards),
-  the hint to `bottom:184`. `towersLost` is now tracked on tower death, `earlyCalls` on early call.
-- Verified with shot.mjs: menu, level select, beach 1 build/combat, beach 5 (5 towers + locked trap),
-  beach 12 with all 6 towers and 7 enemies (60 fps), win panel with score/gold/new-best, lose panel —
-  **zero console errors**.
+- **The island is now one real terrain mesh** (`terrainY(x,z)`, 76x132 polar grid, ~20 k tris,
+  1 draw call): flat walkable sand, wind ripples, a **dune ridge that is tall on the far shore and
+  almost flat up close** (so it breaks the disc silhouette without hiding the build area), then a
+  beach that **dives under the sea plane** and an underwater shelf out to r=23. The old `face`
+  cylinder, `wet` ring, `shine` ring and `shelf` ring are gone — the dark wedges are physically
+  impossible now. Vertex colours bake dry gold -> damp -> waterline wet -> pale submerged sand.
+  Palms, burrows and placed towers snap to `terrainY`.
+- **Sea shader rewritten.** Depth ramp re-scaled to the 0-22 units actually on screen (pale lagoon ->
+  turquoise -> deep blue), broken swell arcs instead of blobs, three-layer chop, shallower breakers
+  that stay near the beach, a textured lapping wash, caustics and a sun glitter path. Alpha drops to
+  0.70 in the shallows so the real submerged sand shows through.
+- **End screens rebuilt.** New `updateEndCamera()` lowers the elevation and raises the focus so the
+  island settles into the lower third, and the end card is top-aligned and smaller — you now see the
+  beach you just held behind your score.
+- **Menus got scrims.** `#menu` and `#levels` have a radial darkening so the type is readable over
+  the island; `#pause` gets a blur + dim. Locked build cards are now solid grey instead of see-through.
+- **Enemies scaled up 35 %** (gulls 0.8 -> 1.0, kings another 15 %): crabs finally read as crabs.
+- **Score re-weighted**: kills x22 + integrity x10 + shells *spent* x0.35 + shells *left* x0.25;
+  the no-tower-lost bonus now also requires `towersBuilt>=4`. Beating a beach by building nothing
+  is no longer a top score.
+- **Beach 1 retuned** to 105 shells and 7/12/16 enemies, and a hint line was added.
+- **New INCOMING chip** above the build bar lists the next wave (`● 7 crabs ● 6 hermits`) with
+  enemy-coloured dots, refreshed live during the build phase.
+- Smaller fixes: camera fit raised to `_v.y>-.54` so the near shore never hides under the cards;
+  wave dots are light instead of near-black; tower sand mounds warmed (they read pink before);
+  the stale red "blocked" ghost ring now clears when you can no longer afford another tower;
+  keep-out ring is a soft cream line, not an orange warning.
+- Verified with shot.mjs: menu, level select, beach 1/3/4/5/6 build + combat, pause, win, lose,
+  restart — **zero console errors** in every run.
 
-### Still weak (honest list for round 5)
-- **Draw calls hit ~950 on beach 12.** Still the top perf task: bake the static crab/gull parts into
-  one merged mesh per enemy and keep only legs/claws separate.
-- **The dark-brown wedges on the far shoreline (problem 5) are still there.** I tried making the
-  beach face `FrontSide` with a wet gradient map — it did not remove them, so they are probably not
-  that mesh. Next round: bisect by hiding `face`, `wet`, `shine` and `shelf` one at a time, or just
-  replace the cone with a real sloped ring geometry that cannot be seen from above.
-- **Beach 1 is still far too easy** (problem 10). The unlock curve makes it *shorter* but I did not
-  re-tune the wave data: 135 shells, 5/9/8 crabs. Needs a real pass with counts and start shells.
-- **The score rewards banking shells** (leftover shells score 1:1). A player who builds nothing and
-  calls waves early can score well. Should weight kills and integrity higher, or score on shells
-  *spent* as well.
-- **No wave preview.** You still cannot see what is coming next wave before you commit your shells;
-  the old `#sub` text is generic. An "INCOMING: 9 crabs, 4 hermits" chip with icons would fix it.
-- **The sea still eats ~45 % of the frame** and reads as flat blue paper at gameplay distance; the
-  island could be framed tighter now that the fit is honest.
-- **Crabs are still small pink blobs** with googly eyes; from 45° the silhouette does not read as a
-  crab. Parasol is still a flat pink pinwheel; the mortar still reads as a yellow bucket.
+### Still weak (honest list for round 6)
+- **The sand still goes grey-olive at low camera angles** (end screen, menu) because the sky
+  environment reflection washes it out; `envMapIntensity` is already down to .26. Needs a proper
+  fix: a warm bounce light or a tinted env, not more guessing.
+- **Draw calls are still high on beach 12** (R04 measured ~950). The static crab/gull parts are
+  still separate meshes; merging them per enemy is the top perf task and nobody has done it.
+- **The dune ridge is a smooth analytic ring** — it reads as a designed doughnut rather than dunes.
+  Two or three real blobs with noise would sell it.
+- **Sea foam is still radial**, so on the far side where the dune pushes the waterline outward the
+  foam line does not perfectly hug the sand.
+- **No wave-intensity audio change, no boss sting, no duck on pause** — the ambience is still one
+  static loop.
+- **Crab models are still basic** (sphere body, torus legs, googly eyes); the shellback's armour
+  and the worm's segments are the two that read worst.
 - **Balance of beaches 9-12 is still untested at real time** (headless runs at ~50 % clock).
-- **No worm telegraph on the sand** other than particles, and the **trap still has no reload** loop.
-- **Ambience is one static loop.** No intensity change per beach, no boss sting, no duck on pause.
+- **The trap still has no visible reload** and the worm has no sand telegraph other than particles.
+- **No tutorial beat on beach 1**: the hint says "pick a card" but nothing shows *where* to build.
