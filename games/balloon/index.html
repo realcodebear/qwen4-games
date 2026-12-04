@@ -62,6 +62,8 @@
   #hearts.hurt{animation:hurt .45s ease-out}
   @keyframes hurt{0%{transform:scale(1.35);filter:brightness(2)}100%{transform:scale(1)}}
   #emb{color:#ffd257}
+  #gates{color:#ffe9a8;border-color:rgba(255,214,130,.42)}
+  #gates.done{color:#8ef2a0;border-color:rgba(140,240,170,.5)}
   #emb.done{color:#8ef2a0;border-color:rgba(140,240,170,.5)}
   /* burner heat gauge */
   #heat{display:flex;align-items:center;gap:8px;padding:5px 10px 5px 8px}
@@ -142,6 +144,7 @@
   <div id="tl">
     <span class="chip" id="lvname">1 · MEADOW DAWN</span>
     <span class="chip" id="emb">&#9670; 0 / 6</span>
+    <span class="chip hide" id="gates">&#9678; 0 / 0 GATES</span>
     <span class="chip" id="hearts"></span>
     <span class="chip" id="heat">
       <canvas id="heatico" width="30" height="38"></canvas>
@@ -161,12 +164,13 @@
 <div id="start" class="screen">
   <div class="card" style="text-align:center">
     <h1>EMBER WINDS</h1>
-    <div class="sub">a paper-cut balloon gauntlet &mdash; eight canyons, one burner</div>
+    <div class="sub">a paper-cut balloon gauntlet &mdash; eleven canyons, one burner</div>
     <div class="how" style="text-align:left">
       Hold <b>SPACE</b> (or the mouse / a finger) to fire the <b>burner</b> and rise; let go to sink.
       <b>S</b> dumps ballast for a fast drop. The burner runs out of heat, so tap it in rhythm &mdash;
-      thread the arches, ride the <b>thermals</b>, scoop the <b>&#9670; embers</b> and light the beacon
-      at the end of the canyon before your three <b>hearts</b> are gone.
+      thread the arches, ride the <b>thermals</b>, scoop the <b>&#9670; embers</b>, dive under the
+      <b>windmills</b>, dodge the <b>fire vents</b> and the hunting <b>wisps</b>, fly through
+      <b>&#9678; golden gates</b> to refuel, and light the beacon before your three <b>hearts</b> are gone.
     </div>
     <div class="row" style="justify-content:center">
       <button id="bplay">FLY</button>
@@ -184,6 +188,19 @@
     <div class="seclbl">BALLOON SKIN</div>
     <div class="skins" id="skgrid"></div>
     <div class="row"><button id="bback" class="ghost">BACK</button></div>
+  </div>
+</div>
+
+<div id="pause" class="screen hide">
+  <div class="card" style="text-align:center">
+    <div class="title2">PAUSED</div>
+    <div class="kv" id="pastats"></div>
+    <div class="row" style="justify-content:center">
+      <button id="bpresume">RESUME</button>
+      <button id="bretry2" class="ghost">RESTART</button>
+      <button id="bmenu2" class="ghost">MENU</button>
+    </div>
+    <div class="tiny">Hold <b>SPACE</b> to burn &nbsp;·&nbsp; <b>S</b> vents ballast &nbsp;·&nbsp; <b>R</b> restarts</div>
   </div>
 </div>
 
@@ -288,7 +305,10 @@ const LEVELS = [
   {name:'STORMFRONT',    len:340, speed:8.2, ceiling:26, par:51, emb:9,  amp:1.7,  theme:'storm',  tip:'Storm clouds shove you down. Fly around them.'},
   {name:'THE NEEDLE',    len:355, speed:8.4, ceiling:25, par:52, emb:9,  amp:1.7,  theme:'warm',   tip:'A winding tunnel: short taps, not long burns.'},
   {name:'NIGHTFALL',     len:375, speed:8.8, ceiling:26, par:52, emb:10, amp:1.85, theme:'night',  tip:'Lantern-lit gaps. Everything, all at once.'},
-  {name:'EMBER WINDS',   len:420, speed:9.2, ceiling:27, par:56, emb:12, amp:2.0,  theme:'dusk',   tip:'The last canyon. Light the great beacon.'}
+  {name:'EMBER WINDS',   len:420, speed:9.2, ceiling:27, par:56, emb:12, amp:2.0,  theme:'dusk',   tip:'The last canyon. Light the great beacon.'},
+  {name:'THE MILLS',     len:400, speed:9.0, ceiling:27, par:53, emb:10, amp:1.7,  theme:'amber',  tip:'Mills hang from the deck — dive under the blades.'},
+  {name:'FIRE FIELDS',   len:420, speed:9.2, ceiling:27, par:54, emb:11, amp:1.9,  theme:'warm',   tip:'Ground vents erupt on a beat. Stay high, then drop.'},
+  {name:'WISP MOON',     len:440, speed:9.4, ceiling:28, par:55, emb:12, amp:2.0,  theme:'night',  tip:'Wisps hunt you. Never fly a straight line.'}
 ];
 
 /* ============================ three setup ============================ */
@@ -570,8 +590,65 @@ function fgTexture(){
   x.globalCompositeOperation = 'source-over';
   const t = tex(c); t.wrapS = THREE.RepeatWrapping; t.repeat.set(2.2,1); return t;
 }
+/* fire column for the ground geysers: hot core, feathered edges, torn top */
+function fireTexture(){
+  const [c,x] = cvs(128,256);
+  x.clearRect(0,0,128,256);
+  const g = x.createLinearGradient(0,256,0,0);
+  g.addColorStop(0.00,'rgba(255,244,205,0.95)');
+  g.addColorStop(0.22,'rgba(255,170,60,0.85)');
+  g.addColorStop(0.55,'rgba(255,96,40,0.45)');
+  g.addColorStop(1.00,'rgba(180,40,20,0)');
+  x.fillStyle = g;
+  x.beginPath();
+  x.moveTo(28,256); x.lineTo(100,256);
+  for(let i=0;i<=256;i+=16){ const k=i/256, w = 34*(1-k*0.75) + Math.sin(k*19)*5;
+    x.lineTo(64 + w*(0.9+Math.sin(k*37)*0.12), 256-i); }
+  for(let i=256;i>=0;i-=16){ const k=i/256, w = 34*(1-k*0.75) + Math.sin(k*23+2)*5;
+    x.lineTo(64 - w*(0.9+Math.sin(k*31)*0.12), 256-i); }
+  x.closePath(); x.fill();
+  // hot lumps riding the column
+  for(let i=0;i<70;i++){
+    const py = 256 - Math.random()*230, k = (256-py)/256;
+    const px = 64 + (Math.random()-0.5)*54*(1-k*0.6);
+    const r = 3+Math.random()*9*(1-k*0.5);
+    const rg = x.createRadialGradient(px,py,0,px,py,r);
+    rg.addColorStop(0,'rgba(255,250,220,0.85)'); rg.addColorStop(1,'rgba(255,120,40,0)');
+    x.fillStyle = rg; x.beginPath(); x.arc(px,py,r,0,7); x.fill();
+  }
+  const t = tex(c); t.wrapS = THREE.ClampToEdgeWrapping; return t;
+}
+/* a scorched vent in the valley floor, with a warning glow in the cracks */
+function ventTexture(){
+  const [c,x] = cvs(128,128);
+  x.clearRect(0,0,128,128);
+  const g = x.createRadialGradient(64,64,4,64,64,62);
+  g.addColorStop(0,'rgba(60,22,14,0.95)'); g.addColorStop(0.45,'rgba(90,44,26,0.7)');
+  g.addColorStop(1,'rgba(70,40,24,0)');
+  x.fillStyle = g; x.beginPath(); x.ellipse(64,64,62,40,0,0,7); x.fill();
+  x.strokeStyle='rgba(255,150,60,0.9)'; x.lineWidth=3; x.lineCap='round';
+  for(let i=0;i<7;i++){
+    const a = i/7*6.283 + 0.3;
+    x.beginPath(); x.moveTo(64+Math.cos(a)*8, 64+Math.sin(a)*6);
+    x.lineTo(64+Math.cos(a+0.2)*40, 64+Math.sin(a+0.2)*26); x.stroke();
+  }
+  return tex(c);
+}
+/* soft golden ring glow for the hoops */
+function haloRingTexture(){
+  const [c,x] = cvs(256,256);
+  x.clearRect(0,0,256,256);
+  for(let i=0;i<256;i++){
+    const r = i/256*128;
+    const a = Math.exp(-Math.pow((r-96)/16,2))*0.85 + Math.exp(-Math.pow(r/70,2))*0.16;
+    x.strokeStyle = 'rgba(255,214,120,'+a.toFixed(3)+')';
+    x.lineWidth = 2; x.beginPath(); x.arc(128,128,r,0,7); x.stroke();
+  }
+  return tex(c);
+}
 const TEX = {
   stone: stoneTexture(), streak: streakTexture(), puff: puffTexture(), fg: fgTexture(),
+  fire: fireTexture(), vent: ventTexture(), haloRing: haloRingTexture(),
   cloud: cloudTexture()
 };
 /* camera-locked foreground ridge — always frames the bottom of the shot */
@@ -704,7 +781,8 @@ function rnd(seed){ let s = (seed*2654435761)>>>0; return ()=>{ s = (s*1664525+1
 function buildCourse(idx){
   const L = LEVELS[idx];
   const c = {idx, len:L.len, speed:L.speed, ceiling:L.ceiling, par:L.par, need:L.emb, theme:L.theme, amp:L.amp,
-    seed: 7.7 + idx*3.19, boxes:[], circles:[], zones:[], embers:[], storms:[], checkpoints:[], decor:[]};
+    seed: 7.7 + idx*3.19, boxes:[], circles:[], zones:[], embers:[], storms:[], checkpoints:[], decor:[],
+    geysers:[], rotors:[], hoops:[], wisps:[]};
   GC = c;
   const R = rnd(idx+11);
   const box = (x,y,hw,hh)=>c.boxes.push({x,y,hw,hh});
@@ -735,6 +813,24 @@ function buildCourse(idx){
   };
   const emb  = (x,y)=>c.embers.push({x,y,taken:false,ph:R()*6.28});
   const zone = (x,w,y0,y1,fx,fy,kind)=>c.zones.push({x,w,y0,y1,fx,fy,kind});
+  /* ---- new hazard factories ----
+     geyser: a vent in the floor that erupts on a beat. Telegraphed, then lethal.
+     rotor : a windmill hanging from the cloud deck; its blades sweep a disc.
+     hoop  : a golden gate — fly through it for heat + a bonus ember.
+     wisp  : a lantern spirit that patrols and slowly hunts the balloon.       */
+  const gey = (x, per, off)=>{ c.geysers.push({x, y:groundY(x), h:c.ceiling-3, per:per||(2.6+R()*1.4),
+    ph:(off==null? R()*per : off), t:0, warn:0, fire:0}); };
+  const rotor = (x, len, spd, bl)=>{
+    const g = groundY(x);
+    len = Math.min(len, (c.ceiling - g - 13.0)*0.5);     // always leave a lane underneath
+    if(len < 3.2) return;
+    const hy = c.ceiling - len - 1.6;
+    box(x, (c.ceiling+hy)/2, 0.5, (c.ceiling-hy)/2);     // the mast is real stone
+    c.rotors.push({x, y:hy, len, spd:spd||(0.9+R()*0.8), bl:bl||2, a:R()*6.28, ph:R()*6.28});
+  };
+  const hoop = (x,y,r)=>c.hoops.push({x, y:clamp(y, groundY(x)+5.5, c.ceiling-5), r:r||3.3, taken:false, ph:R()*6.28});
+  const wisp = (x,y,amp,spd)=>c.wisps.push({x0:x, y0:clamp(y, groundY(x)+5, c.ceiling-5), y:y, x:x,
+    ax:5+R()*5, amp:amp||5, spd:spd||(0.55+R()*0.5), ph:R()*6.28, hunt:0});
 
   for(let i=0;i<c.len;i+=95) c.checkpoints.push(20+i);
   if(c.checkpoints[0] > 20) c.checkpoints.unshift(20);
@@ -833,6 +929,54 @@ function buildCourse(idx){
       }
     }
     while(c.embers.length < c.need){ emb(50+R()*(c.len-110), mid+(R()-0.5)*14); }
+    // the finale also teaches the late hazards once each, in the last third
+    rotor(c.len*0.58, 7.0, 1.15, 2); hoop(c.len*0.72, mid-4);
+  }
+  if(idx===8){                                   // THE MILLS — hanging windmills + golden gates
+    let x = 70, i = 0;
+    while(x < c.len-70){
+      if(i%2===0){
+        rotor(x, 6.4 + R()*1.4, 0.95 + R()*0.5, R()<0.35?3:2);
+        hoop(x, groundY(x)+7.5, 3.1);             // the safe lane under the blades
+        emb(x, groundY(x)+7.5);
+      } else if(i%4===1){
+        gpillar(x, 2.6, mid+2); emb(x, c.ceiling-6);
+      } else {
+        const up = (i%8)===5;
+        zone(x, 12, 1, c.ceiling, 0, up? 12 : -7.5, up?'up':'down');
+        hoop(x, mid+(up? 5 : -4), 3.2);
+      }
+      x += 46; i++;
+    }
+    while(c.embers.length < c.need){ emb(52+R()*(c.len-110), mid+(R()-0.5)*13); }
+  }
+  if(idx===9){                                   // FIRE FIELDS — erupting vents on a beat
+    const n = 7;
+    for(let i=0;i<n;i++){
+      const x = 78 + i*((c.len-160)/n);
+      gey(x, 3.9, i*0.62);
+      if(i%2===0){ emb(x, 7.5); rock(x+16, c.ceiling*0.62, 2.3, 2.4, 0.7); }
+      else { hoop(x+18, groundY(x)+11.5, 3.2); emb(x+18, groundY(x)+11.5); }
+      if(i===2) zone(x+8, 14, 1, c.ceiling, 0, 11, 'up');   // a lift out of the fire zone
+      if(i===5) gpillar(x+22, 2.4, mid-2);
+    }
+    while(c.embers.length < c.need){ emb(56+R()*(c.len-120), mid+(R()-0.5)*12); }
+  }
+  if(idx===10){                                  // WISP MOON — the spirits hunt you
+    let x = 74, i = 0;
+    while(x < c.len-70){
+      const k = i%4;
+      if(k===0){ wisp(x, mid + (R()-0.5)*8, 6.5, 0.62); emb(x+9, mid+(R()-0.5)*9); }
+      else if(k===1){ rotor(x, 6.2, 1.25, R()<0.4?3:2); hoop(x, groundY(x)+7.5, 3.1); }
+      else if(k===2){ gey(x, 3.9, R()*3); rock(x+13, mid+(R()-0.5)*7, 2.4, 2.6, 0.9); }
+      else {
+        const cy = mid + Math.sin(x*0.026)*6.0;
+        gpillar(x, 2.5, cy-4.6); hang(x, 2.5, cy+4.6); emb(x, cy);
+        if(R()<0.5) wisp(x+20, cy+(R()-0.5)*6, 5, 0.7);
+      }
+      x += 42; i++;
+    }
+    while(c.embers.length < c.need){ emb(54+R()*(c.len-120), mid+(R()-0.5)*14); }
   }
   // every canyon opens with a reachable ember inside the first three seconds
   c.embers.push({x:22, y:mid+(R()-0.5)*5, taken:false, ph:R()*6.28});
@@ -1202,6 +1346,87 @@ function buildWorld(idx){
     course.stormMesh = im;
   }
 
+  /* ---- FIRE GEYSERS: a scorched vent, a warning glow, and a fire column ---- */
+  if(course.geysers.length){
+    course.geysers.forEach(g=>{
+      const grp = new THREE.Group(); grp.position.set(g.x, g.y, 0);
+      // a cracked mound of black rock in the valley floor
+      const mound = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.4, 1.1, 9),
+        new THREE.MeshStandardMaterial({map:TEX.stone, color:0x5a4442, roughness:1, flatShading:true}));
+      mound.position.y = 0.35; mound.castShadow = true; mound.receiveShadow = true; grp.add(mound);
+      // the warning glow that swells before the eruption
+      const warn = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 3.4),
+        new THREE.MeshBasicMaterial({map:TEX.puff, color:0xff7a2c, transparent:true, opacity:0,
+          blending:THREE.AdditiveBlending, depthWrite:false}));
+      warn.position.y = 1.5; warn.renderOrder = 2; grp.add(warn);
+      // the column itself: anchored at the vent, scaled on Y while it burns
+      const col = new THREE.Mesh(new THREE.PlaneGeometry(6.2, g.h),
+        new THREE.MeshBasicMaterial({map:TEX.fire, color:0xffc07a, transparent:true, opacity:0.96,
+          blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide}));
+      col.geometry.translate(0, g.h*0.5, 0);
+      col.position.y = 0.4; col.scale.y = 0.001; col.renderOrder = 3; grp.add(col);
+      const lgt = new THREE.PointLight(0xff7a2c, 0, 34, 2); lgt.position.y = 4; grp.add(lgt);
+      world.add(grp);
+      g.mesh = {grp, warn, col, lgt};
+    });
+  }
+
+  /* ---- WINDMILLS hanging from the deck: hub, mast cap and rotating blades ---- */
+  if(course.rotors.length){
+    const bladeGeo = new THREE.BoxGeometry(1, 1, 1.1);
+    bladeGeo.translate(0.5, 0, 0);                        // pivot at the hub end
+    const bMat = new THREE.MeshStandardMaterial({map:TEX.stone, color:0xc9b6ae, roughness:0.95, flatShading:true});
+    const NB = course.rotors.reduce((a,r)=>a+r.bl, 0);
+    const blades = new THREE.InstancedMesh(bladeGeo, bMat, NB);
+    blades.castShadow = true; blades.frustumCulled = false;
+    let k = 0;
+    const hubGeo = new THREE.SphereGeometry(0.95, 12, 9);
+    const hubMat = new THREE.MeshStandardMaterial({map:TEX.stone, color:0xd0bcb2, roughness:0.9, flatShading:true});
+    const hubs = new THREE.InstancedMesh(hubGeo, hubMat, course.rotors.length);
+    hubs.castShadow = true;
+    course.rotors.forEach((r,ri)=>{
+      r.bi = k; k += r.bl;
+      // a wooden sail on every blade so the sweep reads at a glance
+      pv.set(r.x, r.y, 0); q.identity(); sc.set(1,1,1);
+      _m4.compose(pv,q,sc); hubs.setMatrixAt(ri, _m4);
+    });
+    hubs.instanceMatrix.needsUpdate = true;
+    world.add(blades); world.add(hubs);
+    course.bladeMesh = blades;
+    // glowing tip lamps: the danger line of the sweep, always visible
+    const tipGeo = new THREE.SphereGeometry(0.30, 8, 6);
+    const tips = new THREE.InstancedMesh(tipGeo, new THREE.MeshBasicMaterial({color:0xffd257}), NB);
+    tips.frustumCulled = false; world.add(tips); course.tipMesh = tips;
+  }
+
+  /* ---- GOLDEN GATES ---- */
+  if(course.hoops.length){
+    const tGeo = new THREE.TorusGeometry(1, 0.09, 10, 34);
+    const tMat = new THREE.MeshStandardMaterial({color:0xffd257, emissive:0xff9b2e, emissiveIntensity:1.1,
+      roughness:0.3, metalness:0.6});
+    const rims = new THREE.InstancedMesh(tGeo, tMat, course.hoops.length);
+    const glows = new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),
+      new THREE.MeshBasicMaterial({map:TEX.haloRing, color:0xffc46a, transparent:true, opacity:0.5,
+        blending:THREE.AdditiveBlending, depthWrite:false}), course.hoops.length);
+    world.add(rims); world.add(glows);
+    course.hoopMesh = rims; course.hoopGlow = glows;
+  }
+
+  /* ---- WISPS: lantern spirits that hunt the balloon ---- */
+  if(course.wisps.length){
+    const coreGeo = new THREE.IcosahedronGeometry(0.9, 1);
+    const coreMat = new THREE.MeshStandardMaterial({color:0xbfe4ff, emissive:0x4fa8ff, emissiveIntensity:1.6,
+      roughness:0.4, flatShading:true});
+    const cores = new THREE.InstancedMesh(coreGeo, coreMat, course.wisps.length);
+    cores.frustumCulled = false;
+    const halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),
+      new THREE.MeshBasicMaterial({map:TEX.puff, color:0x7fd0ff, transparent:true, opacity:0.7,
+        blending:THREE.AdditiveBlending, depthWrite:false}), course.wisps.length);
+    halos.frustumCulled = false;
+    world.add(cores); world.add(halos);
+    course.wispMesh = cores; course.wispHalo = halos;
+  }
+
   /* ---- embers ---- */
   const eGeo = new THREE.OctahedronGeometry(0.72, 0);
   const eMat = new THREE.MeshStandardMaterial({color:0xffd257, emissive:0xff9b2e, emissiveIntensity:1.25, roughness:0.35, metalness:0.3});
@@ -1287,8 +1512,8 @@ function applySkin(i){
 applySkin(save.skin||0);
 /* ============================ DOM ============================ */
 const $ = id => document.getElementById(id);
-const elHud=$('hud'), elStart=$('start'), elLevels=$('levels'), elEnd=$('end');
-const elLvName=$('lvname'), elEmb=$('emb'), elHearts=$('hearts'), elTimer=$('timer'), elPar=$('parlbl');
+const elHud=$('hud'), elStart=$('start'), elLevels=$('levels'), elEnd=$('end'), elPause=$('pause');
+const elLvName=$('lvname'), elEmb=$('emb'), elHearts=$('hearts'), elTimer=$('timer'), elPar=$('parlbl'), elGates=$('gates');
 const elBar=$('barf'), elBarWrap=$('bar'), elBarMark=$('barmark'), elToast=$('toast'), elCombo=$('combo');
 const elVig=$('vig'), elLow=$('lowg'), elFlash=$('flash'), elHint=$('hint'), elWarn=$('warn');
 const elHeat=$('heat'), elHeatFill=$('heatfill'), elBarLbl=$('barlbl');
@@ -1349,7 +1574,9 @@ function startLevel(i){
   const L = LEVELS[levelIdx];
   // launch already airborne: the first seconds must feel like flight, not like falling
   P.x = 8; P.y = clamp(groundY(8)+9.5, 8, course.ceiling-6); P.vy = 1.6; P.hearts = 3; P.inv = 1.2;
-  P.emb = 0; P.combo = 0; P.comboT = 0;
+  P.emb = 0; P.combo = 0; P.comboT = 0; P.gates = 0;
+  for(const h of course.hoops){ h.taken = false; h.done = false; }
+  elGates.classList.toggle('hide', course.hoops.length===0);
   P.heat = 1; P.cold = false; P.lift = 0; P.auto = 0; P.grace = 5.0; P.pop = 0; P.popping = false; P.sq = 1; P.tilt = 0;
   time = 0; hitStop = 0; shake = 0; warn = 0;
   burning = false; AU.burner(false);
@@ -1368,6 +1595,7 @@ function startLevel(i){
   elLow.style.opacity = '0'; elWarn.style.opacity = '0';
   syncHUD();
   elStart.classList.add('hide'); elLevels.classList.add('hide'); elEnd.classList.add('hide');
+  elPause.classList.add('hide');
   elHud.classList.remove('hide');
   state = 'play';
   toast(L.name, '#ffd9a0');
@@ -1386,6 +1614,10 @@ function buildBarTicks(){
 function syncHUD(){
   elEmb.innerHTML = '&#9670; ' + P.emb + ' / ' + course.need;
   elEmb.classList.toggle('done', P.emb >= course.need);
+  if(course.hoops.length){
+    elGates.innerHTML = '&#9678; ' + (P.gates||0) + ' / ' + course.hoops.length + ' GATES';
+    elGates.classList.toggle('done', (P.gates||0) >= course.hoops.length);
+  }
   if(elHearts.dataset.n !== String(P.hearts)){
     const prev = elHearts.dataset.prev==null ? 3 : +elHearts.dataset.prev;
     let h='';
@@ -1456,7 +1688,9 @@ function showEnd(won, s){
   const best = save.best[levelIdx];
   $('endstats').innerHTML = won
     ? '<span>TIME <b>'+time.toFixed(1)+'s</b></span><span>PAR <b>'+L.par+'s</b></span>'+
-      '<span>EMBERS <b>'+P.emb+'/'+course.need+'</b></span><span>BEST <b>'+(isFinite(best)?best.toFixed(1):'-')+'s</b></span>'
+      '<span>EMBERS <b>'+P.emb+'/'+course.need+'</b></span>'+
+      (course.hoops.length? '<span>GATES <b>'+(P.gates||0)+'/'+course.hoops.length+'</b></span>' : '')+
+      '<span>BEST <b>'+(isFinite(best)?best.toFixed(1):'-')+'s</b></span>'
     : '<span>You ran out of hearts at <b>'+Math.round(P.x/course.len*100)+'%</b> of the canyon.</span>';
   const total = totalStars();
   const nextSkin = SKINS.find(sk=>sk.need>total);
@@ -1481,6 +1715,9 @@ function clearOf(c, x, y){
     if(Math.abs(o.x-x) > o.r+R_ENV+2.6+o.bob) continue;
     if(Math.hypot(x-o.x, y-o.y) < o.r+R_ENV+2.4+o.bob) return false;
   }
+  for(const r of c.rotors) if(Math.abs(r.x-x) < r.len+3.4 && Math.hypot(x-r.x, y-r.y) < r.len+2.6) return false;
+  for(const g of c.geysers) if(Math.abs(g.x-x) < 4.5) return false;
+  for(const w of c.wisps) if(Math.hypot(x-w.x, y-w.y) < 6) return false;
   return y - BASKET_DROP > groundY(x) + 3.0 && y + R_ENV < c.ceiling - 1.5;
 }
 function safeAltitude(x){
@@ -1649,6 +1886,15 @@ const AUTO = {
         const oy = o.y0 + Math.sin(tt*o.spd + o.ph)*o.bob;
         d = Math.min(d, Math.hypot(px-o.x, y-oy) - o.r);
       }
+      // a blade can be anywhere in its sweep: treat the whole disc as stone
+      for(const r of c.rotors){
+        if(Math.abs(px-r.x) > r.len+6) continue;
+        d = Math.min(d, Math.hypot(px-r.x, y-r.y) - r.len - 0.8);
+      }
+      for(const w of c.wisps){
+        if(Math.abs(px-w.x) > 10) continue;
+        d = Math.min(d, Math.hypot(px-w.x, y-w.y) - 3.0);
+      }
       return d;
     };
     // a downdraft or storm column ahead is a place we do not want to be
@@ -1658,8 +1904,15 @@ const AUTO = {
         if(z.fy >= -1) continue;
         if(px > z.x - z.w*0.5 - 2 && px < z.x + z.w*0.5 + 2 && y > z.y0 - 3 && y < z.y1 + 3) d = Math.max(d, 1);
       }
+      // never park low over a vent, and prefer the middle of a golden gate
+      for(const g of c.geysers) if(Math.abs(px-g.x) < 5) d = Math.max(d, clamp((11 - (y-g.y))/8, 0, 1));
       return d;
     };
+    // reward: aim at the next gate if there is one coming
+    for(const h of c.hoops){
+      const dx = h.x - P.x;
+      if(dx > -1 && dx < 26){ const w = 1 - dx/26; wantY = wantY*(1-w) + h.y*w; }
+    }
     for(let y = lo; y <= hi; y += 0.5){
       let cost = Math.abs(y - wantY)*0.3 + Math.abs(y - P.y)*0.1;
       cost += Math.max(0, SAFE-clear(y, P.x+2))*16;
@@ -1869,6 +2122,7 @@ function update(dt){
     c.emberHalo.instanceMatrix.needsUpdate = true;
   }
   updateZones(dt, t, camX);
+  hazardTick(dt, t, playing && !P.popping);
   // beacon pulse
   const bc = c.beacon;
   bc.ring.rotation.z += dt*0.5;
@@ -2003,17 +2257,145 @@ function updateZones(dt, t, camX){
   }
 }
 
+/* ---- new hazards: windmills, geysers, golden gates and wisps ---- */
+const _fwd = new THREE.Vector3(0,0,1);
+function segDist(px,py, ax,ay, bx,by){
+  const vx=bx-ax, vy=by-ay, wx=px-ax, wy=py-ay;
+  const L = vx*vx+vy*vy; let s = L>0 ? (wx*vx+wy*vy)/L : 0; s = s<0?0:(s>1?1:s);
+  return Math.hypot(px-(ax+vx*s), py-(ay+vy*s));
+}
+function hazardTick(dt, t, live){
+  const c = course; if(!c) return;
+  /* ---- windmills ---- */
+  if(c.bladeMesh){
+    let near = 99;
+    for(const r of c.rotors){
+      r.a += r.spd*dt;
+      for(let b=0;b<r.bl;b++){
+        const ang = r.a + b*(6.2831853/r.bl), ca = Math.cos(ang), sa = Math.sin(ang);
+        _pv2.set(r.x, r.y, 0); _qq.setFromAxisAngle(_fwd, ang); _sc.set(r.len, 0.72, 1);
+        _m4.compose(_pv2,_qq,_sc); c.bladeMesh.setMatrixAt(r.bi+b, _m4);
+        _pv2.set(r.x+ca*r.len, r.y+sa*r.len, 0.8); _sc.set(1,1,1); _qq.identity();
+        _m4.compose(_pv2,_qq,_sc); c.tipMesh.setMatrixAt(r.bi+b, _m4);
+        if(live && Math.abs(r.x-P.x) < r.len+8) near = Math.min(near, segDist(P.x,P.y, r.x,r.y, r.x+ca*r.len, r.y+sa*r.len) - 0.62);
+      }
+    }
+    c.bladeMesh.instanceMatrix.needsUpdate = true;
+    c.tipMesh.instanceMatrix.needsUpdate = true;
+    if(live){
+      if(near < 1.85){
+        burst(pAdd, P.x, P.y, 0, 16, {cols:['#ffe9a8','#c9a88a','#fff'], spd:7, size:0.5, life:0.5, drag:1.6, rad:1.2});
+        crash();
+      } else if(near < 3.1 && Math.abs(P.nearT||0) >= 0){
+        P.nearT = (P.nearT||0) - dt;
+        if(P.nearT <= 0){
+          P.nearT = 0.5; if(P.auto<=0) P.heat = Math.min(1, P.heat+0.08);
+          AU.tone(1150, 0.08, 'sine', 0.06, 1700);
+          burst(pAdd, P.x+1.2, P.y, 0, 7, {cols:['#fff0cc','#ffd257'], spd:5, size:0.3, life:0.3, drag:2, rad:0.8});
+          floatText('BLADE! +HEAT', P.x, P.y+2.6, '#ffe9a8'); addShake(0.1);
+        }
+      }
+    }
+  }
+  /* ---- fire geysers ---- */
+  for(const g of c.geysers){
+    const u = ((t + g.ph) % g.per) / g.per;
+    // 1.5 s of swelling glow before it goes off, then ~0.9 s of fire
+    const wk = (u>0.30 && u<0.72) ? (u-0.30)/0.42 : 0;
+    const fk = (u>=0.72) ? (u-0.72)/0.28 : -1;
+    const fire = fk>=0 ? Math.sin(clamp(fk,0,1)*Math.PI) : 0;
+    g.warn = wk; g.fire = fire;
+    const m = g.mesh;
+    if(m){
+      m.col.scale.y = Math.max(0.001, fire*(0.86+Math.sin(t*22+g.ph)*0.07));
+      m.col.material.opacity = 0.55 + fire*0.45;
+      m.col.visible = fire > 0.02;
+      m.warn.material.opacity = wk*wk*(0.45+0.45*Math.sin(t*17));
+      m.lgt.intensity = fire*85 + wk*22;
+    }
+    if(fire > 0.12 && Math.abs(g.x-camX) < 52){
+      for(let i=0;i<(fire>0.5?3:1);i++){
+        burst(pAdd, g.x+(Math.random()-0.5)*2.6, g.y+1+Math.random()*g.h*fire, (Math.random()-0.5)*2.4, 1,
+          {cols:['#fff0b0','#ffb44d','#ff6a2c'], spd:2.4, size:0.7, life:0.9, vy:9*fire, grav:1.5, drag:0.9, rad:1.0, depth:2});
+      }
+      if(Math.random()<0.18) burst(pSoft, g.x+(Math.random()-0.5)*3, g.y+3+Math.random()*g.h*fire*0.7, (Math.random()-0.5)*3, 1,
+        {cols:['#a08874','#8a7264'], spd:1.2, size:2.4, life:2.0, vy:4, drag:0.7, rad:1.6, depth:2});
+    }
+    if(live && fire>0.3 && Math.abs(P.x-g.x) < 2.15 && P.y < g.y + g.h*fire*0.95){
+      burst(pAdd, P.x, P.y, 0, 26, {cols:['#ffd257','#ff6a2c','#fff0cc'], spd:9, size:0.7, life:0.6, drag:1.3, rad:1.4});
+      crash();
+    }
+  }
+  /* ---- golden gates ---- */
+  if(c.hoopMesh){
+    for(let i=0;i<c.hoops.length;i++){
+      const h = c.hoops[i];
+      const pl = 1 + Math.sin(t*2.3+h.ph)*0.05 + (h.taken?0:0.03*Math.sin(t*6));
+      _pv2.set(h.x, h.y, 0); _sc.setScalar(h.r*pl); _qq.identity(); _m4.compose(_pv2,_qq,_sc);
+      c.hoopMesh.setMatrixAt(i,_m4);
+      _pv2.set(h.x, h.y, -0.4); _sc.setScalar(h.r*2.3); _m4.compose(_pv2,_qq,_sc);
+      c.hoopGlow.setMatrixAt(i,_m4);
+      if(live && !h.done && P.x > h.x - 0.6){
+        h.done = true;
+        if(Math.hypot(P.x-h.x, P.y-h.y) < h.r - 0.3){
+          h.taken = true; P.gates = (P.gates||0)+1;
+          P.heat = Math.min(1, P.heat + 0.5); P.cold = false;
+          AU.tone(760, 0.22, 'triangle', 0.16, 1520); AU.tone(1140, 0.3, 'sine', 0.09);
+          ring(h.x, h.y, '#ffd257', h.r*0.8, h.r*3.4, 0.55);
+          burst(pAdd, h.x, h.y, 0, 46, {cols:['#ffd257','#fff3c4','#ff9b2e'], spd:9, size:0.6, life:0.9, grav:-2, drag:1.3, rad:h.r*0.8, depth:2});
+          floatText('GATE +HEAT', h.x, h.y+1.6, '#ffd257');
+          addShake(0.3); hitStopNow(0.05); syncHUD();
+        } else {
+          AU.tone(220, 0.18, 'square', 0.06, 160);
+          floatText('MISSED', h.x, h.y+1.6, '#c8a890');
+        }
+      }
+    }
+    c.hoopMesh.instanceMatrix.needsUpdate = true;
+    c.hoopGlow.instanceMatrix.needsUpdate = true;
+  }
+  /* ---- wisps ---- */
+  if(c.wispMesh){
+    for(let i=0;i<c.wisps.length;i++){
+      const w = c.wisps[i];
+      if(live && Math.abs(w.x-P.x) < 34){
+        w.y0 += clamp(P.y - w.y0, -1, 1) * dt * 0.7;      // it hunts your altitude, slowly
+        w.y0 = clamp(w.y0, groundY(w.x0)+5.5, c.ceiling-5.5);
+      }
+      w.x = w.x0 + Math.sin(t*0.55 + w.ph)*w.ax;
+      w.y = w.y0 + Math.sin(t*w.spd + w.ph)*w.amp;
+      const pul = 1 + Math.sin(t*7+w.ph)*0.12;
+      _pv2.set(w.x, w.y, 0); _sc.setScalar(pul); _qq.setFromAxisAngle(_up, t*1.4+w.ph); _m4.compose(_pv2,_qq,_sc);
+      c.wispMesh.setMatrixAt(i,_m4);
+      _pv2.set(w.x, w.y, 0.5); _sc.setScalar(3.6*pul); _qq.identity(); _m4.compose(_pv2,_qq,_sc);
+      c.wispHalo.setMatrixAt(i,_m4);
+      if(live && Math.hypot(P.x-w.x, P.y-w.y) < 2.5){
+        burst(pAdd, w.x, w.y, 0, 22, {cols:['#bfe4ff','#7fd0ff','#fff'], spd:8, size:0.6, life:0.6, drag:1.4, rad:1.2});
+        crash();
+      }
+      if(Math.abs(w.x-camX) < 46 && Math.random()<0.6){
+        burst(pAdd, w.x, w.y, (Math.random()-0.5)*1.2, 1,
+          {cols:['#9fd8ff','#d8f0ff'], spd:0.7, size:0.42, life:0.8, drag:1.2, rad:0.5});
+      }
+    }
+    c.wispMesh.instanceMatrix.needsUpdate = true;
+    c.wispHalo.instanceMatrix.needsUpdate = true;
+  }
+}
+
 /* ---- camera: always frames the whole corridor, leads the flight, kicks on impact ---- */
 function updateCamera(dt, c){
   const fovT = 46 + P.lift*2.2 + (burning?0.6:0);
   camFov += (fovT - camFov)*Math.min(1, dt*6);
   if(Math.abs(camera.fov - camFov) > 0.01){ camera.fov = camFov; camera.updateProjectionMatrix(); }
   // fit the corridor vertically, with a margin, whatever the window shape
-  const need = (c.ceiling + 6.4) / (2*Math.tan(camFov*Math.PI/360));
+  const need = (c.ceiling + 4.2) / (2*Math.tan(camFov*Math.PI/360));
   const wantDist = clamp(need * clamp(1.55/Math.max(0.5,camera.aspect), 1, 1.5), need*0.92, need*1.3);
   camDist += (wantDist - camDist)*Math.min(1, dt*2.4);
-  const wantX = P.x + 7.2 + clamp(P.vy*0.10, -1.8, 2.2);
-  const wantY = clamp(P.y*0.56 + c.ceiling*0.30, groundY(P.x)+6.0, c.ceiling*0.62);
+  const wantX = P.x + 8.4 + clamp(P.vy*0.10, -1.8, 2.2);
+  // ride with the balloon: when it drops the camera drops with it, so the frame is
+  // filled with flight instead of half empty sky
+  const wantY = clamp(P.y*0.72 + c.ceiling*0.20, groundY(P.x)+4.6, c.ceiling*0.56);
   const k = Math.min(1, dt*3.8);
   camX += (wantX - camX)*k; camY += (wantY - camY)*k;
   if(shake>0) shake = Math.max(0, shake - dt*2.9);
@@ -2059,6 +2441,7 @@ function menuTick(dt){
       {cols:['#c8b49a','#ffe6c0'], spd:14, size:0.16, life:1.5, dir:Math.PI, spread:0.1, drag:0, rad:0.2, depth:6});
   }
   updateZones(dt, menuT, camX);
+  hazardTick(dt, menuT, false);
   if(c.emberMesh){
     c.embers.forEach((e,i)=>{
       const yy = e.y + Math.sin(menuT*2+e.ph)*0.28;
@@ -2101,12 +2484,14 @@ requestAnimationFrame(frame);
 addEventListener('keydown', e=>{
   if(e.code==='Space'||e.code.startsWith('Arrow')) e.preventDefault();
   keys[e.code]=true;
-  if(e.code==='KeyR' && (state==='play'||state==='lost'||state==='won')) startLevel(levelIdx);
-  if(e.code==='Escape'){ toMenu(); }
+  if(e.code==='KeyR' && (state==='play'||state==='lost'||state==='won'||state==='paused')) startLevel(levelIdx);
+  if(e.code==='Escape'){ if(state==='play') pauseGame(); else if(state==='paused') resumeGame(); else toMenu(); }
+  if(e.code==='KeyP' && (state==='play'||state==='paused')){ state==='play'?pauseGame():resumeGame(); }
   AU.init(); AU.resume();
 });
 addEventListener('keyup', e=>{ keys[e.code]=false; });
-addEventListener('blur', ()=>{ for(const k in keys) keys[k]=false; ptr=false; AU.burner(false); burning=false; });
+addEventListener('blur', ()=>{ for(const k in keys) keys[k]=false; ptr=false; AU.burner(false); burning=false;
+  if(state==='play') pauseGame(); });
 const cv = renderer.domElement;
 cv.addEventListener('pointerdown', e=>{ ptr=true; AU.init(); AU.resume(); });
 addEventListener('pointerup', ()=>{ ptr=false; });
@@ -2118,9 +2503,21 @@ addEventListener('resize', ()=>{
 });
 
 /* ============================ menus ============================ */
+function pauseGame(){
+  if(state!=='play') return;
+  state='paused'; burning=false; keys.Space=false; ptr=false; AU.burner(false);
+  $('pastats').innerHTML = '<span>'+LEVELS[levelIdx].name+'</span><span>TIME <b>'+time.toFixed(1)+'s</b></span>'+
+    '<span>EMBERS <b>'+P.emb+'/'+course.need+'</b></span><span>HEARTS <b>'+P.hearts+'</b></span>';
+  elPause.classList.remove('hide');
+}
+function resumeGame(){
+  if(state!=='paused') return;
+  state='play'; elPause.classList.add('hide'); AU.resume();
+}
 function toMenu(){
   state='menu'; AU.burner(false); burning=false;
   elHud.classList.add('hide'); elEnd.classList.add('hide'); elLevels.classList.add('hide');
+  elPause.classList.add('hide');
   elStart.classList.remove('hide');
   renderLevels();
 }
@@ -2169,6 +2566,9 @@ $('bback').onclick = toMenu;
 $('bretry').onclick = ()=>startLevel(levelIdx);
 $('bnext').onclick = ()=>startLevel(Math.min(levelIdx+1, LEVELS.length-1));
 $('bmenu').onclick = toMenu;
+$('bpresume').onclick = resumeGame;
+$('bretry2').onclick = ()=>startLevel(levelIdx);
+$('bmenu2').onclick = toMenu;
 
 // build a preview world immediately so the menu has a scene behind it
 buildWorld(0);
