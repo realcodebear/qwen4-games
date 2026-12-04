@@ -152,7 +152,28 @@
   .lv.lock{cursor:not-allowed;opacity:.42;filter:grayscale(.6)}
   .lv.lock:hover{transform:none;border-color:rgba(140,220,255,.16);background:rgba(255,255,255,.045)}
   .lv .lk{position:absolute;right:9px;top:10px;font-size:8px;letter-spacing:1.6px;color:#93a6cc;font-weight:700}
-  .lvfoot{display:flex;justify-content:space-between;align-items:center;margin-top:18px;font-size:11px;letter-spacing:1.6px;color:#93a6cc}
+  .lvfoot{display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:11px;letter-spacing:1.6px;color:#93a6cc}
+  .lvfoot .btn{margin-top:0;padding:10px 22px}
+  .gear{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+  .gear .gl{width:100%;font-size:9px;letter-spacing:3px;color:#7fb6d6;font-weight:700;text-align:center;margin-bottom:2px}
+  .gitem{position:relative;width:64px;padding:8px 4px 15px;border-radius:11px;cursor:pointer;text-align:center;
+    background:rgba(255,255,255,.04);border:1px solid rgba(140,220,255,.16);transition:transform .12s,border-color .12s}
+  .gitem:hover{transform:translateY(-2px);border-color:rgba(95,228,255,.5)}
+  .gitem .sw{width:22px;height:22px;border-radius:50%;margin:0 auto 5px;box-shadow:0 0 12px rgba(255,255,255,.35)}
+  .gitem .gn{font-size:7.5px;letter-spacing:1.1px;color:#a9bcd8;font-weight:700;line-height:1.25}
+  .gitem.on{border-color:var(--gold);background:rgba(255,207,107,.1)}
+  .gitem.on .gn{color:var(--gold)}
+  .gitem.lk{opacity:.45;cursor:not-allowed}
+  .gitem.lk:hover{transform:none;border-color:rgba(140,220,255,.16)}
+  .gitem.lk .sw{box-shadow:none;filter:grayscale(1)}
+  .gitem .rq{position:absolute;left:0;right:0;bottom:3px;font-size:7px;letter-spacing:.8px;color:#7f93bb}
+  #shardtoast{position:fixed;left:50%;top:26%;transform:translateX(-50%) scale(.9);z-index:12;opacity:0;
+    pointer-events:none;transition:opacity .25s,transform .35s cubic-bezier(.2,1.5,.4,1);
+    background:linear-gradient(160deg,rgba(60,44,10,.95),rgba(24,18,6,.96));border:1px solid rgba(255,207,107,.55);
+    border-radius:14px;padding:14px 26px;text-align:center;box-shadow:0 14px 44px rgba(0,0,0,.6)}
+  #shardtoast.on{opacity:1;transform:translateX(-50%) scale(1)}
+  #shardtoast .t{font-size:9.5px;letter-spacing:3.4px;color:var(--gold);font-weight:700}
+  #shardtoast .n{font-size:19px;font-weight:800;letter-spacing:1.4px;color:#fff;margin-top:5px}
   body.menu #hud,body.menu #right,body.menu #hint,body.menu #power,body.menu #msgwrap{opacity:0;pointer-events:none;transition:opacity .4s}
   body.modal #hint,body.modal #power{opacity:0!important;pointer-events:none}
   #fade{position:fixed;inset:0;z-index:9;background:#04030d;opacity:0;pointer-events:none;transition:opacity .3s}
@@ -181,6 +202,7 @@
 
 <div id="ghost"><div class="rot" id="ghostrot"><div class="dot"></div></div><div class="lbl">DRAG BACK &amp; RELEASE</div></div>
 <div id="msgwrap"><div id="msg"></div></div>
+<div id="shardtoast"><div class="t">NEW GEAR UNLOCKED</div><div class="n" id="shardtoastn"></div></div>
 <div id="flash"></div>
 <div id="fade"></div>
 
@@ -189,7 +211,7 @@
     <div class="kicker">LOW GRAVITY &middot; <span id="holecount">NINE HOLES</span></div>
     <h1>MOON<br>MINI GOLF</h1>
     <p class="sub"><b>Drag back from the ball</b> and release to putt. The dotted arc previews every shot &mdash; on the Moon a ramp launches a long, floaty arc.</p>
-    <div class="chips"><span class="chip">3.6 m/s&sup2; GRAVITY</span><span class="chip">LOOP &middot; WINDMILL &middot; FERRY</span><span class="chip">ICE &middot; PADS &middot; WELLS &middot; RINGS</span><span class="chip" id="parchip">PAR 15</span><span class="chip" id="bestchip">BEST &mdash;</span></div>
+    <div class="chips"><span class="chip">3.6 m/s&sup2; GRAVITY</span><span class="chip">LOOP &middot; WINDMILL &middot; FERRY</span><span class="chip">ICE &middot; PADS &middot; WELLS &middot; RINGS</span><span class="chip">◆ 3 SHARDS ON EVERY HOLE</span><span class="chip" id="parchip">PAR 15</span><span class="chip" id="bestchip">BEST &mdash;</span></div>
     <div class="btnrow">
       <button class="btn" id="playbtn">TEE OFF &rarr;</button>
       <button class="btn ghost" id="selectbtn">SELECT HOLE</button>
@@ -203,6 +225,7 @@
     <h1>SELECT HOLE</h1>
     <div class="sub">FINISH A HOLE TO OPEN THE NEXT &middot; BEST SCORES ARE SAVED</div>
     <div id="lvgrid" class="lvgrid"></div>
+    <div class="gear" id="gearrow"></div>
     <div class="lvfoot"><span id="lvtot"></span><button class="btn" id="lvclose">BACK</button></div>
   </div>
 </div>
@@ -773,33 +796,44 @@ const earthGroup = new THREE.Group();
 // rendering artefacts, not scenery.
 const islands = [];
 {
-  // three boulder shapes: a low jittered icosahedron (detail 0) reads as a rock, while the
-  // per-vertex noise on a detail-1 sphere just made crumpled paper
+  // Angular basalt blocks, not umbrellas. The old version was a smooth-ish icosahedron lit
+  // by a hot key light: it read as a white plastic mushroom cap on the horizon. Now: a
+  // flattened, strongly jittered low-poly slab, dark basalt, almost no environment bounce,
+  // and a couple of stacked chips on top so the silhouette is broken up.
   const rockGeos = [];
-  for (let v = 0; v < 3; v++) {
-    const geo = new THREE.IcosahedronGeometry(1, 1);
+  for (let v = 0; v < 4; v++) {
+    const geo = new THREE.IcosahedronGeometry(1, 0);
     const p = geo.attributes.position;
     for (let i = 0; i < p.count; i++) {
-      const k = 0.92 + Math.random() * 0.16;
-      p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.8, p.getZ(i) * k);
+      const k = 0.55 + Math.random() * 0.75;
+      p.setXYZ(i, p.getX(i) * k * 1.25, p.getY(i) * k * 0.62, p.getZ(i) * k * 0.95);
     }
     geo.computeVertexNormals();
     rockGeos.push(geo);
   }
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x77738a, roughness: 0.98, metalness: 0.02, flatShading: true, envMapIntensity: 0.4 });
+  const chipGeo = new THREE.TetrahedronGeometry(0.55, 0);
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x4a4754, roughness: 1, metalness: 0.0, flatShading: true, envMapIntensity: 0.12 });
   for (let i = 0; i < 46; i++) {
     const g = new THREE.Group();
     const a = Math.random() * Math.PI * 2, r = 58 + Math.random() * 145;
     // clusters of 1-4 boulders: reads as a rock field, not scattered confetti
     const n = 1 + (Math.random() * 3 | 0);
     for (let k = 0; k < n; k++) {
-      const s = (1.4 + Math.random() * 4.6) * (k ? 0.45 + Math.random() * 0.4 : 1);
-      const rock = new THREE.Mesh(rockGeos[(Math.random() * 3) | 0], rockMat);
-      rock.scale.set(s, s * (0.6 + Math.random() * 0.5), s * (0.85 + Math.random() * 0.3));
+      const s = (1.2 + Math.random() * 3.4) * (k ? 0.4 + Math.random() * 0.35 : 1);
+      const rock = new THREE.Mesh(rockGeos[(Math.random() * 4) | 0], rockMat);
+      rock.scale.set(s, s * (0.7 + Math.random() * 0.7), s * (0.8 + Math.random() * 0.35));
       // tilted, never perfectly flat: an even row of oblate discs read as mushroom caps
-      rock.rotation.set((Math.random() - .5) * 0.5, Math.random() * 6.28, (Math.random() - .5) * 0.5);
-      rock.position.set((Math.random() - .5) * s * 2.2, s * 0.18, (Math.random() - .5) * s * 2.2);
+      rock.rotation.set((Math.random() - .5) * 0.9, Math.random() * 6.28, (Math.random() - .5) * 0.9);
+      rock.position.set((Math.random() - .5) * s * 2.2, s * 0.1, (Math.random() - .5) * s * 2.2);
+      rock.castShadow = true;
       g.add(rock);
+      if (k === 0 && Math.random() < 0.6) {
+        const chip = new THREE.Mesh(chipGeo, rockMat);
+        chip.scale.setScalar(s * (0.3 + Math.random() * 0.3));
+        chip.position.set((Math.random() - .5) * s, s * 0.5, (Math.random() - .5) * s);
+        chip.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+        g.add(chip);
+      }
     }
     g.position.set(Math.cos(a) * r, MOON_Y, Math.sin(a) * r);
     g.rotation.y = Math.random() * 6.28;
@@ -1024,6 +1058,7 @@ function clearCourse() {
   courseDispose = [];
   colBoxes = []; colSpheres = []; colLoops = []; moverList = []; pulsers = []; dynParts = []; sweepers = [];
   sandZones = []; frostZones = []; padList = []; wells = []; sweepArms = []; portals = [];
+  platRects = []; wallRects = []; shards = [];
   fitMarks = []; xrayMeshes = [];
   flagGroup = null;
 }
@@ -1032,6 +1067,7 @@ function clearCourse() {
 function plat(cx, topY, cz, w, d, opts = {}) {
   const { trim = C.cyan, thrusters = true, turf = true } = opts;
   const t = 0.62;
+  platRects.push({ cx, topY, cz, w, d });
   const ob = addBox(cx, topY - 0.16 - t / 2, cz, w, t, d, { color: 0xffffff, mat: hullMat(w, t * 3), rest: 0.5, rough: 0.7, bevel: 0.05, metal: 0.45 });
   // physics ground exactly at the turf surface. The hull slab sits 16 cm BELOW the green, so
   // without this the ball sank two thirds of its radius into the turf after every shot.
@@ -1112,6 +1148,7 @@ function plat(cx, topY, cz, w, d, opts = {}) {
 // ---- low wall with a neon cap ----
 function wall(cx, cy, cz, len, yaw, opts = {}) {
   const { color = C.wall, h = 0.46, t = 0.28, trim = C.pink } = opts;
+  wallRects.push({ x: cx, z: cz, len, yaw });
   const ob = addBox(cx, cy + h / 2 - 0.05, cz, t, h, len, { color, yaw, rest: 0.46, bevel: 0.08, rough: 0.5, metal: 0.35 });
   const cap = new THREE.Mesh(new RoundedBoxGeometry(t * 1.12, 0.1, len * 0.99, 2, 0.04), matOf(C.wallTop, { roughness: 0.32, metalness: 0.5 }));
   cap.position.y = h / 2 + 0.02;
@@ -1945,6 +1982,152 @@ function wormhole(x, topY, z, r, color, dirZ = 1) {
 }
 function linkPortals(a, b) { a.partner = b; b.partner = a; }
 
+// ================= MOON SHARDS: the collectible on every hole =================
+// Three shards per hole, dropped automatically onto the turf of the hole that is being
+// built (no per-hole authoring: the placement reads the platform rectangles that plat()
+// records). Roll over one and it pops with sparks, a chime and a HUD tick. Collect all
+// three on a hole for a bonus star tier and to unlock gear. This is the reason to replay.
+let shards = [];
+let platRects = [], wallRects = [];
+const shardGeo = new THREE.OctahedronGeometry(0.19, 0);
+shardGeo.userData.keep = true; // shared: clearCourse must never dispose it
+const shardCoreMat = new THREE.MeshStandardMaterial({ color: 0xfff2c4, emissive: 0xffd07a, emissiveIntensity: 1.5, roughness: 0.25, metalness: 0.5, flatShading: true });
+const shardShellMat = new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.15, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+const shardRingTex = radialTex(C.gold, true);
+function rndSeed(i) { let s = 1337 + i * 7919; return () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296; }
+function placeShards(tee, cup) {
+  shards = [];
+  const rnd = rndSeed(S.holeIdx + 3);
+  // three relaxation levels: try to stay clear of the tee, the cup and the hazards, and
+  // only crowd them on a very small course rather than run out of legal tiles
+  const RELAX = [[1.7, 1.2, 0.34], [1.1, 0.75, 0.2], [0.7, 0.5, 0]];
+  let cands = [];
+  for (const [teeR, cupR, hazR] of RELAX) {
+    cands = [];
+    for (const p of platRects) {
+      if (p.w < 1.9 || p.d < 1.5) continue;
+      for (const dz of [-0.36, -0.18, 0, 0.18, 0.36]) for (const ox of [-0.27, 0, 0.27]) {
+        const x = p.cx + ox * p.w, z = p.cz + dz * p.d;
+        if (Math.hypot(x - tee.x, z - tee.z) < teeR) continue;
+        if (Math.hypot(x - cup.x, z - cup.z) < cupR) continue;
+        // never inside a bunker, an ice patch, a bounce pad or a ring: those are the puzzle
+        let bad = false;
+        for (const s of sandZones) if (Math.hypot(x - s.c.x, z - s.c.z) < s.r + hazR) bad = true;
+        for (const s of frostZones) if (Math.hypot(x - s.c.x, z - s.c.z) < s.r + hazR) bad = true;
+        for (const s of padList) if (Math.hypot(x - s.c.x, z - s.c.z) < s.r + hazR + 0.2) bad = true;
+        for (const s of portals) if (Math.hypot(x - s.c.x, z - s.c.z) < s.r + hazR + 0.3) bad = true;
+        for (const s of wells) if (Math.hypot(x - s.c.x, z - s.c.z) < s.coreR + 0.9) bad = true;
+        // never inside a wall: a shard the ball physically cannot reach is a broken promise
+        for (const w of wallRects) {
+          const dx = x - w.x, dz = z - w.z;
+          const along = Math.abs(w.yaw % Math.PI < 0.01 ? dz : dx);
+          if (along < w.len / 2 + 0.25 && Math.hypot(w.yaw % Math.PI < 0.01 ? dx : dz, 0) < 0.55) bad = true;
+        }
+        if (bad) continue;
+        if (cands.some(c => c.p.distanceTo(new THREE.Vector3(x, p.topY, z)) < 1.0)) continue;
+        cands.push({ p: new THREE.Vector3(x, p.topY, z) });
+      }
+    }
+    if (cands.length >= 3) break;
+  }
+  if (!cands.length) return;
+  // spread them as far apart as the course allows: start from one end of the hole, then
+  // always take the tile furthest from everything already picked (this also pushes one
+  // shard onto each island of a multi-platform hole instead of three on the biggest one)
+  const byZ = cands.slice().sort((a, b) => a.p.z - b.p.z);
+  const picks = [byZ[(rnd() * Math.min(2, byZ.length)) | 0]];
+  while (picks.length < Math.min(3, cands.length)) {
+    let best = null, bd = -1;
+    for (const c of cands) {
+      if (picks.indexOf(c) >= 0) continue;
+      let d = 1e9;
+      for (const q of picks) d = Math.min(d, c.p.distanceTo(q.p));
+      if (d > bd) { bd = d; best = c; }
+    }
+    if (!best) break;
+    picks.push(best);
+  }
+  for (const c of picks) {
+    const g = new THREE.Group();
+    const core = new THREE.Mesh(shardGeo, shardCoreMat);
+    core.castShadow = true;
+    g.add(core);
+    const shell = new THREE.Mesh(new THREE.OctahedronGeometry(0.3, 0), shardShellMat);
+    g.add(shell);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: shardRingTex, color: C.gold, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }));
+    halo.scale.setScalar(1.15);
+    g.add(halo);
+    // a beacon column: shards must be findable from the tee, they are the goal of the hole
+    // a short shaft under the gem (a tall one read as a gold bar floating over the fairway)
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.14, 0.55, 10, 1, true),
+      new THREE.MeshBasicMaterial({ color: C.gold, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    col.position.y = -0.3;
+    g.add(col);
+    const dec = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.36, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffcf6b, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }));
+    dec.rotation.x = -Math.PI / 2;
+    dec.position.set(c.p.x, c.p.y + 0.035, c.p.z);
+    courseGroup.add(dec);
+    g.position.set(c.p.x, c.p.y + 0.55, c.p.z);
+    courseGroup.add(g);
+    shards.push({ p: c.p.clone(), g, core, shell, halo, col, dec, got: false, t: rnd() * 6, pop: 0 });
+  }
+}
+const shardColors = [new THREE.Color(0xffe6a8), new THREE.Color(0xffffff), new THREE.Color(0xffc060)];
+function checkShards() {
+  for (const s of shards) {
+    if (s.got) continue;
+    const dx = B.pos.x - s.p.x, dz = B.pos.z - s.p.z;
+    if (dx * dx + dz * dz > 0.42 || Math.abs(B.pos.y - s.p.y) > 1.5) continue;
+    s.got = true; S.shards++;
+    s.pop = 1;
+    sparks.burst(s.g.position, shardColors, 16, 2.6, 2.2);
+    puffs.burst(s.g.position, shardColors, 8, 1.4, 1.4);
+    ringFx.fire(s.p, false); // rings only: the sink beam over a shard reads as a light tower
+    addShake(0.09);
+    fovKick(0.22);
+    hitStop(0.05);
+    tone(1180, 0.1, 'triangle', 0.16, 1560);
+    setTimeout(() => tone(1560, 0.14, 'triangle', 0.13, 1980), 70);
+    const all = shards.length && shards.every(q => q.got);
+    if (all) S.shardBonus = 1;
+    showMsg(all ? 'SHARD SWEEP' : 'MOON SHARD  ' + S.shards + ' / ' + shards.length,
+      all ? 'ALL THREE · GOLD MEDAL EARNED' : '+1 LUNAR SPECIMEN', all ? 1600 : 900);
+    saveShardProgress(S.holeIdx);
+    updateHUD();
+  }
+}
+function updateShards(dt, t) {
+  for (const s of shards) {
+    if (s.got) {
+      if (s.pop > 0) {
+        s.pop = Math.max(0, s.pop - dt * 2.6);
+        const k = 1 - s.pop;
+        s.g.scale.setScalar(1 + k * 2.4);
+        s.g.position.y += dt * 2.2;
+        s.g.rotation.y += dt * 12;
+        s.halo.material.opacity = 0.5 * s.pop;
+        s.col.material.opacity = 0.13 * s.pop;
+        s.dec.material.opacity = 0.4 * s.pop;
+        if (s.pop === 0) { s.g.visible = false; s.dec.visible = false; s.col.visible = false; }
+      }
+      continue;
+    }
+    s.t += dt;
+    s.g.rotation.y += dt * 1.6;
+    s.core.rotation.x += dt * 2.1;
+    s.shell.rotation.y -= dt * 1.1;
+    s.g.position.y = s.p.y + 0.55 + Math.sin(s.t * 2.1) * 0.09;
+    const pl = 0.34 + Math.sin(s.t * 3.4) * 0.12;
+    s.halo.material.opacity = pl;
+    s.dec.material.opacity = 0.3 + Math.sin(s.t * 3.4) * 0.12;
+    s.dec.scale.setScalar(1 + Math.sin(s.t * 2.1) * 0.08);
+    // near-miss shimmer: the shard tugs its glow when the ball rolls close
+    const d = Math.hypot(B.pos.x - s.p.x, B.pos.z - s.p.z);
+    if (d < 2.2 && S.state === 'rolling') s.halo.material.opacity = pl + (2.2 - d) * 0.2;
+  }
+}
+
 // ================= the cup =================
 const flagTex = canvasTex(256, 160, (ctx, w, h) => {
   const g = ctx.createLinearGradient(0, 0, w, h);
@@ -2561,7 +2744,7 @@ const HOLES = [
 // ================= game state =================
 const S = {
   state: 'menu', holeIdx: 0, strokes: 0, scores: [], solo: false,
-  cup: V(0, 0, 0), par: 2, windmill: null, loopAnim: null,
+  cup: V(0, 0, 0), par: 2, windmill: null, loopAnim: null, shards: 0, shardBonus: 0,
   lastShot: V(0, 0, 0), marks: [], bounds: null, baseYaw: Math.PI, center: V(0, 0, 0),
   fallT: 0, sinkT: 0, msgT: 0, stillT: 0, popT: 1, flash: 0,
   holeT: 0, travelT: 0, fitPts: [],
@@ -2759,7 +2942,8 @@ const puffs = particleSystem(240, 0.1, 1.1, true);
 const dustColors = [new THREE.Color(0xdfe8ff), new THREE.Color(0xa8c4f0), new THREE.Color(0xffffff)];
 const sandColors = [new THREE.Color(0xffd9a0), new THREE.Color(0xe8b878), new THREE.Color(0xfff0d0)];
 
-// ball trail — glowing fading beads
+// ball trail — glowing fading beads. trailHue is set by the equipped ball skin.
+let trailHue = 0.9;
 const trail = (() => {
   const N = 46;
   const tgeo = new THREE.SphereGeometry(0.075, 10, 8);
@@ -2792,7 +2976,7 @@ const trail = (() => {
         dummy.scale.setScalar(0.25 + k * 0.9);
         dummy.updateMatrix();
         im.setMatrixAt(i, dummy.matrix);
-        c.setHSL(0.9 - 0.25 * (1 - k), 0.85, 0.35 + 0.35 * k);
+        c.setHSL((((trailHue - 0.25 * (1 - k)) % 1) + 1) % 1, 0.85, 0.35 + 0.35 * k);
         col.setXYZ(i, c.r, c.g, c.b);
       }
       im.count = pts.length;
@@ -3146,7 +3330,8 @@ function updateHUD() {
     '<span class="tag">MAX <b>' + maxStrokes() + '</b></span>' +
     '</div>' +
     '<div class="tip">' + (h.tip || '') + '</div>' +
-    '<div class="row" style="margin-top:9px"><span class="tag gold">TO THE PIN <b>' + dist.toFixed(1) + ' m</b></span></div>' +
+    '<div class="row" style="margin-top:9px"><span class="tag gold">TO THE PIN <b>' + dist.toFixed(1) + ' m</b></span>' +
+    '<span class="tag ' + (S.shards >= shards.length && shards.length ? 'und' : '') + '">◆ SHARDS <b>' + S.shards + '/' + (shards.length || 3) + '</b></span></div>' +
     '<div id="pinbar"><div id="pinfill" style="width:' + Math.max(3, Math.min(100, 100 - dist * 5)) + '%"></div></div>' +
     '</div>';
   let pips = '';
@@ -3159,6 +3344,8 @@ function updateHUD() {
 
 const STAR = '★', STARE = '☆';
 function starStr(n) { let s = ''; for (let i = 0; i < 3; i++) s += i < n ? STAR : STARE; return s; }
+const DIA = '◆', DIAE = '◇';
+function diamondStr(n) { let s = ''; for (let i = 0; i < 3; i++) s += i < n ? DIA : DIAE; return s; }
 function scorecardHTML() {
   let rows = '', tp = 0, ts = 0, stars = 0;
   for (let i = 0; i < HOLES.length; i++) {
@@ -3171,12 +3358,15 @@ function scorecardHTML() {
       stars += n;
       st = '<span style="color:' + (n >= 2 ? '#ffcf6b' : '#93a6cc') + ';letter-spacing:2px">' + starStr(n) + '</span>';
     }
-    rows += '<tr><td>' + (i + 1) + '. ' + HOLES[i].name + '</td><td>' + HOLES[i].par + '</td><td' + cls + '>' + disp + '</td><td>' + st + '</td></tr>';
+    const rec = (getProg().holes || {})[i];
+    const shn = Math.max(S.holeIdx === i ? S.shards : 0, rec ? rec.sh || 0 : 0);
+    rows += '<tr><td>' + (i + 1) + '. ' + HOLES[i].name + '</td><td>' + HOLES[i].par + '</td><td' + cls + '>' + disp + '</td><td>' + st + '</td>' +
+      '<td style="color:' + (shn >= 3 ? '#ffcf6b' : '#6d7ea3') + ';letter-spacing:1px;font-size:11px">' + diamondStr(shn) + '</td></tr>';
     tp += HOLES[i].par; if (sc !== undefined) ts += sc;
   }
   const cur = (S.state !== 'end' && S.holeIdx < HOLES.length) ? S.strokes : 0;
-  return '<table class="sc"><tr><th>HOLE</th><th>PAR</th><th>STROKES</th><th>RATING</th></tr>' + rows +
-    '<tr class="tot"><td>TOTAL</td><td>' + tp + '</td><td>' + (ts + cur) + '</td><td style="color:#ffcf6b">' + stars + '/' + HOLES.length * 3 + '</td></tr></table>';
+  return '<table class="sc"><tr><th>HOLE</th><th>PAR</th><th>STROKES</th><th>RATING</th><th>SHARDS</th></tr>' + rows +
+    '<tr class="tot"><td>TOTAL</td><td>' + tp + '</td><td>' + (ts + cur) + '</td><td style="color:#ffcf6b">' + stars + '/' + HOLES.length * 3 + '</td><td style="color:#ffcf6b">' + totalShards() + '/' + HOLES.length * 3 + '</td></tr></table>';
 }
 
 // ---- best round (localStorage) ----
@@ -3199,21 +3389,103 @@ function getProg() {
   try { return JSON.parse(localStorage.getItem('moongolf-prog') || '{}') || {}; } catch (e) { return {}; }
 }
 function setProg(p) { try { localStorage.setItem('moongolf-prog', JSON.stringify(p)); } catch (e) { } }
-function saveHoleProgress(i, strokes) {
+function saveHoleProgress(i, strokes, sh) {
   const p = getProg();
   const holes = p.holes || (p.holes = {});
   const prev = holes[i] || {};
   const st = starsFor(strokes, HOLES[i].par);
-  holes[i] = { s: Math.min(strokes, prev.s === undefined ? 1e9 : prev.s), st: Math.max(st, prev.st || 0) };
+  holes[i] = {
+    s: Math.min(strokes, prev.s === undefined ? 1e9 : prev.s),
+    st: Math.max(st, prev.st || 0),
+    sh: Math.max(sh || 0, prev.sh || 0),
+  };
   p.unlocked = Math.max(p.unlocked || 1, Math.min(HOLES.length, i + 2));
   setProg(p);
   refreshBestChip();
+}
+// shards are saved as soon as one is picked up, so a hole abandoned midway still counts
+function saveShardProgress(i) {
+  const p = getProg();
+  const holes = p.holes || (p.holes = {});
+  const prev = holes[i] || {};
+  holes[i] = { s: prev.s, st: prev.st || 0, sh: Math.max(S.shards, prev.sh || 0) };
+  setProg(p);
 }
 function unlockedUpTo() { const p = getProg(); return Math.max(1, Math.min(HOLES.length, p.unlocked || 1)); }
 function totalStars() {
   const p = getProg(); let n = 0;
   for (const k in p.holes) n += (p.holes[k].st || 0);
   return n;
+}
+function totalShards() {
+  const p = getProg(); let n = 0;
+  for (const k in p.holes) n += (p.holes[k].sh || 0);
+  return n;
+}
+// ---- unlockable gear: balls with their own trail colour, earned with stars and shards ----
+const GEAR = [
+  { id: 'regolith', name: 'REGOLITH', ball: 0xffffff, emis: 0x223044, glow: 0xbfe8ff, hue: 0.90, stars: 0, shards: 0 },
+  { id: 'mint', name: 'MINT COMET', ball: 0xd8fff0, emis: 0x1d6b52, glow: 0x7ff0c4, hue: 0.42, stars: 3, shards: 0 },
+  { id: 'gold', name: 'GOLD FLEET', ball: 0xffe9b8, emis: 0x6b4a10, glow: 0xffcf6b, hue: 0.11, stars: 9, shards: 0 },
+  { id: 'plasma', name: 'PLASMA', ball: 0xffd6ec, emis: 0x7a1b4d, glow: 0xff6fb2, hue: 0.92, stars: 6, shards: 9 },
+  { id: 'rose', name: 'ROSE QUARTZ', ball: 0xffc8dd, emis: 0x6a2440, glow: 0xffa8cc, hue: 0.95, stars: 18, shards: 0 },
+  { id: 'horizon', name: 'EVENT HORIZON', ball: 0x2a2440, emis: 0x3f7fff, glow: 0x8fd0ff, hue: 0.62, stars: 15, shards: 27 },
+];
+function gearUnlocked(g) { return totalStars() >= g.stars && totalShards() >= g.shards; }
+function currentGearId() { const p = getProg(); return p.gear && GEAR.some(g => g.id === p.gear && gearUnlocked(g)) ? p.gear : 'regolith'; }
+function applyGear() {
+  const g = GEAR.find(x => x.id === currentGearId()) || GEAR[0];
+  ballMesh.material.color.setHex(g.ball);
+  ballMesh.material.emissive.setHex(g.emis);
+  ballGlow.material.color.setHex(g.glow);
+  ballXray.material.color.setHex(g.glow);
+  trailHue = g.hue;
+}
+let gearToastT = 0;
+function checkUnlocks() {
+  const p = getProg();
+  const have = GEAR.filter(gearUnlocked).map(g => g.id);
+  const seen = p.seen || (p.seen = ['regolith']);
+  const fresh = have.filter(id => seen.indexOf(id) < 0);
+  if (fresh.length) {
+    p.seen = have; setProg(p);
+    const g = GEAR.find(x => x.id === fresh[0]);
+    const el = $('shardtoastn');
+    if (el && g) {
+      el.textContent = g.name;
+      $('shardtoast').classList.add('on');
+      clearTimeout(gearToastT);
+      gearToastT = setTimeout(() => $('shardtoast').classList.remove('on'), 2600);
+      tone(660, 0.12, 'triangle', 0.16, 990);
+      setTimeout(() => tone(990, 0.16, 'triangle', 0.14, 1320), 110);
+      setTimeout(() => tone(1320, 0.24, 'triangle', 0.12, 1760), 230);
+    }
+  }
+}
+function buildGearRow() {
+  const cur = currentGearId();
+  let html = '<div class="gl">BALL GEAR &middot; EARNED WITH ★ STARS AND ◆ SHARDS</div>';
+  for (const g of GEAR) {
+    const on = g.id === cur, ok = gearUnlocked(g);
+    const req = [];
+    if (g.stars) req.push(g.stars + '★');
+    if (g.shards) req.push(g.shards + '◆');
+    html += '<div class="gitem ' + (on ? 'on ' : '') + (ok ? '' : 'lk') + '" data-g="' + g.id + '">' +
+      '<div class="sw" style="background:radial-gradient(circle at 34% 30%,#fff,' + '#' + g.ball.toString(16).padStart(6, '0') + ' 55%,#' + g.emis.toString(16).padStart(6, '0') + ')"></div>' +
+      '<div class="gn">' + g.name + '</div>' +
+      (ok ? '' : '<div class="rq">' + req.join(' + ') + '</div>') + '</div>';
+  }
+  const el = $('gearrow');
+  el.innerHTML = html;
+  el.querySelectorAll('.gitem').forEach(n => {
+    n.onclick = () => {
+      const g = GEAR.find(x => x.id === n.dataset.g);
+      if (!g || !gearUnlocked(g)) { tone(180, 0.12, 'square', 0.1, 120); return; }
+      const p = getProg(); p.gear = g.id; setProg(p);
+      applyGear(); buildGearRow();
+      tone(880, 0.1, 'triangle', 0.12, 1240);
+    };
+  });
 }
 function refreshMenuChips() {
   const hc = document.getElementById('holecount'), pc = document.getElementById('parchip');
@@ -3222,7 +3494,8 @@ function refreshMenuChips() {
   const bc = document.getElementById('bestchip');
   if (bc) {
     const ts = totalStars();
-    bc.innerHTML = ts ? 'BEST ' + getBest() + ' &middot; ' + ts + '/' + HOLES.length * 3 + ' ★'
+    bc.innerHTML = (ts || totalShards())
+      ? 'BEST ' + getBest() + ' &middot; ★ ' + ts + '/' + HOLES.length * 3 + ' &middot; ◆ ' + totalShards() + '/' + HOLES.length * 3
       : 'BEST &mdash;';
   }
 }
@@ -3236,8 +3509,10 @@ function buildLevelGrid() {
       (lock ? '<span class="lk">LOCKED</span>' : '') +
       '<div class="n">HOLE ' + (i + 1) + '</div>' +
       '<div class="nm">' + h.name + '</div>' +
-      '<div class="mt"><span>PAR <b>' + h.par + '</b></span><span>' + (rec ? 'BEST <b>' + rec.s + '</b>' : (lock ? 'LOCKED' : 'NEW')) + '</span></div>' +
-      '<div class="st">' + (rec ? starStr(rec.st || 0) : (lock ? '' : '&mdash;')) + '</div></div>';
+      '<div class="mt"><span>PAR <b>' + h.par + '</b></span><span>' + (rec ? 'BEST <b>' + rec.s + '</b>' : (lock ? '' : 'NEW')) + '</span></div>' +
+      '<div class="st">' + (rec ? starStr(rec.st || 0) : (lock ? '' : '&mdash;')) +
+      '<span style="float:right;color:' + ((rec && rec.sh >= 3) ? '#ffcf6b' : '#5d6c8f') + ';letter-spacing:1px">' +
+      (rec ? diamondStr(rec.sh || 0) : '') + '</span></div></div>';
   }
   const g = $('lvgrid');
   g.innerHTML = html;
@@ -3257,7 +3532,12 @@ function buildLevelGrid() {
     };
   });
   const done = Object.keys(holes).length;
-  $('lvtot').innerHTML = 'COMPLETED <b style="color:#7ff0c4">' + done + '/' + HOLES.length + '</b> &nbsp;&middot;&nbsp; RATING <b style="color:#ffcf6b">' + totalStars() + '/' + HOLES.length * 3 + '</b>';
+  const sweeps = Object.keys(holes).filter(k => (holes[k].sh || 0) >= 3).length;
+  $('lvtot').innerHTML = 'COMPLETED <b style="color:#7ff0c4">' + done + '/' + HOLES.length + '</b>' +
+    ' &nbsp;◆ <b style="color:#ffcf6b">' + totalShards() + '/' + HOLES.length * 3 + '</b>' +
+    ' &nbsp;★ <b style="color:#ffcf6b">' + totalStars() + '/' + HOLES.length * 3 + '</b>' +
+    ' &nbsp;SWEPTS <b style="color:#7ff0c4">' + sweeps + '</b>';
+  buildGearRow();
 }
 function openLevels() { buildLevelGrid(); $('levels').classList.remove('hidden'); paused = true; document.body.classList.add('modal'); }
 function closeLevels() { $('levels').classList.add('hidden'); paused = false; document.body.classList.remove('modal'); }
@@ -3849,7 +4129,7 @@ function placeEarth(center, yaw, pitch, azOff, el) {
   _eV.normalize();
   earthGroup.position.copy(center).addScaledVector(_eV, D);
   const tanV = Math.tan(FOV * Math.PI / 360);
-  earthGroup.scale.setScalar(0.085 * tanV * D);
+  earthGroup.scale.setScalar(0.125 * tanV * D);
   // sun from the upper-left as seen by the player: the disc reads lit with a soft dark limb
   const cp = Math.cos(pitch), sp = Math.sin(pitch);
   _eF.set(-Math.sin(yaw) * cp, -sp, -Math.cos(yaw) * cp).normalize();
@@ -3877,6 +4157,8 @@ function loadHole(i) {
   S.marks = r.marks || [];
   if (r.dyn) S.windmill = r.dyn.windmill;
   B.pos.copy(r.tee); B.vel.set(0, 0, 0);
+  S.shards = 0; S.shardBonus = 0;
+  placeShards(r.tee, S.cup);
   ballMesh.position.copy(B.pos);
   ballMesh.quaternion.identity();
   S.lastShot.copy(r.tee);
@@ -3923,7 +4205,7 @@ function loadHole(i) {
   updateCameraTarget(0.016);
   cam.dist = cam.tDist * 1.15;
   // high enough to clear the regolith disc: anything lower is hidden behind the horizon
-  placeEarth(S.center, S.baseYaw, h.cam.pitch, 0.235, -0.085);
+  placeEarth(S.center, S.baseYaw, h.cam.pitch, 0.11, -0.028);
   S.state = 'ready';
   S.popT = 0;
   updateHUD();
@@ -3949,9 +4231,10 @@ function holeResult() {
   $('endsub').textContent = 'HOLE ' + (S.holeIdx + 1) + ' · ' + HOLES[S.holeIdx].name + ' · ' + sc + ' STROKES · PAR ' + par +
     (st >= 2 ? ' · ' + starStr(st) : '');
   const best = (getProg().holes || {})[S.holeIdx];
-  $('endbody').innerHTML = '<table class="sc"><tr><th>THIS HOLE</th><th>PAR</th><th>YOU</th><th>RATING</th></tr>' +
-    '<tr><td style="text-align:left">' + HOLES[S.holeIdx].name + '</td><td>' + par + '</td><td class="' + (d < 0 ? 'und' : d > 0 ? 'ovr' : '') + '">' + sc + '</td><td style="color:#ffcf6b;letter-spacing:2px">' + starStr(st) + '</td></tr>' +
-    '<tr class="tot"><td>BEST EVER</td><td>' + par + '</td><td>' + (best ? best.s : sc) + '</td><td style="color:#ffcf6b;letter-spacing:2px">' + starStr(best ? best.st : st) + '</td></tr></table>';
+  $('endbody').innerHTML = '<table class="sc"><tr><th>THIS HOLE</th><th>PAR</th><th>YOU</th><th>RATING</th><th>SHARDS</th></tr>' +
+    '<tr><td style="text-align:left">' + HOLES[S.holeIdx].name + '</td><td>' + par + '</td><td class="' + (d < 0 ? 'und' : d > 0 ? 'ovr' : '') + '">' + sc + '</td><td style="color:#ffcf6b;letter-spacing:2px">' + starStr(st) + '</td><td style="color:' + (S.shards >= 3 ? '#ffcf6b' : '#93a6cc') + ';letter-spacing:1px">' + diamondStr(S.shards) + '</td></tr>' +
+    '<tr class="tot"><td>BEST EVER</td><td>' + par + '</td><td>' + (best ? best.s : sc) + '</td><td style="color:#ffcf6b;letter-spacing:2px">' + starStr(best ? best.st : st) + '</td><td style="color:#ffcf6b;letter-spacing:1px">' + diamondStr(Math.max(S.shards, best ? best.sh || 0 : 0)) + '</td></tr></table>' +
+    (S.shards >= 3 ? '<div style="margin-top:12px;font-size:11px;letter-spacing:2.4px;color:#ffcf6b">◆ SHARD SWEEP &mdash; EVERY SPECIMEN RECOVERED</div>' : '<div style="margin-top:12px;font-size:10.5px;letter-spacing:2px;color:#8494bb">' + (3 - S.shards) + ' SHARD' + (3 - S.shards > 1 ? 'S' : '') + ' LEFT ON THE COURSE &mdash; COME BACK FOR THEM</div>');
   $('lvbtn2').classList.remove('hidden');
   $('restartbtn').textContent = 'PLAY IT AGAIN';
   $('end').classList.remove('hidden');
@@ -3968,7 +4251,8 @@ function endRound() {
   const isRecord = saveBest(ts);
   $('endsub').textContent = ts + ' STROKES · PAR ' + tp + ' (' + (diff === 0 ? 'E' : (diff > 0 ? '+' + diff : diff)) + ')' + (isRecord ? ' · NEW RECORD!' : ' · BEST ' + getBest());
   $('endtitle').textContent = diff <= -2 ? 'LUNAR LEGEND' : diff < 0 ? 'UNDER PAR' : diff === 0 ? 'RIGHT ON PAR' : 'ROUND COMPLETE';
-  $('endbody').innerHTML = scorecardHTML();
+  $('endbody').innerHTML = scorecardHTML() +
+    '<div style="margin-top:14px;font-size:11px;letter-spacing:2.2px;color:#8494bb">MOON SHARDS RECOVERED <b style="color:#ffcf6b">' + totalShards() + '/' + HOLES.length * 3 + '</b> &nbsp;·&nbsp; ★ <b style="color:#ffcf6b">' + totalStars() + '</b></div>';
   $('end').classList.remove('hidden');
   paused = true; document.body.classList.add('modal');
   confetti.burst(V(0, 3, 0), confettiColors, 200, 4, 4);
@@ -4029,6 +4313,7 @@ let acc = 0, prev = performance.now(), hudClock = 0, bloomBoost = 0, dustAcc = 0
 function postStep(dt) {
   if (S.state === 'rolling') {
     cupCheck(dt);
+    checkShards();
     if (S.state !== 'rolling') return;
     if (B.pos.y < -9 || Math.abs(B.pos.x) > 45 || Math.abs(B.pos.z) > 45) {
       S.strokes++; S.state = 'falling'; S.fallT = 0;
@@ -4121,10 +4406,10 @@ const ringFx = (() => {
   grp.add(pillar);
   let pt = 0;
   return {
-    fire(p) {
+    fire(p, beam = true) {
       grp.position.copy(p).add(new THREE.Vector3(0, 0.05, 0));
       for (const r of rings) { r.t = 0; r.m.visible = true; r.m.position.set(0, 0.01 + r.delay, 0); }
-      pillar.visible = true; pillar.position.set(0, 3.9, 0); pt = 0;
+      pillar.visible = !!beam; pillar.position.set(0, 3.9, 0); pt = 0;
     },
     update(dt) {
       let any = false;
@@ -4174,7 +4459,8 @@ function sinkBall() {
   if (S.state === 'sunk') return;
   S.state = 'sunk'; S.sinkT = 0;
   S.scores[S.holeIdx] = S.strokes;
-  saveHoleProgress(S.holeIdx, S.strokes);
+  saveHoleProgress(S.holeIdx, S.strokes, S.shards);
+  checkUnlocks();
   sndSink();
   hitStop(0.14);
   // The old version fired 400 confetti + a bloom punch + a full flash and the cup vanished
@@ -4186,6 +4472,15 @@ function sinkBall() {
     ringFx.fire(S.cup);
   }, 190);
   sinkRing();
+  if (S.shardBonus) {
+    // full shard sweep: a second gold wave and a rising arpeggio, the best moment in a hole
+    setTimeout(() => {
+      confetti.burst(S.cup.clone().add(V(0, 0.9, 0)), shardColors, 70, 4.2, 6.5);
+      ringFx.fire(S.cup);
+      bloomBoost = 0.4;
+      [0, 120, 240, 380].forEach((d, i) => setTimeout(() => tone(660 * Math.pow(1.26, i), 0.16, 'triangle', 0.13, 990 * Math.pow(1.26, i)), d));
+    }, 260);
+  }
   addShake(0.24);
   fovKick(0.7);
   bloomBoost = 0.28;
@@ -4280,6 +4575,7 @@ function frame(now) {
     ballMesh.quaternion.premultiply(_q1);
   }
 
+  updateShards(dt, t);
   updateAimVisuals(dt);
   updateGhost();
   ringFx.update(dt);
@@ -4309,6 +4605,7 @@ function frame(now) {
 
 // ================= boot =================
 loadHole(0);
+applyGear();
 refreshBestChip();
 refreshMenuChips();
 S.state = 'menu';
@@ -4376,6 +4673,8 @@ window.__dbg = () => {
     ball: [Math.round(B.pos.x * 10) / 10, Math.round(B.pos.y * 100) / 100, Math.round(B.pos.z * 10) / 10],
     grounded: B.grounded, padCd: Math.round((B.padCd || 0) * 100) / 100,
     pads: padList.map(p => [Math.round(p.c.z * 10) / 10, Math.round(p.r * 10) / 10, p.launch ? 1 : 0]),
+    shards: shards.map(s => [Math.round(s.p.x * 10) / 10, Math.round(s.p.z * 10) / 10, s.got ? 1 : 0]),
+    got: S.shards,
   };
 };
 requestAnimationFrame(frame);

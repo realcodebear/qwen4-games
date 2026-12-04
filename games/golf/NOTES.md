@@ -1,79 +1,83 @@
 # golf — NOTES
 
-## Iteration 7 (R03 — NEW CONTENT: five new mechanics + four new holes + level select)
+## Iteration 8 (R04 — FUN & DEPTH: a collectible goal on every hole + unlockable gear)
 
-Focus this round: **real content**, and everything old keeps working.
+Focus this round: **fun, depth, reasons to replay**. Everything from R03 still works.
 
-### The 10 worst problems found by playing (~25 screenshots, all 9 holes)
-1. **There was no level select at all.** CLAUDE.md asks for one; the menu had a single
-   "TEE OFF" button, no way to jump to a hole, no visible progress, nothing to unlock.
-2. **Only 5 holes, all built from 3 ideas** (ramp / windmill / bumper+mover). The second
-   half of the round was the same shot with different props. No new mechanic existed.
-3. **Nothing new to learn after hole 3** — no fail variety, no surface that changed the
-   physics, no hazard other than "fall off".
-4. **Per-hole scores were never saved.** Only the whole-round best. A player who replayed
-   one hole got nothing back.
-5. **Finishing a hole played on its own dumped you on a 9-row scorecard full of dashes**
-   and a "PAR 30 (-29) NEW RECORD!" headline for a single putt.
-6. **The first version of the gravity well drew a 4.8 m wireframe sphere** over the fairway:
-   a giant white debug dome covering the whole scene and the Earth.
-7. **The bounce pads fired at the outer rim of the dish**, launching the ball a metre early,
-   so every tuned arc fell short and hole 8 was unbeatable.
-8. **The pads also snapped nothing and kept the incoming speed**, so the same putt could
-   overshoot the mid island or die on it — an untestable, unlearnable mechanic.
-9. **A far wall on the mid island clipped the launched ball** on the way out (0.15 m of
-   clearance) and killed the chain even when the arc was right.
-10. **The menu copy was hard-coded**: "FIVE HOLES", "PAR 15", "/15" stars — all wrong the
-    moment a hole was added.
+### The 10 worst problems seen while playing (~20 screenshots: menu, holes 1/2/3/6/8/9, aim, sink, level select, win)
+1. **Nothing to do on a hole except reach the cup.** Hole = "putt, sink, next". No objective,
+   no chase, no reason to replay a hole you already beat. This is the biggest fun problem left.
+2. **No rewards beyond a star count.** Nothing unlocks, so there is no "one more run".
+3. **No per-hole completion state for a side goal** — the save file only knew strokes and stars.
+4. **The boulders were white plastic umbrellas** on the horizon (smooth-ish icosahedra, bright,
+   lit by a hot key) — the worst-looking thing in every shot, called out in R03 too.
+5. **The Earth was ~60 px** and sat behind the HUD; making it bigger then pushed it under the
+   top-right scorecard panel.
+6. **Shard ground decals were created at the world origin** (added to `courseGroup` without a
+   position) so three gold rings sat stacked at 0,0,0 on every hole.
+7. **A tall gold "beacon column" over each shard read as a gold bar floating in the sky** above
+   the fairway — worse than no marker at all.
+8. **Hole 1 could only place ONE shard**: the placement grid was 3x2 tiles per platform and the
+   tee/cup/bunker exclusions ate every other tile, so single-platform holes had no spread.
+9. **Picking up a shard fired the 8 m sink light pillar** — a light tower over the course for a
+   20 cm gem.
+10. **Level-select polish**: locked cards said "LOCKED" twice, and the gear requirement labels
+    ("3★ + 9◆") were clipped under the tile by the footer.
 
 ### What changed
-- **FIVE new mechanics, all in `stepBall`/`collideBox` so the shot preview simulates them
-  for free** (the player sees the ball die on ice, get swallowed by a well, or chain a pad
-  before committing):
-  - **Frost patch** — a slick plate of frozen regolith, 0.11x drag. Putts run away.
-  - **Bounce pad** — a trampoline dish. With a `launch` vector it is a *tuned catapult*:
-    it snaps the ball to the dish centre and fires a fixed arc, so the chain always lands.
-  - **Gravity well** — a tethered singularity that bends every arc (inverse-falloff pull,
-    solid core that flings you back). Pull radius is drawn as a **ground field decal**.
-  - **Sweeper arm** — a bar rotating about a vertical hub. New collider kind `rblade`:
-    contact velocity is `omega x r`, so the ball gets genuinely flicked sideways.
-  - **Wormhole pair** — linked rings; roll in, leave the twin with your speed intact.
-- **FOUR new holes** (now 9, par 30): **6 FROST RUN** (ice + sweeper + bunkers),
-  **7 SINGULARITY** (a divider splitting two channels under a well that drags you back to
-  the middle), **8 CHAIN REACTION** (two bounce pads across two voids — verified hole-in-one
-  in one putt), **9 WORMHOLE NINE** (linked rings skipping a 3.4 m void).
-- **Level select** (`SELECT HOLE` on the menu, `#levels` for screenshots): a 3x3 grid of
-  cards with par, best-ever strokes, best rating stars, completed/locked state, a
-  COMPLETED x/9 and RATING x/27 footer. Holes unlock as you finish them; `#all` unlocks all.
-- **Per-hole persistence**: `moongolf-prog` stores best strokes + best stars per hole and
-  how far you got. The menu chip now shows best round *and* total stars.
-- **A solo-hole result card**: a hole played from the level select gets its own
-  "HOLE COMPLETE / BEST EVER" panel with PLAY IT AGAIN + SELECT HOLE, instead of a
-  nine-row scorecard of dashes.
-- **All copy is derived from `HOLES`** now (hole count, total par, star denominator).
-
-Verified by playing: menu → level select → each of the 9 holes entered directly → a putt on
-1, 6, 7, 8 and 9 → the portal chain, the pad chain, the well bend and the ice run all fire →
-fall-into-space fail → hole-in-one card → scorecard. Zero console errors, 60 fps.
+- **MOON SHARDS — a new goal on every hole.** `plat()` now records its rectangle; `placeShards()`
+  tiles every platform with a 5x3 grid, rejects tiles inside a bunker / ice patch / bounce pad /
+  wormhole or too close to the tee and cup (with three relaxation levels so a one-platform hole
+  still gets three), then picks the three tiles that are **furthest apart** — which also puts one
+  on each island of a multi-platform hole. Tiles inside a **wall** or a **gravity well** are
+  rejected too (hole 7 was hiding one inside its divider). Each shard is a spinning gold octahedron with a soft
+  shell, a halo, a ground ring and a short shaft. Roll over one: spark burst, dust, a shockwave
+  ring, hit-stop, fov kick, screen shake, a two-note chime and a HUD tick.
+  Verified: hole 1 `[[0,-2.2],[0,0],[1.1,2.2]]` and a single putt picked up 2 of 3.
+- **Shard sweeps are celebrated**: all three on a hole fires a second gold confetti wave, a
+  bloom punch and a rising arpeggio on the sink, and the result card says so.
+- **Persistence**: `moongolf-prog` now stores `sh` (best shards found per hole), saved the moment
+  one is picked up, so an abandoned hole still counts. Level cards show `◆◆◇`, the footer shows
+  COMPLETED / ◆ / ★ / SWEEPS, the round-end card shows shards recovered, and the menu chip does.
+- **SIX UNLOCKABLE BALL SKINS** (`GEAR`), each with its own ball colour, emissive, glow colour and
+  **trail hue** (`trailHue` now drives the trail's HSL instead of a hard-coded 0.9). Earned with
+  ★ stars and ◆ shards; a "NEW GEAR UNLOCKED" toast + 3-note fanfare fires the first time one is
+  available; the picker lives at the top of the level-select screen and is saved to localStorage.
+- **Horizon rebuilt**: the rocks are now flattened, strongly jittered low-poly slabs in dark
+  basalt (`0x4a4754`, envMapIntensity 0.12) with tetrahedron chips stacked on some of them and
+  cast shadows — they read as basalt fields, not mushroom caps.
+- **Earth** is 1.5x bigger and re-anchored to the top-CENTRE of the frame (azOff 0.11) on every
+  hole, clear of both HUD panels.
+- Sink beam is now opt-in (`ringFx.fire(p, beam)`); level-select tiles no longer double-label.
 
 ### Still weak (honest — the next round starts here)
-1. **No second MODE.** Everything is stroke play. A time attack, a "collect the three
-   moon rocks per hole" objective, or a daily seeded hole would add real replay value.
-2. **The regolith still tiles visibly** at low camera angles (one 512 px crater texture,
-   repeat 9) and is still more purple than the "grey moon" of the brief.
-3. **The boulders still read as white plastic umbrellas** — faceted icosahedron clusters,
-   too bright and too round. They are the worst-looking thing on the horizon.
-4. **The Earth is still ~60 px** and lands behind the HUD panel on holes 1 and 7.
-5. **Holes 6-9 are geometrically plain**: long rectangles. Holes 2-5 at least have islands
-   and ramps; the new ones are "a lane with stuff in it".
-6. **No unlockables beyond holes.** No ball skins, no clubs, no trail colours.
-7. **The sweeper arm is under-tuned** — at 1.15 rad/s it rarely hits a slow ball; the
-   timing puzzle is soft.
-8. **Adaptive quality still missing**: 2048 shadows + bloom + a 460-step preview per frame.
-9. **No music**, just a pad and SFX.
-10. **Difficulty is still untested by a real player** — pars for 6-9 are guesses.
+1. **Shards are optional, so most players will ignore them.** They need to *matter*: a shard
+   refund (−1 stroke), a shard-gated gate, or a "SHARD RUSH" mode where the shards ARE the score.
+2. **Still one mode.** No time attack, no seeded daily hole, no endless/arcade variant.
+3. **The gear is cosmetic only.** A ball that behaves differently (heavier, bouncier, grip on ice)
+   would make the unlocks gameplay, not wallpaper.
+4. **Holes 6-9 are still long rectangles** with props in them; only 2-5 and 8 have islands.
+5. **The regolith still tiles visibly** at low angles and is still more lavender than grey; the
+   rocks are now so dark they nearly disappear into the plain at distance.
+6. **The Earth is anchored per-hole but the camera orbits**, so on long holes it still drifts
+   behind the top-right panel.
+7. **The follow camera zooms in very hard** on the last few metres (hole 1 shot above: the course
+   is cropped at the left edge). It should hold more of the hole in frame.
+8. **No music**, just an ambient pad and SFX.
+9. **Adaptive quality still missing** (2048 shadows + bloom + a 460-step preview per frame), and
+   the shard loop adds per-frame work that has not been profiled.
+10. **Difficulty is still unvalidated** — pars for 6-9 are guesses and no playtest data exists.
 
 ---
+
+## History (earlier rounds, summarised)
+
+### Iteration 7 (R03) — new content
+Five new mechanics that the shot preview simulates for free (frost patch, tuned bounce-pad
+catapult, gravity well with a ground decal, sweeper arm collider, linked wormholes), four new
+holes (6 FROST RUN, 7 SINGULARITY, 8 CHAIN REACTION, 9 WORMHOLE NINE — now nine, par 30), a level
+select with per-hole best/stars/locks, per-hole persistence, a solo-hole result card, and all
+menu copy derived from `HOLES`.
 
 ## History (earlier rounds, summarised)
 
