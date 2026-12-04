@@ -1,93 +1,78 @@
 # Hay Run - round notes
 
 ## Earlier rounds (summary)
-**R1 - bugs, controls, camera, game feel.** Start screen, analog steering wheel, stable suspension
-integrator, solid colliders with a spatial hash, chase camera, delivery sequence + stars, engine
-audio, particles, milestone posts, first HUD.
-**R2 - art direction.** ACES + bloom + grade pass, PMREM env on the shiny bits, sky shader with a
-sun disc, three far hill rings, cumulus clouds, patchwork ground, textured road with ruts and a
-shoulder, `groundH()` so nothing floats, crossed-quad grass with wind sway, tree canopies that the
-camera cranes over, round bales, detailed tractor/trailer/barn, wood-and-brass HUD, painted dial.
-**R3 - (kept the R2 world, tuned camera framing, off-road rumble, load warnings + GRIP bar).**
+**R1** start screen, analog steering wheel, stable suspension, solid colliders + spatial hash,
+chase camera, delivery sequence + stars, engine audio, particles, milestone posts, first HUD.
+**R2** art direction: ACES + bloom + grade, PMREM env, sky shader, hill rings, clouds, patchwork
+ground, textured road, `groundH()`, wind-swayed crossed-quad grass, round bales, detailed
+tractor/trailer/barn, wood-and-brass HUD, painted dial.
+**R3** camera framing, off-road rumble, load warnings + GRIP bar.
+**R4** turned the endless drive into a campaign: 8 contracts (quota + clock + load), score/combo,
+stars + best score in localStorage, level-select grid, golden prize bales, mud, logs, cattle +
+horn, clean-driving combo, hit-stop, floating score, rain/fog/night looks, rebuilt river valley
+and bridge, new landmarks.
 
-## Round 4 - focus: fun and depth. From "one endless drive" to a campaign of contracts.
+## Round 5 - focus: full playthrough polish (start -> win/lose -> restart)
 
-### The 10 worst problems (found by playing, screenshots of every screen and level)
-1. **There was no game.** One 850 m drive, same weather, same road, same 8 bales, forever. No
-   levels, no goals, no fail state, nothing saved, nothing to unlock, no reason to play twice.
-2. **No pressure and no skill test.** Crawl at 5 km/h and you still got 3 free stars; the stars
-   only counted bales, so the fastest way to "win" was to stop.
-3. **No risk/reward in the load.** Bales either sat still or fell off; recovering a dropped bale
-   was free, and nothing made you decide anything.
-4. **The world never changed.** No time of day, no weather, no hazards - the river was the only
-   event and it was cosmetic.
-5. **The river crossing was broken.** The bridge was a straight deck over a curving road (it stuck
-   out over the water at an angle), the "water" was a pale box sitting *under* the valley floor so
-   you drove over dry ground, and there was no splash or sound.
-6. **The hay bales read as golden cardboard tubes** - saturated yellow, hard concentric rings.
-7. **The countryside was one flat green sheet** up close: no landmarks, no crop texture, grass
-   only in a 10 m band beside the verge.
-8. **No juice.** No hit-stop, no floating score, no combo, no speed effect, and the sound never
-   changed except the engine. No horn, no crash crunch, no splash, no countdown.
-9. **The result card was a dead end**: "Play again" restarted the same thing. No next level, no
-   menu, no stats, no medals, and there was no losing at all.
-10. **The HUD never said what the job was.** No timer, no quota, no score; the only feedback was a
-    warning banner.
+### The 10 worst problems (found by playing every screen with an autopilot)
+1. **The score was broken and the win card showed no stars.** `showResult()` never set
+   `state='over'`, so the frame loop kept calling `showCard` 60x a second: a 2,626 point perfect
+   run was displayed and saved as **826,762**, and the star icons were rebuilt every frame so the
+   pop animation restarted forever and the three stars were invisible (scale 0).
+2. **Contract 8 (night) was unplayable.** The road was a black smear, the headlights did nothing
+   and the countryside stayed bright noon green under a grey sky.
+3. **The camera was too close and low**: the rig filled the bottom third, the trailer was cut off
+   on hills and the tractor hid the road ahead.
+4. **The river was a blue carpet on the field.** A 10 m cliff channel meant the water sheet's own
+   rectangular edge was visible from the road, and the water was a saturated cyan "swimming pool".
+5. **The hay bales read as golden barrels** - saturated yellow, thick black twine bands, and they
+   stood so tall they hid the whole tractor.
+6. **The road was covered in white speckle** (520 bright grey gravel dots) that looked like snow.
+7. **The grass read as green X scribbles** and the flowers were 1.5 m tall white daisies; the
+   verge had a red-and-white post every 12 m like picket-fence clutter.
+8. **The floating score text was huge** (+200 CLEAN at 34 px sat on top of the tractor).
+9. **The toast had no background**, so "slow down to pick it up" was unreadable over a lit field,
+   and the key chips stayed on screen over the game-over card.
+10. **Small breakages**: the start-screen orbit cropped the trailer, the START button stayed on
+    contract 1 after returning to the menu, the wet road rendered near-white (env map), the log
+    hazards were almost black, and mud decals floated in the air on slopes.
 
 ### What changed
-**Contracts (the whole game loop was rewritten).**
-- `LEVELS[]`: 8 contracts, each adding one idea - 1 Morning Milk Run (6 bales, no hazards),
-  2 Noon (bumps + first golden bale), 3 The Muddy Lane (mud + overcast), 4 Fallen Oaks (logs),
-  5 Rain and Rush (rain, wet grip), 6 Golden Hour (low sun + cattle), 7 Fog on the River (mist,
-  34 m fog), 8 Storm Night Delivery (night, rain, fog, everything, headlights).
-- Every contract has a **quota**, a **clock** and a **load**; arrive over quota in time or the card
-  is a FAIL ("Out of time!" / "Only 3 of 7 bales"). Stars: 1 = quota met, 2 = quota+1 or time left,
-  3 = every bale, none lost, time to spare.
-- **Score** = bales x150 x combo + 400 per golden bale + 100 x combo per 6 s of clean driving
-  + 10/s time bonus + 600 perfect load - 100 per bale lost. Best score and stars per contract in
-  localStorage; winning unlocks the next; `#all` unlocks everything.
-- **Level select** on the title screen: 8 cards with stars, best score, lock state and a medal
-  total; click or press 1-8; the menu scene previews the selected contract's weather.
-- Result card: star row, bale row, a stats breakdown (bales / time / bonus / clean / lost /
-  perfect), NEW BEST SCORE, and Next / Retry / Contracts buttons.
-
-**New mechanics.** Golden prize bales beside the road (slow down next to one, it flies onto the
-trailer, +400 and the load gets 7% heavier per prize - real risk/reward). Mud patches (grip loss,
-brown spray, jolts, squelch). Fallen logs and boulders across the road (crunch, hit-stop, hay
-explosion). Cattle that wander onto the road and only move when you **sound the horn (H)** (+100
-each). Clean-driving **combo up to x4**. Countdown beeps + a red screen pulse in the last 15 s.
-
-**Juice.** Hit-stop on crashes and bale loss, floating world-space score text (+400 GOLDEN BALE,
--100, +200 CLEAN, CRASH), a radial speed-streak + tunnel shader at speed, a red crash tint in the
-grade pass, hay bursts, splash on the bridge, confetti on a win, and new Web Audio: horn, moo,
-crunch, splash, mud squelch, countdown blip, fail buzzer, rolling rumble.
-
-**Look fixes.** Bale textures rebuilt as muted straw with a rolled spiral cap (no more tubes);
-ground got a tiled micro-detail texture; grass spread to 19 m and 13 clumps per side, flowers only
-in patches; new landmarks (2 farmhouses, water tower, 8 haystacks, 7 hedgerow lines, 8 striped crop
-patches); the river valley is now a real channel with the water in it, the bridge deck is built
-from the road samples so it lines up with the road, with railings, stringers and abutments; per
-contract sky/sun/fog/exposure, tinted unlit grass at night, headlights + fake light cones.
-Camera keeps the whole rig in frame when the trailer jackknifes; body lean is clamped so the
-tractor can no longer tip over on a verge. Golden bales get a marker pip on the route bar.
-
-**Two old bugs found while testing:** `MAT.dirt` was never defined, so the lip of every road bump
-rendered as a white slab in the middle of the road; and the mud decals were placed at
-`groundH+0.11`, i.e. *under* the road strip, so they never showed at all.
+- `showCard()` now sets `state='over'` first (fixes 1). Stars use `animation: ... both` with
+  explicit from/to keyframes and a `win` variant, so they are visible even if animations stall.
+- **Night reworked**: brighter moon ambient + fill, exposure 1.42, headlights 900 cd with decay
+  1.05 / 95 m and a stronger beam cone, and a new weather pass that re-tints the foliage, trunk,
+  ground, field-grass and roadside grass towards moonlight so the farm is blue at night, not green.
+- **Camera**: 21 m back / 9 m up (was 18.4 / 7.5), aim point 10 m ahead of the tractor and less
+  centred on the trailer, reset starts the camera at the settled distance so there is no pop.
+- **River rebuilt**: a wide gently-sloping channel (48 m) instead of a cliff, the water sheet is
+  now 3.4x the valley half width so its edge is always buried under the bank, deeper blue-green
+  water with less emissive, mud + silt vertex colours on the banks, reeds right at the waterline,
+  bridge deck height taken from the bank 21 m out and a longer approach ramp.
+- **Bales**: duller ochre straw texture with 2200 fibres, thin dark twine, smaller (1.40 x 1.06 x
+  1.46) so the tractor stays visible behind the load.
+- Road gravel cut from 520 to 170 warm low-contrast dots; wet road darkened and its env-map
+  intensity cut so rain reads as wet dirt, not concrete.
+- Grass clumps: denser blade texture with a soft radial tussock at the foot (no more X), smaller
+  flowers (0.6 m), milestone posts every 70 m instead of 25 m.
+- Floating text 22/34 px -> 17/25 px; toast is now a wooden pill; key chips hide on the result
+  card; the menu keeps the START button on the selected contract; the menu orbit is pulled back so
+  the whole rig is in frame; logs are lighter bark.
 
 ### Still weak (start the next round here)
-- **The route is still the same 850 m ribbon for all 8 contracts.** Only the weather and the
-  hazard list change. Real variety needs at least 2-3 different road shapes (or shortcuts and
-  side routes to the golden bales), which is the biggest remaining jump in depth.
-- **Steering is still the only skill.** There is no gear/rev limit, no reverse-camera, no reason
-  to lift off the throttle other than the load; a "slow into the corner" rule is never taught
-  except by losing bales.
-- **The prize bales are too easy to miss** - they sit 5-8 m off the road with no arrow or marker on
-  the route bar. A minimap or a "golden bale 40 m ahead" chip would fix it.
-- **The mud is barely visible** at speed (a dark decal on dirt) and gives no clear feedback that
-  you are in it besides spray.
-- **Sound has still never been heard** (headless): engine, horn, mud, splash, countdown all need a
-  human listen, and the engine note is a single saw+sub that gets droning at speed.
-- **Perf is only measured in headless** (60 fps reported, but Chrome throttles rAF there); the real
-  frame cost of the 10k grass instances + composer + 5-tap speed shader is unverified.
-- The start screen menu camera still crops the trailer at some orbit angles.
+- **The route is still the same 850 m ribbon for all 8 contracts.** Only weather and the hazard
+  list change. Two or three real road shapes would be the biggest remaining jump in depth.
+- **Balance is untested by a human.** The autopilot needs ~120 s for contract 1 against a 115 s
+  clock, so a careless player will fail contract 1 repeatedly; the quotas and clocks have never
+  been tuned by someone actually playing.
+- **Steering is still the only skill** - no gears, no reason to lift off except the load.
+- **Golden bales are still easy to miss**: the marker is a dot on the route bar plus an additive
+  shaft; a "golden bale 40 m ahead" chip or a minimap would fix it.
+- **Mud still has no clear "you are in it" feedback** beyond spray and a jolt.
+- **Sound has never been heard** (headless), and the engine note is still one saw + sub.
+- **The delivery sequence at the barn was never looked at closely** - it works, but the bales
+  unload off-screen and the yard has no camera work.
+- **Perf is only measured in headless** (60 fps reported, but Chrome throttles rAF there); the
+  real cost of 10k grass instances + composer + the speed shader is unverified.
+- Hazards (logs, rocks, cattle) have no visibility aid at night or in fog; only the headlight
+  pool reveals them, which is fair but harsh on contracts 7 and 8.
