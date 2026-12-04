@@ -14,64 +14,79 @@ foggy whiteout -> narrow tree chute -> night moonlight run.
 ## Round history
 - **R0 (factory)**: first build — heightfield mountain, instanced pines/rocks, slalom gates,
   kickers, ollie+air trick model, pooled particles, full menu/level-select/save shell.
-- **R1 (this round)**: full feel + look rewrite. Details below.
+- **R1**: full feel rewrite — real carve model, chase cam on the travel angle, landing grades
+  (PERFECT/GOOD/SKETCHY/BAIL) + trick names + chain multiplier, one obstacle collider for ground
+  and air, HUD rebuilt (progress rail, star pips, gate arrow), 900-1450 m mountains with kickers,
+  powder bowls, mogul bands, audio cues, cinematic menu fly-by.
 
-## R1 — the 10 worst problems found, and what I did
-1. **The mountain looked like sand dunes** (beige snow, no blue, washed out). -> New snow
-   pipeline: procedural corduroy+mottle canvas texture (3.2 m tile), cool white vertex colours,
-   blue off-piste, low sun for raking light, hemi/fill balance, exposure .92, per-level sky dome
-   (canvas gradient, deeper blue up top), broad terrain rolls for form.
-2. **Trees/rocks were ghosts while riding** — collision was only checked in the AIR branch, so
-   you rode straight through every tree on the ground; collider radii were also random and
-   unrelated to the drawn tree. -> one `hitObstacle()` for both states, radius from the actual
-   instance scale, 2.2 s invulnerability + blink after a crash.
-3. **Camera was a spectator cam**: high, far, tiny rider, 40 % empty sky, broken horizon when
-   carving. -> chase cam tied to the *travel* angle, look direction blended toward the fall line,
-   camera position blended too, mild roll from the carve angle, terrain clamp, FOV 62->82 with
-   speed plus a kick on perfect landings.
-4. **Zero speed feedback.** -> carve spray driven by slide+speed (rooster tail), pooled carve
-   ribbon left in the snow, additive speed streaks hugging the snow, CSS speed vignette, FOV.
-5. **Air control was a floaty mess** (2 s hang, any spin angle, a hard 62 deg cliff). -> gravity
-   25, faster spin ramp, release-damps-fast, snap assist toward the nearest 180/360, landing
-   grades PERFECT / GOOD / SKETCHY(speed scrub, chain -1) / BAIL, skater names
-   (FS/BS 540, DOUBLE CORK, MELON GRAB, CHRIST AIR...) with air-time points and a chain multiplier.
-6. **HUD was cluttered and told you nothing.** -> progress rail with gate ticks (green/red) and a
-   rider dot, score chip with the 2-star target + star pips, speed bar, off-screen next-gate
-   arrow, air-trick readout with live points/air time, hint fades after 9 s, no more text overlap.
-7. **Gates were unreadable** (thin poles in a beige field). -> fat poles + caps + flags, a panel,
-   a chevron decal on the snow, a floating beacon over the *next* gate, sparkle burst + ring on
-   pass, "MISSED GATE" call-out; gates now also register when you fly over them (prevZ bug).
-8. **Menus were near-black.** -> slow cinematic fly-by camera down the mountain behind a light
-   blurred overlay, level cards with per-level sky/snow previews, stars and score targets.
-9. **Night was unplayable-dark** and the sky canvas was 64 px wide so stars stretched into white
-   smears across the whole sky. -> 1024 px sky (real stars + moon), brighter night hemi, moonlight
-   fill, player light pool, gate beacons glow, smaller snowflakes.
-10. **Levels were 15 s long and the timer meaningless.** -> mountains are now 900-1450 m with
-    10-15 gates, 3-6 kickers, powder bowls (deep snow: drag + huge spray + bonus) and mogul
-    bands that pop you in the air; time bonus at the finish; targets tuned so a no-trick autopilot
-    run finishes on 1 star (verified: L1 3154 vs 3400 for 2 stars, L5 chute finishable).
+## R2 (this round) — art direction pass: "nothing may look placeholder"
+### The 10 worst problems (as seen in 12 shot.mjs screenshots)
+1. Everything was one desaturated blue-grey mush: grey-lavender snow, white sky, no key light,
+   no colour temperature contrast. Read as a greybox.
+2. The off-piste slope was a hard-edged blue band (vertex-colour ramp over 10 m) that looked
+   like a texture seam.
+3. Distant peaks were flat white 2D triangles floating with no base — pure paper cutouts.
+4. Trees were flat green Christmas cones with no snow, tiny, identical.
+5. The rider was a red capsule with two blue balls for hands and a green box scarf; the board was
+   a dark sliver. No snowboarder silhouette.
+6. Kickers were floating white styrofoam slabs with a visible gap under them.
+7. The sky was a featureless white void — no sun, no clouds; ~45 % of the frame was empty.
+8. Lighting was flat: no shaping on the snow, no shadow-side/light-side anywhere.
+9. HUD was debug-like: a plain grey slider with white ticks, grey emoji chips, nothing styled.
+10. Menus: level cards wrapped 5+1 with gradient placeholders, locked cards invisible, the title
+    "POW**W**DER" gold letter read as a typo, the start backdrop was a murky dark wash.
 
-## What is built now
-Procedural heightfield per level (rolls, banks, mogul band, powder tint baked into the terrain);
-instanced snow-capped pines and rocks with fair colliders; piste edge flags every 10 m; gates,
-kickers, powder bowls, start/finish arches with checkered lines; instanced distant peaks with caps;
-snowfall on fog/night; rider model (board with kicked tips, bindings, jacket, goggles, trailing
-scarf) with lean/squash/tumble; 3 pooled shader particle systems, carve ribbon, speed streaks,
-expanding rings, floating score pops; camera shake, hit-stop, red vignette; Web Audio wind/carve
-noise + jump/land/gate/perfect/crash/win cues; start screen, level select with stars/locks/best,
-win/lose panel, localStorage, R restart, Esc menu, `#all`.
+### What I changed
+- **Post pipeline**: EffectComposer -> RenderPass -> UnrealBloom (strength .2-.6, threshold 1.05,
+  so only emissives glow) -> OutputPass -> a custom **grade pass**: per-level tint, saturation,
+  cool shadow lift, highlight punch, vignette, film grain and a cheap radial speed blur that
+  ramps with velocity/air. This alone kills the "flat prototype" look.
+- **Lighting rig per mountain**: each LEVEL now carries `top/hor/sun/el/az/fogc/grade`. Low warm
+  key sun (up to 3.1) + cool sky bounce + rim light + hemisphere; sun direction drives both the
+  light and the sky billboard. Long soft PCF shadows rake the snow.
+- **Sky**: richer 4-stop gradient, 46 painted cloud bands, per-level fog colour, and an additive
+  **sun/moon billboard** placed along `sunDir` (depth-tested, sized/coloured per level) for bloom.
+- **Snow surface**: new procedural height field -> albedo + **normal map** (coarse corduroy +
+  wind-drift sastrugi + sparkle grains), normalScale .5, roughness .66. Vertex colours now bake
+  fake hollow/crest shading from the height gradient; the off-piste cool-out is a 46 m ramp, so
+  the boundary is invisible.
+- **Peaks**: two rings (520 m / 1000 m), each a 2-cone massif with a snow cap and a snow gully,
+  `fog:false` and hand-hazed toward the horizon colour so they keep form instead of vanishing;
+  plus a huge snow "skirt" ring so the world never ends in void.
+- **Trees**: real snow-laden spruce — 4 dark blue-green tiers, each with a wider flat white snow
+  shelf, plus a snow mound at the base; varied hue/scale/rotation.
+- **Rider rebuilt** (scale 1.3): dark deck + yellow top-sheet + red band + kicked tips, angled
+  bindings with straps, two-segment bent knees, two-tone jacket with chest panel and hem, arms
+  angled down/back with mitts, helmet + gold brim + goggle strap + metallic lens, 3-segment
+  whip-able scarf, and a soft contact shadow so he is glued to the snow.
+- **Kicker rebuilt** as a smooth curved quarter-pipe (procedural geometry, snow material), with
+  packed snow side walls, a glowing lip bar + side rails and additive approach chevrons; the
+  launch trigger was moved to the lip so it matches the art.
+- **Gates**: emissive poles, a gradient **light curtain** between them (additive, animated),
+  bigger beacon. Readable from 80 m.
+- **HUD art direction**: frosted-glass piste rail with gradient fill + glowing rider dot, gate
+  ticks that go green/red, glass chips with inner highlight and shadows, a new mountain-name chip
+  top-left, glass speed pod and combo bar, pill-shaped hint bar.
+- **Menus**: gradient title with a gold W, brighter backdrop (the fly-by mountain is visible),
+  level select is a 3x2 grid of larger cards with a sky/snow/peak preview, greyed-but-readable
+  locked cards, hover lift.
 
-## Still weak (be honest — next round starts here)
-- **Trick scoring is untested against a real human.** Numbers came from scripted runs; a good
-  player may farm 900s. Needs a tuning pass (maybe diminishing returns per trick type).
-- **The snow surface is still smooth plastic.** No powder sparkle, no wind-drift shapes, no
-  shadowing detail on the near snow; a normal/parallax map or a sparkle shader would help a lot.
-- **No half-pipe / wall ride / rail** — every level is the same open slope with things on it.
-  The chute and moguls are the only structural variety.
-- **Camera can still bury the rider** on a hard carve into a bank (the terrain clamp is per-frame,
-  not predictive) and it never looks back at the rider during a big air.
-- **Landing grades are still guesswork for the player**: there is no visual "you are X deg off"
-  indicator in the air (a rotation dial or a landing shadow ring would fix it).
-- **Sound is unverified by ear** (headless), and there is no music or per-level ambience.
-- **No touch/gamepad controls**; keyboard only.
-- Powder bowls are only a colour tint + flags — they read as "blue snow", not as deep powder.
+Verified with shot.mjs: start, level select, ride, tuck, carve, ollie+air+grab, mid-run,
+night mountain, finish panel, restart, Esc — **no console errors**.
+
+## Still weak (be honest — R3 starts here)
+- **The near snow is still too clean.** The normal map reads at a distance but the first 15 m in
+  front of the rider is a blank white sheet. Needs drift mounds/sastrugi geometry or decals near
+  the camera, and visible powder-bowl shapes (still only a colour tint + flags).
+- **Trees are still one silhouette** at one size class and are planted on flat banks; no
+  variation in trunk/branch shape, no wind sway, no fallen logs or boulder clusters.
+- **Composition**: ~40 % of the frame is empty sky on straights. The camera never dips or looks
+  back at the rider on a big air, and there are no framing props (rocks, arches, cliffs) to break
+  the horizon.
+- **The speed lines are still world-space white streaks** on the snow (they read as scratches);
+  the new radial blur in the grade pass is doing the real speed work now — the lines should go or
+  be re-cut as camera-space streaks.
+- **Level select previews are CSS gradients**, not real thumbnails of each mountain.
+- **No landing aid in the air** (rotation dial / landing shadow ring), so grades are still guesswork.
+- Trick scoring is still untuned against a human (scripted autopilot only); no diminishing returns.
+- Sound is unverified by ear; no music or per-level ambience. No touch/gamepad controls.
