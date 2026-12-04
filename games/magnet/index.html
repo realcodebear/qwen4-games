@@ -74,6 +74,23 @@ button:active{transform:translateY(2px);box-shadow:0 2px 0 #7a3c10}
 .stars .on{color:#ffd23e;text-shadow:0 0 16px rgba(255,210,60,.8)}
 .ftxt{position:fixed;z-index:6;font-weight:bold;font-size:21px;color:#ffe27a;letter-spacing:1px;
  text-shadow:0 2px 0 #6d3410,0 3px 10px #000;pointer-events:none;display:none;transform:translate(-50%,-50%)}
+/* shift briefing toast */
+#toast{position:fixed;top:24%;left:50%;transform:translateX(-50%);width:min(760px,86vw);text-align:center;z-index:6;
+ pointer-events:none;display:none;transition:opacity .6s;
+ background:linear-gradient(180deg,rgba(30,16,8,.55),rgba(14,8,4,.35));border-radius:4px;padding:14px 20px 16px}
+#toast .t1{font-size:27px;font-weight:bold;color:#ffc861;letter-spacing:4px;
+ text-shadow:0 3px 0 #6d3410,0 8px 26px rgba(0,0,0,.9)}
+#toast .t2{margin-top:7px;font-size:12.5px;line-height:1.5;letter-spacing:1.2px;color:#ffdcb0;
+ text-shadow:0 2px 3px #000;text-transform:uppercase}
+#gust{position:fixed;top:96px;left:50%;transform:translateX(-50%);z-index:6;pointer-events:none;display:none}
+#gust span{display:inline-block;padding:7px 20px;font-weight:bold;letter-spacing:2px;font-size:14px;color:#ffe0c0;
+ background:linear-gradient(180deg,rgba(150,50,10,.9),rgba(70,20,6,.92));border:1px solid rgba(255,150,60,.8);
+ box-shadow:0 0 24px rgba(255,110,30,.5);animation:gpulse .35s infinite alternate}
+@keyframes gpulse{from{opacity:.65}to{opacity:1}}
+#care{position:fixed;bottom:140px;left:50%;transform:translateX(-50%);width:220px;z-index:5;display:none;pointer-events:none;text-align:center}
+#care div:first-child{font-size:10px;letter-spacing:2.4px;color:#a8e6ff;text-shadow:0 2px 3px #000}
+#careBar{height:7px;margin-top:3px;background:rgba(10,14,18,.8);border:1px solid rgba(140,220,255,.5)}
+#careIn{height:100%;width:100%;background:linear-gradient(90deg,#7ad9ff,#d8f6ff);box-shadow:0 0 10px rgba(120,220,255,.7)}
 </style>
 <script type="importmap">{"imports":{"three":"../../vendor/three.module.js","three/addons/":"../../vendor/addons/"}}</script>
 </head>
@@ -83,11 +100,15 @@ button:active{transform:translateY(2px);box-shadow:0 2px 0 #7a3c10}
   <div class="plate" id="lvPlate"><div class="lab">SHIFT</div><div class="val" id="lvChip"><b>1</b> FIRST DAY</div></div>
   <div class="plate" id="loadPlate"><div class="lab">ON THE MAGNET</div><div class="val" id="loadChip">—</div></div>
   <div class="plate" id="windChip" style="display:none"><div class="lab">WIND <span class="windArrow" id="windArr">➤</span></div><div class="val"><b id="windVal">1.0</b> <span style="font-size:11px;color:#c99a68">m/s</span></div></div>
+  <div class="plate" id="objPlate" style="display:none"><div class="lab">HAZMAT SKIP <span style="color:#ff9a3a">▲</span></div><div class="val" id="objChip"><b>0</b> / 0 secured</div></div>
 </div>
+<div id="toast"></div>
+<div id="gust"><span>⚠ WIND GUST INCOMING — hold your swing steady</span></div>
 <div id="timerBox"><div class="plate"><div id="timerNum">90</div><div id="timerLab">SECONDS LEFT</div></div></div>
 <div id="combo"></div>
 <div id="barWrap"><div id="barLab"><span id="barTxt">TRUCK 0 / 800 kg</span><span id="barBest"></span></div><div id="barOut"><div id="barIn"></div></div></div>
 <div id="prompt"><span id="promptTxt">SPACE — DROP MAGNET</span></div>
+<div id="care"><div>CRT INTEGRITY — CARRY GENTLY</div><div id="careBar"><div id="careIn"></div></div></div>
 <div id="hint">WASD drive the gantry &nbsp;•&nbsp; SPACE the one button: drop / grab / haul / release &nbsp;•&nbsp; P pause &nbsp;•&nbsp; R restart</div>
 <div class="scr" id="menu"><div class="panel">
 <h1>MAGNET</h1>
@@ -95,7 +116,7 @@ button:active{transform:translateY(2px);box-shadow:0 2px 0 #7a3c10}
 <div style="max-width:430px;color:#e8b988;font-size:15px;line-height:1.55;margin-bottom:14px">
 <b style="color:#ffd9a8">Drive the gantry with WASD. One button — SPACE — drops the magnet, latches onto scrap, hauls it up and releases it.</b><br>
 Swing heavy loads on the cable, chain deliveries together for bonus time, and fill the truck before the clock dies. Mind the wind!</div>
-<button id="btnPlay">PLAY</button><button id="btnLevels">LEVELS</button>
+<button id="btnPlay">PLAY</button><button id="btnLevels">LEVELS</button><button id="btnEndless">ENDLESS</button>
 </div></div>
 <div class="scr" id="select"><div class="panel">
 <h1 style="font-size:30px">CHOOSE A SHIFT</h1>
@@ -124,23 +145,36 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 // ---------- save ----------
 const KEY='magnetSave1';
-let save={stars:[0,0,0,0,0,0,0,0],best:[0,0,0,0,0,0,0,0]};
-try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.stars)save=s;}catch(e){}
+let save={stars:[],best:[],endless:0};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.stars)save=Object.assign(save,s);}catch(e){}
+while(save.stars.length<12)save.stars.push(0);
+while(save.best.length<12)save.best.push(0);
+save.endless=save.endless||0;
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save));}catch(e){}};
 const allUnlocked=location.hash.includes('all');
 const unlocked=i=>allUnlocked||i===0||save.stars[i-1]>0;
 
 // ---------- levels ----------
+// every shift adds one new idea: 1 grab → 2 obstacles → 3 wind → 4 gusts → 5 prize scrap
+// → 6 fragile CRTs → 7 hazmat skip → 8 bulldozer → 9-12 everything at once
 const LEVELS=[
- {name:'First Day',   target:700,  time:100, wind:0,   boxes:0,  scrap:16, heavy:2},
+ {name:'First Day',   target:700,  time:100, wind:0,   boxes:0,  scrap:16, heavy:2, teach:1},
  {name:'Pile Up',     target:1300, time:100, wind:0,   boxes:4,  scrap:20, heavy:3},
- {name:'Heavy Metal', target:1900, time:105, wind:0,   boxes:6,  scrap:22, heavy:3},
+ {name:'Heavy Metal', target:1900, time:105, wind:0,   boxes:6,  scrap:22, heavy:3, teach:'containers'},
  {name:'Breeze In',   target:2500, time:105, wind:1.2, boxes:6,  scrap:24, heavy:4},
- {name:'Gusty Shift', target:3100, time:110, wind:2.0, boxes:9,  scrap:26, heavy:4},
- {name:'Storm Prep',  target:3700, time:110, wind:2.8, boxes:10, scrap:28, heavy:5},
- {name:'Crane Chaos', target:4300, time:115, wind:3.4, boxes:12, scrap:30, heavy:5},
- {name:'Foreman Day', target:5000, time:120, wind:4.0, boxes:14, scrap:34, heavy:5},
+ {name:'Gusty Shift', target:3100, time:110, wind:2.0, boxes:9,  scrap:26, heavy:4, gust:1},
+ {name:'Storm Prep',  target:3700, time:110, wind:2.8, boxes:10, scrap:28, heavy:5, gust:1, gold:1},
+ {name:'Prize Brass', target:4000, time:110, wind:3.0, boxes:11, scrap:28, heavy:5, gust:1, gold:2, fragile:1},
+ {name:'Fragile Lot', target:4300, time:112, wind:3.2, boxes:12, scrap:30, heavy:5, gust:1, fragile:3, gold:1},
+ {name:'Hazmat Day',  target:4600, time:115, wind:3.2, boxes:11, scrap:30, heavy:5, gust:1, haz:3, fragile:2},
+ {name:'Bulldozer',   target:5000, time:118, wind:3.4, boxes:12, scrap:32, heavy:5, gust:1, dozer:1, gold:1},
+ {name:'Night Crew',  target:5600, time:120, wind:3.8, boxes:13, scrap:34, heavy:5, gust:1, dozer:2, haz:3, fragile:2},
+ {name:'Foreman Day', target:6400, time:125, wind:4.2, boxes:14, scrap:36, heavy:5, gust:1, dozer:2, haz:4, fragile:3, gold:3},
 ];
+// endless bonus mode, unlocked once you have earned 6 stars
+const ENDLESS={name:'Endless Night Shift',target:0,time:70,wind:1.6,boxes:8,scrap:20,heavy:5,gust:1,haz:1,fragile:1,dozer:0,endless:1};
+let endlessUnlockedCache=0;
+const endlessUnlocked=()=>allUnlocked||endlessUnlockedCache>0||save.stars.reduce((a,b)=>a+b,0)>=6;
 
 // ---------- renderer / scene ----------
 const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true});
@@ -511,6 +545,8 @@ const magnet=new THREE.Group();scene.add(magnet);
  const cone=new THREE.Mesh(new THREE.ConeGeometry(2.9,3.6,26,1,true),
   new THREE.MeshBasicMaterial({color:0xffb040,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
  cone.position.y=-2.1;cone.rotation.x=Math.PI;magnet.add(cone);magnet.userData.cone=cone;
+ // a warm pool of light under the magnet keeps it the focal point against the dark dirt
+ const focal=new THREE.PointLight(0xffb066,0,16,2);focal.position.y=-1.4;magnet.add(focal);magnet.userData.focal=focal;
  const disc=new THREE.Mesh(new THREE.RingGeometry(.4,2.7,28),
   new THREE.MeshBasicMaterial({color:0xffd070,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
  disc.rotation.x=Math.PI/2;disc.position.y=-.62;magnet.add(disc);magnet.userData.disc=disc;}
@@ -552,6 +588,114 @@ const chev=[];
 {const cm=new THREE.MeshBasicMaterial({color:0x9dffbb,transparent:true,opacity:.85,depthWrite:false,blending:THREE.AdditiveBlending});
  for(let i=0;i<3;i++){const c=new THREE.Mesh(new THREE.ConeGeometry(.75,1.0,4),cm);
   c.rotation.set(Math.PI,Math.PI/4,0);c.position.set(truckBed.x,5.2+i*1.5,truckBed.z);scene.add(c);chev.push(c);}}
+
+// ---------- HAZMAT SKIP: the second delivery point (level 9+ and endless) ----------
+const hazPad={x:-24.5,y:1.15,z:11.5,w:4.6,d:4.6};
+const skip=new THREE.Group();skip.position.set(hazPad.x,0,hazPad.z);scene.add(skip);
+{const wallM=new THREE.MeshStandardMaterial({color:0xb0431a,roughness:.55,metalness:.5,envMapIntensity:1.1});
+ const floor=new THREE.Mesh(new THREE.BoxGeometry(4.6,.3,4.6),darkM);floor.position.set(0,.25,0);skip.add(floor);
+ const mk=(w,h,d,x,y,z,ry)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),wallM);
+  m.position.set(x,y,z);if(ry)m.rotation.y=ry;m.castShadow=m.receiveShadow=true;skip.add(m);return m;};
+ mk(.24,1.5,4.6,-2.3,1.0,0);mk(.24,1.5,4.6,2.3,1.0,0);mk(4.6,1.5,.24,0,1.0,-2.3);
+ const front=mk(4.6,1.15,.24,0,.85,2.3);front.rotation.x=.14;
+ // hazard-striped rim (four thin rails, so the open top still reads as a bin)
+ for(const s of [[4.9,.3,.34,0,1.72,-2.3],[4.9,.3,.34,0,1.72,2.3],[.34,.3,4.9,-2.3,1.72,0],[.34,.3,4.9,2.3,1.72,0]]){
+  const t=new THREE.Mesh(new THREE.BoxGeometry(s[0],s[1],s[2]),hazM);t.position.set(s[3],s[4],s[5]);skip.add(t);}
+ // slats + a heap of junk already inside
+ for(let i=0;i<3;i++){const s=new THREE.Mesh(new THREE.BoxGeometry(4.4,.16,.2),steelDarkM);
+  s.position.set(0,.7+i*.45,-2.34);skip.add(s);}
+ const junkM=new THREE.MeshStandardMaterial({color:0x6d5a44,roughness:.9,metalness:.4});
+ for(let i=0;i<7;i++){const j=new THREE.Mesh(new THREE.IcosahedronGeometry(.4+Math.random()*.4,0),junkM);
+  j.position.set((Math.random()-.5)*3.2,.7+Math.random()*.5,(Math.random()-.5)*3.2);
+  j.rotation.set(Math.random()*3,Math.random()*3,0);j.castShadow=true;skip.add(j);}
+ // warning sign on a post + a rotating amber lamp
+ const post=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,3.2,8),steelDarkM);post.position.set(2.9,1.6,-2.6);skip.add(post);
+ const sc=document.createElement('canvas');sc.width=sc.height=128;const sx=sc.getContext('2d');
+ sx.fillStyle='#f4e9c8';sx.fillRect(0,0,128,128);
+ sx.fillStyle='#1a1a1a';sx.beginPath();sx.arc(64,64,20,0,7);sx.fill();
+ for(let i=0;i<3;i++){sx.beginPath();sx.moveTo(64,64);sx.arc(64,64,52,i*2.094-.5,i*2.094+.5);sx.closePath();sx.fill();}
+ sx.fillStyle='#f4e9c8';sx.beginPath();sx.arc(64,64,15,0,7);sx.fill();
+ sx.strokeStyle='#1a1a1a';sx.lineWidth=10;sx.strokeRect(5,5,118,118);
+ const stex=new THREE.CanvasTexture(sc);stex.colorSpace=THREE.SRGBColorSpace;
+ const sign=new THREE.Mesh(new THREE.BoxGeometry(1.9,1.9,.08),
+  new THREE.MeshStandardMaterial({map:stex,roughness:.7,emissive:0x3a2a10,emissiveIntensity:.4}));
+ sign.position.set(2.9,2.7,-2.6);sign.rotation.y=-.5;skip.add(sign);
+ const lamp=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),
+  new THREE.MeshStandardMaterial({color:0xffb020,emissive:0xff8a10,emissiveIntensity:2.2,roughness:.3}));
+ lamp.position.set(2.9,3.8,-2.6);skip.add(lamp);
+ const lampL=new THREE.PointLight(0xff9a30,2.4,10,2);lampL.position.set(2.9,3.6,-2.6);skip.add(lampL);
+ skip.userData.lamp=lamp;skip.userData.light=lampL;
+ // ground glow + landing frame + a short light shaft, so it reads as a target from anywhere
+ const glow=new THREE.Mesh(new THREE.PlaneGeometry(4.6,4.6),
+  new THREE.MeshBasicMaterial({color:0xffa53a,transparent:true,opacity:.4,depthWrite:false,blending:THREE.AdditiveBlending}));
+ glow.rotation.x=-Math.PI/2;glow.position.set(hazPad.x,.62,hazPad.z);glow.material.opacity=.2;
+ scene.add(glow);skip.userData.glow=glow;
+ const frame=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(4.6,4.6)),
+  new THREE.LineBasicMaterial({color:0xffc07a,transparent:true,opacity:.95}));
+ frame.rotation.x=-Math.PI/2;frame.position.set(hazPad.x,hazPad.y+.06,hazPad.z);scene.add(frame);skip.userData.frame=frame;
+ const shaft=new THREE.Mesh(new THREE.CylinderGeometry(1.5,2.9,9,20,1,true),
+  new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,
+   uniforms:beamUniforms,
+   vertexShader:'varying vec2 vUv;varying vec3 vN;void main(){vUv=uv;vN=normalize(normalMatrix*normal);'+
+    'gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+   fragmentShader:'varying vec2 vUv;varying vec3 vN;uniform float uT;'+
+    'void main(){float up=smoothstep(0.,.4,vUv.y)*(1.-smoothstep(.4,1.,vUv.y));'+
+    'float core=pow(1.-abs(dot(vN,vec3(0,0,1))),1.4);'+
+    'float pulse=.7+.3*sin(uT*3.0-vUv.y*6.);'+
+    'float a=up*(.05+.06*core)*pulse;'+
+    'gl_FragColor=vec4(vec3(1.,.55,.16)*a*2.0,a);}'}));
+ shaft.position.set(hazPad.x,5.6,hazPad.z);scene.add(shaft);skip.userData.shaft=shaft;}
+const PADS=[{x:truckBed.x,y:truckBed.y,z:truckBed.z,w:bedW.w,d:bedW.d,kind:'truck',on:true},
+            {x:hazPad.x,y:hazPad.y,z:hazPad.z,w:hazPad.w,d:hazPad.d,kind:'haz',on:false}];
+function padUnder(){
+ for(const p of PADS){if(!p.on)continue;
+  if(Math.abs(G.magX-p.x)<p.w/2+1.4&&Math.abs(G.magZ-p.z)<p.d/2+1.4&&G.magY>p.y+.3)return p;}
+ return null;}
+
+// ---------- BULLDOZER: a moving hazard that shoves the magnet and drops your load ----------
+const DOZER_LANES=[[-8.5,1],[6.5,-1]];
+const dozers=[];
+function buildDozer(){
+ const g=new THREE.Group();
+ const bodyM=new THREE.MeshStandardMaterial({color:0xe0a51a,roughness:.45,metalness:.55,envMapIntensity:1.1});
+ const body=new THREE.Mesh(new RoundedBoxGeometry(2.6,1.5,3.6,2,.16),bodyM);
+ body.position.y=1.5;body.castShadow=true;g.add(body);
+ const hood=new THREE.Mesh(new RoundedBoxGeometry(2.2,.9,1.5,2,.12),bodyM);
+ hood.position.set(0,2.5,-.7);hood.castShadow=true;g.add(hood);
+ const cabM=new THREE.MeshStandardMaterial({color:0x2b2f36,roughness:.5,metalness:.6});
+ const cab=new THREE.Mesh(new RoundedBoxGeometry(2.1,1.3,1.7,2,.12),cabM);
+ cab.position.set(0,2.9,.9);cab.castShadow=true;g.add(cab);
+ const glass=new THREE.Mesh(new THREE.BoxGeometry(2.16,.8,1.76),
+  new THREE.MeshStandardMaterial({color:0x8fd0e6,roughness:.08,metalness:.5,envMapIntensity:1.6}));
+ glass.position.set(0,3.0,.9);g.add(glass);
+ const bladeM=new THREE.MeshStandardMaterial({color:0xb9bcc2,roughness:.35,metalness:.85,envMapIntensity:1.4});
+ const blade=new THREE.Mesh(new THREE.BoxGeometry(3.4,1.15,.28),bladeM);
+ blade.position.set(0,.95,-2.1);blade.rotation.x=-.2;blade.castShadow=true;g.add(blade);
+ for(const s of [-1,1]){const arm=new THREE.Mesh(new THREE.BoxGeometry(.22,.22,1.6),bladeM);
+  arm.position.set(s*1.0,1.1,-1.3);g.add(arm);}
+ const trkM=new THREE.MeshStandardMaterial({color:0x1b1b1b,roughness:.95});
+ for(const s of [-1,1]){const tr=new THREE.Mesh(new THREE.BoxGeometry(.85,.85,3.9),trkM);
+  tr.position.set(s*1.35,.6,0);tr.castShadow=true;g.add(tr);
+  for(let i=0;i<5;i++){const r=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.9,8),cabM);
+   r.rotation.z=Math.PI/2;r.position.set(s*1.35,.6,-1.5+i*.75);g.add(r);}}
+ const ex=new THREE.Mesh(new THREE.CylinderGeometry(.13,.15,1.5,8),steelDarkM);
+ ex.position.set(.85,3.3,-.4);g.add(ex);
+ const lamp=new THREE.Mesh(new THREE.SphereGeometry(.2,10,8),
+  new THREE.MeshStandardMaterial({color:0xffb020,emissive:0xff8a10,emissiveIntensity:2.4,roughness:.3}));
+ lamp.position.set(0,3.75,.9);g.add(lamp);
+ const lampL=new THREE.PointLight(0xffa030,2,9,2);lampL.position.set(0,3.9,.9);g.add(lampL);
+ const hl=new THREE.Mesh(new THREE.SphereGeometry(.18,8,6),
+  new THREE.MeshStandardMaterial({color:0xfff2d0,emissive:0xffcf80,emissiveIntensity:1.8,roughness:.2}));
+ hl.position.set(0,2.4,-1.5);g.add(hl);
+ const st=new THREE.Mesh(new THREE.BoxGeometry(2.7,.3,.3),hazM);st.position.set(0,1.9,-1.75);g.add(st);
+ g.userData={lamp,light:lampL};
+ return g;}
+function addDozers(n){
+ for(let i=0;i<n;i++){const g=buildDozer();
+  const lane=DOZER_LANES[i%DOZER_LANES.length];
+  g.position.set(lane[0],0,lane[1]>0?-19:19);scene.add(g);
+  dozers.push({g,x:lane[0],z:lane[1]>0?-19:19,dir:lane[1],spd:4.2+i*.9,lamp:g.userData.lamp,light:g.userData.light,cd:0});}}
+function clearDozers(){for(const d of dozers)scene.remove(d.g);dozers.length=0;}
 
 const truck=new THREE.Group();scene.add(truck);
 {const paint=new THREE.MeshStandardMaterial({color:0x1f7a52,roughness:.35,metalness:.55,envMapIntensity:1.2});
@@ -612,7 +756,8 @@ const truck=new THREE.Group();scene.add(truck);
  truck.userData.stack=[];}
 
 // ---------- scrap items ----------
-const SCRAP_TYPES=[
+// the weight ladder (unchanged order/indices so old levels keep their difficulty) …
+const BASE_TYPES=[
  {id:'can',  kg:30,  col:0xb9c4d6, rough:.30,metal:.85},
  {id:'drum', kg:70,  col:0xd0561c, rough:.45,metal:.60},
  {id:'door', kg:110, col:0x3f8f6a, rough:.40,metal:.60},
@@ -620,6 +765,14 @@ const SCRAP_TYPES=[
  {id:'engine',kg:240,col:0x5a6270, rough:.55,metal:.80},
  {id:'axle', kg:320, col:0x9a7038, rough:.50,metal:.85},
 ];
+// … plus special scrap that changes the rules of a shift
+const SPECIAL_TYPES=[
+ {id:'tv',   kg:95,  col:0x30363f, rough:.26,metal:.30,fragile:1,tag:'FRAGILE'},  // CRT — shatters if swung
+ {id:'haz',  kg:150, col:0xff8a1e, rough:.40,metal:.55,haz:1,tag:'HAZMAT'},       // gas bottle — skip only!
+ {id:'gold', kg:300, col:0xffc93a, rough:.14,metal:1.0,gold:1,tag:'PRIZE'},       // brass prize, +2 s chain fuel
+];
+const SCRAP_TYPES=BASE_TYPES.concat(SPECIAL_TYPES);
+const T_BY_ID={};for(const t of SCRAP_TYPES)T_BY_ID[t.id]=t;
 // shared wear map so every scrap item gets rust blotches and dirt instead of flat plastic
 function wearTexture(){
  const S=128;const cv=document.createElement('canvas');cv.width=cv.height=S;const x=cv.getContext('2d');
@@ -644,6 +797,36 @@ function buildScrap(type){
    const h=new THREE.Mesh(new THREE.BoxGeometry(.08,.7,.1),new THREE.MeshStandardMaterial({color:0x444444}));h.position.set(.45,.2,.5);g.add(h);}
  else if(type.id==='engine'){const b=new THREE.Mesh(new THREE.BoxGeometry(1.5,1.1,1.2),m);g.add(b);
    const c2=new THREE.Mesh(new THREE.CylinderGeometry(.28,.28,1.6,8),m);c2.rotation.z=Math.PI/2;c2.position.y=.6;g.add(c2);}
+ else if(type.id==='tv'){ // CRT television: dark shell, glowing screen, knobs, stubby aerial
+   const b=new THREE.Mesh(new RoundedBoxGeometry(1.5,1.25,1.15,2,.1),m);g.add(b);
+   const scr=new THREE.Mesh(new THREE.PlaneGeometry(1.05,.82),
+    new THREE.MeshStandardMaterial({color:0x9fd8ff,emissive:0x2f6f96,emissiveIntensity:.85,roughness:.15,metalness:.2}));
+   scr.position.set(0,.06,.59);g.add(scr);
+   const bez=new THREE.Mesh(new THREE.BoxGeometry(1.24,1.0,.1),new THREE.MeshStandardMaterial({color:0x14161a,roughness:.5}));
+   bez.position.set(0,.06,.55);g.add(bez);
+   for(let i=0;i<2;i++){const k=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,.1,8),
+    new THREE.MeshStandardMaterial({color:0xc9c2b4,roughness:.4,metalness:.6}));
+    k.rotation.x=Math.PI/2;k.position.set(.48-i*.22,-.42,.6);g.add(k);}
+   const ant=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,1.1,5),railMat);
+   ant.position.set(-.35,.95,-.1);ant.rotation.z=.5;g.add(ant);
+   const ant2=ant.clone();ant2.rotation.z=-.2;ant2.position.x=.3;g.add(ant2);}
+ else if(type.id==='haz'){ // pressurised gas bottle: orange body, white band, valve, warning lamp
+   const b=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,1.5,14),m);g.add(b);
+   const cap=new THREE.Mesh(new THREE.SphereGeometry(.5,14,8,0,7,0,1.3),m);cap.position.y=.72;g.add(cap);
+   const band=new THREE.Mesh(new THREE.CylinderGeometry(.53,.53,.42,14),
+    new THREE.MeshStandardMaterial({map:hazardTex,roughness:.6,metalness:.3}));g.add(band);
+   const valve=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.4,8),railMat);valve.position.y=1.2;g.add(valve);
+   const hnd=new THREE.Mesh(new THREE.TorusGeometry(.2,.05,6,12),railMat);hnd.position.y=1.35;hnd.rotation.y=Math.PI/2;g.add(hnd);
+   const lamp=new THREE.Mesh(new THREE.SphereGeometry(.11,8,6),
+    new THREE.MeshStandardMaterial({color:0x9dff6a,emissive:0x54ff3a,emissiveIntensity:2.4,roughness:.3}));
+   lamp.position.set(0,.95,.5);g.add(lamp);g.userData.lamp=lamp;}
+ else if(type.id==='gold'){ // a lumpy brass/copper prize that catches the sun
+   const b=new THREE.Mesh(new THREE.IcosahedronGeometry(.85,0),m);g.add(b);
+   const b2=new THREE.Mesh(new THREE.IcosahedronGeometry(.55,0),m);b2.position.set(.6,.35,-.3);g.add(b2);
+   const b3=new THREE.Mesh(new THREE.TorusGeometry(.55,.14,6,12),m);b3.position.set(-.5,.1,.4);b3.rotation.set(.7,.4,0);g.add(b3);
+   const sp=new THREE.Mesh(new THREE.OctahedronGeometry(.2,0),
+    new THREE.MeshStandardMaterial({color:0xfff3c0,emissive:0xffcc55,emissiveIntensity:2.6,roughness:.1,metalness:.6}));
+   sp.position.set(.15,.9,.2);g.add(sp);g.userData.spark=sp;}
  else{const a=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,2.4,8),m);a.rotation.z=Math.PI/2;g.add(a);
    const d1=new THREE.Mesh(new THREE.CylinderGeometry(.6,.6,.25,10),m);d1.rotation.z=Math.PI/2;d1.position.x=-1;g.add(d1);
    const d2=d1.clone();d2.position.x=1;g.add(d2);}
@@ -670,7 +853,8 @@ function contTexture(){
  for(let i=0;i<40;i++){ // rust bleed from the top edge
   x.globalAlpha=.10+Math.random()*.22;x.fillStyle=Math.random()<.6?'#7a4520':'#4a3524';
   x.beginPath();x.ellipse(Math.random()*S,Math.random()*S*.7,4+Math.random()*20,10+Math.random()*46,0,0,7);x.fill();}
- x.globalAlpha=1;x.strokeStyle='rgba(0,0,0,.45)';x.lineWidth=8;x.strokeRect(0,0,S,S);
+ x.globalAlpha=.5;x.strokeStyle='rgba(60,40,26,.5)';x.lineWidth=8;x.strokeRect(0,0,S,S);
+ x.globalAlpha=1;x.fillStyle='rgba(255,235,205,.10)';x.fillRect(0,0,S,S);
  const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;return t;}
 const contTex=contTexture();
 function addContainers(n){
@@ -681,9 +865,13 @@ function addContainers(n){
   for(let s=0;s<st;s++){
    const cx=-20+((i*7.3)%34), cz=-13+((i*11.7)%26);
    if(cx>12||Math.hypot(cx,cz)<5)continue;
+   // keep the bulldozer lanes and the hazmat skip clear of containers
+   if(Math.abs(cx-DOZER_LANES[0][0])<5.2||Math.abs(cx-DOZER_LANES[1][0])<5.2)continue;
+   if(Math.hypot(cx-hazPad.x,cz-hazPad.z)<7)continue;
    const ct=contTex.clone();ct.needsUpdate=true;ct.repeat.set(3,1.2);
    const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
-    new THREE.MeshStandardMaterial({color:col,map:ct,roughness:.62,metalness:.5,envMapIntensity:1.1}));
+    new THREE.MeshStandardMaterial({color:new THREE.Color(col).lerp(new THREE.Color(0xffe8cf),.28),
+     map:ct,roughness:.58,metalness:.45,envMapIntensity:1.35}));
    m.position.set(cx,h/2+s*h,cz);
    m.castShadow=m.receiveShadow=true;scene.add(m);
    containers.push({x:cx,z:cz,w:w/2,d:d/2,y0:s*h,y1:s*h+h,mesh:m});}}}
@@ -804,13 +992,19 @@ const sndHorn=()=>{tone(310,.5,'sawtooth',.14);tone(392,.5,'sawtooth',.1);};
 const sndHoist=()=>tone(240,.09,'triangle',.1,340);
 const sndSlam=()=>{noiseHit(.16,.24,320);tone(70,.16,'sine',.3);};
 const sndChain=n=>tone(600+n*120,.16,'triangle',.18,900+n*120);
+const sndGood=()=>{tone(523,.09,'triangle',.2);setTimeout(()=>tone(784,.09,'triangle',.2),80);setTimeout(()=>tone(1046,.18,'triangle',.18),160);};
+const sndBad=()=>{tone(180,.5,'sawtooth',.22,50);noiseHit(.4,.3,220);};
+const sndCrack=()=>{noiseHit(.06,.18,4200);tone(1800,.05,'square',.08,900);};
+const sndShatter=()=>{noiseHit(.35,.28,3400);[2400,1800,1300].forEach((f,i)=>setTimeout(()=>tone(f,.1,'square',.09,f*.6),i*60));};
+const sndHorn2=()=>{tone(140,.35,'sawtooth',.16,110);};
 const sndWin=()=>{[523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,.25,'triangle',.2),i*130));};
 const sndLose=()=>{[330,262,196].forEach((f,i)=>setTimeout(()=>tone(f,.4,'sawtooth',.12),i*220));};
 
 // ---------- game state ----------
-let state='menu',level=0;
+let state='menu',level=0,endless=false,wave=1,score=0;
 let timeLeft=0,delivered=0,target=0,wind=0,windPhase=0;
 let shake=0,hitStop=0,truckLeaving=false,leaveT=0;
+let hazLeft=0,hazDone=0,gustT=0,gustWarn=0,gustMul=1,gustNext=99,care=1;
 const G={
  bx:(YARD.x0+YARD.x1)/2, bz:0, vx:0, vz:0,
  len:2.4, wantLen:2.4, held:null, magX:0,magY:6,magZ:0, pvx:0,pvy:0,pvz:0, mode:'up',
@@ -818,15 +1012,21 @@ const G={
 function anchorPos(){return [G.bx,ANCHOR_Y,G.bz];}
 function resetMagnet(){G.len=LENUP;G.wantLen=LENUP;G.held=null;G.mode='up';const a=anchorPos();G.magX=a[0];G.magY=a[1]-LENUP;G.magZ=a[2];G.pvx=G.pvy=G.pvz=0;G.grounded=false;}
 
+const LV=()=>endless?ENDLESS:LEVELS[level];
 function spawnScrap(){
  for(const s of scrap)scene.remove(s.mesh);scrap=[];
- const L=LEVELS[level];
+ const L=LV();
  const pool=[];
- const heavy=Math.min(SCRAP_TYPES.length-1,L.heavy||2);
+ const heavy=Math.min(BASE_TYPES.length-1,L.heavy||2);
  const lo=Math.max(0,heavy-2);
- for(let i=0;i<L.scrap;i++)pool.push(SCRAP_TYPES[lo+Math.floor(Math.random()*(heavy-lo+1))]);
+ for(let i=0;i<L.scrap;i++)pool.push(BASE_TYPES[lo+Math.floor(Math.random()*(heavy-lo+1))]);
  let tot=pool.reduce((a,t)=>a+t.kg,0);
- while(tot<L.target*1.7){pool.push(SCRAP_TYPES[heavy]);tot+=SCRAP_TYPES[heavy].kg;}
+ while(tot<L.target*1.7){pool.push(BASE_TYPES[heavy]);tot+=BASE_TYPES[heavy].kg;}
+ // special scrap: hazmat bottles, fragile CRTs and prize brass change how a shift is played
+ for(let i=0;i<(L.haz||0);i++)pool.push(T_BY_ID.haz);
+ for(let i=0;i<(L.fragile||0);i++)pool.push(T_BY_ID.tv);
+ for(let i=0;i<(L.gold||0);i++)pool.push(T_BY_ID.gold);
+ hazLeft=pool.filter(t=>t.haz).length;
  // pile the scrap into heaps so the yard reads as a scrapyard and the trips have a rhythm
  const piles=[];
  for(let i=0;i<6;i++){let px=0,pz=0,ok=false,t2=0;
@@ -849,15 +1049,19 @@ function spawnScrap(){
    x=THREE.MathUtils.clamp(x,YARD.x0+2,YARD.x1-2);z=THREE.MathUtils.clamp(z,YARD.z0+2,YARD.z1-2);
    ok=true;
    for(const c of containers)if(x>c.x-c.w-1.6&&x<c.x+c.w+1.6&&z>c.z-c.d-1.6&&z<c.z+c.d+1.6)ok=false;
+   if(Math.hypot(x-hazPad.x,z-hazPad.z)<4.5)ok=false;
+   for(const ln of DOZER_LANES)if(Math.abs(x-ln[0])<2.6)ok=false;
    if(Math.hypot(x,z)<4)ok=false;}
   m.position.set(x,.55+Math.random()*.25,z);m.rotation.set(t.id==='door'||t.id==='axle'?Math.PI/2*(Math.random()<.5?1:0):0,
    Math.random()*Math.PI*2,t.id==='fridge'||t.id==='engine'?0:(Math.random()-.5)*.5);
   scene.add(m);scrap.push({mesh:m,type:t,kg:t.kg,held:false,vy:0,vx:0,vz:0,falling:false,delivered:false});}}
 
-function startLevel(i){
- level=i;const L=LEVELS[i];
- timeLeft=L.time;target=L.target;delivered=0;wind=L.wind;windPhase=0;
+function startLevel(i,isEndless){
+ level=i;endless=!!isEndless;const L=LV();
+ timeLeft=L.time;target=L.target;delivered=0;score=0;wave=1;wind=L.wind;windPhase=0;
+ hazLeft=hazDone=0;care=1;gustWarn=0;gustMul=1;gustNext=L.gust?9+Math.random()*6:1e9;gustT=0;
  for(const c of containers)scene.remove(c.mesh);containers.length=0;
+ clearDozers();addDozers(L.dozer||0);
  heapGroup.clear();
  addContainers(L.boxes);
  spawnScrap();
@@ -866,6 +1070,9 @@ function startLevel(i){
  for(const s of truck.userData.stack)truck.remove(s);truck.userData.stack=[];
  truckLeaving=false;leaveT=0;
  bedGlow.visible=beacon.visible=true;chev.forEach(c=>c.visible=true);
+ const hasHaz=hazLeft>0;
+ skip.visible=skip.userData.glow.visible=skip.userData.frame.visible=skip.userData.shaft.visible=hasHaz;
+ PADS[1].on=hasHaz;
  G.chain=0;G.chainT=0;G.finalLoad=false;G.finalT=0;
  for(const k in keys)keys[k]=false;
  lastPrompt='';
@@ -877,10 +1084,31 @@ function startLevel(i){
  document.getElementById('timerBox').style.display='block';
  document.getElementById('prompt').style.display='block';
  document.getElementById('combo').style.display='none';
- document.getElementById('lvChip').innerHTML='<b>'+(i+1)+'</b> '+L.name.toUpperCase();
+ document.getElementById('lvChip').innerHTML=endless?'<b>∞</b> ENDLESS NIGHT'
+  :'<b>'+(i+1)+'</b> '+L.name.toUpperCase();
  document.getElementById('windChip').style.display=wind>0?'block':'none';
  document.getElementById('windVal').textContent=wind.toFixed(1);
- updateHUD();}
+ document.getElementById('objPlate').style.display=hasHaz?'block':'none';
+ updateHUD();
+ toast(endless?'ENDLESS NIGHT SHIFT':('SHIFT '+(i+1)+' — '+L.name.toUpperCase()),
+   endless?'Score as much as you can. Every load buys time.':levelBrief(L));}
+
+function levelBrief(L){
+ const bits=[];
+ if(L.teach)bits.push('Grab scrap and fill the green truck bed');
+ else bits.push('Fill the truck: '+L.target+' kg');
+ if(L.gust)bits.push('gusts of wind');
+ if(L.gold)bits.push('PRIZE brass = big kg');
+ if(L.fragile)bits.push('CRTs shatter if you swing them');
+ if(L.haz)bits.push('gas bottles go in the ORANGE skip, not the truck');
+ if(L.dozer)bits.push('a bulldozer is working the yard');
+ return bits.join(' • ');}
+// big centred toast at the start of a shift
+let toastT=0;
+function toast(title,sub){
+ const el=document.getElementById('toast');
+ el.innerHTML='<div class="t1">'+title+'</div><div class="t2">'+sub+'</div>';
+ el.style.display='block';el.style.opacity=1;toastT=3.4;}
 
 let lastPrompt='';
 function setPrompt(txt,cls){
@@ -888,16 +1116,41 @@ function setPrompt(txt,cls){
  if(txt!==lastPrompt){lastPrompt=txt;document.getElementById('promptTxt').textContent=txt;
   p.className=cls||'';}
 }
-function overBed(){return Math.abs(G.magX-truckBed.x)<bedW.w/2+1.4&&Math.abs(G.magZ-truckBed.z)<bedW.d/2+1.4&&G.magY>truckBed.y+.3;}
 function updateHUD(){
  document.getElementById('timerNum').textContent=Math.ceil(Math.max(0,timeLeft));
  document.getElementById('timerBox').classList.toggle('low',timeLeft<15);
- document.getElementById('loadChip').innerHTML=G.held?'<b>'+G.held.kg+'</b> kg':'<span style="color:#8a6a4a">empty</span>';
+ const h=G.held,t=h?h.type:null;
+ let lab='—';
+ if(t){lab='<b>'+h.kg+'</b> kg'+(t.tag?' <span style="font-size:11px;color:'+
+  (t.haz?'#ff9a3a':t.gold?'#ffd93a':'#8fd8ff')+'">'+t.tag+'</span>':'');}
+ else lab='<span style="color:#8a6a4a">empty</span>';
+ document.getElementById('loadChip').innerHTML=lab;
  document.getElementById('loadPlate').classList.toggle('hot',!!G.held);
- document.getElementById('barTxt').textContent='TRUCK  '+delivered+' / '+target+' kg';
- document.getElementById('barBest').textContent=save.best[level]?'BEST '+save.best[level]+' kg':'';
- document.getElementById('barIn').style.width=Math.min(100,delivered/target*100)+'%';
- if(G.held)setPrompt(overBed()?'SPACE — RELEASE IT!':'Carry the load to the green truck bed',overBed()?'go':'');
+ document.getElementById('barTxt').textContent=endless
+  ?('SCORE  '+delivered+' kg   •   WAVE '+wave)
+  :('TRUCK  '+delivered+' / '+target+' kg   ('+Math.floor(delivered/target*100)+'%)');
+ document.getElementById('barBest').textContent=endless
+  ?(save.endless?'BEST '+save.endless:'')
+  :(save.best[level]?'BEST '+save.best[level]+' kg':'');
+ document.getElementById('barIn').style.width=(endless?Math.min(100,(delivered%1200)/12):
+  Math.min(100,delivered/target*100))+'%';
+ document.getElementById('objChip').innerHTML='<b>'+hazDone+'</b> / '+hazLeft+' secured';
+ // fragile care meter while a CRT is on the magnet
+ const cv=document.getElementById('care');
+ if(t&&t.fragile){cv.style.display='block';
+  document.getElementById('careIn').style.width=(care*100).toFixed(0)+'%';
+  document.getElementById('careIn').style.background=care<.35?'linear-gradient(90deg,#ff6a44,#ffc07a)':'linear-gradient(90deg,#7ad9ff,#d8f6ff)';}
+ else cv.style.display='none';
+ const pad=G.held?padUnder():null;
+ if(G.held){
+  if(pad&&pad.kind==='haz'&&!t.haz)setPrompt('SPACE — release into the skip (it counts, no bonus)','');
+  else if(pad&&pad.kind==='haz'&&t.haz)setPrompt('SPACE — SECONDS IT IN THE SKIP!','go');
+  else if(pad&&pad.kind==='truck'&&t.haz)setPrompt('NO!  Gas bottles go in the ORANGE skip','warn');
+  else if(pad)setPrompt('SPACE — RELEASE IT!','go');
+  else if(t.haz)setPrompt('HAZMAT → carry it to the orange skip (left side)','warn');
+  else if(t.fragile)setPrompt(care<.4?'SLOW DOWN — the screen is cracking!':'FRAGILE — carry it gently to the truck',care<.4?'warn':'');
+  else if(t.gold)setPrompt('PRIZE brass! Carry it to the truck','go');
+  else setPrompt('Carry the load to the green truck bed','');}
  else if(G.mode==='down')setPrompt(G.grounded?(scrapNear()?'SPACE — haul up':'SPACE — nothing caught, haul up'):'SPACE — stop lowering','');
  else setPrompt('SPACE — drop the magnet on scrap','');}
 function scrapNear(){
@@ -906,7 +1159,11 @@ function scrapNear(){
  return false;}
 
 function endLevel(won){
- state=won?'win':'lose';
+ if(endless){ // endless: no stars, just the best score ever hauled
+  won=delivered>0;
+  if(delivered>(save.endless||0)){save.endless=delivered;store();}
+  state=delivered>0?'win':'lose';}
+ else state=won?'win':'lose';
  document.getElementById('hud').style.display='none';
  document.getElementById('barWrap').style.display='none';
  document.getElementById('hint').style.display='none';
@@ -916,7 +1173,11 @@ function endLevel(won){
  document.getElementById('pauseScr').style.display='none';
  for(const k in keys)keys[k]=false;
  if(humGain)humGain.gain.value=0;
- if(won){
+ const pct=Math.floor(delivered/Math.max(1,target)*100);
+ const bits=[];
+ if(hazLeft>0)bits.push(hazDone+'/'+(hazDone+hazLeft)+' gas bottles secured');
+ const extra=bits.length?' • '+bits.join(' • '):'';
+ if(won&&!endless){
   const frac=timeLeft/LEVELS[level].time;
   const stars=frac>.4?3:frac>.15?2:1;
   save.stars[level]=Math.max(save.stars[level],stars);
@@ -924,16 +1185,27 @@ function endLevel(won){
   store();sndWin();confetti();
   document.getElementById('endTitle').textContent=level===LEVELS.length-1?'FOREMAN! ALL SHIFTS DONE!':'SHIFT DONE!';
   document.getElementById('endStars').innerHTML=[0,1,2].map(i=>'<span class="'+(i<stars?'on':'')+'">★</span>').join('');
-  document.getElementById('endInfo').textContent=delivered+' kg loaded • '+Math.ceil(timeLeft)+' s to spare';
+  document.getElementById('endInfo').textContent=delivered+' kg loaded • '+Math.ceil(timeLeft)+' s to spare'+extra;
   document.getElementById('btnNext').style.display=level<LEVELS.length-1?'inline-block':'none';
+ }else if(won&&endless){
+  sndWin();confetti();
+  document.getElementById('endTitle').textContent='SHIFT OVER — '+delivered+' kg';
+  document.getElementById('endStars').innerHTML='<span class="'+(delivered>=save.endless?'on':'')+'">★</span>';
+  document.getElementById('endInfo').textContent='wave '+wave+' reached • best ever '+(save.endless||delivered)+' kg'+extra;
+  document.getElementById('btnNext').style.display='none';
  }else{
   sndLose();
-  document.getElementById('endTitle').textContent="TIME'S UP!";
+  document.getElementById('endTitle').textContent=endless?'NIGHT OVER':"TIME'S UP!";
   document.getElementById('endStars').innerHTML='';
-  document.getElementById('endInfo').textContent=delivered+' / '+target+' kg — the truck left empty-handed.';
+  document.getElementById('endInfo').textContent=delivered+' / '+target+' kg ('+pct+'% of the load)'+extra;
   document.getElementById('btnNext').style.display='none';}
  showScreen('end');}
 
+function confettiBurst(x,y,z,n){
+ const cols=[[1,.83,.24],[.98,.42,.2],[.4,.85,.5],[.9,.9,.95],[1,.95,.7]];
+ for(let i=0;i<n;i++){const c=cols[i%cols.length];
+  spawnP(x+(Math.random()-.5)*2,y,z+(Math.random()-.5)*2,
+   (Math.random()-.5)*7,3+Math.random()*5,(Math.random()-.5)*7,c[0],c[1],c[2],.45,1.6,5,.99);}}
 function confetti(){
  for(let i=0;i<120;i++){
   const cols=[[1,.83,.24],[.98,.42,.2],[.4,.85,.5],[.9,.9,.95],[.5,.75,1]];
@@ -953,10 +1225,25 @@ function buildLevelGrid(){
    '<div style="font-size:10px;font-weight:normal;color:#c89a6a">'+L.target+' kg</div><div class="st">'+(unlocked(i)?st:'LOCK')+'</div>'+
    (save.best[i]?'<div style="font-size:9px;color:#8a6a4a">best '+save.best[i]+'</div>':'');
   if(unlocked(i))d.onclick=()=>{audio();startLevel(i);};
-  g.appendChild(d);});}
+  g.appendChild(d);});
+ // endless bonus shift
+ const e=document.createElement('div');
+ e.className='lv'+(endlessUnlocked()?'':' locked')+(endless?' cur':'');
+ e.style.borderColor=endlessUnlocked()?'#5ad0ff':'#7d4a20';
+ e.innerHTML='<div style="color:#8fe0ff">∞</div><div style="font-size:10px;font-weight:normal;color:#7fb8d8">Endless Night</div>'+
+  '<div style="font-size:10px;font-weight:normal;color:#7fb8d8">score attack</div>'+
+  '<div class="st" style="color:#3b5566">'+(endlessUnlocked()?'OPEN':'6 ★')+'</div>'+
+  (save.endless?'<div style="font-size:9px;color:#6f93a8">best '+save.endless+'</div>':'');
+ if(endlessUnlocked())e.onclick=()=>{audio();startLevel(0,true);};
+ g.appendChild(e);}
 
 document.getElementById('btnPlay').onclick=()=>{audio();let i=0;for(;i<LEVELS.length;i++)if(unlocked(i)&&!save.stars[i])break;startLevel(Math.min(i,LEVELS.length-1));};
 document.getElementById('btnLevels').onclick=()=>{audio();buildLevelGrid();showScreen('select');};
+const be=document.getElementById('btnEndless');
+be.onclick=()=>{audio();if(endlessUnlocked())startLevel(0,true);else{be.textContent='ENDLESS — EARN 6 ★';}};
+function refreshEndlessBtn(){be.textContent=endlessUnlocked()?'ENDLESS NIGHT':'ENDLESS (6 ★)';
+ if(!endlessUnlocked())be.style.filter='saturate(.35) brightness(.8)';else be.style.filter='';}
+refreshEndlessBtn();
 document.getElementById('btnBack').onclick=()=>showScreen('menu');
 document.getElementById('btnRetry').onclick=()=>startLevel(level);
 document.getElementById('btnNext').onclick=()=>startLevel(Math.min(level+1,LEVELS.length-1));
@@ -985,15 +1272,27 @@ function toggleMagnet(){
  if(G.held){releaseHeld();return;}          // carrying: SPACE always lets go
  if(G.mode==='down'){G.mode='up';G.wantLen=LENUP;sndHoist();return;}
  G.mode='down';G.wantLen=LENDROP;sndHoist();}
-function releaseHeld(){
+function releaseHeld(force){
  if(!G.held)return;
  const it=G.held;it.held=false;G.held=null;
- const overBed=Math.abs(G.magX-truckBed.x)<bedW.w/2+1.0&&Math.abs(G.magZ-truckBed.z)<bedW.d/2+1.0&&G.magY>truckBed.y+.4;
- if(overBed&&truck.position.x===0&&!truckLeaving){ // snap it in — no pixel-perfect aim needed
-  it.falling=false;deliver(it);return;}
+ const pad=force?null:padUnder();
+ if(pad&&(!truckLeaving||(pad.kind==='haz'))){ // snap it in — no pixel-perfect aim needed
+  it.falling=false;deliver(it,pad);return;}
  it.falling=true;it.vy=-1.2;it.vx=G.pvx*.55;it.vz=G.pvz*.55;
  sndDrop();
- if(!overBed)floatText('MISSED!',G.magX,G.magY-1,G.magZ,'#ff9a7a');}
+ if(!pad)floatText(force?'LOAD LOST!':'MISSED!',G.magX,G.magY-1,G.magZ,'#ff9a7a');}
+// a CRT hits the dirt or is swung too hard: it shatters and the load is gone
+function shatterItem(it){
+ if(!it||it.type&&!it.type.fragile)return;
+ const p=it.mesh.position;
+ it.delivered=true;it.mesh.visible=false;
+ if(G.held===it)G.held=null;
+ sndShatter();shake=Math.min(.6,shake+.25);flashAmt=Math.max(flashAmt,.3);hitStop=.05;
+ burst(p.x,p.y+.5,p.z,34,[.75,.9,1],7,.4,.9,7);
+ burst(p.x,p.y+.5,p.z,18,[.2,.22,.25],5,.7,1.1,4);
+ ringWave(p.x,.1,p.z,0x9fe0ff,5);
+ floatText('CRT SHATTERED — 0 kg',p.x,p.y+1.8,p.z,'#9fe0ff');
+ care=1;updateHUD();}
 function pause(){state='pause';for(const k in keys)keys[k]=false;
  document.getElementById('pauseInfo').textContent=LEVELS[level].name+' — '+delivered+' / '+target+' kg loaded';
  document.getElementById('pauseScr').style.display='flex';}
@@ -1019,8 +1318,16 @@ function stepPhysics(dt){
  G.len+=(G.wantLen-G.len)*Math.min(1,6.5*dt);
  windPhase+=dt;
  windX=0;windZ=0;
- if(wind>0){const s=Math.sin(windPhase*.7)*.6+Math.sin(windPhase*1.9)*.4;
-  windX=wind*s;windZ=wind*Math.cos(windPhase*.5)*.5;}
+ if(wind>0){
+  // gusts: telegraphed for 2 s, then a strong push that can fling a careless load
+  if(LV().gust){
+   gustNext-=dt;
+   if(gustNext<=0&&gustWarn<=0&&gustT<=0){gustWarn=2;gustNext=13+Math.random()*8;sndHorn2();}
+   if(gustWarn>0){gustWarn-=dt;if(gustWarn<=0){gustT=3.2;shake=Math.min(.5,shake+.18);}}
+   if(gustT>0){gustT-=dt;gustMul=1+2.2*Math.sin(Math.min(1,(3.2-gustT)/3.2)*Math.PI);}
+   else gustMul=1;}
+  const s=Math.sin(windPhase*.7)*.6+Math.sin(windPhase*1.9)*.4;
+  windX=wind*s*gustMul;windZ=wind*Math.cos(windPhase*.5)*.5*gustMul;}
  const a=anchorPos();
  let px=G.magX,py=G.magY,pz=G.magZ;
  G.pvy-=GRAV*dt;
@@ -1060,13 +1367,13 @@ function stepPhysics(dt){
  G.magX=px;G.magY=py;G.magZ=pz;
  if(!G.held&&py<3.4){
   // the electromagnet drags loose scrap towards it — grabbing feels magnetic, not fiddly
-  let best=null,bd=3.6;
+  let best=null,bd=4.2;
   for(const s of scrap){if(s.held||s.delivered||s.falling)continue;
    const d=Math.hypot(s.mesh.position.x-px,s.mesh.position.z-pz);
    if(d<bd){bd=d;best=s;}}
   if(best){
    const p=best.mesh.position,dy=py-.5;
-   const pull=Math.min(1,(3.6-bd)/3.6)*11*dt;
+   const pull=Math.min(1,(4.2-bd)/4.2)*13*dt;
    p.x+=(px-p.x)*pull;p.z+=(pz-p.z)*pull;p.y+=(dy-p.y)*Math.min(1,pull*1.2);
    best.mesh.rotation.y+=dt*4;
    if(Math.random()<.5)spawnP(p.x,p.y+.3,p.z,(px-p.x)*2,.6+Math.random(),(pz-p.z)*2,.65,.95,1,.22,.25,0,1);
@@ -1086,7 +1393,29 @@ function stepPhysics(dt){
   it.mesh.position.set(px,yy,pz);
   it.mesh.rotation.z=Math.atan2(-G.pvx,8)*.8;
   it.mesh.rotation.x=Math.atan2(G.pvz,8)*.8;
-  if(py<3&&Math.random()<.3)spawnP(px,.2,pz,(Math.random()-.5),.5,(Math.random()-.5),.75,.6,.45,.6,.5,0,.97);}
+  if(py<3&&Math.random()<.3)spawnP(px,.2,pz,(Math.random()-.5),.5,(Math.random()-.5),.75,.6,.45,.6,.5,0,.97);
+  const tt=it.type;
+  if(tt.fragile){ // swinging a CRT hard cracks the screen
+   const sp=Math.hypot(G.pvx,G.pvz);
+   if(sp>4.6){care-=Math.max(0,sp-4.6)*dt*.30;
+    if(Math.random()<.4)spawnP(px,yy,pz,(Math.random()-.5)*2,.5,(Math.random()-.5)*2,.8,.95,1,.2,.3,0,1);
+    if(Math.random()<.25)sndCrack();}
+   else care=Math.min(1,care+dt*.16);
+   if(care<=0){shatterItem(it);updateHUD();}}}
+ // bulldozers: a moving hazard that shoves the gantry and rips your load off the magnet
+ for(const dz of dozers){
+  dz.cd=Math.max(0,dz.cd-dt);
+  const ddx=px-dz.x,ddz=pz-dz.z;
+  if(py<4.2&&Math.abs(ddx)<3.0&&Math.abs(ddz)<3.4&&dz.cd<=0){
+   dz.cd=1.1;
+   const l=Math.hypot(ddx,ddz)||1,nx=ddx/l,nz=ddz/l;
+   G.pvx+=nx*9;G.pvz+=nz*9;G.pvy+=2.2;
+   shake=.75;hitStop=.06;flashAmt=Math.max(flashAmt,.35);
+   sndBump();sndHorn2();
+   burst(dz.x+nx*1.6,py*.6+.6,dz.z+nz*1.6,22,[1,.8,.35],7,.4,.5,6);
+   burst(dz.x,1.0,dz.z,16,[.55,.45,.35],5,1.1,1.0,1.5);
+   if(G.held){floatText('BULLDOZER!  load dropped',px,py+1.5,pz,'#ff9a5a');releaseHeld(true);}
+   else floatText('BULLDOZER!',px,py+1.5,pz,'#ff9a5a');}}
  for(const s of scrap){
   if(s.held||s.delivered)continue;
   if(s.falling){
@@ -1094,9 +1423,11 @@ function stepPhysics(dt){
    s.mesh.position.x+=(s.vx||0)*dt;s.mesh.position.z+=(s.vz||0)*dt;
    s.mesh.position.y+=s.vy*dt;
    const p=s.mesh.position;
-   if(s.vy<0&&p.y<truckBed.y+1.2&&p.y>truckBed.y-.5&&
-      Math.abs(p.x-truckBed.x)<bedW.w/2+.6&&Math.abs(p.z-truckBed.z)<bedW.d/2+.6&&truck.position.x===0){
-    deliver(s);continue;}
+   for(const pd of PADS){if(!pd.on)continue;
+    if(pd.kind==='truck'&&truck.position.x!==0)continue;
+    if(s.vy<0&&p.y<pd.y+1.3&&p.y>pd.y-.6&&Math.abs(p.x-pd.x)<pd.w/2+.6&&Math.abs(p.z-pd.z)<pd.d/2+.6){
+     deliver(s,pd);break;}}
+   if(s.delivered)continue;
    if(p.y<=.55){
     p.y=.55;s.vy=0;s.vx=0;s.vz=0;s.falling=false;
     burst(p.x,.3,p.z,10,[.7,.55,.38],3,.5,.5,3);sndDrop();}}}
@@ -1118,21 +1449,47 @@ function chainTick(isDeliver){
   el.textContent='CHAIN x'+G.chain+'   +'+bonus+'s';
   el.style.display='block';el.style.opacity=1;
  }else document.getElementById('combo').style.display='none';}
-function deliver(s){
+function deliver(s,pad){
  s.delivered=true;s.mesh.visible=false;
- delivered+=s.kg;
- sndDeliver();hitStop=.05;shake=Math.min(.55,shake+.2);flashAmt=.45;
- burst(truckBed.x,truckBed.y+1,truckBed.z,22,[.3,1,.5],5.5,.4,.5,5);
- burst(truckBed.x,truckBed.y+1,truckBed.z,14,[1,.9,.4],4.5,.3,.4,3);
- ringWave(truckBed.x,truckBed.y+.15,truckBed.z,0x7aff9a);
- floatText('+'+s.kg+' kg',truckBed.x,truckBed.y+2.4,truckBed.z,'#7aff9a');
+ const t=s.type,isHazPad=pad&&pad.kind==='haz';
+ // a gas bottle on the truck is a disaster: half the load is lost and the clock bites
+ if(t.haz&&!isHazPad){
+  hazDone=Math.max(0,hazDone);hazLeft=Math.max(0,hazLeft-1);
+  timeLeft-=8;shake=.8;flashAmt=.9;hitStop=.1;
+  burst(truckBed.x,truckBed.y+1.4,truckBed.z,60,[1,.6,.18],11,1.0,1.0,6);
+  burst(truckBed.x,truckBed.y+1.4,truckBed.z,30,[.25,.22,.2],6,1.6,1.6,-1);
+  ringWave(truckBed.x,truckBed.y+.2,truckBed.z,0xff7a20,9);
+  floatText('BOOM!  HAZMAT ON THE TRUCK  -8s',truckBed.x,truckBed.y+3,truckBed.z,'#ff8a4a');
+  sndBad();sndHorn();updateHUD();return;}
+ let kg=s.kg;
+ if(isHazPad&&t.haz){
+  hazDone++;hazLeft=Math.max(0,hazLeft-1);timeLeft+=5;kg=Math.round(kg*1.5);delivered+=kg;
+  burst(hazPad.x,hazPad.y+1,hazPad.z,40,[1,.72,.28],8,.9,.9,5);
+  burst(hazPad.x,hazPad.y+1,hazPad.z,20,[.5,1,.5],6,.6,.8,3);
+  ringWave(hazPad.x,hazPad.y+.2,hazPad.z,0xffa53a,8);
+  floatText('HAZMAT SECURED  +'+kg+' kg  +5s',hazPad.x,hazPad.y+3,hazPad.z,'#ffb45a');
+  sndGood();}
+ else if(isHazPad){delivered+=kg;
+  burst(hazPad.x,hazPad.y+1,hazPad.z,16,[1,.7,.3],5,.6,.6,4);
+  floatText('+'+kg+' kg (skip — no bonus)',hazPad.x,hazPad.y+2.6,hazPad.z,'#ffd9a0');sndDeliver();}
+ else{delivered+=kg;
+  burst(truckBed.x,truckBed.y+1,truckBed.z,22,t.gold?[1,.85,.35]:[.3,1,.5],5.5,.4,.5,5);
+  ringWave(truckBed.x,truckBed.y+.15,truckBed.z,t.gold?0xffd24a:0x7aff9a);
+  floatText('+'+kg+' kg'+(t.gold?'  PRIZE!':''),truckBed.x,truckBed.y+2.4,truckBed.z,t.gold?'#ffd93a':'#7aff9a');
+  if(t.gold){sndGood();sndChain(3);confettiBurst(truckBed.x,truckBed.y+2,truckBed.z,50);}
+  else sndDeliver();}
+ hitStop=.05;shake=Math.min(.55,shake+.2);flashAmt=Math.max(flashAmt,.45);
  chainTick(true);
+ const px=isHazPad?hazPad.x:truckBed.x,pz=isHazPad?hazPad.z:truckBed.z,py=isHazPad?hazPad.y:truckBed.y;
  const mini=new THREE.Mesh(new THREE.BoxGeometry(1.4+Math.random(),.8,.9+Math.random()*.6),
   new THREE.MeshStandardMaterial({color:s.type.col,roughness:.6,metalness:.4}));
- mini.position.set(truckBed.x+(Math.random()-.5)*3,1.7+Math.floor(truck.userData.stack.length/3)*.7,(Math.random()-.5)*7);
+ if(isHazPad){mini.position.set((Math.random()-.5)*2.6,1.2,(Math.random()-.5)*2.6);skip.add(mini);}
+ else{mini.position.set((Math.random()-.5)*3,1.7+Math.floor(truck.userData.stack.length/3)*.7,(Math.random()-.5)*7);
+  truck.add(mini);truck.userData.stack.push(mini);}
  mini.rotation.y=Math.random();mini.castShadow=true;
- truck.add(mini);truck.userData.stack.push(mini);
- if(delivered>=target){
+ if(endless&&delivered>=wave*900){wave++;timeLeft+=22;spawnScrap();
+  floatText('WAVE '+wave+'!  +22s',truckBed.x,truckBed.y+4,truckBed.z,'#ffd24a');sndHorn();}
+ if(!endless&&delivered>=target){
   sndHorn();truckLeaving=true;leaveT=0;
   setTimeout(()=>{if(state==='play')endLevel(true);},1100);}
  updateHUD();}
@@ -1150,7 +1507,10 @@ function updateCamera(dt){
  camFocus.z+=(fz-camFocus.z)*Math.min(1,7*dt);
  camFocus.y+=(fy-camFocus.y)*Math.min(1,3.5*dt);
  const zoom=1+(G.held?G.held.kg/2800:0)+THREE.MathUtils.clamp((RAIL_Y-G.magY)*.02,0,.2);
- const want=new THREE.Vector3(camFocus.x-12.6*zoom,13.6*zoom+camFocus.y*.26,camFocus.z+14.6*zoom);
+ const want=new THREE.Vector3(camFocus.x-11.4*zoom,12.1*zoom+camFocus.y*.30,camFocus.z+13.0*zoom);
+ // never let the camera slide outside the runway — the rail legs would fill the frame
+ want.x=THREE.MathUtils.clamp(want.x,-24,20);
+ want.z=THREE.MathUtils.clamp(want.z,-14,27);
  camPos.lerp(want,1-Math.pow(.0008,dt));
  camTgt.lerp(camFocus,1-Math.pow(.00004,dt));
  shake=Math.max(0,shake-dt*1.4);
@@ -1163,6 +1523,9 @@ let last=performance.now();
 function loop(now){
  requestAnimationFrame(loop);
  const dt=Math.min(.033,(now-last)/1000);last=now;
+ if(toastT>0){const el=document.getElementById('toast');toastT-=dt;
+  if(toastT<=0.9)el.style.opacity=Math.max(0,toastT/0.9).toFixed(2);
+  if(toastT<=0)el.style.display='none';}
  if(state==='play'){
   if(hitStop>0){hitStop-=dt;}
   else{
@@ -1181,7 +1544,22 @@ function loop(now){
     else if(!G.finalLoad)endLevel(false);}
    if(G.finalLoad){G.finalT+=dt;
     if((!G.held&&G.finalT>1.2)||G.finalT>30)endLevel(false);}
+   // bulldozer patrol: drives the lane, turns at the ends, kicks up dust and blows its horn near you
+   for(const dz of dozers){
+    dz.z+=dz.dir*dz.spd*dt;
+    if(dz.z>19){dz.z=19;dz.dir=-1;}if(dz.z<-19){dz.z=-19;dz.dir=1;}
+    dz.g.position.set(dz.x,0,dz.z);dz.g.rotation.y=dz.dir>0?0:Math.PI;
+    const bl2=(now*.004)%1;
+    dz.lamp.material.emissiveIntensity=1+Math.pow(Math.max(0,Math.sin(bl2*Math.PI*2)),4)*4;
+    dz.light.intensity=.5+Math.pow(Math.max(0,Math.sin(bl2*Math.PI*2)),4)*4;
+    if(Math.random()<.55)spawnP(dz.x+(Math.random()-.5)*3,.5,dz.z-dz.dir*2,
+     (Math.random()-.5)*2,.8+Math.random(),(Math.random()-.5)*2,.5,.42,.34,.9,.9,-.4,.96);
+    if(Math.abs(dz.z-G.bz)<5&&Math.abs(dz.x-G.bx)<9&&Math.random()<dt*1.2)sndHorn2();}
    bedGlow.material.opacity=.3+Math.sin(now*.005)*.14;
+   skip.userData.lamp.material.emissiveIntensity=1.2+Math.pow(Math.max(0,Math.sin(now*.005)),3)*3.5;
+   skip.userData.light.intensity=1+Math.pow(Math.max(0,Math.sin(now*.005)),3)*3;
+   skip.userData.glow.material.opacity=.3+Math.sin(now*.005)*.14;
+   document.getElementById('gust').style.display=(gustWarn>0||(gustT>0&&gustMul>1.6))?'block':'none';
    beamUniforms.uT.value=now*.001;
    chev.forEach((c,i)=>{c.position.y=4.6+i*1.5+Math.sin(now*.004-i*.7)*.35;c.material.opacity=.5+Math.sin(now*.005-i*.8)*.3;});
    if(wind>0)document.getElementById('windArr').style.transform='rotate('+(Math.atan2(windZ,windX)*57+90).toFixed(0)+'deg)';
@@ -1203,6 +1581,14 @@ function loop(now){
   else rg.emissive.setHex(0x000000);
   magnet.userData.cone.material.opacity=on?.10+Math.sin(now*.012)*.03:0;
   magnet.userData.disc.material.opacity=on?.10:0;
+  magnet.userData.focal.intensity=(on?9:G.held?4.5:2.2)*(1+Math.sin(now*.01)*.12);
+  magnet.userData.ring.material.color.setHex(G.held?0xffd090:0x8e8e99);
+  // prize brass and gas bottles glint so you can spot them from the cab
+  for(const s of scrap){if(s.held||s.delivered)continue;const tt=s.type;
+   if(tt.gold&&Math.random()<dt*7){const p=s.mesh.position;
+    spawnP(p.x+(Math.random()-.5)*1.6,p.y+.6+Math.random(),p.z+(Math.random()-.5)*1.6,0,.7,0,1,.85,.4,.3,.5,0,1);}
+   else if(tt.haz&&Math.random()<dt*3){const p=s.mesh.position;
+    spawnP(p.x,p.y+1.3,p.z,(Math.random()-.5)*.4,.8,(Math.random()-.5)*.4,.6,1,.4,.25,.9,0,1);}}
   const a=anchorPos();
   trolley.position.set(G.bx,TROLLEY_Y,G.bz);
   cable.position.set(a[0],a[1],a[2]);
@@ -1271,11 +1657,16 @@ window.DBG={
  win:()=>{delivered=target;endLevel(true);},
  lose:()=>{timeLeft=.01;endLevel(false);},
  go:(i)=>startLevel(i||0),
+ en:()=>{endlessUnlockedCache=1;startLevel(0,true);},
  tp:(x,z)=>{G.bx=x;G.bz=z;},
  pause:()=>pause(),resume,
  mode:()=>G.mode+' held:'+(G.held?G.held.kg:0)+' mag:'+G.magX.toFixed(1)+','+G.magY.toFixed(1)+','+G.magZ.toFixed(1),
  drop:()=>toggleMagnet(),
  at:(i)=>{const s=scrap[i];if(s){G.bx=s.mesh.position.x;G.bz=s.mesh.position.z;}return s?s.type.id:'none';},
+ haz:()=>hazDone+'/'+hazLeft+' wave:'+wave+' care:'+care.toFixed(2)+' dozer:'+dozers.length,
+ gt:(id)=>{for(const s of scrap){if(s.held||s.delivered||s.type.id!==id)continue;
+   G.bx=s.mesh.position.x;G.bz=s.mesh.position.z;G.pvx=G.pvy=G.pvz=0;
+   G.magX=G.bx;G.magZ=G.bz;G.magY=ANCHOR_Y-4.3;return s.type.id;}return 'none';},
  grab:()=>{let b=null,bd=1e9;for(const s of scrap){if(s.held||s.delivered)continue;
    const d=Math.hypot(s.mesh.position.x-G.magX,s.mesh.position.z-G.magZ);
    if(d<bd){bd=d;b=s;}}
