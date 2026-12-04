@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Firehawk — City Fire Rescue</title>
+<style>
+html,body{margin:0;padding:0;overflow:hidden;background:#10141c;font-family:Segoe UI,Roboto,Arial,sans-serif;color:#f2ead9;-webkit-user-select:none;user-select:none}
+#app{position:fixed;inset:0}
+canvas{display:block}
+#vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(5,8,14,.55) 100%)}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(8,11,18,.72);backdrop-filter:blur(3px);z-index:20}
+.hidden{display:none!important}
+h1{font-size:56px;margin:0 0 6px;letter-spacing:3px;color:#ffb454;text-shadow:0 0 24px rgba(255,120,30,.55)}
+h2{font-size:30px;margin:0 0 10px;color:#ffd9a0}
+.sub{font-size:16px;color:#cfd8e6;margin:2px 0 18px;text-align:center;max-width:640px;line-height:1.5}
+.btn{cursor:pointer;border:0;border-radius:10px;padding:12px 30px;font-size:18px;font-weight:700;letter-spacing:1px;margin:6px;background:linear-gradient(180deg,#ff9d3c,#e2611c);color:#221206;box-shadow:0 4px 18px rgba(255,120,30,.35);transition:transform .08s}
+.btn:hover{transform:scale(1.05)}
+.btn.ghost{background:#26314a;color:#cfe0ff;box-shadow:none}
+#cards{display:flex;flex-wrap:wrap;gap:12px;max-width:860px;justify-content:center;margin:14px 0}
+.card{width:150px;padding:12px 10px;border-radius:12px;background:#1a2233;border:1px solid #2e3c5c;text-align:center;cursor:pointer;transition:transform .1s}
+.card:hover{transform:translateY(-3px)}
+.card.locked{opacity:.45;cursor:default}
+.card .num{font-size:13px;color:#8fa2c4;letter-spacing:2px}
+.card .nm{font-size:15px;font-weight:700;color:#ffd9a0;margin:4px 0}
+.card .st{font-size:18px;letter-spacing:3px;color:#ffcf4d;min-height:22px}
+.card .bt{font-size:11px;color:#7f92b5;min-height:14px}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+#topleft{position:absolute;top:14px;left:16px}
+#lvlName{font-size:15px;font-weight:700;color:#ffd9a0;letter-spacing:1px;text-shadow:0 1px 4px #000}
+#firesChip{margin-top:6px;display:inline-block;background:rgba(20,14,10,.72);border:1px solid #7a4a20;border-radius:20px;padding:5px 14px;font-size:15px;font-weight:700;color:#ffb454}
+#firesChip.done{border-color:#3f9c4f;color:#8dffa0}
+#topright{position:absolute;top:14px;right:16px;text-align:right}
+#lives{font-size:22px;letter-spacing:4px;text-shadow:0 1px 4px #000}
+#timerWrap{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:300px}
+#timerBar{height:10px;border-radius:6px;background:rgba(10,14,22,.75);border:1px solid #3a4664;overflow:hidden}
+#timerFill{height:100%;width:100%;background:linear-gradient(90deg,#ffb454,#ff7a2f);border-radius:6px}
+#timerTxt{text-align:center;font-size:13px;color:#ffd9a0;margin-top:3px;text-shadow:0 1px 3px #000}
+#waterWrap{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);width:340px}
+#waterBar{height:14px;border-radius:8px;background:rgba(10,14,22,.75);border:1px solid #2c5a86;overflow:hidden}
+#waterFill{height:100%;width:100%;background:linear-gradient(90deg,#59c2ff,#2a7bd4);border-radius:8px}
+#waterLbl{text-align:center;font-size:12px;color:#a8d4ff;margin-top:3px;text-shadow:0 1px 3px #000}
+#hint{position:absolute;bottom:44px;left:50%;transform:translateX(-50%);font-size:13px;color:#c8d4e8;text-shadow:0 1px 4px #000;white-space:nowrap;transition:opacity 1.2s;background:rgba(10,14,22,.55);padding:4px 14px;border-radius:14px}
+.pop{position:fixed;font-weight:800;font-size:22px;color:#8dffa0;text-shadow:0 2px 6px #000;pointer-events:none;z-index:15;animation:popUp 1.3s ease-out forwards}
+.pop.bad{color:#ff7a6a}
+@keyframes popUp{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}15%{opacity:1;transform:translate(-50%,0) scale(1.15)}30%{transform:translate(-50%,-6px) scale(1)}100%{opacity:0;transform:translate(-50%,-60px) scale(1)}}
+#endTitle.win{color:#8dffa0;text-shadow:0 0 24px rgba(80,255,120,.4)}
+#endTitle.lose{color:#ff8a6a;text-shadow:0 0 24px rgba(255,90,40,.4)}
+#endStars{font-size:44px;letter-spacing:8px;color:#ffcf4d;margin:4px 0 10px;min-height:52px;text-shadow:0 0 18px rgba(255,200,60,.5)}
+#endInfo{font-size:15px;color:#cfd8e6;margin-bottom:16px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="vignette"></div>
+<div id="hud" class="hidden">
+  <div id="topleft"><div id="lvlName"></div><div id="firesChip"></div></div>
+  <div id="timerWrap"><div id="timerBar"><div id="timerFill"></div></div><div id="timerTxt"></div></div>
+  <div id="topright"><div id="lives"></div></div>
+  <div id="hint">W/S thrust &nbsp;·&nbsp; A/D turn &nbsp;·&nbsp; SPACE up &nbsp;·&nbsp; SHIFT down &nbsp;·&nbsp; hold F to spray water</div>
+  <div id="waterWrap"><div id="waterBar"><div id="waterFill"></div></div><div id="waterLbl">WATER TANK</div></div>
+</div>
+<div id="start" class="screen">
+  <h1>FIREHAWK</h1>
+  <div class="sub">The city is burning at dusk. Fly your rescue helicopter over every fire and hold <b>F</b> to drop water until each blaze is out — before the timer runs out or three buildings burn down.<br><b>W/S</b> thrust &nbsp; <b>A/D</b> turn &nbsp; <b>SPACE</b> up &nbsp; <b>SHIFT</b> down</div>
+  <button class="btn" id="btnPlay">TAKE OFF</button>
+</div>
+<div id="select" class="screen hidden">
+  <h2>SELECT A MISSION</h2>
+  <div id="cards"></div>
+  <button class="btn ghost" id="btnBack">Back</button>
+</div>
+<div id="end" class="screen hidden">
+  <h1 id="endTitle"></h1>
+  <div id="endStars"></div>
+  <div id="endInfo"></div>
+  <div>
+    <button class="btn" id="btnRetry">RETRY</button>
+    <button class="btn" id="btnNext">NEXT MISSION</button>
+    <button class="btn ghost" id="btnMenu">MENU</button>
+  </div>
+</div>
+<script type="importmap">{"imports":{"three":"../../vendor/three.module.js","three/addons/":"../../vendor/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+
+// ---------- levels ----------
+const PAL = {
+  sunset:{top:0x2a3560,bot:0xff9a4d,fog:0xc98a5a,sun:0xffb070,si:2.2,hemiS:0x8a93c9,hemiG:0x5a4433,hi:0.75,night:0.25},
+  evening:{top:0x1c2a52,bot:0xf77e4b,fog:0xa86a52,sun:0xff9455,si:1.9,hemiS:0x6f7bbf,hemiG:0x4a3a30,hi:0.7,night:0.45},
+  golden:{top:0x355a8a,bot:0xffc46b,fog:0xd8a86a,sun:0xffc080,si:2.3,hemiS:0x9aa8d9,hemiG:0x66513a,hi:0.8,night:0.15},
+  dusk:{top:0x141c3e,bot:0xe06a55,fog:0x7a5460,sun:0xff8a5a,si:1.6,hemiS:0x5a66a8,hemiG:0x3a3040,hi:0.65,night:0.6},
+  blue:{top:0x0d1633,bot:0x5a6ea8,fog:0x44507a,sun:0xa8b8ff,si:1.1,hemiS:0x46538f,hemiG:0x2c2c3c,hi:0.6,night:0.9},
+  storm:{top:0x101623,bot:0x51607a,fog:0x3a4456,sun:0x9ab0d8,si:0.9,hemiS:0x4a5670,hemiG:0x2c3038,hi:0.6,night:0.8},
+  firestorm:{top:0x241028,bot:0xff6a30,fog:0x8a4438,sun:0xff9a50,si:1.8,hemiS:0x7a5a90,hemiG:0x503428,hi:0.7,night:0.5},
+  laststand:{top:0x080c1e,bot:0x8a3a4a,fog:0x33283e,sun:0x8aa0ff,si:0.9,hemiS:0x3c4674,hemiG:0x282433,hi:0.55,night:1.0}
+};
+const LEVELS = [
+  {name:'Sunset Rooftops', cols:4, rows:4, hMin:7,  hMax:13, fires:3,  time:150, grow:0.055, regen:1.0,  rain:false, pal:'sunset'},
+  {name:'Evening Shift',   cols:5, rows:4, hMin:8,  hMax:17, fires:5,  time:160, grow:0.065, regen:0.95, rain:false, pal:'evening'},
+  {name:'Golden Hour',     cols:5, rows:5, hMin:10, hMax:21, fires:6,  time:165, grow:0.075, regen:0.9,  rain:false, pal:'golden'},
+  {name:'Dusk Alarm',      cols:5, rows:5, hMin:10, hMax:23, fires:7,  time:160, grow:0.09,  regen:0.85, rain:false, pal:'dusk'},
+  {name:'Blue Hour',       cols:6, rows:5, hMin:11, hMax:24, fires:8,  time:165, grow:0.095, regen:0.8,  rain:false, pal:'blue'},
+  {name:'Storm Watch',     cols:6, rows:5, hMin:11, hMax:24, fires:7,  time:170, grow:0.09,  regen:0.5,  rain:true,  pal:'storm'},
+  {name:'Firestorm',       cols:6, rows:6, hMin:12, hMax:26, fires:9,  time:175, grow:0.12,  regen:0.75, rain:false, pal:'firestorm'},
+  {name:'Last Stand',      cols:7, rows:6, hMin:13, hMax:28, fires:10, time:185, grow:0.13,  regen:0.7,  rain:true,  pal:'laststand'}
+];
+const BLOCK = 16, STREET = 9, CELL = BLOCK + STREET;
+
+// ---------- save ----------
+let save = {stars:{}, best:{}};
+try { save = JSON.parse(localStorage.getItem('firehawk-save')) || save; } catch(e){}
+const ALL = location.hash.indexOf('all') >= 0;
+function persist(){ try{ localStorage.setItem('firehawk-save', JSON.stringify(save)); }catch(e){} }
+function unlocked(i){ return ALL || i===0 || (save.stars[i-1]||0) > 0; }
+
+// ---------- renderer / scene ----------
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.getElementById('app').appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 0.1, 900);
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.5, 0.65, 0.85);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+});
+
+// ---------- textures (all in code) ----------
+function canvasTex(w, h, draw){
+  const c = document.createElement('canvas'); c.width=w; c.height=h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const softTex = canvasTex(64,64,(g)=>{
+  const r = g.createRadialGradient(32,32,2,32,32,30);
+  r.addColorStop(0,'rgba(255,255,255,1)'); r.addColorStop(0.5,'rgba(255,255,255,.55)'); r.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=r; g.fillRect(0,0,64,64);
+});
+function facadeTex(litRatio, tone){
+  return canvasTex(128,256,(g,w,h)=>{
+    g.fillStyle = tone; g.fillRect(0,0,w,h);
+    const cols=6, rows=13, cw=w/cols, ch=h/rows;
+    for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
+      const lit = Math.random() < litRatio;
+      g.fillStyle = lit ? '#ffd98a' : '#1a2233';
+      g.fillRect(x*cw+cw*0.22, y*ch+ch*0.2, cw*0.56, ch*0.55);
+    }
+  });
+}
+function winTex(litRatio){
+  return canvasTex(128,256,(g,w,h)=>{
+    g.fillStyle = '#000'; g.fillRect(0,0,w,h);
+    const cols=6, rows=13, cw=w/cols, ch=h/rows;
+    for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
+      if(Math.random() < litRatio){
+        g.fillStyle = Math.random()<0.8 ? '#ffca70' : '#bfe0ff';
+        g.fillRect(x*cw+cw*0.22, y*ch+ch*0.2, cw*0.56, ch*0.55);
+      }
+    }
+  });
+}
+const FACADES = [
+  facadeTex(0.30,'#b8ac9c'), facadeTex(0.45,'#a8988a'), facadeTex(0.20,'#c4b8a6'), facadeTex(0.38,'#98928a')
+];
+const WINTS = FACADES.map((f,i)=>winTex([0.35,0.55,0.25,0.48][i]));
+const CHARTEX = canvasTex(64,64,(g)=>{ g.fillStyle='#241d18'; g.fillRect(0,0,64,64);
+  for(let i=0;i<160;i++){ g.fillStyle='rgba(0,0,0,'+(0.2+Math.random()*0.4)+')'; g.fillRect(Math.random()*64,Math.random()*64,3,3);} });
+const CHARRED = new THREE.MeshStandardMaterial({map:CHARTEX, color:0x8a7f74, roughness:1});
+
+// ---------- sky / lights ----------
+const skyMat = new THREE.ShaderMaterial({side:THREE.BackSide, depthWrite:false, fog:false,
+  uniforms:{top:{value:new THREE.Color(0x2a3560)}, bot:{value:new THREE.Color(0xff9a4d)}},
+  vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'uniform vec3 top;uniform vec3 bot;varying vec3 vP;void main(){float h=clamp(normalize(vP).y*.5+.5,0.,1.);gl_FragColor=vec4(mix(bot,top,pow(h,1.35)),1.);}'});
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(430,20,12), skyMat));
+const sun = new THREE.DirectionalLight(0xffb070, 2.2);
+sun.position.set(70, 90, 40); sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-90; sun.shadow.camera.right=90; sun.shadow.camera.top=90; sun.shadow.camera.bottom=-90;
+sun.shadow.camera.near=10; sun.shadow.camera.far=320; sun.shadow.bias=-0.0006;
+scene.add(sun);
+const hemi = new THREE.HemisphereLight(0x8a93c9, 0x5a4433, 0.75);
+scene.add(hemi);
+
+// ---------- particle pools ----------
+function makePool(n, additive, grav, drag){
+  const pos=new Float32Array(n*3), vel=new Float32Array(n*3), col=new Float32Array(n*3);
+  const siz=new Float32Array(n), alp=new Float32Array(n), life=new Float32Array(n), max=new Float32Array(n);
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  g.setAttribute('aColor', new THREE.BufferAttribute(col,3));
+  g.setAttribute('aSize', new THREE.BufferAttribute(siz,1));
+  g.setAttribute('aAlpha', new THREE.BufferAttribute(alp,1));
+  const m=new THREE.ShaderMaterial({transparent:true, depthWrite:false,
+    blending: additive?THREE.AdditiveBlending:THREE.NormalBlending,
+    uniforms:{map:{value:softTex}},
+    vertexShader:'attribute float aSize;attribute float aAlpha;attribute vec3 aColor;varying float vA;varying vec3 vC;void main(){vA=aAlpha;vC=aColor;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=aSize*(300./max(1.,-mv.z));gl_Position=projectionMatrix*mv;}',
+    fragmentShader:'uniform sampler2D map;varying float vA;varying vec3 vC;void main(){vec4 t=texture2D(map,gl_PointCoord);gl_FragColor=vec4(vC,1.)*t*vA;if(gl_FragColor.a<0.01)discard;}'});
+  const pts=new THREE.Points(g,m); pts.frustumCulled=false; scene.add(pts);
+  return {n,pos,vel,col,siz,alp,life,max,g,grav,drag,head:0,
+    spawn(x,y,z,vx,vy,vz,lf,sz,r,gc,b){
+      const i=this.head; this.head=(i+1)%this.n; const j=i*3;
+      pos[j]=x;pos[j+1]=y;pos[j+2]=z; vel[j]=vx;vel[j+1]=vy;vel[j+2]=vz;
+      col[j]=r;col[j+1]=gc;col[j+2]=b; siz[i]=sz; life[i]=lf; max[i]=lf; alp[i]=1;
+    },
+    update(dt, grow){
+      for(let i=0;i<this.n;i++){
+        if(this.life[i]<=0){ this.alp[i]=0; continue; }
+        this.life[i]-=dt; const j=i*3;
+        this.vel[j+1]+=this.grav*dt;
+        if(this.drag){ const d=Math.max(0,1-this.drag*dt); this.vel[j]*=d; this.vel[j+1]*=d; this.vel[j+2]*=d; }
+        this.pos[j]+=this.vel[j]*dt; this.pos[j+1]+=this.vel[j+1]*dt; this.pos[j+2]+=this.vel[j+2]*dt;
+        const f=this.life[i]/this.max[i]; this.alp[i]=f*f;
+        if(grow) this.siz[i]+=grow*dt;
+      }
+      this.g.attributes.position.needsUpdate=true; this.g.attributes.aAlpha.needsUpdate=true;
+      this.g.attributes.aSize.needsUpdate=true; this.g.attributes.aColor.needsUpdate=true;
+    }};
+}
+const flames = makePool(900, true, 1.5, 1.2);    // rising fire (near-linear warm colors)
+const smoke  = makePool(700, false, 0.4, 0.5);   // dark smoke
+const embers = makePool(400, true, -1.0, 0.4);   // floating embers
+const splash = makePool(600, true, -14, 0.2);    // water drops / spray
+const steam  = makePool(400, false, 1.0, 0.8);   // white steam puffs
+const debris = makePool(300, false, -16, 0.1);   // building collapse chunks
+
+// ---------- helicopter ----------
+function buildHeli(){
+  const g = new THREE.Group();
+  const red = new THREE.MeshStandardMaterial({color:0xd8352a, roughness:0.35, metalness:0.15});
+  const white = new THREE.MeshStandardMaterial({color:0xf2ead9, roughness:0.4});
+  const dark = new THREE.MeshStandardMaterial({color:0x22262e, roughness:0.5});
+  const glass = new THREE.MeshStandardMaterial({color:0x9fd4ff, roughness:0.1, metalness:0.6, emissive:0x224455, emissiveIntensity:0.6});
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1.15, 18, 14), red);
+  body.scale.set(1, 0.9, 1.55); body.position.y = 0; g.add(body);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.82, 14, 10), glass);
+  nose.position.set(0, 0.12, 1.28); nose.scale.set(0.95,0.8,0.9); g.add(nose);
+  const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.55, 1.1, 6, 10), white);
+  tank.rotation.z = Math.PI/2; tank.position.set(0, -0.85, 0.1); tank.scale.set(1,1,0.9); g.add(tank);
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, 3.2, 10), red);
+  tail.rotation.x = Math.PI/2; tail.position.set(0, 0.28, -2.6); g.add(tail);
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.15, 0.7), white);
+  fin.position.set(0, 0.75, -4.1); g.add(fin);
+  const tailRotor = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.3, 0.16), dark);
+  tailRotor.position.set(0.14, 0.75, -4.15); g.add(tailRotor);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.16,0.55,8), dark);
+  mast.position.set(0, 1.35, 0); g.add(mast);
+  const rotor = new THREE.Group(); rotor.position.set(0, 1.62, 0);
+  for(let i=0;i<4;i++){
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 4.6), dark);
+    b.rotation.y = i*Math.PI/2; b.position.y = 0; rotor.add(b);
+  }
+  g.add(rotor);
+  for(const s of [-1,1]){
+    const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,2.6,8), dark);
+    skid.rotation.x = Math.PI/2; skid.position.set(s*0.75, -1.55, 0.1); g.add(skid);
+    for(const z of [-0.6, 0.8]){
+      const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,0.75,6), dark);
+      strut.position.set(s*0.75, -1.2, z); strut.rotation.z = s*0.25; g.add(strut);
+    }
+  }
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.12,8,6), new THREE.MeshStandardMaterial({color:0xff2211, emissive:0xff3322, emissiveIntensity:1.3}));
+  beacon.position.set(0, 1.95, -0.6); g.add(beacon);
+  g.traverse(o=>{ if(o.isMesh) o.castShadow = true; });
+  const spot = new THREE.SpotLight(0xffeacc, 120, 60, 0.46, 0.7, 1.6);
+  spot.position.set(0, -0.5, 0.4);
+  const spotTarget = new THREE.Object3D();
+  spotTarget.position.set(0, -14, 0.8);
+  g.add(spotTarget); spot.target = spotTarget; g.add(spot);
+  g.userData = {rotor, tailRotor, beacon, spot};
+  return g;
+}
+const heli = buildHeli();
+scene.add(heli);
+// ---------- world / city ----------
+let world = new THREE.Group(); scene.add(world);
+let buildings = [], fires = [], fireLights = [], rainPts = null;
+let cityHalf = 60;
+const scorchGeo = new THREE.CircleGeometry(2.4, 20);
+const scorchMat = new THREE.MeshBasicMaterial({color:0x120d0a, transparent:true, opacity:0.75, depthWrite:false});
+const treeTrunkGeo = new THREE.CylinderGeometry(0.22,0.3,1.4,6);
+const treeTopGeo = new THREE.ConeGeometry(1.3,2.6,7);
+const trunkMat = new THREE.MeshStandardMaterial({color:0x6a4a30, roughness:1});
+const topMat = new THREE.MeshStandardMaterial({color:0x4a7a4a, roughness:0.9});
+const walkMat = new THREE.MeshStandardMaterial({color:0xb9b2a4, roughness:0.95});
+const parkMat = new THREE.MeshStandardMaterial({color:0x6a9a58, roughness:1});
+const roofMat = new THREE.MeshStandardMaterial({color:0x77716a, roughness:0.95});
+let facadeMats = [];
+function clearWorld(){
+  scene.remove(world);
+  world.traverse(o=>{ if(o.isMesh && o.geometry && o.geometry.dispose && o.geometry.type!=='SphereGeometry'){} });
+  world = new THREE.Group(); scene.add(world);
+  buildings = []; fires = [];
+  if(rainPts){ scene.remove(rainPts); rainPts=null; }
+}
+function buildCity(L){
+  clearWorld();
+  cityHalf = (L.cols*CELL)/2 + 6;
+  const p = PAL[L.pal];
+  skyMat.uniforms.top.value.setHex(p.top); skyMat.uniforms.bot.value.setHex(p.bot);
+  scene.fog = new THREE.Fog(p.fog, 70, 300);
+  sun.color.setHex(p.sun); sun.intensity = p.si*1.7;
+  hemi.color.setHex(p.hemiS); hemi.groundColor.setHex(p.hemiG); hemi.intensity = p.hi*1.7;
+  renderer.toneMappingExposure = 1.18 + p.night*0.25;
+  heli.userData.spot.intensity = 30 + p.night*170;
+  // ground
+  const gtex = canvasTex(256,256,(g)=>{
+    g.fillStyle='#6a6e78'; g.fillRect(0,0,256,256);
+    for(let i=0;i<500;i++){ g.fillStyle='rgba(255,255,255,'+(Math.random()*0.05)+')'; g.fillRect(Math.random()*256,Math.random()*256,2,2); }
+    g.strokeStyle='rgba(255,220,140,.55)'; g.lineWidth=3; g.setLineDash([14,12]);
+    g.beginPath(); g.moveTo(128,0); g.lineTo(128,256); g.moveTo(0,128); g.lineTo(256,128); g.stroke();
+  });
+  gtex.wrapS = gtex.wrapT = THREE.RepeatWrapping; gtex.repeat.set(L.cols*2, L.rows*2);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(cityHalf*2+160, cityHalf*2+160), new THREE.MeshStandardMaterial({map:gtex, color:0xd8dade, roughness:1}));
+  ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; world.add(ground);
+  // buildings + sidewalks
+  facadeMats = FACADES.map((f,i)=>new THREE.MeshStandardMaterial({map:f, emissiveMap:WINTS[i], emissive:0xffffff, emissiveIntensity:0.35+p.night*1.0, roughness:0.85}));
+  const ox = -(L.cols-1)*CELL/2, oz = -(L.rows-1)*CELL/2;
+  let seed = L.cols*31 + L.rows*7;
+  const rnd = ()=>{ seed=(seed*16807)%2147483647; return (seed-1)/2147483646; };
+  const spots = [];
+  for(let cx=0; cx<L.cols; cx++) for(let cz=0; cz<L.rows; cz++){
+    const x = ox+cx*CELL, z = oz+cz*CELL;
+    const park = rnd() < 0.12 && !(cx===0&&cz===0);
+    const walk = new THREE.Mesh(new THREE.BoxGeometry(BLOCK+2, 0.5, BLOCK+2), park?parkMat:walkMat);
+    walk.position.set(x, 0.25, z); walk.receiveShadow = true; world.add(walk);
+    if(park){
+      for(let t=0;t<4;t++){
+        const tx=x+(rnd()-0.5)*9, tz=z+(rnd()-0.5)*9;
+        const tr=new THREE.Mesh(treeTrunkGeo,trunkMat); tr.position.set(tx,1.1,tz); tr.castShadow=true; world.add(tr);
+        const tp=new THREE.Mesh(treeTopGeo,topMat); tp.position.set(tx,3.1,tz); tp.castShadow=true; world.add(tp);
+      }
+      continue;
+    }
+    const w = 8+rnd()*3.4, d = 8+rnd()*3.4;
+    const h = L.hMin + rnd()*(L.hMax-L.hMin);
+    const m = facadeMats[Math.floor(rnd()*facadeMats.length)];
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), m);
+    b.position.set(x, h/2+0.5, z); b.castShadow = true; b.receiveShadow = true;
+    world.add(b);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(w+0.4,0.5,d+0.4), roofMat);
+    roof.position.set(x, h+0.72, z); roof.castShadow = true; world.add(roof);
+    buildings.push({x, z, hw:w/2+0.2, hd:d/2+0.2, h:h+1.0, mesh:b, roof, burned:false});
+    spots.push(buildings.length-1);
+  }
+  // fires on random rooftops (prefer taller buildings)
+  spots.sort((a,b2)=>buildings[b2].h-buildings[a].h);
+  const pool = spots.slice(0, Math.max(L.fires, Math.ceil(spots.length*0.6)));
+  for(let i=pool.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); const t=pool[i]; pool[i]=pool[j]; pool[j]=t; }
+  const glowMat = new THREE.MeshBasicMaterial({map:softTex, color:0xff8830, transparent:true, opacity:0.9, blending:THREE.AdditiveBlending, depthWrite:false});
+  for(let i=0;i<L.fires && i<pool.length;i++){
+    const bi = pool[i], B = buildings[bi];
+    const fx = B.x + (rnd()-0.5)*Math.max(0,B.hw-2), fz = B.z + (rnd()-0.5)*Math.max(0,B.hd-2);
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(1,1), glowMat.clone());
+    glow.rotation.x = -Math.PI/2;
+    glow.position.set(fx, B.h+1.15, fz);
+    glow.scale.setScalar(3);
+    world.add(glow);
+    fires.push({x:fx, y:B.h+1.0, z:fz, bi, heat:0, prog:0, out:false, lost:false, acc:0, sacc:0, seed:rnd()*10, glow});
+  }
+  // distant hills ring so the horizon never dead-ends (fogged = hazy layers)
+  const hillMat = new THREE.MeshBasicMaterial({color:new THREE.Color(p.fog).multiplyScalar(0.8), fog:true});
+  for(let i=0;i<30;i++){
+    const a = (i/30)*Math.PI*2 + (i%3)*0.07, r = 210 + (i%5)*26;
+    const hill = new THREE.Mesh(new THREE.ConeGeometry(46+(i%4)*20, 40+(i%3)*24, 6), hillMat);
+    hill.position.set(Math.cos(a)*r, -8, Math.sin(a)*r); world.add(hill);
+  }
+  if(L.rain){
+    const n=500, pos=new Float32Array(n*3);
+    for(let i=0;i<n;i++){ pos[i*3]=(Math.random()-0.5)*120; pos[i*3+1]=Math.random()*50; pos[i*3+2]=(Math.random()-0.5)*120; }
+    const g=new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos,3));
+    rainPts = new THREE.Points(g, new THREE.PointsMaterial({color:0x8fa8cc, size:0.14, transparent:true, opacity:0.55}));
+    rainPts.frustumCulled=false; scene.add(rainPts);
+  }
+  return L;
+}
+// ---------- audio ----------
+let AC=null, rotorGain=null, sprayGain=null, fireGain=null, muted=false;
+function initAudio(){
+  if(AC) { if(AC.state==='suspended') AC.resume(); return; }
+  try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return; }
+  const master = AC.createGain(); master.gain.value = 0.5; master.connect(AC.destination);
+  window._master = master;
+  // rotor: saw + amplitude chop
+  const ro = AC.createOscillator(); ro.type='sawtooth'; ro.frequency.value = 46;
+  const lp = AC.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value = 320;
+  rotorGain = AC.createGain(); rotorGain.gain.value = 0;
+  const chop = AC.createOscillator(); chop.type='square'; chop.frequency.value = 13;
+  const chopG = AC.createGain(); chopG.gain.value = 0.5;
+  const chopOff = AC.createConstantSource(); chopOff.offset.value = 0.5;
+  chop.connect(chopG); chopG.connect(rotorGain.gain); chopOff.connect(rotorGain.gain);
+  ro.connect(lp); lp.connect(rotorGain); rotorGain.connect(master);
+  ro.start(); chop.start(); chopOff.start();
+  // noise buffer for spray/fire
+  const nb = AC.createBuffer(1, AC.sampleRate*1, AC.sampleRate);
+  const d = nb.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+  window._noise = nb;
+  const mkNoise=(ftype,freq)=>{
+    const s=AC.createBufferSource(); s.buffer=nb; s.loop=true;
+    const f=AC.createBiquadFilter(); f.type=ftype; f.frequency.value=freq;
+    const g=AC.createGain(); g.gain.value=0;
+    s.connect(f); f.connect(g); g.connect(master); s.start(); return g;
+  };
+  sprayGain = mkNoise('bandpass', 1400);
+  fireGain = mkNoise('lowpass', 380);
+}
+function blip(freq, dur, type, vol, slide){
+  if(!AC) return;
+  const o=AC.createOscillator(), g=AC.createGain();
+  o.type=type||'sine'; o.frequency.value=freq;
+  if(slide) o.frequency.exponentialRampToValueAtTime(slide, AC.currentTime+dur);
+  g.gain.value=vol||0.2; g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime+dur);
+  o.connect(g); g.connect(window._master); o.start(); o.stop(AC.currentTime+dur);
+}
+function hiss(dur, vol, freq){
+  if(!AC) return;
+  const s=AC.createBufferSource(); s.buffer=window._noise;
+  const f=AC.createBiquadFilter(); f.type='bandpass'; f.frequency.value=freq||2500;
+  const g=AC.createGain(); g.gain.value=vol; g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime+dur);
+  s.connect(f); f.connect(g); g.connect(window._master); s.start(); s.stop(AC.currentTime+dur);
+}
+const sfx = {
+  alarm(){ blip(880,0.35,'square',0.10,440); setTimeout(()=>blip(880,0.35,'square',0.10,440),380); },
+  out(){ hiss(0.7,0.25,3000); blip(523,0.12,'sine',0.22); setTimeout(()=>blip(784,0.14,'sine',0.22),90); setTimeout(()=>blip(1047,0.25,'sine',0.2),190); },
+  burn(){ hiss(1.2,0.5,300); blip(90,0.8,'sawtooth',0.3,40); },
+  win(){ [523,659,784,1047,1319].forEach((f,i)=>setTimeout(()=>blip(f,0.3,'triangle',0.22),i*110)); },
+  lose(){ [392,330,262,196].forEach((f,i)=>setTimeout(()=>blip(f,0.4,'triangle',0.2),i*160)); },
+  low(){ blip(220,0.15,'square',0.08); }
+};
+
+// ---------- input ----------
+const keys = {};
+addEventListener('keydown', e=>{
+  keys[e.code]=true;
+  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft'].includes(e.code)) e.preventDefault();
+});
+addEventListener('keyup', e=>{ keys[e.code]=false; });
+
+// ---------- game state ----------
+let state='menu', levelIdx=0, timeLeft=0, tank=100, lives=3, shake=0, hitStop=0, spraying=false, sprayWas=false;
+let heliVel = new THREE.Vector3(), yaw=0, yawRate=0, camPos=new THREE.Vector3(0,30,-40), menuT=0;
+const heliPos = new THREE.Vector3(0, 14, 0);
+const $ = id=>document.getElementById(id);
+const hud=$('hud'), hudFills={timer:$('timerFill'),water:$('waterFill')};
+
+function popup(txt, wx, wy, wz, bad){
+  const v = new THREE.Vector3(wx,wy,wz).project(camera);
+  const d = document.createElement('div');
+  d.className = 'pop'+(bad?' bad':'');
+  d.textContent = txt;
+  d.style.left = ((v.x*0.5+0.5)*innerWidth)+'px';
+  d.style.top = ((-v.y*0.5+0.5)*innerHeight)+'px';
+  document.body.appendChild(d);
+  setTimeout(()=>d.remove(), 1350);
+}
+function startLevel(i){
+  levelIdx = i;
+  const L = buildCity(LEVELS[i]);
+  heliPos.set(-CELL*2, 16, -CELL*2); heliVel.set(0,0,0); // street intersection, clear of walls
+  yaw = Math.atan2(-heliPos.x, -heliPos.z); yawRate=0; // face the city centre at spawn
+  timeLeft = L.time; tank = 100; lives = 3; shake=0; hitStop=0;
+  camPos.copy(heliPos).add(new THREE.Vector3(-12,7,-12));
+  $('lvlName').textContent = 'MISSION '+(i+1)+' — '+L.name.toUpperCase();
+  updateHud();
+  $('start').classList.add('hidden'); $('select').classList.add('hidden'); $('end').classList.add('hidden');
+  hud.classList.remove('hidden');
+  state='play';
+  initAudio();
+  sfx.alarm();
+  const hint=$('hint'); hint.style.opacity='1';
+  clearTimeout(hint._t); hint._t=setTimeout(()=>{hint.style.opacity='0';}, 9000);
+}
+function updateHud(){
+  const L = LEVELS[levelIdx];
+  const left = fires.filter(f=>!f.out).length;
+  const chip = $('firesChip');
+  chip.textContent = left===0 ? 'ALL FIRES OUT' : 'FIRES LEFT: '+left+' / '+L.fires;
+  chip.classList.toggle('done', left===0);
+  $('lives').textContent = '🏠'.repeat(Math.max(0,lives)) + '·'.repeat(Math.max(0,3-lives));
+  hudFills.timer.style.width = Math.max(0, timeLeft/L.time*100)+'%';
+  hudFills.timer.style.background = timeLeft < L.time*0.2 ? 'linear-gradient(90deg,#ff5a3c,#c81e1e)' : 'linear-gradient(90deg,#ffb454,#ff7a2f)';
+  $('timerTxt').textContent = Math.ceil(Math.max(0,timeLeft))+'s';
+  hudFills.water.style.width = tank+'%';
+  hudFills.water.style.background = tank<20 ? 'linear-gradient(90deg,#ff8a5a,#d43a2a)' : 'linear-gradient(90deg,#59c2ff,#2a7bd4)';
+  $('waterLbl').textContent = tank<15 ? 'TANK EMPTY — HOVER, IT REFILLS SLOWLY' : 'WATER TANK';
+}
+function endLevel(win, reason){
+  state='end';
+  hud.classList.add('hidden');
+  const L = LEVELS[levelIdx];
+  const t=$('endTitle'), st=$('endStars'), info=$('endInfo');
+  if(win){
+    const frac = timeLeft/L.time;
+    const stars = frac>=0.45 ? 3 : frac>=0.2 ? 2 : 1;
+    save.stars[levelIdx] = Math.max(save.stars[levelIdx]||0, stars);
+    save.best[levelIdx] = Math.max(save.best[levelIdx]||0, Math.round(timeLeft));
+    persist();
+    t.textContent='CITY SAVED!'; t.className='win';
+    st.textContent='★★★'.slice(0,stars)+'☆☆☆'.slice(0,3-stars);
+    info.textContent = 'All fires out with '+Math.ceil(timeLeft)+'s to spare · '+lives+' building'+(lives===1?'':'s')+' saved · best '+save.best[levelIdx]+'s';
+    sfx.win();
+    for(let i=0;i<5;i++) setTimeout(()=>{ confettiBurst(); }, i*180);
+    $('btnNext').style.display = levelIdx < LEVELS.length-1 ? '' : 'none';
+  } else {
+    t.textContent='MISSION FAILED'; t.className='lose';
+    st.textContent='';
+    info.textContent = reason;
+    sfx.lose();
+    $('btnNext').style.display='none';
+  }
+  $('end').classList.remove('hidden');
+  if(rotorGain) rotorGain.gain.linearRampToValueAtTime(0, AC.currentTime+0.5);
+}
+function confettiBurst(){
+  const cols=[[0.9,0.3,0.15],[0.15,0.8,0.3],[0.2,0.5,0.95],[0.95,0.8,0.2]];
+  for(let i=0;i<60;i++){
+    const c=cols[i%4], a=Math.random()*Math.PI*2;
+    splash.spawn(heliPos.x+(Math.random()-0.5)*4, heliPos.y+3, heliPos.z+(Math.random()-0.5)*4,
+      Math.cos(a)*(3+Math.random()*5), 4+Math.random()*6, Math.sin(a)*(3+Math.random()*5),
+      1.4, 0.35, c[0], c[1], c[2]);
+  }
+}
+
+// ---------- fire helpers ----------
+function surfaceBelow(x, z){
+  // top of building under (x,z) or ground
+  let top = 0.55;
+  for(const B of buildings){
+    if(x>B.x-B.hw && x<B.x+B.hw && z>B.z-B.hd && z<B.z+B.hd) top = Math.max(top, B.h+1.0);
+  }
+  return top;
+}
+function igniteScorch(f){
+  const s = new THREE.Mesh(scorchGeo, scorchMat);
+  s.rotation.x = -Math.PI/2;
+  s.position.set(f.x, f.y+0.06, f.z);
+  world.add(s);
+}
+function buildingBurns(f){
+  const B = buildings[f.bi];
+  f.lost = true; f.out = true; f.glow.visible=false;
+  B.burned = true;
+  B.mesh.material = CHARRED;
+  B.roof.visible = false;
+  lives--; shake = 1.4; hitStop = 0.09;
+  sfx.burn();
+  popup('BUILDING LOST!', f.x, f.y+6, f.z, true);
+  for(let i=0;i<40;i++){
+    const a=Math.random()*Math.PI*2;
+    debris.spawn(f.x, f.y+1, f.z, Math.cos(a)*(2+Math.random()*5), 2+Math.random()*7, Math.sin(a)*(2+Math.random()*5),
+      1.6, 0.5, 0.10, 0.08, 0.07);
+    smoke.spawn(f.x+(Math.random()-0.5)*3, f.y+1+Math.random()*3, f.z+(Math.random()-0.5)*3,
+      (Math.random()-0.5)*2, 2+Math.random()*3, (Math.random()-0.5)*2, 3.5, 2.5, 0.05,0.045,0.04);
+  }
+  if(lives<=0) endLevel(false,'Three buildings burned to the ground. The city needs a steadier hand.');
+}
+// ---------- fire light pool ----------
+for(let i=0;i<3;i++){
+  const l = new THREE.PointLight(0xff7722, 0, 26, 1.8);
+  scene.add(l); fireLights.push(l);
+}
+
+// ---------- update ----------
+const clock = new THREE.Clock();
+const fwd = new THREE.Vector3(), tmp = new THREE.Vector3();
+function update(dt){
+  const L = LEVELS[levelIdx];
+  if(hitStop>0){ hitStop-=dt; dt*=0.12; }
+  // --- flight ---
+  const turn = (keys.KeyA||keys.ArrowLeft?-1:0) + (keys.KeyD||keys.ArrowRight?1:0);
+  yawRate += (turn*2.2 - yawRate)*Math.min(1, dt*8);
+  yaw += yawRate*dt;
+  fwd.set(Math.sin(yaw), 0, Math.cos(yaw));
+  const th = (keys.KeyW||keys.ArrowUp?1:0) + (keys.KeyS||keys.ArrowDown?-1:0);
+  heliVel.addScaledVector(fwd, th*16*dt);
+  let vy = (keys.Space?9:0) + ((keys.ShiftLeft||keys.KeyC)?-9:0);
+  heliVel.x -= heliVel.x*Math.min(1,dt*2.2);
+  heliVel.z -= heliVel.z*Math.min(1,dt*2.2);
+  heliVel.y += (vy - heliVel.y)*Math.min(1,dt*4);
+  heliPos.addScaledVector(heliVel, dt);
+  // bounds
+  const lim = cityHalf-4;
+  if(Math.abs(heliPos.x)>lim){ heliPos.x=Math.sign(heliPos.x)*lim; heliVel.x=0; }
+  if(Math.abs(heliPos.z)>lim){ heliPos.z=Math.sign(heliPos.z)*lim; heliVel.z=0; }
+  if(heliPos.y>46){ heliPos.y=46; heliVel.y=Math.min(0,heliVel.y); }
+  if(heliPos.y<4.5){ heliPos.y=4.5; heliVel.y=Math.max(0,heliVel.y); }
+  // building collision (push out, no crash)
+  for(const B of buildings){
+    if(heliPos.y > B.h+2.2) continue;
+    const dx = heliPos.x-B.x, dz = heliPos.z-B.z;
+    const px = B.hw+1.5-Math.abs(dx), pz = B.hd+1.5-Math.abs(dz);
+    if(px>0 && pz>0){
+      if(px<pz){ heliPos.x = B.x + Math.sign(dx||1)*(B.hw+1.5); heliVel.x*=0.2; }
+      else { heliPos.z = B.z + Math.sign(dz||1)*(B.hd+1.5); heliVel.z*=0.2; }
+    }
+  }
+  // --- heli visuals ---
+  heli.position.copy(heliPos);
+  heli.rotation.y = yaw;
+  const spd = Math.hypot(heliVel.x, heliVel.z);
+  const localF = heliVel.x*fwd.x + heliVel.z*fwd.z;
+  heli.rotation.x += ((-localF*0.035) - heli.rotation.x)*Math.min(1,dt*6);
+  heli.rotation.z += ((yawRate*0.35 - localF*0.01) - heli.rotation.z)*Math.min(1,dt*6);
+  heli.userData.rotor.rotation.y += dt*(spraying?30:24);
+  heli.userData.tailRotor.rotation.x += dt*40;
+  heli.userData.beacon.material.emissiveIntensity = (Math.sin(clock.elapsedTime*6)>0.4)?1.6:0.2;
+  // --- spraying ---
+  spraying = !!(keys.KeyF || keys.KeyJ || mouseDown || forcedSpray) && tank>0;
+  if(spraying){
+    tank = Math.max(0, tank - 14*dt);
+    if(!sprayWas) hiss(0.3, 0.12, 1600);
+    if(sprayGain) sprayGain.gain.setTargetAtTime(0.22, AC.currentTime, 0.05);
+    // water column
+    for(let i=0;i<3;i++){
+      splash.spawn(heliPos.x+(Math.random()-0.5)*0.5, heliPos.y-1.4, heliPos.z+(Math.random()-0.5)*0.5,
+        (Math.random()-0.5)*2, -14-Math.random()*6, (Math.random()-0.5)*2, 0.9, 0.30, 0.5, 0.75, 1.0);
+    }
+    const gy = surfaceBelow(heliPos.x, heliPos.z);
+    if(heliPos.y-1.4 < gy+3){ // hitting a surface: splash
+      for(let i=0;i<3;i++){
+        const a=Math.random()*Math.PI*2;
+        splash.spawn(heliPos.x, gy+0.15, heliPos.z, Math.cos(a)*(1+Math.random()*3), 1+Math.random()*3, Math.sin(a)*(1+Math.random()*3),
+          0.6, 0.26, 0.55, 0.8, 1.0);
+      }
+    }
+  } else {
+    if(sprayGain) sprayGain.gain.setTargetAtTime(0, AC.currentTime, 0.08);
+    tank = Math.min(100, tank + 8*L.regen*dt);
+  }
+  sprayWas = spraying;
+  if(tank<=0.5 && Math.sin(clock.elapsedTime*8)>0.95) sfx.low();
+  // --- fires ---
+  let anyNear = 0, nearest = 1e9;
+  for(const f of fires){
+    if(f.out){ continue; }
+    f.heat = Math.min(1, f.heat + L.grow*dt*(0.7+0.6*Math.abs(Math.sin(clock.elapsedTime*0.7+f.seed))));
+    if(spraying){
+      const d = Math.hypot(heliPos.x-f.x, heliPos.z-f.z);
+      if(d < 3.6 && heliPos.y > f.y-1 && heliPos.y < f.y+26){
+        f.prog += dt*0.55;
+        // steam where water lands
+        if(Math.random()<0.6) steam.spawn(f.x+(Math.random()-0.5)*2, f.y+0.6, f.z+(Math.random()-0.5)*2,
+          (Math.random()-0.5)*1.5, 1.5+Math.random()*2, (Math.random()-0.5)*1.5, 1.1, 1.4, 0.75,0.78,0.8);
+        if(f.prog>=1){
+          f.out = true; f.glow.visible=false;
+          sfx.out(); shake=Math.max(shake,0.35); hitStop=0.05;
+          popup('FIRE OUT!', f.x, f.y+5, f.z);
+          for(let i=0;i<26;i++){
+            const a=Math.random()*Math.PI*2;
+            steam.spawn(f.x, f.y+0.5, f.z, Math.cos(a)*(1+Math.random()*2.5), 1+Math.random()*3, Math.sin(a)*(1+Math.random()*2.5), 1.6, 1.8, 0.8,0.82,0.85);
+          }
+          updateHud();
+          if(fires.every(q=>q.out)){ endLevel(true); break; }
+          continue;
+        }
+      }
+    } else f.prog = Math.max(0, f.prog - dt*0.1);
+    // emit flames / smoke / embers
+    f.glow.scale.setScalar(2.2 + f.heat*4.5 + Math.sin(clock.elapsedTime*11+f.seed)*0.5);
+    f.glow.material.opacity = 0.45 + f.heat*0.5 + Math.sin(clock.elapsedTime*9+f.seed)*0.08;
+    f.glow.material.color.setHSL(0.06 - f.prog*0.04, 1.0, 0.5);
+    f.acc += dt*(24+f.heat*70);
+    while(f.acc>1){
+      f.acc--;
+      const r = 0.7+f.heat*1.8;
+      flames.spawn(f.x+(Math.random()-0.5)*r, f.y+0.2, f.z+(Math.random()-0.5)*r,
+        (Math.random()-0.5)*1.4, 2.5+Math.random()*3.5+f.heat*2.5, (Math.random()-0.5)*1.4,
+        0.4+Math.random()*0.35, 1.7+f.heat*2.0, 1.0, 0.30+Math.random()*0.25, 0.04);
+    }
+    f.sacc += dt*(4+f.heat*11);
+    while(f.sacc>1){
+      f.sacc--;
+      smoke.spawn(f.x+(Math.random()-0.5)*1.6, f.y+1.2+f.heat*2, f.z+(Math.random()-0.5)*1.6,
+        (Math.random()-0.5)*1.4+0.8, 2.5+Math.random()*2.5, (Math.random()-0.5)*1.4,
+        2.8+Math.random()*1.6, 1.6+f.heat*1.6, 0.075, 0.07, 0.065);
+    }
+    if(f.heat>0.3 && Math.random()<dt*6){
+      embers.spawn(f.x, f.y+1, f.z, (Math.random()-0.5)*3, 2+Math.random()*4, (Math.random()-0.5)*3,
+        1.6, 0.28, 1.0, 0.45, 0.08);
+    }
+    if(f.heat>=1){ igniteScorch(f); buildingBurns(f); updateHud(); if(state!=='play') break; continue; }
+    const dc = heliPos.distanceTo(tmp.set(f.x,f.y,f.z));
+    if(dc<nearest){ nearest=dc; }
+    if(dc<40) anyNear=Math.max(anyNear, f.heat);
+  }
+  // scorch appears once a fire has burned a while
+  for(const f of fires){ if(!f.out && !f.scorched && f.heat>0.55){ f.scorched=true; igniteScorch(f); } }
+  // fire lights follow the hottest nearby fires
+  const hot = fires.filter(f=>!f.out).sort((a,b)=>b.heat-a.heat).slice(0,3);
+  for(let i=0;i<3;i++){
+    const l=fireLights[i];
+    if(hot[i] && heliPos.distanceTo(tmp.set(hot[i].x,hot[i].y,hot[i].z))<70){
+      l.position.set(hot[i].x, hot[i].y+1.5, hot[i].z);
+      l.intensity = (1.5+hot[i].heat*4)*(0.8+0.25*Math.sin(clock.elapsedTime*13+i*2.1));
+      l.color.setHex(0xff7722);
+    } else l.intensity = 0;
+  }
+  if(fireGain && AC) fireGain.gain.setTargetAtTime(Math.min(0.16, anyNear*0.16), AC.currentTime, 0.3);
+  if(rotorGain && AC) rotorGain.gain.setTargetAtTime(0.14, AC.currentTime, 0.4);
+  // --- timer ---
+  timeLeft -= dt;
+  if(timeLeft<=0 && state==='play'){ endLevel(false,'Time ran out — the fire got the better of the city.'); }
+  // --- particles ---
+  flames.update(dt, 1.5); smoke.update(dt, 2.2); embers.update(dt, 0);
+  splash.update(dt, 0); steam.update(dt, 3); debris.update(dt, 0);
+  // --- rain ---
+  if(rainPts){
+    const p = rainPts.geometry.attributes.position.array;
+    for(let i=1;i<p.length;i+=3){
+      p[i]-=38*dt;
+      if(p[i]<0){ p[i]=45+Math.random()*8; p[i-1]=heliPos.x+(Math.random()-0.5)*120; p[i+1]=heliPos.z+(Math.random()-0.5)*120; }
+    }
+    rainPts.geometry.attributes.position.needsUpdate=true;
+  }
+  // --- camera ---
+  const back = tmp.set(-fwd.x, 0, -fwd.z);
+  const desired = new THREE.Vector3().copy(heliPos).addScaledVector(back, 13).add(new THREE.Vector3(0, 5.5, 0));
+  // keep camera out of buildings
+  for(const B of buildings){
+    if(desired.x>B.x-B.hw-1 && desired.x<B.x+B.hw+1 && desired.z>B.z-B.hd-1 && desired.z<B.z+B.hd+1 && desired.y<B.h+3){
+      desired.y = B.h+3;
+    }
+  }
+  camPos.lerp(desired, Math.min(1, dt*3.2));
+  camera.position.copy(camPos);
+  if(shake>0){
+    shake = Math.max(0, shake-dt*2.2);
+    camera.position.x += (Math.random()-0.5)*shake*0.7;
+    camera.position.y += (Math.random()-0.5)*shake*0.7;
+    camera.position.z += (Math.random()-0.5)*shake*0.7;
+  }
+  camera.lookAt(heliPos.x+fwd.x*5, heliPos.y+1, heliPos.z+fwd.z*5);
+  updateHud();
+}
+
+// mouse spray too (hold left button)
+let mouseDown=false, forcedSpray=false;
+addEventListener('pointerdown', e=>{ if(e.target===renderer.domElement) mouseDown=true; });
+addEventListener('pointerup', ()=>{ mouseDown=false; });
+
+// ---------- menu / UI ----------
+function buildCards(){
+  const wrap=$('cards'); wrap.innerHTML='';
+  LEVELS.forEach((L,i)=>{
+    const c=document.createElement('div');
+    const un=unlocked(i);
+    c.className='card'+(un?'':' locked');
+    const st=save.stars[i]||0;
+    c.innerHTML='<div class="num">MISSION '+(i+1)+'</div><div class="nm">'+L.name+'</div><div class="st">'+(un?'★★★'.slice(0,st)+'☆☆☆'.slice(0,3-st):'🔒')+'</div><div class="bt">'+(save.best[i]?'best '+save.best[i]+'s left':(un?L.fires+' fires':'locked'))+'</div>';
+    if(un) c.onclick=()=>{ initAudio(); startLevel(i); };
+    wrap.appendChild(c);
+  });
+}
+$('btnPlay').onclick=()=>{ initAudio(); buildCards(); $('start').classList.add('hidden'); $('select').classList.remove('hidden'); };
+$('btnBack').onclick=()=>{ $('select').classList.add('hidden'); $('start').classList.remove('hidden'); };
+$('btnRetry').onclick=()=>startLevel(levelIdx);
+$('btnNext').onclick=()=>startLevel(Math.min(LEVELS.length-1, levelIdx+1));
+$('btnMenu').onclick=()=>{ $('end').classList.add('hidden'); buildCards(); $('select').classList.remove('hidden'); state='menu'; };
+
+// ---------- boot / main loop ----------
+buildCity(LEVELS[0]); // menu backdrop
+camera.position.set(-40, 34, -40); camera.lookAt(0,8,0);
+let hudTick=0;
+function loop(){
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, clock.getDelta());
+  if(state==='play'){
+    update(dt);
+  } else {
+    // slow orbit over the city (menu / end screens)
+    menuT += dt*0.12;
+    camera.position.set(Math.cos(menuT)*55, 36, Math.sin(menuT)*55);
+    camera.lookAt(0, 6, 0);
+    smoke.update(dt,2); flames.update(dt,1); steam.update(dt,3); splash.update(dt,0); embers.update(dt,0); debris.update(dt,0);
+    heli.position.set(0, 24+Math.sin(menuT*3)*0.4, 0);
+    heli.rotation.y = menuT*2;
+    heli.userData.rotor.rotation.y += dt*20;
+  }
+  composer.render();
+}
+loop();
+window.__firehawk = {startLevel, get state(){return state;}, fires, LEVELS,
+  warp(i){ const f=fires[i]; if(!f)return 'nofire'; heliPos.set(f.x, f.y+8, f.z+0.5); heliVel.set(0,0,0); yawRate=0;
+    camPos.set(f.x, f.y+12, f.z+13); return JSON.stringify([f.x,f.y,f.z,buildings[f.bi].x,buildings[f.bi].z,buildings[f.bi].h]); },
+  spray(on){ forcedSpray=on; },
+  fly(x,y,z,yw){ heliPos.set(x,y,z); heliVel.set(0,0,0); yaw=yw; camPos.set(x-Math.sin(yw)*13, y+6, z-Math.cos(yw)*13); },
+  dbg(){ return JSON.stringify({p:[heliPos.x|0,heliPos.y|0,heliPos.z|0], city:cityHalf|0, f:fires.map(f=>[f.x|0,f.y|0,f.z|0])}); }};
+</script>
+</body>
+</html>
