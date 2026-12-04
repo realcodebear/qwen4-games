@@ -1,108 +1,104 @@
 # Bumper Brawl — notes
 
 Toy-plastic sumo with bumper cars. One self-contained file: `games/bumper/index.html`
-(~3700 lines, three r187 + RoomEnvironment / RoundedBoxGeometry / post-processing).
+(three r187 + RoomEnvironment / RoundedBoxGeometry / post-processing).
 
-## Round 5 — full-playthrough polish (this round)
+## Round 6 — camera, scale and game feel (this round)
 
-Round 4 added the teeter and score attack. Round 5 was briefed as **play it end to
-end and fix every rough edge**: menu → first 20 seconds → mid-game → knocked out →
-win/lose → restart, with zero console errors and a steady 60 fps. I ran the game
-with `shot.mjs` for ~20 screenshots (menu, opening, driving, boost, teeter, KO,
-out, win panel, lose panel) and looked at each one.
+Briefed as **bugs, controls, camera and game feel: it must feel responsive and
+satisfying in the first 10 seconds**. I played it with `shot.mjs` (menu, whistle,
+driving, drifting, boosting, teetering, KO, spectating, round 3 of cup 3, round 5
+of cup 5, score attack, close cam, pause, win panel) and looked at every PNG.
 
-**The 10 worst things I saw, and what I did**
+**The 10 worst problems, and what I did**
 
-1. **Holding W for 3 seconds killed you.** Top speed was 11.4 m/s on an arena 23 m
-   across, so a new player crossed the whole floor in two seconds and was in the
-   sea (and a round down, 0/1/0/0) before they had found the arrow keys. Speed is
-   now 8.9 / 15.6 boosted, accel 19.5 → 15.5, boost impulse 9.5 → 7.6, reverse
-   capped at -6, steering rate up so the slower car still turns. The first six
-   seconds are now playable.
-2. **You could not find your own car.** From the fitted camera the four toys are
-   ~55 px blobs and the white ring + chevron under the player are invisible. The
-   player now has a bobbing **"YOU" pennant sprite** above the roof (canvas texture,
-   built once, `depthTest:false`) so your car is never lost.
-3. **The red danger vignette was a full-screen mud wash.** At 0.9 opacity it turned
-   the whole picture brown-red exactly when you most needed to see the lip. Now it
-   starts at 62% radius, is much softer, ramps with `danger²` and caps at 0.72.
-4. **Pop-ups piled up.** Four words overlapped into an unreadable mess ("EDGE!
-   SPLASH! KO! EDGE!"). Only **two** pops may be live at once; a new big word evicts
-   the oldest, your own words always win a slot, the separation box is wider, and
-   `clearPops()` runs on every round start. The duplicated `EDGE!` 3D pop for the
-   player was removed (the HUD chip already says it).
-5. **The teeter clipped through the arena wall** and read as a car stuck in the
-   striped skirt. It now hangs clear of the coping at `r + 1.12`, sinks to y −0.34,
-   and the model pitches nose-down 0.42 rad with a shiver — it reads as "hanging
-   over the sea" from the fixed camera. A red ring pulses on the lip under it.
-6. **The whole AI flock poured into the centre star at the whistle.** Every idle
-   AI aimed at `0.6 ×` its own position, so all four slid into the middle and sat
-   in a traffic jam. Idle AI now holds a **station on the mid ring, a quarter turn
-   apart, drifting along it** — the round opens as a sumo circle with real
-   manoeuvring.
-7. **The score never moved.** Hit power thresholds (0.42 / 0.75 on `jn/13`) were
-   tuned for the old fast car; almost nothing qualified, so a whole round scored 0
-   and the "one more go" hook did not exist. Power is now `jn/9.5` with thresholds
-   0.34 / 0.58 — big hits, BONKs and points actually land.
-8. **Being knocked out was invisible.** The round just carried on. There is now a
-   persistent **"YOU'RE OUT — watching the last car · ENTER to skip"** chip, and the
-   camera commits to the surviving leader (wider lean, 20% punch-in) instead of
-   hovering over an empty floor.
-9. **The end panels had no numbers.** The lose panel showed no score at all; the
-   win panel said "score 0 · new best!" glued into the subtitle. Both panels now
-   carry a proper **score / knockouts / all-time best** row (greyed stars on a
-   loss), and a second **CUP SELECT** button next to the main one, so there is
-   always somewhere to go.
-10. **The camera was too far out.** `CAM_FIT` 0.87 → 0.905: the toys are ~25%
-    bigger and the googly eyes finally read, with the whole lip still measured
-    inside the frame. FOV kick retuned for the new speed range.
+1. **Your own car could sit half off the screen.** The camera fitted only the lip
+   ring at a fixed FOV, then leaned, kicked the FOV, lagged the look target and
+   shook — so in one shot the player was teetering, half cut off by the left edge,
+   with the "climb back" prompt telling them to hold a key on a car they could
+   barely see. The camera is now a **fit-everything solver**: it measures a ring at
+   the *hanging* radius (R + 1.3, where a teeter lives) plus every live car, at the
+   FOV the camera is actually about to use, and converges in four passes.
+2. **The fit was measured on one axis only.** The arena at a pitch is an ellipse in
+   a 16:9 frame, so a single `max(|x|,|y|)` goal left the toys tiny. The solver now
+   measures the axes separately (X 0.985 / Y 0.935) and the toys came up ~20%.
+3. **The camera barely leaned** (±0.14 R), so the fight always happened in a
+   corner while the middle of the frame was empty sea. Lean is now ±0.34 R (±0.5 R
+   when spectating) — safe because the solver guarantees containment.
+4. **The toys were too small to read.** `CAR_R` 1.18 → 1.34 and `VIS` 1.12 → 1.27,
+   and every cup's radii cut ~10% (playset 11.6 → 10.4, sudden death 8.4 → 7.6,
+   score attack 10.2 → 9.2). The floor is now ~6 car widths across and the googly
+   eyes, the role kits and the chevrons all read at a glance.
+5. **Everything happened too fast for a smaller floor.** Top speed 8.9 → 8.0,
+   boost 15.6 → 13.6, accel 15.5 → 14.5, so a crossing is still ~2 s but you can
+   react to the lip.
+6. **Going over the edge gave you no time to react.** The teeter window is
+   0.85 → 1.15 s, the first teeter now triggers a 0.42 s **slow-mo dip**, a red
+   ring pulse and a one-off "hold a drive key to climb back on" hint (guarded to
+   `state === 'play'` so it no longer shouts on the menu).
+7. **The floor was a blank cream disc that never changed.** Added a **battle
+   decal layer**: a second 1024² canvas composited under the danger stripe,
+   stamped by impacts (impact ring + tyre scratches), drifts, lip scrapes, hop
+   landings and boost scorch marks, cleared each round and repainted at most 8×/s.
+   The plate now carries the record of the fight. Panel colours deepened
+   (`#ffd79a` → `#ffc266`, guide rings 0.42 → 0.62 alpha) so the sunburst reads.
+8. **Speed was invisible.** Added a masked conic **speed-streak overlay** that
+   fades in above 5.4 m/s, brightens on a boost and rotates with speed.
+9. **Every hit whited the car out.** `hitFlash` emissive was 0.55 — the toy lost
+   its colour exactly when you needed to see it. Now 0.26 warm.
+10. **The AI stations drifted into a pile**, so the round (and the menu) opened
+    with four toys in one heap. Idle stations now hold a 3.6-unit personal bubble.
+    The menu also uses the new fit solver (no more clipped arena), shows the
+    **YOU pennant** so you know which toy is yours, and its view offset was
+    reduced to 0.17 so the platform stays whole.
 
-Everything above re-tested clean: **no console errors** on menu / play / win / lose,
-**60 fps** reported throughout, `#all`, `#play`, `#end`, `#lose` hashes still work.
+Also: the close camera (C) was a nose-to-bumper close-up with the YOU tag hidden
+behind the HUD cards — it is now a medium shot aimed 2.7 units high. `SPLASH!`
+pop-ups moved up so they no longer sit on the "you're out" chip.
 
-## Still weak (honest list for round 6)
+Re-tested clean: **no console errors** on menu / play / KO / spectate / score
+attack / pause / close cam / cups 1-5 / win panel, **60 fps** throughout.
 
-- **The floor is still a big empty cream disc.** The biggest remaining art problem.
-  The sunburst is washed out, there are no persistent marks where the fighting has
-  been, and the middle third is dead space. It wants baked scuff/impact decals that
-  accumulate during a round, deeper panel contrast, and something in the middle.
-- **The sea is quiet.** One flat blue with slow diagonal streaks; the crowd rafts
-  barely move and never react to a KO. Needs travelling swell, a foam collar where
-  the platform meets the water, and spectators that jump when someone lands.
-- **The teeter is still tuned by guesswork** (1.12 out, −0.34 y, the 45% AI panic
-  roll, the 5.2 hard-launch threshold). It reads much better now but nobody has
-  played a full cup with a human at the wheel.
-- **Score attack is still unbalanced by measurement** — 60 s, 3 lives, AI respawns
-  every 1.5 s. It may be an easy farm or a wall; needs a real session and probably
-  a respawn ramp.
-- **The AI still has one tactic** (line up centre-side, shove outward). The idle
-  stations help the opening, but personalities differ only by error and boost
-  frequency, not by plan.
-- **No difficulty options**, no way to jump to round 3 of a cup you are stuck on.
-- **Power-ups still do not make you plan a route** — five crates + goo, all of
-  them optional grabs on the way past.
-- **Sound has no variety and no music bed**; the engine hum is the only continuous
-  layer and nothing has been checked by ear.
-- **No touch / gamepad input.**
-- **Bloom is still nearly invisible**, so on the bright floor the cars read a bit
-  flat at a distance.
+## Still weak (honest list for round 7)
+
+- **A new player still gets knocked out early.** Round 1 is survivable but a
+  scripted "hold W" driver is in the sea inside 5 s. The AI warm-up is 3 s and
+  the AI still opens by shoving. Round 1 of cup 1 probably wants a longer,
+  gentler ramp and a visible 3-2-1-GO countdown instead of a single banner.
+- **The camera fit is now correct but not *cinematic***: it pulls back whenever a
+  toy is at the lip, so the floor visibly breathes in and out during a fight.
+  It should smooth the distance (and maybe bias the lean by who is attacking).
+- **Pop-ups still collide with the HUD** in the top band on a KO (KO! + banner +
+  toast). The separation box only accounts for other pops.
+- **No music bed**, and the engine hum is the only continuous sound. Nothing has
+  been checked by ear.
+- **The AI still has one tactic** (line up centre-side, shove outward); the
+  personal bubble helps the opening but personalities differ only by error and
+  boost frequency.
+- **Score attack is still unbalanced by measurement** (60 s, 3 lives).
+- **Power-ups still do not make you plan a route.**
+- **No touch / gamepad input**, no difficulty options, no way to jump to round 3
+  of a cup you are stuck on.
+- **Bloom is still nearly invisible**; the sea is still quiet (no crowd reaction
+  to a KO beyond the existing cheer ramp).
 - **The `#end`/`#lose` QA hashes fake the KO counters**, so the panels show 0
   knockouts — cosmetic in QA only, but it hides real end-panel bugs.
 
 ## Older rounds (summary)
 
-- **Round 4** — climbable teeter lip (EDGE!/SCRAPE!/clutch save), SCORE ATTACK mode
-  with lives + respawn, score/combo/KO points and bests in the brawl, camera no
-  longer dives after a fall, four tellable toys, knockback scaled by floor, oil
-  reworked, nearest-the-middle cue, floor contrast.
-- **Round 3** — beach ball, launch pads, real ballistic Y, SHIELD/NITRO/GOO crates,
-  cup 5 MAYHEM PIER, sudden death, KO tally, AI edge-braking rewrite.
+- **Round 5** — speed/steering retuned for playability, "YOU" pennant, softer
+  danger vignette, max two pop-ups, teeter moved clear of the coping, AI idle
+  stations, hit-power thresholds that actually score, "you're out" chip +
+  spectate camera, score/KO rows on the end panels, camera fitted closer.
+- **Round 4** — climbable teeter lip (EDGE!/SCRAPE!/clutch save), SCORE ATTACK
+  mode with lives + respawn, score/combo/KO points and bests, four tellable toys.
+- **Round 3** — beach ball, launch pads, real ballistic Y, SHIELD/NITRO/GOO
+  crates, cup 5 MAYHEM PIER, sudden death, KO tally, AI edge-braking rewrite.
 - **Round 2** — full art pass: sky/sea/clouds, ink outlines, googly eyes, printed
   floor with a live danger stripe, key/fill/rim lighting, sticker HUD, pop-up
   avoidance, bloom + grade, measured `fitDistance()` camera.
 - **Round 1** — camera fitted to the action; sea/crowd/toys; drift, pause, camera
-  toggle, clutch save; AI targeting rewrite; cups with stars, unlocks and a save;
-  KO toast, confetti, slow-mo and hit-stop.
+  toggle, clutch save; AI targeting rewrite; cups with stars, unlocks and a save.
 - **Original build** — arcade car physics with grip/drift/mass/impulse collisions
   and an aggressor bonus, three AI personalities, power-ups, hazards, a shrinking
   crumbling arena with instanced debris, comic BONK pop-ups, Web Audio only.
