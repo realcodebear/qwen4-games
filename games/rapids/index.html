@@ -29,7 +29,30 @@ canvas{display:block}
 #score{font-size:20px}
 #combo{position:absolute;left:50%;top:24%;transform:translateX(-50%);font-size:26px;font-weight:800;
   color:#ffe27a;text-shadow:0 3px 10px rgba(0,0,0,.7);opacity:0;transition:opacity .18s}
-#hint{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);font-size:13px;opacity:.8}
+#hint{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-size:12px;opacity:.65}
+#prog{position:absolute;top:60px;left:50%;transform:translateX(-50%);width:320px;height:9px;
+  background:rgba(4,24,32,.6);border:1px solid rgba(255,255,255,.2);border-radius:6px}
+#progf{height:100%;width:0;background:linear-gradient(90deg,#39c3e8,#8ef5a5);border-radius:6px;transition:width .2s}
+#prog .tick{position:absolute;top:-2px;width:3px;height:11px;border-radius:2px;background:rgba(255,255,255,.55)}
+#prog .tick.ok{background:#8ef5a5}
+#prog .tick.miss{background:rgba(255,255,255,.2)}
+#progdot{position:absolute;top:-6px;width:19px;height:19px;border-radius:50%;transform:translateX(-50%);
+  background:radial-gradient(circle at 35% 30%,#ffb27d,#ff7a3d 60%,#c24d16);border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+#strokeUI{position:absolute;bottom:34px;left:50%;transform:translateX(-50%);display:flex;gap:16px;align-items:center}
+.pad{width:54px;height:54px;border-radius:50%;background:rgba(4,24,32,.55);border:2px solid rgba(255,255,255,.22);
+  display:grid;place-items:center;font-size:22px;color:rgba(255,255,255,.35);transition:transform .09s,color .09s,border-color .09s,box-shadow .09s}
+.pad.next{border-color:#8ef0ff;color:#8ef0ff;box-shadow:0 0 20px rgba(142,240,255,.55);transform:scale(1.14)}
+.pad.hit{background:rgba(142,240,255,.35);color:#fff;transform:scale(.92)}
+#boostbar{width:120px;height:7px;background:rgba(4,24,32,.6);border:1px solid rgba(255,255,255,.2);border-radius:5px;overflow:hidden}
+#boostf{height:100%;width:0;background:linear-gradient(90deg,#37e0c8,#a8fff0);border-radius:5px}
+#go{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%);font-size:74px;font-weight:900;letter-spacing:4px;
+  color:#a8fff0;text-shadow:0 4px 22px rgba(0,220,190,.7),0 2px 6px rgba(0,0,0,.6);opacity:0;pointer-events:none}
+#go.pop{animation:gopop .7s ease-out}
+@keyframes gopop{0%{opacity:1;transform:translate(-50%,-50%) scale(2.2)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+#garrow{position:fixed;top:96px;transform:translateX(-50%);font-size:22px;color:#8ef5a5;opacity:0;pointer-events:none;
+  text-shadow:0 2px 8px rgba(0,0,0,.7);transition:opacity .2s}
+#vig{position:fixed;inset:0;pointer-events:none;opacity:0;
+  background:radial-gradient(ellipse at 50% 50%,transparent 52%,rgba(130,235,255,.5) 100%)}
 #flash{position:fixed;inset:0;background:#ff3b4e;opacity:0;pointer-events:none;mix-blend-mode:screen}
 .float{position:fixed;font-weight:800;font-size:20px;text-shadow:0 2px 8px rgba(0,0,0,.8);pointer-events:none;
   transform:translate(-50%,-50%);opacity:0}
@@ -78,9 +101,14 @@ kbd{background:rgba(255,255,255,.16);border-radius:6px;padding:1px 7px;font-fami
     </div>
   </div>
   <div id="combo"></div>
+  <div id="prog"><div id="progf"></div><div id="progdot"></div></div>
+  <div id="strokeUI"><div class="pad" id="padL">&#9664;</div><div id="boostbar"><div id="boostf"></div></div><div class="pad" id="padR">&#9654;</div></div>
+  <div id="go">GO!</div>
   <div class="chip" id="hint"><kbd>A</kbd>/<kbd>D</kbd> alternate paddle &nbsp;·&nbsp; <kbd>Space</kbd> hop over logs &nbsp;·&nbsp; <kbd>P</kbd> pause</div>
 </div>
 <div id="flash"></div>
+<div id="vig"></div>
+<div id="garrow">&#9660;</div>
 <div class="screen" id="menu"><div class="card">
   <h1>RAPIDS</h1>
   <div class="sub"><b>Whitewater Run.</b> Paddle your raft down eight wild rivers.<br>
@@ -187,11 +215,16 @@ function texWater(){
     for(let px=0;px<=256;px+=16) x.lineTo(px,y+Math.sin(px*0.06+i)*4); x.stroke(); }
   const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; return t;
 }
-function texFoam(){ // streaky foam used on wake + bank edges
+function texFoam(){ // bright foam collar ring used around hazards
   const [c,x]=cv(128,128); x.clearRect(0,0,128,128);
-  for(let i=0;i<260;i++){ const px=Math.random()*128,py=Math.random()*128,r=3+Math.random()*12;
+  for(let i=0;i<340;i++){ const a=Math.random()*6.283, rr=30+Math.random()*26+(Math.random()-0.5)*14;
+    const px=64+Math.cos(a)*rr, py=64+Math.sin(a)*rr, r=3+Math.random()*9;
     const g=x.createRadialGradient(px,py,0,px,py,r);
-    g.addColorStop(0,'rgba(255,255,255,'+(0.1+Math.random()*0.3)+')'); g.addColorStop(1,'rgba(255,255,255,0)');
+    g.addColorStop(0,'rgba(255,255,255,'+(0.45+Math.random()*0.5)+')'); g.addColorStop(1,'rgba(255,255,255,0)');
+    x.fillStyle=g;x.beginPath();x.arc(px,py,r,0,7);x.fill(); }
+  for(let i=0;i<60;i++){ const px=64+(Math.random()-0.5)*70,py=64+(Math.random()-0.5)*70,r=2+Math.random()*5;
+    const g=x.createRadialGradient(px,py,0,px,py,r);
+    g.addColorStop(0,'rgba(255,255,255,0.5)'); g.addColorStop(1,'rgba(255,255,255,0)');
     x.fillStyle=g;x.beginPath();x.arc(px,py,r,0,7);x.fill(); }
   const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; return t;
 }
@@ -331,7 +364,7 @@ for(let i=0;i<20;i++){
 }
 function ring(x,z,col,max,spd){
   const r=rings.find(o=>o.t<=0)||rings[0];
-  r.m.position.set(x,0.07,z); r.m.material.color.set(col); r.t=0.001; r.max=max; r.spd=spd||7; r.m.visible=true;
+  r.m.position.set(x,0.22,z); r.m.material.color.set(col); r.t=0.001; r.max=max; r.spd=spd||7; r.m.visible=true;
 }
 function updateRings(dt){
   for(const r of rings){ if(r.t<=0)continue; r.t+=dt; const k=r.t/0.7;
@@ -373,13 +406,15 @@ const MAT={
   leaf2:new THREE.MeshStandardMaterial({color:0x62b84e,roughness:0.85,flatShading:true}),
   banner:new THREE.MeshStandardMaterial({map:TEX.banner,roughness:0.7,side:THREE.DoubleSide}),
   pole:new THREE.MeshStandardMaterial({color:0xf2f2f2,roughness:0.6}),
-  foamDecal:new THREE.MeshBasicMaterial({map:TEX.foam,transparent:true,opacity:0.5,depthWrite:false,color:0xffffff}),
+  foamDecal:new THREE.MeshBasicMaterial({map:TEX.foam,transparent:true,opacity:0.75,depthWrite:false,color:0xffffff}),
   boost:new THREE.MeshBasicMaterial({map:TEX.chev,transparent:true,opacity:0.55,depthWrite:false,blending:THREE.AdditiveBlending,color:0x7fffe0}),
   whirl:new THREE.MeshBasicMaterial({map:TEX.swirl,transparent:true,opacity:0.95,depthWrite:false,color:0x9fe4ff}),
-  wake:new THREE.MeshBasicMaterial({map:TEX.wake,transparent:true,opacity:0.9,depthWrite:false,blending:THREE.AdditiveBlending}),
+  wake:new THREE.MeshBasicMaterial({map:TEX.wake,transparent:true,opacity:0.9,depthWrite:false}),
   flag:new THREE.MeshStandardMaterial({color:0xffd23f,roughness:0.6,side:THREE.DoubleSide}),
+  buoy:new THREE.MeshStandardMaterial({color:0xff5a2a,roughness:0.5,emissive:0x881f00,emissiveIntensity:0.5}),
   lantern:new THREE.MeshBasicMaterial({color:0xffe0a8}),
 };
+const PENN=(()=>{const s2=new THREE.Shape();s2.moveTo(0,-0.3);s2.lineTo(1.2,0);s2.lineTo(0,0.3);s2.closePath();return new THREE.ShapeGeometry(s2);})();
 const GEO={
   rock:new THREE.IcosahedronGeometry(1,0),
   log:new THREE.CylinderGeometry(0.42,0.42,4.6,8),
@@ -390,6 +425,7 @@ const GEO={
   circle:new THREE.CircleGeometry(4.4,26),
   lantern:new THREE.SphereGeometry(0.24,10,8),
   decal:new THREE.PlaneGeometry(1,1),
+  buoy:new THREE.SphereGeometry(0.52,10,8),
 };
 
 /* ============================== river shape ============================== */
@@ -495,7 +531,7 @@ function buildWorld(L){
     s.uniforms.uTime={value:0}; waterMat.userData.shader=s;
     s.vertexShader='uniform float uTime;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n'+
-      'transformed.y += sin(transformed.x*0.45+transformed.z*0.18+uTime*1.9)*0.10 + sin(transformed.x*1.5-transformed.z*0.6-uTime*2.6)*0.055 + sin(transformed.z*0.9+uTime*3.1)*0.03;');
+      'transformed.y += sin(transformed.x*0.45+transformed.z*0.18+uTime*1.9)*0.07 + sin(transformed.x*1.5-transformed.z*0.6-uTime*2.6)*0.045 + sin(transformed.z*0.9+uTime*3.1)*0.022;');
   };
   const wprof=[{d:-(HW+9),y:-0.06},{d:-HW*0.62,y:-0.02},{d:0,y:0},{d:HW*0.62,y:-0.02},{d:HW+9,y:-0.06}];
   const wcf=(t,z)=>{ const ad=Math.abs(t.d); const f=Math.max(0,(ad-(HW-3.6))/4.6);
@@ -572,7 +608,8 @@ function buildWorld(L){
     const gx=riverX(z)+rnd(-HW*0.45,HW*0.45);
     const g=new THREE.Group();
     for(const s of [-1,1]){ const p=new THREE.Mesh(GEO.pole,MAT.pole); p.position.set(s*3.1,2.2,0); p.castShadow=true; g.add(p);
-      const f=new THREE.Mesh(new THREE.PlaneGeometry(1.1,0.7),MAT.flag); f.position.set(s*3.1+s*0.55,4.0,0); g.add(f);
+      const bo=new THREE.Mesh(GEO.buoy,MAT.buoy); bo.position.set(s*3.1,0.34,0); bo.castShadow=true; g.add(bo);
+      const f=new THREE.Mesh(PENN,MAT.flag); f.position.set(s*3.12,4.1,0); f.scale.x=s; g.add(f);
       if(L.w==='night'||L.w==='storm'){
         const la=new THREE.Mesh(GEO.lantern,MAT.lantern); la.position.set(s*3.1,4.55,0); g.add(la);
         const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:TEX.drop,color:0xffcf8a,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0.75}));
@@ -592,8 +629,8 @@ function buildWorld(L){
     m.scale.set(s,s*rnd(0.8,1.5),s); m.rotation.set(Math.random(),Math.random()*6,Math.random());
     m.castShadow=true; m.receiveShadow=true; world.add(m);
     const fd=new THREE.Mesh(GEO.ringfoam,MAT.foamDecal); fd.rotation.x=-Math.PI/2;
-    fd.position.set(x,0.09,z); fd.scale.set(s*4.4,s*4.4,1); world.add(fd);
-    obstacles.rocks.push({x,z,r:s*0.95,m});
+    fd.position.set(x,0.24,z); fd.scale.set(s*5.2,s*5.2,1); world.add(fd);
+    obstacles.rocks.push({x,z,r:s*0.95,m,near:false});
   }
   // logs
   for(let i=0;i<L.logs;i++){
@@ -601,20 +638,20 @@ function buildWorld(L){
     const len=rnd(0.85,1)*2*HW*0.62, gapX=riverX(z)+rnd(-1,1)*(HW-len*0.5-2);
     const m=new THREE.Mesh(GEO.log,MAT.wood); m.rotation.z=Math.PI/2; m.rotation.y=rnd(-0.25,0.25);
     m.scale.set(1,len/4.6,1); m.position.set(gapX,0.42,z); m.castShadow=true; world.add(m);
-    const fd=new THREE.Mesh(GEO.ringfoam,MAT.foamDecal); fd.rotation.x=-Math.PI/2; fd.position.set(gapX,0.08,z); fd.scale.set(len*1.1,3.4,1); world.add(fd);
+    const fd=new THREE.Mesh(GEO.ringfoam,MAT.foamDecal); fd.rotation.x=-Math.PI/2; fd.position.set(gapX,0.24,z); fd.scale.set(len*1.1,3.8,1); world.add(fd);
     obstacles.logs.push({x:gapX,z,len,hit:false});
   }
   // whirlpools
   for(let i=0;i<L.wh;i++){
     const z=place(120,L.len-60), x=riverX(z)+rnd(-HW*0.5,HW*0.5);
     const m=new THREE.Mesh(GEO.circle,MAT.whirl);
-    m.rotation.x=-Math.PI/2; m.position.set(x,0.11,z); m.scale.set(1.35,1.35,1); world.add(m);
+    m.rotation.x=-Math.PI/2; m.position.set(x,0.26,z); m.scale.set(1.45,1.45,1); world.add(m);
     obstacles.whirls.push({x,z,m,a:Math.random()*6});
   }
   // boost pads
   for(let i=0;i<Math.max(3,L.gates);i++){
     const z=place(90,L.len-60), x=riverX(z)+rnd(-HW*0.6,HW*0.6);
-    const m=new THREE.Mesh(GEO.decal,MAT.boost); m.rotation.x=-Math.PI/2; m.position.set(x,0.1,z);
+    const m=new THREE.Mesh(GEO.decal,MAT.boost); m.rotation.x=-Math.PI/2; m.position.set(x,0.23,z);
     m.scale.set(3.4,9,1); world.add(m);
     obstacles.boosts.push({x,z,used:false,m});
   }
@@ -629,7 +666,7 @@ function buildWorld(L){
   const sg=new THREE.Group();
   for(const s of [-1,1]){ const p=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.22,7,8),MAT.pole); p.position.set(s*(HW-1),3.5,0); sg.add(p); }
   const sb=new THREE.Mesh(new THREE.PlaneGeometry((HW-1)*2,1.4),MAT.banner); sb.position.y=6.4; sg.add(sb);
-  sg.position.set(riverX(0),0,0); world.add(sg);
+  sg.position.set(riverX(-14),0,-14); world.add(sg);
   rain.visible=(L.w==='storm');
 }
 /* ============================== rain ============================== */
@@ -657,29 +694,52 @@ function updateRain(dt,cam){
 
 /* ============================== game state ============================== */
 const G={state:'menu',li:0,timeLeft:0,hull:3,score:0,gates:0,hits:0,combo:0,bestCombo:0,
-  shake:0,hitstop:0,inv:0,t:0,air:0,demo:true,paused:false,lastTick:0,flash:0};
+  shake:0,hitstop:0,inv:0,t:0,air:0,demo:true,paused:false,lastTick:0,flash:0,ready:0,panelT:0};
 const P={x:0,z:6,y:0,vy:0,vx:0,spd:8,boost:0,yaw:0,lean:0,strokeT:0,strokeSide:0,lastSide:0,lastStroke:-9,scrape:0,whirlT:0};
 const keys={};
 let comboEl=document.getElementById('combo');
+const progEl=document.getElementById('prog'), progF=document.getElementById('progf'), progDot=document.getElementById('progdot'),
+  goEl=document.getElementById('go'), padL=document.getElementById('padL'), padR=document.getElementById('padR'),
+  boostF=document.getElementById('boostf'), vigEl=document.getElementById('vig'), garrowEl=document.getElementById('garrow');
 
 function resetRaft(z){
   P.x=riverX(z); P.z=z; P.y=0; P.vy=0; P.vx=0; P.spd=LVCFG.flow*0.7; P.boost=0;
   P.strokeT=0; P.lastSide=0; P.lastStroke=-9; P.lean=0; P.whirlT=0;
   raft.position.set(P.x,0,P.z);
 }
+function goPop(txt,col){
+  goEl.textContent=txt; goEl.style.color=col||'#a8fff0';
+  goEl.classList.remove('pop'); void goEl.offsetWidth; goEl.classList.add('pop');
+  clearTimeout(goEl._t); goEl._t=setTimeout(()=>{goEl.classList.remove('pop');goEl.style.opacity='0';},720);
+}
+function buildProg(){
+  progEl.querySelectorAll('.tick').forEach(t=>t.remove());
+  for(const g of obstacles.gates){
+    const t=document.createElement('div'); t.className='tick'; t.style.left=(g.z/LVCFG.len*100)+'%';
+    progEl.appendChild(t); g.tickEl=t;
+  }
+  progF.style.width='0%';
+}
 function startLevel(i,demo){
   const L=LV[i]; G.li=i; G.demo=!!demo;
   buildWorld(L);
   G.timeLeft=L.time; G.hull=3; G.score=0; G.gates=0; G.hits=0; G.combo=0; G.bestCombo=0;
   G.shake=0; G.hitstop=0; G.inv=0; G.air=0; G.paused=false; G.flash=0;
+  clearTimeout(G.panelT); G.panelT=0;
+  G.ready=demo?0:1.35;
   resetRaft(6);
-  for(const g of obstacles.gates) g.passed=false;
+  for(const g of obstacles.gates){g.passed=false;g.missed=false;}
   for(const b of obstacles.boosts) b.used=false;
   for(const l of obstacles.logs) l.hit=false;
-  camera.position.set(P.x,5,P.z-10);
-  menuEl.style.display='none'; panelEl.style.display='none'; pauseEl.style.display='none';
-  hud();
+  for(const r of obstacles.rocks) r.near=false;
+  camera.position.set(P.x,6.2,P.z-11);
+  if(!demo){ menuEl.style.display='none'; panelEl.style.display='none'; pauseEl.style.display='none';
+    goEl.textContent='GET READY'; goEl.style.color='#ffe27a'; goEl.style.opacity='1';
+    goEl.classList.remove('pop'); clearTimeout(goEl._t);
+  } else { goEl.style.opacity='0'; goEl.classList.remove('pop'); }
+  hud(); buildProg();
   hudEl.style.display=demo?'none':'block';
+  garrowEl.style.opacity='0'; vigEl.style.opacity='0';
   G.state=demo?'menu':'play';
 }
 
@@ -697,6 +757,7 @@ function stroke(side){
       clearTimeout(comboEl._t); comboEl._t=setTimeout(()=>comboEl.style.opacity='0',650); }
   } else if(!G.demo){ G.combo=0; comboEl.style.opacity='0'; }
   SFX.paddle(alt?1:0.3);
+  const pad=side<0?padL:padR; pad.classList.add('hit'); clearTimeout(pad._t); pad._t=setTimeout(()=>pad.classList.remove('hit'),130);
   const s=side;
   burst(P.x+s*1.5,0.25,P.z+0.3,alt?9:5,2.4,0.5,[0.85,0.97,1],0.55,7,0.5);
   ring(P.x+s*1.4,P.z+0.2,0xffffff,1.6,4);
@@ -724,7 +785,7 @@ let holdL=0,holdR=0;
 
 /* ============================== collisions / events ============================== */
 function hurt(reason){
-  if(G.inv>0||G.demo)return;
+  if(G.inv>0||G.demo||G.state!=='play')return;
   G.hull--; G.hits++; G.inv=1.5; G.shake=Math.max(G.shake,0.75); G.hitstop=0.085; G.flash=1;
   G.combo=0; comboEl.style.opacity='0';
   P.boost=0; P.spd*=0.55; P.vx*=-0.4;
@@ -738,6 +799,7 @@ function hurt(reason){
 }
 function passGate(g){
   g.passed=true; G.gates++; G.score+=150;
+  if(g.tickEl) g.tickEl.classList.add('ok');
   SFX.gate(); ring(g.x,g.z,0x8ef5a5,3.4,9);
   burst(g.x,1.6,g.z,20,4.2,0.55,[0.6,1,0.7],0.9,6,1);
   floatText(g.x,3.4,g.z,'GATE +150','#8ef5a5');
@@ -745,7 +807,9 @@ function passGate(g){
   hud();
 }
 function missGate(g){
-  g.passed=true; SFX.tick(); floatText(g.x,3.0,g.z,'MISSED','rgba(255,255,255,.6)');
+  g.passed=true; g.missed=true; SFX.tick(); floatText(g.x,3.0,g.z,'MISSED','rgba(255,255,255,.6)');
+  if(g.tickEl) g.tickEl.classList.add('miss');
+  hud();
 }
 
 /* ============================== update ============================== */
@@ -769,7 +833,11 @@ function update(dt){
   }
 
   // forward motion
-  const target=LVCFG.flow*(G.demo?0.8:1);
+  let mul=1;
+  if(G.state==='play'&&G.ready>0){ G.ready-=dt; mul=0.35;
+    if(G.ready<=0){ goPop('GO!'); SFX.boost(); P.boost=Math.max(P.boost,2.4); G.shake=Math.max(G.shake,0.18); } }
+  if(G.state!=='play') mul=0.22;
+  const target=LVCFG.flow*(G.demo?0.8:1)*mul;
   P.boost*=Math.exp(-d*0.75);
   P.spd+=((target+P.boost)-P.spd)*Math.min(1,d*1.6);
   P.z+=P.spd*d;
@@ -794,9 +862,10 @@ function update(dt){
   // whirlpools
   let inWhirl=0;
   for(const w of obstacles.whirls){
-    const dz=w.z-P.z; if(dz>12||dz<-12)continue;
-    const dx=w.x-P.x, dist=Math.hypot(dx,dz);
+    const dz=w.z-P.z;
     w.a+=d*2.4; w.m.rotation.z=w.a;
+    if(dz>30||dz<-14)continue;
+    const dx=w.x-P.x, dist=Math.hypot(dx,dz);
     if(dist<5.4){ const k=1-dist/5.4; inWhirl=Math.max(inWhirl,k);
       P.vx+=(dx/Math.max(0.4,dist))*k*10*d + (-dz/Math.max(0.4,dist))*k*4*d;
       P.boost*=Math.exp(-d*1.4*k); P.lean+=k*d*2.4;
@@ -808,7 +877,13 @@ function update(dt){
 
   // obstacles
   for(const r of obstacles.rocks){
-    const dz=r.z-P.z; if(dz>4||dz<-4)continue;
+    const dz=r.z-P.z;
+    if(dz<-0.2&&dz>-2&&!r.near){ r.near=true;
+      const dxx=Math.abs(r.x-P.x);
+      if(dxx<r.r+3.6&&P.y<1&&!G.demo&&G.state==='play'){ G.score+=25;
+        floatText(P.x,2.2,P.z+1,'CLOSE! +25','#7fffe0'); SFX.paddle(1);
+        burst((r.x+P.x)/2,0.5,P.z,8,3,0.45,[0.6,1,0.95],0.5,6,1); hud(); } }
+    if(dz>4||dz<-4)continue;
     const dx=r.x-P.x;
     if(dx*dx+dz*dz<(r.r+1.3)*(r.r+1.3)&&P.y<1.15){
       const d=Math.max(0.4,Math.hypot(dx,dz)); P.x-=dx/d*1.4; hurt('You smashed into a rock!');
@@ -856,7 +931,7 @@ function update(dt){
   }
   // wake
   _cd.set(Math.sin(P.yaw),0,Math.cos(P.yaw));
-  wakeMesh.position.set(P.x-_cd.x*5.5,0.06+ (P.y>0.2?0:0),P.z-_cd.z*5.5);
+  wakeMesh.position.set(P.x-_cd.x*5.5,0.16,P.z-_cd.z*5.5);
   wakeMesh.rotation.set(-Math.PI/2,0,-P.yaw);
   MAT.wake.opacity=Math.min(0.6,P.spd/22);
   wakeMesh.scale.set(1+P.spd*0.02,1+P.spd*0.03,1);
@@ -876,14 +951,16 @@ function update(dt){
     spawn(P.x+(Math.random()-0.5)*3,0.15+Math.random()*0.6,P.z+(Math.random()-0.5)*3,0,0.3,-3,0.4,0.6,1,0.95,0.5,2);
   }
   // camera
-  const dist=10.2+P.spd*0.12, hgt=4.9+P.y*0.45;
-  const cx2=P.x-_cd.x*dist, cz2=P.z-_cd.z*dist;
+  const dist=10.6+P.spd*0.17, hgt=5.3+P.spd*0.07+P.y*0.45;
+  const cxx=P.x*0.72+riverX(P.z-12)*0.28;
+  const cx2=cxx-_cd.x*dist, cz2=P.z-_cd.z*dist;
   const sh=G.shake;
   camera.position.x+=((cx2+(Math.random()-0.5)*sh)-camera.position.x)*Math.min(1,d*7);
   camera.position.y+=((hgt+1.2+(Math.random()-0.5)*sh*0.7)-camera.position.y)*Math.min(1,d*5);
   camera.position.z+=((cz2+(Math.random()-0.5)*sh)-camera.position.z)*Math.min(1,d*7);
   G.shake*=Math.exp(-dt*5.5);
-  _v.set(P.x+_cd.x*13,1.6+P.y*0.5,P.z+_cd.z*13);
+  const la=14+P.spd*0.55;
+  _v.set(P.x*0.5+riverX(P.z+la)*0.5,1.9+P.y*0.5,P.z+la);
   camera.lookAt(_v);
   camera.rotateZ(-P.vx*0.012+P.lean*0.06);
   const tf=62+Math.min(14,Math.max(0,P.boost)*2.4);
@@ -896,7 +973,26 @@ function update(dt){
   disc.position.set(P.x+120,LVCFG.w==='night'?150:95,P.z+230);
   if(waterMat.userData.shader) waterMat.userData.shader.uniforms.uTime.value=G.t;
   TEX.water.offset.y=(G.t*0.035)%1;
-  MAT.foamDecal.opacity=0.35+Math.sin(G.t*3)*0.08;
+  MAT.foamDecal.opacity=0.72+Math.sin(G.t*3)*0.1;
+  // ---- rhythm / progress / arrow HUD ----
+  if(!G.demo&&G.state==='play'){
+    const open=(G.t-P.lastStroke)<0.85&&P.lastSide!==0;
+    const want=-P.lastSide;
+    padL.classList.toggle('next',open&&want<0);
+    padR.classList.toggle('next',open&&want>0);
+    boostF.style.width=Math.min(100,P.boost/5.2*100)+'%';
+    vigEl.style.opacity=String(Math.min(0.7,Math.max(0,P.boost-1.4)/3.8*0.7));
+    const pk=Math.min(1,Math.max(0,P.z/LVCFG.len));
+    progF.style.width=(pk*100)+'%'; progDot.style.left=(pk*100)+'%';
+    let ng=null; for(const g of obstacles.gates){ if(!g.passed&&g.z>P.z){ng=g;break;} }
+    if(ng){ _v.set(ng.x,5.6,ng.z).project(camera);
+      if(_v.z<1&&_v.z>-1){ const sx=(_v.x*0.5+0.5)*innerWidth, sy=(-_v.y*0.5+0.5)*innerHeight;
+        garrowEl.style.left=Math.max(34,Math.min(innerWidth-34,sx))+'px';
+        garrowEl.style.top=Math.max(86,Math.min(innerHeight-150,sy))+'px';
+        garrowEl.style.opacity=String(Math.max(0.3,1-(ng.z-P.z)/170));
+      } else garrowEl.style.opacity='0';
+    } else garrowEl.style.opacity='0';
+  } else { garrowEl.style.opacity='0'; vigEl.style.opacity='0'; }
   updateParticles(d); updateRings(dt); updateFloats(dt); updateRain(dt,camera);
   if(G.state==='play') hudTimer();
 }
@@ -964,7 +1060,7 @@ function win(){
   mk('RETRY','alt',()=>startLevel(G.li,false));
   if(G.li+1<LV.length) mk('NEXT RIVER','',()=>startLevel(G.li+1,false));
   mk('LEVELS','ghost',toMenu);
-  show(panelEl,true);
+  G.panelT=setTimeout(()=>show(panelEl,true),950);
 }
 function lose(why){
   if(G.state!=='play')return; G.state='lose';
@@ -977,7 +1073,7 @@ function lose(why){
   const mk=(t,cls,fn)=>{const e=document.createElement('button');e.className='btn '+cls;e.textContent=t;e.onclick=()=>{SFX.ui();fn();};b.appendChild(e);};
   mk('TRY AGAIN','alt',()=>startLevel(G.li,false));
   mk('LEVELS','ghost',toMenu);
-  show(panelEl,true);
+  G.panelT=setTimeout(()=>show(panelEl,true),800);
 }
 function toMenu(){ show(panelEl,false); show(pauseEl,false); buildMenu(); show(menuEl,true); startLevel(Math.min(save.unlocked-1,LV.length-1),true); }
 function togglePause(){
@@ -1003,7 +1099,7 @@ window.DBG={
   st:()=>G.state+' li'+G.li+' hull'+G.hull+' gates'+G.gates+'/'+LVCFG.gates+' z'+P.z.toFixed(0)+'/'+finishZ+' t'+G.timeLeft.toFixed(0)+' score'+G.score+' demo'+G.demo,
   start:i=>startLevel(i,false),
   tp:z=>{P.z=z;P.x=riverX(z);},
-  win:()=>win(), hurt:()=>hurt('test'),
+  win:()=>win(), hurt:()=>hurt('test'), kill:()=>{G.inv=0;hurt('kill test');},
   big:()=>startLevel(7,false), sun:()=>startLevel(6,false), night:()=>startLevel(4,false), storm:()=>startLevel(5,false),
   logs:()=>startLevel(2,false), whirl:()=>startLevel(3,false),
   near:()=>{const o=obstacles.rocks[0]; if(o){P.x=o.x;P.z=o.z-14;}},
