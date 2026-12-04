@@ -1,91 +1,89 @@
 # Kaiju! Toy City Rampage - marathon 21
 
 ## Pitch
-You are a 40 m "toy scale" monster loose in a sunny tilt-shift toy metropolis.
-WASD to lumber, SPACE to leap (hold = higher), SPACE again mid-air to SLAM.
-Walking straight through a building crushes it; the slam is the burst. Flatten X% of the
-city before the clock dies while the army (tanks, jets, missile helis) escalates.
-Stars for speed + HP kept. 6 levels, 4 skins, best scores in localStorage, `#all` unlocks.
+40 m toy-scale monster in a sunny (or dusk / night) tilt-shift toy metropolis. WASD lumber, SPACE leap
+(hold = higher), SPACE again = SLAM. Wrecking builds **ATOMIC CHARGE**: hold **F** to burn a line of
+blocks with your breath, **Q** to ROAR the army apart. Flatten X% of the city before the clock dies
+while tanks, jets, helis, artillery silos and a war mech escalate. 9 levels, 3 skies, 1 boss,
+4 skins, stars + best scores in localStorage, `#all` unlocks everything.
 
 ## Round 1 (kept) - bugs, controls, camera, game feel
-Camera crane/orbit solver (12 candidate angles, occlusion test, lift/pull-in); camera-relative
-WASD, variable jump, slam dive, lean, trample drag; buildings replaced collision with trample
-damage + wobble/flash/topple/rubble; denser city with per-level seed and a guaranteed starter
-ring; full monster rig (neck, hinged jaw, 4 legs, arms, 4-segment tail, back plates, walk cycle);
-enemies that orbit and lead their shots + a global fire gate so the army cannot lock on at once;
-HUD chips + canvas minimap + off-screen threat arrows; pause/restart/blur-pause; 6 tuned levels.
+Camera crane/orbit solver, camera-relative WASD, variable jump, slam dive, full monster rig,
+trample damage + wobble/topple/rubble, enemies that lead their shots + a global fire gate, HUD chips +
+minimap + threat arrows, pause, 6 tuned levels.
 
-## Round 2 (this round) - art direction pass
-Played it with shot.mjs (start, select, first seconds, run, jump, slam, trample, dusk L5/L6,
-pause, win) and looked at every PNG. The 10 worst things:
+## Round 2 (kept) - art direction pass
+Real per-instance facade UV patch (128 px tile = one floor x one bay), podium bases, roof caps, AC
+units, contact-shadow decals, camera safety net + menu hero camera with fold-away starter towers,
+sky shader with sun disc / haze / hills ring, asphalt + crosswalks + raised sidewalks, restyled HUD,
+procedural monster hide, desaturated debris.
 
-1. **The facade UV patch never worked.** `onBeforeCompile` in r187 receives `parameters`, whose
-   `vertexShader` still contains `#include <uv_vertex>` - the old string replace targeted the
-   *resolved* chunk, so it silently did nothing. Every building had ONE giant window per face and
-   read as a cardboard box.
-2. **Camera ended inside buildings.** The solver's last resort was "pull in", which parked the
-   camera in a wall; whole frames were a flat tan slab with the monster hidden.
-3. **Menus showed no monster and leaked UI.** The menu camera orbited the *city* at r=104, so the
-   hero was never on screen; `gotoSel()` never hid `#startScr`, so the title copy bled through the
-   level grid.
-4. **Lighting was flat and one-note.** Single hemi+sun, no sun disc, no fill, no contact shadows -
-   the city floated on a green plane with an empty horizon.
-5. **Dusk levels were a mismatch**: orange sky, midday-lit buildings, near-black asphalt
-   (`map` multiplied a dark `color`).
-6. **Streets were a chessboard**: flat quads, no sidewalks, curbs, crosswalks or road texture.
-7. **HUD**: the chain chip collided with / got clipped by the goal chip, money floated in mid-air
-   at an arbitrary height, HP bar was a bare grey pill, the minimap was a black square of white
-   dots with no goal direction.
-8. **Debris were saturated building-coloured cubes** the size of a car - read as placeholder blocks.
-9. **The monster was a smooth green blob** (no surface detail, spikes flat, 0.82 scale = small).
-10. **No atmosphere**: no hills, no skyline depth, fog started too far out.
+## Round 3 (this round) - NEW CONTENT
+Reviewed with 12+ shot.mjs passes (start, select, L1/L4/L5/L7/L9, beam, roar, silo, boss, win panel).
 
-### What changed
-- **Facades (fixed for real)**: 128px tile = one floor x one bay (reveal, gradient glass with a
-  reflection streak, mullion, sill shadow, plaster grain), tiled per instance with the
-  `aUvw` attribute; patch now appends after `#include <uv_vertex>` and logs if it ever stops
-  matching. Separate dusk tile with warm lit glass + higher metalness/lower roughness.
-- **Buildings**: wide podium base steps every tower off the street, thinner lighter roof cap,
-  instanced rooftop AC units, antennas kept, and a **soft contact-shadow decal under every
-  building** (instanced, `softTexture`) which finally grounds the city.
-- **Camera**: play arm now 40 out / 20.5 up (was 41/23) with the look point lower - the monster is
-  bigger in frame and the roofline clears. Occlusion scoring now prefers **craning up to 52 units**
-  over pulling in, plus a hard safety net that lifts the camera out of any building it lands in.
-- **Menu hero camera**: new `menuOrbit()` samples 28 angles x 12 points for the clearest sight line
-  to the monster and drifts to it; the camera is also lifted out of walls; the 4 starter towers fold
-  away on menus so the plaza is clear; a camera-side fill light keeps the hero out of shadow. The
-  monster is framed off-centre right and the start screen became a left-hand text column over a
-  3D hero shot.
-- **Sky / light**: sky dome shader now has three colour stops, a horizon haze band, a sun disc,
-  inner halo and wide bloom; per-preset sun direction drives the directional light (dusk = low,
-  warm, long shadows), a cool fill light, fog range and exposure. Distant **hill ring** (64 instanced
-  cones, fogged) closes the horizon.
-- **Streets**: asphalt canvas texture with grain and cracks, zebra crosswalks at all 100
-  intersections, and block pads are now raised **sidewalk boxes** with curbs; trees lifted to match.
-- **HUD**: chips restyled (gradient, inner highlight, cool border), goal/time stay centred, the
-  chain chip moved into its own centred wrapper row below them (no more collision/clipping), money
-  became a labelled "WRECKAGE VALUE" panel top-right, HP bar got depth, the level name got a plate,
-  the hint became a slim pill, and the **minimap** was redrawn (gradient, blue roads, gold pulsing
-  ring on the densest standing cluster = where to rampage next).
-- **Monster**: procedural hide texture (dorsal blotches, scale rows, top sheen) on body and belly,
-  emissive-tinted spikes, scale 0.82 -> 0.95.
-- **Debris**: smaller, desaturated toward rubble grey, tighter size range.
-- Level select: lock icons, `x` separators, gold best score, no ghost panel behind.
+### The 10 worst things found
+1. **No mechanics beyond walk + jump.** 90 seconds of the same input; nothing to spend skill on.
+2. **Enemy roster was frozen since round 1** (tank / jet / heli) - no new threat, no set pieces.
+3. **No boss, no peak.** Every level ended the same way: flatten X%.
+4. **One city look for six levels.** Only a tint flag separated them; no night, no reason to replay.
+5. **The camera could end up inside a wall** during play (flat grey slab, monster gone) - seen twice.
+6. **Money popups were unreadable** (dim gold on bright facades, no backdrop).
+7. **Collapsed blocks left a flat pad and vanishing cubes** - destruction had no footprint.
+8. **The beam/crane camera locked behind the monster parked it inside a building** (first attempt).
+9. **Night was impossible** - one hemisphere + sun, everything read as noon.
+10. **Level select broke** with more levels (title clipped, grid overflowed the screen).
 
-Verified with shot.mjs: start (hero), select, first seconds, run, jump, slam, trample chain,
-dusk L5/L6, pause, win panel, restart. **Zero console errors** on every run, ~60 fps.
+### What changed (all of the above fixed)
+- **ATOMIC BREATH (new mechanic).** Charge meter fills from wrecks (+4.5..10 per building, +1/tank-car,
+  +11 tank, +16 silo, +45 mech). Hold **F** (or right mouse) to vent it as a 130-unit beam from the
+  mouth: additive core + glow + muzzle flare + tip sphere + point light, melts buildings/tanks/silos/
+  the mech along the ray, throws sparks, shakes the camera. Movement halves, jaw locks open, and the
+  camera switches to a **beam cam** (orbit limited to +-0.9 rad behind, forced +14 lift, distance 58)
+  so the shot always reads over the roofline.
+- **ROAR (new mechanic).** Q / chip button: 13 s cooldown with an on-screen state chip. Ring shockwave,
+  dust + spark burst, damages nearby blocks, knocks tanks into cooldown, stuns helis, flattens cars,
+  chips the mech, big shake + hit-stop.
+- **Artillery silos (new enemy).** Static launch pad with a spinning radar dish, opening hatch and a
+  blinking beacon. Lobs **ballistic arcing shells** (own gravity, orientation along velocity, smoke
+  trail, 3.4 s landing marker) that leave scorch and flatten blocks in a 14-unit blast. 240 hp,
+  $850, killed by slam / breath / roar. Levels 4+ get them; alert level 1 rolls out more.
+- **MECHA-GORILLA MK.II (boss).** Bipedal war mech: hull, cockpit, visor, shoulder pods with 4
+  barrels, two-segment animated legs, pulsing core. Walks the streets, flattens blocks under it,
+  fires twin spreads, does a stomp shockwave when you get close, and **flattens the city you are
+  trying to flatten** - so it is a real obstacle, not a punching bag. HUD boss bar, pink minimap dot,
+  210 dmg per slam crit, $3000 + charge on the kill, chain of explosions then it topples and sinks.
+  Level 9 opens with one; levels 5-8 send one in at alert level 2.
+- **3 new levels + a third sky.** 7 Neon Night, 8 Iron Rain (both night), 9 Mech Showdown (boss).
+  `SKY_NIGHT` preset: cold moon disc, 520-point star field that follows the camera, tighter fog,
+  exposure 1.5 so the warm lit windows stay the brightest thing on screen. Levels now carry
+  `sky` (0 day / 1 dusk / 2 night), `silos`, `mech` and a one-line blurb shown in level select.
+- **Camera-in-wall fix.** The occlusion solver now runs (over a restricted candidate fan) while the
+  beam cam is active, and always cranes at least +14 during it; the hard safety net still lifts the
+  camera out of any building it lands in.
+- **Persistent rubble.** Every collapse now drops 5 instanced flat-shaded chunks that stay for the
+  whole level (220-slot ring buffer, cleared per level), on top of the scorch decal.
+- **Readable popups** (dark pill backdrop + triple shadow), **compact level-select grid** that fits
+  9 levels, save data padded to 9 slots so old saves still load.
+- Silos on the minimap (orange squares), mech as a pink ring, new DBG hooks (`charge`, `br`, `mech`,
+  `silos`) for testing.
+
+Verified: L1-L9 all start and run, zero console errors, 60 fps / 263 draw calls / 126 k tris on the
+heaviest level (L8 with 3 silos + 3 jets + 3 helis + beam firing).
 
 ## Still weak (next round starts here)
-- **Camera still cranes very high in the densest blocks** (score prefers lift <= 52 over sliding);
-  the monster can end up small in frame. Consider an x-ray fade on the single true occluder instead.
-- **No post-processing**: no bloom on the dusk windows, no depth-of-field on the hero shot; the
-  tilt-shift is only a CSS blur band, which reads as "blurry top/bottom" rather than miniature.
-- **Rubble is still instanced cubes** that vanish; a collapsed block leaves a flat dark pad plus a
-  scorch decal. Persistent rubble mounds would sell destruction much harder.
-- **The monster still has no face read from the chase camera** (you never see the head), no spine
-  bend, no head-look-at, and the walk cycle is still procedural sine.
-- **Enemies are unchanged from round 1** and were not re-reviewed visually this round: tank/jet/heli
-  silhouettes are still basic primitives, jets fly at y=21-34 (often off-frame), no tracer/bomb art.
-- **Dusk is brighter now but still muddy** - the pink asphalt tint and purple fill fight each other.
-- Cars still respawn instantly, no pedestrians, trees/props still indestructible.
-- **No audio check** (headless) and no touch/gamepad support.
+- **No post-processing.** No bloom, so the beam, the moon and the night windows do not glow; the
+  tilt-shift is still a CSS blur band. UnrealBloomPass is vendored and is the obvious next win.
+- **The beam is directional only.** It cannot be aimed independently of the body, has no overheat /
+  charge-up tell before it fires, and the mouth flare is still a plain sphere.
+- **Mech AI is crude**: it walks in a straight line at the player, never uses cover, never retreats,
+  and its stomp is telegraphed only by sound. No second phase, no weak point.
+- **Silos are static targets**: they never move, are easy to ignore, and there is no on-screen
+  "silo located" objective or off-screen arrow for them (threat arrows only track bombs/missiles).
+- **The kaiju still has no face read from the chase camera** (you rarely see the head), no head
+  look-at-target, and the walk cycle is still procedural sine.
+- **Night is darker but not dramatic**: no street glow, no searchlights, no lit-window emissive map
+  (windows are lit only by texture colour), so the city reads flat at distance.
+- **No objective variety yet**: every level is still "flatten X%". A silo-hunt or boss-kill objective
+  type would make the new content matter more.
+- Cars still respawn instantly, no pedestrians, trees/props still indestructible; no audio check
+  (headless) and no touch/gamepad support.
