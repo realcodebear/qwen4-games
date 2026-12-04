@@ -439,22 +439,24 @@ function groundTexture(theme){
   const T = THEMES[theme], S = 512, [c,x] = cvs(S,S);
   const rock = new THREE.Color(T.hills[2]).lerp(new THREE.Color('#b08a68'), 0.62).multiplyScalar(0.86);
   x.fillStyle = '#'+rock.getHexString(); x.fillRect(0,0,S,S);
-  const patch = (px,py,w,h,l,a)=>{
-    x.fillStyle = 'hsla('+(26+l*0.35)+','+(20+l*0.22)+'%,'+(24+l*0.44)+'%,'+(a*0.62)+')';
-    x.fillRect(px,py,w,h);
-  };
-  for(let i=0;i<46;i++){
-    const w = 50+Math.random()*190, h = 34+Math.random()*130;
-    patch(Math.random()*S, Math.random()*S, w, h, 6+Math.random()*26, 0.5);
+  // soft blotches only — hard rectangles tiled across the floor read as a
+  // patchwork quilt of farmland, which is exactly what a gorge floor is not
+  for(let i=0;i<64;i++){
+    const px = Math.random()*S, py = Math.random()*S, r = 30+Math.random()*120;
+    const l = 6+Math.random()*24, a = 0.30+Math.random()*0.30;
+    const g = x.createRadialGradient(px,py,0,px,py,r);
+    g.addColorStop(0,'hsla('+(24+l*0.3)+','+(22+l*0.2)+'%,'+(24+l*0.44)+'%,'+a+')');
+    g.addColorStop(1,'hsla('+(24+l*0.3)+','+(22+l*0.2)+'%,'+(24+l*0.44)+'%,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(px,py,r,0,7); x.fill();
   }
-  // plough lines on some patches
-  x.globalAlpha = 0.09;
-  for(let i=0;i<70;i++){
-    x.fillStyle = Math.random()<0.5?'#000':'#fff';
-    const px = Math.random()*S, py = Math.random()*S;
-    for(let k=0;k<5;k++) x.fillRect(px, py+k*5, 20+Math.random()*50, 1.2);
+  // erosion gullies: long soft dark streaks running down the slope
+  for(let i=0;i<26;i++){
+    const px = Math.random()*S, py = Math.random()*S, len = 60+Math.random()*180, a = (Math.random()-0.5)*0.5;
+    x.save(); x.translate(px,py); x.rotate(a);
+    const g = x.createLinearGradient(0,0,len,0);
+    g.addColorStop(0,'rgba(38,24,20,0)'); g.addColorStop(0.5,'rgba(38,24,20,.20)'); g.addColorStop(1,'rgba(38,24,20,0)');
+    x.fillStyle = g; x.fillRect(0,-4,len,8); x.restore();
   }
-  x.globalAlpha = 1;
   // a winding river across the valley
   const riv = x.createLinearGradient(0,0,S,0);
   riv.addColorStop(0,'rgba(140,180,195,0)'); riv.addColorStop(0.2,'rgba(150,190,205,.45)');
@@ -507,13 +509,32 @@ function wallTexture(theme, shade, ridge, haze){
   const fog = new THREE.Color(T.fog), hz = haze||0;
   const rock = new THREE.Color('#a8836c').lerp(new THREE.Color(T.hills[2]), 0.30)
     .multiplyScalar(k*0.80).lerp(fog, hz*0.72);
-  const dark = rock.clone().multiplyScalar(0.46).lerp(fog, hz*0.25);
+  // a near layer is a silhouette: push it deep into shadow so the embers, the
+  // balloon and the stone columns all read against it
+  if(k < 0.6) rock.lerp(new THREE.Color('#33202c').lerp(new THREE.Color(T.hills[0]), 0.34), 0.60);
+  const dark = rock.clone().multiplyScalar(0.40).lerp(fog, hz*0.25);
   // the ridge sits low: mesas rise out of the valley, the sky above stays open
   const RIDGE = S*(ridge==null?0.58:ridge);
-  const top = i => RIDGE - Math.sin(i*0.0091)*30 - Math.sin(i*0.0273+1.7)*13
-                     - Math.abs(Math.sin(i*0.0063+0.4))*26 - Math.abs(Math.sin(i*0.041+2.2))*9
-                     - Math.abs(Math.sin(i*0.089+0.9))*4;
-  const g0 = x.createLinearGradient(0,RIDGE-70,0,S);
+  // flat-topped mesa buttes rising out of a rolling ridge: the silhouette of an
+  // eroded plateau, not a row of dunes
+  const BUT = [];
+  for(let i=0;i<14;i++) BUT.push({x:Math.random()*S, w:22+Math.random()*60, h:20+Math.random()*96,
+                                 t:(Math.random()-0.5)*10});
+  const mesa = i => {
+    let v = 0;
+    for(const b of BUT){
+      let d = Math.abs(i-b.x); d = Math.min(d, S-d);                 // wrap
+      const e = Math.max(0, 1 - d/b.w);
+      const flat = e<0.06 ? 1 : (e>0.94 ? 0 : 1);                    // near-vertical walls
+      v = Math.max(v, b.h * (flat ? 1 : Math.pow(e,0.32)));
+    }
+    return v;
+  };
+  const top = i => RIDGE - mesa(i)
+                     - Math.sin(i*0.0131)*13 - Math.sin(i*0.0373+1.7)*7
+                     - Math.abs(Math.sin(i*0.0089+0.4))*17 - Math.abs(Math.sin(i*0.061+2.2))*6
+                     - Math.abs(Math.sin(i*0.135+0.9))*2.6;
+  const g0 = x.createLinearGradient(0,RIDGE-110,0,S);
   g0.addColorStop(0, '#'+rock.clone().lerp(new THREE.Color('#ffe0b8'),0.22).getHexString());
   g0.addColorStop(0.40, '#'+rock.getHexString());
   g0.addColorStop(1, '#'+dark.getHexString());
@@ -523,29 +544,29 @@ function wallTexture(theme, shade, ridge, haze){
   x.save(); x.clip();
   x.fillStyle = g0; x.fillRect(0,0,S,S);
   // strata: wavy bands, never a barcode
-  for(let i=0;i<26;i++){
-    const y = RIDGE-60 + i*(S-RIDGE+80)/26 + Math.random()*6, h = 5+Math.random()*17;
+  for(let i=0;i<34;i++){
+    const y = RIDGE-120 + i*(S-RIDGE+140)/34 + Math.random()*6, h = 4+Math.random()*15;
     const a = 0.06+Math.random()*0.13;
-    x.fillStyle = (i%3===0) ? 'rgba(46,26,34,'+a+')' : 'rgba(255,228,196,'+(a*0.8)+')';
+    x.fillStyle = (i%3===0) ? 'rgba(40,22,30,'+(a*0.8)+')' : 'rgba(255,228,196,'+(a*0.35)+')';
     x.beginPath(); x.moveTo(0, y);
     for(let px=0;px<=S;px+=32) x.lineTo(px, y + Math.sin(px*0.017 + i*1.3)*4 + Math.sin(px*0.005+i)*3);
     for(let px=S;px>=0;px-=32) x.lineTo(px, y+h + Math.sin(px*0.017 + i*1.3)*4 + Math.sin(px*0.005+i)*3);
     x.closePath(); x.fill();
   }
   // vertical fissures and erosion flutes
-  for(let i=0;i<50;i++){
+  for(let i=0;i<20;i++){
     let px = Math.random()*S, py = top(Math.random()*S);
-    x.strokeStyle = 'rgba(30,16,24,'+(0.06+Math.random()*0.16)+')';
-    x.lineWidth = 1+Math.random()*3.0;
+    x.strokeStyle = 'rgba(30,16,24,'+(0.04+Math.random()*0.09)+')';
+    x.lineWidth = 1+Math.random()*2.0;
     x.beginPath(); x.moveTo(px,py);
     while(py<S){ py += 12+Math.random()*30; px += (Math.random()-0.5)*10; x.lineTo(px,py); }
     x.stroke();
   }
   // sunlit ledges
-  for(let i=0;i<10;i++){
-    const y = RIDGE + 14 + Math.random()*(S-RIDGE-24);
-    x.fillStyle = 'rgba(255,214,164,'+(0.05+Math.random()*0.09)+')';
-    x.fillRect(0, y, S, 3+Math.random()*9);
+  for(let i=0;i<7;i++){
+    const y = RIDGE + 14 + Math.random()*(S-RIDGE-24), w = S*(0.25+Math.random()*0.5);
+    x.fillStyle = 'rgba(255,214,164,'+(0.04+Math.random()*0.07)+')';
+    x.fillRect(Math.random()*(S-w), y, w, 3+Math.random()*8);
   }
   for(let i=0;i<1200;i++){
     x.fillStyle = Math.random()<0.5 ? 'rgba(255,232,200,'+(Math.random()*0.09)+')'
@@ -553,7 +574,7 @@ function wallTexture(theme, shade, ridge, haze){
     x.fillRect(Math.random()*S, Math.random()*S, 1+Math.random()*4, 1+Math.random()*3);
   }
   x.restore();
-  x.strokeStyle = 'rgba(255,206,158,'+(0.30*k)+')'; x.lineWidth = 3;
+  x.strokeStyle = 'rgba(255,214,170,'+Math.min(0.75, 0.20+0.55*k)+')'; x.lineWidth = 3.5;
   x.beginPath();
   for(let i=0;i<=S;i+=4) (i?x.lineTo(i,top(i)+1.5):x.moveTo(i,top(i)+1.5));
   x.stroke();
@@ -869,6 +890,12 @@ function burst(pool, x,y,z, count, opt){
   }
 }
 /* ============================ world / course ============================ */
+// One warm sandstone for every canyon, only nudged by the theme light, so the
+// obstacle stone never turns green or grey and always reads as rock.
+function stoneTint(T){
+  const night = T.grass === '#4d6f52';
+  return new THREE.Color('#cf9a6c').lerp(new THREE.Color(night ? T.hills[0] : T.hills[0]).multiplyScalar(night?0.55:0.92), night?0.52:0.16);
+}
 const DEPTH = 5.0;   // depth of every stone block (the game is a 2.5D side-scroll)
 let world = null, course = null, disposables = [];
 function disposeWorld(){
@@ -1197,7 +1224,7 @@ function buildWorld(idx){
   /* ---- sky, fog, lights ---- */
   const skyT = skyTexture(course.theme); disposables.push(skyT);
   scene.background = skyT;
-  scene.fog = new THREE.Fog(T.fog, 46, 235);
+  scene.fog = new THREE.Fog(new THREE.Color(T.fog).multiplyScalar(0.72), 38, 196);
   // the theme suns are very orange; pulling them toward white keeps stone and
   // foliage reading as their own colour instead of turning everything salmon
   sun.color.setHex(T.sun).lerp(_white, 0.30); hemi.color.setHex(T.hemi);
@@ -1217,8 +1244,8 @@ function buildWorld(idx){
     const t = hillTexture(course.theme, 3); disposables.push(t);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1200,60),
       new THREE.MeshBasicMaterial({map:t, transparent:true, depthWrite:false, fog:false,
-        color:new THREE.Color(T.hills[1]).lerp(new THREE.Color(T.sky[2]), 0.62), opacity:0.85}));
-    m.position.set(course.len*0.5, 26, -210);
+        color:new THREE.Color(T.hills[1]).lerp(new THREE.Color(T.sky[2]), 0.72), opacity:0.55}));
+    m.position.set(course.len*0.5, 34, -210);
     m.userData.px = 0.58;
     m.renderOrder = -13;
     world.add(m);
@@ -1227,21 +1254,27 @@ function buildWorld(idx){
   /* ---- THE CANYON: two stratified rock walls behind the flight lane. Without
          them the corridor is empty sky; with them the shot is a gorge. ---- */
   {
-    const mkWall = (px, z, hgt, shade, op, rep, ridge, haze)=>{
-      const t = wallTexture(course.theme, shade, ridge, haze); disposables.push(t);
+    // A wall plane of height hgt spans world y = [-11, hgt-11]; a ridge drawn at
+    // canvas fraction f therefore sits at y = (hgt-11) - f*hgt. We place the two
+    // ridges deliberately: the near one crosses mid-corridor so it gives the shot
+    // a hard horizon behind the balloon, the far one sits above the cloud deck.
+    const mkWall = (px, z, hgt, shade, op, rep, ridgeFrac, haze, baseY, tint)=>{
+      const t = wallTexture(course.theme, shade, ridgeFrac, haze); disposables.push(t);
       t.wrapS = THREE.RepeatWrapping; t.repeat.set(rep, 1);
       const m = new THREE.Mesh(new THREE.PlaneGeometry(course.len+320, hgt),
-        new THREE.MeshBasicMaterial({map:t, transparent:true, depthWrite:false, fog:true, opacity:op}));
-      m.position.set(course.len*0.5, hgt*0.5 - 11, z);
+        new THREE.MeshBasicMaterial({map:t, color:tint||0xffffff, transparent:true, depthWrite:false,
+          fog:true, opacity:op}));
+      m.position.set(course.len*0.5, hgt*0.5 + baseY, z);
       m.userData.px = px; m.renderOrder = -9;
       world.add(m); return m;
     };
-    const H = course.ceiling + 30;
-    // far range: hazed and high, it closes the valley
-    // far range: hazed and higher up, it closes the valley behind the flight lane
-    mkWall(0.58, -64, H*1.30, 0.70, 0.96, Math.max(4, Math.round(course.len/120)), 0.56, 0.34);
-    // near wall: dark rock in shadow, low, so the sky, the stone and the embers pop
-    mkWall(0.82, -18, H,      0.30, 0.99, Math.max(3, Math.round(course.len/70)), 0.80, 0.05);
+    // far range: pale, hazed, its ridge high above the deck — it closes the valley
+    mkWall(0.50, -96, (course.ceiling+52), 0.92, 0.94, Math.max(4, Math.round(course.len/130)), 0.42, 0.62, -13);
+    // near range: a dark eroded ridge whose crest crosses mid-corridor, far enough
+    // back that it silhouettes instead of smearing across the whole shot
+    const nearTint = new THREE.Color('#6d4351').lerp(new THREE.Color(T.hills[0]), 0.34)
+      .lerp(new THREE.Color(T.sky[3]), 0.22);
+    mkWall(0.72, -36, (course.ceiling+14), 0.40, 0.99, Math.max(3, Math.round(course.len/105)), 0.46, 0.14, -10, nearTint);
   }
 
   /* ---- ground ---- */
@@ -1284,21 +1317,23 @@ function buildWorld(idx){
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pv = new THREE.Vector3();
   const _ax = new THREE.Vector3(0,1,0);
 
-  /* ---- mid-ground trees: conifers and round copses, varied in size and tint ---- */
-  const treeGeo = new THREE.ConeGeometry(2.4, 8.4, 7);
-  const treeMat = new THREE.MeshStandardMaterial({color:new THREE.Color(T.hills[0]).lerp(new THREE.Color(T.grass),0.20), roughness:1, flatShading:true});
+  /* ---- mid-ground vegetation: dry canyon scrub and dead stands. Nothing in a
+         rock gorge is lush green — every plant colour is pulled to olive/khaki. ---- */
+  const scrubCol = new THREE.Color('#8d7c46').lerp(new THREE.Color(T.hills[1]), 0.22).multiplyScalar(0.80);
+  const treeGeo = new THREE.ConeGeometry(1.7, 7.6, 6);
+  const treeMat = new THREE.MeshStandardMaterial({color:scrubCol, roughness:1, flatShading:true});
   const trees = new THREE.InstancedMesh(treeGeo, treeMat, 54);
   for(let i=0;i<54;i++){
     const x = -30 + R2()*(course.len+80), z = -60 - R2()*26;
-    pv.set(x, groundY(Math.max(0,x)) + 3.4, z);
+    pv.set(x, groundY(Math.max(0,x)) + 3.0, z);
     const s = 0.7+R2()*1.0; sc.set(s, s*(0.85+R2()*0.5), s);
     q.setFromAxisAngle(_ax, R2()*6.28);
     m4.compose(pv,q,sc); trees.setMatrixAt(i,m4);
   }
   trees.instanceMatrix.needsUpdate = true; trees.receiveShadow = true; world.add(trees);
   // broadleaf trees: a trunk plus a two-lobe crown, so they never read as boulders
-  const leafCol = new THREE.Color(T.grass).multiplyScalar(0.44).lerp(new THREE.Color('#123a26'), 0.50);
-  const crownGeo = new THREE.IcosahedronGeometry(2.5, 1);
+  const leafCol = new THREE.Color('#7e7340').lerp(new THREE.Color(T.hills[1]), 0.20).multiplyScalar(0.72);
+  const crownGeo = new THREE.IcosahedronGeometry(2.2, 1);
   const crownMat = new THREE.MeshStandardMaterial({color:leafCol, roughness:1, flatShading:true});
   const trunkGeo = new THREE.CylinderGeometry(0.26, 0.42, 3.2, 6);
   const trunkMat = new THREE.MeshStandardMaterial({color:new THREE.Color('#6b4a34'), roughness:1});
@@ -1321,7 +1356,7 @@ function buildWorld(idx){
   {
     const bushGeo = new THREE.IcosahedronGeometry(1, 0);
     const bushMat = new THREE.MeshStandardMaterial({
-      color:new THREE.Color(T.grass).multiplyScalar(0.30).lerp(new THREE.Color('#16351f'), 0.45),
+      color:new THREE.Color('#6f6638').lerp(new THREE.Color(T.hills[1]), 0.18).multiplyScalar(0.70),
       roughness:1, flatShading:true});
     const NB = 200;
     const bushes = new THREE.InstancedMesh(bushGeo, bushMat, NB);
@@ -1496,8 +1531,9 @@ function buildWorld(idx){
     });
     const geo = mergeGeometries(parts, false);
     parts.forEach(p=>p.dispose());
-    const mat = new THREE.MeshStandardMaterial({map:TEX.stone, color:0xd6c8c4, roughness:0.95, metalness:0.02,
-      flatShading:true});
+    const stoneCol = stoneTint(T);
+    const mat = new THREE.MeshStandardMaterial({map:TEX.stone, color:stoneCol, roughness:0.95, metalness:0.02,
+      flatShading:true, emissive:stoneCol.clone().multiplyScalar(0.18)});
     const im = new THREE.Mesh(geo, mat);
     im.castShadow = true; im.receiveShadow = true;
     world.add(im);
@@ -1505,7 +1541,7 @@ function buildWorld(idx){
   }
   if(course.circles.length){
     const geo = new THREE.IcosahedronGeometry(1,1);
-    const mat = new THREE.MeshStandardMaterial({map:TEX.stone, color:0xd8cac6, roughness:0.95, flatShading:true});
+    const mat = new THREE.MeshStandardMaterial({map:TEX.stone, color:stoneTint(T), roughness:0.95, flatShading:true});
     const im = new THREE.InstancedMesh(geo, mat, course.circles.length);
     im.castShadow = true; im.receiveShadow = true;
     const R5 = rnd(idx*53+7);
@@ -2861,7 +2897,7 @@ if(ahash){
     }
   }, 200);
 }
-window.__eb = {startLevel, LEVELS, P, save, AUTO, get course(){return course;},
+window.__eb = {startLevel, LEVELS, P, save, AUTO, scene, get world(){return world;}, get course(){return course;},
   get st(){ return [state, 't'+time.toFixed(1), 'x'+P.x.toFixed(0), 'y'+P.y.toFixed(1), 'vy'+P.vy.toFixed(1),
             'heat'+P.heat.toFixed(2), 'hp'+P.hearts, P.emb+'/'+course.need, 'fps'+fps.toFixed(0)].join(' '); }};
 </script>
