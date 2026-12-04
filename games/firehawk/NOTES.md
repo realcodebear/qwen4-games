@@ -1,124 +1,87 @@
 # FIREHAWK — firefighting helicopter
 
 ## Pitch
-Hover a rescue helicopter over a burning dusk city and hold F to douse every rooftop fire
-before the clock runs out or three buildings come down.
-Loop: see a blaze (flame + smoke column + HUD marker) -> fly it -> hover and spray ->
-manage the tank -> chain blazes for a combo.
+Hover a rescue helicopter over a burning dusk city and soak every rooftop fire before the
+clock runs out or three buildings come down.
+Loop: see a blaze (flame + smoke column + HUD marker) -> fly it -> hover and SOP it for
+several seconds -> manage the tank -> chain blazes for a combo -> beat your bonus objectives.
 
 ## Structure
-11 missions + an ENDLESS mode (level-select cards, 3 stars + best time/score in localStorage,
-`#all` unlocks, the endless card is always open).
-Each mission adds one idea: taller towers -> combos -> climb -> crosswind (4) -> night (5)
--> rain halves tank refill (6) -> fires start half-burning (7) -> everything (8).
-Start -> level select -> play -> win/lose panel. ESC pause, R restart, M mute.
-HUD: objective chip, score+combo, timer bar, buildings-saved houses, water tank, alert line.
+11 missions + an ENDLESS mode (level-select cards with stars, best score, 3 stars +
+localStorage, `#all` unlocks, the endless card is always open).
+Each mission adds one idea: taller towers -> combos -> fire spread + SURGES -> crosswind (4)
+-> night (5) -> rain (6) -> pre-burning (7) -> everything (8) -> car fires (9) -> rescues (10)
+-> gas cylinders (11) -> Night Siege endless.
+Start -> level select -> play -> win/lose panel with rank. ESC pause, R restart, M mute.
 
-## Round 1 — bugs, controls, camera, game feel
-Flight model + chase camera rewritten; fires rebuilt (flame cone, glow, embers, smoke, sky beam);
-screen-space fire markers with distance/progress; rooftop collision only below rooflines;
-water jet shader + impact mist + reticle; balance retuned so missions are winnable; fog pushed
-back, ground/road texture, kerbs, rooftop clutter, street lamps; HUD rebuilt at 10 Hz;
-leaks/stale arrays/blur-key bugs fixed.
+## Rounds 1-3 (summary)
+- **R1** flight model + chase camera rewritten; fires rebuilt; rooftop collision; water jet +
+  reticle; balance pass; street furniture; HUD at 10 Hz.
+- **R2** art direction: nested flame sheets, camera kept the horizon, cool dusk palette,
+  real asphalt/facade/roof/pavement textures, instanced parked traffic, richer HUD panels.
+- **R3** killed the black-frame bloom bug (8-bit composer target), one shared window layout for
+  albedo + emissive, real outskirts, silhouette variety, tactical minimap, and the CONTENT:
+  burning cars, civilian winch rescues, exploding gas cylinders, fire spread, hull damage,
+  3 new missions and ENDLESS Night Siege.
 
-## Round 2 — focus: visual quality and art direction
-### The 10 worst problems found (screenshots first, then fixed)
-1. **The fire was a white ball.** Additive orange glow disc + additive flame stacked to >1 RGB,
-   so ACES + bloom turned every blaze into a featureless white blob — you could not tell fire
-   from a street lamp. Now: nested flame sheets with a noise "licking tongue" shader whose blue
-   channel stays near zero (deep red base -> orange body -> yellow tip), a tighter inner core,
-   a burnt scorch decal with a hot emissive core, and a much dimmer roof glow.
-2. **Bloom blew the whole screen to black** next to a fire (strength 0.80 -> NaN in the blur chain).
-   Retuned to strength 0.62 / radius 0.55 / threshold 0.98 so only true highlights bloom.
-3. **The camera was a top-down sandbox view** with no horizon: 14 m out, 7 m up, looking down at
-   streets. Now a cinematic chase cam (20-27 m, 8-11 m up, side offset) that keeps the horizon and
-   the skyline in frame, and that DROPS its aim point to the roof when you are working a blaze so
-   the fire is never cut off at the bottom of the screen.
-4. **The helicopter hid the fire.** A work-cam blend swings the camera round and to the side and
-   biases the aim point towards the blaze, so heli and fire are both in frame while spraying.
-5. **The city was one muddy brown plane.** Fog/palette re-tuned from brown-plum to cool blue-violet
-   dusk with warm sunset accents; asphalt rebuilt (cool grain, tar seams, kerb edge lines, dashed
-   centre line, real zebra crossings that tile seamlessly, stop lines, manholes, oil stains).
-6. **Facades were white noise.** New 192x384 facade: vertical sun/shade gradient, pilasters, floor
-   slabs, framed glass with sky reflections, per-building UV offsets, darker base tones and a
-   separate warm-window emissive map so lit windows read as light, not as painted dots.
-7. **Rooftops and pavements were flat colours.** Added a gravel/tar roof texture and a paving-slab
-   texture for the kerb plates; the kerb overhang was also narrowed so the streets are 9 m wide
-   instead of 7.6 m and the road markings finally fit.
-8. **Nothing filled the streets.** Instanced parked traffic (body + cabin, per-instance colour)
-   parked against the kerbs down every street arm; sky gained a sun bloom, fbm cloud bands and
-   horizon haze so the top of the frame is not an empty gradient.
-9. **The heli read as a red ball with a white slab.** Cream belly shrunk to a band + flank rescue
-   stripe, and a soft additive rotor-blur disc with radial spokes replaces the static sticks.
-10. **HUD/markers/reticle looked placeholder.** Panels got a lit left accent edge, blur and inner
-    highlight; SCORE gained a label; the water tank became a segmented glowing gauge in its own
-    panel; the targeting reticle is now a real reticle (arc, ticks, centre dot) that is subtle and
-    cool-coloured instead of a big flat green ring.
+## Round 4 (this round) — focus: fun and depth
+### The 10 worst problems found by playing it (screenshots first)
+1. **The water jet — the core verb — was a pale white ghost cone.** Additive, no structure,
+   and the "edge" term was keyed off `uv.x` which on a cylinder is a *seam*, not a silhouette,
+   so half the tube was white and half was gone. Rebuilt from scratch: a normal-blended water
+   body with a fresnel rim (clear down the middle, bright where the sheet turns away),
+   scrolling foam, grain, a bright pressurised core, an impact mist fan, and a hose ARC that
+   bends with the helicopter's velocity in the vertex shader.
+2. **Every blaze rendered as a cream/white traffic cone.** The flame was ADDITIVE, so over a
+   dusk sky it saturated past 1.0 and ACES + bloom bleached it; DoubleSide drew the near and
+   far wall of the cone, doubling it again. Now the flame body uses NORMAL blending with a
+   saturated red->orange->yellow ramp, plus a dark smoke shell inside it for volume and a small
+   additive hot core for glow. It finally reads as fire at 20 m and at 100 m.
+3. **Dousing was a 1-second button press** (0.95/s). No hover tension at all. Now 0.52/s scaled
+   by accuracy (0.38..1.0) so a blaze takes 2.5-6 s of *dead-centre* hovering, the water also
+   COOLS the fire while you work (a partial pass buys real time), the tank drains faster, and a
+   new on-screen **SOPRING BLAZE** meter shows the progress where you are looking.
+4. **Fires were tiny next to the towers** and looked like props. Bigger flame geometry, a scorch
+   patch that grows with heat, a wider glow pool, more/larger flame particles.
+5. **No reason to replay a mission you had already beaten.** Added per-mission **BONUS
+   OBJECTIVES** (no losses, x3 combo, early finish, rescue all, all cars out) worth 600-900 each,
+   shown as HUD chips, awarded live with a popup, and listed with stars on the results screen.
+6. **The results screen was two lines of text.** Now: S/A/B/C rank badge, animated star row,
+   score with NEW BEST flag, a full stat table (fires, civilians, buildings, airframe, best
+   combo, time, surges, bonuses) and the bonus objective checklist.
+7. **Markers piled into an unreadable stack** on the screen edge in busy missions. Rewritten:
+   candidates are gathered, sorted by distance, capped, and de-stacked by nudging down until
+   they clear each other; off-screen clamping bounds tightened so they stay clear of the HUD.
+8. **The clock was a formality** — nothing happened mid-mission. Missions 3+ now get **FIRE
+   SURGES**: two timed events that ignite a fresh blaze with a siren, flash, shake and ember
+   burst, so the difficulty ramps inside a mission instead of only between missions.
+9. **Pop-ups landed on the minimap and on each other** ("FIRE OUT! +150" over the map). They
+   are now kept out of the HUD corners, de-stacked when several fire at once, and smaller.
+10. **The audio was static.** The rotor is now a real engine: pitch and filter open with
+    airspeed, an airflow bed fades in as you speed up, and a low pulsing **tension drone**
+    swells while a building is near collapse. The win now hits with a 0.4 s slow-motion beat,
+    a flash and an ALL CLEAR pop-up.
 
-Also: water jet toned down (it was a screen-filling white blowout), fire sky-beam dimmed to a
-faint warm shaft, spray droplets made smaller and bluer.
-
-## Round 3 (this round) — focus: NEW CONTENT + the black-frame bug
-### The 10 worst problems found (screenshots first, then fixed)
-1. **THE WHOLE FRAME WENT BLACK** whenever you sprayed on top of a blaze (reproduced twice).
-   It was the bloom: the additive fire + water stack overflows the half-float composer target and
-   the blur mips go Inf -> NaN. **FIXED PROPERLY** — the composer now renders into an 8-bit
-   (`UnsignedByteType`, samples:4) target so values clamp to [0,1] before the bloom ever sees them;
-   OutputPass still tone maps at the end. Bloom can no longer kill the game.
-2. **The city was TV static.** `facadeTex()` and `winTex()` each rolled their own random window
-   grid, so the emissive "lit windows" landed on top of unrelated dark glass; on top of that the UV
-   repeat was 1 tile per 4 m, i.e. 0.7 m windows. Now ONE window layout is shared by the albedo and
-   the emissive map, and the repeat is 14 m x 28 m (2.3 m windows, 2.1 m floors). Every tower reads
-   as a building now. Plus 3 brightness tiers per facade so neighbours never glow identically.
-3. **The outskirts were flat purple placeholder slabs** filling the top half of every daytime shot.
-   They are real facades + windows now, tinted into the haze, and two big back-side haze cylinders
-   dissolve the far skyline into the sky (aerial perspective).
-4. **No new content** (the round brief): added burning street vehicles, civilians to winch out,
-   gas cylinders that explode, fire that spreads between buildings, 3 new missions and an ENDLESS
-   mode. See below.
-5. **Buildings were all the same box.** Heights now follow a curve towards the city centre and tall
-   ones get setbacks, crowns, spires and mast beacons, so the skyline has a core and a silhouette.
-6. **The camera framed a street fire without the helicopter** (aim point dropped to y+3.5, heli left
-   the shot entirely). The work-cam now clamps its aim to 11 m below the heli and pulls back when
-   you are high above a low fire.
-7. **Every surface turned red mud at dusk**: the sun colour was fully saturated and intensity 1.7x.
-   Sun colour is now lerped 34% to warm white at 1.35x, and a cool fill light from the camera side
-   stops the shaded faces going pure black.
-8. **The HUD could not tell you anything about a 9-fire mission**: added a 190px tactical minimap
-   (blocks, fires with heat size + douse arc, red dots for gas cylinders, cyan for civilians, heli
-   arrow), objective chips (CAR FIRES / RESCUE), and an AIRFRAME (hull) row.
-9. **Smoke hid the fire you were working** — shorter life, smaller, lighter grey, fewer particles.
-10. **The rotor blur disc was an opaque grey umbrella** across the frame at 0.30 opacity; now 0.15.
-
-### What is new (content)
-- **Burning vehicles (mission 9 "Ember Rain", endless waves 3+)** — small blazes at street level
-  between the towers, so you have to fly LOW through the canyons. They count as a separate objective
-  chip and score; leave one too long and it fuel-bursts (damage + knockback if you are close).
-- **Civilians (mission 10 "Highrise Rescue", 11, endless 2+)** — a waving figure on a roof with a
-  cyan ring and light beam. Hover SLOW (<7.5 m/s) within 6 m for 2.4 s: a winch cable drops, the
-  progress ring fills, +300 and a combo tick. They are a hard win requirement.
-- **Gas cylinders (mission 11, endless 4+)** — red tanks bolted to burning roofs. They cook while the
-  blaze burns and cool while you spray it; at 100% the roof explodes (building lost, 90 fire
-  particles, hull damage + a big shove if you are near, and the fire spreads).
-- **Fire spread** — from mission 3 on, a blaze that reaches 100% ignites its nearest neighbour
-  (siren, red flash, ember burst). Triage became a real skill.
-- **Airframe / hull** — 3 pips; blasts and fuel bursts damage it, 0 = FIREIGHTER DOWN panel.
-- **3 new missions** (Ember Rain, Highrise Rescue, Chemical Block) and **ENDLESS "Night Siege"**:
-  waves of increasing size, car fires and tanks and civilians unlocked as the waves go on, no clock,
-  best score saved, 1-3 stars by wave reached. The endless card is always unlocked.
+### Also changed
+- Camera aim leans towards the nearest objective out to 75 m (was 34 m), so the blaze you are
+  flying to is in frame while you close on it, not only once you are on top of it.
+- Streets were a black void at dusk: the road plane is brighter and self-lit.
+- Level-select cards show BEST score; "COMBO x1" no longer displays; `surges` tag on cards.
 
 ## Still weak (start the next round here)
-- **The water jet is still a pale plume.** It is the core verb and it still reads weakly; it needs a
-  real hose arc (a curved tube from the nozzle to the impact), a wider mist fan at the bottom and a
-  less additive look. Highest value remaining fix.
-- **Difficulty is computed, not playtested.** The new hazards were never played through by hand:
-  the gas cylinder fuse (~20 s from full heat), the winch speed gate and the endless wave ramp are
-  all guesswork. A real playtest pass is needed, especially for missions 9-12.
-- **The camera still clips** a setback/crown when you hover next to a tower at low altitude (the
-  push-out only considers the main roof box, not the new setbacks).
-- **Rain is still cosmetic + a tank nerf** — it should also reduce visibility and add a light drag.
-- **Sound is untested by ear** (rotor, spray, fire bed, alarms, boom, winch all tuned blind).
-- **The streets are still empty of people/traffic in motion**; the parked cars are static.
-- **Civilians are only on roofs**; a street-level rescue (from a balcony or a car) would add variety.
-- **No mid-level escalation music/tension** — the fire bed audio is the only dynamic element.
-- The **fire is still small** relative to the towers; a big blaze should look like it is eating a roof.
+- **Difficulty is still not playtested end to end.** I verified a single blaze takes ~4 s and
+  that the tank lasts ~2 fires, but nobody has finished mission 8 or wave 6 of the siege.
+  With slower dousing + surges the later missions may now be unfair; the numbers need a real
+  pass, and the surge count may need to scale with mission index.
+- **The flame is still a cone.** The fresnel/normal-blend pass made it read as fire, but the
+  silhouette is smooth up close — it wants crossed billboard cards or a proper volumetric.
+- **The camera still loses the helicopter** when you spin hard (camYaw lag puts it behind the
+  camera for ~0.5 s) and it still clips setbacks/crowns at low altitude.
+- **Bonus objectives are only shown as short chips**; the player has to guess what "x3 COMBO"
+  means. A tooltip or a line on the level-select card would fix it.
+- **No street-level content yet**: cars are parked, civilians are only on roofs, and a burning
+  car fire is the only thing down in the canyons.
+- **Rain is still cosmetic + a tank nerf** (no visibility loss, no drag).
+- **No music**, only beds and stingers; the tension drone is the only dynamic element.
+- The **endless mode** was not played past wave 2; the wave ramp and the car/civ/tank unlocks
+  are still guesswork.
