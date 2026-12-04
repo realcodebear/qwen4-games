@@ -1,130 +1,109 @@
 # Neon Drift — iteration notes
 
-## Round 2 (art direction pass — "nothing may look placeholder")
+## Round 3 — NEW CONTENT (threats, pickups, sectors, a new mode) + car/lighting pass
 
-Rounds 1–4 (see git history / old notes below) fixed the *game*: levels, sectors, stars,
-unlocking, a readable car silhouette, the road shader, the FX pool. Round 2 was purely about
-how it **looks**, and it started from ~35 screenshots (menu, first seconds, lane change, jump,
-boost, gate, void, slalom, crash, win panel, lose panel, pause, `#all`).
+Focus this round was real content; everything old still works (sectors 1-6, endless,
+stars, unlocks, `#all`).
 
-### The 10 worst problems at the start of this round
+### The 10 worst problems at the start of this round (from 8 screenshots)
 
-1. **The overhead arches were the ugliest thing in the game.** Two 15 m boxes at ±14.2 with a
-   beam on top, tilted by the full road bank: they rendered as skewed neon rectangles cutting
-   across the sun and sky. Every single screenshot had one. Pure debug-wireframe read.
-2. **The skyline was pixel confetti.** One 64×64 texture of randomly-coloured, randomly-sized
-   rectangles with a 62 % skip, stretched by the box scale. No regular grid, no per-building
-   palette, crowns floating 0.075 units above the roofs, no spires, no base contact.
-3. **The car read as a face, then a boat, then a van.** Two bright round thruster cores side by
-   side = eyes; a 2.1 m cyan wing bar over the roof = a handle; a 2.12 × 5.0 box = a slab.
-4. **The whole frame was muddy.** No tone mapping, a heavy CSS vignette, and mid-tones collapsing
-   to black. Contrast was carried entirely by the neon.
-5. **The road was flat blue-grey paint.** Plain white dashes with no glow, no reflection, nothing
-   to give depth toward the horizon.
-6. **Lamp posts were floating white bars.** The 0.16-unit dark mast was invisible at every
-   distance, so only the bloomy head showed.
-7. **Boost looked like a broken lens.** A full-frame radial blur smeared the sun and the whole
-   skyline, and 70 white "laser" streaks sat in a ring that crossed the sky and the sun.
-8. **The mountains were invisible.** Filled with 0x090320 against a 0x160530 sky: only the crest
-   line showed, so the ridges read as stray glowing wires near the road.
-9. **The HUD was generic.** Grey rectangles, a plain sans numeral, flat 6 px strips for goal and
-   boost. Nothing about it belonged to a synthwave world.
-10. **Start / pause / game-over were flat translucent slabs** that hid the game and looked like
-    form dialogs.
+1. **The game had three threats total.** Gate, pod, void. Six sectors were the same
+   three objects at different densities, so sector 6 felt identical to sector 2.
+2. **Sector 1 was empty for hundreds of metres** — six consecutive in-game screenshots
+   showed exactly one barrier on the whole road.
+3. **The car was the ugliest object in the game.** A raised rear wing with endplates
+   read as a letter **M** sitting on the roof; the canopy was a dark lump; ~14 tiny
+   4 cm neon strips on the deck turned the top into confetti.
+4. **The whole car was pink.** A magenta key light (1.7) + a magenta kick (0.95) + a
+   magenta point light (6) on a violet hull erased the "cyan car" design completely.
+5. **The trails were whiskers.** A vertical ribbon seen edge-on stuck out of the flanks
+   as two thin pink lines whenever the car changed lane.
+6. **Lamp posts were a fence of fat lilac columns** every 15 m at ROAD_HALF+2.1, so
+   they crowded the playfield and read brighter than the road edges.
+7. **No pickups besides orbs**, so there was nothing to steer *toward* — every decision
+   was "avoid".
+8. **No mistake was ever recoverable.** One clip and the run was over; no shield, no
+   comeback, no "one more try because I nearly had it".
+9. **Endless was the only non-level mode** and it had no goal, no fail state of its own
+   and no stars — the least replayable part of the game was the last thing you unlocked.
+10. **The menu had no reason to pick a sector**: every cell said the same three words.
 
-### What changed
+### What changed — new content
 
-**Grade pass (rewritten).** Exposure + a *shoulder-only* highlight rolloff (linear below 0.72,
-compressed above) so neon cores stay coloured instead of clipping to white; split-tone (a whisper
-of violet in the blacks, cyan in the highlights — the first attempt lifted the shadows so hard
-the night sky turned lavender, it is now 0.014/0.004/0.030); saturation; an S-curve; in-shader
-scanlines + a slow rolling band (the CSS `#scan` layer is gone); vignette moved from CSS into the
-pass; radial aberration; and the zoom blur now only touches the corners (`smoothstep(0.46,1.08,r)`).
+**Three new threats, each a different decision.**
+* **Rival traffic** (`pTraffic`) — an amber hover car with a lofted body, cyan-free
+  silhouette, twin tail bars, a pulsing roof beacon, an amber chevron decal painted on
+  the tarmac behind it and a ground glow. It keeps its own absolute speed (20-29 m/s)
+  so the player *closes on it*: it drifts back down the road and is culled at z>16.
+  Overtaking it cleanly scores +70 and a bit of boost. Spawns in 1-2 lanes, never
+  blocking more than three.
+* **Hunter drone** (`pDrones`) — a red octahedron in two counter-rotating rings that
+  creeps toward your lane, then **locks the lane you are in**, paints it with a red
+  targeting column + a shrinking ground reticle for 1.05 s (core flares, rings spin up,
+  a lock blip plays), and fires. Be out of that lane. Dodging scores `DODGED`.
+* **Phase wall** (`pPulse`) — a 3-lane wall that toggles every 2.9 s between **solid
+  magenta (deadly)** and **phased cyan (a shortcut: +150, +22 % boost, +1 combo)**.
+  Two lanes are always free, so it is risk/reward, never an unfair death. It has a
+  solid tinted core plane behind the scanlines because the first version was nearly
+  invisible at distance and read as an unfair kill.
 
-**Skyline (rewritten).** Four canvas facade variants, each a **regular 4×4 window grid with one
-palette per building** (warm amber / cyan / magenta / mixed) plus dark service floors and slab
-lines. A custom `ShaderMaterial` takes per-instance `aRep` / `aOff` / `aTint` / `aLit` attributes
-so the tile is rescaled to a **constant real-world window pitch** (~3.2 m across, 4.4 m up) — a
-100 m tower now has more floors than a 20 m one instead of stretching the same rectangles. The
-shader also does a vertical wall gradient, a street-shadow falloff, a magenta base glow, manual
-fog and manual instancing (`#ifdef USE_INSTANCING`). Roofs are flush, crowns pulse, tall towers
-get a spire and a blinking aviation beacon.
+**Two new pickups** (`pPickups`, every 5th pattern, dropped in a free lane).
+* **Shield** — gold hex plate. Absorbs exactly one crash: gold shatter, ring, screen
+  flash, hit-stop, `SHIELD LOST`, 1.15 s of invulnerability with a flicker, and a gold
+  wireframe cage that orbits the car the whole time you hold it. New `shieldbreak`
+  sound (three detuned blips + a highpass noise crack).
+* **Overdrive cell** — magenta core in two crossed rings. 4.2 s of **free auto-boost,
+  double score on every source, hull goes hot magenta, underglow flares**, HUD chip with
+  a live countdown, and a `OVERDRIVE / DOUBLE SCORE` banner.
 
-**Gantries (rewritten).** The old arch is now a lit portal frame: 8.6 m posts at ±(ROAD_HALF+3.2),
-a truss beam with diagonals, seven downlights, two inner light columns, a pulsing brightness that
-falls off with distance, an additive halo plane under the beam, and only 30 % of the road bank.
-It finally reads as highway furniture instead of a wire over the sun.
+**Two new sectors + a new mode.**
+* **Sector 07 Crossfire** (6600 m, 56 orbs) — introduces traffic + drones.
+* **Sector 08 Blackout** (8000 m, 64 orbs) — introduces phase walls on top of everything.
+* **Mode: Time Attack** — a completely different loop. A 42 s clock, **no finish line**;
+  orbs add 1.15-2.05 s (scaled by combo), near misses add 0.5 s. The top bar becomes the
+  clock and goes red and pulses under 8 s. Stars are graded on distance (1600/3200/5200 m)
+  instead of orbs. Ending is a win panel ("CLOCK RUN ENDED"), crashing is still a loss.
+* Every sector cell now shows a one-line **tag** ("DRONES PAINT YOUR LANE",
+  "PHASE WALLS", "ORBS = TIME") so the grid tells you what is new in each one.
 
-**Car (rebuilt for the rear three-quarter view, which is all the player ever sees).** Proportions
-first: 1.88 × 5.35 instead of 2.12 × 5.0. Deleted: the round thruster cores, the vertical tail
-fins, the cyan wing bar, the torus rims. Added: a low narrow wing on real endplates, one cyan
-full-width tail bar, dark exhaust housings with a single magenta strip underneath, a finned
-diffuser, an engine deck with cyan slats and magenta shoulder strips, haunch vents, a brighter
-hull (emissive + envMapIntensity 2.8) and a stronger cyan edge outline. **The car is cyan with
-magenta underneath** — the road edges and skyline are magenta, so a magenta car vanished into it.
-A back/key light was added because the camera only ever sees the back of the car.
+### What changed — the fixes
 
-**Road.** Darker wet-violet tarmac, a horizon sheen term, a warm sun-glare column down the far
-centre, a slow energy pulse running away from the player, lane dividers with a **glowing core plus
-a soft halo**, hotter magenta edges with a cyan inner pinstripe. The void now telegraphs with
-hatched edge stripes and scrolling chevrons in the middle third (kept narrow and dim — the first
-attempt at 0.16 full-width washed turned the whole road orange, which is exactly the bug round 4
-had fixed).
-
-**Light rigs.** Masts are visible now (0.26 units, emissive violet, with their own neon edge
-strip) and every head spills an additive cone onto the shoulder. Lamp heads are dimmer so they no
-longer bloom into a white blob.
-
-**Boost / speed streaks.** 96 short cyan rails confined to |x| 8–24, spawned close (−8…−34),
-length ×2.7 at most, thinner and dimmer. Blur cut from 0.11 to 0.055 and corner-only. The sun and
-skyline stay crisp at 250 km/h.
-
-**Mountains.** A fourth, further ridge; every ridge is now a filled silhouette with a vertical
-gradient and a crest-warmth term, so they read as mountains with depth instead of wires.
-
-**Crash.** The white core flash and the giant white/cyan ground donut are gone (they read as a UI
-reticle). Now a dimmer flash, a magenta fireball and two tight hot rings.
-
-**UI (restyled).** Chamfered neon plates with clipped corners, an inset neon keyline, a top
-hairline and a scanline overlay; cockpit corner brackets; segmented, animated boost and goal
-meters; chamfered buttons. Start, pause, win and lose panels all share the treatment and are
-opaque enough to read over the city. The menu camera pulls back 3.6 units so the hero car and the
-city are both in frame.
+* **Car rebuilt around the rear three-quarter view.** Wing, supports and endplates
+  deleted (that M is gone); replaced by a low deck lip. Deck slats, shoulder creases,
+  vent glows and the magenta spine all deleted — the deck is now one dark slab with a
+  single cyan intake slit. Canopy made taller/narrower with a **cyan ridge light** down
+  its spine so the cockpit reads. Flank lines cyan, not magenta. Underglow and tail-bar
+  glow shrunk so they stop smearing.
+* **Lighting re-balanced** so the hull reads as violet metal with cyan trim: key light
+  magenta→violet at 1.15, kick 0.95→0.42, car point light magenta→violet at 4.2, hull
+  darker and more reflective (metalness .88, envMapIntensity 3.4).
+* **Trails lie flat now** (ribbon spread along X instead of Y) and are wider, so they
+  read as light blades under the car instead of whiskers off its flanks.
+* **Lamp posts**: mast 0.26→0.17 wide, emissive cut in half, pushed out to
+  ROAD_HALF+3.4. They stopped being the loudest thing beside the road.
 
 ### Verified
-Zero console errors in every run. 60 fps over a 3 s count during play. The test autopilot still
-**clears sector 1 twice (900 m, 10–12 orbs, 1220)** and reaches 3200 m on `#all`. Menu, play,
-lane change, jump, boost, pause, void approach, crash, game over, win with 2 stars, "New Record",
-sectors grid with progress and `#all` were all screenshotted and looked at.
+Zero console errors in every run. Menu (9 cells, tags, modes), play, lane change, jump,
+boost, sector 7 with drone + traffic on screen, overdrive banner + double score, phase
+wall kill panel, time-attack launch, game-over panel, `#all` grid — all screenshotted.
 
 ### Still weak — start here next round
 
-* **The car is better but not good.** The rear now reads (cyan bar, dark hull, tapered wedge) but
-  from the menu's higher angle the top deck is still busy and the canopy is a shapeless dark
-  oval. It wants a real cockpit silhouette and a nose that reads when you see it from the side.
-* **The city is very dense.** 24 slots × 2 sides at 19 m spacing means the road is a canyon; on
-  some stretches it competes with the playfield. A distance-based thinning or a second, lower
-  "foreground" row would help.
-* **Lamp cones are still barely readable** and the masts read as fat purple columns rather than
-  light rigs.
-* **Sound was not touched at all** — one engine drone, one wind layer, one 4-voice loop that never
-  changes between sectors. Still the thinnest part of the game.
-* **No quality guard**: bloom + the grade pass are a fixed cost, untested on a phone.
-* **The void chevrons are loud.** They telegraph well now but they are the loudest thing on the
-  road; a human playtest should decide whether that is right.
-* **Difficulty is still tuned by reasoning, not feel.** Orb goals (8/16/24/32/40/50) are guesses.
-* **Replay depth is shallow**: stars, best score and unlocks, but no ghost, no daily, no cosmetic
-  unlocks — the car never changes.
-
----
-
-## Earlier rounds (compressed)
-
-* **R1–R3**: built the endless runner, the synthwave world, the car, the FX pool, the audio.
-* **R4 ("iteration 4")**: the big rework. Added seven **sectors** with goals, 1–3 stars, best
-  scores, unlocks and a sector-select screen; moved towers to a fixed lateral band so the curved
-  road can never run through one; fixed the camera swinging the car off-centre; rebuilt death,
-  the void and the trail; added the pooled particle system; two-screen flow with a win panel.
-  Its own notes listed the ten problems it fixed (unreadable car, no levels, towers on the road,
-  camera drift, unreadable death, "the road is on fire" void, an empty first 300 m, a broken
-  ribbon trail, dead arch code, a translucent start screen).
+* **The car is better but still not good.** It no longer has the M or the confetti, but
+  from the chase camera it is still a rounded pink-lit lump: the nose never reads, the
+  flanks are flat, and the hull is still warmer than the cyan trim. It wants a proper
+  faceted wedge with a visible shoulder line and a cooler base colour.
+* **The new hazards are only proven to spawn, not to be fun.** Nobody has playtested
+  whether the drone lock (1.05 s) or the phase cycle (2.9 s) feels fair at 230 km/h.
+  Both are guesses. The drone's homing rate and the wall's duty cycle are the two knobs.
+* **Pickups are rare** (every 5th pattern) and there is no way to know a shield is
+  coming — no warning, no "carry" state in the HUD until you pick one up.
+* **Traffic cars never change lane**, so a 2-car block is a static wall. A blinker +
+  lane change would make them feel alive.
+* **Time Attack has no leaderboard, no best-time-per-sector link, and no visible
+  "+time" feedback** except a pop at combo 3 and 6.
+* **Sound is still the thinnest part**: one drone, one wind layer, one 4-voice loop that
+  never changes per sector. Round 2 noted this; round 3 only added four SFX.
+* **The void chevrons are still the loudest thing on the road.**
+* **No quality guard** for phones (bloom + grade are a fixed cost).
+* **Menu is very tall** now that cells are 4-5 lines; on a short window it will crowd.
