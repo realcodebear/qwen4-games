@@ -1,143 +1,137 @@
 # Marble Labyrinth — iteration notes
 
-## Round 6 (camera, controls, first-ten-seconds feel + the plunger)
+## Round 7 (art direction: the board was a flat orange sheet)
 
-Round 5 made the board look right and never once looked at it *from the player's
-side*: no screenshot had been taken of a board in the first two seconds of play,
-of a tilted tray, or of the level grid with 34 cards. This round started there.
+Round 6 fixed the camera and the first ten seconds. Round 7 sat down and looked at
+every screenshot as a reviewer who has never played it, and the answer was the
+same every time: **it is a flat, washed-out orange rectangle**. Everything else
+—the physics, the mechanics, the HUD—was fine. The *photograph* was not.
 
 ### The 10 worst problems, all read off fresh screenshots
-1. **The tray was cut off.** `fitCamera()` used margins of 0.972 / 0.966 — about
-   12px — and ignored the tray's feet, so the near rail and both bottom corner
-   brackets ran off the bottom of the frame on every board, at every angle.
-2. **The tilt was invisible.** 9.5° of plate rotation seen from a 57° camera is
-   almost nothing, and the tilt lerped at 15/s. You pressed W and got no proof.
-3. **The camera could not follow the marble** (open since round 3): the drift was
-   clamped to ±0.10 world units, i.e. nothing.
-4. **A black void under the tray.** Tilt hard and the plate's near edge lifts
-   clear of the rail; behind it was empty air, a hard black band across a fifth
-   of the frame that read as a hole in the desk.
-5. **The key light shadowed the tray's own front face black.** The near face got
-   no light at all from any source.
-6. **Two panels, one message.** The objective plate and the floating hint box both
-   said the board's name, and together ate 260×180px of the top-left corner.
-7. **Nothing happened for the first two seconds.** The marble simply *existed* on
-   the plate and the clock was already running. On board 1 it spawns in the
-   top-left corner, so pressing W does literally nothing — the first impression
-   of the game is "this is broken".
-8. **A 168×104 brass speed gauge** on the right edge was the second-largest thing
-   on screen and told you less than the marble does.
-9. **The level grid's last row was ragged and left-aligned** — 34 boards in a
-   13-column grid left two thirds of a row of empty slots staring at you.
-10. **The checkpoint banner fired on every board with a pin at the start pad**,
-    shouting "every checkpoint lit" straight through the objective panel.
+1. **No contrast anywhere.** Plate, walls, tray and desk all sat in the same
+   pale-orange value band. The maze did not read as objects on a field; you had
+   to *study* it to find the shelves.
+2. **The plate had no grain.** `texPlate.repeat` was 0.072, i.e. *less than one
+   tile* of the 1024px wood across a 14-unit board. The grain was stretched to
+   invisibility and the plate read as printed laminate.
+3. **No shadow anywhere fell where you could see it.** The key was at
+   (-10,19,+9) and the camera looks from +z, so every wall's shadow was thrown
+   *up-screen*, straight behind the wall that cast it. Nine rounds of "soft
+   shadows" that no screenshot has ever shown.
+4. **The whole scene was monochrome warm.** One lamp, one hue, no cool bounce.
+   No depth cue, no air.
+5. **The goal was the least visible thing on the board.** A 12px brass ring you
+   had to find. The rosette/shaft/beam were all there but the shaft was a
+   2.6-unit additive cylinder that, on an orbiting-goal board, blew a **solid
+   white smear across a third of the tray**.
+6. **The tray was bright cream**, the same value as the walls, so the board had
+   no edge — the frame did not frame anything.
+7. **The plate was lit as flatly as paper**: one even tone from the middle to
+   the rail, so the recess the tray is supposed to sit in did not exist.
+8. **Every palette dyed the wood a different grey.** cool/void/ink boards were
+   pale grey plywood, which is not the toy this brief asks for.
+9. **Level grid at 1024×700**: 38 cards fitted into 19 columns of ~50px, every
+   name wrapped to two lines and every caption broke into gibberish.
+10. **The bench props were still random brown rectangles** in a black void, and
+    the gems were still flat blue decals.
 
 ### What changed
-**Camera (the big one).** `fitCamera()` now fits the tray rim, the front face
-down to −1.25 and both bracket sets, with margins of 0.90 / 0.865. That empty
-ring is deliberate: it is the **drift budget**. `applyCamera` now genuinely
-follows the marble (±0.44 / ±0.34 world units, smoothed) and adds a small
-counter-shift against the tilt (±0.5 / ∓0.42, plus a 0.9 lift) — all pure
-translations, so the board can never appear to roll. MAX_TILT went 0.165 → 0.182
-and the tilt lerp 15 → 26/s, so the plate answers the key in a third of the time
-and the parallax makes the tip read at a glance.
+**The palette flip — the single biggest change.** For nine rounds the rule was
+"plate light, walls dark". It is backwards: a light plate fills 60% of the frame
+with mid-tone and the maze disappears into it. The plate is now a **deep
+walnut** and the walls, shelves and tray are **light maple**, with brass as the
+only metal. The maze now reads instantly at a glance, the holes read as voids,
+and every screenshot has a real figure/ground. All six palettes were re-cut to
+the same relationship (plate ≈ 0.55 of wall) and all six were warmed back off
+grey — the room changes with the *light*, never by dyeing the timber.
 
-**The void and the black face.** A `BackSide` liner box is the inside of the
-tray now: dark oiled wood with a plank floor, seen only through the gap the tilt
-opens. A shadowless warm `fill` directional from the camera side lifts the tray's
-front face off pure black.
+**The light.** Key moved to (-11.5, 16.5, **-7.5**) — behind and left — so wall
+shadows now fall down-screen and *towards the camera*, where they are visible;
+they are the single strongest depth cue in the frame now. The cool rim was moved
+to the camera side (+z) and made blue, the warm fill and hemi were cut, env went
+0.42→0.30 and the lamp spot 1500→820, so there are real darks again and a warm
+key against a cool shadow. Shadow radius 2.6→1.7 for a crisper penumbra.
 
-**The first ten seconds.** Every marble is now **dropped in from above**: it
-falls, bounces once, kicks up dust and a ring pulse and lands with a click
-(staggered on multi-marble boards). `P.state === "intro"` holds the tilt at zero
-and the clock at zero until every marble has landed, then a "GO" banner. The
-first thing a new player sees is the game telling them what it is.
+**The wood.** Plate repeat 0.072→0.17 (grain at furniture scale, plank seams
+visible) and a **vertex-colour vignette** baked into the plate geometry: the
+timber darkens 44% as it approaches the rail, which is what a recessed plate
+does and which pulls the eye into the maze. Tray frame darkened (wall×0.42 →
+×0.3) so the board finally has an edge.
 
-**HUD.** The hint is an inset note *inside* the objective plate (accent bar,
-folds away) — one panel, not two. The speed gauge is 124×77 and is bolted beside
-the spirit level in the bottom-left cluster; the right edge is now just the clock
-and the two corner buttons. The banner moved to 26vh with its own scrim.
+**The goal.** A new inlaid **rosette** (router-cut annuli, sixteen brass rays,
+four compass points, nicks) plus a slowly counter-rotating dashed ring, both
+additive so they can only ever lift the plate. The halo is brighter and now
+additive. The light shaft was cut from 2.6 to 1.9 units and from 0.5 to 0.22
+opacity — the white-out on board 38 is gone.
 
-**Level grid.** `#lvls` is centred wrapping flex, not a CSS grid; `fitLevelGrid`
-solves the card width by measurement, preferring a comfortable card, the fewest
-rows and the **fullest last row**. 36 boards now lay out as a perfect 12 × 12 × 12
-at 1280×720, 1024×700 and 1600×900 with nothing clipped and the mechanic captions
-back (they had been dropped by the old fitter).
-
-**New mechanic — the plunger (`plungers`).** A boost pad is a constant you learn
-once; a bellows is a shove you wait out; a plunger is neither — it **hits you
-once, hard, the instant you touch the plate while it is cocked**. The head rides
-proud and glows hotter as it charges (that is the tell), then slams flat: a hard
-impulse, a "THWACK" float, sparks, a ring, shake and a 0.5s cooldown so you are
-not machine-gunned rolling off it. You do not avoid it by waiting, you avoid it
-by not standing there.
-
-**Board 35 Plunger Row** — a chasm through the middle with a cross of one-cell
-planks over it, and a plunger on the approach lane firing you straight down it.
-Ride the kick if you are lined up; walk the planks slowly if you are not. Gems
-at the two ends of the middle column, checkpoint on the start pad.
-
-**Board 36 The Foundry** — a walled chamber with a gap in the middle of each
-side, a furnace pit with one plank across it, four plungers on the four approach
-lanes, a conveyor on the left corridor and a **sealed cup**: all four corner gems
-must be taken. The kicks are not obstacles here, they are the transport.
-
-Both were checked for solvability by hand against the collider grid — an earlier
-draft of 35 had its bridges as *isolated islands* in the pit and was unwinnable;
-that is exactly the class of bug the grid check catches.
-
-**Board 34's bellows lanes** were three overlapping full-additive chevrons that
-turned the middle of the board into a milky smear. Opacity is now 0.05 + k²·0.5
-in a cooler blue: a hint at rest, a clear flare only while it is actually blowing.
+**Two new boards, both open from the grid (38 boards now, no locks).**
+- **37 The Hourglass** — two chasms eat the middle-left and middle-right of the
+  plate, leaving an hourglass: wide room, a **three-cell iced waist**, wide room.
+  You arrive at the waist fast and cannot stop, a crusher bar rakes it up and
+  down, and the two gems are in the far corners so you cross it three times.
+- **38 The Orrery** — everything moves. Two counter-rotating arms guard the
+  middle, four boost pads on the diagonals sling you round the ring, the cup
+  rides an outer rail (`orbit`), and the four gems sit on the rail too, so the
+  last metre of every run is a chase. Sealed cup.
+Both were checked against the collider grid and played with the BFS bot.
 
 ### Verified with shot.mjs
-All 36 boards built in one pass — **zero console errors**. Boards 1, 6, 18, 33,
-34, 35 and 36 played and screenshotted flat and tilted; board 1 played with the
-BFS bot (no errors, no NaN, 59-60 fps, drops and respawns behave). Win panel
-checked. Level grid checked at 1280×720, 1024×700 and 1600×900 with 36 cards —
-nothing clipped, captions legible.
+All **38 boards built in one pass — zero console errors**. Boards 1, 2, 37 and
+38 played and screenshotted; the win panel, the menu at 1280×720 and 1024×700
+with 38 cards (nothing clipped) were checked.
 
-### Still weak (honest list for round 7)
-- **The bot cannot do the plungers.** It walks straight lines, so it walks off
-  the one-cell planks. Boards 35/36 are argued solvable on paper (and by hand on
-  the grid) but no autopilot has finished them. Board 34 is still unproven too.
-- **No reward layer beyond stars and gems.** Still no per-board badges
-  (no-drop / all-gems / under-par) and no reason to replay a 3★ board. This has
-  been the top depth gap for **three** rounds.
-- **The plunger has no sound of its own.** It borrows `SFX.click`; it wants a
-  compressed-air *thunk* with body, audible across the board.
-- **The gust decal is still a baked arrow**, not moving air. Real streaks with a
-  scrolling offset would sell it; round 6 only turned it down.
-- **Touch is still drag-only** (no tilt zones / no on-screen stick), and the
-  drag sensitivity is unchanged.
-- **The bench props are static.** The rack, the board stack and the pencil have
-  not moved or reacted in six rounds; nothing in the room responds to a crash.
-- **Level rebuild still hitches** a frame or two; nothing is pre-warmed.
-- **The intro is not skippable.** Pressing a key during the drop-in does nothing,
-  which is correct but feels dead for ~1.2s on the 5th replay of a board.
+### Still weak (honest list for round 8)
+- **The grid fitter is too eager to add columns.** At 1024×700 it picks 19
+  columns of 50px and every name wraps. Nothing is cut off, but it is unreadable.
+  The header needs a compact mode before the cards can be allowed to stay wide.
+- **The gems are still flat blue decals.** The goal got its rosette; the collect
+  it is chasing did not. They want facets, a sparkle and a shadow.
+- **The bench props never moved.** Same rack, same board stack, same pencil, for
+  seven rounds. Nothing in the room reacts to a crash.
+- **The HUD is still nine-round-old generic dark panels.** The tilt/speed gauge
+  is cramped, the "SPEED" label sits on the arc, and none of it is art-directed
+  like the board is now.
+- **The sweeper draws two thin red hairlines** at its travel limits on board 37
+  that read as a debug overlay rather than a guide rail.
+- **Board 1 still wastes the first key press.** The marble spawns in the top-left
+  corner, so pressing W (away) does nothing. Round 6 fixed the *symptom* with the
+  drop-in; the spawn itself is still wrong.
+- **No reward layer beyond stars and gems** — the top depth gap for four rounds.
+- **The bot cannot do movers** (plungers, arms, orbit), so 34-38 are argued
+  solvable on the grid and by hand but no autopilot has finished one.
 
 ---
 
 ## Earlier rounds (compressed)
 
-**Round 5 — bloom threshold, holes as voids, the brass start pad, the chrome
-marble, and the bellows.** Bloom 0.30/0.55/1.35 so only emissive things glow;
-plate clearcoat 0.55→0.22; thin hot lip on the hole shaft; `makePadTex()`;
-`gusts` (a timing puzzle, not a constant); board 34 Bellows Gallery; shot.mjs
-gained `keydown/keyup`, `tp` and a BFS `bot`.
+**Round 6 — the camera, the controls, the first ten seconds.** `fitCamera` fits
+the tray rim, feet and brackets with a real margin (the margin *is* the drift
+budget); `applyCamera` now genuinely follows the marble and counter-shifts
+against the tilt so the tip reads; MAX_TILT 0.165→0.182, lerp 15→26/s. A
+`BackSide` liner box closed the black void the tilt opened under the plate, and
+a shadowless warm fill lifted the tray's front face off pure black. Every marble
+is dropped in from above with a `state:"intro"` gate. One objective panel (the
+hint is an inset note), a 124×77 gauge bolted to the spirit level, and a
+centred wrapping flex grid with a measured fitter. **New mechanic: the plunger**
+(one hard kick the instant you touch it while it is cocked) — boards 35, 36.
+
+**Round 5 — bloom threshold, holes as voids, brass start pad, chrome marble,
+the bellows.** Bloom 0.30/0.55/1.35 so only emissive things glow; a thin hot lip
+on every hole shaft; `makePadTex()`; `gusts` (a timing puzzle, not a constant);
+board 34 Bellows Gallery; shot.mjs gained `keydown/keyup`, `tp` and a BFS `bot`.
 
 **Round 4 — a chasing hazard, a sealed cup, machinery you can hear.** Crusher
 bars (`sweepers`), `needGems`, a machine drone that follows the marble, a warden
-`warn` pulse. Boards 32-33. Hint bar off the tray.
+`warn` pulse. Boards 32-33.
 
 **Round 3 — conveyors, an enemy, swinging arms, checkpoints (28 → 31).** Brass
-slat belts; the Warden; wreckers; checkpoint pins that a drop returns you to.
+slat belts; the Warden; wreckers; checkpoint pins a drop returns you to.
 
 **Round 2 — the wood, the room, the light, the HUD.** Plank generator with a
-derived roughness map; one wood family (brass is the only metal); a real room;
-router-cut pit funnels; the goal cup collar; spiral gravity wells; boards 26-28.
+derived roughness map; one wood family; a real room; router-cut pit funnels; the
+goal cup collar; spiral gravity wells; boards 26-28.
 
-**Round 1 — 25 boards, all open, the rendering bugs that were killing it.**
+**Round 1 — 25 boards, all open, and the rendering bugs that were killing it.**
 `isUnlocked` deleted; pits closed with `BackSide` boxes; camera drift and shake
 made pure translations; combo multiplier and honest star gates.
 
