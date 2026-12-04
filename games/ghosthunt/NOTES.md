@@ -2,80 +2,78 @@
 
 ## Pitch
 Dark foggy mansion, a flashlight and a viewfinder. Aim, CLICK, the wisp bursts into sparks and
-"+100" floats up. Now **8 floors**, **5 wisp species**, an **endless Vigil mode**, combos,
+"+100" floats up. 8 floors, 5 wisp species, an endless **Vigil** mode, combos, bounties,
 3 hearts, 1-3 stars per floor, best scores saved.
 
-## Round 0 (original build)
-WASD + drag-look + click-snap, seeded floors, chandeliers, portraits, particle pool, Web Audio,
-level select with stars/locks, `#all`.
+## Rounds 0-3 (summary)
+- **R0**: WASD + drag-look + click-snap, seeded floors, chandeliers, portraits, particle pool,
+  Web Audio, level select with stars/locks, `#all`.
+- **R1**: fixed inverted W/S + black room, aim feedback (lock-on ring, hit marker, MISS),
+  pointer lock + sensitivity + sprint + spirit sense + pause, damage telegraph, `__dbg()` hooks.
+- **R2**: art pass — spectre rebuilt (hood + face cavity + vapour shader), OutputPass fix,
+  film grade, volumetric beam cone, a much richer room, viewfinder HUD, captured-polaroid strip.
+- **R3**: real species table `SPEC` (wisp / sprinter / lurker / splitter / warden), floors 7-8,
+  per-floor `mix`, the endless **Vigil** with waves, debug hooks.
 
-## Round 1 — bugs, controls, camera, game feel
-Fixed inverted W/S, black room, egg-shaped wisps, aim feedback (lock-on brackets, ring, hit
-marker, MISS), pointer lock + sensitivity + sprint + spirit sense + pause, damage telegraph /
-knockback, smoother camera, start grace, per-level disposal, `__dbg()` / `__aim()` hooks.
+## Round 4 — READABILITY, JUICE, GOALS (this round)
+Shot the game first (menu, floor select, floors 1/5/7, walk, aim, snap, sense, hurt, win, lose,
+vigil) and reviewed every PNG. The 10 worst problems and what I did:
 
-## Round 2 — art direction pass
-Rebuilt the spectre (hood + face cavity + vapour shader), fixed a black-screen grade bug (missing
-`OutputPass`, reversed smoothstep), added a film grade pass, a real volumetric beam cone, a much
-richer room (parquet, rugs, pillars, bookcases, fireplace, moonlit windows), a warm/cool palette,
-real chandeliers, a viewfinder HUD and a captured-polaroid filmstrip.
+1. **The wisps read as glass bottles / perfume flasks.** The lathe profile pinched to a spike at
+   the top, so the head was a knob on a bottle. New profile (rounded cowl → wide shoulders →
+   flared fraying hem), the cowl moved up and got a bright additive rim shell, the face void and
+   eyes were re-placed and shrunk so you get *two eyes in a dark hood* instead of one gold blob.
+   Sleeves moved to the real shoulder line, splitter shards orbit the cowl.
+2. **Lights blew out the whole screen.** One fireplace dead ahead at spawn was a giant orange sun.
+   Bloom .55/.80 → .42/.92, all candle/chandelier/sconce sprite glows cut ~45%, fire and sconce
+   lights reduced, exposure and ambient rebalanced. Also a real bug: `buildLevel()` ran *before*
+   the player was repositioned, so "keep furniture away from spawn" was using the previous floor's
+   spawn point. Fixed the order.
+3. **The room was unreadable** (floors 4-8 were a black void). Lighter parquet, brighter ambient +
+   hemisphere, a **second fill light from the opposite side** (wall faces turned away from the
+   first light rendered as flat black rectangles), and a whisper of emissive on the darkest
+   materials. The pure-black MeshBasic fireplace hearth is now an ember material.
+4. **You could not find the wisps.** The hunt was 10 minutes of wandering. Spirit sense now
+   **recharges** (one eye per 13 s, with a filling animation on the HUD eye) and the three nearest
+   wisps **always** get an edge chevron with a distance in metres; the sense lights them all up.
+5. **Captures had no impact.** Added a screen-space shockwave (`.boom`), a `suck()` particle swirl
+   dragged into the capture point, two extra rings (one on the floorboards), a bigger burst, and
+   hit-stop that scales with the combo — plus **slow-motion for 0.34 s on a x3+ combo**.
+6. **No music at all**, only a drone. A procedural step-sequenced score now runs in play: bass
+   heartbeat, hi-hat and a sparse minor bell arpeggio, with tempo and density driven by danger and
+   wave number, on their own gain node so they duck out on the menus.
+7. **Stars were just "how many hearts you kept"** — no goals, no reason to replay a cleared floor.
+   Every floor now posts four **BOUNTIES** in the HUD (CLEAR THE FLOOR / UNDER m:ss / CHAIN xN /
+   NOT TOUCHED). They tick live (the timer chip greys out and buzzes when you miss it), pay +250
+   with a fanfare, and the stars are the bounties you finished. The win panel shows a grade
+   (APPRENTICE / EXORCIST / MASTER HUNTER / GHOSTMAREST), the bounty checklist and the best combo.
+8. **Floating texts printed on top of each other.** A rolling slot queue staggers them; bounty
+   banners only fire during play so they can never land on the win panel (that produced literal
+   overlapping text and an `undefined` grade when 4 bounties finished at once).
+9. **Lurkers were an unfair ambush in a dark corridor.** A lurking wisp now breathes: cold motes
+   rise from the floor near it, a low breath tone scales with proximity, and it leaves a **frost
+   decal** on the boards (pooled, 8 of them). Its presence glow is no longer fully zero while dark.
+10. **The Vigil was the same room forever, and the game-over panel had a wisp sitting on it.**
+    The Vigil now applies a **mood every 4 waves** (CANDLELIGHT / BLACKOUT / HOARFROST / BLOOD MOON /
+    FLOODLIT) that changes fog, beam colour and intensity and the ambient tint, announced in the
+    wave banner and the HUD. On death all remaining wisps dissolve so the panel is readable.
 
-## Round 3 — NEW CONTENT (this round)
-The brief was "add real content". Shot the game first (menu, floors, play, sense, win, lose, each
-new species) and then rebuilt the enemy system around species instead of two hard-coded types.
-
-1. **A real species table (`SPEC`)** replaces the old `type: 0|1`. Every species has its own
-   colour set, silhouette, hit points, speed, score and behaviour, and the lock-on ring now reads
-   `16 m · SPLITTER ●●` instead of the old (wrong) "SPLITTER" label on sprinters.
-2. **SPRINTER** (violet, red eyes) — unchanged mechanic, now data-driven, with ragged sleeves.
-3. **LURKER** (pale, new): invisible unless it is inside the flashlight cone. It *freezes while
-   lit* and only moves in the dark, then lunges — and the lunge reveals it (fair telegraph). You
-   cannot lock on to it or capture it while it is dark ("NOTHING THERE" on a snap). Introduces the
-   flashlight as a weapon, not just a light.
-4. **SPLITTER** (teal, new): three orbiting shards tell you what it is; capturing it does not end
-   it — it **breaks into two bonus SHARDs** (small, fast, extra points + polaroids). Fixed a real
-   bug this exposed: `for (const g of ghosts)` saw the new shards mid-iteration and instantly
-   ate them; the snap now iterates over a roster snapshot.
-5. **WARDEN** (crimson, new, 1.55x scale): iron collar, chains and a spiked crown, always hunting
-   (34 m aggro vs 14 m for the rest), **two snaps to kill** — the first staggers it, shatters its
-   crown and knocks it back (+60), the second captures it for 320.
-6. **Two new floors: 7 THE CRYPT and 8 THE BELL TOWER**, and every floor's mix is now declared as
-   `mix: 'wisp:3,sprinter:3,lurker:2,…'`. The floor-select cards list the species on each floor,
-   and the in-level objective line calls out the **NEW:** species a floor introduces.
-7. **New mode — THE VIGIL** (endless): button on the menu, plays in the Library, waves that never
-   stop. Wave composition ramps by formula, a banner announces each wave with a one-line hint,
-   clearing a wave pays `200 × wave`, a soul comes back every 4th wave, spirit sense refills, and
-   the best score is saved (`save.vigil`, shown on the menu and on the game-over panel).
-8. **Debug hooks for testing**: `__start(floor, vigil)`, `__spawn(kind)`, `__snapAll()`, `__hurt()`.
-
-Problems I saw in the round-3 review shots and also fixed:
-
-9. **Everything was too dark to read** (round 2 over-corrected): exposure 1.15 → 1.34, brighter
-   ambient + hemisphere, and a soft cool directional fill so corners and the ceiling are never
-   pure black. The room now reads while the flashlight still carves it.
-10. **Wisps were thin shrimp at 16 m.** Widened the lathe profile (real shoulders), +12% base
-    scale, and a brighter rim term in the shader. Sleeves on sprinters/splitters break the cone.
-11. The right HUD (hearts / spirit sense) was clipped by the screen edge — it is now a proper
-    framed panel like the left one.
-12. A wisp in your face white-screened the whole view; the near-fade now scales with the wisp's
-    size (the 2.8 m warden used to fill the screen).
-13. Menu decorative wisps drifted right behind the buttons; they now sit outside the menu camera
-    orbit, and the menu shows a bestiary strip explaining all five species.
-14. Floors 7-8 were brutal in testing (2 hearts lost in 7 s): top-floor speeds trimmed and warden
-    aggro reduced from 34 across the map to a corridor-length hunt.
+Also: the menu how-to now explains the bounties and the arrows.
 
 ## Still weak (start the next round here)
-- **The lurker's dark state is still nearly invisible.** It is fair (it reveals on the lunge) but
-  you can walk into one in a dark corridor. It needs a cue: a cold breath sound, a faint floor
-  frost decal, or a shimmer on the silhouette.
-- **Floating texts collide** — "WAVE CLEAR +400" can sit on top of the wave banner, and two
-  captures in one flash overlap each other. Needs a small vertical stagger queue.
-- **No music**, only a drone; the endless mode especially wants a rising pulse per wave.
-- **The warden reads as a red blob up close** (its crown looks like ears). Its silhouette wants a
-  proper helm and maybe a light in the chest.
-- **Only one arena per mode.** The Vigil always plays in the Library; rotating arenas per 5 waves
-  (or a fog/lamp rule change) would keep it fresh.
-- **No per-species scoring feedback on the HUD** — a small "legend" during play would help new
-  players remember what a splitter does.
-- Level pars are still guesses for floors 7-8; a full 8-floor run has not been played at speed.
+- **Some props still render as flat black slabs** — the partition walls and bookcases on floors 4
+  and 6. The second fill light helped but did not kill it; they probably want a real material pass
+  (or a small emissive rim) rather than more lights.
+- **Up close the wisp face is still odd**: two gold ovals in a black sphere. It reads fine at
+  8-25 m (which is where you hunt) but a close-up photo would want a proper cowl interior.
+- **The near-fade is now aggressive** (a wisp within ~1.9 m is almost invisible). It stops the
+  white-screen but it is a trade: you cannot snap something in your face any more.
+- **Species still only differ in behaviour, not in how you must catch them.** A lurker is "wait
+  for the lunge", a warden is "snap twice" — there is no floor where the *rule* changes.
+- **Bounties are the same shape on all 8 floors** (clear / time / combo / flawless). Per-floor
+  exotic bounties ("capture 3 splitters", "no spirit sense", "finish under 90 s with 1 heart")
+  would give each floor its own character.
+- **No unlocks besides floors.** Nothing to chase in the Vigil (no medals per wave, no skins for
+  the viewfinder or the polaroid frame).
+- Level pars are still guesses; a full 8-floor run has never been played at speed.
 - The floorboard texture still repeats visibly on the 62 m tower floor.
