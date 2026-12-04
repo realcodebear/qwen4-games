@@ -1,89 +1,89 @@
-# Kaiju! Toy City Rampage - marathon 21
+# Kaiju! Toy City Rampage — marathon 21
 
 ## Pitch
-40 m toy-scale monster in a sunny (or dusk / night) tilt-shift toy metropolis. WASD lumber, SPACE leap
-(hold = higher), SPACE again = SLAM. Wrecking builds **ATOMIC CHARGE**: hold **F** to burn a line of
-blocks with your breath, **Q** to ROAR the army apart. Flatten X% of the city before the clock dies
-while tanks, jets, helis, artillery silos and a war mech escalate. 9 levels, 3 skies, 1 boss,
-4 skins, stars + best scores in localStorage, `#all` unlocks everything.
+40 m toy-scale monster in a sunny / dusk / night tilt-shift toy metropolis. WASD lumber, **SHIFT** RUSH,
+SPACE leap (hold = higher), SPACE again = SLAM, hold **F** = ATOMIC BREATH, **Q** = ROAR. Flatten X% of the
+city before the clock dies **and clear the level's BONUS GOALS**. 11 levels, 3 skies, 2 boss levels' worth of
+escalation, 4 skins, stars + best scores in localStorage, `#all` unlocks everything.
 
-## Round 1 (kept) - bugs, controls, camera, game feel
-Camera crane/orbit solver, camera-relative WASD, variable jump, slam dive, full monster rig,
-trample damage + wobble/topple/rubble, enemies that lead their shots + a global fire gate, HUD chips +
-minimap + threat arrows, pause, 6 tuned levels.
+## Rounds 1-3 (kept, summarised)
+- **R1** camera crane/orbit solver, camera-relative WASD, variable jump, slam dive, monster rig, trample +
+  wobble/topple/rubble, leading enemy shots + global fire gate, HUD chips + minimap + threat arrows, pause.
+- **R2** art direction: per-instance facade UV patch (128 px = one floor x one bay), podiums, roof caps, AC
+  units, contact-shadow decals, camera safety net + menu hero camera, sky shader (sun disc / haze / hills),
+  asphalt + crosswalks + sidewalks, procedural hide, desaturated debris.
+- **R3** ATOMIC BREATH (charge meter, beam cam), ROAR (13 s cd), artillery silos with ballistic shells,
+  MECHA-GORILLA boss, 3 new levels + night sky, camera-in-wall fix, persistent rubble, readable popups,
+  compact level select.
 
-## Round 2 (kept) - art direction pass
-Real per-instance facade UV patch (128 px tile = one floor x one bay), podium bases, roof caps, AC
-units, contact-shadow decals, camera safety net + menu hero camera with fold-away starter towers,
-sky shader with sun disc / haze / hills ring, asphalt + crosswalks + raised sidewalks, restyled HUD,
-procedural monster hide, desaturated debris.
-
-## Round 3 (this round) - NEW CONTENT
-Reviewed with 12+ shot.mjs passes (start, select, L1/L4/L5/L7/L9, beam, roar, silo, boss, win panel).
+## Round 4 (this round) — fun, depth, goals, juice
+Reviewed with 16 shot.mjs passes (start, select, L1/L3/L4/L5/L6/L9/L10/L11, dash, breath, win, lose, boss).
 
 ### The 10 worst things found
-1. **No mechanics beyond walk + jump.** 90 seconds of the same input; nothing to spend skill on.
-2. **Enemy roster was frozen since round 1** (tank / jet / heli) - no new threat, no set pieces.
-3. **No boss, no peak.** Every level ended the same way: flatten X%.
-4. **One city look for six levels.** Only a tint flag separated them; no night, no reason to replay.
-5. **The camera could end up inside a wall** during play (flat grey slab, monster gone) - seen twice.
-6. **Money popups were unreadable** (dim gold on bright facades, no backdrop).
-7. **Collapsed blocks left a flat pad and vanishing cubes** - destruction had no footprint.
-8. **The beam/crane camera locked behind the monster parked it inside a building** (first attempt).
-9. **Night was impossible** - one hemisphere + sun, everything read as noon.
-10. **Level select broke** with more levels (title clipped, grid overflowed the screen).
+1. **No objective variety**: all nine levels were "flatten X%"; silos, helis and the mech were optional set
+   dressing you could ignore with no cost.
+2. **No skill input**: walk + jump + two cooldown buttons. Nothing rewarded fast, aggressive play.
+3. **Camera too high and far** (CAMH 20.5 / dist 40): the kaiju read as a small toy seen from an RTS height.
+4. **Beam cam lost the monster entirely** — it parked behind/inside a wall and you watched a white wedge.
+5. **Nothing glowed**: no post-processing, so the beam, the moon and the windows were flat paint.
+6. **Night was flat**: no street lights, no lit-window emissive, city read as "grey boxes at dusk".
+7. **The game was silent apart from SFX**: no ambience, no score, no escalation, no low-health tension.
+8. **Helicopters were invulnerable** — a whole enemy type you could only dodge.
+9. **Rewards were money-only**; stars ignored everything the player had actually achieved.
+10. **Level select broke at 11 levels** (title clipped, grid overflowing the viewport).
 
-### What changed (all of the above fixed)
-- **ATOMIC BREATH (new mechanic).** Charge meter fills from wrecks (+4.5..10 per building, +1/tank-car,
-  +11 tank, +16 silo, +45 mech). Hold **F** (or right mouse) to vent it as a 130-unit beam from the
-  mouth: additive core + glow + muzzle flare + tip sphere + point light, melts buildings/tanks/silos/
-  the mech along the ray, throws sparks, shakes the camera. Movement halves, jaw locks open, and the
-  camera switches to a **beam cam** (orbit limited to +-0.9 rad behind, forced +14 lift, distance 58)
-  so the shot always reads over the roofline.
-- **ROAR (new mechanic).** Q / chip button: 13 s cooldown with an on-screen state chip. Ring shockwave,
-  dust + spark burst, damages nearby blocks, knocks tanks into cooldown, stuns helis, flattens cars,
-  chips the mech, big shake + hit-stop.
-- **Artillery silos (new enemy).** Static launch pad with a spinning radar dish, opening hatch and a
-  blinking beacon. Lobs **ballistic arcing shells** (own gravity, orientation along velocity, smoke
-  trail, 3.4 s landing marker) that leave scorch and flatten blocks in a 14-unit blast. 240 hp,
-  $850, killed by slam / breath / roar. Levels 4+ get them; alert level 1 rolls out more.
-- **MECHA-GORILLA MK.II (boss).** Bipedal war mech: hull, cockpit, visor, shoulder pods with 4
-  barrels, two-segment animated legs, pulsing core. Walks the streets, flattens blocks under it,
-  fires twin spreads, does a stomp shockwave when you get close, and **flattens the city you are
-  trying to flatten** - so it is a real obstacle, not a punching bag. HUD boss bar, pink minimap dot,
-  210 dmg per slam crit, $3000 + charge on the kill, chain of explosions then it topples and sinks.
-  Level 9 opens with one; levels 5-8 send one in at alert level 2.
-- **3 new levels + a third sky.** 7 Neon Night, 8 Iron Rain (both night), 9 Mech Showdown (boss).
-  `SKY_NIGHT` preset: cold moon disc, 520-point star field that follows the camera, tighter fog,
-  exposure 1.5 so the warm lit windows stay the brightest thing on screen. Levels now carry
-  `sky` (0 day / 1 dusk / 2 night), `silos`, `mech` and a one-line blurb shown in level select.
-- **Camera-in-wall fix.** The occlusion solver now runs (over a restricted candidate fan) while the
-  beam cam is active, and always cranes at least +14 during it; the hard safety net still lifts the
-  camera out of any building it lands in.
-- **Persistent rubble.** Every collapse now drops 5 instanced flat-shaded chunks that stay for the
-  whole level (220-slot ring buffer, cleared per level), on top of the scorch decal.
-- **Readable popups** (dark pill backdrop + triple shadow), **compact level-select grid** that fits
-  9 levels, save data padded to 9 slots so old saves still load.
-- Silos on the minimap (orange squares), mech as a pink ring, new DBG hooks (`charge`, `br`, `mech`,
-  `silos`) for testing.
+### What changed
+- **BONUS GOAL system (new depth layer).** Every level now carries 1-2 side goals — wreck the silos, shoot
+  down the gunships, kill the tanks, reach chain x8, bring down the mech — shown as animated chips under the
+  level name with live counters. Completing one pays $600+200n, +28 charge, a shockwave, a star sting and a
+  banner; clearing **all** of them pays +$1500 and renames the win panel **PERFECT RAMPAGE**, and now also
+  grants the middle star. Goals are listed on the level-select card, on the win panel and on the fail panel
+  (✔/✘ per goal) so a failed run tells you exactly what you missed.
+- **TRAMPLE RUSH (new mechanic, SHIFT).** A stamina-costed dash: 0.42 s at 48 u/s, 3x building damage,
+  knocks tanks into cooldown, flattens cars, chips the mech, throws a dust/spark wake, FOV + speed-line
+  overlay, hit-stop and a "RUSH!" pop. Stamina bar under the HP bar; regenerates faster on the ground.
+  This is the missing "get across the city fast and hard" button and the reason to chain attacks.
+- **Camera rework.** CAMH 20.5→15.5, distance 40→33, look-at lowered and pushed forward: the monster now
+  fills a third of the frame. Occlusion ray-march went from 8 to 12 samples with a fatter radius. The
+  **beam cam is now broadside** (orbit locked to ±1.42 rad of the monster's facing, chosen at fire time,
+  distance 54, framed on the middle of the beam) instead of behind it — you finally see kaiju + beam in
+  profile. Also fixed a real bug: the chase-yaw lerp and the beam-yaw lerp were fighting each other, so the
+  beam camera settled at ~halfway between behind and broadside.
+- **Post-processing.** EffectComposer + RenderPass + **UnrealBloomPass** + OutputPass, with per-sky strength
+  / threshold (day 0.26 @ 0.94, dusk 0.38 @ 0.88, night 0.50 @ 0.86). Wrapped in try/catch with a
+  `composer==null` fallback to direct rendering, and `window.DBG.fx(false)` to A/B it.
+- **Night and dusk actually look like night.** New emissive twin of the facade tile (window rectangle only)
+  wired through `emissiveMap` with the same per-instance UV patch (`vEmissiveMapUv = vMapUv`), intensity
+  0.62 at night / 0.30 at dusk / 0 at noon; plus ~200 instanced street lamps with additive halo sprites in a
+  group that only exists after dark. Day fog pushed back (240/620) so the palette stops washing out.
+- **Killable gunships.** Helicopters have HP (70 x level hpMul), take breath / roar / slam damage, and die
+  with a spinning, smoking, crashing wreck that explodes, scorches and leaves rubble. They are the target of
+  three level goals now.
+- **Audio.** Looping city ambience (filtered noise + 46 Hz drone) started with the audio context, an
+  **adaptive score** — an 8th-note bass sequencer in a minor pentatonic whose tempo rises with the alert
+  level and which adds a hi-hat and top-line stab once the army escalates — a low-health **heartbeat** under
+  38 HP, and **M** to mute.
+- **Two new levels**: 10 *Airspace Denial* (5 gunships, "clear the sky") and 11 *Silo Sweep* (4 silos +
+  chain x10, night). Level 9's mech target dropped 30%→26% so the boss goal is the point of the level.
+- **Two new monsters** would need more stars; skin unlock thresholds untouched. Save padded to 11 slots.
+- Juice: slow-motion (0.34x for 1.1 s) on the mech kill, speed-line overlay on rush, goal-completion
+  sparkle burst, `objpop` pulse on objective chips (renamed — the old `pop` class collided with the global
+  floating-text style and was rendering goal chips as giant gold text off the left edge of the screen).
+- Level select re-laid out as a 4x3 grid that fits 11 levels with the goals line visible.
 
-Verified: L1-L9 all start and run, zero console errors, 60 fps / 263 draw calls / 126 k tris on the
-heaviest level (L8 with 3 silos + 3 jets + 3 helis + beam firing).
+Verified: all 11 levels start and run, fresh (non-`#all`) player flow works, zero console errors, 60 fps
+with bloom on the heaviest level.
 
 ## Still weak (next round starts here)
-- **No post-processing.** No bloom, so the beam, the moon and the night windows do not glow; the
-  tilt-shift is still a CSS blur band. UnrealBloomPass is vendored and is the obvious next win.
-- **The beam is directional only.** It cannot be aimed independently of the body, has no overheat /
-  charge-up tell before it fires, and the mouth flare is still a plain sphere.
-- **Mech AI is crude**: it walks in a straight line at the player, never uses cover, never retreats,
-  and its stomp is telegraphed only by sound. No second phase, no weak point.
-- **Silos are static targets**: they never move, are easy to ignore, and there is no on-screen
-  "silo located" objective or off-screen arrow for them (threat arrows only track bombs/missiles).
-- **The kaiju still has no face read from the chase camera** (you rarely see the head), no head
-  look-at-target, and the walk cycle is still procedural sine.
-- **Night is darker but not dramatic**: no street glow, no searchlights, no lit-window emissive map
-  (windows are lit only by texture colour), so the city reads flat at distance.
-- **No objective variety yet**: every level is still "flatten X%". A silo-hunt or boss-kill objective
-  type would make the new content matter more.
-- Cars still respawn instantly, no pedestrians, trees/props still indestructible; no audio check
-  (headless) and no touch/gamepad support.
+- **No difficulty curve tuning pass.** Level targets/times/hpMul were inherited from round 3 and only
+  level 9 was retouched; nobody has verified that level 6 is harder than level 5 in practice.
+- **The mech is still a straight-line AI** with one stomp and no second phase or weak point; with the new
+  goals it is now mandatory, which makes its crudeness more visible than before.
+- **Camera still gets a rooftop in the bottom third of the frame** in dense districts — better, not fixed.
+  There is no "keep the boss/objective in frame" bias at all.
+- **No pedestrians, trees and props are still indestructible**, cars still respawn instantly.
+- **The kaiju has no face read from the chase camera** most of the time (it reads beautifully in level 10's
+  framing and terribly in others); no head look-at-target.
+- **Goals are static**: no procedural/weekly goal, no combo between goals, no "goal rush" bonus timer.
+- **Bloom is on by default with no quality setting**; on a weak GPU there is no way to turn it off in-game.
+- **No touch / gamepad support**, and no settings screen (audio, camera distance, screen shake).
