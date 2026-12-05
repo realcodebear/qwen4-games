@@ -40,7 +40,7 @@ border-left-width:1px!important;border-top-width:1px!important;border-bottom:2px
 /* R10: the milestone banner sat at 38% of the screen — dead centre of the play area, right
    over the ring you are aiming at, and it piled up on top of the floating score text. It is
    a HUD announcement now: smaller, high, under the timer chip. */
-#mile{position:fixed;top:15.5%;left:0;right:0;text-align:center;font-size:21px;font-weight:bold;letter-spacing:3.5px;
+#mile{position:fixed;top:12.5%;left:0;right:0;text-align:center;font-size:16px;font-weight:bold;letter-spacing:2.6px;
 pointer-events:none;z-index:6;opacity:0;color:#8ff5ff;text-shadow:0 3px 14px #000,0 0 26px rgba(120,230,255,.7)}
 #orbC.done{color:#7dffb0}
 #chain{color:#ffa8d2;font-size:14px;letter-spacing:1.6px}
@@ -187,7 +187,7 @@ text-shadow:0 3px 10px rgba(0,0,0,.8),0 0 22px currentColor;animation:ftp .4s ea
 <div style="display:flex;gap:10px;justify-content:center"><button class="btn" id="playBtn">PLAY</button><button class="btn alt hidden" id="contBtn">CONTINUE</button></div>
 <div class="sub" style="margin:14px 0 0;font-size:16px;color:#ffd166" id="progLine">&mdash;</div>
 <div class="sub" style="margin:12px 0 0;font-size:15px;opacity:.85"><b>HOLD</b> the mouse to hook a gold ring &middot; <b>RELEASE</b> at the bottom of the swing to fly &middot; WASD + SPACE</div>
-<div class="sub" style="margin:8px 0 0;font-size:14px;color:#8ff5ff">15 SKIES + an ENDLESS SKY RUN &middot; CYAN GATES give +3s &middot; PERFECT releases disarm MINES and COLLAPSE VOID WELLS<br>ICE SHELVES have no grip &middot; 3 skies change the RULES (gale, short rope, heavy, no glide) &middot; stars unlock suits</div></div></div>
+<div class="sub" style="margin:8px 0 0;font-size:14px;color:#8ff5ff">15 SKIES + an ENDLESS SKY RUN &middot; CYAN GATES give +3s &middot; PERFECT releases disarm MINES and COLLAPSE VOID WELLS<br><span style="color:#a8f0ff">ICE RUNWAYS pay you for speed</span> &middot; 7 skies change the RULES (moon air, slick stone, gale, short rope, heavy, double, no glide) &middot; stars unlock suits</div></div></div>
 <div class="screen hidden" id="select"><h1 style="font-size:42px">CHOOSE A SKY</h1><div id="cards"></div>
 <div class="rowlab" style="margin:2px 0 8px">SUITS &mdash; unlocked with stars</div><div id="skins"></div>
 <button class="btn alt" id="backBtn">BACK (ESC)</button></div>
@@ -347,21 +347,33 @@ float dep=clamp(-y,0.0,1.0);
 // so the bottom 60 % of the frame was a brown smoke wash. The base is cooler and darker now, the
 // LIT TOPS are near-white with only a hint of the sun, and the gap between a band and the void
 // is deeper — clouds read as clouds instead of as fog.
-vec3 sea=mix(uCl2*0.50,uHor*0.28,aw*0.55);
-float b1=fbm(vec2(az2*2.1+uT*0.0055,y*6.2));
-float b2=fbm(vec2(az2*4.9-uT*0.011,y*13.5)+5.0);
-float b3=fbm(vec2(az2*9.3+uT*0.02,y*26.0)+21.0);
-float lit=clamp(b1*0.62+b2*0.42+b3*0.22,0.0,1.4);
-vec3 cloudTop=mix(uCloud,vec3(0.88,0.93,1.0),0.58);
-vec3 seaLit=mix(sea*1.10,cloudTop*(0.40+aw*0.78)+uSunC*0.12,0.42+aw*0.46);
-vec3 seaDark=sea*0.20+uCold*0.07;
-col=mix(col,mix(seaDark,seaLit,smoothstep(0.30,0.92,lit)),smoothstep(0.0,-0.018,y));
+// R14 CLOUD DECK. The old sea was fine-grained brown mud with no distance fade, so the
+// bottom 60 % of every frame was one flat smudge that stole the palette of every sky and
+// made the isles look like they floated over nothing. Three changes: the banks are BIG
+// (two coarse scales, one light grain), every crest gets a bright lit rim over a deep gap,
+// and the whole deck fades into the horizon haze with distance — so the far sky is clear
+// air again and only the near clouds are solid.
+float haze=1.0-smoothstep(0.015,0.20,dep);         // 1 at the horizon, 0 close under us
+float b1=fbm(vec2(az2*1.8+uT*0.004,y*3.4));
+float b2=fbm(vec2(az2*4.2-uT*0.008,y*7.0)+7.0);
+float b3=fbm(vec2(az2*9.0+uT*0.015,y*15.0)+19.0);
+float deck=b1*0.72+b2*0.24+b3*0.09;
+float crest=smoothstep(0.50,0.84,deck);
+float gapv=smoothstep(0.34,0.52,deck);
+vec3 seaDeep=uCl2*0.30+uCold*0.09;
+vec3 seaLit=mix(vec3(0.86,0.90,1.0),uCloud*0.92+vec3(0.08),0.40);
+vec3 sea=seaDeep;
+sea=mix(sea,seaLit*(0.46+aw*0.54),crest);
+sea+=uSunC*0.13*crest*aw;
+sea*=mix(1.0,0.52,gapv*0.75);
+sea=mix(sea,hor*0.90,haze*0.60);                   // aerial perspective: far deck = sky
+col=mix(col,sea,smoothstep(0.0,-0.012,y));
 // a bright rim of haze right under the horizon line (the classic sunset band)
-col+=uHor*0.42*aw*smoothstep(0.040,0.0,abs(y+0.014));
-col+=uCloud*0.11*smoothstep(0.030,0.0,abs(y+0.006));
+col+=uHor*0.40*aw*smoothstep(0.040,0.0,abs(y+0.014));
+col+=uCloud*0.10*smoothstep(0.030,0.0,abs(y+0.006));
 // deeper down it sinks into cold shadow
-col=mix(col,seaDark*0.42+uCold*0.05,smoothstep(0.04,0.72,dep));
-col=mix(col,uCold*0.10+vec3(0.004,0.004,0.013),smoothstep(0.42,1.0,dep));
+col=mix(col,seaDeep*0.55+uCold*0.05,smoothstep(0.26,0.86,dep));
+col=mix(col,uCold*0.09+vec3(0.004,0.004,0.013),smoothstep(0.50,1.0,dep));
 // --- high cirrus streaks ----------------------------------------------------
 float cir=fbm(vec2(az2*1.5+uT*0.003,y*3.0)*vec2(1.0,4.2));
 float mC=smoothstep(0.58,0.92,cir)*smoothstep(0.06,0.22,y)*smoothstep(0.62,0.26,y);
@@ -492,6 +504,17 @@ tick(){tone(1200,0.05,'square',0.08);},
 gate(){tone(587,0.1,'triangle',0.22);tone(880,0.16,'triangle',0.2);tone(1318,0.26,'sine',0.16);noiseHit(0.1,0.08,3000);},
 mine(){tone(120,0.4,'sawtooth',0.3,40);noiseHit(0.45,0.3,600);tone(70,0.5,'square',0.2,35);},
 clear(){tone(300,0.12,'square',0.18,900);noiseHit(0.25,0.22,900);tone(1200,0.2,'sine',0.14);},
+// R14: a low sub-drone that swells as a VOID WELL pulls you in — the wells had no sound at
+// all, so the scariest thing in the game was silent.
+drone:null,dvol:0,
+well(v){if(!AC)return;try{
+ if(!this.drone){const o=AC.createOscillator(),g=AC.createGain(),l=AC.createBiquadFilter();
+  o.type='sawtooth';o.frequency.value=38;l.type='lowpass';l.frequency.value=170;
+  g.gain.value=0;o.connect(l);l.connect(g);g.connect(master);o.start();this.drone={o,g};}
+ this.dvol+=(v-this.dvol)*0.12;
+ this.drone.g.gain.value=this.dvol*0.30;
+ this.drone.o.frequency.value=38+this.dvol*26;}catch(e){}},
+duck(on){if(musGain)try{musGain.gain.value=on?0.14:0.55;}catch(e){}},
 win(){[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,0.35,'triangle',0.25),i*130));},
 lose(){[400,330,262,196].forEach((f,i)=>setTimeout(()=>tone(f,0.4,'sawtooth',0.15),i*180));}};
 // ---------- R4: procedural music (dark pentatonic pad + pulse, tempo follows speed) ----------
@@ -528,7 +551,7 @@ const flowAdd=v=>{const was=S.flow||0;S.flow=clamp(was+v,0,1);
  if(was<1&&S.flow>=1){milestone('SKY FLOW MAX — SCORE x2','#ffd166');SND.cp();
   burst(spark,P.pos.x,P.pos.y+1.5,P.pos.z,26,7,TRAIL,5,0.9,1);shock(P.pos.x,P.pos.y+1.2,P.pos.z,0xffd166,5,0.4);}};
 function addScore(n,x,y,z,txt,col){if(n<=0)return;
- n=Math.round(n*(1+clamp(S.flow||0,0,1)));
+ n=Math.round(n*(1+clamp(S.flow||0,0,1))*(MODF('DOUBLE')?2:1));   // R14 DOUBLE SKY
  if(txt){const m2=/^(.*?)\s*\+\s*\d+$/.exec(txt);if(m2)txt=m2[1]+' +'+n;}
  S.score+=n;
 const el=$('scoreC');el.textContent=Math.round(S.score);
@@ -639,14 +662,14 @@ const CCFG=[
 // instead of hiding in sky 11 where most players never get.
 {n:9, rise: 5, amp: 5, gap:24,mv:0,crumb:0,wind:0,pad:0,drift:0,wisp:0,up:0,gate:1,mine:0},
 {n:9, rise:18, amp: 7, gap:25,mv:0,crumb:0,wind:0,pad:0,drift:0,wisp:0,up:0,gate:1,mine:0},
-{n:9, rise:-14,amp: 9, gap:25,mv:1,crumb:0,wind:0,pad:0,drift:0,wisp:0,up:0,gate:1,mine:0},
+{n:9, rise:-14,amp: 9, gap:25,mv:1,crumb:0,wind:0,pad:0,drift:0,wisp:0,up:0,gate:1,mine:0,mod:['MOON']},
 {n:9, rise: 6, amp:12, gap:26,mv:1,crumb:0,wind:1,pad:0,drift:0,wisp:0,up:0},
 {n:9, rise:10, amp:11, gap:26,mv:1,crumb:1,wind:0,pad:0,drift:0,wisp:0,up:0},
 {n:10,rise:13, amp:13, gap:27,mv:2,crumb:1,wind:1,pad:0,drift:0,wisp:0,up:0},
-{n:10,rise:16, amp:12, gap:27,mv:2,crumb:0,wind:1,pad:1,drift:0,wisp:0,up:0},
+{n:10,rise:16, amp:12, gap:27,mv:2,crumb:0,wind:1,pad:1,drift:0,wisp:0,up:0,gate:0,mod:['DOUBLE']},
 {n:11,rise:18, amp:14, gap:27,mv:2,crumb:1,wind:1,pad:1,drift:1,wisp:0,up:0},
 {n:11,rise:20, amp:14, gap:28,mv:2,crumb:1,wind:1,pad:1,drift:1,wisp:1,up:1},
-{n:12,rise:24, amp:15, gap:28,mv:3,crumb:1,wind:1,pad:1,drift:1,wisp:1,up:1,gate:0,mine:0},
+{n:12,rise:24, amp:15, gap:28,mv:3,crumb:1,wind:1,pad:1,drift:1,wisp:1,up:1,gate:0,mine:0,mod:['SLICK']},
 {n:13,rise:26, amp:16, gap:29,mv:3,crumb:1,wind:1,pad:1,drift:1,wisp:1,up:1,gate:3,mine:0},
 {n:14,rise:28, amp:17, gap:29,mv:3,crumb:1,wind:1,pad:1,drift:1,wisp:1,up:1,gate:4,mine:4},
 // ---- R13: the three rule-change skies ----
@@ -662,10 +685,14 @@ const MODS={
  GALE:{n:'GALE',d:'a headwind shoves you backwards the whole way',c:'#8ff5ff'},
  NOGLIDE:{n:'NO GLIDE',d:'the thin air will not catch you — you fall fast',c:'#ff9d8a'},
  SHORTROPE:{n:'SHORT ROPE',d:'the hook reaches only 62% of its range',c:'#ffd166'},
- HEAVY:{n:'HEAVY SKY',d:'gravity is heavier — you must pump harder',c:'#ffa8d2'}};
+ HEAVY:{n:'HEAVY SKY',d:'gravity is heavier — you must pump harder',c:'#ffa8d2'},
+ // R14 three more rules: a FLOATY sky, a sky where NOTHING grips, and the risk/reward one
+ MOON:{n:'MOON AIR',d:'thin air — you hang, float and fly much further',c:'#b9c8ff'},
+ SLICK:{n:'SLICK STONE',d:'every isle is glass — grip is a quarter, you slide',c:'#a8f0ff'},
+ DOUBLE:{n:'DOUBLE SKY',d:'everything scores x2 — and there are no gates to hide in',c:'#ffd166'}};
 function genCourse(n){
  const c=CCFG[n],L=LEVELS[n];
- const isl=[],rings=[],orbs=[],wind=[],pads=[],haz=[],up=[],mov=[],cp=[];
+ const isl=[],rings=[],orbs=[],wind=[],pads=[],haz=[],up=[],mov=[],cp=[],runways=[];
  // R11: the launch isle was a 7.5 m radius disc, so from the follow camera its flat top was
  // the bottom 45 % of every level-start frame. 5.4 m with the props on it reads as a platform.
  isl.push([0,0,12,4.2,0]);   // R13: a 5.4 m launch plate filled the bottom third of the frame
@@ -676,12 +703,20 @@ function genCourse(n){
   const z=pz-gap;
   const x=Math.sin(i*1.18+n*0.8)*c.amp*(0.45+t*0.75)+(rr2(i*3,n)-0.5)*4;
   const y=clamp(c.rise*t+(rr2(i*5,n)-0.45)*4,-12,44);
-  const r=last?7.5:Math.max(3.0,4.9-t*1.5-rr2(i*11,n)*0.9);
+  let r=last?7.5:Math.max(3.0,4.9-t*1.5-rr2(i*11,n)*0.9);
   let type=last?2:0;
   if(!last&&c.crumb&&i>1&&i<c.n-1&&(i%3===0||rr2(i*13,n)<0.30))type=1;
   // R13 ICE ISLES: a glassy shelf with no grip — a landing you slide straight off
   if(!last&&c.ice&&i>1&&i<c.n-1&&i%Math.max(2,Math.floor((c.n-1)/(c.ice+1)))===0)type=3;
+  // R14 THE ICE RUNWAY: ice used to be a penalty with no goal. One isle per ice sky is now a
+  // long glass RUNWAY (8.5 m) with a line of orbs down its middle: land on it, keep your
+  // speed, skate through every orb and the flow meter fills while you do. It is the one
+  // place in the game where carrying speed IN is the reward instead of the punishment.
+  let rr3=false;
+  if(c.ice&&i===Math.max(3,Math.floor(c.n*0.45))){type=3;rr3=true;r=8.5;
+   for(let k=-2;k<=2;k++)orbs.push([+(x+k*0.9).toFixed(1),+(y+2.2).toFixed(1),+(z-k*3.6).toFixed(1)]);}
   isl.push([+x.toFixed(1),+y.toFixed(1),+z.toFixed(1),+r.toFixed(1),type]);
+  if(rr3)runways.push([+x.toFixed(1),+y.toFixed(1),+z.toFixed(1)]);
   // the ring for this gap sits between the two isles, high enough to swing under
   const rz=+(pz-gap*0.50).toFixed(1),rx=+(px+(x-px)*0.60).toFixed(1);
   const ry=+(Math.max(py,y)+9.5+rr2(i*17,n)*2.2).toFixed(1);
@@ -730,7 +765,10 @@ function genCourse(n){
   const j=clamp(2+Math.round((c.n-3)*(k+0.62)/Math.max(1,c.well||1)),1,rings.length-1);
   const a=isl[j],b=isl[j+1]||isl[j],r0=rings[j];
   const dx=b[0]-a[0],dz=b[2]-a[2],dl=Math.hypot(dx,dz)||1;
-  const off=(k%2?1:-1)*(9.5+rr2(j,13)*4.5);                 // outside the swing line
+  // R14: the FIRST well of a sky sits ON the racing line (3-5 m off centre, inside the pull
+  // radius) so the swing has to bend around it or through it — R13's wells sat 10-14 m out of
+  // the way and a good player never felt them at all. The rest stay off-line as scenery.
+  const off=(k===0?(k%2?1:-1)*(3.0+rr2(j,13)*2.0):(k%2?1:-1)*(9.5+rr2(j,13)*4.5));
   wells.push([+(r0[0]*0.5+(a[0]+b[0])/2*0.5+dx/dl*off).toFixed(1),
               +(Math.max(a[1],b[1])+7.0+rr2(j,17)*2.5).toFixed(1),
               +(r0[2]*0.42+(a[2]+b[2])/2*0.58+dz/dl*off*0.25).toFixed(1),
@@ -748,7 +786,10 @@ function genCourse(n){
  // R11 CLOCK. par*2.3+14 gave sky 1 a 71 s budget with a -5 s fall penalty, so a first-timer
  // who fell four times lost the level before learning the swing. The first four skies now get
  // a generous budget that tightens as the traps arrive.
- L.time=Math.round(L.par*(n<4?3.5:n<8?3.0:2.6)+22);}
+ // R14: the clock was so loose that even the test bot finished with two thirds of it left, so
+ // the fail condition never existed. It tightens by ~15 % without going below a comfortable
+ // human margin, and the last 12 s now tick, pop red and pull the vignette in.
+ L.time=Math.round(L.par*(n<4?3.1:n<8?2.7:2.35)+18);}
 for(let i=0;i<NLVL;i++)genCourse(i);
 // ---------- shared geometry / materials ----------
 const geoCache={};
@@ -1302,7 +1343,7 @@ glow.scale.setScalar(2.5);ring.add(glow);
 for(let k=0;k<4;k++){const b=new THREE.Mesh(new THREE.OctahedronGeometry(0.13,0),MAT.beacon);
 const a=k*Math.PI/2;b.position.set(Math.cos(a)*2.05,Math.sin(a)*2.05,0);ring.add(b);}
 ring.position.set(x,y-2,z);world.add(ring);
-S.rings.push({m:ring,swirl,base:new THREE.Vector3(x,y,z),amp:amp||0,spd:spd||1.1,ph:(i||0)*1.7,hot:0});}
+S.rings.push({m:ring,swirl,glow,base:new THREE.Vector3(x,y,z),amp:amp||0,spd:spd||1.1,ph:(i||0)*1.7,hot:0});}
 function addOrb(x,y,z){const o=new THREE.Group();
 const core=new THREE.Mesh(new THREE.IcosahedronGeometry(0.42,0),MAT.orb);
 const cage=new THREE.Mesh(new THREE.TorusGeometry(0.72,0.045,6,18),MAT.orb);cage.rotation.x=1.1;
@@ -1323,6 +1364,52 @@ function addWell(x,y,z,rad,i){const g=makeWell(i*3.7);g.position.set(x,y,z);worl
  return S.wells[S.wells.length-1];}
 function addIsle(x,y,z,r,type,seed){const g=makeIsland(r,type,seed);g.position.set(x,y-0.7,z);world.add(g);
 S.isl.push({x,y,z,r,type,g,spin:g.userData.spin,state:0,t:0,vy:0});return S.isl[S.isl.length-1];}
+// ---------- R14 SKY LINE: the route is DRAWN ----------
+// Nine rounds of notes said the course reads as a line of specks over cloud: you cannot tell
+// which ring is next, where the gaps are, or how far the crossing runs. A flowing additive
+// line now threads ring -> ring (bowed upward like the arc you actually fly) with the passed
+// part dimmed out, and the NEXT ring gets a pulsing halo so the target is never ambiguous.
+const GLSEG=10,GMAX=40;
+const guideGeo=new THREE.BufferGeometry();
+const guidePos=new Float32Array(GMAX*GLSEG*2*3),guideT=new Float32Array(GMAX*GLSEG*2);
+guideGeo.setAttribute('position',new THREE.BufferAttribute(guidePos,3));
+guideGeo.setAttribute('aT',new THREE.BufferAttribute(guideT,1));
+const guideMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,
+uniforms:{uT:{value:0},uNext:{value:0}},
+vertexShader:'attribute float aT;varying float vT;void main(){vT=aT;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+fragmentShader:`uniform float uT;varying float vT;
+void main(){float f=fract(vT*2.2-uT*0.55);
+float dash=smoothstep(0.42,0.06,abs(f-0.5));
+float a=dash*0.95;
+gl_FragColor=vec4(mix(vec3(0.42,0.86,1.0),vec3(1.0,0.86,0.45),vT),a);}`});
+const guideLine=new THREE.LineSegments(guideGeo,guideMat);
+guideLine.frustumCulled=false;scene.add(guideLine);
+const guideV=new THREE.Vector3();
+function updGuide(t){
+ if(mode!=='play'||!S.rings.length){guideLine.visible=false;return;}
+ guideLine.visible=true;guideMat.uniforms.uT.value=t;
+ // the next ring: the closest one still ahead of us down the course
+ let nx=null,nd=1e9;
+ for(const r of S.rings){const dz=P.pos.z-r.m.position.z;
+  if(dz<-2)continue;const d=Math.hypot(r.m.position.x-P.pos.x,dz);
+  if(d<nd){nd=d;nx=r;}}
+ S.nextRing=nx;
+ let n=0,w=0;
+ const put=(x,y,z,tt)=>{if(n>=guidePos.length/3)return;
+  guidePos[w++]=x;guidePos[w++]=y;guidePos[w++]=z;guideT[n++]=tt;};
+ for(let i=0;i<S.rings.length-1;i++){
+  const a=S.rings[i].m.position,b=S.rings[i+1].m.position;
+  const done=b.z>P.pos.z;                    // already flown past
+  for(let k=0;k<GLSEG;k++){
+   const u0=k/GLSEG,u1=(k+1)/GLSEG;
+   for(const u of [u0,u1]){
+    const x=a.x+(b.x-a.x)*u,z=a.z+(b.z-a.z)*u;
+    const y=a.y+(b.y-a.y)*u+Math.sin(u*Math.PI)*3.4-(done?1.2:0);
+    put(x,y,z,(i+u)/Math.max(1,S.rings.length-1));}}}
+ const cnt=n;
+ for(let i=cnt;i<guidePos.length/3;i++){guidePos[i*3]=0;guidePos[i*3+1]=-9999;guidePos[i*3+2]=0;}
+ guideGeo.setDrawRange(0,cnt);
+ guideGeo.attributes.position.needsUpdate=true;guideGeo.attributes.aT.needsUpdate=true;}
 let world=null,SCEN=[],SCENER=null;
 const spireRock=new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:0.95});
 // endless mode: the scenery layer walks forward with the player (only once it is well behind)
@@ -1938,10 +2025,17 @@ function updFlowHud(){const el=$('flowC');if(!el)return;
  $('flowF').style.width=clamp(S.flow*100,0,100)+'%';
  el.style.borderColor=S.flow>0.98?'rgba(255,225,140,.9)':'';}
 function updGateHud(){const el=$('gateC');if(!el)return;
- if(!S.totalGates){el.style.display='none';return;}
+ // R14: the void wells are now a named challenge (collapse every one) so they get their own
+ // ticking HUD chip, exactly like the gates and the orbs.
+ const WL=(!S.endless&&LEVELS[S.lvl]?(LEVELS[S.lvl].wells||[]).length:0);
+ if(!S.totalGates&&!WL){el.style.display='none';return;}
  el.style.display='block';
- el.innerHTML='&#9671; '+S.gotGates+'/'+S.totalGates+(S.gotGates>=S.totalGates?' <span style="color:#7dffb0">RUN!</span>':'');
- if(S.gotGates>=S.totalGates)el.style.borderColor='rgba(125,255,208,.7)';else el.style.borderColor='';}
+ let h='';
+ if(S.totalGates)h+='&#9671; '+S.gotGates+'/'+S.totalGates+(S.gotGates>=S.totalGates?' <span style="color:#7dffb0">RUN!</span>':'');
+ if(WL){if(h)h+=' &nbsp;';h+='<span style="color:#d090ff">&#9679; '+S.wellsDown+'/'+WL+'</span>';}
+ el.innerHTML=h;
+ const done=(S.totalGates&&S.gotGates>=S.totalGates)||(WL&&S.wellsDown>=WL);
+ el.style.borderColor=done?'rgba(208,144,255,.75)':'';}
 // ---------- R13: rule mutators ----------
 function setMods(list){S.mods={};for(const k of list)S.mods[k]=1;
  MAXLEN=S.mods.SHORTROPE?76*0.62:76;updModHud();}
@@ -1972,6 +2066,7 @@ $('vig').style.opacity=0;$('hurt').style.opacity=0;S.hurt=0;landShadow.visible=f
 // printing on top of the win / lose panels long after the round ended.
 if(m!=='play'){$('ret').style.display='none';hideMarks();$('garr').style.display='none';$('cross').style.display='none';}
 if(windGain&&m!=='play')windGain.gain.value=0;
+SND.duck(m!=='play');SND.well(0);
 predPts.visible=false;predRing.visible=false;
 if(m==='select'||m==='start')buildCards();}
 const unlocked=i=>ALL||i===0||save.stars[i-1]>0;
@@ -2029,9 +2124,15 @@ const L=LEVELS[S.lvl],used=L.time-Math.max(0,S.timeLeft);
 // R9 GOALS. The old rule was "all orbs + under par" and nothing else, so a level had exactly
 // two reasons to replay. Every sky now has THREE named challenges (the third is ALL GATES on
 // a gate sky, a CLEAN RUN with no falls everywhere else) and the win panel shows each one.
+// R14: the third challenge follows the sky's OWN new idea — a well sky asks you to collapse
+// every well, a glass sky asks for a clean skate run, a gate sky asks for all gates. Before
+// this the void wells had no goal attached to them at all.
+const NWL=(L.wells||[]).length,ICEY=(L.isl||[]).filter(d=>d[4]===3).length;
 const CRIT=[['ALL '+S.total+' ORBS',S.got>=S.total&&S.total>0],
  ['UNDER PAR '+L.par+'s',used<=L.par],
- S.totalGates?['ALL '+S.totalGates+' GATES',S.gotGates>=S.totalGates]:['CLEAN RUN — NO FALLS',!S.falls]];
+ NWL>=(L.gates||[]).length&&(L.gates||[]).length>0?['ALL '+L.gates.length+' GATES',S.gotGates>=L.gates.length]
+ :(NWL>=2?['COLLAPSE ALL '+NWL+' WELLS',S.wellsDown>=NWL]
+ :['CLEAN RUN — NO FALLS',!S.falls])];
 let st=1+CRIT.filter(c=>c[1]).length;
 // R4: time bonus + a clean-run bonus, then bank the score
 const tb=Math.round(Math.max(0,S.timeLeft)*9),clean=st===3?750:0;
@@ -2093,7 +2194,7 @@ function startEndless(){clearWorld();resetSarrays();
  // R8: SKY RUN used to render against an empty sky — the far-isle and parallax layers now
  // follow the player forever.
  SCENER(20,-700,true);
- addIsle(0,0,10,6,0,1);
+ addIsle(0,0,10,3.6,0,1);   // R14: a 6 m launch plate filled the whole bottom half of the SKY RUN opening frame
  S.startZ=10;S.endZ=10;S.dist=0;S.got=0;S.total=0;S.invuln=0;S.hurt=0;S.combo=0;S.best=0;S.over=false;
  S.score=0;S.flow=0;S.bestRecord=0;S.mile=0;S.lastIsl=null;S.lastChain=0;chainT=0;coyote=0;jumpBuf=0;
  $('scoreC').textContent='0';
@@ -2224,7 +2325,7 @@ const pX0=P.pos.x,pY0=P.pos.y,pZ0=P.pos.z;   // R8: gate crossing test needs the
    milestone((S.mile*100)+' M  ·  +'+(250*S.mile),'#8ff5ff');
    // R13: every 400 m the SKY RUN changes a rule and keeps it — the run stops being
    // "more isles, faster" and becomes a different puzzle each time.
-   if(S.mile%4===0){const cand=['GALE','SHORTROPE','HEAVY','NOGLIDE'].filter(m=>!S.mods[m]);
+   if(S.mile%4===0){const cand=['GALE','SHORTROPE','HEAVY','NOGLIDE','MOON','SLICK','DOUBLE'].filter(m=>!S.mods[m]);
     if(cand.length){const mk=cand[(S.mile/4-1)%cand.length];setMods(MODLIST().concat([mk]));
      milestone('RULE CHANGE — '+MODS[mk].n,'#e8c8ff');SND.cp();
      burst(spark,P.pos.x,P.pos.y+2,P.pos.z,30,8,[0.8,0.4,1],5,1.0,1);}}
@@ -2232,6 +2333,7 @@ const pX0=P.pos.x,pY0=P.pos.y,pZ0=P.pos.z;   // R8: gate crossing test needs the
    burst(spark,P.pos.x,P.pos.y+2,P.pos.z,24,7,[0.5,0.9,1],5,0.9,1);}
   S.dist=nd;}
 // rings animate
+updGuide(t);
 beamMat.uniforms.uT.value=t;
 for(const w of S.wind)w.mat.uniforms.uT.value=t;
 if(S.motes){S.motes.position.copy(P.pos);S.motes.rotation.y=t*0.014;S.motes.position.y+=Math.sin(t*0.4)*1.5;}
@@ -2286,6 +2388,7 @@ for(const w of S.haz){w.cd=Math.max(0,w.cd-dt);
   burst(dust,P.pos.x,P.pos.y+1,P.pos.z,14,5,[0.5,0.35,0.55],6,0.8,1);
   floatText('STRIKE -4s',P.pos.x,P.pos.y+3.4,P.pos.z,'#ff6a7a');}}
 // ---------- R13 GRAVITY WELLS: pull, particles, the grab, the collapse ----------
+let nearWell=0;
 for(const wl of S.wells){if(wl.dead)continue;
  wl.t+=dt;wl.cd=Math.max(0,wl.cd-dt);
  const u=wl.m.userData,wp=wl.m.position;
@@ -2305,6 +2408,7 @@ for(const wl of S.wells){if(wl.dead)continue;
   tmpA.set(wp.x-px2,wp.y-py2,wp.z-pz2).normalize();
   spark.spawn(px2,py2,pz2,tmpA.x*7,tmpA.y*7,tmpA.z*7,0.75,0.35,1,3.2,0.7,0,0.15);}
  const d=wp.distanceTo(P.pos);
+ if(d<wl.r*1.9)nearWell=Math.max(nearWell,clamp(1-(d-2)/(wl.r*1.9),0,1));
  // the pull: quadratic in proximity, plus a tangential swirl so you orbit instead of sticking
  if(d<wl.r&&!S.over){const k=1-d/wl.r,f=k*k*30;
   tmpA.copy(wp).sub(P.pos).multiplyScalar(1/(d||1));
@@ -2323,6 +2427,7 @@ for(const wl of S.wells){if(wl.dead)continue;
    shock(wp.x,wp.y,wp.z,0xc060ff,3.4,0.42);
    floatText('VOID GRAB -5s',P.pos.x,P.pos.y+3.4,P.pos.z,'#d090ff');
    milestone('THE VOID HAS YOU','#d090ff');}}}
+SND.well(nearWell);
 // ---------- R8 SKY GATES: animation + pass detection ----------
 gateMat.uniforms.uT.value=t;
 for(const gt of S.gates){const u=gt.m.userData;
@@ -2398,8 +2503,10 @@ for(let mi=S.mines.length-1;mi>=0;mi--){const mn=S.mines[mi];
 for(const r of S.rings){r.m.position.x=r.base.x+(r.amp?Math.sin(t*r.spd+r.ph)*r.amp:0);
 r.hot=Math.max(0,r.hot-dt*2.5);
 const aim=aimRing===r;
-r.m.material.emissiveIntensity=1.1+r.hot*2.2+(aim?1.1:0);
-r.m.scale.setScalar(1+0.05*Math.sin(t*3+r.ph)+r.hot*0.3);
+const nxt=(S.nextRing===r&&!aim);
+r.m.material.emissiveIntensity=1.1+r.hot*2.2+(aim?1.1:0)+(nxt?0.55+0.25*Math.sin(t*5):0);
+r.m.scale.setScalar(1+0.05*Math.sin(t*3+r.ph)+r.hot*0.3+(nxt?0.10+0.05*Math.sin(t*5):0));
+if(r.glow)r.glow.material.opacity=0.11+(nxt?0.16+0.07*Math.sin(t*5):0)+(aim?0.10:0);
 r.m.rotation.y=t*0.8+r.ph;r.m.rotation.x=Math.sin(t*0.7+r.ph)*0.3;
 r.swirl.material.rotation=-t*0.9+r.ph;
 r.swirl.material.opacity=0.22+0.09*Math.sin(t*2.4+r.ph)+(aim?0.16:0);}
@@ -2424,16 +2531,28 @@ const iz=((keys.KeyS||keys.ArrowDown)?1:0)-((keys.KeyW||keys.ArrowUp)?1:0);
 const sy=Math.sin(camYaw),cz2=Math.cos(camYaw);
 // R13 ICE: an ice isle has almost no grip — you keep the speed you landed with and you cannot
 // stop, so every landing on glass is a decision about which way you slide off.
-const ICE=P.grounded&&S.groundIsl&&S.groundIsl.type===3;
-const acc=P.grounded?(ICE?13:58):(R.active?30:AIRACC);
+const ICE=P.grounded&&S.groundIsl&&(S.groundIsl.type===3||MODF('SLICK'));
+const acc=P.grounded?(ICE?(MODF('SLICK')?7:13):58):(R.active?30:AIRACC);
 if(ix||iz){const il=1/Math.hypot(ix,iz);
 const wx=(-ix*cz2-iz*sy)*il,wz=(ix*sy-iz*cz2)*il;
 P.vel.x+=wx*acc*dt;P.vel.z+=wz*acc*dt;
 if(P.grounded){const hs=Math.hypot(P.vel.x,P.vel.z);
-if(hs>MOVE){P.vel.x*=MOVE/hs;P.vel.z*=MOVE/hs;}}}
-else if(P.grounded){const f=Math.max(0,1-(ICE?0.35:10)*dt);P.vel.x*=f;P.vel.z*=f;
+ // R14: glass does not cap your speed — that was the whole reason skating was never worth
+ // doing (you always snapped back to 11 m/s). On ice you keep everything you landed with.
+ const cap=ICE?MAXSPD*1.35:MOVE;
+if(hs>cap){P.vel.x*=cap/hs;P.vel.z*=cap/hs;}}}
+else if(P.grounded){const f=Math.max(0,1-(ICE?(MODF('SLICK')?0.20:0.35):10)*dt);P.vel.x*=f;P.vel.z*=f;
  if(ICE&&Math.hypot(P.vel.x,P.vel.z)>2.5&&Math.random()<0.6)
-  spark.spawn(P.pos.x,P.pos.y+0.1,P.pos.z,-P.vel.x*0.3,0.6,-P.vel.z*0.3,0.7,0.92,1,2.6,0.5,0.4,0.2);}
+  spark.spawn(P.pos.x,P.pos.y+0.1,P.pos.z,-P.vel.x*0.3,0.6,-P.vel.z*0.3,0.7,0.92,1,2.6,0.5,0.4,0.2);
+ }
+ // R14 SKATE: glass is no longer only a punishment. Carry speed across it and the sky pays —
+ // a score pop and flow every half second, plus a longer ice spray. Speed IN = reward.
+ if(ICE){const sk=Math.hypot(P.vel.x,P.vel.z);
+  if(sk>6.5){S.skate=(S.skate||0)+dt;
+   if(Math.random()<0.7)spark.spawn(P.pos.x+(Math.random()-.5)*1.4,P.pos.y+0.1,P.pos.z+(Math.random()-.5)*1.4,-P.vel.x*0.4,0.9,-P.vel.z*0.4,0.6,0.95,1,3.2,0.55,0.4,0.2);
+   if(S.skate>0.5){S.skate=0;addScore(70,P.pos.x,P.pos.y+2.2,P.pos.z,'SKATE +70','#a8f0ff');
+    flowAdd(0.055);SND.tick();}}
+  else S.skate=0;}
 // R4 feel: coyote time + jump buffer so the jump never eats an input
 if(keys.Space||jumpBuf>0){if(P.grounded||coyote>0){P.vel.y=JUMP;P.grounded=false;coyote=0;jumpBuf=0;keys.Space=false;
 SND.land(0.12);burst(dust,P.pos.x,P.pos.y,P.pos.z,8,3,[0.9,0.8,0.7],5,0.5,1);}}
@@ -2450,6 +2569,7 @@ if(!R.active&&!P.grounded&&P.vel.y<0&&P.vel.length()>13&&!MODF('NOGLIDE'))gmul=0
 // R13 MUTATORS: HEAVY SKY makes the whole sky fall harder; NO GLIDE removes the catch entirely;
 // GALE shoves you backwards for the whole crossing, so a lazy release no longer survives.
 if(MODF('HEAVY'))gmul*=1.20;
+if(MODF('MOON'))gmul*=0.68;          // R14 MOON AIR: you hang, so every swing runs longer
 P.vel.y-=G_ACC*gmul*dt;
 if(MODF('GALE')&&!P.grounded){P.vel.z+=6.2*dt;
  if(Math.random()<0.55)spark.spawn(P.pos.x+(Math.random()-.5)*14,P.pos.y+(Math.random()-.5)*8,P.pos.z-6,0,0,16,0.8,0.9,1,3.4,0.5,0,0.1);}
@@ -2753,6 +2873,12 @@ $('speedfx').style.opacity=clamp((spd-14)*0.055,0,0.8);
 const tm=Math.max(0,S.timeLeft),mm=Math.floor(tm/60),ss=Math.floor(tm%60);
 $('time').textContent=mm+':'+(ss<10?'0':'')+ss;
 $('time').classList.toggle('low',tm<15);
+// R14 URGENCY: the clock was the only fail condition and it never sounded like one. Under
+// 12 s the chip beats once a second with a tick and a little pop, and the vignette goes red.
+if(tm<12&&tm>0&&!S.over&&mode==='play'){const s2=Math.ceil(tm);
+ if(s2!==S.lastTick){S.lastTick=s2;SND.tick();const el=$('time');
+  el.style.transform='scale(1.14)';setTimeout(()=>{el.style.transform='';},110);}}
+else S.lastTick=-1;
 $('tbarF').style.width=clamp(tm/L.time*100,0,100)+'%';
 if(S.endless){
  $('pbarF').style.width=(S.dist%100)+'%';

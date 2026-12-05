@@ -3,98 +3,87 @@
 ## Pitch
 Hold the mouse to fire a hook at a gold ring, release at the bottom of the swing to sail on.
 Chain swings across floating isles to the golden beacon before the countdown dies; grab orbs,
-thread the CYAN SKY GATES, disarm STORM MINES with perfect releases, fill the SKY FLOW meter
-for a x2 score, beat par for 3 stars. WASD move, SPACE jump, Q/E turn camera, P pause, M music.
-collapse VOID WELLS, land on ICE SHELVES that have no grip, and survive skies that change the
-RULES (gale, short rope, heavy sky, no glide). WASD move, SPACE jump, Q/E turn camera, P pause, M music.
+thread the CYAN SKY GATES, disarm STORM MINES, collapse VOID WELLS, skate the ICE RUNWAYS for
+score, and survive skies that change the RULES. WASD move, SPACE jump, Q/E turn camera, P pause.
 **15 skies** (three named challenges each) + an ENDLESS "SKY RUN" that changes a rule every 400 m.
 
 ## Round history (compressed)
-- **R0–R3**: 6 levels → pendulum rope → star saves / level select → art pass → pads, wisps,
-  updrafts, drifting isles, ENDLESS mode.
-- **R4–R5**: 10 sky palettes, camera rewrite, score/flow, web-audio music, landing prediction,
-  the correct PERFECT rule (bottom of the swing, not the top).
-- **R6–R7**: generated 7–14-isle S-curved courses; sky shader + shader sun + grade pass.
-- **R8**: SKY GATES, STORM MINES, skies 11–12.
-- **R9**: perf (island baking, ~800 → ~60 draw calls), SKY FLOW meter, gate pillars + edge
-  arrow, mine telegraph, 3 named challenges per sky.
-- **R10**: far-isle "mesa" rewrite, glow tune-down, rope/player readability, HUD declutter,
-  a real pause card, score retune.
-- **R11**: the hooked-camera rewrite (framing guarantee), the crumble NaN (black cones), the
-  far-isle size fix, the sky-rescue reel-in, the establishing shot, the clock retune, HUD layout.
-- **R12**: art direction — sky shader rewrite (one dark anchor + one hot anchor), lighting
-  contrast, the player ink outline, neutral far stone, grass/HUD/menu skins, grade pass rewrite.
+- **R0-R5**: 6 levels -> pendulum rope -> star saves / level select / skins -> art pass -> pads,
+  wisps, updrafts, drifting isles, ENDLESS mode; camera rewrite, score/flow, web-audio music,
+  landing prediction, the correct PERFECT rule (bottom of the swing).
+- **R6-R8**: generated 9-14-isle S-curved courses; sky shader + shader sun; SKY GATES, STORM MINES.
+- **R9-R10**: perf (~800 -> ~60 draw calls), SKY FLOW meter, gate pillars + edge arrow, mine
+  telegraph, 3 named challenges per sky; far-isle "mesa" rewrite, glow tune-down, HUD declutter.
+- **R11**: the hooked-camera rewrite, the crumble NaN, the sky-rescue reel-in, the establishing
+  shot, the clock retune, HUD layout.
+- **R12**: art direction — sky shader rewrite, lighting contrast, player ink outline, grade pass.
+- **R13**: VOID WELLS, ICE SHELVES, the first four RULE MUTATORS (gale / short rope / heavy /
+  no glide), 3 new skies, endless rule escalation, shock rings and cloud sea tuned down.
 
-## R13 — NEW CONTENT: wells, ice, and skies that change the rules
-### The 10 worst things I saw (shot.mjs, 14 shots over skies 1/12/13/14/15 + endless)
-1. **THE WORLD READ TINY.** 9.4 m camera + 62° fov: isles were 30 px, the player 50 px, and 70 %
-   of every frame was empty cloud. It looked like a diorama, not a place.
-2. **SHOCK RINGS WERE 300 px BULLSEYES.** A 5 m ring at 8 m from the camera covered the whole
-   swing frame; three fired together on a PERFECT + flow-max, so the most important frame in the
-   game (the release) was the one you could not see.
-3. **THE CLOUD SEA WAS BROWN SMOKE** on every warm sky — it took its colour from `uHor`, the sky's
-   own horizon, so the bottom 60 % of the frame was mud with no lit tops.
-4. **ISLAND KEELS WERE PURE BLACK CONES.** R12's light cut left the shadow side with no bounce.
-5. **THE LAUNCH ISLE STILL OWNED THE BOTTOM THIRD** of the start frame (5.4 m plate, camera above
-   it looking down) — the oldest unfixed note in the file.
-6. **THE LEVEL-SELECT TITLE WAS CUT OFF** as soon as the card grid grew (15 cards > 720 px).
-7. **DIFFICULTY WAS STILL "MORE TRAPS OF THE SAME KIND"** — 11 rounds of notes said no sky changed
-   a rule. The single biggest content gap.
-8. **NO NEW HAZARD SINCE R8.** Gates and mines were the whole vocabulary for 4 skies.
-9. **TERRAIN NEVER CHANGED THE FEEL** — every isle was a grass plate you stopped on.
-10. **THE HINT CHIP NEVER WENT AWAY** and buried the bottom of the frame all level.
+## R14 — READABILITY, RULES WITH GOALS, AND A SKY THAT PAYS FOR SPEED
+### The 10 worst things I saw (shot.mjs, 16 shots: start, select, skies 1/10/13/14, endless, win)
+1. **THE CLOUD SEA WAS STILL A MUD BLANKET.** Fine-grained fbm with no distance fade: the bottom
+   60 % of every frame was one brown/grey smudge that stole the palette of every sky and made the
+   isles look like they floated over nothing.
+2. **THERE WAS NO ROUTE.** Nothing connected ring to ring, so you could not tell which ring was
+   next or where the gaps were; the course read as a row of specks and the "TO BEACON" chip was
+   the only guidance in the game.
+3. **THE WELLS WERE STILL OPTIONAL DECOR.** R13 put them 10-14 m outside the swing line so a good
+   player never felt one; no challenge referenced them and they were completely silent.
+4. **ICE WAS PURE PUNISHMENT — AND THE GAME FOUGHT ITSELF.** Holding a direction clamped your
+   speed back to 11 m/s even on glass, so "carry your speed" was impossible by construction.
+5. **THE CLOCK WAS NOT A FAIL CONDITION.** The test bot finished sky 1 in 9.5 s of a 110 s budget
+   and nothing in the last 15 s ever sounded, popped or pulled the vignette in.
+6. **ONLY 3 OF 15 SKIES CHANGED A RULE.** Skies 1-12 were still "more traps of the same kind".
+7. **THE FLOW BANNER WAS A 21 px BULLSEYE** parked over the middle of the frame for most of the
+   level, colliding with every PERFECT / ORB float text.
+8. **THE SKY RUN OPENING FRAME WAS A 6 m GREEN PLATE** filling the bottom half — the exact bug the
+   campaign launch isle was fixed for in R11/R13, never applied to endless.
+9. **NO WELL CHIP.** Wells had a win-panel line but no ticking HUD chip, so mid-level you had no
+   idea how many were left.
+10. **THE START SCREEN LIED**: "3 skies change the RULES" while the file already had 4.
 
-### R13 — what I changed
-- **NEW HAZARD: VOID WELLS (gravity wells).** A lightless core, a magenta accretion disc, orbiting
-  shards, dust falling IN, and a faint wire sphere that shows the exact reach of the pull. Inside
-  the radius you are pulled in (quadratic) plus a tangential swirl so you orbit instead of stick;
-  the core grabs you for -5 s and a violent slingshot. The counterplay is the mine contract one
-  mechanic later: a PERFECT release inside its field COLLAPSES it for +600 and a x0.3 flow fill.
-  Placed 3 in VOID GARDEN, 1 in GLASS REEF, 2 in LAST LIGHT, and in the endless run past 165 m.
-- **NEW TERRAIN: ICE SHELVES (isle type 3).** Pale cyan glass cap, frozen spires, a rime ring.
-  Grip drops from 58 to 13 and friction from 10 to 0.35, so you keep the speed you landed with and
-  slide off; ice spray when you skate. 3 in GLASS REEF, 1 in LAST LIGHT, random in endless.
-- **NEW RULE MUTATORS (the big one).** Four that change the physics for a whole sky, printed on a
-  violet HUD chip with a one-line explanation, badged on the level card, and repeated in the tip:
-  **GALE** (+6.2 m/s² backwards, with streak particles), **NO GLIDE** (the fast-fall catch is
-  removed), **SHORT ROPE** (hook reach 76 → 47 m), **HEAVY SKY** (gravity x1.20).
-  Sky 13 VOID GARDEN = HEAVY + 3 wells; 14 GLASS REEF = SHORT ROPE + 3 ice shelves;
-  15 LAST LIGHT = GALE + NO GLIDE + everything else.
-- **THREE NEW SKIES + PALETTES** (12 → 15): VOID GARDEN (near-black sky, acid land, magenta void),
-  GLASS REEF (bleached lagoon + coral horizon), LAST LIGHT (ember end-of-world).
-- **ENDLESS SKY RUN now escalates by RULE, not just distance**: every 400 m one more mutator
-  switches on and stays ("RULE CHANGE — GALE"), with a burst and a chime. Wells and ice join the
-  generator as the sky turns meaner.
-- **CAMERA/SCALE**: follow distance 9.4 → 7.8, side 2.3 → 1.9, fov 62 → 56, camera 3.5 → 3.0 m up
-  aiming at +3.4 (so the horizon sits high and the isle stops eating the frame); launch isle
-  5.4 → 4.2 m; the establishing pull-back 62 → 38 m so the player is not a 14 px speck.
-- **SHOCK RINGS** capped at 1.6 m, thinner (0.945–1.0), opacity 0.42 → 0.30.
-- **CLOUD SEA**: base no longer takes the horizon colour, lit tops are near-white with a sun hint,
-  and the gap-to-band contrast is deeper. Clouds read as clouds now on every palette.
-- **LIGHTS**: fill 0.40 → 0.62, rim 0.34 → 0.46 (keels are grey rock again, not black holes).
-- **UI**: 15-card select screen compacted and top-anchored; the hint chip auto-hides after 6 s;
-  the win panel reports wells collapsed.
+### R14 — what I changed
+- **CLOUD DECK REWRITE (sky shader).** Three coarse scales instead of one fine grain, every crest
+  gets a lit rim over a deep gap, and the deck fades into the horizon haze with distance (aerial
+  perspective). The far sky is clear air again, the near clouds are solid, and each sky keeps its
+  own palette instead of a brown wash.
+- **THE SKY LINE.** A new additive dashed line (ShaderMaterial, one LineSegments, pooled typed
+  arrays, no per-frame allocation) bows from ring to ring along the arc you actually fly, and the
+  NEXT ring gets a pulsing halo + brighter glow. In the shots the crossing finally reads as a route.
+- **WELLS: PUZZLE + GOAL + SOUND.** The first well of a sky now sits 3-5 m off centre (inside its
+  own pull radius) so the swing has to bend around it; a ticking `wells 0/2` HUD chip; the win
+  panel's third challenge becomes "COLLAPSE ALL N WELLS" on well skies; and a sub-drone (saw +
+  lowpass, gain by proximity) swells as one pulls you in. Music ducks to 14 % on every panel.
+- **ICE RUNWAYS + SKATE.** One isle per ice sky is now an 8.5 m glass runway with five orbs down
+  its middle. Glass no longer clamps speed (cap 11 -> 30 m/s) and carrying speed over it pays:
+  SKATE +70 and flow every 0.5 s, with a longer ice spray. Speed in is now the reward.
+- **THREE NEW MUTATORS** — MOON AIR (gravity x0.68, you hang and fly further), SLICK STONE (every
+  isle is glass, grip a quarter), DOUBLE SKY (everything x2, no gates). **7 of 15 skies** now
+  change a rule (3 MOON, 7 DOUBLE, 10 SLICK, 13 HEAVY, 14 SHORT ROPE, 15 GALE + NO GLIDE) and all
+  seven join the endless "RULE CHANGE" pool.
+- **THE CLOCK BITES.** Budgets tightened ~15 % (par x3.1/2.7/2.35 + 18); under 12 s the chip ticks,
+  pops and the danger vignette closes in.
+- **HUD/JUICE**: the flow banner is 16 px at 12.5 % (out of the float-text zone); the well chip
+  shares the gate row; the endless launch plate is 3.6 m; start-screen copy corrected.
 
 ## Verified with shot.mjs (zero console errors in every run)
-Start · level select (#all, 15 cards + badges) · sky 1 intro + play + win · sky 13 VOID GARDEN
-(HEAVY chip, well in frame) · sky 14 GLASS REEF (SHORT ROPE chip, gate pass) · sky 15 LAST LIGHT
-(GALE + NO GLIDE chip) · endless SKY RUN at 542 m with the GALE rule change · win · lose.
+Start · level select (#all, rule badges) · sky 1 intro + mid-flight + WIN panel · sky 10 SLICK
+chip · sky 13 VOID GARDEN (well on the line) · sky 14 GLASS REEF (runway + well chip) · SKY RUN.
 
-## Still weak (honest — R14 starts here)
-- **THE WELLS ARE NOT YET A REAL PUZZLE.** They sit off the racing line, so a good player never
-  feels them; nothing forces you through one. Next: a sky where a well sits ON the line between
-  two rings so the swing has to bend around it, and a challenge ("collapse every well").
-- **ICE IS WEAK CONTENT.** Slipping reads as "I lost control" more than as a mechanic — no visual
-  tell on the isle you are about to land on until you are on it, and no reward for skating.
-  It needs a target: a long ice runway with orbs down the middle, or a slide-off-the-edge trap.
-- **Only 4 mutators and 3 skies use them.** Skies 1–12 are still "more traps of the same kind".
-  Half the campaign should get a rule twist, and there should be a mutator the player can EARN
-  (e.g. "no-gate sky, double score").
-- **The camera change is untested by hand** — 7.8 m / 56° may be too tight on a big swing arc;
-  check a long hooked swing at speed before trusting it.
-- **THE CLOUD SEA IS NOW A LITTLE FLAT GREY** on cool palettes (it lost its warm bounce).
-- **Sound is still thin**: nothing new for the wells (a low sub-drone that swells as you get
-  pulled in would sell them), and no music duck on the panels.
+## Still weak (honest — R15 starts here)
+- **THE SKY LINE IS ONE PIXEL WIDE.** It reads in a still but is easy to miss in motion, and the
+  passed segments are drawn at full brightness — a tail trails backwards off screen. It should be
+  a ribbon of instanced motes that fades out behind you.
+- **THE WORLD STILL READS SMALL.** Isles are 40-70 px at 7.8 m / 56 deg. The next step is not
+  "closer" (that clips the swing arc) but BIGGER ISLES and a longer fog ramp.
+- **THE PALETTES STILL BLEED.** Warm skies paint the deck peach, cool skies paint it indigo; the
+  deck should take ~70 % of its colour from a neutral and 30 % from the sky.
+- **MOON AIR CHANGES THE ARC, NOT THE LEVEL.** A floaty sky should also widen the gaps or raise
+  the rings, or it is the same course in slow motion.
+- **DOUBLE SKY IS UNTESTED BY A HUMAN** and the win panel never says the sky is a x2 sky.
 - **No touch controls**; aim assist is mouse-only.
-- **The autopilot still 3-stars sky 1** and never touches a well or an ice isle, so it proves the
-  courses are beatable but not that the new content is fun.
+- **THE AUTOPILOT STILL 3-STARS SKY 1** and never touches a well, a runway or a SLICK isle, so it
+  proves the courses are beatable but not that the new content is fun.
+- **Sound is still thin outside the wells**: no real skate sound, no GALE wind that reacts to the
+  mutator, no well/gate combo stinger.
