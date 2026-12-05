@@ -7,7 +7,7 @@ canvas{display:block}
 .panel{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;
  background:radial-gradient(ellipse at 50% 40%,rgba(20,60,84,.05),rgba(20,60,84,.34));backdrop-filter:blur(2px);pointer-events:auto}
 .card{background:linear-gradient(180deg,#fffdf7,#f6efe1);border:4px solid #1d4457;border-radius:22px;
- box-shadow:0 8px 0 rgba(18,56,74,.3),0 26px 60px rgba(18,56,74,.35),inset 0 3px 0 #fff;padding:26px 34px;text-align:center;max-width:680px}
+ box-shadow:0 8px 0 rgba(18,56,74,.3),0 26px 60px rgba(18,56,74,.35),inset 0 3px 0 #fff;padding:20px 30px 18px;text-align:center;max-width:820px}
 /* Round 8: the start card was a plain cream rectangle with no picture of the game. This is a
    hand-drawn (canvas) key art strip: the kid, three gates, a coin and the pad. */
 #menuArt{display:block;width:560px;max-width:100%;height:120px;margin:-6px auto 2px;border-radius:14px}
@@ -23,7 +23,9 @@ h2{font-size:30px;color:#173a4a;margin-bottom:8px}
 .btn.alt{background:#19b5a5;box-shadow:0 5px 0 #0f8a7d}
 .btn.small{font-size:15px;padding:8px 18px}
 /* Round 8: 15 levels in a 4-wide grid ran off the bottom of a 720 px screen. 5 wide, tighter. */
-#lvcards{display:grid;grid-template-columns:repeat(5,112px);gap:8px;margin:8px 0}
+/* Round 13: 18 drops no longer fit in 5 columns x 4 rows — the card ran off the bottom of a 720 px
+   screen and the "how to score" line was cut in half. SIX columns is exactly 3 rows for 18. */
+#lvcards{display:grid;grid-template-columns:repeat(6,108px);gap:7px;margin:7px 0}
 .lv{background:linear-gradient(180deg,#f2fbff,#dceff7);border:3px solid #1d4457;border-radius:12px;padding:6px 4px;
  cursor:pointer;pointer-events:auto;position:relative;transition:transform .1s;box-shadow:0 3px 0 rgba(18,56,74,.22)}
 .lv:hover{border-color:#19b5a5;transform:translateY(-3px);box-shadow:0 6px 0 rgba(18,56,74,.22)}
@@ -94,6 +96,9 @@ h2{font-size:30px;color:#173a4a;margin-bottom:8px}
 #combo.pips{color:#5cffd8}
 #combo.burn{background:linear-gradient(180deg,rgba(255,180,60,.95),rgba(240,120,30,.95));border-color:#7a3c00;color:#3a1e00}
 #combo.burn b{color:#fff}#combo.burn .cs{color:#5c3200}
+/* Round 13: the AIR DASH readout — cyan glass, same instrument as OVERDRIVE and BURN. */
+#combo.dash{background:linear-gradient(180deg,rgba(20,120,140,.9),rgba(10,70,90,.92));border-color:#0d5a6b}
+#combo.dash b{color:#7ffff0}#combo.dash .cs{color:#a8f0ff}
 /* Round 12: ONE instrument strip instead of three mismatched little boxes. Same 214 px width as
    the gates chip above it, three segments on a hairline grid, one baseline, one border. */
 #statStrip{top:108px;left:16px;width:214px;padding:5px 0;display:flex;align-items:stretch;justify-content:space-between}
@@ -103,7 +108,7 @@ h2{font-size:30px;color:#173a4a;margin-bottom:8px}
 #coinTxt{font-size:18px;color:#c98600}
 #coinDot{width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 32%,#fff3bd,#ffb422 60%,#c98600);border:2px solid #8a5a00;flex:none}
 #missSeg{flex-direction:column;gap:0;line-height:1.05}
-#missSeg .lbl{margin:0;font-size:8.5px;letter-spacing:1.6px}
+#missSeg .lbl{margin:0;font-size:8px;letter-spacing:1.1px;white-space:nowrap}
 #missSeg .lbl::after{display:none}
 #missSeg b{font-size:17px;color:#0f8a7d}
 #missSeg.low b{color:#e02a4a}
@@ -222,7 +227,7 @@ h2{font-size:30px;color:#173a4a;margin-bottom:8px}
     <div class="chip" id="statStrip">
      <div class="seg"><span id="hearts"></span></div>
      <div class="seg"><span id="coinDot"></span><b id="coinTxt">0</b></div>
-     <div class="seg" id="missSeg"><span class="lbl">MISSES</span><b id="missTxt">6</b></div>
+     <div class="seg" id="missSeg"><span class="lbl">MISSES LEFT</span><b id="missTxt">6</b></div>
     </div>
     <div class="chip" id="clockChip"><span class="lbl">TIME LEFT</span><b id="clockTxt">90</b></div>
     <div id="warn">⚠ OFF LINE — STEER INTO THE GATE</div>
@@ -341,7 +346,12 @@ scene.fog=new THREE.Fog(HORIZON,620,3200);
 // fifth, foreshortens the fields into terrain, and makes the gate column recede to a
 // vanishing point instead of sitting on a table.
 const FOV_BASE=74;
-const camera=new THREE.PerspectiveCamera(FOV_BASE,innerWidth/innerHeight,.5,4200);
+// Round 13 BUG: far was 4200 while fog far was 3300 — so the ground was CLIPPED at 4200 m and
+// the whole band between the far clip and the true horizon rendered as bare SKY. That is the hard
+// horizontal line across every tall drop, and half the reason the frame reads as a map: there was
+// no real horizon at all, just a cut. far is now far beyond the fog, so the ground dissolves into
+// haze long before geometry ends and the horizon is genuine.
+const camera=new THREE.PerspectiveCamera(FOV_BASE,innerWidth/innerHeight,1,13000);
 const composer=new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene,camera));
 const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.34,.62,.90);
@@ -369,10 +379,17 @@ const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:
   'gl_FragColor=vec4(c,1.);}'})
 const skyDome=new THREE.Mesh(new THREE.SphereGeometry(2600,32,20),skyMat);
 skyDome.frustumCulled=false;scene.add(skyDome);   // rides the camera so the horizon never breaks
+// ROUND 13 BUG FOUND BY LOOKING AT A FRAME: the dome is 2600 m in radius and the ground plane
+// runs out to 4500 m, so on any tall drop the dome SURFACE was in front of the far ground and,
+// because it was depth-tested like any other mesh, it PAINTED OVER the whole distant world —
+// every hill and 2 km of field replaced by a hard horizontal line of sky haze at 1600 m altitude.
+// A skybox must never occlude: draw it first, with the depth test off.
+skyMat.depthTest=false;
+skyDome.renderOrder=-1000;
 
 // Round 7: hemi was .92 against a 1.95 sun — the fill was so strong that nothing had a dark side
 // and the whole world was flat. Contrast now comes from a low warm bounce + a cool sky fill.
-scene.add(new THREE.HemisphereLight(0xa8dcff,0x86a663,.82));
+const hemi=new THREE.HemisphereLight(0xa8dcff,0x86a663,.82);scene.add(hemi);
 // Round 7 BUG: the chase camera always sits at -z looking toward +z, and the sun was at +z —
 // so EVERY object was backlit. That is why the ground, the trees and the balloons all looked
 // muddy and dark no matter how bright the light was. The key light now comes over the
@@ -403,6 +420,7 @@ const softTex=radialTex([[0,'rgba(255,255,255,1)'],[.35,'rgba(255,255,255,.75)']
 //   3. AERIAL PERSPECTIVE that bites (see scene.fog): the ground dissolves into the sky, and the
 //      frame finally has a foreground, a middle and a back.
 // One palette, one value band (L 42-64 %). Every colour here is a neighbour of the next.
+const GROUND_SIZE=24000;   // round 13: big enough that fog far (3300) always hides the edge
 const FIELDCOL=['#6fa54c','#82b457','#93c25f','#a2cb6c','#bcc96f','#cfbf76','#dcc983','#a8bd5c',
  '#5c9549','#84aa52','#bdb06b','#92bb63','#75a457','#b0b75f','#8ab861','#d6cb86'];
 function fieldTexture(){const S=2048;const c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');
@@ -491,11 +509,12 @@ function fieldTexture(){const S=2048;const c=document.createElement('canvas');c.
  // SAME parcel of fields repeated four times across the frame, which is the single strongest
  // "this is a map" cue in the game. Bigger tiles, and the macro blotch layer below breaks what
  // is left of the repetition.
- const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(5,5);
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(13.333,13.333);
  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=16;return t}
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000),
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(GROUND_SIZE,GROUND_SIZE),
  new THREE.MeshLambertMaterial({map:fieldTexture()}));
 ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+let macroMesh=null;
 // Round 10: a macro-variation layer. One big soft blotchy texture stretched over the whole plane
 // and multiplied over the field texture kills the tile grid without touching the field art:
 // valleys read darker, uplands read warmer, and no two 600 m tiles look identical.
@@ -505,36 +524,44 @@ ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
   const dark=rr()<.55;
   g.addColorStop(0,dark?'rgba(96,116,74,.30)':'rgba(255,244,206,.26)');
   g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,S,S)}
- const mt=new THREE.CanvasTexture(c);mt.wrapS=mt.wrapT=THREE.RepeatWrapping;mt.repeat.set(2,2);
+ const mt=new THREE.CanvasTexture(c);mt.wrapS=mt.wrapT=THREE.RepeatWrapping;mt.repeat.set(5.333,5.333);
  mt.colorSpace=THREE.SRGBColorSpace;
- const macro=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000),
+ macroMesh=new THREE.Mesh(new THREE.PlaneGeometry(GROUND_SIZE,GROUND_SIZE),
   new THREE.MeshBasicMaterial({map:mt,transparent:true,depthWrite:false,premultipliedAlpha:true,
    blending:THREE.MultiplyBlending,fog:true}));
- macro.rotation.x=-Math.PI/2;macro.position.y=.4;macro.renderOrder=-1;scene.add(macro)}
+ macroMesh.rotation.x=-Math.PI/2;macroMesh.position.y=.4;macroMesh.renderOrder=-1;scene.add(macroMesh)}
 // distant hill silhouettes on the horizon (unlit, hand-tinted = aerial perspective)
 // Round 7: the far hills were flat grey paper cut-outs (fog:false + one solid colour), which is
 // what made the horizon read as a seam. They are now vertex-tinted: horizon colour at the base,
 // ridge colour at the crest, so each range sits in its own layer of aerial perspective.
-function ridgeRing(radius,base,hMin,hMax,seed,col){const N=200,rr=mulberry32(seed),pos=[],hc=[];
+function ridgeRing(radius,base,hMin,hMax,seed,col){const N=200,rr=mulberry32(seed),pos=[],hc=[],ts=[];
  const hz=new THREE.Color(HORIZON),tl=new THREE.Color(col),tmp=new THREE.Color();
  for(let i=0;i<=N;i++){const a=i/N*6.283;
   h.push(base+(Math.sin(a*3.1+seed)*.5+Math.sin(a*7.3+seed*2)*.3+rr()*.16+.25)*(hMax-base))}
  for(let i=0;i<N;i++){const a0=i/N*6.283,a1=(i+1)/N*6.283;
   const x0=Math.cos(a0)*radius,z0=Math.sin(a0)*radius,x1=Math.cos(a1)*radius,z1=Math.sin(a1)*radius;
   const v=(x,y,z,k)=>{pos.push(x,y,z);const t=clamp((y-base)/Math.max(1,h[k]-base),0,1);
-   tmp.copy(hz).lerp(tl,.25+.75*t);hc.push(tmp.r,tmp.g,tmp.b)};
+   tmp.copy(hz).lerp(tl,.25+.75*t);hc.push(tmp.r,tmp.g,tmp.b);ts.push(.25+.75*t)};
   v(x0,-30,z0,i);v(x1,-30,z1,i);v(x0,h[i],z0,i);
   v(x1,-30,z1,i);v(x1,h[i+1],z1,i+1);v(x0,h[i],z0,i)}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
  g.setAttribute('color',new THREE.Float32BufferAttribute(hc,3));
  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,fog:false,side:THREE.DoubleSide}));
+ // Round 13: the ramp is stored per vertex so applyBiome can RE-BAKE it against the biome's own
+ // haze colour. Baking it once against the green horizon meant the desert and storm ranges kept
+ // their pale BLUE bases and floated over warm haze as odd blue smudges.
+ m.userData={ts:ts,base:col};
  m.renderOrder=-1;m.frustumCulled=false;ridges.push(m);return m}
 // Round 7 first attempt made them 470 m tall at 3 km — a white paper wall across the top of the
 // frame. Far ranges are LOW and pale, near ranges are a little taller and bluer.
 const ridges=[],h=[];
-scene.add(ridgeRing(3600,-40,60,190,3.1,0x83b0cd));
-scene.add(ridgeRing(2500,-40,44,132,7.7,0x6795b8));
-scene.add(ridgeRing(1700,-30,24,78,13.3,0x4d7896));
+// Round 13: the ranges used to sit at 1700-3600 m. On a 1800 m column that puts the nearest range
+// 20-37 degrees BELOW the horizon, so instead of reading as distant hills it read as the RIM OF A
+// BOWL around the player — a smooth ellipse drawn across the middle of every tall drop. Distant
+// hills have to be far enough away that they hug the horizon line at any altitude.
+scene.add(ridgeRing(11000,-40,150,470,3.1,0x83b0cd));
+scene.add(ridgeRing(7600,-40,110,330,7.7,0x6795b8));
+scene.add(ridgeRing(5000,-30,60,190,13.3,0x4d7896));
 // ---- village: conifers, broadleaves, barns, hay bales (instanced, shadowed)
 {const m=new THREE.Matrix4(),q=new THREE.Quaternion(),s=new THREE.Vector3(),p=new THREE.Vector3();
  const C=new THREE.Color();
@@ -739,6 +766,54 @@ function updateScenery(dt){
   balBody.instanceMatrix.needsUpdate=true;balBasket.instanceMatrix.needsUpdate=true}
  for(const t of SC.tur)t.g.rotation.z+=dt*t.spd}
 
+// ================= ROUND 13 — BIOMES: every drop looks like a DIFFERENT PLACE =================
+// Thirteen rounds of the same pale green farmland under the same white sky, one palette for every
+// level: the drops got numerically harder but the world never changed, so a run had no sense of
+// journey. Each level now carries a `biome`, and applyBiome() re-tints the whole world in one
+// place: the ground (a MULTIPLY over the field texture, so the parcels keep their shape), the
+// sky shader, the fog colour, the key and fill lights, the cloud shader and the horizon ridges.
+const BIOMES={
+ green:{label:'Summer Vale',sky:[0x0a4fa8,0x2f9ad8,0xc3e2f2,0xffe9c4],fog:0xc3e2f2,
+  sun:0xfff2cf,sunI:2.35,hs:0xa8dcff,hg:0x86a663,hI:.82,ground:0xffffff,macro:0xffffff,
+  cLit:0xffffff,cShade:0x9fbdd8,cWarm:0xffeccd,ridge:[0x83b0cd,0x6795b8,0x4d7896]},
+ autumn:{label:'Amber Vale',sky:[0x1b62a2,0x6aa9d6,0xdccfae,0xffd9a0],fog:0xdccfae,
+  sun:0xffdca8,sunI:2.5,hs:0xbcd8ee,hg:0x9c8a4e,hI:.80,ground:0xe4b071,macro:0xffe9c8,
+  cLit:0xfff4e2,cShade:0xa8a4c0,cWarm:0xffd9a0,ridge:[0x9aa8bd,0x7d8fa8,0x5f7288]},
+ storm:{label:'Storm Front',sky:[0x123a63,0x3d6f96,0x93aec2,0xd8e2e8],fog:0x93aec2,
+  sun:0xcfe0ee,sunI:1.55,hs:0x7f9fbd,hg:0x536b52,hI:.98,ground:0x9db2ae,macro:0xc4d0d6,
+  cLit:0xd8e4ee,cShade:0x6f8098,cWarm:0xcfd8e0,ridge:[0x6e8499,0x5a6f85,0x44576c]},
+ dry:{label:'High Desert',sky:[0x1f6ab0,0x5aa8d8,0xe8ddbe,0xffe6b8],fog:0xe8ddbe,
+  sun:0xffecc4,sunI:2.7,hs:0xbfe0f2,hg:0xb59a63,hI:.78,ground:0xeccb96,macro:0xffe8c0,
+  cLit:0xfff6e6,cShade:0xa8aec4,cWarm:0xffdca8,ridge:[0xb9a88f,0x9c8c78,0x7b6d5c]},
+ dusk:{label:'Golden Hour',sky:[0x2b3080,0x8a5fa8,0xf5b183,0xffd9a0],fog:0xefb98e,
+  sun:0xffb877,sunI:2.45,hs:0xffc9a0,hg:0x7a6a4e,hI:.72,ground:0xffcaa0,macro:0xffd2a8,
+  cLit:0xffe8d0,cShade:0x9a7fa8,cWarm:0xffc27a,ridge:[0xc08fa0,0x9a6f92,0x6f4f78]},
+ ice:{label:'Frost Reach',sky:[0x14508f,0x63b0e0,0xd8ecf4,0xf2fbff],fog:0xd8ecf4,
+  sun:0xeaf6ff,sunI:2.1,hs:0xd0eaff,hg:0x9fb8c4,hI:.92,ground:0xd2e6ee,macro:0xeaf6ff,
+  cLit:0xffffff,cShade:0xa8c4dc,cWarm:0xe8f4ff,ridge:[0xa8c4d8,0x88a8c4,0x688aa8]},
+};
+let BIOME=null;
+function applyBiome(key){
+ const B=BIOMES[key]||BIOMES.green,U=skyMat.uniforms;
+ U.top.value.setHex(B.sky[0]);U.mid.value.setHex(B.sky[1]);U.bot.value.setHex(B.sky[2]);U.warm.value.setHex(B.sky[3]);
+ scene.fog.color.setHex(B.fog);
+ sun.color.setHex(B.sun);sun.intensity=B.sunI;
+ hemi.color.setHex(B.hs);hemi.groundColor.setHex(B.hg);hemi.intensity=B.hI;
+ ground.material.color.setHex(B.ground);
+ if(macroMesh)macroMesh.material.color.setHex(B.macro);
+ const cu=cloudMat.uniforms;
+ cu.lit.value.setHex(B.cLit);cu.shade.value.setHex(B.cShade);cu.warm.value.setHex(B.cWarm);
+ // Re-bake every range: haze colour at the foot of the ridge, the biome's ridge hue at the crest.
+ const _ra=new THREE.Color(),_rb2=new THREE.Color();
+ for(let i=0;i<ridges.length;i++){
+  const m=ridges[i],U=m.userData,arr=m.geometry.attributes.color.array;
+  _ra.setHex(B.fog);_rb2.setHex(B.ridge[Math.min(i,B.ridge.length-1)]);
+  for(let j=0;j<U.ts.length;j++){const t=U.ts[j];
+   arr[j*3]=_ra.r+(_rb2.r-_ra.r)*t;arr[j*3+1]=_ra.g+(_rb2.g-_ra.g)*t;arr[j*3+2]=_ra.b+(_rb2.b-_ra.b)*t}
+  m.geometry.attributes.color.needsUpdate=true}
+ return B;
+}
+
 // ================= particles =================
 const PMAX=800;
 const pGeo=new THREE.BufferGeometry();
@@ -885,6 +960,9 @@ function sOver(){[0,4,7,12,16,19].forEach((n,i)=>setTimeout(()=>blip(523*Math.po
  noiseHit(.4,.2,3000)}
 function sZap(){blip(1400,.12,'square',.18,-1100);noiseHit(.18,.22,4000)}
 function sChain(add){blip(add>0?880:260,.1,'triangle',.14,add>0?300:-120)}
+// ROUND 13: two new voices — an iron CLANG for a shut shutter, a rising whoosh for the air dash
+function sClang(){blip(300,.28,'square',.24,-170);blip(760,.14,'square',.12,-330);noiseHit(.24,.34,2800)}
+function sDash(){blip(300,.4,'sawtooth',.16,1500);blip(900,.3,'triangle',.12,900);noiseHit(.35,.2,5200)}
 // ---- music bed (round 8): a slow arpeggio + a bass pulse that speeds up when the drop is fast.
 // Four rounds of notes said "no audio bed"; it is two oscillators scheduled off the frame loop,
 // so it costs nothing and the game stops feeling silent.
@@ -1134,23 +1212,27 @@ function buildPathDots(){
  pathDots.visible=true}
 // ================= levels =================
 const LEVELS=[
- {name:'First Fall',   height:420,rings:16,radius:6.9,fall:15,gusts:0,crows:0,storms:0,vortex:0,coins:5,ups:1,moving:false,tag:'Rings + landing',hint:'Point at a ring to fly at it. Dead centre = PERFECT.'},
- {name:'Windy Fields', height:480,rings:18,radius:6.5,fall:16,gusts:3,crows:0,storms:0,vortex:0,coins:6,ups:1,moving:false,tag:'Wind gusts',hint:'New: cyan wind gusts shove you sideways'},
- {name:'Crow Patrol',  height:520,rings:20,radius:6.3,fall:17,gusts:2,crows:5,storms:0,vortex:0,coins:6,ups:2,moving:false,tag:'Crows + updrafts',hint:'New: crows — the red halo is their kill zone'},
- {name:'Storm Alley',  height:560,rings:22,radius:6.1,fall:18,gusts:3,crows:3,storms:3,vortex:0,coins:7,ups:2,moving:false,tag:'Storms',hint:'New: storm clouds and lightning'},
- {name:'Spin Rings',   height:580,rings:22,radius:5.9,fall:19,gusts:2,crows:3,storms:2,vortex:0,coins:8,ups:2,moving:true,tag:'Moving gates',hint:'New: rings drift — lead your target'},
- {name:'The Gauntlet', height:640,rings:24,radius:6.1,fall:20,gusts:4,crows:6,storms:4,vortex:0,coins:9,ups:3,moving:true,tag:'All hazards',hint:'Everything at once. Stay calm.'},
- {name:'Deep Drop',    height:720,rings:26,radius:5.8,fall:22,gusts:4,crows:7,storms:5,vortex:0,coins:10,ups:3,moving:true,tag:'Long fall',hint:'Long fall — ration the jet pack, use updrafts'},
- {name:'Eye of Storm', height:800,rings:28,radius:5.6,fall:24,gusts:5,crows:8,storms:7,vortex:0,coins:11,ups:4,moving:true,tag:'Hard drop',hint:'The hardest drop. Perfect line or nothing.'},
- {name:'Vortex Alley', height:840,rings:28,radius:5.45,fall:25,gusts:5,crows:8,storms:6,vortex:5,coins:12,ups:4,moving:true,tag:'NEW: whirlwinds',hint:'New: whirlwinds suck you in — cut wide around them'},
+ {name:'First Fall',   height:420,biome:'green',rings:16,radius:6.9,fall:15,gusts:0,crows:0,storms:0,vortex:0,coins:5,ups:1,moving:false,tag:'Rings + landing',hint:'Point at a ring to fly at it. Dead centre = PERFECT.'},
+ {name:'Windy Fields', height:480,biome:'green',rings:18,radius:6.5,fall:16,gusts:3,crows:0,storms:0,vortex:0,coins:6,ups:1,moving:false,tag:'Wind gusts',hint:'New: cyan wind gusts shove you sideways'},
+ {name:'Crow Patrol',  height:520,biome:'autumn',rings:20,radius:6.3,fall:17,gusts:2,crows:5,storms:0,vortex:0,coins:6,ups:2,moving:false,tag:'Crows + updrafts',hint:'New: crows — the red halo is their kill zone'},
+ {name:'Storm Alley',  height:560,biome:'storm',rings:22,radius:6.1,fall:18,gusts:3,crows:3,storms:3,vortex:0,coins:7,ups:2,moving:false,tag:'Storms',hint:'New: storm clouds and lightning'},
+ {name:'Spin Rings',   height:580,biome:'dry',rings:22,radius:5.9,fall:19,gusts:2,crows:3,storms:2,vortex:0,coins:8,ups:2,moving:true,tag:'Moving gates',hint:'New: rings drift — lead your target'},
+ {name:'The Gauntlet', height:640,biome:'storm',rings:24,radius:6.1,fall:20,gusts:4,crows:6,storms:4,vortex:0,coins:9,ups:3,moving:true,tag:'All hazards',hint:'Everything at once. Stay calm.'},
+ {name:'Deep Drop',    height:720,biome:'dusk',rings:26,radius:5.8,fall:22,gusts:4,crows:7,storms:5,vortex:0,coins:10,ups:3,moving:true,tag:'Long fall',hint:'Long fall — ration the jet pack, use updrafts'},
+ {name:'Eye of Storm', height:800,biome:'storm',rings:28,radius:5.6,fall:24,gusts:5,crows:8,storms:7,vortex:0,coins:11,ups:4,moving:true,tag:'Hard drop',hint:'The hardest drop. Perfect line or nothing.'},
+ {name:'Vortex Alley', height:840,biome:'dry',rings:28,radius:5.45,fall:25,gusts:5,crows:8,storms:6,vortex:5,coins:12,ups:4,moving:true,tag:'NEW: whirlwinds',hint:'New: whirlwinds suck you in — cut wide around them'},
  // ---- round 8: three new drops, each one built around a NEW thing
- {name:'Hunter Wing',  height:780,rings:26,radius:5.8,fall:23,gusts:3,crows:4,storms:3,vortex:2,coins:11,ups:3,moving:true,drones:4,tag:'NEW: hunter drones',hint:'New: hunter drones lock on and FOLLOW you — break their line'},
- {name:'Laser Field',  height:820,rings:26,radius:5.65,fall:24,gusts:3,crows:4,storms:3,vortex:2,coins:12,ups:3,moving:true,lasers:6,tag:'NEW: laser sweeps',hint:'New: rotating lasers — cross the band when the bar has swung past'},
- {name:'Meltdown',     height:900,rings:30,radius:5.4,fall:25,gusts:5,crows:7,storms:6,vortex:5,coins:14,ups:4,moving:true,drones:4,lasers:5,tag:'Drones + lasers',hint:'Drones and lasers together. Overdrive cores are worth the detour.'},
- {name:'Terminal Sky', height:940,rings:30,radius:5.25,fall:25,gusts:6,crows:8,storms:7,vortex:6,coins:14,ups:4,moving:true,drones:3,lasers:4,tag:'FINAL DROP',hint:'Everything, everywhere. No mercy.'},
- {name:'SKY RUN',      height:1000,rings:0,radius:6.9,fall:24,gusts:2,crows:2,storms:2,vortex:2,coins:10,ups:3,moving:true,endless:true,overs:3,drones:3,lasers:2,tag:'ENDLESS',hint:'Endless: one 45 second drop — thread everything, score as high as you can'},
+ {name:'Hunter Wing',  height:780,biome:'dusk',rings:26,radius:5.8,fall:23,gusts:3,crows:4,storms:3,vortex:2,coins:11,ups:3,moving:true,drones:4,tag:'NEW: hunter drones',hint:'New: hunter drones lock on and FOLLOW you — break their line'},
+ {name:'Laser Field',  height:820,biome:'ice',rings:26,radius:5.65,fall:24,gusts:3,crows:4,storms:3,vortex:2,coins:12,ups:3,moving:true,lasers:6,tag:'NEW: laser sweeps',hint:'New: rotating lasers — cross the band when the bar has swung past'},
+ {name:'Meltdown',     height:900,biome:'dusk',rings:30,radius:5.4,fall:25,gusts:5,crows:7,storms:6,vortex:5,coins:14,ups:4,moving:true,drones:4,lasers:5,tag:'Drones + lasers',hint:'Drones and lasers together. Overdrive cores are worth the detour.'},
+ {name:'Terminal Sky', height:940,biome:'storm',rings:30,radius:5.25,fall:25,gusts:6,crows:8,storms:7,vortex:6,coins:14,ups:4,moving:true,drones:3,lasers:4,tag:'The old ceiling',hint:'Everything, everywhere. No mercy.'},
+ // ---- round 13: three new drops, each built around a NEW mechanic and a NEW biome
+ {name:'Iron Rain',    height:880,rings:28,radius:5.6,fall:24,gusts:4,crows:5,storms:4,vortex:3,coins:12,ups:3,moving:true,drones:2,slam:6,biome:'dry',tag:'NEW: iron shutters',hint:'New: SLAM GATES — when the lid drops, thread the OUTER band'},
+ {name:'Dash Lane',    height:900,rings:28,radius:5.7,fall:26,gusts:4,crows:5,storms:4,vortex:3,coins:11,ups:3,moving:true,drones:3,dash:8,biome:'ice',tag:'NEW: air dash',hint:'New: AIR DASH pads — 3.2s of double points, but steering goes heavy'},
+ {name:'Ember Sky',    height:1020,rings:32,radius:5.25,fall:26,gusts:6,crows:8,storms:7,vortex:6,coins:15,ups:4,moving:true,drones:4,lasers:5,slam:5,dash:5,biome:'dusk',tag:'FINAL DROP',hint:'Everything, everywhere, in the last light. No mercy.'},
+ {name:'SKY RUN',      height:1000,rings:0,radius:6.9,fall:24,gusts:2,crows:2,storms:2,vortex:2,coins:10,ups:3,moving:true,endless:true,overs:3,drones:3,lasers:2,slam:3,dash:5,biome:'storm',tag:'ENDLESS',hint:'Endless: one 45 second drop — thread everything, score as high as you can'},
  // ---- round 8 new mode: a combo chase against a clock that only gates feed
- {name:'CHAIN',        height:1000,rings:0,radius:6.6,fall:25,gusts:2,crows:3,storms:2,vortex:2,coins:12,ups:3,moving:true,chain:true,overs:2,drones:2,lasers:2,tag:'NEW MODE',hint:'New mode: every gate adds TIME, every miss costs it. Do not let the clock die.'},
+ {name:'CHAIN',        height:1000,rings:0,radius:6.6,fall:25,gusts:2,crows:3,storms:2,vortex:2,coins:12,ups:3,moving:true,chain:true,overs:2,drones:2,lasers:2,slam:3,dash:4,biome:'dusk',tag:'NEW MODE',hint:'New mode: every gate adds TIME, every miss costs it. Do not let the clock die.'},
 ];
 // Round 10: FIVE rounds of notes said "a drop is 20 seconds, the brief asks 1-3 minutes". The
 // columns were 420-940 m tall over 15-25 m/s of fall. Nothing about the difficulty changes — the
@@ -1236,6 +1318,28 @@ function makeRing(){const g=new THREE.Group();
  // around the gate. Gone — the two-tone hoop and the aim reticle carry the whole read.
  g.userData={hoop,mem,halo,tgt,aim,chev,lip};return g}
 
+// ---- ROUND 13: SLAM GATES — a gate with an iron shutter that drops over its MIDDLE.
+// Thirteen rounds and every gate has been the same object doing the same thing: fly through the
+// middle. A slam gate is a gate you have to AIM differently: when the shutter is down the centre
+// is a wall (clang, combo dies) and the only way through is the outer band. It is a targeting
+// test, not a coin-flip, because the shutter telegraphs for 0.35 s and the outer band is always
+// open — so a player who reads it is never hit by bad luck.
+const SLG={lid:new THREE.CircleGeometry(1,30),bar:new THREE.PlaneGeometry(1.62,.2),
+ rim:new THREE.TorusGeometry(1,.05,6,34)};
+function makeShutter(){const g=new THREE.Group();
+ const plate=new THREE.Mesh(SLG.lid,new THREE.MeshLambertMaterial({color:0x626d7d,emissive:0x1a2130,
+  emissiveIntensity:.85,side:THREE.DoubleSide,flatShading:true}));
+ plate.rotation.x=-Math.PI/2;g.add(plate);
+ // hazard bars across the plate: the read at 200 m is "metal lid", not "orange doughnut"
+ for(let i=0;i<3;i++){const b=new THREE.Mesh(SLG.bar,new THREE.MeshBasicMaterial({color:0xffb422,
+  transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false,fog:false}));
+  b.rotation.x=-Math.PI/2;b.position.set(0,.02,(i-1)*.5);g.add(b)}
+ const rim=new THREE.Mesh(SLG.rim,new THREE.MeshBasicMaterial({color:0xff3355,transparent:true,
+  opacity:.8,side:THREE.DoubleSide,depthWrite:false,fog:false}));
+ rim.rotation.x=-Math.PI/2;rim.position.y=.04;g.add(rim);
+ g.scale.setScalar(.001);
+ g.userData={plate:plate,rim:rim};return g}
+
 // ---- new content: gold coin, updraft column, whirlwind
 const CG={disc:new THREE.CylinderGeometry(1.45,1.45,.3,20),rim:new THREE.TorusGeometry(1.45,.17,8,22)};
 function makeCoin(){const g=new THREE.Group();
@@ -1284,9 +1388,38 @@ function makeVortex(){const g=new THREE.Group();
  const deb=new THREE.InstancedMesh(dg,new THREE.MeshLambertMaterial({color:0x8a6a4a,flatShading:true}),10);g.add(deb);
  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xff7a3c,transparent:true,opacity:.4,depthWrite:false,fog:false,blending:THREE.AdditiveBlending}));
  halo.scale.set(20,20,1);g.add(halo);
- const warn=new THREE.Mesh(new THREE.RingGeometry(9.5,11.5,32),new THREE.MeshBasicMaterial({color:0xff7a3c,transparent:true,opacity:.5,side:THREE.DoubleSide,depthWrite:false,fog:false}));
- warn.rotation.x=-Math.PI/2;warn.position.y=-11;g.add(warn);
- g.userData={halo:halo,rings:rings,deb:deb,funnel:funnel,warn:warn};return g}
+ // Round 13: a 23 m flat warning ring hanging in open sky read as a HOOP — i.e. as a gate — and
+ // review frames kept showing a clean white ellipse floating over the horizon with nothing in it.
+ // In this game a ring means "fly through me". The whirlwind is read by its funnel, ribs and
+ // debris; the ground ring is gone.
+ g.userData={halo:halo,rings:rings,deb:deb,funnel:funnel,warn:null};return g}
+
+// ---- ROUND 13: AIR DASH PAD — the second new verb. Deliberately NOT a torus: six rounds of
+// notes said stacked rings read as gates, so this is a hex plate with a big down-arrow and a
+// falling curtain of cyan sparks. Grab it and you are a missile: 1.4x fall speed, DOUBLE points,
+// a wider lens — but your steering authority drops to 72 %, so the fast gates get harder. That is
+// the trade, and it is the first thing in the game that makes you FASTER on purpose.
+const DAP={plate:new THREE.CylinderGeometry(3.1,3.1,.4,6),
+ arrow:new THREE.ConeGeometry(1.5,2.4,4),shaft:new THREE.BoxGeometry(1.05,2.2,1.05),
+ beam:new THREE.CylinderGeometry(2.9,2.9,16,10,1,true)};
+function makeDashPad(){const g=new THREE.Group();
+ const pl=new THREE.Mesh(DAP.plate,lam(0x0f4f66,{emissive:0x1ad0e8,emissiveIntensity:.85,flatShading:true}));
+ g.add(pl);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(3.1,.2,6,6),
+  new THREE.MeshBasicMaterial({color:0x8ffff2,transparent:true,opacity:.9,fog:false}));
+ ring.rotation.x=Math.PI/2;g.add(ring);
+ const ar=new THREE.Group();
+ const a1=new THREE.Mesh(DAP.arrow,new THREE.MeshBasicMaterial({color:0xd6fffb,fog:false}));
+ a1.rotation.x=Math.PI;a1.position.y=-1.5;ar.add(a1);
+ const a2=new THREE.Mesh(DAP.shaft,new THREE.MeshBasicMaterial({color:0xd6fffb,fog:false}));
+ a2.position.y=.6;ar.add(a2);ar.position.y=.6;g.add(ar);
+ const beam=new THREE.Mesh(DAP.beam,new THREE.MeshBasicMaterial({color:0x6ff0ff,transparent:true,
+  opacity:.1,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
+ beam.position.y=-8;g.add(beam);
+ const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0x54e8ff,transparent:true,
+  opacity:.5,depthWrite:false,fog:false,blending:THREE.AdditiveBlending}));
+ halo.scale.setScalar(16);g.add(halo);
+ g.userData={pl:pl,ring:ring,ar:ar,beam:beam,halo:halo};return g}
 
 // ================= NEW CONTENT (round 8) =================
 // Three things the game did not have: something that HUNTS you, something you must TIME, and
@@ -1369,6 +1502,7 @@ function clearLevel(){if(!LV)return;
  for(const d of LV.drones)scene.remove(d.g);
  for(const l of LV.lasers)scene.remove(l.g);
  for(const o of LV.overs)scene.remove(o.g);
+ for(const d of LV.dashes)scene.remove(d.g);
  if(LV.nearClouds){scene.remove(LV.nearClouds);LV.nearClouds.geometry.dispose()}
  LV=null}
 
@@ -1381,7 +1515,11 @@ function addRing(x,y,z,moving){
  const r={x:x,y:y,z:z,R:LV.P.radius,mesh:mesh,got:false,passed:false,flash:0,pop:0,fade:0,
   mHoop:mesh.userData.hoop.material,mMem:mesh.userData.mem.material,mHalo:mesh.userData.halo.material,
   mLip:mesh.userData.lip.material,
-  bx:x,bz:z,moving:moving,amp:9+R()*13,spd:.45+R()*.7,ph:R()*6.283,tick:null};
+  bx:x,bz:z,moving:moving,amp:9+R()*13,spd:.45+R()*.7,ph:R()*6.283,tick:null,
+  shut:0,slam:!!LV._slamNext};
+ // ROUND 13: SLAM GATE. Every Nth gate gets an iron shutter over its middle.
+ if(r.slam){r.shutter=makeShutter();mesh.add(r.shutter);LV._slamNext=false;
+  LV.slams++;r.shOff=R()*3.6}
  LV.rings.push(r);return r}
 // rings are generated in chunks so SKY RUN can stream an endless column
 function genRings(n){
@@ -1399,6 +1537,9 @@ function genRings(n){
   const step=(5+R()*Math.max(4,maxS-5))*(1-conv*.6),k=1-conv*.4;
   LV.gen.px=clamp(LV.gen.px+Math.cos(LV.gen.ang)*step,-80,80)*k;
   LV.gen.pz=clamp(LV.gen.pz+Math.sin(LV.gen.ang)*step,-80,80)*k;
+  // ROUND 13: the shuttered gates are spaced so there is always an OPEN gate between two of
+  // them — a run of shutters in a row is a coin flip, one in five is a rhythm you can learn.
+  LV._slamNext=(location.hash.includes('slam')||!!P.slam)&&(LV.rings.length%LV.slamEvery===0)&&LV.rings.length>3;
   addRing(LV.gen.px,y,LV.gen.pz,P.moving&&R()<(LV.padless?.6:.55));
   LV.gen.y=y}
  genExtras(Math.max(0,LV.rings.length-n-2),LV.rings.length);
@@ -1408,6 +1549,8 @@ function addCoin(x,y,z){const g=makeCoin();g.position.set(x,y,z);scene.add(g);
  LV.coins.push({g:g,x:x,y:y,z:z,taken:false,ph:R()*6.283})}
 function addUpdraft(x,y,z){const g=makeUpdraft();g.position.set(x,y,z);scene.add(g);
  LV.ups.push({g:g,x:x,y:y,z:z,used:false,cool:0,ph:R()*6.283})}
+function addDash(x,y,z){const g=makeDashPad();g.position.set(x,y,z);scene.add(g);
+ LV.dashes.push({g:g,x:x,y:y,z:z,taken:false,ph:R()*6.283})}
 function addVortex(x,y,z){const g=makeVortex();g.position.set(x,y,z);scene.add(g);
  LV.vortex.push({g:g,x:x,y:y,z:z,ph:R()*6.283,spin:.9+R()*.7,hit:0,rad:15+R()*5})}
 function genExtras(a,b){
@@ -1463,9 +1606,10 @@ function genExtras(a,b){
   const streaks=[];
   for(let k=0;k<7;k++){const s=new THREE.Mesh(new THREE.BoxGeometry(6,.24,.24),gsm);
    s.position.set((R()-.5)*54,(R()-.5)*18,(R()-.5)*18);vis.add(s);streaks.push(s)}
-  const cap1=new THREE.Mesh(new THREE.TorusGeometry(10,.45,6,22),new THREE.MeshBasicMaterial({color:0x8ff0ff,transparent:true,opacity:.4,fog:false}));
-  cap1.rotation.y=Math.PI/2;cap1.position.x=-28;vis.add(cap1);
-  const cap2=cap1.clone();cap2.position.x=28;vis.add(cap2);
+  // Round 13: the two end caps were 20 m pale-cyan HOOPS hanging in open sky. In a game where a
+  // hoop means "fly through this", a decorative hoop 60 m from the lens is a LIE — one review
+  // frame had a giant white ellipse floating above the horizon and nothing else near it. The
+  // corridor is read by its tube and its streaks; the caps are gone.
   vis.position.set(clamp(r0.x+(R()-.5)*40,-80,80),y,clamp(r0.z+(R()-.5)*40,-80,80));vis.rotation.y=-dirA;scene.add(vis);
   LV.gusts.push({y0:y-10,y1:y+10,cx:vis.position.x,cz:vis.position.z,
    dx:Math.cos(dirA),dz:Math.sin(dirA),force:15+R()*9,vis:vis,streaks:streaks})}
@@ -1489,6 +1633,16 @@ function genExtras(a,b){
  for(let i=0;i<Math.ceil(P.ups/Math.max(1,Math.ceil((b-a)/8)));i++){
   const r0=anchor(a,b),side=R()<.5?-1:1,d=9+R()*11,an=R()*6.283;
   addUpdraft(clamp(r0.x+Math.cos(an)*d*side,-84,84),clamp(r0.y+(R()-.5)*22,lo,hi),clamp(r0.z+Math.sin(an)*d*side,-84,84))}
+ // ---- ROUND 13: AIR DASH PADS. Most of them sit ON the leg you are about to fly (they are a
+ // reward for threading), the rest are a short swerve off it.
+ for(let i=0;i<Math.ceil((P.dash||0)/Math.max(1,Math.ceil((b-a)/5)));i++){
+  const r0=LV.rings[Math.min(LV.rings.length-1,Math.max(0,a+((R()*Math.max(1,b-a-1))|0)))];
+  const r1=LV.rings[Math.min(LV.rings.length-1,LV.rings.indexOf(r0)+1)]||r0;
+  const onLine=R()<.65,t=.35+R()*.3;
+  const lat=onLine?0:(R()<.5?-1:1)*(8+R()*9),an=R()*6.283;
+  const dx=r1.x-r0.x,dz=r1.z-r0.z,l=Math.hypot(dx,dz)||1;
+  addDash(clamp(r0.x+dx*t-dz/l*lat,-84,84),r0.y+(r1.y-r0.y)*t,
+   clamp(r0.z+dz*t+dx/l*lat,-84,84))}
  // ---- whirlwinds: far enough off the line that a wide cut avoids them
  for(let i=0;i<Math.ceil(P.vortex/Math.max(1,Math.ceil((b-a)/6)));i++){
   const r0=anchor(a,b),an=R()*6.283,d=20+R()*16;
@@ -1523,10 +1677,12 @@ function genExtras(a,b){
 function buildLevel(idx){
  clearLevel();
  const P=LEVELS[idx];R=mulberry32(idx*977+13);
+ BIOME=applyBiome(P.biome||'green');          // ROUND 13: every drop is a different place
  // stream = no landing pad, column generated forever (SKY RUN and CHAIN)
  const stream=!!(P.endless||P.chain);
- LV={idx,P,rings:[],crows:[],storms:[],gusts:[],coins:[],ups:[],vortex:[],drones:[],lasers:[],overs:[],
+ LV={idx,P,rings:[],crows:[],storms:[],gusts:[],coins:[],ups:[],vortex:[],drones:[],lasers:[],overs:[],dashes:[],
   got:0,total:P.rings,missed:0,coinsGot:0,endless:!!P.endless,padless:stream,
+  slams:0,_slamNext:false,slamEvery:P.slam?Math.max(4,Math.round(P.rings/Math.max(1,P.slam))):(location.hash.includes('slam')?5:99),
   clock:P.chain?CHAIN_TIME:ENDLESS_TIME,chunk:0,
   // Round 9: the assist curve started at .95 and bottomed at .58 — on drop 1 the gates were
   // practically flown for you (an autopilot took 16/16 with no damage) and every level after it
@@ -1540,7 +1696,10 @@ function buildLevel(idx){
   // Round 11: measured with the follow-bot on drop 10 it blew FOUR misses in the first seven
   // seconds (budget 5, one left, 2/47 threaded). A budget that evaporates before the player has
   // read the HUD is not stakes, it is a wall. More of it, and it drains more slowly.
-  missMax:stream?99:clamp(11-((idx*.55)|0),6,11)};
+  // Round 13: the budget used to SHRINK with the level number (11 down to 6) while the columns
+  // grew to 50 gates — so the last drops demanded 88% accuracy with the weakest aim assist. It is
+  // now scaled to the number of gates: roughly a fifth of the column, never under 7.
+  missMax:stream?99:clamp(Math.round(P.rings*.22+4-idx*.28),7,14)};
  LV.gap=stream?22:(P.height-100)/(P.rings+1);
  // Round 9: the score had NO target on a normal drop — stars came from gate %, so the number on
  // the HUD meant nothing and there was no reason to play a level twice. Every drop now has a
@@ -1611,7 +1770,7 @@ function buildAltTicks(){const alt=$('alt');for(const e of alt.querySelectorAll(
 let mode='menu',curLv=0,freeze=0,trauma=0,tGlobal=0,hintT=0,introT=0,roll=0,warnT=0;
 const S={x:0,y:0,z:0,vx:0,vz:0,hearts:3,invuln:0,combo:0,bestCombo:0,score:0,jet:1,
  boost:false,flare:false,ended:false,chute:false,chuteT:0,time:0,squash:0,landed:0,jetEmpty:false,
- lift:0,vcool:0,perfect:0,slow:0,wind:0,windT:0,hurtCount:0,over:0,lcool:0,cores:0,ochg:0};
+ lift:0,vcool:0,perfect:0,slow:0,wind:0,windT:0,hurtCount:0,over:0,lcool:0,cores:0,ochg:0,dash:0};
 const mouse={x:0,y:0,has:false};
 const keys={};
 function setMouse(cx,cy){mouse.x=cx/innerWidth*2-1;mouse.y=-(cy/innerHeight*2-1);mouse.has=true}
@@ -1658,14 +1817,17 @@ function updHUD(){
  const hc=$('hearts');if(hc.dataset.n!==String(S.hearts)){hc.dataset.n=S.hearts;let h='';
   for(let i=0;i<3;i++)h+='<span class="h'+(i<S.hearts?'':' off')+'">♥</span>';hc.innerHTML=h}
  const burn=(S.boost&&S.jet>0&&!S.chute)||S.over>0;
- const c=$('combo');c.classList.toggle('on',S.combo>1||burn||S.ochg>0);
+ const c=$('combo');c.classList.toggle('on',S.combo>1||burn||S.ochg>0||S.dash>0);
  c.classList.toggle('burn',burn);
+ // ROUND 13: the air dash gets its own cyan readout, same instrument as OVERDRIVE/BURN
+ c.classList.toggle('dash',S.dash>0&&!burn);
  // Round 9: 5 PERFECT gates in a row now charges a free OVERDRIVE. The pips sit in the combo
  // chip so the charge is visible without a new widget, and the chip is the thing you look at.
  const pips=S.over>0?'':(S.ochg>0?'<span class="cs" style="letter-spacing:2px;color:#5cffd8">'+'●'.repeat(S.ochg)
   +'<span style="opacity:.3">'+'●'.repeat(Math.max(0,PERF_CHARGE-S.ochg))+'</span></span>':'');
  // caption on top, big number under it: the chip is now a readout, not a sentence
  if(c.dataset.p!==pips){c.dataset.p=pips;c.innerHTML=(S.over>0?('<span><span class="cs">OVERDRIVE</span><b>×2 '+S.over.toFixed(1)+'s</b></span>')
+  :S.dash>0?('<span><span class="cs">AIR DASH'+(S.combo>1?' · ×'+S.combo:'')+'</span><b>×2 '+S.dash.toFixed(1)+'s</b></span>')
   :burn?('<span><span class="cs">BURN'+(S.combo>1?' · COMBO ×'+S.combo:'')+'</span><b>×2</b></span>')
    :('<span><span class="cs">COMBO</span><b>×'+S.combo+'</b></span>'))+pips}
  $('scoreTxt').textContent=S.score;
@@ -1686,7 +1848,7 @@ function banner(t,sub,ms){const b=$('banner');b.innerHTML=sub?t+'<small>'+sub+'<
 function startLevel(i){curLv=i;buildLevel(i);
  Object.assign(S,{x:player.position.x,y:player.position.y,z:player.position.z,vx:0,vz:0,hearts:3,invuln:2.6,
   combo:0,bestCombo:0,score:0,jet:1,boost:false,flare:false,ended:false,chute:false,chuteT:0,time:0,squash:0,landed:0,jetEmpty:false,lift:0,vcool:0,
-  perfect:0,slow:0,wind:0,windT:0,hurtCount:0,over:0,lcool:0,cores:0,ochg:0});
+  perfect:0,slow:0,wind:0,windT:0,hurtCount:0,over:0,lcool:0,cores:0,ochg:0,dash:0});
  $('combo').dataset.p='';
  LV.coinsGot=0;LV.clock=LV.P.chain?CHAIN_TIME:ENDLESS_TIME;
  $('vig').style.background='';
@@ -1703,7 +1865,9 @@ function startLevel(i){curLv=i;buildLevel(i);
  for(const id of['alt','altCap','altLbl'])$(id).style.display=(E||C)?'none':'';
  $('chipRings').querySelector('.lbl').textContent=(E||C)?'SCORE TARGET':'GATES THREADED';
  $('chipLv').innerHTML=C?'<b>CHAIN</b> — gates buy time':E?'<b>SKY RUN</b> — endless drop'
-  :'DROP <b>'+(i+1)+'</b> — '+LEVELS[i].name+(save.best[i]?' &nbsp;·&nbsp; best '+save.best[i]+'%':'');
+  :'DROP <b>'+(i+1)+'</b> — '+LEVELS[i].name
+   +(BIOME?' &nbsp;·&nbsp; <span style="color:#0f8a7d">'+BIOME.label+'</span>':'')
+   +(save.best[i]?' &nbsp;·&nbsp; best '+save.best[i]+'%':'');
  const rb=$('rbar');for(const e of rb.querySelectorAll('i,u'))e.remove();
  (C?[['2★',CHAIN_TARGETS[1]/CHAIN_TARGETS[2]],['3★',1]]
    :E?[['2★',.66],['3★',1]]:[['2★',.7],['3★',.95]]).forEach(([t,p])=>{
@@ -1806,6 +1970,19 @@ function startOverdrive(fromCore){
  const sp=worldToScreen(player.position);if(!sp.behind)floatText('OVERDRIVE',sp.x,sp.y-60,'#e0a300',26);
  $('flash').style.background='#ffd166';$('flash').style.opacity=.22;setTimeout(()=>{$('flash').style.opacity=0},150);
  updHUD()}
+// ---- ROUND 13: AIR DASH. Faster, louder, twice the points — and 28% less steering authority.
+function startDash(){
+ if(S.dash>0){S.dash=3.2;S.score+=120;updHUD();return}
+ S.dash=3.2;const pts=250;S.score+=pts;
+ S.jet=clamp(S.jet+.18,0,1);S.jetEmpty=false;
+ burst(player.position,36,0x54e8ff,21,1.9,.9);burst(player.position,16,0xffffff,12,1.4,.7);
+ shock(player.position,2,15,.5,0x54e8ff);
+ trauma=Math.min(trauma+.3,1);freeze=Math.max(freeze,.05);
+ sDash();banner('AIR DASH!','3.2s of DOUBLE points — steering goes heavy',1100);
+ const sp=worldToScreen(player.position);if(!sp.behind)floatText('+'+pts,sp.x+130,sp.y-70,'#54e8ff',26);
+ $('flash').style.background='#54e8ff';$('flash').style.opacity=.18;
+ setTimeout(()=>{$('flash').style.opacity=0},120);
+ updHUD()}
 function hurt(pos){if(S.invuln>0||S.ended)return;
  S.hearts--;S.hurtCount++;S.combo=0;S.invuln=1.7;freeze=.09;trauma=Math.min(trauma+.8,1.3);S.squash=1;
  if(pos){const dx=S.x-pos.x,dz=S.z-pos.z,d=Math.hypot(dx,dz)||1;   // knocked away from the hazard
@@ -1828,6 +2005,7 @@ function curFall(){if(!LV)return 16;let f=LV.P.fall;
  // arithmetically impossible and every sloppy run was a guaranteed crash with no chance to
  // recover. 9.6 m/s gives ~7.8 s, which is 220 m of glide: still a fight, always winnable.
  if(S.chute)f=S.flare?6.6:9.6;else{if(S.boost&&S.jet>0)f*=1.6;if(S.flare)f*=.55}
+ if(S.dash>0)f*=1.4;                     // ROUND 13: the air dash makes you a missile
  if(S.lift>0)f*=.32;
  return f}
 
@@ -1856,7 +2034,10 @@ function tick(){requestAnimationFrame(tick);
  // thing in the shot and must stay crisp) while the far plane stays near the horizon, so the
  // fields ramp from crisp at your feet to blue at the hills — a real foreground, middle and back.
  const altH=player.position.y;
- scene.fog.far=clamp(2650+altH*1.7,2650,4800);
+ // Round 13 BUG FOUND: the ground plane is 9000 m across, i.e. its edge is 4500 m out, and fog
+ // far was allowed to reach 4800 — so on the tall drops (a 1800 m column) the WORLD JUST ENDED:
+ // a hard curved horizon line with bare sky above it. Far is now capped inside the plane.
+ scene.fog.far=clamp(2300+altH*1.0,2300,3300);
  scene.fog.near=clamp(altH*.72,300,1150);
  sun.position.set(player.position.x-110,player.position.y+300,player.position.z-120);
  sun.target.position.set(player.position.x,player.position.y-40,player.position.z);
@@ -1944,7 +2125,7 @@ function updatePlay(dt){
  // Round 11: the canopy used to be SLOWER than freefall steering (x.85) — you pop the chute to
 // save yourself and then lose authority at the exact moment you need it. Flaring is the hard
 // turn; cruising is now a bit stronger than it was, and flaring is a proper air-brake.
-if(dd>1.6){const sp=Math.min((S.boost&&S.jet>0?40:31)*(S.chute?(S.flare?1.45:1.02):1),dd*3.4)*(S.flare&&!S.chute?.7:1);desX=ddx/dd*sp;desZ=ddz/dd*sp}
+if(dd>1.6){const sp=Math.min((S.boost&&S.jet>0?40:31)*(S.chute?(S.flare?1.45:1.02):1),dd*3.4)*(S.flare&&!S.chute?.7:1)*(S.dash>0?.72:1);desX=ddx/dd*sp;desZ=ddz/dd*sp}
  const k=1-Math.exp(-dt*(S.flare?5.5:9));
  S.vx+=(desX-S.vx)*k;S.vz+=(desZ-S.vz)*k;
  // ---- gusts
@@ -2049,6 +2230,12 @@ if(dd>1.6){const sp=Math.min((S.boost&&S.jet>0?40:31)*(S.chute?(S.flare?1.45:1.0
   $('landZone').textContent=good?'BULLSEYE LINE':on?(S.flare?'FLARING — SLOWING DOWN':'ON THE PAD — HOLD IT'):
    (S.flare?'FLARE — STEERING HARD':'OFF THE PAD · SHIFT FLARES · WIND '+(S.windX*g>0?'→':'←')+' '+Math.abs(S.windX*g).toFixed(1));
  }else if(landMark.visible){landMark.visible=false;lmLine.visible=false;$('landChip').style.display='none'}
+ // ---- ROUND 13: air dash decay + its own trail (a cyan cone behind him, not a smoke puff)
+ if(S.dash>0){S.dash-=dt;
+  if(Math.random()<.95){const a=Math.random()*6.283,rr=.6+Math.random()*2.4;
+   spawnP(player.position.x+Math.cos(a)*rr,py+2.4+Math.random()*5,player.position.z+Math.sin(a)*rr,
+    0,fall*.55,0,Math.random()<.35?0xffffff:0x54e8ff,1.3+Math.random()*.7,.42)}
+  if(S.dash<=0){S.dash=0;banner('DASH OUT','',520)}}
  // ---- jet trail
  if(!S.chute&&Math.random()<(boosting?.95:.4))
   spawnP(player.position.x,py-1.7*PSC,player.position.z,(Math.random()-.5)*2,-fall*.45,(Math.random()-.5)*2,boosting?SKIN.flame:SKIN.trail,boosting?1.7:1,.45);
@@ -2070,11 +2257,37 @@ if(dd>1.6){const sp=Math.min((S.boost&&S.jet>0?40:31)*(S.chute?(S.flare?1.45:1.0
   if(r.moving){r.x=r.bx+Math.cos(tGlobal*r.spd+r.ph)*r.amp;r.z=r.bz+Math.sin(tGlobal*r.spd+r.ph)*r.amp;
    r.mesh.position.x=r.x;r.mesh.position.z=r.z}
   if(r.flash>0){r.flash-=dt*3;r.mHoop.emissiveIntensity=.8+Math.max(r.flash,0)*1.6}
+  // ---- ROUND 13: SLAM GATE. 3.6 s cycle: open 2.4 s, telegraph 0.35 s (the iron lid grows and
+  // the red rim strobes), shut 0.85 s. The lid only ever covers the inner 62 %, so the outer
+  // band is ALWAYS a way through.
+  if(r.slam&&!r.got){
+   const T=3.6,c=(tGlobal+r.shOff)%T;
+   const k=c>T-1.2?(c>T-.85?1:(c-(T-1.2))/.35):0;
+   r.shut=k*.62;
+   const U2=r.shutter;U2.visible=r.shut>.012;
+   if(U2.visible){U2.scale.setScalar(Math.max(.02,r.shut));
+    U2.userData.rim.material.opacity=k>.9?.9:.45+Math.sin(tGlobal*26)*.4}
+  }
   r.mesh.rotation.y+=dt*1.1;
   if(!r.got)r.mMem.opacity=.12+Math.sin(tGlobal*3+r.ph)*.045;
   if(!r.got&&!r.passed&&prevY>=r.y&&player.position.y<r.y){
    r.passed=true;
    const d=Math.hypot(player.position.x-r.x,player.position.z-r.z);
+   // ROUND 13: you flew into a closed shutter. No heart is lost and it does not burn the miss
+   // budget — the shutter is a TIMING test you can see coming, so bad luck is never punished.
+   // It does kill your combo, which is the whole score engine, so it still stings.
+   if(r.slam&&r.shut>.22&&d<r.shut*r.R*1.02){
+    r.flash=1.4;S.combo=0;trauma=Math.min(trauma+.5,1);freeze=Math.max(freeze,.055);S.squash=1;
+    const nx=(player.position.x-r.x)/(d||1),nz=(player.position.z-r.z)/(d||1);
+    S.vx+=nx*14;S.vz+=nz*14;
+    V.set(r.x+nx*d,r.y,r.z+nz*d);
+    burst(V,26,0xffd166,16,1.7,.7);burst(V,14,0xff7a3c,12,2.2,1);
+    shock(V,r.shut*r.R,r.shut*r.R*1.6,.32,0xffb422);
+    sClang();
+    if(!LV._clangT||tGlobal-LV._clangT>.9){LV._clangT=tGlobal;
+     banner('SLAMMED','the shutter was down — thread the OUTER band',900)}
+    const sp3=worldToScreen(V);if(!sp3.behind)floatText('CLANG!',sp3.x,sp3.y-50,'#ffb422',26);
+    updHUD();continue}
    if(d<r.R*.95){
     r.got=true;r.flash=1.3;r.pop=1;if(r.tick)r.tick.classList.add('got');
     r.mHoop.color.setHex(0x8effe0);r.mHoop.emissive.setHex(0x00c9a7);
@@ -2097,7 +2310,7 @@ if(dd>1.6){const sp=Math.min((S.boost&&S.jet>0?40:31)*(S.chute?(S.flare?1.45:1.0
      const s2=worldToScreen(player.position);
      if(!s2.behind)floatText('+'+mb,s2.x+120,s2.y-40,'#e0a300',26)}
     // BURN: falling on the jet pack doubles every gate. Speed is a scoring tool, not a tax.
-    const burn=((S.boost&&S.jet>0&&!S.chute)||S.over>0)?2:1;
+    const burn=((S.boost&&S.jet>0&&!S.chute)||S.over>0||S.dash>0)?2:1;
     const pts=100*Math.min(S.combo,10)*(perf?2:1)*burn;S.score+=pts;
     // CHAIN: the gate is the clock. Perfect gates pay more time than sloppy ones.
     if(P.chain){const add=CHAIN_ADD*(perf?1.45:1);LV.clock+=add;sChain(1);
@@ -2264,6 +2477,8 @@ if(dd>1.6){const sp=Math.min((S.boost&&S.jet>0?40:31)*(S.chute?(S.flare?1.45:1.0
     scene.remove(LV.lasers[i].g);LV.lasers.splice(i,1)}
    for(let i=LV.overs.length-1;i>=0;i--)if(LV.overs[i].y>player.position.y+240){
     scene.remove(LV.overs[i].g);LV.overs.splice(i,1)}
+   for(let i=LV.dashes.length-1;i>=0;i--)if(LV.dashes[i].y>player.position.y+240){
+    scene.remove(LV.dashes[i].g);LV.dashes.splice(i,1)}
   }
   const cs=Math.ceil(LV.clock);
   if(cs!==LV._lc){if(LV._lc!==undefined&&cs<=10&&cs>0)sTick(cs<=3);   // countdown tension
@@ -2294,6 +2509,19 @@ if(dd>1.6){const sp=Math.min((S.boost&&S.jet>0?40:31)*(S.chute?(S.flare?1.45:1.0
    shock(c.g.position,1,5,.3,0xffd24a);blip(880+Math.min(S.combo,6)*60,.12,'triangle',.18);
    const sp=worldToScreen(c.g.position);if(!sp.behind)floatText('+'+pts,sp.x,sp.y,'#e0a300',20);
    updHUD()}}
+  // ---- ROUND 13: AIR DASH PADS
+ for(const d of LV.dashes){
+  if(d.taken)continue;
+  const U=d.g.userData;
+  d.g.rotation.y+=dt*1.1;
+  U.ar.position.y=.5+Math.sin(tGlobal*3.4+d.ph)*.55;
+  U.ring.rotation.z+=dt*2.4;
+  U.halo.material.opacity=.42+Math.sin(tGlobal*5+d.ph)*.16;
+  U.beam.material.opacity=.07+Math.sin(tGlobal*4+d.ph)*.035;
+  if(Math.random()<dt*16)spawnP(d.x+(Math.random()-.5)*5.5,d.y-3-Math.random()*12,
+   d.z+(Math.random()-.5)*5.5,0,-26,0,0x8ffff2,1.15,.6);
+  const dx=d.x-player.position.x,dy=d.y-player.position.y,dz=d.z-player.position.z;
+  if(dx*dx+dz*dz<70&&Math.abs(dy)<9){d.taken=true;d.g.visible=false;startDash()}}
  // ---- updraft columns: a detour that refills the jet and floats you
  for(const u of LV.ups){
   for(let i=0;i<u.g.children.length;i++){const t=u.g.children[i];
@@ -2322,7 +2550,7 @@ if(dd>1.6){const sp=Math.min((S.boost&&S.jet>0?40:31)*(S.chute?(S.flare?1.45:1.0
    t.position.y=yy+Math.sin(tGlobal*2+i)*.6;t.scale.set(rr,rr,1);
    t.rotation.z=tGlobal*v.spin*(1.6-k)}
   U.funnel.rotation.y=tGlobal*v.spin*1.4;
-  U.warn.material.opacity=.3+Math.sin(tGlobal*5+v.ph)*.2;
+  if(U.warn)U.warn.material.opacity=.3+Math.sin(tGlobal*5+v.ph)*.2;
   {const m=new THREE.Matrix4(),q=new THREE.Quaternion(),sv=new THREE.Vector3(),pv=new THREE.Vector3();
    for(let i=0;i<10;i++){const a=tGlobal*(1.6+v.spin)+i*.628,k=(i/10),rr=3+k*7;
     pv.set(Math.cos(a)*rr,-14+((i*3.1+tGlobal*7)%28),Math.sin(a)*rr);
@@ -2536,7 +2764,7 @@ if(dd>1.6){const sp=Math.min((S.boost&&S.jet>0?40:31)*(S.chute?(S.flare?1.45:1.0
  // Round 8: the beacon pad was 150 m off screen for the entire chute phase. An edge chevron with
  // the distance means the finale finally has something to aim at.
  if(S.chute&&!LV.padless)updPadArrow();else $('padArrow').style.display='none';
- const tf=FOV_BASE+(boosting?8:0)+(S.chute?-7:0)+Math.min(spd*.09,4)+ik*10+(S.over>0?5:0);
+ const tf=FOV_BASE+(boosting?8:0)+(S.chute?-7:0)+Math.min(spd*.09,4)+ik*10+(S.over>0?5:0)+(S.dash>0?9:0);
  camera.fov+=(tf-camera.fov)*Math.min(1,dt*5);camera.updateProjectionMatrix();
  $('vig').style.opacity=clamp((_fall-17)/22,0,.85);
 }
@@ -2660,6 +2888,8 @@ window.__dbg=()=>{const nr=LV?LV.rings.find(r=>!r.got&&!r.passed):null;const sp=
   got:LV?LV.got:0,missed:LV?LV.missed:0,total:LV?LV.total:0,score:S.score,hearts:S.hearts,
   ended:S.ended,chute:S.chute,jet:+S.jet.toFixed(2),fall:+_fall.toFixed(1),
   clock:LV?+LV.clock.toFixed(1):-1,over:+S.over.toFixed(1),chain:!!(LV&&LV.P.chain),
+  dash:+S.dash.toFixed(1),slams:LV?LV.slams:0,dashes:LV?LV.dashes.filter(d=>!d.taken).length:0,
+  shut:nr?+nr.shut.toFixed(2):-1,biome:BIOME?BIOME.label:'',
   camY:+camera.position.y.toFixed(1),pitch:+camera.rotation.x.toFixed(3),fov:+camera.fov.toFixed(1),
   pad:(function(){const s=worldToScreen(V.set(LV?LV.padX:0,1.5,LV?LV.padZ:0));return [Math.round(s.x),Math.round(s.y),s.behind]})(),
   nxt:nr?[+nr.x.toFixed(1),+nr.y.toFixed(1),+nr.z.toFixed(1)]:null,
