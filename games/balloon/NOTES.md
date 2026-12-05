@@ -24,93 +24,100 @@ per canyon, 6 balloon skins, endless best-distance record.
   fog pulled back, UI de-cluttered.
 - **R11** — the near shoulder layer was inside the flight lane; pushed back, hazed cooler;
   camera lead and vertical framing re-tuned.
-- **R12** — ART DIRECTION round: bedded `stoneTexture()`, real butte `wallTexture()`, the painted
-  far range deleted, the sky re-graded, dune relief + a dry wash + scree fans, the cool accent
-  moved into the LIGHT RIG, night is night again, thermal shafts moved behind the lane, every UI
-  panel recut from fired clay.
+- **R12** — ART DIRECTION: bedded stoneTexture, real butte wallTexture, the painted far range
+  deleted, sky re-graded, dune relief + a dry wash + scree fans, the cool accent moved into the
+  LIGHT RIG, night is night again, every UI panel recut from fired clay.
 - **R13** — cinder rain, THE BACKDRAFT, caged lantern charms (AEGIS / MEND), 2 new canyons,
   2 new skins, 5 new course beats.
 - **R14** — FUN AND DEPTH: three named bounties per canyon that tick off live and become the
   stars, banked badges on the level-select card, risk-pays shaving, chain milestones, slow-mo on
   the beacon catch, and the colour reset (cool accent out of the albedo, terracotta rock).
+- **R15** — HUD legibility pass: bigger bounty plate, key-cap control row, goal in two lines.
+- **R16** — BUGS / CONTROLS / CAMERA / FEEL: the burner no longer dies in six seconds, a
+  four-ember opening comb on every canyon, ember magnetism, the balloon is the camera anchor,
+  a cast shadow under it, PULL UP is loud, the bottom UI de-cluttered, end panels fixed.
 
-## Round 16 (this round) — BUGS, CONTROLS, CAMERA AND GAME FEEL
+## Round 17 (this round) — ART DIRECTION: LIGHT, COLOUR, COMPOSITION
 
 ### The 10 worst problems (screenshotted first, judged harshly)
-1. **The burner died six seconds into your first hold.** `HEAT_BURN` was 6.0, so the one thing a
-   new player does — hold SPACE — killed the engine inside the first ten seconds and threw a
-   "BURNER COOLING — LET IT RECHARGE" toast at them, then dropped them out of the sky.
-2. **The first ten seconds had nothing in them.** One ember at x=22 at launch height: a player
-   who holds SPACE climbs straight over it. Screenshotted runs sat at SCORE 0 / 0 EMBERS for
-   6 s — no reward, no sound, no reason to keep pressing.
-3. **The camera could hide the player's own balloon behind the HUD.** The old vertical framing
-   averaged altitude with a slice of the corridor and clamped it; in one shot the basket was
-   literally clipped by the flight-path bar.
-4. **The top 40% of every shot was dead cloud.** The camera rode up with the balloon and framed
-   the decorative billows *above* the collision ceiling — bright cream fog with no gameplay in it.
-5. **The bottom 40% was bright empty dune** and the whole lower band was the same value as the
-   play area, so the frame had no foreground and no hierarchy.
-6. **The balloon cast no shadow at all** — in a game about altitude there was nothing under it to
-   read height from.
-7. **"PULL UP" was invisible**: 24 px grey-red text at 150 px from the bottom over lit dune, with
-   a 120 px inset glow. It never once registered in a screenshot.
-8. **The bottom UI was a black slab** — an opaque progress bar, an opaque label and an opaque
-   control strip stacked across the bottom, all at ~0.85 alpha.
-9. **The loss panel was wrong and useless**: it printed another canyon's tip ("short taps of the
-   burner…" on THE BACKDRAFT), a meaningless "FIRST ATTEMPT", and hid the bounties completely, so
-   a failed run told you nothing about what to chase.
-10. **The win panel printed the OLD best score next to a bigger new one** ("SCORE 4970 … BEST
-    SCORE NEW! 4070"), and the embers bounty read "GATHER 8 OF 9" while ticked.
+1. **A giant lavender RECTANGLE across every frame.** The far range was one 700-unit textured
+   PLANE tinted `0x9c8cb8` at 86% opacity. Flat and unlit, it rendered as a hard-edged lilac slab
+   with a straight top edge, brighter than the sunlit rock in front of it. The single most
+   debug-looking thing in the game.
+2. **The cloud deck was INVISIBLE.** R16 darkened it to a violet mass against a violet sky, so
+   the CEILING — a gameplay boundary — could not be seen at all in dawn/dusk/amber canyons.
+3. **The envelope clipped to flat white.** 3.0 sun + 1.55 hemi pushed the cream gores past 1.0;
+   the balloon was a white egg with no shading in every single screenshot.
+4. **Every warm canyon's sky was one flat magenta.** The stops plateaued on `sky[1]` for 20% of
+   the frame with no horizon and no light source, so the sky was a purple wash.
+5. **DAWN was mauve, not dawn.** Its hill palette was violet, so the rock came out purple and the
+   whole frame was one hue with no warm/cool contrast.
+6. **No composition at all.** The frame was a flat top-to-bottom wash: the brightest large area
+   was empty sky, the bottom was as bright as the play area, and nothing had a foreground.
+7. **The golden gate was a flat 2D donut** with a muddy brown hole in it — one thin torus plus a
+   blurry halo sprite. The most placeholder object in the game, and it is the main reward.
+8. **Every ember was a blurry orange bokeh circle.** A 3.6-unit soft puff at 55% opacity swamped
+   the crystal, so the thing you fly 300 m to collect had no shape.
+9. **NEON GREEN in a terracotta world.** The success colour (`#8ef2a0`) was on the start toast,
+   every bounty tick, the chain pops and the S rank — the most off-palette thing on screen, and
+   it fired on every canyon start.
+10. **Score pops were unreadable** (24 px under a 3 px dark stroke, faded by 40% of their life),
+    and the end panels printed TIME/BEST and SCORE/BEST SCORE twice each.
 
 ### What changed
-- **Burner retune.** `HEAT_BURN 6 -> 11`, `HEAT_REFILL 3.2 -> 1.9`, `COLD_THRUST 0.34 -> 0.58`,
-  and canyon 1 is a tutorial: its burner floors at 16% and can never go cold. Holding the button
-  is now safe for eleven seconds and recovery is quick.
-- **EMBER MAGNETISM.** An ember within nine metres eases into the basket instead of slipping
-  away, and the catch radius went 2.70 -> 3.15. Scooping is the whole reward loop; making the
-  ember come to you is worth more than any particle.
-- **A four-ember opening comb on every canyon** (x 14/21/28/35, at launch height, +6, +11, +7) so
-  both a player who HOLDS and a player who lets it sink run into one inside two seconds. Verified:
-  a passive run and a holding run both hit SCORE 215-375 and a x2/x3 chain by t=2.6 s.
-- **CAMERA REWRITE.** The balloon is now the anchor. Its centre is held at 56% down the frame
-  (hard band 34%-60%, never lower than 60% even when you are scraping the floor), the frame is
-  lifted when you are low so the cloud deck stays on the top edge, and it is never allowed to
-  frame more than five metres of dead cloud above the deck. The balloon is 10 units tall in a
-  23-unit corridor, so the band is measured against crown-to-basket, not the centre point.
-- **Cast shadow.** A soft radial ellipse on the valley floor, displaced downwind, widening and
-  fading with height (hidden in the menu and while popping). Altitude is now readable at a glance.
-- **Low flight is loud.** The warning is 30 px / weight 900 with a pulsing scale, appears from 16%
-  proximity instead of 28%, and `#lowg` is now a full-height red gradient plus the inset glow.
-- **HUD de-cluttered.** Progress bar 0.85 -> 0.58 alpha, label 0.46 -> 0.30, control strip
-  0.50 -> 0.26 and 12 px, the warning moved up to clear it.
-- **Cloud deck darkened** — the two upper billow rows were lerped up to 86% toward the crown
-  colour; now 0.34-0.58, so the deck reads as a mass instead of a wash.
-- **Toast bug.** The canyon-1 bounty toast printed the literal text `&mdash;` (toast() escapes
-  `&`); it is a real middot now.
-- **End panels.** The bounty breakdown shows on a LOSS too, the tip is the level's own tip plus
-  "press R to fly it again", and BEST SCORE prints the new value when you beat it.
+- **THE FAR RANGE IS GEOMETRY NOW.** The lavender plane is deleted; the horizon is a fourth
+  instanced mesa layer at z=-112 with crests at 20-52 m, washed 58% into the valley haze. Real
+  silhouettes with lit and shadow faces, no rectangles anywhere.
+- **THE DECK IS LIT FROM BELOW.** Row order inverted: the lowest, nearest billows are a warm lit
+  underside, the rows stacked above fall into cool shadow. The ceiling is now unmistakable in
+  every theme, and NIGHTFALL's moonlit deck is the best-looking thing in the game.
+- **THE LIGHT RIG IS LOWER.** Sun 3.0 -> 2.35, hemi 1.55 -> 1.10, plus a filmic shoulder in the
+  grade pass (`c/(1+c*0.16)`) before anything else. The envelope keeps a lit side, a mid tone and
+  a violet shadow side; the gore print is readable again.
+- **THE SKY HAS A VALUE STORY.** Four zones (deep zenith / violet middle / hot rose break / amber
+  horizon line), a broad warm bloom painted at the horizon, the desaturating haze cut from 18% to
+  11%, and the upper seven eighths pulled down 30% so the sky is never the brightest thing.
+- **COMPOSITION IS IN THE GRADE PASS.** A cool darkening over the top eighth, a warm deep shadow
+  across the bottom fifth, and a warm haze band on the horizon line. The eye goes to the middle
+  third where the balloon and the hazards are, and the HUD sits on a matte instead of on dune.
+- **DAWN AND DUSK ARE WARM ROCK AGAIN.** Both hill palettes rebuilt to rose/terracotta so warm
+  stone sits against cool air.
+- **THE GOLDEN GATE IS A REAL OBJECT.** A chunky gilded torus, a dark inner lip for thickness,
+  four slowly-orbiting rivet bosses, and a swirling additive veil (ripples + rays) stretched
+  across the opening that says "fly through this". The halo was cut from 0.34 to 0.22.
+- **EMBERS ARE CRYSTALS.** Flat-shaded facets, hotter emissive, halo 3.6 -> 2.5 units at 55% -> 40%.
+- **THE PALETTE HAS ONE SUCCESS COLOUR.** Kelly green became teal-mint (`#8ff0d8`), the
+  complementary of terracotta — it reads as "achieved" without leaving the world. The good-toast
+  is hot gold on a lit clay plate.
+- **TYPE.** Score pops are 27 px / weight 900 with a 2 px outline and hold 62% of their life at
+  full opacity. The toasts dropped from 21 px to 17 px so they stop shouting over the play area.
+- **PAPER CLOUDS.** The sky smudges were plain white puffs at 42%; they are now warm, additive and
+  26% — atmosphere instead of stains.
+- **THE MENU MATTE IS LIGHTER** (46-78% black -> 24-60%), so the one good-looking thing in the
+  game is visible behind the card.
+- **BUGS.** Canyon 8 shipped THE LAST ASCENT's tip and the game's own title eight canyons early —
+  it is the dusk overture now. The fail-only bounties (NO HITS / FIREBREAK / CLEAN SKIES) were
+  BANKED on frame one, so the HUD showed a green tick next to the word LOST; they are now judged
+  at the beacon and lost the moment they break. The end panels no longer print the same number
+  twice.
 
 ### Verified this round
-Start screen, canyon 1 passive and holding (both score inside 3 s), THERMALS, THE MILLS,
-THE BACKDRAFT under the autopilot, a full **WIN** on canyon 1 (3 stars, S rank, bounty breakdown)
-and a **LOSS** panel. **Zero console errors** on every run.
+Start screen, level select, MEADOW DAWN (low and high flight), STONE-tier dusk canyon 8,
+NIGHTFALL, THE MILLS, THE BACKDRAFT, THE DRIFT, a **WIN** panel and a **LOSS** panel, plus a
+five-canyon rapid cycle. **Zero console errors** on every run.
 
 ### Still weak (start the next round here — be blunt)
-- **THE CLOUD DECK STILL DOES NOT READ AS A CEILING.** On 'amber'/'warm' themes it renders as a
-  faint pink haze band halfway down the frame, not a lit mass at the top. The deck plane is at
-  z=-17 with parallax 0.86, so perspective pulls it toward the frame centre — it needs to be at
-  the lane depth (z~0) or the billows need a bright, hard under-edge that survives the grade.
-- **The bottom third is still dune-heavy.** The floor shade helps but the near valley plane is
-  bright; it wants a stronger foreground gradient or the ground plane pulled back.
-- **THE BACKDRAFT autopilot still loses** (0 hearts at 17% on canyon 17) and reads as a flame
-  COLUMN, not a WALL (flagged R13, still true). It wants a scrolling noise front face plus embers
-  rolling along the ground ahead of it.
 - **THE DRIFT is still not endless** (1150 m, generated once) and still has no bounties.
-- **Bounties are hand-authored, not level-aware** (`bountyFor()` only inspects hoops / charms /
-  rains / chase) and the embers bounty can print a stale count ("GATHER 8 OF 9" while ticked at
-  9/9) — `bountyText` is only re-rendered when its key changes.
-- **A lost bounty can show a green tick with the word LOST** in the HUD row (`syncBounty` icon
-  logic vs the `gone` class). Cosmetic, unfixed.
+- **THE BACKDRAFT still reads as a flame COLUMN, not a WALL** (flagged R13, R16, still true), and
+  the autopilot still loses it. It wants a scrolling noise front face plus embers rolling along
+  the ground ahead of it.
+- **The upper-middle of the frame is still a large empty sky field** in the low-flying and
+  dusk-canyon shots. The new far mesa layer is so hazed it barely registers; it wants value, not
+  just distance.
+- **The trees are brown lollipops** and the ground pebbles are grey dots. Nothing in the foliage
+  pass has been touched since R7; they are the last obviously-placeholder assets in the game.
+- **Bounties are hand-authored, not level-aware**, and the ember bounty label can print a stale
+  count ("GATHER 8 OF 9" while ticked at 9/9).
 - **No difficulty tuning data**; the autopilot wins most canyons with 3 hearts, a human does not.
 - **Dust devils still read as translucent plastic and crows still read as bats.**
 - **No music variation**, and nothing musical for the two newest hazards.
