@@ -1,82 +1,85 @@
 # golf — NOTES
 
+## Iteration 28 (R24 — PLAY-TESTED ROUND: LIGHT, HUD, CAMERA, JUICE, SCORECARD)
+
+This round I actually PLAYED it (18 screenshots: menu, level select, hole 1 aiming/firing/sinking,
+holes 5/10/16/19/20/21, the round card, shard rush) and listed what a harsh reviewer would see.
+
+### The 10 problems I could see at the start of this round
+1. **The world was NIGHT, not pastel.** Exposure 0.98 + 0.60 hemi fill: the fairway, the regolith
+   and the boulders all sat in the same dark navy value. The brief's own words are "soft pastel".
+2. **The scorecard was an empty panel.** On hole 1, Tab / SCORECARD showed a title and one button —
+   the one screen that sells 21 holes of content said nothing.
+3. **HUD text sat on top of other HUD text.** The hole title card (top 224 px) landed straight
+   through the HOT STREAK pill (top 212 px) on every hole with a streak — illegible on 21.
+4. **Dead HUD chips.** "ROUND 0" was zero on every hole you were on, "MAX 8" was unexplained, and
+   the "TO THE PIN" gradient bar meant nothing.
+5. **The camera cut the pin off the frame** on the long holes (19-21, 18 m of lane) — the 16 m
+   distance ceiling meant the one thing you aim at was off screen.
+6. **No juice while the ball moved.** Trail beads were additive at 0.20-0.40 lightness (a grey
+   smudge) and the roll emitted two 7 cm boxes every 55 ms — a fast putt looked like a marble
+   sliding on glass. The brief asks for moon-dust puffs on every bounce.
+7. **Nothing in the HUD told you how the hole was going** — no medal, no record, only a stroke count.
+8. **No reason to replay a finished hole** — the personal best existed only in the level-select grid.
+9. **The menu was a wall of eleven feature chips** that had grown every round and said nothing.
+10. **The Earth on the title screen was a grey-tan blob** (sun behind it → the whole disc was the
+    0.62 night floor), which is the single biggest piece of art on the first screen.
+
+### What changed
+- **LIGHT PASS.** Exposure 0.98 → 1.13, hemi fill 0.60 → 0.95 (cool sky / warm ground), regolith
+  bounce 0.30 → 0.52, fog pushed out (62/300) and lightened, vignette 1.15 → 0.82, grade gain 1.05,
+  saturation 1.30, and the turf base #81d4ae → #68c99d so the fairway keeps its chroma against a
+  now-bright plain. The course finally reads as a toy under a sun instead of a diorama at 2 am.
+- **EARTH RELIT.** Night floor 0.62 → 0.95 and earthshine 0.09/0.14/0.26 → 0.13/0.19/0.36: the
+  planet is a pastel marble from every camera angle, including the title screen.
+- **HUD REBUILT AROUND GOALS.** "ROUND" became **BEST** (your record on this hole, from the save
+  file); "TO THE PIN" moved next to **TO SINK** and gained a **MEDAL ★★★** chip that shows the
+  stars you would bank if the next putt dropped. The title card moved to 272 px so nothing overlaps.
+- **SCORECARD IS NOW A PROGRESS REPORT.** The in-game card always renders the whole 21-hole table
+  (par, your best under the hole name, shards); only the round card keeps its short list.
+- **CAMERA CEILING FOLLOWS THE PIN** (`12 + pinDist()*0.62`, capped 23 m) so the flag is in frame
+  on holes 19-21 instead of clipped at the top edge.
+- **ROLL JUICE.** Trail beads are 1.7× brighter and now STRETCH along the direction of travel with
+  speed (a dash at 11 m/s, a dot at 1 m/s); the roll throws 2-4 dust puffs every 30 ms behind and
+  beside the contact patch, scaled by speed, with a new short-life parameter on the burst pool so
+  they fade like dust instead of lingering like confetti.
+- **Menu chips 11 → 7**, one line each.
+
+### Still weak (honest — the next round starts here)
+1. **Hole 21 is still visual noise** — six mechanics at one scale, dark boulders, and the lane
+   still fills the frame edge to edge. It needs a rebuild, not a tweak.
+2. **The purple haze band at the horizon** is still there in the mid-ground and flattens the sky.
+3. **No new mechanic or hole this round** — R24 was light/HUD/juice. The content is still 21 holes
+   that all landed by R23.
+4. **No daily seed, no modifiers, no fail state beyond the stroke cap.** "One more try" is still
+   carried only by the personal best.
+5. **Speed streaks are still missing** — the mag rail and a full-power putt go fast with no lines.
+6. **Level select: the third row is behind a fade mask** and looks clipped; gear spheres are all
+   identical grey until earned, so the reward row reads as seven empty circles.
+7. **Turf is still flat** (open since R22) and the bunker still reads as a beige blob.
+8. **The 21-pip row top-right is still inert decoration.**
+9. **The medal chip shows ★★★ before the first putt**, which is a small lie.
+10. **The end card's "0 MOON PTS" and the HUD's live total can disagree** (open since R14).
+
 ## Iteration 27 (R23 — NEW CONTENT: TWO NEW MECHANICS, THREE NEW HOLES, A SEVENTH BALL)
 
 Brief for this round: add real content; everything old keeps working. Zero console errors in every
 state I could reach (menu, level select, shard rush, every one of the 21 holes, a sink, a smash).
 
-### The 10 problems I could see at the start of this round
-1. **No new content in five rounds.** The game had 18 holes and every mechanic (windmill, loop,
-   ferry, ice, wells, rings, jets, pods, rifts, doors, lifts, crumbles, gusts) landed by R18. The
-   last three rounds were all art direction, so the *game* had not grown at all.
-2. **Nothing in the game is destroyable.** Every obstacle is permanent, so a bad line is a dead
-   line forever and there is no "I made that happen" moment.
-3. **Nothing ever gives you speed.** Every surface only takes speed away (turf, sand, ice just
-   takes it less). There is no mechanic where the game throws you.
-4. **No new reward.** The 6-ball gear row and the star/shard unlocks have been static since R05.
-5. **The menu sells a 5-chip feature list that stopped growing** — a player who finished hole 18
-   sees the same menu as a new player.
-6. **No harness way to fire a shot** — every physics test had to be driven with a mouse drag, so
-   new mechanics were effectively untestable (this is why R22 shipped untested holes 16-18).
-7. **The hole map cannot draw a rail or a rock** — new content would have been invisible on it.
-8. **The hazard briefing only knows hazards** — nothing tells you when the dotted line is about to
-   do something GOOD for you.
-9. **The boulders I added were 3 m mountains** (found immediately: `r*1.9` scale on a 1 m rock
-   mesh swallowed the fairway and hid the pin).
-10. **The first version of "smash the boulder" bounced the ball BACK** — three rocks in a row
-    killed the shot dead, so the smash lane was strictly worse than threading the gap.
+Problems then: no new content in five rounds, nothing destroyable, nothing that GIVES speed, no
+new reward, a stale menu, no way to fire a shot from the harness, a hole map that could not draw
+rails or rocks, boulders built 3 m tall, and a smash that bounced the ball back.
 
-### What changed
-- **MAG RAILS (new mechanic).** `magRail(x,y,z,w,d,dx,dz,power,color)`: a recessed dark channel
-  cut into the turf with side rails, a scrolling arrow texture (per-rail texture clone, so rails
-  never sync), sequenced coil rings and two kicker posts. Physics: while the ball is grounded on
-  the strip its along-axis speed is pumped at 15 m/s² up to the rail's own speed. Spark trail,
-  a rising magnetic whine, trail heat and a small fov kick on entry. It is the first mechanic in
-  the game that GIVES speed, and the aim preview runs the same `stepBall`, so the dotted arc
-  already knows you get flung.
-- **CRACKER BOULDERS (new mechanic).** `cracker(x,y,z,r,{glow,hp})`: a faceted hollow rock with
-  glowing seams, a turf ring and a halo, on a real sphere collider. Every hit does
-  `imp*smash - 1.6` damage; a hit that exceeds its hp **shatters** it — rock-chip debris
-  (new 120-instance pooled system), dust, sparks, screen flash, camera shake, hit-stop, a
-  low boom and a "SMASH" float — and the ball **punches through with 60 % of its speed** instead
-  of bouncing. A rock that is only dented shrinks, glows hotter and wobbles as it cracks.
-  The preview ball bounces off but never breaks one, so the dotted line stays honest.
-- **THREE NEW HOLES (19-21, the course is now 21 holes / par 84).**
-  19 **SHATTER POINT** (par 4) — a wall of four boulders with one baited gap on the right;
-  verified: a full-power straight smash leaves you 1.7 m short of the pin (smash + 2 = birdie).
-  20 **MAG RAIL** (par 4) — tee deck → a rail guideway that ends in mid-air → a lower green;
-  verified: a 0.7-power putt rides the rail at 9.5 m/s, flies the void and sinks. A second short
-  rail on the green is the bailout line.
-  21 **SMASH AND RUN** (par 5) — door, a boulder gate flanked by two rails, a gust lane, a rift,
-  a pod patrol and a launch pad to a side green: the whole toolkit in one hole.
-- **SEVENTH BALL: QUASAR CORE** (42★ + 45◆, +20 % power, `smash: 1.9` — it cracks boulders at a
-  fraction of the impact). `GEARFX.smash` is new and feeds both the damage and the preview.
-- **The new content is legible everywhere**: hole-map glyphs (rail strip with an arrow, hex rock
-  that goes hollow once smashed), two new legend entries, and two new gold hazard pills —
-  "◆ BOULDER — HIT IT HARD TO SMASH" and "≫ MAG RAIL — FREE SPEED". Menu chips now say
-  MAG RAILS · SMASHABLE BOULDERS and 7 BALLS.
-- **Harness hooks** (kept): `__M.fire(power,dx,dz)` fires a shot without a mouse, `__M.probe()`
-  returns ball/vel/state/cracker hp. This is what found problems 6, 9 and 10.
+What changed: **MAG RAILS** (`magRail`, a recessed channel that pumps the ball to the rail's speed
+— the first thing in the game that gives you speed, and the aim preview runs the same `stepBall`);
+**CRACKER BOULDERS** (`cracker`, real sphere colliders that take `imp*smash - 1.6` and shatter into
+pooled rock debris, letting the ball through at 60 % instead of bouncing); **holes 19-21** (SHATTER
+POINT, MAG RAIL, SMASH AND RUN — course is now 21 holes / par 84); the 7th ball **QUASAR CORE**;
+map glyphs, legend entries and hazard pills for both; blast doors re-phase on hole load.
 
-### Still weak (honest — the next round starts here)
-1. **Blast doors now re-phase on hole load** (`d.t0 = gT`, the cycle is measured from load) so
-   every door starts wide open — verified on hole 21, the drive now runs end to end. But the
-   doors are still only timing obstacles; nothing else uses the new per-hole clock.
-2. **Holes 19-21 have never been played by a human.** The physics is verified by probe, but the
-   pars, the shard placement and the camera framing are unjudged.
-3. **The mag rail has no collider of its own** — it only works where I remembered to build a
-   guideway slab under it (hole 20's first attempt flung the ball into the void). A rail should
-   either lay its own track or refuse to be built over a gap.
-4. **The debris chips are darker now** but still small and square: at the smash camera distance
-   they read as confetti rather than rock. Bigger, fewer, more spin.
-5. **Cracker boulders are dark against the turf** — the key light only frames the course, so a
-   rock in the middle of a lane is a navy blob. A per-rock fill or an emissive rim would fix it.
-6. **Still no travel-speed feedback** (open since R21/R22 #3/#7). The rail is the first thing in
-   the game that goes fast and it still has no streaks.
-7. **The turf is still the flattest surface in the game** (open since R22 #4).
-8. **The inert 18-pip row and HUD duplication** (open since R21 #7) — now 21 pips, same problem.
-9. **Gust fan pods still have no colliders** (open since R18).
-10. **No daily seed / adaptive difficulty** — "one more try" is still carried only by localStorage.
+Still weak after R23 (most are fixed now or carried into R24's list): holes 19-21 unplayed, the mag
+rail has no collider of its own, debris chips read as confetti, boulders are navy blobs, no speed
+streaks, flat turf, an inert pip row, gust pods without colliders, no daily seed.
 
 ## History (earlier rounds, summarised)
 - **R22** — art direction: the mid-ground band exists, the purple haze is gone, the sky is space
