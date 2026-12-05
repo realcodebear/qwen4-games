@@ -231,15 +231,23 @@
   #barval.danger{color:#ff8f7a}
   /* the STRIKE call: a compact lit plate pinned beside the bobber, not a giant
      gold word shouting across the horizon */
-  #bite{position:absolute;left:50%;top:30%;transform:translate(-50%,-100%);text-align:center;
-    font-family:Verdana,sans-serif;display:none;animation:pulse .18s infinite alternate;white-space:nowrap;
+  /* R19 · the STRIKE banner sat at 30% of the screen height — exactly on the bobber,
+     hiding the fish, the "!" and the bite ring at the one instant you must see them.
+     It now lives low, over empty water, under the action. */
+  @keyframes pulseB{from{transform:translate(-50%,0) scale(1)}to{transform:translate(-50%,0) scale(1.09)}}
+  #bite{position:absolute;left:50%;top:auto;bottom:auto;transform:translate(-50%,0);text-align:center;
+    font-family:Verdana,sans-serif;display:none;animation:pulseB .18s infinite alternate;white-space:nowrap;
     padding:7px 18px 9px;border-radius:6px;
     background:linear-gradient(rgba(28,14,4,.92),rgba(14,7,2,.94));
     border:1px solid rgba(255,190,90,.75);
     box-shadow:0 8px 30px rgba(0,0,0,.65),0 0 26px rgba(255,150,50,.35),inset 0 1px 0 rgba(255,220,170,.3)}
-  #bite b{display:block;font-family:Georgia,serif;font-size:30px;letter-spacing:3px;color:#ffd257;
+  #bite b{display:block;font-family:Georgia,serif;font-size:26px;letter-spacing:3px;color:#ffd257;
     text-shadow:0 0 20px #ff8a3c,0 3px 0 #6a3008}
   #bite i{display:block;font-style:normal;font-size:10px;letter-spacing:4px;color:#ffcf9a;margin-top:3px}
+  /* R19 · a red edge pulse on the strike: the whole frame flinches with the hit */
+  #strikeEdge{position:absolute;inset:0;pointer-events:none;opacity:0;
+    background:radial-gradient(ellipse at 50% 55%,rgba(255,80,40,0) 42%,rgba(255,70,30,.55) 100%);
+    transition:opacity .10s linear}
   #warn{position:absolute;top:17%;left:0;right:0;text-align:center;font-size:25px;font-weight:bold;color:#ff6b5e;
     letter-spacing:2px;text-shadow:0 0 22px #ff2a1a,0 3px 0 #4a0e08;display:none;animation:pulse .3s infinite alternate}
   /* lines left: drawn hook glyphs, never an emoji (emoji rendered as blue smudges) */
@@ -327,6 +335,7 @@
 <body>
 <canvas id="c"></canvas>
 <div id="vig"></div><div id="flash"></div><div id="surge"></div><div id="snap"></div>
+<div id="strikeEdge"></div>
 <div id="card"><div class="ck">CAUGHT</div><div class="cn"></div><div class="cs"></div><div class="cp"></div></div>
 
 <div id="hud" class="hidden">
@@ -1833,6 +1842,41 @@ const biteRing=new THREE.Mesh(new THREE.RingGeometry(.82,1,40).rotateX(-Math.PI/
   new THREE.MeshBasicMaterial({color:0xffd257,transparent:true,opacity:.9,depthWrite:false,
     blending:THREE.AdditiveBlending,fog:false}));
 biteRing.visible=false; biteRing.renderOrder=3; scene.add(biteRing);
+/* R19 · THE TELL — a ring on the water that closes as the fish works the bait.
+   The wait used to be "stare at a 6 px stick and hope". Now it is a shape you read:
+   it is wide and green while the fish is only NIBBLING, it tightens and turns amber,
+   and in the last fifth it flashes red — that is the instant you CLICK. Two pips
+   light up above the bobber for each nibble so the count is unmistakable. */
+/* A ring drawn upright, above the bobber: a flat ring on the water is nearly
+   edge-on from the angler's eye and disappears, so the tell faces the lens. */
+function tellTex(){
+  const c=document.createElement('canvas');c.width=c.height=160;const x=c.getContext('2d');
+  x.strokeStyle='#ffffff';x.lineWidth=13;x.lineCap='round';
+  x.beginPath();x.arc(80,80,58,0,Math.PI*2);x.stroke();
+  x.globalAlpha=.30;x.lineWidth=26;
+  x.beginPath();x.arc(80,80,58,0,Math.PI*2);x.stroke();
+  return new THREE.CanvasTexture(c);}
+const tellRing=new THREE.Sprite(new THREE.SpriteMaterial({map:tellTex(),color:0x8ff5c0,
+  transparent:true,opacity:0,depthWrite:false,depthTest:false,fog:false,
+  blending:THREE.AdditiveBlending}));
+tellRing.visible=false; tellRing.renderOrder=6; scene.add(tellRing);
+function tellHide(){tellRing.visible=false;tellRing.material.opacity=0;}
+function tellUpdate(dt,t){
+  const f=G.candidate;
+  if(G.state!=='wait'||!f||(f.state!=='inspect'&&f.state!=='attract')||G.snag){tellHide();return;}
+  const d=Math.hypot(f.x-G.lure.x,f.z-G.lure.z);
+  if(d>15){tellHide();return;}
+  let p;                                       // 0 = far from the bite, 1 = it is going NOW
+  if(f.state==='attract')p=clamp(1-d/15,0,1)*.20;
+  else{const gap=Math.max(.2,f.nibGap||.8), st=f.nibStart||0;
+    p=clamp((f.nib+clamp((f.t-st)/gap,0,1))/3,0,1)*.80+.14;}
+  const hot=p>.80, bd=camera.position.distanceTo(G.lure);
+  tellRing.visible=true;
+  tellRing.position.set(G.lure.x,waterH(G.lure.x,G.lure.z,t)+1.15+Math.sin(t*2.2)*.05,G.lure.z);
+  tellRing.scale.setScalar(clamp(bd*.115,.7,1.5)*lerp(1.35,.52,Math.pow(p,.8)));
+  tellRing.material.color.setHex(hot?0xff5a3c:(p>.5?0xffd257:0x7ff0b8));
+  tellRing.material.opacity=(.45+.45*p)*(hot?(.55+.45*Math.sin(t*30)):1);
+}
 /* ---------- DRIFTWOOD: floating deadheads that tear your line ----------
    New obstacle for the whole late game. Cast onto a log and you must tap it free
    before it drags the lure under; miss and the cast is gone. */
@@ -2528,7 +2572,8 @@ function updateFish(dt,t){
       f.hdg=Math.atan2(dz,dx);
       if(d>0.9){const s=Math.min(4.2,f.spd*1.7);f.x+=dx/d*s*dt;f.z+=dz/d*s*dt;
         if(Math.random()<dt*1.5)spawnP(f.x,.05,f.z,0,rand(.1,.4),0,0xcfe8f0,.22,.7,-.4);}
-      else{f.state='inspect';f.t=0;f.nib=0;f.nibT=rand(.5,1.1);}
+      else{f.state='inspect';f.t=0;f.nib=0;f.nibT=rand(.5,1.1);
+        f.nibStart=0;f.nibGap=Math.max(.2,f.nibT);AU.plop();}
     }else if(st==='inspect'){
       // circle the bobber, then nibble
       const a=Math.atan2(f.z-G.lure.z,f.x-G.lure.x)+dt*1.2;
@@ -2537,9 +2582,11 @@ function updateFish(dt,t){
       f.hdg=a+Math.PI/2;
       if(f.t>f.nibT){
         if(f.nib<2){ // nibble: small dip + tick + ripple
-          f.nib++; bobDip.v=.24; AU.tick(); ripple(G.lure.x,G.lure.z,1.5,.7);
-          burst(new V3(G.lure.x,.1,G.lure.z),4,0xcfe8f0,1.2,.22,.5,8,1);
-          f.nibT=f.t+rand(.55,1.1);
+          f.nib++; bobDip.v=.30; AU.tick(); ripple(G.lure.x,G.lure.z,1.5,.7);
+          burst(new V3(G.lure.x,.1,G.lure.z),6,0xcfe8f0,1.4,.24,.5,8,1);
+          const gap=rand(.62,1.25)*(FRZ.on>0?.62:1);
+          f.nibGap=gap; f.nibStart=f.t; f.nibT=f.t+gap;
+          popup(f.nib===1?'NIBBLE…':'ONE MORE…',G.lure.x,1.9,G.lure.z,'#cfe8f0');
         }else startBite(f);
       }
     }else if(st==='hooked'||st==='landed'){/* fight/landing code moves it */}
@@ -2831,6 +2878,10 @@ function popup(txt,wx,wy,wz,color){
   setTimeout(()=>{d.remove();const i=livePops.findIndex(p=>p.x===sx&&p.y===sy2);if(i>=0)livePops.splice(i,1);},1400);}
 function flash(a=.55){const f=$('flash');f.style.transition='none';f.style.opacity=a;
   requestAnimationFrame(()=>{f.style.transition='opacity .35s';f.style.opacity=0;});}
+/* R19 · a red edge pulse — used on the strike and on a snapped line */
+function edgePulse(a=.85,ms=260){const e=$('strikeEdge');if(!e)return;
+  e.style.transition='none';e.style.opacity=a;
+  setTimeout(()=>{e.style.transition='opacity '+ms+'ms';e.style.opacity=0;},30);}
 
 /* ---------- level flow ---------- */
 function startLevel(n){
@@ -2909,8 +2960,27 @@ function endLevel(win,reason){
     $('btnNext').style.display=G.level<LEVELS.length-1?'':'none';
     $('win').classList.remove('hidden');
   }else{
-    AU.lose();
-    $('lstats').innerHTML=`${reason||''}<br>Score ${G.score} · ${goalText()} · Best ${SAVE.b[G.level]}`;
+    AU.lose(); G.shake=Math.max(G.shake,.35); edgePulse(.7,700);
+    /* R19 · the fail screen used to be two lines of text. It now tells you exactly
+       how far you were from the goal and what to do differently — the "one more try". */
+    const GO=LEVELS[G.level].goal;
+    let need='';
+    if(GO.type==='count')need=`${Math.max(0,GO.n-G.caught)} more fish needed`;
+    else if(GO.type==='pts')need=`${Math.max(0,GO.n-G.score)} pts short of the target`;
+    else if(GO.type==='weight')need=`${Math.max(0,GO.n-G.kg).toFixed(2)} kg short on the scales`;
+    else if(GO.type==='set'){const miss=(GO.set||[]).filter(s=>!G.species[s]);
+      need=miss.length?('still waiting on '+miss.map(s=>SPECIES[s].name).join(', ')):'';}
+    else if(GO.type==='sp')need=`${Math.max(0,GO.n-(G.species[GO.sp]||0))} × ${SPECIES[GO.sp].name} short`;
+    const st=LEVELS[G.level].stars;
+    const nextStar=G.score<st[0]?`${st[0]-G.score} pts to the FIRST ★`:
+      (G.score<st[1]?`${st[1]-G.score} pts to ★★`:(G.score<st[2]?`${st[2]-G.score} pts to ★★★`:''));
+    const keys=Object.keys(G.species);
+    $('lstats').innerHTML=`${reason||''}<br>`+
+      `Score <b style="color:#ffd257">${G.score}</b> · Best ${SAVE.b[G.level]||0}`+
+      (keys.length?`<br><span style="font-size:12px;color:#a9997c">${keys.map(k=>SPECIES[k].name+' ×'+G.species[k]).join(' · ')}</span>`:'')+
+      (need?`<br><span style="color:#ff9a7a">${need}</span>`:'')+
+      (nextStar?`<br><span style="font-size:12px;color:#8b7f68">${nextStar}</span>`:'')+
+      `<br><span style="font-size:12px;color:#a9d8b4">best combo ×${G.bestCombo} · perfect hooksets ${G.perfects} · lines lost ${G.lost}</span>`;
     $('lose').classList.remove('hidden');
   }
 }
@@ -3022,8 +3092,9 @@ function startBite(f){
   ripple(G.lure.x,G.lure.z,2.6,1.1,0xffe9b0);
   hint('');
   ripple(G.lure.x,G.lure.z,1.6,.6,0xffe9b0);
-  burst(new V3(G.lure.x,.2,G.lure.z),14,0xdff2f8,2.2,.3,.7,8,1.2);
-  G.shake=Math.max(G.shake,.12);}
+  burst(new V3(G.lure.x,.2,G.lure.z),20,0xdff2f8,2.6,.34,.75,8,1.4);
+  G.shake=Math.max(G.shake,.26); G.hitstop=Math.max(G.hitstop,.05);
+  edgePulse(.8,300); AU.tick();}
 /* Hookset quality: the STRIKE click is a timing test, not a formality.
    React fast = PERFECT (bonus points + a tired fish you can bully). */
 function hookQuality(){
@@ -3065,7 +3136,8 @@ function hookFish(){
     surging:false,surgeT:rand(.9,1.5),warnPending:false,
     reeling:false,fish:f,weed:0,weedT:LEVELS[G.level].weeds?rand(2.2,4.5):1e9,
     shake:0,taps:0,entry:clamp(realD-d0,1.5,16),et:0,dive:0,dw:0,diveCd:rand(3.5,6.5),
-    tired:q.tired,run:0,runT:0,runCd:rand(2.0,3.6)};
+    tired:q.tired,run:0,runT:0,runCd:rand(2.0,3.6),
+    easeWin:0,easeDone:false,wasReeling:false};
   if(q.bonus){G.score+=q.bonus;updHUD();
     popup(q.name+'  +'+q.bonus,G.lure.x,1.5,G.lure.z,q.col);
     if(q.grade===2){G.shake=.42;G.hitstop=.07;G.slow=.35;flash(.3);AU.perfect();
@@ -3190,6 +3262,7 @@ function finishCatch(){
 }
 function reelIn(){ // retrieve empty line
   if(G.state==='wait'||G.state==='bite'){
+    tellHide();
     $('bite').style.display='none';bangSpr.visible=false;biteRing.visible=false;
     fleeFish(G.biteFish);G.biteFish=null;
     for(const f of fishes)if(f.state==='attract'||f.state==='inspect')fleeFish(f);
@@ -3228,10 +3301,27 @@ function shakeTap(){ // tap to shake a weed snag / an anchored fish free
   burst(new V3(G.lure.x,.2,G.lure.z),4,0x6fbf4a,1.4,.28,.5,7,1);
   G.shake=Math.max(G.shake,.10);
   return true;}
+/* R19 · SPOOKED. Clicking while the fish is working the bait — before the STRIKE —
+   scares it off. The wait now carries real risk, so the tell ring means something.
+   It costs you the fish and the streak, never a line: a mistake should sting, not end you. */
+function spookFish(){
+  const f=G.candidate; if(!f)return false;
+  fleeFish(f); G.candidate=null; G.pickT=rand(1.3,2.3);
+  burst(new V3(G.lure.x,.22,G.lure.z),20,0xcfe8f0,2.8,.32,.75,8,1.3);
+  ripple(G.lure.x,G.lure.z,3.4,.9); ripple(G.lure.x,G.lure.z,2.0,.6);
+  popup('SPOOKED IT!',G.lure.x,1.2,G.lure.z,'#ffb07a');
+  if(G.combo>=2)popup('STREAK LOST',G.lure.x,2.1,G.lure.z,'#ff9a7a');
+  G.combo=0; updHUD(); tellHide();
+  AU.snap(); G.shake=Math.max(G.shake,.18); G.hitstop=.03;
+  hint('It only NIBBLED — wait for the ring to close RED, then click');
+  return true;}
 /* R18 · one tap in the wait: scare a bait thief first, then the heron, then twitch */
 function waitTap(){
   if(THIEF.on){thiefScare();return true;}
-  if(!shoo())twitchLure();
+  if(shoo())return false;
+  const f=G.candidate;
+  if(f&&f.state==='inspect'){spookFish();return true;}
+  twitchLure();
   return false;}
 function pointerDown(){
   if(G.mode!=='play')return;
@@ -3664,6 +3754,12 @@ function updateFight(dt){
       hint('');                     // never leave a stale "reel!" up during a telegraph
     }else if(F.phase==='warn'){
       F.phase='surge';F.surgeT=(rand(.55,.85+S.size*.28))*surgeMul;
+      /* R19 · THE EASE. Every duel used to have exactly one answer ("let go on red")
+         and no reward for doing it WELL, so mastery had no ceiling. Now: if you were
+         holding when the surge telegraphed and you let go inside 0.5 s, you get a
+         PERFECT EASE — bonus points, a hit-stop, a gold burst and a tired fish.
+         Ease late and nothing happens; ease early and you lose the reel time. */
+      if(F.reeling&&!F.easeDone){F.easeWin=.5;G.easeHint=true;}
       AU.splash(false);
       burst(new V3(f.g.position.x,.25,f.g.position.z),16,0xd8f0f6,3,.4,.7,8,1.5);
       ripple(f.x,f.z,2.4,.9); G.shake=Math.max(G.shake,.22);
@@ -3673,6 +3769,22 @@ function updateFight(dt){
     }
   }
   F.surging=F.phase==='surge'&&!diving; F.warnPending=F.phase==='warn'&&!diving;
+  /* --- the EASE window resolves here: let go inside it and the lake pays you --- */
+  if(F.easeWin>0){
+    F.easeWin-=dt;
+    if(!F.reeling){
+      F.easeWin=0;F.easeDone=true;
+      const px=f.g.position.x,pz=f.g.position.z;
+      G.score+=70;updHUD();
+      popup('PERFECT EASE  +70',px,1.25,pz,'#8ff5c0');
+      burst(new V3(px,.5,pz),22,0x9ff8d0,3.0,.36,.75,5,1.2);
+      ripple(px,pz,2.6,.8,0xbfffe0);
+      AU.perfect(); G.hitstop=.045; G.shake=Math.max(G.shake,.20); flash(.16);
+      F.tired=(F.tired||0)+.25;
+      hint('That is how you fight a fish — ease on the surge, pump on the calm');
+    }else if(F.easeWin<=0){F.easeWin=0;F.easeDone=true;
+      popup('EASED TOO LATE',f.g.position.x,1.1,f.g.position.z,'#ffb07a');}
+  }
   if(f.leap>0)f.leap=Math.max(0,f.leap-dt);
   // --- tension ---
   const snagged=F.weed>0, running=F.run>0;
@@ -4382,16 +4494,17 @@ function update(dt){
           burst(new V3(G.lure.x,.25,G.lure.z),18,0x8a6a48,2.4,.3,.7,8,1.2);
           ripple(G.lure.x,G.lure.z,3,1,0xd8c8a8);
           hint('CAUGHT IN THE DRIFTWOOD — TAP FAST to wrench it free!');
-        } else hint('Wait for the STRIKE… click the instant it hits');}
+        } else hint('Watch the <b style="color:#8ff5c0">RING</b> over your bobber — it shrinks and turns RED. '+
+          'CLICK on red. Click while it is green and you <b style="color:#ffb07a">SPOOK</b> the fish');}
       break;}
     case 'wait':{
-      updateWait(dt);
+      updateWait(dt);tellUpdate(dt,t);
       bobber.position.set(G.lure.x,waterH(G.lure.x,G.lure.z,t)+.05-bobDip.v*.6,G.lure.z);
       rodPivot.rotation.x=lerp(rodPivot.rotation.x,ROD_REST+Math.sin(t*1.6)*.04-bobDip.v*.5,dt*5);
       rodBend.rotation.x=lerp(rodBend.rotation.x,.03,dt*5);
       break;}
     case 'bite':{
-      G.biteT+=dt;
+      tellHide(); G.biteT+=dt;
       bobber.position.set(G.lure.x,waterH(G.lure.x,G.lure.z,t)-.02-bobDip.v*.7,G.lure.z);
       bangSpr.position.set(G.lure.x,1.5+Math.sin(t*14)*.12,G.lure.z);
       bangSpr.position.y=waterH(G.lure.x,G.lure.z,t)+1.30+Math.sin(t*14)*.08;
@@ -4406,10 +4519,12 @@ function update(dt){
        biteRing.scale.setScalar(rs*(3.2-2.2*k));
        biteRing.material.opacity=.55+.4*Math.sin(t*16);
        biteRing.material.color.setHex(k>.66?0xff5a3c:0xffd257);
-       // pin the STRIKE label just above the bobber, clamped on-screen
+       /* R19 · pin the STRIKE label UNDER the bobber. It used to sit 110 px above it,
+          which is exactly where the "!", the bite ring and the fish are — the one
+          frame you must read was covered by a banner. */
        _bobb.copy(bobber.position).project(camera);
        const sx=clamp((_bobb.x*.5+.5)*innerWidth,150,innerWidth-150);
-       const sy=clamp((-_bobb.y*.5+.5)*innerHeight-110,90,innerHeight-200);
+       const sy=clamp((-_bobb.y*.5+.5)*innerHeight+70,120,innerHeight-190);
        const bEl=$('bite');
        bEl.style.left=sx+'px'; bEl.style.top=sy+'px'; bEl.style.right='auto';}
       if(G.biteT>G.biteWindow){
