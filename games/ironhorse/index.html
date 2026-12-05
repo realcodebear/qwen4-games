@@ -127,6 +127,7 @@ button.sm{font-size:15px;padding:8px 16px}
   <div class="chip warn" id="windChip" style="display:none">&#9729; GUST!</div>
   <div class="chip" id="cleanChip" style="border-color:#8ad8ff;color:#d6f2ff;font-size:11px;padding:5px 9px">FLAWLESS <span class="v">+2500</span></div>
   <div class="chip warn" id="dustChip" style="display:none">DUST CLOSING!</div>
+  <div class="chip" id="waveChip" style="display:none;border-color:#ffd166;color:#ffd166"></div>
 </div>
 <div class="hud" id="right"><div id="scoreLbl">SCORE</div><div id="score">0</div>
   <div id="combo"></div><div id="cbar"><div id="comboBar"></div></div>
@@ -148,8 +149,11 @@ button.sm{font-size:15px;padding:8px 16px}
     <b>E</b> dynamite &nbsp;<b>R</b> restart &nbsp;<b>Esc</b> pause<br>
     <span style="color:#8ad8ff">Brush past danger for CLOSE! and AIR! bonuses — the safe lane pays nothing.
       Chain hits for combos, stay untouched for FLAWLESS +2500, and beat the three star scores.</span><br>
-    <span style="color:#ff9d7a">14 runs: hurdles, crate stacks, steam vents, coal, oil, barrels,
-      dark boxcars, trestle gaps, sharpshooters. Whiskey gives a heart back.</span>
+    <span style="color:#ff9d7a">17 runs: hurdles, crate stacks, steam vents, coal, oil, barrels,
+      dark boxcars, trestle gaps — and new: <span style="color:#ffd166">swinging wrecks</span>,
+      <span style="color:#ffd166">torn decks</span>,
+      <span style="color:#ff8a6a">THE BULL</span> (stomp him — a punch only staggers) and the
+      <span style="color:#ff8a6a">THROWER</span> (outrun the red ring). Endless runs waves.</span>
   </div>
   <div><button id="bPlay">RIDE &#9656;</button><button class="sm" id="bLevels">LEVELS</button></div>
 </div>
@@ -259,9 +263,25 @@ const LEVELS=[
  {name:'Sharpshooters',dist:1700, speed:24.5, loot:16, band:6, wind:0.9, halfW:2.3, mix:['flat','box','coal','drum','break','band','pipe','trestle'], night:1, sharp:1, tip:'NEW: marksmen on the roofs. Watch the laser sight, then move.'},
  {name:'Narrow Iron',  dist:1850, speed:25.5, loot:18, band:7, wind:1.0, halfW:2.05, mix:['flat','tank','pipe','break','band','crate','oil','coal'], night:1, tip:'The deck is at its narrowest. Gusts, oil and coal at full pace.'},
  {name:'Canyon Run',   dist:2000, speed:26.0, loot:20, band:8, wind:1.1, halfW:2.15, mix:['flat','tank','pipe','break','band','crate','tank','pipe','coal','drum'], night:1, tip:'Two kilometres of iron. Everything the canyon has, at speed.'},
- {name:'The Last Drop',dist:2200, speed:27.0, loot:22, band:9, wind:1.2, halfW:2.1, mix:['flat','box','tank','pipe','break','band','crate','coal','drum','trestle','oil'], night:1, sharp:1, tip:'The last drop. Sharpshooters, trestles, 2.2 km. Nothing left to learn.'},
+ /* ---- ROUND 8: three new runs, each built around one new idea ---- */
+ {name:'Hangman\'s Sway',dist:1750,speed:25.0,loot:17,band:5,wind:0.9, halfW:2.3,
+  mix:['flat','swing','pipe','crate','break','band','tank','swing','coal'], night:1,
+  tip:'NEW: swinging wrecks sweep the deck. Wait for the far side, then cross.'},
+ {name:'The Broken Line',dist:1900,speed:25.5,loot:18,band:6,wind:1.0, halfW:2.2,
+  mix:['flat','hole','tank','swing','pipe','break','band','hole','coal','crate'], night:1,
+  foes:[['bull',0.34],['sharp',1]],
+  tip:'NEW: torn decks — jump the gap or thread the narrow lip. And the BULL: stomp him.'},
+ {name:'Dynamite Gang',dist:2050,speed:26.0,loot:19,band:8,wind:1.1, halfW:2.15,
+  mix:['flat','hole','swing','tank','pipe','break','band','coal','drum','box'], night:1,
+  foes:[['thrower',0.38],['bull',0.68],['sharp',1]],
+  tip:'NEW: the THROWER lobs dynamite — outrun the red ring. Bulls, swings, torn decks.'},
+ {name:'The Last Drop',dist:2200, speed:27.0, loot:22, band:9, wind:1.2, halfW:2.1, mix:['flat','box','tank','pipe','break','band','crate','coal','drum','trestle','oil','swing','hole'], night:1,
+  foes:[['bull',0.3],['thrower',0.6],['sharp',1]],
+  tip:'The last drop. Everything at once: swings, torn decks, bulls, marksmen. 2.2 km.'},
  // bonus mode: endless
- {name:'THE LONG HAUL',dist:99999,speed:20.0, loot:999,band:3, wind:0.6, halfW:2.6, mix:['flat','tank','pipe','crate','break','band','coal','oil','drum','box','trestle'], night:1, sharp:1, endless:1, tip:'No finish line. Ride until the dust takes you. Stars at 600 / 1400 / 2500 m.'}
+ {name:'THE LONG HAUL',dist:99999,speed:20.0, loot:999,band:3, wind:0.6, halfW:2.6, mix:['flat','tank','pipe','crate','break','band','coal','oil','drum','box','trestle','swing','hole'], night:1, sharp:1, endless:1,
+  foes:[['sharp',0.3],['bull',0.6],['thrower',1]], waves:1,
+  tip:'ENDLESS with waves: every 400 m a modifier hits — double score, gales, a posse surge, iron rain.'}
 ];
 const RUNS=LEVELS.length-1;               // index of the endless bonus run
 const PALSX=PALS.length;
@@ -825,6 +845,14 @@ const M={
   noz:new THREE.MeshStandardMaterial({color:0x6d5a48,roughness:0.55,metalness:0.65}),
   rock:new THREE.MeshStandardMaterial({color:0xd6a878,map:ROCKTEX,roughness:1.0}),
   cactus:new THREE.MeshStandardMaterial({color:0x4e7d40,roughness:0.9}),
+  /* ---- ROUND 8 content materials: the BULL (a heavyweight brawler), the swinging
+     wrecking crate and its chain, and the grenade the dynamite thrower lobs at you. */
+  bull:new THREE.MeshStandardMaterial({color:0x7a2418,roughness:0.72,metalness:0.25}),
+  bullskin:new THREE.MeshStandardMaterial({color:0xb07048,roughness:0.9}),
+  chain:new THREE.MeshStandardMaterial({color:0x4a4640,roughness:0.5,metalness:0.8}),
+  wreck:new THREE.MeshStandardMaterial({color:0x3a3128,roughness:0.62,metalness:0.45}),
+  pit:new THREE.MeshStandardMaterial({color:0x0a0705,roughness:1.0}),
+  fuseg:new THREE.MeshStandardMaterial({color:0xff7a3a,emissive:0xff5a1a,emissiveIntensity:1.8,roughness:0.5}),
   bed:new THREE.MeshStandardMaterial({color:0xd6cfbe,map:BEDTEX,roughness:1.0})
 };
 M.bed.map=(function(){const t=ROCKTEX.clone();t.needsUpdate=true;t.wrapS=t.wrapT=THREE.RepeatWrapping;
@@ -1125,16 +1153,24 @@ const LUMP=new THREE.IcosahedronGeometry(1,2);
   LUMP.computeVertexNormals();})();
 const SLICKGEO=new THREE.CircleGeometry(2.5,18);
 function makeCar(kind,ci,plain){
-  const g=new THREE.Group();const obs=[],items=[],bands=[],drums=[],vents=[];
-  let len=CAR_LEN,slick=null,ground=null;
+  const g=new THREE.Group();const obs=[],items=[],bands=[],drums=[],vents=[],swings=[];
+  let len=CAR_LEN,slick=null,ground=null,lip=null;
   if(kind==='break')len=CAR_LEN-6.2;
+  /* ROUND 8 NEW CAR: 'hole' — the deck has been torn out. A 4 m rectangle of missing
+     planks with narrow walkway lips down both curbs. Jump it, or thread the lip. */
+  const hole=(kind==='hole')?[len*0.40,len*0.40+4.0]:null;
+  const solidDeck=(kind!=='trestle'&&kind!=='hole');
   // deck + frame (per-car colour so the cars read as separate wagons)
   const skins=[M.deck,M.deckB,M.deckC];
   const sk=skins[ci%3];
   if(kind==='trestle')addBox(g,M.tie,halfW*2,0.34,1.9,0,-0.17,0.95,false);
+  else if(hole){
+    addBox(g,sk,halfW*2,0.34,hole[0],0,-0.17,hole[0]/2,false);
+    addBox(g,sk,halfW*2,0.34,len-hole[1],0,-0.17,(hole[1]+len)/2,false);
+  }
   else if(kind!=='trestle')addBox(g,sk,halfW*2,0.34,len,0,-0.17,len/2,false);
   // deep dark underframe so the wagon reads as a thick object, not a plank
-  if(kind!=='trestle'){
+  if(solidDeck){
     addBox(g,M.iron,halfW*2*0.96,1.15,len*0.985,0,-0.9,len/2,false);
     addBox(g,M.wheel,halfW*2*1.02,0.2,len*0.9,0,-1.5,len/2,false);
   }else if(kind==='trestle'){
@@ -1277,6 +1313,54 @@ function makeCar(kind,ci,plain){
       drums.push({g:d,z:dz,x:d.position.x,alive:true,ph:rnd(0,6.3)});
     }
     addBox(g,M.haz,halfW*2-0.3,0.15,0.44,0,0.04,len*0.62,false);
+  }else if(kind==='hole'){
+    /* ---- ROUND 8 NEW CAR: THE TORN DECK. A rectangle of planks is simply gone.
+       Both lips carry a narrow walkway so a brave runner can thread the edge, and
+       the hazard chevrons on the near lip tell you to jump. */
+    const hz=hole[1]-hole[0];
+    addBox(g,M.pit,halfW*2,6,hz,0,-3.2,hole[0]+hz/2,false);      // the void
+    // splintered plank ends on all four sides
+    for(let i=0;i<7;i++){
+      const p=addBox(g,M.plank,rnd(0.2,0.5),0.13,rnd(0.5,1.1),
+        rnd(-halfW*0.9,halfW*0.9),-0.02,Math.random()<.5?hole[0]+rnd(-0.1,0.35):hole[1]+rnd(-0.35,0.1));
+      p.rotation.set(rnd(-0.5,0.5),rnd(-0.6,0.6),rnd(-0.4,0.4));
+    }
+    // the walkway lips
+    for(const sx of [-1,1]){
+      addBox(g,M.plank,0.52,0.16,hz+0.5,sx*(halfW-0.26),-0.05,hole[0]+hz/2,false);
+      addBox(g,M.rust,0.09,0.09,hz+0.5,sx*(halfW-0.52),0.02,hole[0]+hz/2,false);
+    }
+    addBox(g,M.haz,halfW*1.2,0.14,0.44,0,0.04,hole[0]-0.5,false);
+    addBox(g,M.haz,halfW*1.2,0.14,0.44,0,0.04,hole[1]+0.5,false);
+    // a bent iron rib poking out of the break so the hole reads as damage, not a hole in the floor
+    for(const sx of [-1,1]){const b=addBox(g,M.rust,0.14,0.9,0.14,sx*(halfW*0.55),0.3,hole[0]-0.2,false);
+      b.rotation.x=rnd(0.3,0.9);}
+    lip={a:hole[0],b:hole[1],hw:halfW-0.45};
+  }else if(kind==='swing'){
+    /* ---- ROUND 8 NEW CAR: THE SWINGING WRECK. A loaded wrecking ball on a chain
+       sweeps the whole deck on a slow pendulum. Time it and you walk past;
+       stand still and it takes your head off. */
+    const zc=len*0.5, pivY=3.5, ropeL=2.6;
+    for(const sx of [-1,1])addBox(g,M.rust,0.24,pivY+0.4,0.24,sx*(halfW-0.25),(pivY+0.4)/2,zc,false);
+    addBox(g,M.rust,halfW*2-0.2,0.24,0.24,0,pivY,zc,false);
+    addBox(g,M.haz,halfW*2-0.2,0.14,0.4,0,0.03,zc-2.6,false);
+    addBox(g,M.haz,halfW*2-0.2,0.14,0.4,0,0.03,zc+2.6,false);
+    const arm=new THREE.Group();arm.position.set(0,pivY,zc);g.add(arm);
+    const ch=new THREE.Mesh(G.cyl,M.chain);ch.scale.set(0.05,ropeL,0.05);
+    ch.position.y=-ropeL/2;arm.add(ch);
+    const bl=new THREE.Mesh(LUMP,M.wreck);bl.scale.setScalar(0.95);
+    bl.position.y=-ropeL-0.5;bl.castShadow=true;arm.add(bl);
+    for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
+      const spike=new THREE.Mesh(new THREE.ConeGeometry(0.16,0.5,6),M.chain);
+      spike.position.set(Math.cos(a)*0.9,-ropeL-0.5,Math.sin(a)*0.9);
+      spike.rotation.z=-Math.cos(a)*Math.PI/2;spike.rotation.x=Math.sin(a)*Math.PI/2;arm.add(spike);
+    }
+    const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:SOFT,color:0xff8a3a,
+      blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:0.3}));
+    gl.scale.setScalar(2.4);gl.position.y=-ropeL-0.5;arm.add(gl);
+    const o={kind:'swing',x:0,z:zc,hw:0.95,hd:1.0,y0:0,y1:1.9,ph:rnd(0,6.3),
+      amax:clamp((halfW+0.25)/3.1,0.4,0.95),rl:ropeL+0.5,arm,sp:rnd(1.35,1.95)};
+    swings.push(o);obs.push(o);
   }else if(kind==='box'){
     // ---- BOXCAR: a dark tunnel. Slide through the door; loot and lanterns inside.
     const z0d=3.0,z1d=len-0.6;
@@ -1362,7 +1446,7 @@ function makeCar(kind,ci,plain){
     }
   }
   g.userData.len=len;
-  return {grp:g,obs,items,bands,drums,vents,kind,len,ci,slick,ground};
+  return {grp:g,obs,items,bands,drums,vents,swings,kind,len,ci,slick,ground,lip};
 }
 function carSpan(ci){return [ci*PITCH,ci*PITCH+CAR_LEN];}
 
@@ -1401,7 +1485,11 @@ function makeItem(kind,x,y,z){
   return {mesh:m,kind,taken:false,x,y,z,ph:rnd(0,6.3),beam,halo};
 }
 /* ---- bandits ---- */
-function makeBandit(sharp){
+/* ROUND 8: one bandit factory, four kinds. '' = brawler, 'sharp' = marksman with a laser,
+   'thrower' = lobs dynamite at where you are going, 'bull' = a heavyweight you must STOMP
+   (a punch only staggers him). */
+function makeBandit(etype){
+  const sharp=(etype==='sharp'),bull=(etype==='bull');
   const g=new THREE.Group();
   for(const s of [-1,1]){
     const l=new THREE.Mesh(G.box,M.dark);l.scale.set(0.21,0.66,0.24);l.position.set(s*0.18,0.44,0);
@@ -1446,6 +1534,40 @@ function makeBandit(sharp){
       opacity:0.0,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
     laser.position.set(0.3,1.32,0.1);laser.visible=false;g.add(laser);
     g.userData.rifle=rifle;g.userData.glint=gl;g.userData.laser=laser;
+  }
+  if(bull){
+    // ---- THE BULL: twice the man, twice the trouble. Dark leather, iron shoulder
+    // plates, a horned hat. Punching him only staggers — you have to land on his head.
+    g.traverse(o=>{if(o.isMesh){
+      if(o.material===M.band)o.material=M.bull;
+      else if(o.material===M.dark)o.material=M.boot;
+    }});
+    for(const s of [-1,1]){
+      const pl=new THREE.Mesh(G.box,M.chain);pl.scale.set(0.34,0.16,0.4);
+      pl.position.set(s*0.42,1.5,0);g.add(pl);
+    }
+    const vest=new THREE.Mesh(G.box,M.chain);vest.scale.set(0.62,0.5,0.5);
+    vest.position.set(0,1.2,0.02);g.add(vest);
+    for(const s of [-1,1]){
+      const hn=new THREE.Mesh(new THREE.ConeGeometry(0.09,0.42,6),M.coat);
+      hn.position.set(s*0.3,2.02,0);hn.rotation.z=s*1.15;g.add(hn);
+    }
+    const mk2=g.userData.mark;mk2.material.color.setHex(0xff8a2a);
+    g.scale.setScalar(1.28);
+  }
+  if(etype==='thrower'){
+    // ---- THE THROWER: a bundle of dynamite in each hand and a lit fuse he keeps
+    // feeding. He never closes; he lobs.
+    g.traverse(o=>{if(o.isMesh&&o.material===M.band)o.material=M.sniper;});
+    for(let i=0;i<3;i++){
+      const st=new THREE.Mesh(G.box,M.stick);st.scale.set(0.11,0.42,0.11);
+      st.position.set(-0.12+i*0.12,1.16,0.24);st.rotation.z=0.1*(i-1);g.add(st);
+    }
+    const fg=new THREE.Mesh(G.sph,M.fuseg);fg.scale.setScalar(0.2);fg.position.set(0,1.72,0.24);g.add(fg);
+    const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:SOFT,color:0xff7a2a,blending:THREE.AdditiveBlending,
+      depthWrite:false,transparent:true,opacity:0.0}));
+    gl.scale.setScalar(1.8);gl.position.copy(fg.position);g.add(gl);
+    g.userData.fuse=fg;g.userData.tglow=gl;
   }
   return g;
 }
@@ -1514,6 +1636,7 @@ function clearLevel(){
   cars.length=0;nextCar=0;
   for(const b of BULLETS)killBullet(b);
   for(const b of BOMBS)killBomb(b);
+  for(const g of GRENS)killGrenade(g);
   for(const b of BOOMS){b.live=false;b.sp.visible=false;b.ring.visible=false;}
   if(goalMesh){scene.remove(goalMesh);goalMesh=null;}
 }
@@ -1522,7 +1645,9 @@ function startLevel(i){
   clearLevel();
   Object.assign(S,{hearts:3,loot:0,got:0,down:0,score:0,combo:0,comboT:0,dist:0,rearZ:-34,rearGap:38,
     hitstop:0,shake:0,wind:0,windT:rnd(3,6),windDir:1,windOn:0,run:0,t:0,fell:0,time:0,danger:0,
-    bombs:1,spd:L.speed,oilRoll:0,onOil:0,peak:0,ts:1,starN:0,dare:0,clean:true});
+    bombs:1,spd:L.speed,oilRoll:0,onOil:0,peak:0,ts:1,starN:0,dare:0,clean:true,
+    mScore:1,wave:'',waveT:L.waves?8:0});
+  const wc=$('waveChip');if(wc)wc.style.display='none';
   $('cleanChip').className='chip';
   $('cleanChip').innerHTML='FLAWLESS <span class="v">+2500</span>';
   P.x=0;P.y=0;P.z=6;P.vx=0;P.vy=0;P.grounded=true;P.slide=0;P.punch=0;P.inv=0;P.face=0;
@@ -1540,6 +1665,15 @@ function startLevel(i){
   updateHUD();setMode('play');
   showHint(L.endless?'ENDLESS: survive as long as you can — the train only gets faster'
     :(L.tip?L.tip:'Reach the green gate — grab '+L.loot+' loot bags'));
+}
+
+/* ROUND 8: which kind of trouble a run throws at you. `foes` is a cumulative table so a
+   level can say "30 % bulls, then throwers, then marksmen" in one line. */
+function pickFoe(L){
+  if(!L.foes)return L.sharp?(Math.random()<0.45?'sharp':''):'';
+  const r=Math.random();
+  for(const f of L.foes)if(r<f[1])return f[0];
+  return L.foes[L.foes.length-1][0];
 }
 
 /* ---- car streaming ---- */
@@ -1583,13 +1717,14 @@ function spawnAhead(force){
     if(L.band>0&&ci>3&&!isLast&&ci%3===0&&c.kind!=='pipe'&&c.kind!=='box'){
       const n=1+(L.band>4&&Math.random()<0.4?1:0);
       for(let b=0;b<n;b++){
-        const sharp=!!(L.sharp&&Math.random()<0.45);
-        const g=makeBandit(sharp);
+        const et=pickFoe(L);
+        const sharp=(et==='sharp');
+        const g=makeBandit(et);
         const bx=sharp?rnd(-halfW*0.5,halfW*0.5):rnd(-halfW*0.6,halfW*0.6);
-        const bz=sharp?rnd(len*0.55,len-1.5):rnd(3,len-3);
+        const bz=et==='thrower'?rnd(len*0.6,len-1.5):rnd(3,len-3);
         g.position.set(bx,0,bz);c.grp.add(g);
         c.bands.push({g,x:bx,z:bz,dir:Math.random()<.5?-1:1,alive:true,ph:rnd(0,6.3),t:0,stun:0,
-          wind:0,lunge:0,sharp,aim:0,cool:rnd(1,2.4),hit:0});
+          wind:0,lunge:0,sharp,aim:0,cool:rnd(1,2.4),hit:0,type:et,wind2:0});
       }
     }
     scene.add(c.grp);cars.push(c);
@@ -1598,9 +1733,15 @@ function spawnAhead(force){
     if(cars[i].z0+CAR_LEN<S.dist-70){scene.remove(cars[i].grp);cars.splice(i,1);}
   }
 }
-function groundAt(z){
+function groundAt(z,px){
   for(let i=cars.length-1;i>=0;i--){
     const c=cars[i];
+    /* ROUND 8: the torn-deck car only has ground on its two narrow walkway lips, so
+       ground has to know where you are standing as well as how far along. */
+    if(c.lip){
+      if(z>=c.z0+c.lip.a&&z<=c.z0+c.lip.b)return Math.abs(px||0)>=c.lip.hw;
+      continue;
+    }
     if(c.ground){
       for(let k=0;k<c.ground.length;k++){
         const s=c.ground[k];if(z>=c.z0+s[0]&&z<=c.z0+s[1])return true;
@@ -1692,7 +1833,7 @@ function checkStars(){
   }else if(n<(S.starN||0))S.starN=n;
 }
 function addScore(n,x,y,z,txt,col){
-  S.score+=n;if(x!==undefined)popText(x,y,z,txt,col);
+  S.score+=Math.round(n*(S.mScore||1));if(x!==undefined)popText(x,y,z,txt,col);
   checkStars();updateHUD();
 }
 function updateHUD(){
@@ -1844,7 +1985,19 @@ function doPunch(){
     if(!b.alive)continue;
     const wx=b.x,wz=c.z0+b.z;
     const dz=wz-P.z,dx=wx-P.x;
-    if(Math.abs(dz)<2.1&&Math.abs(dx)<1.5){takedown(b,c,wx,wz);hit=true;}
+    if(Math.abs(dz)<2.1&&Math.abs(dx)<1.5){
+      /* ROUND 8: the BULL shrugs a punch off — it only staggers him for a beat, and
+         the pop-up says so. Land on his hat instead. */
+      if(b.type==='bull'&&b.stun<=0){
+        b.stun=1.9;b.hit=0.4;S.score+=60;S.combo++;S.comboT=4.2;
+        popText(wx,2.4,wz,'STAGGERED +60','#ffb060');
+        burst(SPARK,wx,1.5,wz,14,{s0:2,s1:6,u0:0,u1:4,r:0.1,z0:0.08,z1:0.2,l0:0.2,l1:0.5,g:7,d:0.6,cols:[C1,C3]});
+        ring(wx,wz,2.2,0.4,0xff9a4a,0.3);
+        S.shake=Math.min(1,S.shake+0.3);S.hitstop=0.05;sfx('hit');updateHUD();
+        hit=true;continue;
+      }
+      takedown(b,c,wx,wz);hit=true;
+    }
   }
   if(!hit)for(const c of cars)for(const d of c.drums){
     if(!d.alive)continue;
@@ -1887,7 +2040,9 @@ function nearMiss(o,wz){
 function takedown(b,c,wx,wz){
   b.alive=false;b.g.visible=false;S.down++;
   S.combo++;S.comboT=4.2;
-  const n=200*comboMult();
+  /* ROUND 8: a bull is worth twice a bandit and drops with a much bigger hit */
+  const n=(b.type==='bull'?480:200)*comboMult();
+  if(b.type==='bull')S.hitstop=0.11;
   burst(SPARK,wx,1.3,wz,26,{s0:2,s1:8,u0:1,u1:7,r:0.2,z0:0.12,z1:0.3,l0:0.4,l1:0.9,g:9,d:0.5,cols:[C1,C2,C3]});
   burst(DUST,wx,0.9,wz,12,{s0:1,s1:4,u0:0.5,u1:3,r:0.3,z0:0.3,z1:0.7,l0:0.5,l1:0.9,g:2,d:1.6,cols:[C4,C3]});
   popText(wx,2.2,wz,'BONK! +'+n);
@@ -1913,7 +2068,7 @@ function hurt(reason){
   if(reason==='FELL OFF'){
     P.y=2.6;P.vy=0;P.x=0;P.grounded=false;
     P.z=Math.max(P.z,S.rearZ+9);
-    let tries=0;while(!groundAt(P.z)&&tries++<60)P.z+=1.2;
+    let tries=0;while(!groundAt(P.z,0)&&tries++<60)P.z+=1.2;
     P.inv=2.2;
   }else{P.vy=3.2;P.z-=1.1;}
 }
@@ -1962,6 +2117,59 @@ function throwDyn(){
   sfx('throw');
 }
 function killBomb(b){b.alive=false;b.m.visible=false;}
+
+/* ==================== ROUND 8: THE THROWER'S DYNAMITE ====================
+   A lobbed bundle with a painted landing ring on the deck. The ring is the whole
+   telegraph: when it appears you have ~0.9 s to be somewhere else. */
+const grenadeGeo=new THREE.CylinderGeometry(0.17,0.17,0.62,8);
+const GRENS=[];
+for(let i=0;i<6;i++){
+  const grp=new THREE.Group();
+  const b=new THREE.Mesh(grenadeGeo,M.stick);grp.add(b);
+  for(const dy of [-0.15,0.15]){const t=new THREE.Mesh(new THREE.TorusGeometry(0.18,0.04,5,10),M.fuse);
+    t.rotation.x=Math.PI/2;t.position.y=dy;grp.add(t);}
+  const f=new THREE.Mesh(G.sph,M.fuseg);f.scale.setScalar(0.24);f.position.y=0.36;grp.add(f);
+  const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:SOFT,color:0xff7a2a,blending:THREE.AdditiveBlending,
+    depthWrite:false,transparent:true,opacity:0.9}));
+  gl.scale.setScalar(1.6);grp.add(gl);
+  grp.visible=false;scene.add(grp);
+  const mk=new THREE.Mesh(new THREE.RingGeometry(1.7,2.25,26),
+    new THREE.MeshBasicMaterial({color:0xff5a2a,transparent:true,opacity:0,side:THREE.DoubleSide,
+      blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
+  mk.rotation.x=-Math.PI/2;mk.visible=false;scene.add(mk);
+  GRENS.push({m:grp,mk,alive:false,x:0,y:0,z:0,vx:0,vy:0,vz:0,t:0});
+}
+function lobGrenade(x,y,z,tx,tz){
+  let g=null;for(const q of GRENS)if(!q.alive){g=q;break;}
+  if(!g)return;
+  g.alive=true;g.t=0;g.x=x;g.y=y;g.z=z;
+  // solve a simple arc: choose the flight time from the distance, then aim at the spot
+  const d=Math.hypot(tx-x,tz-z),T=clamp(d/16,0.55,1.5);
+  g.vx=(tx-x)/T;g.vz=(tz-z)/T;g.vy=(0-y)/T+0.5*22*T;
+  g.m.visible=true;g.mk.visible=true;g.mk.position.set(tx,0.07,tz);
+  g.mk.material.opacity=0.75;g.mk.scale.setScalar(0.35);
+  sfx('throw');
+}
+function killGrenade(g){g.alive=false;g.m.visible=false;g.mk.visible=false;g.mk.material.opacity=0;}
+function updateGrens(dt){
+  for(const g of GRENS){
+    if(!g.alive)continue;
+    g.t+=dt;
+    g.vy-=22*dt;g.x+=g.vx*dt;g.y+=g.vy*dt;g.z+=g.vz*dt;
+    g.m.position.set(g.x,g.y,g.z);g.m.rotation.x+=dt*9;g.m.rotation.z+=dt*6;
+    const k=clamp(g.t/0.9,0,1);
+    g.mk.scale.setScalar(lerp(0.35,1,k));
+    g.mk.material.opacity=0.35+Math.abs(Math.sin(g.t*16))*0.5;
+    if(Math.random()<dt*30)DUST.spawn(g.x,g.y,g.z,rnd(-.3,.3),rnd(0,.6),rnd(-.3,.3),C8,0.3,rnd(.3,.6),-0.3,0.6);
+    if(g.y<=0.16&&g.vy<0){
+      boom(g.x,0.7,g.z,2.6);
+      const d=Math.hypot(g.x-P.x,g.z-P.z);
+      if(d<2.9&&P.y<1.5&&P.inv<=0&&S.mode==='play'){hurt('DYNAMITED!');}
+      else if(d<6){addScore(120,P.x,2.2,P.z,'DODGED IT +120','#8ad8ff');S.combo++;S.comboT=4.2;}
+      killGrenade(g);
+    }else if(g.z<S.rearZ-8)killGrenade(g);
+  }
+}
 
 /* explosion: an expanding fireball sprite + a shockwave ring + chunks */
 const BOOMS=[];
@@ -2066,18 +2274,32 @@ function frame(now){
      with the jump, drops while sliding, and pulls back a touch with speed so the look-ahead
      stays constant. The rider sits low-centre with 30 m of deck visible in front of him. */
   const air=clamp(P.y,0,3);
-  const back=4.85+(S.spd-17)*0.055+boost*0.55+P.slide*0.35;
+  /* ROUND 8: the lens sat at 2.86 m and a coal heap or a boxcar roof three metres behind
+     the rider filled the entire bottom of the frame with a black slab. The rig now cranes
+     up smoothly while tall scenery is between the lens and the rider and settles back
+     down afterwards — a cheap cinematic move that also sells the height of the props. */
+  let tall=0;
+  for(const c of cars){
+    for(const o of c.obs){
+      if(o.dead||o.y1<1.15)continue;
+      const wz=c.z0+o.z;
+      if(wz>camPos.z-3&&wz<P.z+1.5&&Math.abs(o.x-P.x)<o.hw+1.6)
+        tall=Math.max(tall,clamp(1-(P.z-wz)/10,0,1));
+    }
+  }
+  S.camLift=lerp(S.camLift||0,tall*1.75,1-Math.pow(1e-4,dt));
+  const back=4.85+(S.spd-17)*0.055+boost*0.55+P.slide*0.35+S.camLift*0.5;
   const tx=P.x*0.78+rnd(-1,1)*sh*0.55;
   // the lens only half-follows the jump: the rider rises out of the deck plane, which is
   // what actually sells the air. A 1:1 follow makes a jump feel like a camera zoom.
-  const ty=2.86+air*0.50-P.slide*0.40+rnd(-1,1)*sh*0.45;
+  const ty=2.86+air*0.50-P.slide*0.40+S.camLift+rnd(-1,1)*sh*0.45;
   const tz=P.z-back+rnd(-1,0)*sh;
   camPos.x=lerp(camPos.x,tx,1-Math.pow(2e-9,dt));
   camPos.y=lerp(camPos.y,ty,1-Math.pow(6e-7,dt));
   camPos.z=lerp(camPos.z,tz,1-Math.pow(2e-10,dt));
   camera.position.copy(camPos);
   camLook.x=lerp(camLook.x,P.x*0.86,1-Math.pow(2e-9,dt));
-  camLook.y=lerp(camLook.y,1.42+air*0.40-P.slide*0.26,1-Math.pow(6e-7,dt));
+  camLook.y=lerp(camLook.y,1.42+air*0.40-P.slide*0.26+S.camLift*0.62,1-Math.pow(6e-7,dt));
   camLook.z=lerp(camLook.z,P.z+13.5,1-Math.pow(2e-10,dt));
   camera.lookAt(camLook);
   camera.rotation.z+=Math.sin(S.t*22)*sh*0.03-P.vx*0.016+rollT+(S.oilRoll||0);
@@ -2139,10 +2361,16 @@ function updateIdle(dt){
      the right edge where he stood behind the MENU button in a dim corner. Now the camera
      sits on his shoulder and aims down the consist, so the rider is a clean silhouette in
      the left third and the whole right half is open canyon for the title and buttons. */
-  camera.position.set(7.2+Math.sin(t)*0.6,3.9+Math.sin(t*0.7)*0.18,P.z-8.2+Math.cos(t)*0.5);
-  camera.lookAt(4.6,1.7,P.z+19);camera.fov=56;camera.updateProjectionMatrix();
+  /* ROUND 8: the results panel used to be framed by whatever tank or bandit happened to
+     be beside the rider. On a panel the lens now cranes up and back over the consist, so
+     the backdrop is always clean canyon and train. */
+  const pk=S.mode==='panel';
+  camera.position.set(pk?-7.4:7.2+Math.sin(t)*0.6,(pk?8.4:3.9)+Math.sin(t*0.7)*0.18,
+    P.z-(pk?15.5:8.2)+Math.cos(t)*0.5);
+  camera.lookAt(pk?-0.5:4.6,pk?0.6:1.7,P.z+(pk?30:19));
+  camera.fov=pk?60:56;camera.updateProjectionMatrix();
   camPos.copy(camera.position);
-  camLook.set(4.6,1.7,P.z+19);
+  camLook.set(pk?-0.5:4.6,pk?0.6:1.7,P.z+(pk?30:19));
   renderer.toneMappingExposure=1.34;
   sun.position.set(SUN_DIR.x*52,SUN_DIR.y*52,P.z+SUN_DIR.z*52);
   sun.target.position.set(0,0,P.z+6);sun.target.updateMatrixWorld();
@@ -2193,6 +2421,67 @@ function scrollDecor(d,pz,dz){
   }
   d.position.z-=dz;
   if(d.position.z<pz-90)d.position.z+=SPAN;
+}
+/* ==================== ROUND 8: ENDLESS WAVES ====================
+   The Long Haul used to be one generator and a speed ramp. It is now a ladder of
+   named modifiers: every ~16 s the run changes shape and tells you what changed. */
+const WAVES=[
+ {n:'DOUBLE OR NOTHING',c:'#ffd166',f(){S.mScore=2;}},
+ {n:'GALE HEAD-ON',c:'#8ad8ff',f(){S.windOn=99;S.wind=1.5;S.windDir=Math.random()<.5?-1:1;sfx('wind');}},
+ {n:'POSSE SURGE',c:'#ff8a6a',f(){waveSpawn('band');}},
+ {n:'IRON RAIN',c:'#ffb060',f(){waveSpawn('drum');}},
+ {n:'BULL CHARGE',c:'#ff6a4a',f(){waveSpawn('bull');}}
+];
+function waveBanner(txt,col){
+  let b=$('waveb');
+  if(!b){b=document.createElement('div');b.id='waveb';
+    b.style.cssText='position:fixed;top:16%;left:50%;transform:translateX(-50%);z-index:5;'+
+      'pointer-events:none;font-size:34px;font-weight:bold;letter-spacing:4px;'+
+      'text-shadow:0 4px 0 #4a1c00,0 0 26px rgba(0,0,0,.8);opacity:0;transition:opacity .25s';
+    document.body.appendChild(b);}
+  b.textContent=txt;b.style.color=col;b.style.opacity=1;
+  clearTimeout(b._t);b._t=setTimeout(()=>{b.style.opacity=0;},2200);
+}
+function waveSpawn(what){
+  // drop the new trouble on the next car the player has not reached yet
+  let best=null;
+  for(const c of cars)if(c.z0>P.z+10&&(!best||c.z0<best.z0))best=c;
+  if(!best)return;
+  const len=best.len;
+  if(what==='drum'){
+    for(let i=0;i<3;i++){
+      const d=new THREE.Group();
+      const b=new THREE.Mesh(new THREE.CylinderGeometry(0.52,0.52,1.05,14),i%2?M.drum:M.drum2);
+      b.rotation.z=Math.PI/2;b.castShadow=true;d.add(b);
+      const dz=rnd(len*0.3,len-1.2)+i*2.6;
+      d.position.set(rnd(-halfW*0.5,halfW*0.5),0.55,dz);best.grp.add(d);
+      best.drums.push({g:d,z:dz,x:d.position.x,alive:true,ph:rnd(0,6.3)});
+    }
+    return;
+  }
+  const n=what==='bull'?2:3;
+  for(let i=0;i<n;i++){
+    const et=what==='bull'?'bull':pickFoe(S.lvl);
+    const g=makeBandit(et);
+    const bx=rnd(-halfW*0.6,halfW*0.6),bz=rnd(len*0.35,len-2);
+    g.position.set(bx,0,bz);best.grp.add(g);
+    best.bands.push({g,x:bx,z:bz,dir:Math.random()<.5?-1:1,alive:true,ph:rnd(0,6.3),t:0,stun:0,
+      wind:0,lunge:0,sharp:et==='sharp',aim:0,cool:rnd(.8,2),hit:0,type:et,wind2:0});
+  }
+}
+function updateWaves(dt){
+  const L=S.lvl;
+  if(!L.waves)return;
+  if(S.waveT===undefined)S.waveT=8;
+  S.waveT-=dt;
+  if(S.waveT<=0){
+    const w=WAVES[rndi(0,WAVES.length-1)];
+    S.wave=w.n;S.waveT=rnd(14,19);
+    w.f();waveBanner(w.n,w.c);sfx('star');
+    $('goldflash').style.opacity=0.16;setTimeout(()=>{$('goldflash').style.opacity=0;},120);
+    addScore(150,P.x,3.0,P.z+4,'WAVE BONUS +150','#ffd166');
+  }
+  if(S.waveT<13.5&&S.mScore){S.mScore=1;S.wave='';}
 }
 function update(dt){
   const L=S.lvl;
@@ -2245,7 +2534,7 @@ function update(dt){
   if(P.x<-lim){P.x=-lim;if(P.vx<-2.5){P.vx*=-0.25;S.shake=Math.min(1,S.shake+0.1);}}
   P.face=lerp(P.face,axc*0.34,1-Math.exp(-dt/0.08));
   // vertical
-  const solid=groundAt(P.z)&&Math.abs(P.x)<=halfW+0.28;
+  const solid=groundAt(P.z,P.x)&&Math.abs(P.x)<=halfW+0.28;
   if(P.grounded){
     if(!solid){P.grounded=false;P.vy=Math.min(P.vy,0);P.coyote=0.11;}
     else{
@@ -2317,6 +2606,7 @@ function update(dt){
     if(stepT<=0){stepT=pace>1.1?0.19:0.27;sfx('step');}}
   // ---- cars
   spawnAhead(false);
+  updateWaves(dt);
   // ---- collisions with obstacles
   if(P.inv<=0){
     for(const c of cars){
@@ -2389,7 +2679,43 @@ function update(dt){
         if(!b.g.visible&&wz>camera.position.z)b.g.visible=true;
         continue;
       }
-      if(ad<9&&Math.abs(dx)<halfW*1.4&&b.stun<=0){
+      /* ---- ROUND 8 THE THROWER: stands his ground, the fuse flares, a red ring
+         paints the deck where the bundle will land, then it flies. Move. */
+      if(b.type==='thrower'){
+        const gl=b.g.userData.tglow,fg=b.g.userData.fuse;
+        b.cool-=dt;
+        if(b.wind2>0){
+          b.wind2-=dt;
+          const k=clamp(1-b.wind2/0.7,0,1);
+          if(gl)gl.material.opacity=0.3+k*0.7;
+          if(fg)fg.scale.setScalar(0.24+k*0.34);
+          b.g.scale.set(1+k*0.14,1-k*0.12,1+k*0.14);
+          if(Math.random()<dt*30)burst(SPARK,wx,1.8,wz,1,
+            {s0:.4,s1:2,u0:1,u1:3,r:.06,z0:.06,z1:.16,l0:.2,l1:.5,g:2,d:1,cols:[C2,C3]});
+          if(b.wind2<=0){
+            lobGrenade(wx,1.5,wz,P.x,P.z+S.spd*0.95);
+            b.cool=rnd(2.8,4.4);b.g.scale.set(1,1,1);
+          }
+        }else{
+          if(gl)gl.material.opacity=0.12+Math.sin(b.t*6)*0.06;
+          if(fg)fg.scale.setScalar(0.24);
+          b.g.scale.lerp(ONE,1-Math.exp(-dt/0.09));
+          if(ad<52&&-dz>9&&-dz<48&&b.cool<=0&&b.stun<=0)b.wind2=0.7;
+        }
+        b.g.position.set(b.x,0,b.z);
+        b.g.rotation.y=Math.atan2(dx,dz);
+        if(P.inv<=0&&ad<0.95&&Math.abs(dx)<0.95&&P.y<1.5&&b.stun<=0){
+          b.stun=2.2;b.z-=Math.sign(dz||1)*1.6;hurt('BONKED!');if(S.mode!=='play')return;
+        }
+        if(!P.grounded&&P.vy<0&&ad<1.1&&Math.abs(dx)<1.1&&P.y>1.2&&P.y<2.5){
+          takedown(b,c,wx,wz);P.vy=8.4;P.grounded=false;
+        }
+        continue;
+      }
+      /* ROUND 8: the BULL is half again as fast and hits half again as hard-looking,
+         so the reaction window is shorter — that is the whole point of him. */
+      const bkw=b.type==='bull'?1.55:1;
+      if(ad<9*bkw&&Math.abs(dx)<halfW*1.4&&b.stun<=0){
         if(b.wind>0){
           // TELEGRAPH: crouch, glow, then lunge — you always get a beat to react
           b.wind-=dt;
@@ -2401,15 +2727,15 @@ function update(dt){
         }else if(b.lunge>0){
           b.lunge-=dt;
           b.g.scale.set(0.9,1.12,0.9);
-          b.z+=Math.sign(dz)*7.2*dt;
-          b.x+=Math.sign(dx)*3.4*dt;
+          b.z+=Math.sign(dz)*7.2*bkw*dt;
+          b.x+=Math.sign(dx)*3.4*bkw*dt;
           b.g.userData.mark.material.opacity=0.5;
         }else{
-          b.z+=Math.sign(dz)*2.5*dt;
-          b.x+=Math.sign(dx)*2.0*dt;
+          b.z+=Math.sign(dz)*2.5*bkw*dt;
+          b.x+=Math.sign(dx)*2.0*bkw*dt;
           b.g.scale.lerp(ONE,1-Math.exp(-dt/0.09));
           b.g.userData.mark.material.opacity=0.3+Math.sin(b.t*9)*0.18;
-          if(ad<4.6&&P.y<1.6)b.wind=0.42;
+          if(ad<4.6*bkw&&P.y<1.6)b.wind=b.type==='bull'?0.55:0.42;
         }
       }else{
         b.wind=0;b.lunge=0;
@@ -2437,6 +2763,20 @@ function update(dt){
       }
     }
   }
+  /* ---- ROUND 8: the swinging wreck. A real pendulum — it is slow at the ends and
+     fast in the middle, which is what makes the timing readable. */
+  for(const c of cars){
+    for(const s of c.swings){
+      s.ph+=dt*s.sp;
+      const a=Math.sin(s.ph)*s.amax;      // pendulum: slow at the ends, fast in the middle
+      s.arm.rotation.z=a;
+      s.x=Math.sin(a)*s.rl;
+      if(Math.abs(c.z0+s.z-P.z)<22&&Math.random()<dt*12)
+        SPARK.spawn(s.x,3.5-s.rl*Math.cos(a),c.z0+s.z,rnd(-.2,.2),rnd(-.2,.2),rnd(-.2,.2),
+          C3,0.12,rnd(.15,.3),0,0.4);
+    }
+  }
+  updateGrens(dt);
   // ---- steam vents: telegraph, blast, recover. Time it or take the other lane.
   for(const c of cars){
     for(const v of c.vents){
@@ -2696,6 +3036,9 @@ function updateHUDLight(){
   $('dustbar').style.opacity=(S.danger).toFixed(2);
   $('dustbar').style.transform='scaleY('+(1+S.danger*5).toFixed(2)+')';
   $('dustChip').style.display=S.danger>0.3?'flex':'none';
+  const wch=$('waveChip');
+  if(wch){const on=!!S.wave;wch.style.display=on?'flex':'none';
+    if(on&&wch.textContent!==S.wave)wch.textContent='⚡ '+S.wave;}
   const pct=clamp(S.dist/S.lvl.dist,0,1);
   $('fill').style.width=(pct*100).toFixed(1)+'%';
   $('train').style.left='calc('+(pct*100).toFixed(1)+'% - 9px)';
@@ -2754,6 +3097,8 @@ renderer.render=function(s,c){fpsN++;return _render(s,c);};
   startLevel(0);setMode('menu');
   if(m){setTimeout(()=>startLevel(clamp(+m[1]-1,0,LEVELS.length-1)),120);}
   else if(h.indexOf('win')>=0){setTimeout(()=>{startLevel(0);setTimeout(()=>{S.loot=S.lvl.loot;endPanel(true);},400);},120);}
+  else if(h.indexOf('dump')>=0){setTimeout(()=>window.DBG.dump(),2500);}
+  if(h.indexOf('dump')>=0)setTimeout(()=>window.DBG.dump(),2500);
   else if(h.indexOf('lose')>=0){setTimeout(()=>{startLevel(0);setTimeout(()=>{S.hearts=0;endPanel(false);},400);},120);}
   else setMode('menu');
 })();
