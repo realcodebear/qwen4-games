@@ -48,12 +48,15 @@
   @keyframes koStamp{from{transform:translateX(-50%) rotate(-7deg) scale(2.2);opacity:0}
     to{transform:translateX(-50%) rotate(-7deg) scale(1);opacity:1}}
   .card.hurt{transform:translateY(4px) scale(.94) rotate(0deg)}
-  .face{width:38px;height:38px;border-radius:50%;border:3.5px solid #2b2118;position:relative;flex:0 0 auto;overflow:hidden;
-    box-shadow:inset 0 -5px 0 rgba(0,0,0,.14), inset 0 4px 0 rgba(255,255,255,.45)}
-  .face .eye{position:absolute;top:8px;width:10px;height:12px;background:#fff;border:2.5px solid #2b2118;border-radius:50%}
+  /* ROUND 22: the roster is the scoreboard, and at 38px the faces were smaller
+     than the win pips under them. 46px with a fatter ink rim and a real drop
+     shadow makes the four toys legible at a glance. */
+  .face{width:46px;height:46px;border-radius:50%;border:4px solid #2b2118;position:relative;flex:0 0 auto;overflow:hidden;
+    box-shadow:inset 0 -6px 0 rgba(0,0,0,.16), inset 0 5px 0 rgba(255,255,255,.5), 0 3px 0 rgba(43,33,24,.28)}
+  .face .eye{position:absolute;top:10px;width:12px;height:14px;background:#fff;border:2.5px solid #2b2118;border-radius:50%}
   .face .eye.l{left:4px}.face .eye.r{right:4px}
   .face .eye i{position:absolute;left:2px;top:3px;width:4px;height:4px;background:#241d16;border-radius:50%}
-  .face .mouth{position:absolute;left:50%;bottom:5px;width:15px;height:7px;margin-left:-7.5px;
+  .face .mouth{position:absolute;left:50%;bottom:7px;width:18px;height:8px;margin-left:-9px;
     border:2.5px solid #2b2118;border-top:none;border-radius:0 0 10px 10px}
   .cname{font-size:10px;font-weight:900;letter-spacing:.9px;text-transform:uppercase;line-height:1}
   .wins{display:flex;gap:3px}
@@ -124,8 +127,14 @@
   #surgeChip .val{color:#134e66;font-weight:800;letter-spacing:.6px}
 
   /* --- trophy shelf --- */
-  #starBox{position:absolute;right:12px;top:10px;padding:7px 13px 8px;font-size:14px;font-weight:900;
-    letter-spacing:.6px;transform:rotate(1.4deg);display:flex;align-items:center;gap:6px}
+  /* ROUND 22: the trophy counter was a plain cream pill floating in the corner —
+     the only HUD object that did not look like a printed toy sticker. Gold foil
+     now, same ink rim and hard shadow as everything else. */
+  #starBox{position:absolute;right:12px;top:10px;padding:7px 14px 8px;font-size:14px;font-weight:900;
+    letter-spacing:.6px;transform:rotate(1.4deg);display:flex;align-items:center;gap:6px;
+    background:radial-gradient(rgba(255,255,255,.5) 1.2px, transparent 1.3px) 0 0/7px 7px,
+      linear-gradient(180deg,#fff6cf 0%,#ffcf4d 100%);border-color:#2b2118;
+    box-shadow:0 5px 0 #b98806, 0 10px 20px rgba(16,44,68,.26), inset 0 2px 0 rgba(255,255,255,.9)}
   #starBox .ic{font-size:16px;color:#e0a200;-webkit-text-stroke:1.5px #2b2118}
   #starBox b{color:#c98a00;font-size:16px}
 
@@ -668,7 +677,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.toneMappingExposure = 0.84;
+renderer.toneMappingExposure = 0.88;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -677,7 +686,7 @@ camera.position.set(0, 42, 30);
 
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.44;
+scene.environmentIntensity = 0.34;
 
 /* ---------- image finish: a whisper of bloom on the glossy bits, then a
    warm toy-box grade with a soft vignette so the frame has edges ---------- */
@@ -771,8 +780,11 @@ sky.frustumCulled = false; scene.add(sky);
    the dome share one seam. No radial rings (they read as a tunnel). */
 const seaMat = new THREE.ShaderMaterial({
   uniforms: {
-    time:{value:0}, deep:{value:new THREE.Color(0x1173c4)}, mid:{value:new THREE.Color(0x1fa8e2)},
-    near:{value:new THREE.Color(0x4fe2ea)}, halo:{value:new THREE.Color(0xa6f6ee)},
+    /* ROUND 22 — the water was one flat cyan fill with a grey haze on it. New
+       palette: a deep bottle-blue far field, a bright turquoise shelf right
+       under the island, and crisp WHITE printed foam so the surface has edges. */
+    time:{value:0}, deep:{value:new THREE.Color(0x0a5fb4)}, mid:{value:new THREE.Color(0x1592d8)},
+    near:{value:new THREE.Color(0x3fd6e8)}, halo:{value:new THREE.Color(0x7ef0e6)},
     foamC:{value:new THREE.Color(0xfdffff)}, far:{value:new THREE.Color(0xd6f1ff)},
     ar:{value:12}, sunDir:{value:SUN.clone()}
   },
@@ -786,11 +798,17 @@ const seaMat = new THREE.ShaderMaterial({
     /* ONE swell system in a rotated frame. Two or more systems at different
        angles beat against each other and print a fake radial starburst on the
        water, which is exactly the artifact we are avoiding. */
-    '  float det = 1.0 - smoothstep(26.0, 150.0, d);',
+    /* ROUND 22: every distance term here was measured from the WORLD ORIGIN, and
+       the wave detail used to switch off at d=62 while the camera can see the
+       water out to ~140 units. The result was a huge grey circular band painted
+       across the corners of the frame — the single ugliest artefact in the
+       game. All the falloffs are pushed far past the visible range now and the
+       horizon fade starts where the plane actually ends. */
+    '  float det = 1.0 - smoothstep(90.0, 460.0, d);',
     /* The swell amplitude has to fade with distance too: at a grazing angle a
        constant-amplitude wave train aliases into dense corduroy stripes across
        the whole upper frame. */
-    '  float amp = 1.0 - smoothstep(20.0, 62.0, d);',
+    '  float amp = 1.0 - smoothstep(60.0, 260.0, d);',
     '  float a = wp.x*0.80 + wp.z*0.60;',
     '  float ph = a*0.62 + sin(wp.z*0.13 + wp.x*0.05 + time*0.35)*0.85 - time*0.85;',
     '  float s = sin(ph)*amp;',
@@ -806,14 +824,16 @@ const seaMat = new THREE.ShaderMaterial({
        exists in the middle distance. Without it the water between the platform
        and the horizon is one flat blue fill and the frame has no depth. */
     '  float ch = sin(wp.x*0.86 + wp.z*0.61 - time*1.35)*sin(wp.x*0.37 - wp.z*0.92 + time*0.95);',
-    '  float chm = 1.0 - smoothstep(20.0, 62.0, d);',
+    '  float chm = 1.0 - smoothstep(60.0, 260.0, d);',
     '  c = mix(c, near, clamp(ch,0.0,1.0)*0.10*chm);',
     /* the crest dashes are stretched along the swell so they read as wavelets
        and not as a grid of polka dots on the water */
     '  float chf = smoothstep(0.90, 1.0, ch)*smoothstep(0.30, 0.85, sin(wp.x*0.24 + wp.z*0.17 + time*0.4));',
     '  c = mix(c, foamC, chf*0.26*chm);',
-    /* shallow turquoise halo around the platform */
-    '  c = mix(c, halo, (1.0 - smoothstep(9.0, 46.0, d))*0.48);',
+    /* shallow turquoise shelf hugging the platform: the island sits IN water,
+       not on a blue void. Tight falloff so it reads as depth, not as fog. */
+    '  c = mix(c, halo, (1.0 - smoothstep(11.0, 40.0, d))*0.62);',
+    '  c = mix(c, deep, smoothstep(120.0, 520.0, d)*0.55);',
     /* short broken foam dashes on the crest, close in only */
     '  float dash = smoothstep(-0.1, 0.8, sin(wp.x*0.26 - wp.z*0.37 + time*0.5));',
     '  float crest = smoothstep(0.88, 1.0, s)*det*dash;',
@@ -822,21 +842,33 @@ const seaMat = new THREE.ShaderMaterial({
        smoothstep with the edges the wrong way round, which filled the whole
        disc inside the arena radius with 13 white spokes — a giant starburst
        painted on the water.) */
-    '  float lip = smoothstep(ar+0.05, ar+0.7, d);',
-    '  float away = 1.0 - smoothstep(ar+1.2, ar+3.4, d);',
-    '  float wob = 0.55 + 0.45*sin(ang*18.0 - time*2.4);',
-    '  c = mix(c, foamC, clamp(lip*away*wob*1.35, 0.0, 1.0));',
-    '  float r2 = smoothstep(ar+2.6, ar+4.2, d)*(1.0 - smoothstep(ar+5.0, ar+9.5, d));',
-    '  float r2w = smoothstep(-0.3, 0.7, sin(ang*13.0 + time*1.3));',
-    '  c = mix(c, foamC, r2*r2w*0.42);',
-    '  float r3 = smoothstep(ar+7.5, ar+9.0, d)*(1.0 - smoothstep(ar+10.0, ar+16.0, d));',
-    '  float r3w = smoothstep(-0.3, 0.7, sin(ang*9.0 - time*0.9));',
-    '  c = mix(c, foamC, r3*r3w*0.22);',
+    /* ROUND 22: the collar was a smooth gradient band with one gentle 18-lobe
+       wobble, and a smooth light band over water reads as lens haze, not surf.
+       It is now tight against the wall and broken by two froth frequencies, so
+       the edge of the island has actual froth on it. */
+    '  float lip = smoothstep(ar+0.05, ar+0.55, d);',
+    '  float away = 1.0 - smoothstep(ar+0.9, ar+2.5, d);',
+    '  float scal = 0.5 + 0.5*sin(ang*27.0 - time*2.6);',
+    '  float scal2 = 0.5 + 0.5*sin(ang*63.0 + time*1.7);',
+    '  float froth = lip*away*(0.30 + 0.70*scal)*(0.50 + 0.50*scal2);',
+    '  c = mix(c, foamC, clamp(froth*1.65, 0.0, 1.0));',
+    /* ROUND 22: these were perfect thin circles centred on the island, and at
+       play distance a perfect circle reads as a rendering artefact (a lens
+       ring), not as foam. The radius is now wobbled by two sine trains and the
+       band is broken up along its length, so they read as surf rings. */
+    /* ROUND 22: the second ring was a thin near-circle at ar+3 and at play
+       distance a thin light circle over water reads as a scratch on the lens,
+       not as surf. It is gone; the collar and the one wide outer swell do the
+       job on their own. */
+    '  float wob3 = d + sin(ang*5.0 - time*0.9)*1.5 + sin(ang*13.0 + time*0.5)*0.6;',
+    '  float r3 = smoothstep(ar+6.0, ar+7.6, wob3)*(1.0 - smoothstep(ar+8.4, ar+14.0, wob3));',
+    '  float r3w = smoothstep(-0.2, 0.7, sin(ang*6.0 - time*0.9) + 0.6*sin(ang*19.0));',
+    '  c = mix(c, foamC, clamp(r3*r3w, 0.0, 1.0)*0.55);',
     /* a little sun sparkle, far away only, where it reads as a glitter road */
     '  float gl = smoothstep(0.93, 1.0, sin(p.x*0.55+time*1.3)*sin(p.y*0.51-time*0.9));',
-    '  c += gl*0.09*smoothstep(50.0, 240.0, d);',
+    '  c += gl*0.10*smoothstep(90.0, 420.0, d);',
     /* dissolve into the sky at the horizon so there is no hard plane edge */
-    '  c = mix(c, far, smoothstep(70.0, 360.0, d));',
+    '  c = mix(c, far, smoothstep(180.0, 780.0, d));',
     '  gl_FragColor = vec4(c,1.0);',
     '}'
   ].join('\n')
@@ -861,23 +893,35 @@ const cloudGeo = (() => {
    read as a dirty smudge stuck to the sky. Now they are almost pure emissive
    with only a whisper of shading — the illustration look — plus a warm sunward
    tint so the bank has a lit side. */
-const cloudMat = new THREE.MeshStandardMaterial({ color:0xffffff, roughness:1, metalness:0, envMapIntensity:0.20,
-  emissive:0xd8f0ff, emissiveIntensity:0.72 });
-const N_CLOUD = 34;
+/* ROUND 22: when the ambient was cut for contrast, the clouds went with it and
+   every puff turned into a grey smear laid over the sky. They are painted
+   illustration clouds now: almost pure emissive so the new key light cannot
+   dirty them, with just enough diffuse left to give a lit and a shaded side. */
+const cloudMat = new THREE.MeshStandardMaterial({ color:0xf3fbff, roughness:1, metalness:0, envMapIntensity:0.10,
+  emissive:0xdff3ff, emissiveIntensity:1.05 });
+const N_CLOUD = 34;   /* 16 low deck under the island + 18 on the horizon */
 const clouds = new THREE.InstancedMesh(cloudGeo, cloudMat, N_CLOUD);
 const cloudData = [];
 {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3();
   for (let i=0;i<N_CLOUD;i++) {
-    const far = i >= 22;                              /* the horizon bank */
+    const far = i >= 16;                              /* the horizon bank */
     const d = far
-      ? { a: (i-22)/12*Math.PI*2 + rnd(-.25,.25), rad: rnd(420,700), sc: rnd(34,64),
-          y: SEA_Y + rnd(6,16), sp: rnd(-0.003,0.003), bob: rnd(0,6.28) }
+      ? { a: (i-16)/18*Math.PI*2 + rnd(-.25,.25), rad: rnd(380,660), sc: rnd(30,58),
+          y: SEA_Y + rnd(10,26), sp: rnd(-0.003,0.003), bob: rnd(0,6.28) }
       /* ROUND 17: the low deck used to start at r=95, which put fat white puffs
          in the near water right under the camera — they rendered as blurry fog
          smudges on the sea instead of clouds. Pushed way out and dropped low. */
-      : { a: i/22*Math.PI*2 + rnd(-.3,.3), rad: rnd(170,340), sc: rnd(11,22),
-          y: SEA_Y + rnd(1,6), sp: rnd(-0.008,0.008), bob: rnd(0,6.28) };
+      /* ROUND 22: at r=170 the low deck sat INSIDE the play camera's view cone
+         and every puff rendered as a soft white smear laid across the water in
+         the corners of the frame. Pushed well past the horizon fade instead. */
+      /* ROUND 22: the low deck used to sit at r=170-340 right inside the view
+         cone, where a 20-unit white blob against 20-unit blue water renders as
+         a soft grey smear in the corner of the frame. They now sit well clear
+         of the arena at a readable size, five to fifteen units UNDER the
+         island, which is what actually sells the height. */
+      : { a: i/16*Math.PI*2 + rnd(-.3,.3), rad: rnd(120,270), sc: rnd(8,15),
+          y: SEA_Y + rnd(2,11), sp: rnd(-0.008,0.008), bob: rnd(0,6.28) };
     cloudData.push(d);
     e.set(0, rnd(0,6.28), 0); q.setFromEuler(e);
     v.set(Math.cos(d.a)*d.rad, d.y, Math.sin(d.a)*d.rad); s.set(d.sc, d.sc*0.60, d.sc);
@@ -1077,23 +1121,28 @@ function crowdCheer(k) { crowdExc = Math.min(1.4, crowdExc + (k||0.8)); }
    throws a long soft shadow towards the camera (shadows hidden behind the
    object read as "no shadows at all"). Ambient is kept low on purpose: the
    contrast is what makes the plastic look like plastic. */
-const sun = new THREE.DirectionalLight(0xfff4dc, 2.30);
+/* ROUND 22 — the picture was FLAT. Ambient + rim + kick together filled the
+   shadow side of every toy back up to full brightness, so no car ever threw a
+   shadow you could see and the whole frame sat in one narrow value band. The
+   fill is now roughly half what it was: the key light does the shaping, the
+   fills only lift the darkest side out of black. */
+const sun = new THREE.DirectionalLight(0xfff2d4, 2.55);
 sun.position.copy(SUN).multiplyScalar(70);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.near = 12; sun.shadow.camera.far = 150;
-const SH = 24;
+const SH = 20;
 sun.shadow.camera.left=-SH; sun.shadow.camera.right=SH; sun.shadow.camera.top=SH; sun.shadow.camera.bottom=-SH;
-sun.shadow.bias = -0.0009; sun.shadow.normalBias = 0.028; sun.shadow.radius = 2.0;
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.018; sun.shadow.radius = 1.4;
 scene.add(sun, sun.target);
 /* sky bounce from above, sea bounce from below. The bounce colours are pushed
    toward candy (aqua from below, warm sky from above) so the shadow sides of
    every toy pick up the palette of the world instead of going grey. */
-scene.add(new THREE.HemisphereLight(0xd8f2ff, 0x35b9d6, 0.62));
+scene.add(new THREE.HemisphereLight(0xcfeeff, 0x2fa6cc, 0.42));
 /* cool rim from the far side: separates the cars from the bright floor */
-const rim = new THREE.DirectionalLight(0xbfe6ff, 1.15); rim.position.set(16, 9, 30); scene.add(rim);
+const rim = new THREE.DirectionalLight(0xa9dcff, 0.72); rim.position.set(16, 9, 30); scene.add(rim);
 /* a warm kick from the low sun so the underside of the rim glows */
-const kick = new THREE.DirectionalLight(0xffb877, 0.42); kick.position.set(-18, -6, -12); scene.add(kick);
+const kick = new THREE.DirectionalLight(0xffab63, 0.34); kick.position.set(-18, -6, -12); scene.add(kick);
 /* ============================== arena floor texture ============================== */
 const TEXSZ = 1024, PPU = TEXSZ / (2 * R0);      /* pixels per world unit */
 const patCv = document.createElement('canvas'); patCv.width = patCv.height = TEXSZ;
@@ -1192,79 +1241,114 @@ function drawPattern() {
   g.clearRect(0,0,TEXSZ,TEXSZ);
   /* base + radial shading so the plate is not flat */
   g.save(); g.beginPath(); g.arc(C,C,C,0,7); g.clip();
-  /* ROUND 17 — "BEIGE VOID". Round 16 quieted the plate so far that the
-     biggest surface on screen became the dullest thing in the picture: a
-     dusty mango-cream disc with two grey hairlines. It read as a paper plate,
-     not a toy. New art direction: the plate is a PRINTED CHILD'S PLAYMAT —
-     cool mint and cream tiles (quiet in VALUE so the cars still win, but
-     clearly coloured), one bold aqua swim lane, a candy rosette, and a crisp
-     inked outline on every shape so it looks manufactured. */
-  const bg = g.createRadialGradient(C,C,0, C,C,C);
-  bg.addColorStop(0,'#f4fffb'); bg.addColorStop(0.55,'#e6f8f0'); bg.addColorStop(1,'#cfeee6');
+  /* ROUND 22 — THE PLAYMAT REPAINTED. The old plate was four pastels blended at
+     45% alpha over a white gradient, so the biggest surface in the picture was
+     the dullest thing in it: a mint haze with a road marking on it. New art
+     direction: a PRINTED VINYL PLAYMAT with a real value range — deep teal ink,
+     saturated aqua, warm ivory — a double pinstripe border, a candy centre
+     medallion and printed doodles so the field is never empty. Full opacity
+     everywhere: nothing turns to fog under the sun any more. */
+  const bg = g.createRadialGradient(C,C,0, C,C,W(R0*0.92));
+  bg.addColorStop(0,'#fffdf2'); bg.addColorStop(0.62,'#fdf3dc'); bg.addColorStop(1,'#f2e2c2');
   g.fillStyle = bg; g.fillRect(0,0,TEXSZ,TEXSZ);
 
-  /* ---- 1. the tiled field: 16 mint / ivory tiles with a printed seam ---- */
-  const NP = 16;
+  /* ---- 1. the tiled field: 24 WARM SAND / IVORY wedges at full strength.
+     Art direction rule for round 22: the four toys own the saturated hues
+     (tomato, sunny yellow, sky blue, mint green), so the FLOOR stays a warm
+     neutral and all the colour lives in the printed GRAPHICS on top of it.
+     That is what makes a candy-coloured car read instantly from 40 m up. ---- */
+  const NP = 24;
   for (let i=0;i<NP;i++) {
-    g.fillStyle = i%2 ? 'rgba(84,198,172,.46)' : 'rgba(255,253,244,.80)';
+    g.fillStyle = i%2 ? '#f7e3bd' : '#fffaf0';
     g.beginPath(); g.moveTo(C,C); g.arc(C,C,C, i/NP*Math.PI*2, (i+1)/NP*Math.PI*2); g.closePath(); g.fill();
   }
   /* printed seams: crisp enough to read as a manufactured playmat */
-  g.strokeStyle = 'rgba(22,84,86,.30)'; g.lineWidth = 4;
+  g.strokeStyle = 'rgba(140,96,44,.30)'; g.lineWidth = 3;
   for (let i=0;i<NP;i++) {
     const a = i/NP*Math.PI*2;
-    g.beginPath(); g.moveTo(C+Math.cos(a)*W(2.6), C+Math.sin(a)*W(2.6));
+    g.beginPath(); g.moveTo(C+Math.cos(a)*W(3.4), C+Math.sin(a)*W(3.4));
     g.lineTo(C+Math.cos(a)*C, C+Math.sin(a)*C); g.stroke();
   }
+  /* printed teal doodles scattered over the neutral field: the field is never
+     empty, and the doodles are the same ink as the graphics so it hangs together */
+  for (let i=0;i<26;i++) {
+    const a = Math.random()*7, rr = W(rnd(R0*0.30, R0*0.95));
+    const x = C+Math.cos(a)*rr, y = C+Math.sin(a)*rr;
+    g.save(); g.translate(x,y); g.rotate(Math.random()*7);
+    if (i%3 === 0) { g.fillStyle = 'rgba(15,147,184,.30)'; star(g, 0, 0, W(0.40), W(0.17), 5, 0); g.fill(); }
+    else if (i%3 === 1) { g.strokeStyle = 'rgba(15,147,184,.26)'; g.lineWidth = W(0.11);
+      g.beginPath(); g.arc(0,0,W(0.26),0,7); g.stroke(); }
+    else { g.fillStyle = 'rgba(224,74,61,.22)'; g.beginPath(); g.arc(0,0,W(0.19),0,7); g.fill(); }
+    g.restore();
+  }
 
-  /* ---- 2. the aqua SWIM LANE: a solid printed ring band, inked on both
-     edges, with a dashed centre line. This is the one bold graphic on the
-     plate; it gives the disc structure and something for the toys to overlap. */
+  /* ---- 2. the double pinstripe: the printed border that says "toy mat", not
+     "empty disc". One heavy ring, one hairline. ---- */
+  const pin = (r, lw, col) => { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.arc(C,C,W(r),0,7); g.stroke(); };
+  pin(R0*0.815, 10, 'rgba(11,86,92,.88)');
+  pin(R0*0.786, 3.5,'rgba(11,86,92,.55)');
+
+  /* ---- 3. the aqua SWIM LANE: a saturated printed band, bold inked edges, a
+     chunky dashed centre line and printed wavelets so it is not a flat ring. */
   {
-    const r0 = W(R0*0.505), r1 = W(R0*0.700);
-    g.fillStyle = 'rgba(26,168,192,.62)';
+    const r0 = W(R0*0.455), r1 = W(R0*0.665);
+    const lg = g.createLinearGradient(C-r1,C-r1,C+r1,C+r1);
+    lg.addColorStop(0,'#1fb0cf'); lg.addColorStop(0.5,'#0f93b8'); lg.addColorStop(1,'#28bcd8');
+    g.fillStyle = lg;
     g.beginPath(); g.arc(C,C,r1,0,7); g.arc(C,C,r0,0,7,true); g.fill();
-    g.strokeStyle = '#2b2118'; g.lineWidth = 5;
-    g.beginPath(); g.arc(C,C,r0,0,7); g.stroke();
-    g.beginPath(); g.arc(C,C,r1,0,7); g.stroke();
+    pin(R0*0.665, 7, '#0a4653');
+    pin(R0*0.455, 7, '#0a4653');
     /* dashed centre line: short white ticks, round caps */
-    g.strokeStyle = 'rgba(255,255,255,.92)'; g.lineWidth = W(0.20); g.lineCap = 'round';
-    const rm = (r0+r1)*0.5, ND = 30;
+    g.strokeStyle = '#f2feff'; g.lineWidth = W(0.26); g.lineCap = 'round';
+    const rm = (r0+r1)*0.5, ND = 26;
     for (let i=0;i<ND;i++) {
-      const a0 = i/ND*Math.PI*2, a1 = a0 + (Math.PI*2/ND)*0.42;
+      const a0 = i/ND*Math.PI*2, a1 = a0 + (Math.PI*2/ND)*0.44;
       g.beginPath(); g.arc(C,C,rm,a0,a1); g.stroke();
+    }
+    g.strokeStyle = 'rgba(255,255,255,.26)'; g.lineWidth = W(0.10);
+    for (let i=0;i<ND*3;i++) {
+      const a = i/(ND*3)*Math.PI*2, rr = rm + (i%2?1:-1)*W(0.60);
+      g.beginPath(); g.arc(C,C,rr,a,a+0.11); g.stroke();
     }
   }
 
-  /* ---- 4. the rosette: a printed sunburst medallion, candy striped ---- */
+  /* ---- 4. the CENTRE MEDALLION: a candy rosette, teal rings and a gold star.
+     The one place the eye rests, and the landmark the camera leans on. ---- */
   {
-    const RS = 12;
+    const RS = 16;
     for (let i=0;i<RS;i++) {
       const a0 = i/RS*Math.PI*2, a1 = (i+1)/RS*Math.PI*2;
-      g.fillStyle = i%2 ? '#ffd166' : '#fff6e6';
-      g.beginPath(); g.moveTo(C,C); g.arc(C,C,W(2.35),a0,a1); g.closePath(); g.fill();
+      g.fillStyle = i%2 ? '#ffc72e' : '#fff6e6';
+      g.beginPath(); g.moveTo(C,C); g.arc(C,C,W(3.10),a0,a1); g.closePath(); g.fill();
     }
-    g.fillStyle = '#fff6e6'; g.beginPath(); g.arc(C,C,W(2.35),0,7); g.fill();
-    g.fillStyle = '#17a2b4'; g.beginPath(); g.arc(C,C,W(1.78),0,7); g.fill();
-    g.fillStyle = '#0e7f92'; g.beginPath(); g.arc(C,C,W(1.50),0,7); g.fill();
-    g.strokeStyle = '#2b2118'; g.lineWidth = 6;
-    for (const r of [2.35, 1.78, 1.50]) { g.beginPath(); g.arc(C,C,W(r),0,7); g.stroke(); }
-    /* candy star with a highlight */
-    g.fillStyle = '#ffc72e';
-    star(g, C, C, W(1.30), W(0.56), 5, -Math.PI/2); g.fill();
-    g.strokeStyle = '#2b2118'; g.lineWidth = 6; g.stroke();
-    g.fillStyle = 'rgba(255,255,255,.45)';
-    star(g, C, C-W(0.10), W(0.92), W(0.34), 5, -Math.PI/2); g.fill();
+    g.fillStyle = '#fff6e6'; g.beginPath(); g.arc(C,C,W(3.10),0,7); g.fill();
+    g.fillStyle = '#17a2b4'; g.beginPath(); g.arc(C,C,W(2.60),0,7); g.fill();
+    g.fillStyle = '#0c6580'; g.beginPath(); g.arc(C,C,W(2.10),0,7); g.fill();
+    pin(3.10, 8, '#0a4653'); pin(2.60, 6, '#0a4653'); pin(2.10, 7, '#0a4653');
+    /* candy star with a printed highlight */
+    g.fillStyle = '#ffa800';
+    star(g, C, C+W(0.12), W(1.84), W(0.76), 5, -Math.PI/2); g.fill();
+    g.fillStyle = '#ffd23f';
+    star(g, C, C, W(1.84), W(0.76), 5, -Math.PI/2); g.fill();
+    g.strokeStyle = '#0a4653'; g.lineWidth = 7; g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.50)';
+    star(g, C-W(0.05), C-W(0.18), W(1.26), W(0.44), 5, -Math.PI/2); g.fill();
+    /* four printed teal stars in the quadrants: decoration + orientation */
+    for (let i=0;i<4;i++) {
+      const a = Math.PI/4 + i*Math.PI/2, rr = W(R0*0.745);
+      g.fillStyle = 'rgba(12,101,128,.5)';
+      star(g, C+Math.cos(a)*rr, C+Math.sin(a)*rr, W(0.48), W(0.20), 5, a); g.fill();
+    }
   }
 
   /* ---- 5. fine printed grain + a cool bowl shade at the lip ---- */
-  for (let i=0;i<2600;i++) {
+  for (let i=0;i<3200;i++) {
     const a = Math.random()*7, rr = Math.sqrt(Math.random())*R0;
-    g.fillStyle = Math.random()<0.5 ? 'rgba(20,80,86,.045)' : 'rgba(255,255,255,.10)';
+    g.fillStyle = Math.random()<0.5 ? 'rgba(11,70,78,.05)' : 'rgba(255,255,255,.12)';
     g.fillRect(C+Math.cos(a)*W(rr), C+Math.sin(a)*W(rr), 2.4, 2.4);
   }
-  const vg = g.createRadialGradient(C,C,W(R0*0.74), C,C,C);
-  vg.addColorStop(0,'rgba(30,96,104,0)'); vg.addColorStop(1,'rgba(24,86,96,.26)');
+  const vg = g.createRadialGradient(C,C,W(R0*0.70), C,C,C);
+  vg.addColorStop(0,'rgba(14,84,94,0)'); vg.addColorStop(1,'rgba(10,70,84,.30)');
   g.fillStyle = vg; g.beginPath(); g.arc(C,C,C,0,7); g.fill();
   g.restore();
 }
@@ -1283,13 +1367,17 @@ function drawFloor(r) {
      single clearest "you will fall here" signal in the game. */
   /* soft ambient occlusion just inside the edge, drawn UNDER the stripe so the
      stripe keeps its full colour instead of turning into dusty pink */
-  const vg = topCtx.createRadialGradient(C,C,Math.max(1,rr-3.0*PPU), C,C,rr);
+  const vg = topCtx.createRadialGradient(C,C,Math.max(1,rr-2.4*PPU), C,C,rr);
   vg.addColorStop(0,'rgba(20,86,96,0)'); vg.addColorStop(1,'rgba(16,74,86,.42)');
   topCtx.fillStyle = vg; topCtx.beginPath(); topCtx.arc(C,C,rr,0,7); topCtx.fill();
   /* ROUND 20: the band was only 1.4 units deep, so at the play camera it read
      as a trim line rather than as "you fall here". 3.0 units of bold candy
      wedge is unmistakable from the default camera. */
-  const seg = 20, rOut = rr - 3, rIn = Math.max(6, rr - 2.15*PPU);
+  /* ROUND 22: 3.0 units of red/cream was 29% of the play radius on the small
+     cups, so the boldest graphic on the mat was the one thing the player cannot
+     stand on. 2.2 units still reads as "you fall here" from the play camera and
+     gives the printed field back some room. */
+  const seg = 24, rOut = rr - 2.2, rIn = Math.max(6, rr - 1.62*PPU);
   /* a dark rubber "tyre" band tucked under the coping, then the candy stripe:
      the dark line is what actually separates the plate from the white curb */
   topCtx.strokeStyle = 'rgba(48,38,32,.85)'; topCtx.lineWidth = Math.max(5, 0.34*PPU);
@@ -1320,24 +1408,40 @@ const arenaGroup = new THREE.Group(); scene.add(arenaGroup);
 
 const floorMesh = new THREE.Mesh(
   new THREE.CircleGeometry(R0, 96),
-  new THREE.MeshStandardMaterial({ map: floorTex, alphaTest: 0.5, roughness: 0.55, metalness: 0, envMapIntensity: 0.35 })
+  /* ROUND 22: roughness 0.55 + envMapIntensity 0.35 laid a white sheen over the
+     whole printed playmat and washed the graphics out to pastel. The mat is
+     printed vinyl now — matte, so the ink and the shadows on it actually read. */
+  new THREE.MeshStandardMaterial({ map: floorTex, alphaTest: 0.5, roughness: 0.82, metalness: 0, envMapIntensity: 0.12 })
 );
 floorMesh.rotation.x = -Math.PI/2; floorMesh.position.y = 0.002;
 floorMesh.receiveShadow = true; arenaGroup.add(floorMesh);
 
-/* chunky plastic underside */
-const underMat = new THREE.MeshStandardMaterial({ color:0xffe9d2, roughness:0.5, metalness:0, envMapIntensity:0.4 });
-const under = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.42, 4.6, 40, 1, false), underMat);
-under.position.y = -2.42; under.scale.set(R0,1,R0); arenaGroup.add(under);
-const underSkirt = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1.5, 40, 1, true), new THREE.MeshStandardMaterial({color:0xf7d9bd, roughness:0.6, side:THREE.DoubleSide}));
+/* chunky plastic underside. ROUND 22: this was a 4.6-unit cone, so from the
+   play camera the platform's own wall ran off the bottom of the frame and the
+   arena read as "bigger than the screen" instead of "a toy island floating in
+   the sea". It is now a short, deliberately-sculpted base: a bevelled collar,
+   a warm shadowed belly and a gold foot-knob, all inside ~2.4 units. */
+const underMat = new THREE.MeshStandardMaterial({ color:0xffe0bd, roughness:0.66, metalness:0, envMapIntensity:0.22 });
+const under = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.52, 2.4, 44, 1, false), underMat);
+under.position.y = -1.30; under.scale.set(R0,1,R0); under.castShadow = true; arenaGroup.add(under);
+/* a bright cream bevel where the mat meets the wall: the specular line that
+   separates the printed top from the plastic side */
+const collar = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.012, 0.34, 48, 1, true), new THREE.MeshPhysicalMaterial({
+  color:0xfff6e6, roughness:0.42, metalness:0, clearcoat:0.5, clearcoatRoughness:0.28,
+  envMapIntensity:0.40, side:THREE.DoubleSide }));
+collar.position.y = -0.20; collar.scale.set(R0,1,R0); arenaGroup.add(collar);
+const underSkirt = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1.5, 40, 1, true), new THREE.MeshStandardMaterial({color:0xf2c79e, roughness:0.55, side:THREE.DoubleSide}));
 underSkirt.position.y = -0.78; underSkirt.scale.set(R0,1,R0); arenaGroup.add(underSkirt);
-const knob = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshStandardMaterial({color:0xffc72e, roughness:0.35, clearcoat:1}));
-knob.position.y = -4.9; knob.scale.set(2.4,1.5,2.4); arenaGroup.add(knob);
+const knob = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshStandardMaterial({color:0xffc72e, roughness:0.28, metalness:0.15, clearcoat:1}));
+knob.position.y = -2.55; knob.scale.set(3.2,1.1,3.2); knob.castShadow = true; arenaGroup.add(knob);
 
 /* striped circus skirt (instanced panels that follow the edge) */
 const N_SKIRT = 64, N_CURB = 48;
 const skirtGeo = new RoundedBoxGeometry(1, 1, 1, 2, 0.09);
-const skirtMat = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0, envMapIntensity: 0.5 });
+/* ROUND 22: with the key light stronger, the glossy circus skirt caught the sun
+   as one blown white blob across the front of the platform — the brightest
+   thing in the frame by a distance. Printed plastic, not chrome. */
+const skirtMat = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0, envMapIntensity: 0.22 });
 const skirt = new THREE.InstancedMesh(skirtGeo, skirtMat, N_SKIRT);
 skirt.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N_SKIRT*3), 3);
 skirt.castShadow = true; skirt.receiveShadow = true; arenaGroup.add(skirt);
@@ -1349,7 +1453,7 @@ skirt.castShadow = true; skirt.receiveShadow = true; arenaGroup.add(skirt);
 /* the lip: one continuous chunky coping ring, cream with a red accent every
    eighth stone. The old alternating blue/white dominoes read as scattered
    litter at two different heights. */
-const curbMat = new THREE.MeshPhysicalMaterial({ roughness: 0.24, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 0.8 });
+const curbMat = new THREE.MeshPhysicalMaterial({ roughness: 0.40, metalness: 0, clearcoat: 0.65, clearcoatRoughness: 0.22, envMapIntensity: 0.45 });
 const curb = new THREE.InstancedMesh(skirtGeo, curbMat, N_CURB);
 curb.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N_CURB*3), 3);
 curb.castShadow = true; curb.receiveShadow = true; arenaGroup.add(curb);
@@ -1363,13 +1467,13 @@ curb.castShadow = true; curb.receiveShadow = true; arenaGroup.add(curb);
 const shadeTex = (() => {
   const c = document.createElement('canvas'); c.width = c.height = 256;
   const g = c.getContext('2d'), gr = g.createRadialGradient(128,128,10,128,128,126);
-  gr.addColorStop(0,'rgba(6,44,74,.62)'); gr.addColorStop(.55,'rgba(6,44,74,.40)'); gr.addColorStop(1,'rgba(6,44,74,0)');
+  gr.addColorStop(0,'rgba(3,48,92,.72)'); gr.addColorStop(.42,'rgba(3,48,92,.46)'); gr.addColorStop(1,'rgba(3,48,92,0)');
   g.fillStyle = gr; g.fillRect(0,0,256,256);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 })();
 const seaShade = new THREE.Mesh(new THREE.PlaneGeometry(1,1),
   new THREE.MeshBasicMaterial({ map: shadeTex, transparent: true, depthWrite: false, opacity: 0.9 }));
-seaShade.rotation.x = -Math.PI/2; seaShade.position.y = SEA_Y + 0.06; seaShade.scale.setScalar(60);
+seaShade.rotation.x = -Math.PI/2; seaShade.position.y = SEA_Y + 0.06; seaShade.scale.setScalar(40);
 seaShade.frustumCulled = false; scene.add(seaShade);
 
 /* falling debris chunks for the crumbling edge */
@@ -1765,8 +1869,13 @@ function buildCar(hex, role) {
   const trim = cast(new THREE.Mesh(GEO.trim, plastic(0xfff6e6, .22)));
   trim.rotation.x = Math.PI/2; trim.position.y = 0.60; model.add(trim);
 
-  /* --- chunky IVORY body with team-coloured panels: two-value contrast --- */
-  const body = cast(new THREE.Mesh(GEO.body, plastic(0xfff4e2, .20))); body.position.y = 0.82; model.add(body);
+  /* --- ROUND 22: the body shell was IVORY, and from the play camera (which
+     looks almost straight down) the ivory shell + cream ring trim + cream torso
+     was ~80% of every toy's silhouette — so all four cars read as white blobs
+     with a coloured rim. The shell is now the TEAM colour in a lighter value;
+     cream survives only on the small trim pieces. --- */
+  const bodyMat = plastic(new THREE.Color(hex).lerp(new THREE.Color(0xffffff), 0.34).getHex(), .22);
+  const body = cast(new THREE.Mesh(GEO.body, bodyMat)); body.position.y = 0.82; model.add(body);
   hull(body, 1.05);
   const cowl = cast(new THREE.Mesh(GEO.cowl, mat)); cowl.position.set(0, 1.10, 0.40); model.add(cowl);
   const deck = cast(new THREE.Mesh(GEO.deck, mat)); deck.position.set(0, 1.10, -0.52); model.add(deck);
@@ -5420,7 +5529,11 @@ function updateArena(r, dt) {
   if (Math.abs(r - drawnR) > 0.004) {
     drawnR = r;
     drawFloor(r);
-    under.scale.set(r, 1, r); underSkirt.scale.set(r, 1, r);
+    /* ROUND 22: the whole underside has to follow the CRUMBLING radius, not
+       R0. A collar left at R0=13 while the cup floor is 10.4 stuck out 2.6
+       units past the platform as a pale ring floating in the sea — visible in
+       almost every frame of the game. */
+    under.scale.set(r, 1, r); underSkirt.scale.set(r, 1, r); collar.scale.set(r, 1, r);
     knob.scale.set(r*0.135, r*0.085, r*0.135);
     updateRim(r, dt);
   }
@@ -5504,7 +5617,7 @@ function safeRect() {
      toast is actually on screen. Keeping 68 px reserved all the time shrank the
      plate by ~8% for nothing, so the margin is now earned by the message. */
   const busy = edgeWarnOn || toastOn;
-  const top = H < 560 ? 72 : 92, bot = H - (H < 560 ? (busy?52:20) : (busy?68:26));
+  const top = H < 560 ? 72 : 92, bot = H - (H < 560 ? (busy?52:34) : (busy?68:42));
   return [10, top, W-10, bot];
 }
 let frameDirX = 0;                 /* the camera's horizontal orbit direction */
@@ -5609,12 +5722,26 @@ function updateCamera(dt, raw) {
       const a = i/20*Math.PI*2;
       FIT_PTS.push(Math.cos(a)*(R+1.2), 0.2, Math.sin(a)*(R+1.2));
     }
+    /* ROUND 22: the base ring is in the silhouette here too, or the attract
+       shot cropped the island's own wall off the bottom of the frame. */
+    for (let i = 0; i < 10; i++) {
+      const a = i/10*Math.PI*2;
+      FIT_PTS.push(Math.cos(a)*R*0.90, -2.35, Math.sin(a)*R*0.90);
+    }
     FIT_PTS.push(0, 1.2, 0);
     /* the menu sheet covers the left third: frame into the right two-thirds */
     _pivot[0] = 0; _pivot[1] = 1.2; _pivot[2] = 0; _pivot[3] = dg;
-    frameDirX = Math.sin(camOrbit);
+    /* ROUND 22: the solver places its probe camera at px + frameDirX*d, while
+       the attract camera is actually placed at sin(orb)*cos(pitch)*d. Passing
+       the raw sine meant the solve was measured from a DIFFERENT camera than
+       the one that renders, so the island hung off the right edge of the menu
+       every single frame. */
+    frameDirX = Math.sin(camOrbit)*Math.cos(pitch);
     frameSolve(FIT_PTS, pitch, BASE_FOV + 2, dg, safeRect(), _pivot);
-    d = _pivot[3] * 1.02;
+    /* ROUND 22: 1.02 was fitted to the MAT only and the solver's assumed view
+       direction is not exactly the orbit we then shoot from, so the island
+       routinely hung off the right edge of the attract shot. */
+    d = _pivot[3] * 1.06;
     /* the solver already slid the pivot so the arena sits in the free right two
        thirds of the frame; keep that offset instead of orbiting round the
        world origin, or the whole thing snaps back to the middle */
@@ -5718,6 +5845,15 @@ function updateCamera(dt, raw) {
       for (let i = 0; i < 24; i++) {
         const a = i/24*Math.PI*2;
         FIT_PTS.push(Math.cos(a)*anchor, 0.15, Math.sin(a)*anchor);
+      }
+      /* ROUND 22: the fit only ever measured the MAT. From a 0.80-radian pitch
+         the platform's own wall hangs BELOW the mat on screen, so the bottom of
+         the island was permanently off the frame and the arena read as bigger
+         than the screen instead of as a floating toy island. The base ring is
+         part of the silhouette now. */
+      if (!overLip) for (let i = 0; i < 10; i++) {
+        const a = i/10*Math.PI*2;
+        FIT_PTS.push(Math.cos(a)*R*0.90, -2.35, Math.sin(a)*R*0.90);
       }
       FIT_PTS.push(0, 0.6, 0);
       for (const c of cars) {

@@ -3,126 +3,138 @@
 Toy-plastic sumo with bumper cars. One file: `games/bumper/index.html`
 (three r187 + RoomEnvironment / RoundedBoxGeometry / post-processing).
 
-## Round 21 — BUGS, CONTROLS, CAMERA, GAME FEEL (the first 10 seconds)
+## Round 22 — ART DIRECTION PASS (lighting, colour, the sea, the mat)
 
-Briefed as: **it must feel responsive and satisfying in the first 10 seconds;
-fix anything janky.** I shot the menu, ten separate opening runs, cup 2 round 2
-with the bomb, cup 4 round 3 with the whole hazard set, the surf, `#all` and the
-lose panel, and read every PNG.
+Briefed as: **nothing may look placeholder, flat or debug-like.** I shot the
+menu, twelve opening runs, a `#all` run and the pause screen and read every PNG
+like a harsh reviewer.
 
 ### The 10 worst problems I saw going in
 
-1. **The camera cropped your own car off the bottom of the frame exactly when
-   you went over the lip.** The fit ring was `R*1.02` but a car can legally
-   hang at `R+1.12` with a body 1.34 wide, so the solver fitted the mat and
-   threw the teetering toy off screen. The single worst moment to lose sight of
-   yourself, and it happened in most rounds.
-2. **The fit solver never converged.** 10 iteration passes with the box changing
-   fast (start of round, a car hitting the lip) ran out mid-convergence and left
-   the plate at ~68% of the frame with a dead band of sea under it.
-3. **The camera lagged the fight by ~80 ms.** Position smoothed at 12.5/s, look
-   target at 18/s, while the fit was solved for the *current* frame.
-4. **You spawned 3.5 units from the lip (0.66 R) and top speed is 8 u/s**, so
-   half a second of throttle from disaster. Almost every round opened with the
-   player already fighting the edge instead of playing.
-5. **The whistle was dead air.** Four toys coasting at a standstill for two
-   seconds while the player hunted for a rival. The first thing you saw was an
-   empty floor and the first thing you *did* was nothing.
-6. **The hot potato bomb sat on the driver's head.** At 1.85 scale it covered
-   the googly eyes of the one car you must be able to read, and read as a black
-   hole in a candy-coloured toy set.
-7. **Pop-ups landed on top of the cars.** The 1.7×-size sideways throw was ~40 px,
-   i.e. still dead centre on the toy and its bonk. "BONK!" and "WHACK!" sat on
-   the two cars doing the bonking.
-8. **The bottom 90 px was a three-message pile-up**: the red climb-back bar, a
-   toast and a banner, so "HOLD A DRIVE KEY — CLIMB BACK" was the line you
-   could not read. "NOBODY IS FALLING — GO SHOVE SOMEONE" also fired directly
-   underneath it, which is both wrong and confusing.
-9. **Surf told you the same thing three times** (chip + painted lane + toast),
-   and the toast was the copy that landed on the climb-back bar.
-10. **The safe rect reserved 68 px of empty sea all the time**, shrinking the
-    plate ~8% for a message that is usually not on screen.
+1. **A pale grey ring floated in the sea around the island in almost every
+   frame.** The platform's underside (`under`, `underSkirt`, and the new collar)
+   was scaled to `R0 = 13`, the biggest radius any cup uses, while the play
+   floor is 9–10.4. On every cup but the largest the base stuck out ~2.6 units
+   past the platform as a dead halo. This was the single most
+   screenshot-damaging artefact in the game and nobody had caught it.
+2. **A second, bigger grey band across the corners of the frame.** Every
+   distance term in the sea shader was measured from the world origin and the
+   wave detail switched off at `d = 62` — while the camera can see water out to
+   ~140 units. The result was a hard circular tonal step painted over the
+   corners.
+3. **The picture was flat.** Key + hemisphere + rim + kick together filled the
+   shadow side of every toy back up to full brightness, so no car ever threw a
+   shadow you could see and the whole frame sat in one narrow value band.
+4. **All four cars read as white blobs.** The body shell was ivory, the ring
+   trim cream, the torso cream and the brim cream — from a camera that looks
+   almost straight down that was ~80% of every silhouette, so the team colour
+   only survived as a thin rim.
+5. **The playmat was the dullest thing in the picture.** Four pastels blended
+   at 45% alpha over a white gradient, under a floor material with
+   roughness 0.55 + envMapIntensity 0.35, which laid a white sheen over the
+   print. It read as a mint haze with a road marking on it.
+6. **The sea was one flat cyan fill** with no edges: the foam collar and the
+   two outer rings were smooth gradients, and a smooth light band over water
+   reads as lens haze, not surf.
+7. **The clouds were grey smears.** When the ambient came down they went with
+   it, and the low deck at r = 170–340 sat inside the view cone as blurry white
+   blobs in the corners.
+8. **The attract shot was cropped.** The menu solver measured its probe camera
+   at `px + sin(orb)*d` while the attract camera is placed at
+   `sin(orb)*cos(pitch)*d`, so the solve was done from a different camera than
+   the one that renders — the island hung off the right edge every frame.
+9. **The island was cropped through its own wall.** The camera fit only ever
+   measured the mat, so the platform's skirt ran off the bottom of the frame
+   and the arena read as "bigger than the screen" instead of "a floating toy
+   island". The base was also a 4.6-unit cone, which made it worse.
+10. **Blown-out specular.** With the key light up, the glossy circus skirt and
+    the new collar caught the sun as one white blob across the front of the
+    platform — the brightest thing in the frame by a distance.
 
 ### What I changed
 
-1. **CAMERA — the fit is honest and it converges.** 22 solver passes instead of
-   10. The fit ring is `R*1.035` while everybody is on the mat and opens to
-   `R+2.3` (plus a lean of zero) the instant any car is teetering or falling
-   near the lip, so a hanging toy is always in shot; the per-car points still
-   cover the body.
-2. **ZOOM OUT INSTANTLY, ZOOM IN GENTLY.** A new `camD` snaps upward the frame
-   the fit demands more room and eases back at 5.5/s afterwards. The push-back
-   is now free; the return is a calm zoom-in. This alone kills the crop.
-3. **Camera catch-up 12.5/s → 22/s** (look target already fast). The plate is
-   where the solver said it would be.
-4. **Safe rect bottom margin is earned by the message** (`edgeWarnOn || toastOn`),
-   and the fit padding went 26/14 → 12/8. Combined with (1)-(3) the plate is
-   ~25% bigger on screen than it was and the toys read at a glance.
-5. **THE CHARGE.** At GO! every car is flung at the middle (5.4 u/s impulse,
-   0.5 s of boost, a dust puff and a ring pulse each, whoosh SFX). Contact
-   inside a second, a bonk inside two, score moving inside three.
-6. **Spawn ring 0.66 R → 0.50 R.** Real runway to read the floor before the lip
-   is a thing.
-7. **OPENING PROTECTION — first 2.4 s of a round nobody can be lost**: no
-   `teeterHard`, and every AI scores the player −5 so nobody hunts you. The
-   scrum at the lip is now a scrum, not an execution.
-8. **THE BOMB READS.** Scale 1.85 → 1.25, height 3.1 → 3.75, and it is offset
-   away from the camera so the carrier's face stays visible; the pulsing floor
-   ring and glow under the carrier do the "this one has it" job.
-9. **POP-UPS OFF THE CARS.** Sideways throw 1.7× → 3.1× size and the word is
-   dropped 0.9× size below the impact, so the bonk and the car are both readable.
-10. **ONE MESSAGE AT THE BOTTOM.** `toast()` now holds any message raised while
-    the climb-back bar is up and plays it once you are back on the mat;
-    "nobody is falling" no longer fires while the edge bar is up or you are out;
-    the redundant surf toast is gone (the chip and the painted lane say it).
+1. **The underside now follows the crumbling radius.** `updateArena()` scales
+   `under`, `underSkirt`, `collar` and `knob` to the live `r`. The halo is gone.
+2. **The sea's distance falloffs are pushed far past the visible range**
+   (detail 90–460, swell 60–260, horizon fade 180–780) and the deep-water mix
+   starts at 120. No circular step anywhere in frame.
+3. **Real lighting contrast.** Key 2.30 → 2.55 with a warmer colour,
+   hemisphere 0.62 → 0.42, rim 1.15 → 0.72, kick 0.42 → 0.34,
+   environmentIntensity 0.44 → 0.34, shadow radius 2.0 → 1.4 and normalBias
+   0.028 → 0.018, exposure 0.84 → 0.88. Cars have a lit side and a shaded side
+   now and the shadows read.
+4. **The car body shell is the team colour** (team colour lerped 34% to white);
+   cream survives only on the small trim pieces. Red, yellow, blue and green
+   now read at a glance from 40 m up.
+5. **The playmat is repainted as a printed vinyl mat.** Warm sand / ivory
+   wedges at full opacity (the four toys own the saturated hues, so the floor
+   stays neutral and the colour lives in the graphics), a deep-teal double
+   pinstripe, a saturated aqua swim lane with inked edges, printed wavelets and
+   a dashed centre line, a bigger candy centre medallion with a gold star, four
+   printed quadrant stars, scattered doodles, and printed grain. The floor
+   material went to roughness 0.82 / envMapIntensity 0.12 so the ink reads.
+6. **The sea is art directed**: deep bottle blue far, turquoise shelf under the
+   island, a froth collar with two break-up frequencies hugging the wall, one
+   wide wobbled outer swell ring, and the old thin near-circle removed (it read
+   as a scratch on the lens).
+7. **The clouds are almost pure emissive** now so the new key light cannot
+   dirty them, the low deck moved to r = 120–270 at a readable size, and the
+   horizon bank sits higher and further out.
+8. **The menu solve uses the camera it actually renders from**
+   (`frameDirX = sin(orb)*cos(pitch)`) plus a 1.06 safety factor.
+9. **The base is a short sculpted island** (2.4-unit bevelled cone, cream
+   collar, gold foot knob) and its silhouette ring is part of the camera fit,
+   so the whole floating island is in shot with the safe-rect bottom margin at
+   42 px.
+10. **The skirt, curb and collar are printed plastic, not chrome**
+    (roughness 0.62 / 0.40 / 0.42, clearcoat cut, envMapIntensity down), and
+    the danger stripe went 3.0 → 2.2 units so the boldest graphic on the mat is
+    no longer the one thing the player cannot stand on.
+11. **HUD**: roster faces 38 → 46 px with a fatter ink rim and drop shadow, and
+    the trophy counter is a gold-foil sticker instead of a plain cream pill.
 
 ### Verified
 
-Zero console errors on every run: the menu and `#all` (seven cups, the difficulty
-picker), ten opening runs on PLAYSET round 1, STORM BAY round 2 with the bomb,
-MAYHEM PIER round 3 with the full hazard set, the surf warning, the teeter
-push-back and the lose panel.
+Zero console errors on every run: the menu and `#all`, thirteen opening runs on
+PLAYSET round 1, a `#all` run with the full hazard set, and the pause screen.
 
-### Still weak (honest list for round 22)
+### Still weak (honest list for round 23)
 
-- **The player still ends up at the lip a lot.** The opening is fixed but by
-  second 8-10 a passive player is usually hugging the rim with the bully next
-  to them. There is no *lip assist* at all: no rail, no outward-damping when you
-  are slow and near the edge. That is the biggest remaining feel gap and the
-  most likely next win (a gentle inward pull that only applies below a speed
-  threshold, so a real shove still kills).
-- **The plate is cropped through the bottom skirt.** The mat is always fully in
-  frame but the platform wall runs off the bottom edge. Harmless, but it makes
-  the arena read as "bigger than the screen" instead of "a floating island".
-- **Composition is still solver-led, not art-directed.** When the fight sits in
-  one quadrant the plate slides off-centre and half the frame is empty sea. A
-  bias that keeps the plate's *centre* near the frame centre and only leans the
-  toys would look better.
-- **The clouds read as white smears** across the sea in the corners, especially
-  during the surf. They need a softer, rounder, further-below treatment.
-- **Hazard hierarchy is still flat.** Bar, posts, pads, ball, oil, fans and
-  planks all sit at the same visual weight; nothing tells you what is about to
-  hurt you in the next second except the spinning bar.
-- **The AI still deletes each other** in an unattended run (round 19's note,
-  still true) and there is still no comeback once you are out.
+- **Decals wash the plate out late in a round.** After ~10 s of fighting the
+  inner field goes a soft yellow-orange and the printed graphics disappear
+  under the accumulated stamps. The fade needs to be faster and the stamps
+  smaller/lower alpha, or capped by count.
+- **Pop-ups still collide during a scrum.** Two words in a pile-up land within
+  a few px of each other; the separation pass runs once and is then clamped.
+- **The hazard hierarchy is still flat** (round 21's note, still true). Bar,
+  posts, pads, ball, oil, fans and planks all sit at the same visual weight.
+- **No lip assist** (round 21's biggest note, untouched this round).
+- **The composition is still solver-led, not art-directed**: when the fight sits
+  in one quadrant the plate slides off-centre and half the frame is empty sea.
+- **The sky is never visible in play** — the camera is always looking down, so
+  the frame is 100% water. A lower pitch (or a horizon band) would give the
+  picture a top and a bottom.
+- **The AI still deletes each other** in an unattended run and there is still no
+  comeback once you are out (round 19).
 - **Round rewards are printed but not shown** — no between-round receipt card
-  (round 19's note, still true).
-- **The music is a loop, not a score**: no build as the floor shrinks, no duck
-  under a banner (round 19's note, still true).
+  (round 19).
+- **The music is a loop, not a score** (round 19).
 - **No touch / gamepad support.** Skins still only recolour.
 
 ### Older rounds (summary)
 
-- **Round 19** — difficulty settings (easy/normal/hard + a 🔥 hard badge),
-  opening grace, camera honesty, surf lane paint, hazard legend card, procedural
-  music bed, itemised round rewards, hot potato passes on any contact, pop/banner
-  clamps, a bomb pin.
-- **Round 18** — HOT POTATO (bomb, pass-by-ram, detonation), SURF SURGE (the
-  first moving hazard), cup 7 TSUNAMI TOYBOX, menu refit, island size, bomb reads.
+- **Round 21** — responsive first 10 s: honest converging camera fit, instant
+  zoom-out, spawn ring 0.66 R → 0.50 R, the GO! charge, opening protection,
+  the bomb moved off the driver's head, pop-ups thrown clear, one message at
+  the bottom.
+- **Round 20/19** — difficulty settings, opening grace, surf lane paint, hazard
+  legend, procedural music, itemised round rewards, hot potato passes, banner
+  clamps, camera framing.
+- **Round 18** — HOT POTATO, SURF SURGE, cup 7 TSUNAMI TOYBOX, menu refit.
 - **Round 17/16** — floor repaint, GO! colour, hazard trim; hit ramp retune,
-  star-burst VFX, countdown rebuilt, pitch 0.80, safe rect, HUD shrunk.
-- **Round 15/14** — safe-rect camera framing, fit-the-fight box, SPLASH! stamps,
-  crown pin; the BOUNTY, 5 paints, BOOST-KO / REVENGE bonuses, `#bkd` hook.
+  star-burst VFX, countdown rebuilt, safe rect, HUD shrunk.
+- **Round 15/14** — safe-rect camera framing, fit-the-fight box, SPLASH!
+  stamps, crown pin; the BOUNTY, 5 paints, BOOST-KO / REVENGE bonuses.
 - **Round 12/11** — floor print + dust/bloom/grade art direction; box-fit
   camera, off-screen chevrons, 3·2·1·GO!, climb-back bar, candy batter.
 - **Round 10/9** — fit-solver honesty, toy parcels, oil slick, panels; box-fit
