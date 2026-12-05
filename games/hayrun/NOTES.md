@@ -16,65 +16,72 @@ pulled the camera back, re-textured bales/road/grass, wooden toast pill, menu fi
 fail-card time, clocks loosened, start swoop, load feedback.
 **R7** art direction: lit grass, higher-contrast lighting, contact shadows, de-neonised ground,
 wider tree palette, 3-depth horizon, unified HUD panel, soft night beam (no more headlight blob).
+**R8** content: 4 new contracts (12 total / 36 stars), sheep flocks, oncoming lorries, jump
+kickers with a real air state, ramp readability, bounce light + softer grade, 12-card menu.
 
-## Round 8 - focus: NEW CONTENT
+## Round 9 - focus: FUN AND DEPTH
 
 ### The 10 worst problems found by playing it
-1. **One route for 8 contracts** (unchanged since R4) - every contract was the same drive with
-   different weather, so there was nothing new to learn after minute 3.
-2. **Nothing ever moved in the world.** Every hazard was a static decal or a static prop; the only
-   moving things were the windmill blades and the cows' heads.
-3. **No risk/reward mechanic** - driving fast only ever cost you bales; there was no reason to
-   take a risk at all.
-4. **Shadow sides of the trees were near-black navy.** A hedgerow next to the road filled a third
-   of the frame with a black hole (seen in every daylight shot).
-5. **The grade pass crushed the darks** (`(c-0.5)*1.10+0.5`) so anything unlit went to black.
-6. **The menu grid was built for 8 cards**; a 12-contract campaign would have overflowed the panel.
-7. **The jump/kicker idea had no vehicle**: no air state existed at all (`car.hop` was clamped to
-   0.9 m by the suspension), so "bigger stunts" was impossible.
-8. **The old ramp-less kickers read as flat pallets** lying on the dirt - invisible as an obstacle.
-9. **Fleeing cattle/sheep vanished in 1.5 s**, so the one piece of animal animation was never seen.
-10. **Debug tooling could not place the rig next to a hazard**, so the new content was almost
-    impossible to test (`w2` needed hand-picked coordinates and put the rig off-road).
+1. **850 m of empty road.** Between hazards there was literally nothing to do: no rhythm, no
+   reason to steer precisely, no feedback. This was the single biggest reason the game felt
+   like a tech demo after minute one.
+2. **Trees were stacks of axis-aligned cubes.** A hedgerow tree next to the road filled a third
+   of the frame with a black cardboard box (seen in the R8 mid-game shot).
+3. **The chase camera sat inside canopies**, so the worst view of the game was also the most common.
+4. **No skill test.** Driving fast only ever cost you bales; there was nothing to aim at and
+   nothing to master, so the drive had no depth.
+5. **Rewards were a single abstract number.** No rank, no per-run goals beyond the bale quota,
+   no reason to replay a contract you had already beaten.
+6. **Night was unreadable**: the headlight pool was a dim smudge, the road verge went black and
+   you could not see where the lane ended.
+7. **No tyre feedback**: no screech when the load slides, no visual sense of speed.
+8. **The result card never mentioned half of what you did** (gates, streaks, near misses).
+9. **Speed had no presentation** - 20 km/h and 55 km/h looked identical apart from the dial.
+10. **Gates/checkpoints did not exist**, so the clock was a flat countdown with no way to earn
+    time back - a failed run had no "I was 4 seconds short" hook.
 
-### What changed (all of it additive - every old contract still works)
-- **Four new contracts (9-12)** on the same farm, each adding one new idea:
-  9 `Sheep on the Lane` (dusk, a flock on the road), 10 `The Big Jump` (kickers),
-  11 `Market Day Traffic` (haze, oncoming lorries), 12 `Midnight Nightmare` (night storm,
-  everything at once). 12 contracts / 36 stars, `#all` still unlocks them all.
-- **Sheep flocks** (new entity): 3-5 woolly sheep graze across the carriageway, bob their heads,
-  bolt off the road with dust puffs when the rig or the horn gets near, and topple onto their side
-  if you hit one: **-250, combo reset, hit-stop, wool burst**. Honk (H) clears the herd.
-- **Oncoming lorries** (new enemy): a mustard tipper with a hay load drives down the lane at
-  10-12 m/s, swerves round the rig instead of driving through the trailer, kicks up exhaust and
-  warns `ONCOMING TRAFFIC!`. Pass close without touching it for **+200 NEAR MISS**. It recycles
-  up the road so traffic keeps coming, and a head-on hit is a hard crash.
-- **Jump kickers** (new mechanic): a real **air state** (`car.airT/airV/airTime`) replaces the
-  suspension clamp while airborne - nose-up pitch, a wobble on the way up, a ballistic arc,
-  dust ring + hit-stop + bale jolt on landing, and a **BIG AIR bonus** scaled by hang time.
-  At speed the hay slides in the air, so the kickers are a real gamble.
-- **Ramp readability**: yellow chevrons up the slope, black/yellow hazard lip, side flags and
-  lit boards, so a kicker reads from 40 m and at night.
-- **Lighting**: a warm `bounce` directional from below (per-contract intensity, dimmed at night),
-  a brighter/warmer hemisphere ground colour, a softer cool split tone and an S-curve that no
-  longer crushes the blacks. Hedgerows and tree canopies keep their colour on the shadow side.
-- **Menu** rebuilt for 12 contracts: compact cards, smaller title/keys/button, 3 tidy rows that
-  still fit 720 px. Tips gained the three new mechanics; a start toast names whatever is new in
-  the contract you picked.
-- **Debug**: `__hr.near(x,z,back)` drops the rig on the road a given distance behind any point,
-  and `__hr.hazs()` now reports sheep / trucks / ramps, which is how all of this was tested.
+### What changed
+- **CHECKPOINT GATES (new system, the big one).** Six lit wooden arches spread along the route,
+  each with an off-centre pair of glowing gold pylons marking a **perfect line**. Drive through
+  for `+120` and `+2.5 s`; hit the pylons dead centre for `+320 x streak` and `+5 s`. Consecutive
+  perfect gates build a **streak multiplier** (up to x2.25) shown in the HUD; missing a gate
+  resets it. The lateral offset of the target grows gate by gate, so the last gates are the real
+  test - that is the difficulty curve the campaign was missing. Juice: pulsing light bar, straw
+  spark burst off both posts, whoosh + chime, camera nudge, hit-stop on a perfect, floating
+  `+points +seconds PERFECT LINE`. HUD shows `GATES 1/6 x3 LINE`.
+- **Trees rebuilt as low-poly canopies.** Round and poplar trees are now clumps of flat-shaded
+  icosahedron blobs (dark underneath, bright on top) instead of four stacked cubes. Pines keep
+  their cones. This is the biggest single visual upgrade the game has had.
+- **Canopy dissolve.** Any foliage the chase camera is about to sit inside is scaled to zero
+  (throttled instance-matrix rewrite over the canopy + pine InstancedMeshes), so a hedgerow can
+  never fill the screen with a black box again.
+- **Ranks.** The result card now grades the run `S / A / B / C` next to the stars; 3 stars is
+  also reachable with an all-perfect gate run even if you drop bales.
+- **Result card reports gates**: `Checkpoint gates 4/6 (3 perfect, best x3)` plus a `Gate bonus`
+  row, so the new mechanic is visible in the rewards.
+- **Night readability**: headlight spotlights roughly doubled (intensity 95 -> 190, range 46 -> 58,
+  wider cone) and the road verge is darkened 40% instead of 60% at night, so the lane edges read.
+- **Juice**: edge-masked speed-line overlay that fades in above ~30 km/h; a looping resonant
+  tyre-screech layer whose gain follows load slip and the handbrake; gate chimes/whooshes.
+- **Start toast** now always names the gate mechanic, the start-screen one-liner and the first
+  tip are about gates; `__hr.gates()` debug hook added.
+- Verified: 60 fps in headless, zero console errors on every contract tested, win card, fail
+  card, night contract and a full autopilot run.
 
 ### Still weak (start the next round here)
-- **Still one route.** The 12 contracts share the same 740 m of road; only the contents differ.
-  A second track (or a reverse run from the barn back to the yard) is the biggest remaining gap.
-- **No new mode.** Everything is still "one delivery per contract". A gauntlet / endless-delivery
-  mode with escalating hazards would give the "one more try" hook a second engine.
-- **Sheep have no penalty feedback loop**: -250 is flat and there is no way to recover it.
-- **Trucks are dumb**: they always swerve the same way and never meet each other; two-way traffic
-  or a slow tractor you have to overtake would read better.
-- **Air physics is per-ramp only** - the bumps still just clamp `car.hop`, so the jumps and the
-  humps feel like two different games.
-- **Trees are still boxes** (R7 note, untouched): four stacked cubes per canopy.
-- **Contact shadows are still guesswork quads**, and perf is still unverified outside headless
-  (220 individual particle meshes, 10k grass instances, the composer).
-- Sound has never been heard by a human; the new horn/blip cues are untested by ear.
+- **Still one route.** The 12 contracts share the same 850 m; only the contents and the gates
+  differ. A second track (or a reverse run from the barn back to the yard) is still the biggest gap.
+- **The flat "perfect line" paint patch on the dirt never renders** - it is occluded by something
+  in the transparent pass (a flat plane at any height under ~1 m disappears; the vertical pylons
+  do render). The pylons carry the signal, but the painted target should be fixed or deleted.
+- **Night sky is still muddy**: a brown/tan wash over the top of the frame and daylight-bright
+  distant hills against a black foreground. Probably the grade pass split-tone plus the far hill
+  rings not being darkened. Night is playable but the least attractive contract set.
+- **No new mode.** Still one delivery per contract. A gauntlet / endless-delivery mode with
+  escalating hazards (and the gates re-armed each lap) would give the "one more try" hook.
+- **Trucks are dumb**: they always swerve the same way and never meet each other.
+- **Air physics is per-ramp only** - bumps still just clamp `car.hop`.
+- **Sound has never been heard by a human**; the new screech and gate cues are untested by ear.
+- **Perf is only verified in headless** (~60 fps there): 10k grass instances, the composer and
+  the new per-frame canopy cull loop are unmeasured on real hardware.
+- **Sheep penalty is still flat** (-250, no recovery) and cattle still vanish in ~3 s.

@@ -81,6 +81,12 @@
     background:linear-gradient(90deg,#8fd45a,#e8d24f 62%,#e8623a 88%);transition:width .07s linear}
   #dist{font-size:12px;font-weight:700;letter-spacing:1.2px;color:#f2e2bd;text-shadow:0 2px 3px rgba(0,0,0,.6)}
   #dist b{font-size:20px;color:#fff}
+  #gtxt{font-size:11px;font-weight:700;letter-spacing:1.4px;color:#bfe4a0;text-shadow:0 2px 3px rgba(0,0,0,.6)}
+  #gtxt b{font-size:16px;color:#fff}
+  #gtxt.hot{color:#ffe07a}
+  /* speed lines: a canvas of radial streaks, faded in with velocity */
+  #speedfx{position:fixed;inset:-10%;pointer-events:none;z-index:3;opacity:0;
+    background-repeat:repeat;background-size:100% 100%;mix-blend-mode:screen}
   #prog{position:fixed;left:50%;transform:translateX(-50%);top:80px;width:min(452px,44vw);z-index:5;
     pointer-events:none;padding:8px 14px 9px;border-radius:4px 4px 13px 13px;border-top-width:1px;
     border-top-color:#6d4f28}
@@ -248,6 +254,7 @@
   <div id="icons"></div>
   <div id="griprow"><span>GRIP</span><div id="griptrack"><div id="gripfill"></div></div></div>
   <div id="dist">TO BARN <b>710</b> m</div>
+  <div id="gtxt">GATES <b>0/6</b></div>
 </div></div>
 <div id="topc" class="wood">
   <div id="tcName">CONTRACT<small id="tcSub">morning &middot; dry</small></div>
@@ -272,6 +279,7 @@
   <div class="chip"><b>H</b>horn</div><div class="chip"><b>R</b>restart</div>
 </div>
 <button id="mute">sound on</button>
+<div id="speedfx"></div>
 <div id="flash"></div>
 <div id="rain"></div>
 <div id="danger"></div>
@@ -294,10 +302,12 @@
     <div class="kk"><b>SPACE</b>handbrake</div>
     <div class="kk"><b>H</b>horn</div>
   </div>
-  <p id="sline">Deliver the load to the barn <em>before the clock runs out</em>. Fast corners, mud and
-    crashes slide bales off &mdash; drive smooth to build a <em>clean combo</em>, and pick up golden
-    bales by the road for big bonus.</p>
+  <p id="sline">Deliver the load to the barn <em>before the clock runs out</em>. Blast through the
+    <em>checkpoint gates</em> to buy time back, hit the gold pylons dead centre for a perfect line,
+    and keep the hay on the trailer on the way.</p>
   <div id="stips">
+    <div><b>Checkpoint gates</b> pay +2.5s. Thread the two <b>gold pylons</b> for +5s and a
+      streak multiplier &mdash; the target moves further off centre at every gate.</div>
     <div><b>Smooth beats fast.</b> Drive on the dirt without spilling or crashing to build a clean combo up to x4.</div>
     <div><b>Mud and rain</b> kill your grip; <b>logs, rocks and cattle</b> block the road &mdash; sound the horn.</div>
     <div><b>Golden bales</b> sit by the roadside: slow down next to one and it loads for +400.</div>
@@ -1319,7 +1329,39 @@ const AUTUMN = [0xb07f36, 0xc09040, 0x9e6a30];
 const PINE = [0x3f7d4c, 0x356f45, 0x4a8c56];
 function tint(hex, k) { return new THREE.Color(hex).multiplyScalar(k).getHex(); }
 const leafGeo = new THREE.BoxGeometry(1, 1, 1);
+/* canopies are clumps of flat-shaded low-poly blobs (a faceted sphere reads as a
+   rounded crown; a stack of axis-aligned cubes read as cardboard boxes) */
+const blobGeo = new THREE.IcosahedronGeometry(0.5, 1);
 const coneGeo = new THREE.ConeGeometry(0.5, 1, 6);
+/* ---- canopy dissolve: any foliage the chase camera is about to sit inside is
+   scaled to zero, so a hedgerow can never fill a third of the frame with black --- */
+const canopyCulls = [];
+let leafMesh = null, coneMesh = null;
+function registerCull(mesh) {
+  if (!mesh) return;
+  canopyCulls.push({ m: mesh, base: mesh.instanceMatrix.array.slice(), hide: new Uint8Array(mesh.count) });
+}
+let cullT = 0;
+function cullCanopy(dt) {
+  cullT -= dt;
+  if (cullT > 0) return;
+  cullT = 0.07;
+  const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+  for (const C of canopyCulls) {
+    const arr = C.m.instanceMatrix.array, b = C.base;
+    let ch = false;
+    for (let i = 0; i < C.hide.length; i++) {
+      const o = i * 16;
+      const dx = b[o + 12] - cx, dz = b[o + 14] - cz, dy = b[o + 13] - cy;
+      const near = dx * dx + dz * dz < 110 && dy > -11 && dy < 13;
+      if ((C.hide[i] === 1) === near) continue;
+      C.hide[i] = near ? 1 : 0; ch = true;
+      if (near) { for (let k = 0; k < 16; k++) arr[o + k] = 0; arr[o + 15] = 1; }
+      else for (let k = 0; k < 16; k++) arr[o + k] = b[o + k];
+    }
+    if (ch) C.m.instanceMatrix.needsUpdate = true;
+  }
+}
 const trunkGeo = new THREE.CylinderGeometry(0.42, 0.58, 1, 6);
 function okTree(x, z, minD) {
   if (distToRoad(x, z) < minD) return false;
@@ -1330,7 +1372,7 @@ function okTree(x, z, minD) {
   return true;
 }
 (function trees() {
-  const trunks = [], leaves = [], cones = [], bushes = [];
+  const trunks = [], leaves = [], cones = [], bushes = [], blobs = [];
   let made = 0, tries = 0;
   const plant = (x, z) => {
     const s = rr(0.82, 1.5), y = groundH(x, z);
@@ -1350,22 +1392,26 @@ function okTree(x, z, minD) {
     } else if (kind === 1) {
       trunks.push({ x, y: y + 1.7 * s, z, sx: 0.84 * s, sy: 3.4 * s, sz: 0.84 * s });
       const c = tint(col, g);
-      // four overlapping blocks with a strong dark-under / light-over ramp so the
-      // canopy reads as a volume with an underside instead of one flat blob
-      leaves.push({ x, y: y + 4.0 * s, z, sx: 4.7 * s, sy: 2.6 * s, sz: 4.7 * s, ry: rr(0, 3), col: tint(c, .72) });
-      leaves.push({ x, y: y + 4.9 * s, z, sx: 4.4 * s, sy: 2.0 * s, sz: 4.4 * s, ry: rr(0, 3) + .4, col: tint(c, .95) });
-      leaves.push({ x: x + rr(-.8, .8), y: y + 6.2 * s, z: z + rr(-.8, .8), sx: 3.3 * s, sy: 1.9 * s,
-        sz: 3.3 * s, ry: rr(0, 3), col: tint(c, 1.12) });
-      leaves.push({ x: x + rr(-1.9, 1.9), y: y + 5.1 * s, z: z + rr(-1.9, 1.9), sx: 2.0 * s, sy: 1.5 * s,
-        sz: 2.0 * s, ry: rr(0, 3), col: tint(c, 1.16) });
+      // a clump of faceted low-poly blobs: dark underneath, bright on top, so the
+      // canopy reads as a rounded volume instead of a stack of cardboard boxes
+      const bx = rr(-.7, .7), bz = rr(-.7, .7);
+      blobs.push({ x, y: y + 3.9 * s, z, sx: 4.9 * s, sy: 3.0 * s, sz: 4.9 * s, ry: rr(0, 3), col: tint(c, .66) });
+      blobs.push({ x: x + bx, y: y + 5.2 * s, z: z + bz, sx: 4.2 * s, sy: 3.1 * s, sz: 4.2 * s, ry: rr(0, 3), col: tint(c, .9) });
+      blobs.push({ x: x + rr(-1.6, 1.6), y: y + 4.6 * s, z: z + rr(-1.6, 1.6), sx: 2.6 * s, sy: 2.2 * s,
+        sz: 2.6 * s, ry: rr(0, 3), col: tint(c, .8) });
+      blobs.push({ x: x + rr(-1.2, 1.2), y: y + 6.4 * s, z: z + rr(-1.2, 1.2), sx: 2.9 * s, sy: 2.2 * s,
+        sz: 2.9 * s, ry: rr(0, 3), col: tint(c, 1.16) });
     } else {
       trunks.push({ x, y: y + 2.3 * s, z, sx: 0.78 * s, sy: 4.6 * s, sz: 0.78 * s });
-      const c = tint(col, g), ry = rr(0, 1.57);
-      leaves.push({ x, y: y + 4.8 * s, z, sx: 4.5 * s, sy: 1.5 * s, sz: 4.5 * s, ry, col: tint(c, .7) });
-      leaves.push({ x, y: y + 5.7 * s, z, sx: 4.1 * s, sy: 1.4 * s, sz: 4.1 * s, ry: ry + .35, col: tint(c, .92) });
-      leaves.push({ x, y: y + 6.7 * s, z, sx: 3.4 * s, sy: 1.4 * s, sz: 3.4 * s, ry: ry + .7, col: tint(c, 1.1) });
-      leaves.push({ x: x + rr(-.3, .3), y: y + 7.7 * s, z: z + rr(-.3, .3), sx: 2.4 * s, sy: 1.3 * s,
-        sz: 2.4 * s, ry: ry + 1.0, col: tint(c, 1.2) });
+      const c = tint(col, g);
+      // a tall poplar: a stack of narrow blobs up the trunk
+      blobs.push({ x, y: y + 4.3 * s, z, sx: 4.3 * s, sy: 2.6 * s, sz: 4.3 * s, ry: rr(0, 3), col: tint(c, .68) });
+      blobs.push({ x: x + rr(-.5, .5), y: y + 5.6 * s, z: z + rr(-.5, .5), sx: 3.7 * s, sy: 2.5 * s,
+        sz: 3.7 * s, ry: rr(0, 3), col: tint(c, .88) });
+      blobs.push({ x: x + rr(-.5, .5), y: y + 6.9 * s, z: z + rr(-.5, .5), sx: 2.9 * s, sy: 2.3 * s,
+        sz: 2.9 * s, ry: rr(0, 3), col: tint(c, 1.08) });
+      blobs.push({ x: x + rr(-.3, .3), y: y + 8.1 * s, z: z + rr(-.3, .3), sx: 1.9 * s, sy: 1.9 * s,
+        sz: 1.9 * s, ry: rr(0, 3), col: tint(c, 1.22) });
     }
     made++;
   };
@@ -1400,8 +1446,9 @@ function okTree(x, z, minD) {
   // canopies glow like plastic next to the turf
   foliageMat = lam(0xe9efdf);
   const wmat = foliageMat;
-  inst(leafGeo, wmat, leaves, true);
-  inst(coneGeo, wmat, cones, true);
+  leafMesh = inst(blobGeo, wmat, blobs, true);
+  coneMesh = inst(coneGeo, wmat, cones, true);
+  registerCull(leafMesh); registerCull(coneMesh);
   inst(leafGeo, wmat, bushes, true);
 })();
 
@@ -2010,9 +2057,9 @@ const blobMap = tex(shadowBlobTex(), 1, 1, 1);
 blobMap.wrapS = blobMap.wrapT = THREE.ClampToEdgeWrapping;
 const blobMat = new THREE.MeshBasicMaterial({ map: blobMap, transparent: true, opacity: 0.5,
   depthWrite: false, color: 0x181a12, fog: true });
-const blobGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+const flatGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 function addBlob(parent, w, l, z, op) {
-  const m = new THREE.Mesh(blobGeo, blobMat.clone());
+  const m = new THREE.Mesh(flatGeo, blobMat.clone());
   m.material.opacity = op; m.scale.set(w, 1, l); m.position.set(0, 0.14, z);
   m.renderOrder = 1; parent.add(m); return m;
 }
@@ -2313,6 +2360,178 @@ function buildRampGroup() {
     HAZ.ramp.push({ g, x: 0, z: 0, y: 0, ry: 0, on: false, cool: 0, used: false });
   }
 })();
+/* ============================ CHECKPOINT GATES (round 9) ============================
+   The lane is 850 m of mostly empty road.  Gates give it a rhythm: every ~120 m
+   there is a lit arch with an off-centre "perfect line" patch painted on the dirt.
+   Drive through for time + score; hit the patch dead centre for a triple bonus and
+   build a streak that multiplies everything.  That is the skill test the drive was
+   missing, and it is the reason to replay a contract.                                */
+function gateBannerTex() {
+  const [c, x] = cv(512, 96);
+  x.fillStyle = '#8e2b22'; x.fillRect(0, 0, 512, 96);
+  x.fillStyle = '#6d1f19';
+  for (let i = 0; i < 16; i++) x.fillRect(i * 32, 0, 16, 96);
+  x.fillStyle = '#ffe9b8'; x.font = 'bold 52px Georgia, serif';
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText('CHECKPOINT', 256, 52);
+  x.strokeStyle = '#f4d79a'; x.lineWidth = 6; x.strokeRect(3, 3, 506, 90);
+  return c;
+}
+const GATE_N = 6;
+const GATES = [];
+let gateStreak = 0, gateBest = 0, gatesHit = 0, gatesPerfect = 0, gateBonus = 0;
+(function buildGates() {
+  const bannerMap = tex(gateBannerTex(), 1, 1, 4);
+  const zoneTex = (() => {
+    const [c, x] = cv(256, 128);
+    x.clearRect(0, 0, 256, 128);
+    // a painted target: two gold bands with chevrons pointing down the lane
+    // dark band + white chevrons: gold paint on a gold dirt road disappears
+    x.fillStyle = 'rgba(28,24,18,.62)'; x.fillRect(0, 34, 256, 60);
+    x.fillStyle = 'rgba(255,214,96,.95)'; x.fillRect(0, 34, 256, 7); x.fillRect(0, 87, 256, 7);
+    x.strokeStyle = 'rgba(255,252,235,1)'; x.lineWidth = 11; x.lineJoin = 'miter';
+    for (const cx0 of [70, 150]) {
+      x.beginPath(); x.moveTo(cx0 - 26, 52); x.lineTo(cx0 + 12, 64); x.lineTo(cx0 - 26, 76); x.stroke();
+    }
+    // fade the ends so the paint looks sprayed on the dirt, not a decal slab
+    x.globalCompositeOperation = 'destination-in';
+    const mg = x.createLinearGradient(0, 0, 256, 0);
+    mg.addColorStop(0, 'rgba(0,0,0,0)'); mg.addColorStop(.2, 'rgba(0,0,0,1)');
+    mg.addColorStop(.8, 'rgba(0,0,0,1)'); mg.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = mg; x.fillRect(0, 0, 256, 128);
+    return c;
+  })();
+  for (let k = 0; k < GATE_N; k++) {
+    const g = new THREE.Group(); g.visible = false; scene.add(g);
+    const barMat = new THREE.MeshBasicMaterial({ color: 0xffb020, toneMapped: false });
+    const lampMat = new THREE.MeshBasicMaterial({ color: 0xffd070, toneMapped: false });
+    for (const s of [-1, 1]) {
+      box(g, MAT.woodDark, 0.36, 5.4, 0.36, s * (ROAD_HALF + 1.5), 2.7, 0);
+      box(g, MAT.wood, 1.0, 0.34, 1.0, s * (ROAD_HALF + 1.5), 0.17, 0);
+      box(g, MAT.red, 0.5, 0.16, 0.5, s * (ROAD_HALF + 1.5), 1.5, 0);
+      box(g, lampMat, 0.62, 0.62, 0.62, s * (ROAD_HALF + 1.5), 5.7, 0);
+    }
+    const banner = new THREE.Mesh(new THREE.BoxGeometry((ROAD_HALF + 1.5) * 2 + 0.4, 1.05, 0.2),
+      new THREE.MeshLambertMaterial({ map: bannerMap }));
+    banner.position.y = 4.7; banner.castShadow = true; g.add(banner);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry((ROAD_HALF + 1.4) * 2, 0.28, 0.28), barMat);
+    bar.position.y = 4.02; g.add(bar);
+    // the perfect-line patch painted on the dirt
+    // the perfect-line target: two glowing pylons standing in the sweet spot, so
+    // it reads from 60 m away and at night (a flat paint decal on the dirt is
+    // hopeless against the dirt)
+    const zoneMat = new THREE.MeshBasicMaterial({ color: 0xffd24a, toneMapped: false });
+    const zone = new THREE.Group(); g.add(zone);
+    for (const s of [-1, 1]) {
+      box(zone, zoneMat, 0.24, 2.5, 0.24, s * 2.7, 1.25, 0);
+      const cap = box(zone, zoneMat, 0.7, 0.7, 0.7, s * 2.7, 2.75, 0);
+      cap.rotation.y = 0.7;
+    }
+    const patch = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 3.0).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: tex(zoneTex, 1, 1, 4), color: 0xffffff, transparent: true,
+        opacity: 0.9, depthWrite: false, toneMapped: false }));
+    patch.position.y = 1.15; patch.renderOrder = 4; zone.add(patch);
+    GATES.push({ g, bar, barMat, lampMat, zone, zoneMat, patch, i: 0, x: 0, z: 0, tx: 0, tz: 0, off: 0,
+      on: false, passed: false, done: 0, t: rr(0, 6), frac: 0 });
+  }
+})();
+/* spread the gates along the route; each one pushes the perfect patch off centre a
+   little further as the run goes on, so the last gates are the real test */
+function placeGates(L) {
+  const n = Math.min(GATE_N, L.gates === undefined ? GATE_N : L.gates);
+  for (let k = 0; k < GATE_N; k++) {
+    const G = GATES[k];
+    if (k >= n) { G.on = false; G.g.visible = false; continue; }
+    const f = 0.11 + (k + 0.5) / n * 0.80;
+    const i = clamp(Math.round(f * (SAMPLES.length - 1)), 20, SAMPLES.length - 30);
+    const s = SAMPLES[i];
+    const off = (k === 0 ? 0 : rr(-1, 1) < 0 ? -1 : 1) * Math.min(ROAD_HALF - 1.4, 0.7 + k * 0.62);
+    G.i = i; G.frac = f; G.x = s.x; G.z = s.z; G.tx = s.tx; G.tz = s.tz;
+    G.off = off; G.passed = false; G.done = 0;
+    G.g.visible = true;
+    G.g.position.set(s.x, s.y, s.z);
+    G.g.rotation.y = Math.atan2(s.tx, s.tz);
+    G.zone.position.x = off;
+    G.barMat.color.setHex(0xffb020);
+    G.lampMat.color.setHex(0xffd070);
+    G.patch.material.opacity = 0.85;
+    G.on = true;
+  }
+}
+function resetGates() {
+  gateStreak = 0; gateBest = 0; gatesHit = 0; gatesPerfect = 0; gateBonus = 0;
+  for (const G of GATES) { G.passed = false; G.done = 0; G.barMat.color.setHex(0xffb020);
+    G.lampMat.color.setHex(0xffd070); G.patch.material.opacity = 0.85; }
+}
+const gateColA = new THREE.Color(), gateColB = new THREE.Color();
+function updateGates(dt) {
+  const sp = Math.abs(car.v);
+  for (const G of GATES) {
+    if (!G.on) continue;
+    G.t += dt;
+    if (!G.passed) {
+      // pulse the light bar as you close in, so it reads from far away
+      const d = G.i - roadIdx;
+      const near = clamp(1 - d / 90, 0, 1);
+      const p = 0.55 + 0.45 * Math.sin(G.t * (3 + near * 9));
+      G.barMat.color.setRGB(1 * p + near * 0.2, 0.62 * p + near * 0.25, 0.08 * p);
+      G.lampMat.color.setRGB(p, 0.72 * p + 0.15, 0.28 * p);
+      G.patch.material.opacity = 0.6 + 0.3 * Math.sin(G.t * 4.2);
+    }
+    if (G.done > 0) {                                  // the flash after you pass
+      G.done -= dt * 1.6;
+      const k = clamp(G.done, 0, 1);
+      if (G.miss) G.barMat.color.setRGB(1, 0.18 * k, 0.12 * k);
+      else G.barMat.color.setRGB(0.25 * k, 1 * k, 0.35 * k);
+      G.lampMat.color.copy(G.barMat.color);
+      G.patch.material.opacity = 0.85 * k;
+      continue;
+    }
+    if (G.passed || roadIdx < G.i - 1) continue;
+    /* ---- crossed the gate line ---- */
+    G.passed = true; G.done = 1;
+    const dx = car.x - G.x, dz = car.z - G.z;
+    const lat = dx * (-G.tz) + dz * G.tx;
+    const onRoad = Math.abs(lat) < ROAD_HALF + 1.6;
+    const perfect = onRoad && Math.abs(lat - G.off) < 2.7;
+    if (!onRoad) {
+      G.miss = true;
+      floatText('GATE MISSED', G.x, G.y + 5.2, G.z, 'bad');
+      gateStreak = 0; syncCombo();
+      blip(240, 110, 0.3, 0.1, 'sawtooth');
+      toast('you missed the gate - stay on the lane', 1300);
+      continue;
+    }
+    G.miss = false;
+    gatesHit++;
+    if (perfect) gatesPerfect++;
+    const mult = 1 + Math.min(gateStreak, 5) * 0.25;
+    const base = perfect ? 320 : 120;
+    const gain = Math.round(base * mult);
+    score += gain; gateBonus += gain;
+    const secs = perfect ? 5 : 2.5;
+    timeLeft = Math.min(timeLeft + secs, LV.time);
+    if (perfect) { gateStreak++; gateBest = Math.max(gateBest, gateStreak); }
+    else gateStreak = 0;
+    floatText('+' + gain + '  +' + secs + 's' + (perfect ? '  PERFECT LINE' : ''),
+      G.x, G.y + 5.4, G.z, perfect ? 'big' : '');
+    toast(perfect ? (gateStreak > 1 ? 'perfect line x' + gateStreak + '!' : 'perfect line!')
+      : 'checkpoint +' + secs + 's', 1000);
+    // juice: a ring of straw-lit sparks off both posts, a whoosh and a chime
+    for (let k = 0; k < (perfect ? 16 : 8); k++) {
+      const side = k % 2 ? 1 : -1;
+      const px = G.x - G.tz * side * (ROAD_HALF + 1.5), pz = G.z + G.tx * side * (ROAD_HALF + 1.5);
+      puff(px, G.y + rr(0.4, 5.2), pz, { s0: 0.2, s1: rr(0.5, 1.3), vy: rr(0.5, 2.6), grav: 3,
+        vx: rr(-2.5, 2.5), vz: rr(-2.5, 2.5), life: rr(0.4, 0.9),
+        col: perfect ? 0xffe084 : 0xffb85a, op: 0.95 });
+    }
+    noiseHit(perfect ? 0.26 : 0.16, perfect ? 2600 : 1500, 0.35, 'bandpass', 0.9);
+    chime(perfect ? 3 : 1);
+    shake = Math.min(1, shake + (perfect ? 0.16 : 0.07));
+    if (perfect) { hitStop = Math.max(hitStop, 0.035); gradePass.uniforms.uHit.value = 0.18; }
+    syncCombo();
+  }
+}
 const SEG_LEN = TOTAL_LEN / (SAMPLES.length - 1);
 function hitSheep(h) {
   if (h.down > 0) return;
@@ -2490,6 +2709,7 @@ function placeHazards(L) {
     h.g.position.set(h.x, h.y - 0.12, h.z);
     h.g.rotation.set(0, h.ry, 0);
   });
+  placeGates(L);
   applyLevelLook(L);
 }
 
@@ -2535,7 +2755,7 @@ function applyLevelLook(L) {
   roadMat.roughness = lerp(0.92, 0.5, wetness);
   if (!roadMat.envMap) roadMat.envMap = envRT.texture;
   roadMat.envMapIntensity = lerp(0.2, 0.5, wetness) * (1 - L.night * 0.85);
-  roadVergeMat.color.copy(WHITE_COL).lerp(wetCol, wetness * 0.7).multiplyScalar(1 - L.night * 0.6);
+  roadVergeMat.color.copy(WHITE_COL).lerp(wetCol, wetness * 0.7).multiplyScalar(1 - L.night * 0.42);
   /* the countryside is lit flat, so at night every leaf and every field has to be
      pulled towards moonlight by hand or the farm stays bright noon green */
   const nl = L.night;
@@ -2554,8 +2774,8 @@ function applyLevelLook(L) {
     // A bright spot pool blows out through the bloom pass into a coloured blob in
     // front of the cab, so the night drive is lit by a soft, wide, low beam plus
     // emissive lamps instead of a hot cone.
-    sp.intensity = L.night ? 95 : (L.fog > .4 || L.rain > .5 ? 30 : 0);
-    sp.distance = L.night ? 46 : 44; sp.angle = 0.72; sp.decay = 1.0;
+    sp.intensity = L.night ? 190 : (L.fog > .4 || L.rain > .5 ? 34 : 0);
+    sp.distance = L.night ? 58 : 44; sp.angle = 0.78; sp.decay = 1.0;
     sp.penumbra = 0.95;
   }
   MAT.lampF.emissive.setHex(L.night ? 0xfff0c0 : 0x000000);
@@ -2626,7 +2846,7 @@ addEventListener('blur', () => { keys.w = keys.s = keys.a = keys.d = false; keys
 
 /* ------------------------------------------------------------------ audio */
 let AC = null, eng = null, engGain = null, master = null, noiseBuf = null, muted = false;
-let f2 = null, rumbleGain = null, rumbleBuf = null;
+let f2 = null, rumbleGain = null, rumbleBuf = null, squealGain = null;
 function audioOn() {
   if (AC || muted) return;
   const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -2652,6 +2872,17 @@ function audioOn() {
   const rf = AC.createBiquadFilter(); rf.type = 'bandpass'; rf.frequency.value = 180; rf.Q.value = 0.7;
   rumbleGain = AC.createGain(); rumbleGain.gain.value = 0;
   nb.connect(rf); rf.connect(rumbleGain); rumbleGain.connect(master); nb.start();
+  // tyre screech: a resonant noise band whose gain follows how hard the load slides
+  const sb = AC.createBufferSource();
+  sb.buffer = rumbleBuf; sb.loop = true; sb.playbackRate.value = 3.4;
+  const sf = AC.createBiquadFilter(); sf.type = 'bandpass'; sf.frequency.value = 1750; sf.Q.value = 7;
+  const sf2 = AC.createBiquadFilter(); sf2.type = 'bandpass'; sf2.frequency.value = 3100; sf2.Q.value = 9;
+  squealGain = AC.createGain(); squealGain.gain.value = 0;
+  sb.connect(sf); sf.connect(sf2); sf2.connect(squealGain); squealGain.connect(master); sb.start();
+}
+function squeal(v, f) {
+  if (!AC || muted || !squealGain) return;
+  squealGain.gain.setTargetAtTime(v, AC.currentTime, 0.07);
 }
 function rumble(vol, freq) {
   if (!AC || muted || !rumbleGain) return;
@@ -3193,6 +3424,7 @@ function updateCamera(dt) {
 /* ------------------------------------------------------------------- HUD */
 const elIcons = document.getElementById('icons');
 const elDist = document.getElementById('dist');
+const elGTxt = document.getElementById('gtxt');
 const elKmh = document.getElementById('kmh');
 const elGear = document.getElementById('gear');
 const elWarn = document.getElementById('warn');
@@ -3329,6 +3561,41 @@ const elQLbl = document.getElementById('qlbl');
 const elScore = document.getElementById('score');
 const elDanger = document.getElementById('danger');
 const elGold = [0, 1, 2].map(i => document.getElementById('g' + i));
+/* ---- speed lines: a screen-space streak burst that fades in above ~35 km/h ---- */
+const speedFxEl = document.getElementById('speedfx');
+let sfxK = 0, sfxT = 0;
+(function () {
+  const [c, x] = cv(512, 512);
+  const cx = 256, cy = 256;
+  for (let i = 0; i < 150; i++) {
+    const a = rnd() * Math.PI * 2;
+    const r0 = 150 + rnd() * 60, r1 = r0 + 40 + rnd() * 130;
+    x.strokeStyle = 'rgba(255,246,220,' + (0.12 + rnd() * 0.3).toFixed(2) + ')';
+    x.lineWidth = 0.8 + rnd() * 2.6;
+    x.beginPath();
+    x.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+    x.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+    x.stroke();
+  }
+  // mask the middle out: the streaks belong at the edge of the frame, not on the rig
+  x.globalCompositeOperation = 'destination-in';
+  const mg = x.createRadialGradient(cx, cy, 120, cx, cy, 256);
+  mg.addColorStop(0, 'rgba(0,0,0,0)'); mg.addColorStop(.55, 'rgba(0,0,0,.25)');
+  mg.addColorStop(1, 'rgba(0,0,0,1)');
+  x.fillStyle = mg; x.fillRect(0, 0, 512, 512);
+  speedFxEl.style.backgroundImage = 'url(' + c.toDataURL() + ')';
+})();
+function updateSpeedFx(dt) {
+  const vr = clamp(Math.abs(car.v) / MAXV, 0, 1);
+  const want = state === 'play' ? clamp((vr - 0.5) / 0.5, 0, 1) * 0.9 : 0;
+  sfxK += (want - sfxK) * (1 - Math.exp(-6 * dt));
+  sfxT += dt;
+  if (sfxK < 0.004) { if (speedFxEl.style.opacity !== '0') speedFxEl.style.opacity = '0'; return; }
+  const sc = 1 + ((sfxT * 2.4) % 1) * 0.16;
+  speedFxEl.style.opacity = sfxK.toFixed(3);
+  speedFxEl.style.transform = 'scale(' + sc.toFixed(3) + ') rotate(' + (sfxT * 3 % 360).toFixed(1) + 'deg)';
+}
+
 function updateHUD(loaded) {
   for (let i = 0; i < iconEls.length; i++) {
     const b = bales[i], on = slotTaken[i] && (b.st === 'load' || b.st === 'back');
@@ -3352,6 +3619,10 @@ function updateHUD(loaded) {
   elScore.textContent = score;
   const d = Math.max(0, Math.round(TOTAL_LEN - roadProg * TOTAL_LEN));
   elDist.innerHTML = 'TO BARN <b>' + d + '</b> m';
+  const gn = GATES.filter(G => G.on).length;
+  elGTxt.innerHTML = 'GATES <b>' + gatesHit + '/' + gn + '</b>' +
+    (gateStreak > 1 ? ' &nbsp;<span style="color:#ffe07a">x' + gateStreak + ' LINE</span>' : '');
+  elGTxt.classList.toggle('hot', gateStreak >= 2);
   elKmh.textContent = Math.round(Math.abs(car.v) * 3.6);
   elGear.textContent = car.v < -0.4 ? 'R' : (keys.w ? 'D' : (keys.s ? 'B' : 'N'));
   elGrip.style.width = (clamp(loadForce / (MU_S * G), 0, 1) * 100).toFixed(0) + '%';
@@ -3470,16 +3741,20 @@ function showCard(win, why) {
   const perfect = win && delivered >= all && lost === 0;
   const perfectBonus = perfect ? 600 : 0;
   score += timeBonus + perfectBonus;
+  const gAll = GATES.filter(G => G.on).length;
   let stars = 0;
   if (win) {
     stars = 1;
     if (delivered >= L.quota + 1 || timeLeft > L.time * 0.25) stars = 2;
-    if (delivered >= all && lost === 0 && timeLeft > L.time * 0.15) stars = 3;
+    if ((delivered >= all && lost === 0 && timeLeft > L.time * 0.15) ||
+        (gatesPerfect >= gAll && gAll > 0 && delivered >= L.quota)) stars = 3;
   }
+  const rank = !win ? '-' : stars === 3 && perfect ? 'S' : stars === 3 ? 'A' : stars === 2 ? 'B' : 'C';
   const card = document.getElementById('card');
   card.classList.toggle('fail', !win);
   document.getElementById('oTitle').textContent =
-    !win ? (why || 'Out of time!') : stars === 3 ? 'Perfect run!' : stars === 2 ? 'Delivered!' : 'Made it';
+    !win ? (why || 'Out of time!') : stars === 3 ? 'Perfect run!  ·  RANK ' + rank
+      : stars === 2 ? 'Delivered!  ·  RANK ' + rank : 'Made it  ·  RANK ' + rank;
   document.getElementById('osub').textContent = 'CONTRACT ' + (LVL + 1) + ' - ' + L.name.toUpperCase() +
     (!win ? ' - FAILED' : '');
   const st = document.getElementById('ostars');
@@ -3509,8 +3784,11 @@ function showCard(win, why) {
       String(L.time % 60).padStart(2, '0') + ')'],
     ['Time bonus', '+' + timeBonus],
     ['Clean driving bonus', '+' + cleanBonus + (combo > 1 ? '  (x' + combo + ')' : '')],
-    ['Bales lost', lost ? lost + '  (-' + lost * 100 + ')' : 'none']
+    ['Bales lost', lost ? lost + '  (-' + lost * 100 + ')' : 'none'],
+    ['Checkpoint gates', gatesHit + ' / ' + GATES.filter(G => G.on).length +
+      '  (' + gatesPerfect + ' perfect, best x' + gateBest + ')']
   ];
+  if (gateBonus) rows.push(['Gate bonus', '+' + gateBonus]);
   if (perfect) rows.push(['Perfect load', '+' + perfectBonus]);
   let html = '';
   for (const r of rows) html += '<div><span>' + r[0] + '</span><span>' + r[1] + '</span></div>';
@@ -3603,10 +3881,12 @@ function reset(play) {
     if (LV.sheep) extra.push('sheep on the road - honk with H');
     if (LV.ramps) extra.push('jump kickers ahead');
     if (LV.traffic) extra.push('oncoming lorries - swerve and pass close');
+    extra.push('checkpoint gates pay +time - hit the gold patch for a perfect line');
     if (extra.length) setTimeout(() => toast('NEW: ' + extra.join(' · '), 3000), 2700);
   }
   applyLevelLook(LV);
   placeHazards(LV);
+  resetGates();
   car.y = surfaceAt(car.x, car.z);
   for (const b of BUMPS) b.cool = 0;
   tractor.position.set(car.x, car.y, car.z);
@@ -3639,6 +3919,7 @@ function reset(play) {
 const hazardCol = new THREE.Color();
 function updateHazards(dt) {
   const sp = Math.abs(car.v);
+  updateGates(dt);
   /* mud puddles */
   inMud = false;
   for (const h of HAZ.mud) {
@@ -4102,6 +4383,10 @@ function frame(now) {
   sun.target.position.set(car.x, car.y, car.z);
   if (state !== 'menu') updateHUD(loaded);
   rumble(live ? clamp(Math.abs(car.v) / MAXV, 0, 1) * (offRoad ? 0.15 : 0.045) + (inMud ? 0.09 : 0) : 0, 180);
+  squeal(live ? clamp((car.slip - 1.2) / 3.2, 0, 1) * clamp(Math.abs(car.v) / MAXV, 0, 1) * 0.09
+    + (live && keys.hand && Math.abs(car.v) > 3 ? 0.07 : 0) : 0);
+  updateSpeedFx(dt);
+  cullCanopy(rdt);
   if (engGain && AC) {
     const rps = Math.abs(car.v) / MAXV;
     const rev = (keys.w ? 9 : 0) + rps * 78;
@@ -4152,6 +4437,10 @@ window.__hr = {
   setTime: t => { timeLeft = t; },
   mat: k => MAT[k],
   scene: () => scene,
+  gates: () => GATES.map(G => ({ on: G.on, i: G.i, ri: roadIdx, off: +G.off.toFixed(1),
+    vis: G.g.visible, zvis: G.zone.visible, zpx: +G.zone.position.x.toFixed(1),
+    y: +G.g.position.y.toFixed(2), passed: G.passed, op: +G.patch.material.opacity.toFixed(2),
+    kids: G.g.children.length, wp: G.zone.getWorldPosition(new THREE.Vector3()).toArray().map(v => +v.toFixed(1)) })),
   hazs: () => ({
     mud: HAZ.mud.filter(h => h.on).map(h => [h.x, h.z]),
     log: HAZ.log.filter(h => h.on).map(h => [h.x, h.z]),
