@@ -219,9 +219,14 @@
   .mk.bad s{color:#2a0a06}
 
   /* ---- level select grid ---- */
-  .card.wide{max-width:760px;width:min(94vw,760px);padding:22px 26px 20px}
-  .lvGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:14px}
-  .lv{position:relative;border-radius:14px;padding:9px 6px 8px;cursor:pointer;text-align:center;
+  /* 16 rounds no longer fit in five columns, so the grid is six wide and the
+     card scrolls instead of running off the top and bottom of the screen. */
+  .card.wide{max-width:860px;width:min(95vw,860px);padding:20px 24px 18px;
+    max-height:94vh;overflow-y:auto;overflow-x:hidden}
+  .card.wide::-webkit-scrollbar{width:9px}
+  .card.wide::-webkit-scrollbar-thumb{background:#d8bd8c;border-radius:9px}
+  .lvGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:12px}
+  .lv{position:relative;border-radius:13px;padding:7px 5px 7px;cursor:pointer;text-align:center;
     background:linear-gradient(180deg,#fffdf6,#f6e7c8);border:2px solid #e0c69a;color:#4a3a22;
     box-shadow:0 3px 0 #d3b482,0 6px 14px rgba(0,0,0,.14);transition:transform .12s ease,filter .12s ease}
   .lv:hover{transform:translateY(-3px);filter:brightness(1.04)}
@@ -416,8 +421,25 @@ const LEVELS = [
     sheep: 11, pen: { cx: 27, cz: 22, a: Math.PI / 2 }, flock: [-18, -14], dog: [-30, -24],
     walls: [[-8, -8, -8, 12], [10, -22, 10, -4], [16, 8, 16, 26]], mud: [[-2, 4, 8], [8, -12, 6]],
     storm: { wind: 1.35, a: 0.7 },
-    lambs: 3, rams: 2, crows: 3, wolves: 2, prize: 2, bulls: 2, fleece: 4,
+    lambs: 3, rams: 2, crows: 3, wolves: 2, prize: 2, bulls: 2, fleece: 4, magpies: 2,
     tips: ['The last round of the show: lightning, a gale, two bulls, two wolves and thirteen head. Take the golden fleeces for time.'] },
+  { name: 'Thieves at Noon', sub: 'Magpies are after your flock', tod: 'noon', time: 175, par: 102,
+    sheep: 10, pen: { cx: 26, cz: 10, a: Math.PI / 2 }, flock: [-14, -8], dog: [-26, -18],
+    walls: [[-8, -2, 6, -2], [10, 8, 10, 22]], mud: [[2, 12, 6]],
+    lambs: 2, rams: 0, crows: 2, wolves: 0, prize: 1, bulls: 0, fleece: 3, magpies: 2,
+    tips: ['A magpie dives, grabs a sheep and flies for the fence. BARK while it is carrying (within 19 m) and it drops the sheep: +250.'] },
+  { name: 'The Thieving Dusk', sub: 'Three thieves, one long drive', tod: 'dusk', time: 210, par: 128,
+    sheep: 11, pen: { cx: -27, cz: 16, a: Math.PI }, flock: [16, -12], dog: [28, -22],
+    walls: [[-10, -8, 4, -8], [12, -18, 12, -2], [-2, 6, 14, 6]], mud: [[4, -2, 7]],
+    lambs: 3, rams: 2, crows: 2, wolves: 1, prize: 2, bulls: 1, fleece: 4, magpies: 3,
+    tips: ['Three magpies. Keep a spare bark in reserve: the cooldown is 1.5 s and a steal costs you the sheep.'] },
+  { name: 'The Long Night Watch', sub: 'Every hazard, every thief', tod: 'night', time: 270, par: 178,
+    sheep: 12, pen: { cx: 27, cz: -20, a: -Math.PI / 2 }, flock: [-18, 14], dog: [-30, 24],
+    walls: [[-12, -4, -12, 18], [8, -20, 8, -2], [16, 6, 16, 24], [-4, 8, 10, 8]],
+    mud: [[0, -6, 8], [-8, 16, 6], [10, 14, 6]],
+    storm: { wind: 1.2, a: 3.4 },
+    lambs: 3, rams: 2, crows: 3, wolves: 2, prize: 3, bulls: 2, fleece: 5, magpies: 3,
+    tips: ['The final round of the shearing show: sixteen head, a gale, two bulls, two wolves and three magpies. Nothing left to learn.'] },
 ];
 
 /* ---------------- pen geometry (local -> world) ---------------- */
@@ -2553,6 +2575,36 @@ function buildCrow() {
   g.userData = { wings, head };
   return g;
 }
+/* ---- magpie: the thief. Black and white, long tail, stealing live sheep ---- */
+function buildMagpie() {
+  const g = new THREE.Group();
+  const ink = mat(0x14151d), sheen = mat(0x23304a), white = mat(0xf4f2ea);
+  const beak = mat(0xe0562f), eye = mat(0xfff6d8);
+  bx(0.62, 0.56, 1.15, ink, 0, 0, 0, g);                       // body
+  bx(0.5, 0.3, 0.7, white, 0, -0.18, 0.06, g);                 // white belly
+  const head = new THREE.Group(); head.position.set(0, 0.3, 0.56); g.add(head);
+  bx(0.42, 0.4, 0.44, ink, 0, 0, 0, head);
+  bx(0.16, 0.15, 0.4, beak, 0, -0.05, 0.36, head);
+  for (const sx of [-1, 1]) { bx(0.11, 0.12, 0.09, eye, sx * 0.19, 0.08, 0.2, head); bx(0.06, 0.07, 0.05, mat(0x0a0a10), sx * 0.21, 0.07, 0.24, head); }
+  const wings = [];
+  for (const sx of [-1, 1]) {
+    const w = new THREE.Group(); w.position.set(sx * 0.26, 0.12, 0); g.add(w);
+    bx(1.0, 0.11, 0.72, ink, sx * 0.5, 0, -0.04, w);
+    bx(0.62, 0.1, 0.5, sheen, sx * 1.05, -0.02, -0.14, w);
+    bx(0.34, 0.12, 0.34, white, sx * 0.62, 0.04, 0.16, w);     // white wing bar
+    wings.push(w);
+  }
+  // the long magpie tail: it is what makes the silhouette read as a magpie
+  const tail = new THREE.Group(); tail.position.set(0, 0.02, -0.6); g.add(tail);
+  bx(0.34, 0.1, 1.1, ink, 0, 0, -0.5, tail);
+  bx(0.2, 0.11, 0.5, white, 0, 0.01, -1.0, tail);
+  // the stolen sheep dangles from the beak: this ring is its anchor
+  const grip = new THREE.Group(); grip.position.set(0, -0.2, 0.7); g.add(grip);
+  grip.visible = false;
+  bx(0.08, 0.5, 0.08, mat(0x8a6a34), 0, -0.25, 0, grip);
+  g.userData = { wings, head, tail, grip };
+  return g;
+}
 /* ---- wolf: lean grey hunter, yellow eyes ---- */
 function buildWolf() {
   const g = new THREE.Group();
@@ -2937,7 +2989,7 @@ const bits = (() => {
 /* ================================================================== *
  * Entities: flock, lambs, rams, crows, wolves
  * ================================================================== */
-const sheep = [], rams = [], crows = [], wolves = [], bulls = [], fleeces = [];
+const sheep = [], rams = [], crows = [], wolves = [], bulls = [], fleeces = [], magpies = [];
 function clearEntities() {
   for (const s of sheep) scene.remove(s.g);
   for (const r of rams) scene.remove(r.g);
@@ -2945,7 +2997,8 @@ function clearEntities() {
   for (const w of wolves) scene.remove(w.g);
   for (const b of bulls) scene.remove(b.g);
   for (const f of fleeces) scene.remove(f.g);
-  sheep.length = 0; rams.length = 0; crows.length = 0; wolves.length = 0; bulls.length = 0; fleeces.length = 0;
+  for (const m of magpies) scene.remove(m.g);
+  sheep.length = 0; rams.length = 0; crows.length = 0; wolves.length = 0; bulls.length = 0; fleeces.length = 0; magpies.length = 0;
 }
 function freeSpot(cx, cz, rmin, rmax) {
   for (let i = 0; i < 60; i++) {
@@ -3024,6 +3077,14 @@ function spawnEntities(cfg) {
     g.position.set(p[0], terrainH(p[0], p[1]) + 1.5, p[1]);
     scene.add(g);
     fleeces.push({ g, x: p[0], z: p[1], y: terrainH(p[0], p[1]), taken: false, ph: Math.random() * TAU });
+  }
+  for (let i = 0; i < (cfg.magpies || 0); i++) {
+    const g = buildMagpie();
+    g.scale.setScalar(1.7);                        // a thief has to read at 30 m
+    scene.add(g);
+    magpies.push({ g, x: cfg.flock[0] + rnd(-30, 30), y: 24, z: cfg.flock[1] + rnd(-30, 30),
+      a: Math.random() * TAU, r: rnd(9, 15), state: 'circle', t: rnd(11, 20), tgt: null,
+      phase: Math.random() * TAU, esc: [0, 0], cool: 8, grabT: 0 });
   }
   for (let i = 0; i < (cfg.wolves || 0); i++) {
     const p = freeSpot(-cfg.flock[0] * 0.6, -cfg.flock[1] * 0.6, 8, 20);
@@ -3267,13 +3328,13 @@ function showSelect() {
     for (let k = 0; k < 3; k++) starsHtml += k < st ? '&#9733;' : '<i>&#9733;</i>';
     const haz = [L.bulls && (L.bulls > 1 ? 'bulls' : 'bull'), L.storm && 'storm', L.lambs && 'lambs',
       L.rams && 'rams', L.crows && 'crows', L.wolves && 'wolf',
-      L.mud && L.mud.length && 'mud'].filter(Boolean);
+      L.magpies && 'thieves', L.mud && L.mud.length && 'mud'].filter(Boolean);
     cells += '<div class="lv ' + (ok ? (st ? 'done' : '') : 'lock') + '" data-i="' + i + '">'
       + (ok ? '' : '<div class="lockIco">&#128274;</div>')
       + '<div class="num">' + (i + 1) + '</div><div class="nm">' + L.name + '</div>'
       + '<div class="st">' + starsHtml + '</div>'
       + '<div class="bt">' + (save.best[i] ? save.best[i].toFixed(1) + 's' : headCount(L) + ' head') + '</div>'
-      + (haz.length ? '<div class="tag">' + haz.slice(0, 3).join(' &middot; ') + '</div>' : '') + '</div>';
+      + (haz.length ? '<div class="tag">' + haz.slice(0, 4).join(' &middot; ') + '</div>' : '') + '</div>';
   }
   showOverlay('<div class="wool"><i></i><i></i><i></i></div>'
     + '<h1>Choose a round-up</h1><div class="sub">' + totalStars() + ' of ' + (LEVELS.length * 3) + ' stars</div>'
@@ -3299,6 +3360,7 @@ function hazardChips(c) {
   if (c.crows) chips.push('<div class="chip bad">' + c.crows + ' crow attacks</div>');
   if (c.wolves) chips.push('<div class="chip bad">' + c.wolves + ' wolf' + (c.wolves > 1 ? 's' : '') + ' - lose a sheep if caught</div>');
   if (c.bulls) chips.push('<div class="chip bad">' + c.bulls + ' bull' + (c.bulls > 1 ? 's' : '') + ' &mdash; they charge the dog AND the flock</div>');
+  if (c.magpies) chips.push('<div class="chip bad">' + c.magpies + ' magpie' + (c.magpies > 1 ? 's' : '') + ' &mdash; they steal sheep over the fence</div>');
   if (c.storm) chips.push('<div class="chip bad">storm: wind pushes the flock, lightning</div>');
   if (c.fleece) chips.push('<div class="chip">golden fleece: +250 and +6s each</div>');
   if (c.mud && c.mud.length) chips.push('<div class="chip bad">mud: everything slows down</div>');
@@ -3342,6 +3404,10 @@ function startLevel(i) {
   }
   if (cc.storm) setTimeout(() => { if (running) toast('<b>GALE</b> &mdash; the wind pushes the flock downwind', 'good'); }, 3000);
   if (cc.fleece) setTimeout(() => { if (running) toast('<b>GOLDEN FLEECE</b> &mdash; run through one for +250 and +6s', 'good'); }, 4400);
+  if (cc.magpies) {
+    setTimeout(() => { if (running) toast('<b>MAGPIES</b> &mdash; they snatch a sheep and fly for the fence', 'good'); }, 1800);
+    setTimeout(() => { if (running) toast('<b>BARK</b> while one carries your sheep and it drops it (+250)', 'good'); }, 4600);
+  }
 }
 let hintTimer = 0, levelIndex = 0;
 
@@ -3487,6 +3553,18 @@ function bark() {
       toast('<b>+100</b> crow driven off', 'good');
       score += 100;
       bits.spawn(c.x, c.y, c.z, { n: 8, spread: 3, up: 2, size: 0.14, color: [0x1a1a22, 0x2c2c38], life: 1.1, grav: 2 });
+      sfxCaw();
+    }
+  }
+  /* Barking is the answer to a thief: it lets go of the sheep where it stands.
+     The range is generous because a bird is noisy and the whole round hangs on
+     the one bark that lands in the three seconds it is carrying your sheep. */
+  for (const m of magpies) {
+    const d = Math.hypot(m.x - D.x, m.z - D.z);
+    if (m.state === 'carry' && d < 19) { magpieDrop(m, true); }
+    else if (m.state !== 'carry' && m.cool <= 0 && d < 12) {
+      m.state = 'flee'; m.t = 5; m.cool = 7; m.tgt = null;
+      bits.spawn(m.x, m.y, m.z, { n: 8, spread: 3, up: 2, size: 0.13, color: [0x14151d, 0x23304a, 0xf4f2ea], life: 1, grav: 2 });
       sfxCaw();
     }
   }
@@ -3767,6 +3845,7 @@ function penSheep(s) {
     combo > 2 ? 'good' : '');
   if (looseCount() === 0) winLevel();
 }
+let rallyToast = 0;
 function loseSheep(s, byWolf) {
   s.lost = true; s.penned = false;
   scene.remove(s.g);
@@ -3785,6 +3864,17 @@ function loseSheep(s, byWolf) {
 function updateSheep(dt, t) {
   for (const s of sheep) {
     if (s.lost) continue;
+    /* hanging from a magpie: no flocking, no walking, just four legs kicking.
+       updateMagpies (which runs after this) owns its position. */
+    if (s.carried) {
+      s.phase += dt * 7;
+      const u2 = s.g.userData;
+      for (let i = 0; i < u2.legs.length; i++) {
+        u2.legs[i].rotation.x = Math.sin(s.phase * 1.6 + (i % 2 ? Math.PI : 0) + (i < 2 ? 0 : Math.PI)) * 0.55;
+      }
+      u2.eL.rotation.z = 0.6; u2.eR.rotation.z = -0.6;
+      continue;
+    }
     s.wanderT -= dt;
     if (s.wanderT <= 0) {
       s.wanderT = 2.2 + Math.random() * 3.4;
@@ -3846,7 +3936,7 @@ function updateSheep(dt, t) {
       s.tired = clamp(s.tired + (s.scare > 0.4 ? dt * 0.8 : -dt * 0.4), 0, 1);
       let desX = 0, desZ = 0, acc = 1.2;
       const dx = s.x - D.x, dz = s.z - D.z, d = Math.hypot(dx, dz);
-      const flight = s.kind === 'prize' ? 18 : s.kind === 'lamb' ? 9 : 13;
+      const flight = (s.kind === 'prize' ? 18 : s.kind === 'lamb' ? 9 : 13) * (1 - 0.4 * (s.rally || 0));
       if (d < flight && D.stun <= 0) {
         const f = 1 - d / flight;
         s.scare = Math.min(1, s.scare + dt * (1.2 + 7 * f));
@@ -3960,12 +4050,29 @@ function updateSheep(dt, t) {
         s.grazing = false;
         s.homing = home;
       } else s.homing = 0;
+      /* RALLY - the last two head of the round used to be uncatchable: a fleeing
+         ewe outran the dog into a far corner and the round died there. Once two
+         sheep or fewer are loose the flock breaks up and goes home on its own:
+         they flee less far, they tire twice as fast and they walk towards the
+         gate under a gold beacon, so the last thirty seconds are a run-in
+         instead of a search. */
+      const rallyOn = looseCount() <= 2;
+      if (rallyOn && looseCount() > 0 && !rallyToast) { rallyToast = 1; toast('<b>LAST ' + looseCount() + '</b> &mdash; follow the gold beacon to the gate', 'good'); }
+      if (!rallyOn) rallyToast = 0;
+      s.rally = rallyOn ? Math.min(1, (s.rally || 0) + dt * 0.34) : 0;
+      if (s.rally > 0 && gd > 9) {
+        const k = 3.0 * s.rally;
+        desX += (gdx / (gd || 1)) * k; desZ += (gdz / (gd || 1)) * k;
+        s.grazing = false; s.homing = Math.max(s.homing, s.rally);
+        s.rallyT = (s.rallyT || 0) - dt;
+        if (s.rallyT <= 0) { s.rallyT = 0.85; ring(s.x, s.y + 0.22, s.z, 0xffd24a, 0.9, 7); }
+      }
       ax += (desX - s.vx) * acc;
       az += (desZ - s.vz) * acc;
       s.vx += ax * dt; s.vz += az * dt;
       const mudMul = 1 - 0.5 * smooth(clamp(mudAt(s.x, s.z), 0, 1));
       const maxS = ((s.kind === 'lamb' ? 5.4 : 1.6 + 3.8 * Math.max(s.scare, s.panic > 0 ? 0.8 : 0))
-        * (1 - 0.58 * s.tired) * (1 + 0.9 * s.homing)) * mudMul;
+        * (1 - 0.58 * s.tired) * (1 + 0.9 * s.homing) * (1 - 0.3 * (s.rally || 0))) * mudMul;
       const sp = Math.hypot(s.vx, s.vz);
       if (sp > maxS) { s.vx *= maxS / sp; s.vz *= maxS / sp; }
       const np = collideWalls(s.x + s.vx * dt, s.z + s.vz * dt, 0.78);
@@ -4117,6 +4224,140 @@ function updateCrows(dt, t) {
     c.g.rotation.y = lerpAngle(c.g.rotation.y, yaw, 1 - Math.exp(-6 * dt));
     c.g.rotation.z = c.state === 'dive' ? 0.4 : 0;
     c.g.position.set(c.x, c.y, c.z);
+  }
+}
+/* ------------------------------------------------------------------ *
+ * MAGPIES - the round's thief. It circles, dives, grabs a loose sheep
+ * and flies for the nearest fence. Bark at it (or get close) and it
+ * drops the sheep where it stands: +250 and the sheep is yours again.
+ * Let it over the fence and the head is gone for good.
+ * ------------------------------------------------------------------ */
+function magpieDrop(m, saved) {
+  const s = m.tgt;
+  if (s) {
+    s.carried = null;
+    s.y = terrainH(s.x, s.z);
+    s.g.rotation.z = 0;
+    s.scare = 1; s.panic = 2.4; s.tired = 0.8;
+    const l = Math.hypot(s.x - m.x, s.z - m.z) || 1;
+    s.vx = ((s.x - m.x) / l) * 5; s.vz = ((s.z - m.z) / l) * 5;
+    bits.spawn(s.x, s.y + 1.2, s.z, { n: 12, spread: 3, up: 2.4, size: 0.18,
+      color: [0xfffdf3, 0xfff0d0, 0xe6dcc0], life: 1.0, grav: 5 });
+  }
+  m.g.userData.grip.visible = false;
+  m.tgt = null; m.state = 'flee'; m.t = 4.5; m.cool = 9;
+  if (saved) {
+    score += 250; updateScore();
+    popText('DROPPED IT!', '#ffe07a', m.x, m.y + 1.4, m.z);
+    ring(m.x, terrainH(m.x, m.z) + 0.15, m.z, 0xffe07a, 0.7, 8);
+    bits.spawn(m.x, m.y, m.z, { n: 14, spread: 4, up: 3, size: 0.15, color: [0x14151d, 0x23304a, 0xf4f2ea], life: 1.1, grav: 2 });
+    sfxCaw(); sfxChime(3);
+    toast('<b>+250</b> sheep dropped &mdash; it is yours again', 'good');
+    shake = Math.max(shake, 0.3);
+  }
+}
+function updateMagpies(dt, t) {
+  for (const m of magpies) {
+    m.t -= dt; m.cool = Math.max(0, m.cool - dt);
+    if (m.state === 'circle') {
+      if (!m.tgt || m.tgt.penned || m.tgt.lost || m.tgt.carried) {
+        /* A real thief takes the sheep furthest from the dog, which makes the
+           threat fair: you can see which one is about to go and you have to
+           decide whether to abandon it. */
+        let best = null, bd = -1;
+        for (const s of sheep) {
+          if (s.penned || s.lost || s.carried) continue;
+          const d = Math.hypot(s.x - D.x, s.z - D.z);
+          if (d > bd) { bd = d; best = s; }
+        }
+        m.tgt = best;
+        m.t = rnd(2.5, 5) + m.cool;
+      }
+      m.a += dt * 1.0;
+      const tx = (m.tgt ? m.tgt.x : 0) + Math.cos(m.a) * m.r;
+      const tz = (m.tgt ? m.tgt.z : 0) + Math.sin(m.a) * m.r;
+      m.x = lerp(m.x, tx, 1 - Math.exp(-2.2 * dt));
+      m.z = lerp(m.z, tz, 1 - Math.exp(-2.2 * dt));
+      m.y = lerp(m.y, terrainH(m.x, m.z) + 19, 1 - Math.exp(-2 * dt));
+      if (m.t <= 0 && m.tgt) { m.state = 'dive'; m.t = 2.2; warn('MAGPIE diving - BARK it off!', 1400); sfxCaw(); }
+    } else if (m.state === 'dive') {
+      const s = m.tgt;
+      if (!s || s.penned || s.lost) { m.state = 'circle'; m.t = 3; continue; }
+      // a red pulse on the ground under a diving bird: at 20 m up it is the only
+      // thing that tells the player where the threat is heading
+      m.markT = (m.markT || 0) - dt;
+      if (m.markT <= 0) { m.markT = 0.4; ring(m.x, terrainH(m.x, m.z) + 0.18, m.z, 0xff4a3a, 0.55, 5); }
+      const tx = s.x, tz = s.z, ty = terrainH(tx, tz) + 1.4;
+      const k = 1 - Math.exp(-4 * dt);
+      m.x = lerp(m.x, tx, k); m.z = lerp(m.z, tz, k);
+      m.y = lerp(m.y, ty, 1 - Math.exp(-6 * dt));
+      if (Math.hypot(s.x - m.x, s.z - m.z) < 2.4) {
+        // grabbed: it lifts straight up and heads for the nearest stretch of fence
+        s.carried = m; s.panic = 3; s.scare = 1; s.grazing = false;
+        m.g.userData.grip.visible = true;
+        const ex = Math.abs(s.x) > Math.abs(s.z) ? [Math.sign(s.x) * (FENCE + 3), s.z] : [s.x, Math.sign(s.z) * (FENCE + 3)];
+        m.esc = ex; m.state = 'carry'; m.grabT = 0;
+        warn('STEAL!  BARK to make it drop the sheep', 2400);
+        popText('SNATCH!', '#ff9a7a', m.x, m.y + 2, m.z);
+        sfxCaw(); shake = Math.max(shake, 0.25);
+      } else if (m.t <= 0) { m.state = 'circle'; m.t = 2; }
+    } else if (m.state === 'carry') {
+      const s = m.tgt;
+      if (!s || s.penned || s.lost || !s.carried) { m.state = 'flee'; m.t = 4; m.g.userData.grip.visible = false; m.tgt = null; continue; }
+      m.grabT += dt;
+      const ex = m.esc[0], ez = m.esc[1];
+      const dx = ex - m.x, dz = ez - m.z, d = Math.hypot(dx, dz) || 1;
+      /* The first three seconds are a struggle: the bird cannot lift a sheep and
+         it beats its wings in place, climbing a few metres. That window is the
+         whole minigame - bark inside it and you get the sheep back. */
+      const struggle = m.grabT < 3.2;
+      const sp = struggle ? 0 : 5.4 + Math.min(3.4, (m.grabT - 3.2) * 1.1);
+      if (!struggle) { m.x += (dx / d) * sp * dt; m.z += (dz / d) * sp * dt; }
+      else { m.a += dt * 1.6; m.x += Math.cos(m.a) * 2.2 * dt; m.z += Math.sin(m.a) * 2.2 * dt; }
+      m.y = lerp(m.y, terrainH(m.x, m.z) + (struggle ? 6 + m.grabT * 1.6 : 9), 1 - Math.exp(-2.4 * dt));
+      // the sheep hangs underneath, legs kicking
+      s.x = m.x; s.z = m.z; s.y = m.y - 2.6;
+      s.g.position.set(s.x, s.y, s.z);
+      s.g.rotation.y = m.g.rotation.y + Math.PI;
+      s.g.rotation.z = Math.sin(t * 7) * 0.22;
+      // a panic ring on the ground so the player can find it in tall grass
+      s.markT = (s.markT || 0) - dt;
+      if (s.markT <= 0) { s.markT = 0.55; ring(s.x, terrainH(s.x, s.z) + 0.2, s.z, 0xff5a4a, 0.7, 6); }
+      if (d < 2.5) {
+        // over the fence: gone
+        loseSheep(s, false);
+        toast('<b>A magpie took your sheep</b> over the fence', 'bad');
+        m.state = 'flee'; m.t = 4; m.tgt = null; m.cool = 16;
+        sfxCaw();
+      }
+    } else {
+      m.y = lerp(m.y, terrainH(m.x, m.z) + 26, 1 - Math.exp(-1.4 * dt));
+      m.x += Math.sin(t * 0.6 + m.phase) * dt * 5;
+      if (m.t <= 0) { m.state = 'circle'; m.t = rnd(1, 3); m.tgt = null; }
+    }
+    // a barking dog or a dog right on top of it makes the thief let go
+    if ((m.state === 'carry' || m.state === 'dive') && m.cool <= 0) {
+      const dd = Math.hypot(D.x - m.x, D.z - m.z);
+      if (dd < 6.5) magpieDrop(m, m.state === 'carry');
+    }
+    // a bird that flies through the chase camera fills the screen with a wing:
+    // push it out of the near field (same rule the crow uses)
+    {
+      const cdx = m.x - camera.position.x, cdz = m.z - camera.position.z;
+      const cd = Math.hypot(cdx, cdz);
+      if (cd < 10) { const k2 = (10 - cd) / (cd || 0.001); m.x += cdx * k2 * 0.5; m.z += cdz * k2 * 0.5; }
+    }
+    m.phase += dt * (m.state === 'dive' || m.state === 'carry' ? 22 : 12);
+    const flap = Math.sin(m.phase) * (m.state === 'circle' ? 0.55 : 0.85);
+    m.g.userData.wings[0].rotation.z = flap;
+    m.g.userData.wings[1].rotation.z = -flap;
+    m.g.userData.tail.rotation.x = m.state === 'dive' ? 0.3 : -0.1;
+    let yaw = m.a + Math.PI / 2;
+    if (m.state === 'dive' && m.tgt) yaw = Math.atan2(m.tgt.x - m.x, m.tgt.z - m.z);
+    else if (m.state === 'carry') yaw = Math.atan2(m.esc[0] - m.x, m.esc[1] - m.z);
+    m.g.rotation.y = lerpAngle(m.g.rotation.y, yaw, 1 - Math.exp(-6 * dt));
+    m.g.rotation.z = m.state === 'dive' ? 0.45 : m.state === 'carry' ? 0.12 : 0;
+    m.g.position.set(m.x, m.y, m.z);
   }
 }
 function updateWolves(dt, t) {
@@ -4704,6 +4945,7 @@ function frame(now) {
       updateRams(dt, t);
       updateBulls(dt, t);
       updateCrows(dt, t);
+      updateMagpies(dt, t);
       updateWolves(dt, t);
       updateFleece(dt, t);
     }
@@ -4780,12 +5022,13 @@ window.__dbg = () => ({
   target: aliveCount(), stamina: D.stamina, x: D.x, z: D.z, camYaw, gate: [GATEC.x, GATEC.z],
   sheep: sheep.map(s => [+s.x.toFixed(1), +s.z.toFixed(1), s.penned ? 1 : s.lost ? 2 : 0, +Math.hypot(s.vx, s.vz).toFixed(1)]),
   wolves: wolves.map(w => [+w.x.toFixed(1), +w.z.toFixed(1), w.state]),
+  magpies: magpies.map(m => [+m.x.toFixed(1), +m.z.toFixed(1), m.state]),
   rams: rams.map(r => [+r.x.toFixed(1), +r.z.toFixed(1), r.state]),
   bulls: bulls.map(b => [+b.x.toFixed(1), +b.z.toFixed(1), b.state]),
   fleece: fleeces.map(f => [+f.x.toFixed(1), +f.z.toFixed(1), f.taken ? 1 : 0]),
   wind: WX.on ? [+(WX.ax || 0).toFixed(2), +(WX.az || 0).toFixed(2), +(WX.push || 0).toFixed(2)] : null,
 });
-window.__game = { THREE, scene, camera, sheep, rams, crows, wolves, bulls, fleeces, D, penSheep, winLevel, failLevel,
+window.__game = { THREE, scene, camera, sheep, rams, crows, wolves, bulls, fleeces, magpies, D, penSheep, winLevel, failLevel,
   startLevel, showSelect, showMenu, showBrief, LEVELS, dog, save, get screen() { return screen; } };
 </script>
 </body>

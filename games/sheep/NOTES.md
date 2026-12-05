@@ -14,110 +14,101 @@
 - **R9 - juice / readability**: grass rebuilt as tapered blades, dog scaled up,
   grass kick-up when running, shake + hit-stop on penning, bulls pick a victim,
   orange danger ring, rain retuned, last-15 s tension audio.
-- **R10 - full playthrough polish**: 13 levels verified error-free, sward grass
-  (15 k clumps), soft ground decals for the pen floor, contact blobs under every
-  animal, countable stars, round-name minimap label, tighter fleece, bull
-  onboarding toasts.
-- **R11 - bugs / camera / feel**: ground detail moved into the FRAGMENT SHADER
-  (trail, ruts, mud, per-pixel sward - the banded "striped rug" is gone), chase
-  camera raised to 9.9/13.9 m with a `camClear()` boom walk so it no longer
-  drives through fences and trunks, the pale dashed reticle replaced by a tight
-  warm arc + gold facing chevron, WOOF! shrunk to 46 % with a fast fade, sprint
-  feedback doubled, prize ewe re-marked with a gold rosette instead of a blue
-  slab, grass tuft colour lift toned down.
+- **R10 - full playthrough polish**: 13 levels verified error-free, sward grass,
+  pen-floor decals, contact blobs, countable stars, round-name minimap label.
+- **R11 - bugs / camera / feel**: ground detail in the FRAGMENT SHADER, chase
+  camera raised with a `camClear()` boom walk, tight warm reticle + chevron,
+  prize ewe gold rosette, grass colour lift toned down.
+- **R12 - art direction**: the dog rebuilt for the back view (no more office
+  chair), trees pushed to a 13 m band at the fence, two new species (fir,
+  bramble), time-of-day-aware grass self-lift, sun/hemi/fill contrast, softer
+  trail, low cloud banks, HUD recoloured to warm timber glass, night rebalanced.
 
-## Round 12 (this round) - focus: art direction (lighting, materials, colour, composition, HUD)
-Shot log: title, brief, first seconds, run + sprint, bark, night level (x2),
-level select, mid-herd day. Zero console errors in every pass.
+## Round 13 (this round) - focus: NEW CONTENT (a new enemy, three new levels, a new late-round mechanic)
+Shot log: title, level select (16 rounds), brief, first seconds, run, sprint,
+bark, turn, magpie carry x2, the final night round, the blackout, level 1 again,
+win panel. **Zero console errors in every pass** (one caught and fixed: the
+magpie's wing array was never pushed to, so `updateMagpies` threw on frame 1).
 
-### The 10 worst problems at the start of the round (all visual)
-1. **The dog read as an office chair.** From the only view the player ever gets
-   (behind, above) the back was: two fat cream hip slabs + a red stack of three
-   slabs + a 0.44 m white tail brush = a seat, a red cushion and a chair back.
-   The player character was the most furniture-like object in the game.
-2. **Trees grew in the middle of the working ground.** 17 trunks scattered over
-   the whole 76 x 76 m paddock, so the dog spent rounds weaving around canopies
-   where the flock should be, and a foreground tree ate a quarter of the frame.
-3. **Only three tree silhouettes**, all the same "broccoli", same trunk tone -
-   the field was a repeating pattern, not a landscape.
-4. **The grass read as scattered litter.** A blade is a VERTICAL quad, so under
-   a high sun it rendered ~40 % darker than the ground it stood on; 75 k
-   instances of that is a field of dark green scraps.
-5. **Lighting was flat matte clay.** Sun 3.2 + hemi 0.80 + fill 0.34 put every
-   surface within a few percent of the same value: no shape, no depth, shadows
-   barely visible.
-6. **The trodden trail was a sand smudge** - a wide tan blob with a soft organic
-   but *large* footprint in the middle of the field.
-7. **The sky was an empty blue gradient.** Clouds sat at 62-108 m and 190-450 m
-   out, i.e. above the top edge of a chase camera's view; the horizon band and
-   the flat mountain silhouettes were all that was up there.
-8. **The HUD panels were cold green glass over a green field** - the same hue as
-   the meadow, so they read as smudges and matched nothing else in the game
-   (the menus are warm parchment).
-9. **Night was a lime-green soup.** (Regression found mid-round after fix 4:
-   the new constant blade self-lift does not know what time it is, so the field
-   glowed bright green under a night sky.)
-10. **Sheep out-shone the lantern at night** (wool emissive 0.46) - the flock
-    was the brightest thing on the field, brighter than the gate beacon.
+### The 10 worst problems at the start of the round
+1. **No new content since R8.** Five rounds of polish on the same four hazards;
+   the game had not added an idea in a long time.
+2. **The last-sheep stall** (carried from R11, untouched three rounds): the
+   final two head outrun the dog into a far corner and the round dies there.
+3. **Stealing needs an answer.** Nothing in the game could take a sheep away
+   from the player, so the last minute had no tension at all.
+4. **16 levels did not fit the level-select card**: at 13 rounds the grid was
+   already tight; the new rounds pushed the title off the top and the Title
+   button off the bottom of a 720 px screen.
+5. **The magpie had no fair warning.** First test run: two sheep stolen in ten
+   seconds while the player stood still - the bird dived the instant the round
+   started, from 20 m up, with no ground cue.
+6. **The dog is still the worst-drawn object in the frame** (R12's own list):
+   from the only camera the player ever sees it is a dark box with two pale
+   patches; the tail does not read.
+7. **Sheep are still one silhouette family** - the same sphere cluster at three
+   sizes; no shorn sheep, no heavy fleece, no size range beyond the lamb.
+8. **Difficulty is still only "more hazards"**: no round changes a rule.
+9. **No music.** The bed is birds + wind + an occasional baa.
+10. **Fences / props are still 1-tone brown boxes** and the ground texture
+    tiles at ~110x, so it aliases into fine noise at distance.
 
-### What changed
-- **Dog rebuilt for the back view.** Bright markings moved OFF the backline onto
-  the flanks (tan haunch + flank panels) and the low legs (short white sock over
-  a small dark paw); the back is now one continuous dark mass with a raised
-  spine ridge; the body is narrower and longer. The bandana is a thin kerchief -
-  a throat knot plus two flat wings flaring over the shoulders - instead of a
-  red slab stack. The tail is a slim tapering brush, dark at the root, cream
-  only on the last third, carried higher so it silhouettes against the ground.
-  Coat lifted from 0x3a2f26 to a warmer 0x4c3a2b so the player is a dark ANIMAL,
-  not a black blob. Skull blaze narrowed to a slim strip.
-- **Trees moved out of the working ground.** Big trees are now only in a 13 m
-  band just inside the fence (`edge < FENCE - 13` rejects the middle) and at
-  least 16 m from the flock/dog spawns; the middle of the field gets 11 low
-  bramble bushes and young firs that frame the shot without blocking a run.
-  Occluder radius and fade are per-species (a bush no longer blanks the camera).
-- **Two new species**: a slim conical fir (7 stacked tapering blobs) and a low
-  bramble/hedge, so the paddock edge has three shapes and the middle two.
-- **Grass self-lift, time-of-day aware.** `grassMats` collects every sward
-  material; `GRASS_EM` gives each tod a lift value (noon 0x39682a ... night
-  0x0e1a12) and `applyTod` re-applies it. The litter look is gone and the field
-  is a sward at every hour without glowing at midnight.
-- **Lighting contrast**: sun 3.2 -> 3.9, hemi 0.80 -> 0.62, fill 0.34 -> 0.26
-  (noon and morning). Tree and animal shadows now read on the ground and the
-  lit/shaded sides of a canopy separate.
-- **Trail softened**: dirt strength 0.72 -> 0.52 and the falloff widened from
-  4.6 m to 6.2 m, so it is a worn path instead of a sand patch.
-- **Clouds**: every third cloud is now a low distant bank (300-430 m out, 22-36 m
-  high, 55 % scale) so something sits on the horizon line; the tall ones stay.
-- **HUD recoloured** to a dark warm barn-timber glass with a gold hairline edge
-  (`--glass`, `--edge`), which separates from every hue in the world and matches
-  the parchment menus.
-- **Night rebalanced**: wool emissive 0.46 -> 0.24 (dusk 0.17 -> 0.13) so the
-  flock is readable but no longer self-lit; the grass lift drops to 0x0e1a12.
+### What changed (this round)
+- **NEW ENEMY: the magpie.** A black-and-white bird with a long tail, white
+  belly and wing bars, 1.7x scale so it reads at 30 m. State machine:
+  `circle` (20 m up, orbiting the flock) -> `dive` (a red ground pulse under it
+  so the threat is visible from behind) -> `carry` -> `flee`. It always takes
+  the sheep **furthest from the dog**, which makes the threat legible.
+- **The steal minigame.** On a grab the bird **struggles in place for 3.2 s**,
+  climbing a few metres with the sheep dangling and its legs kicking, then flies
+  for the nearest stretch of fence. Bark within 19 m (or walk within 6.5 m) and
+  it drops the sheep where it stands: **+250**, a gold ring, wool tufts, a
+  chime. Let it over the fence and the head is gone (`loseSheep`).
+- **Balanced so a round cannot be stolen from you while you are playing**: an
+  8-20 s first approach, 16 s cooldown after a successful steal, 5.4 m/s escape
+  speed, red warning toasts ("Magpie diving - BARK it off!", "STEAL!"), pulsing
+  ground rings under both the diving bird and the carried sheep.
+- **NEW MECHANIC: the RALLY.** With two head or fewer loose the flock breaks up
+  and goes home: flight radius -40 %, top speed -30 %, a steady walk toward the
+  gate that ramps in over ~3 s, gold ground pulses under every rally sheep, and
+  a "LAST 2 - follow the gold beacon" toast. This is the first real answer to
+  the stall that has been on the list since R11.
+- **THREE NEW LEVELS (14, 15, 16)**, all built around the thief:
+  14 *Thieves at Noon* (2 magpies, 13 head, race walls, mud),
+  15 *The Thieving Dusk* (3 magpies, bull, wolf, 16 head),
+  16 *The Long Night Watch* (the new finale: 18 head, gale, 2 bulls, 2 wolves,
+  3 magpies, 5 fleeces, 270 s). Magpies also added to 13, so every late round
+  now has a thief. Star total is 48.
+- **Level select rebuilt for 16 rounds**: six columns, tighter tiles, a
+  scrollable card capped at 94 vh, and a `THIEVES` hazard tag. Everything now
+  fits a 1280x720 screen without scrolling.
+- Onboarding toasts for the magpie, hazard chips in the brief, `magpies` in
+  `__dbg` and `window.__game` for the test harness.
+- Two bugs found by looking at the PNGs and fixed: the magpie's wing array was
+  never filled (a hard crash on frame 1 of any thief round) and the steal
+  warning went through `warn()`, which is `textContent`, so the banner printed
+  literal `<b>STEAL!</b>`. Magpies now also stay out of the chase camera's near
+  field, like the crow.
 
-### Still weak (honest list for round 13)
-- **The dog still is not great.** It is no longer furniture, but from 20 m it is
-  a dark shape with two pale patches and the tail is hard to read. It needs one
-  more pass: a bigger, higher, more vertical tail brush and a warmer tan saddle
-  so the silhouette has a bright anchor.
-- **Sheep are still one silhouette family** - a cluster of the same spheres. No
-  heavy-fleece vs shorn, no size range beyond the lamb, and the faces are never
-  visible from the chase camera. This is now the least interesting object in the
-  frame.
-- **The last-sheep stall is STILL not fixed** (carried from R11, untouched twice
-  now): a fleeing ewe sprints at full speed into a far corner for a minute.
-  Biggest gameplay problem in the game.
-- **The `herd` test bot still cannot finish a round**, so there is no autoplay
-  signal for levels 5-13.
-- **Sky is only half fixed.** Low cloud banks exist now but the mountain bands
-  are still flat single-colour silhouettes with a hard edge, and there is no sun
-  glow or horizon haze band at eye level.
-- **The camera boom still lets a canopy or a charging bull fill the frame** when
-  it is behind the dog rather than between dog and eye (`camClear` only tests
-  the boom).
-- **Difficulty is still only "more hazards"** - no level changes the rule.
-- **No music.** The bed is birds + wind + an occasional baa.
-- **Fences and props are still 1-tone brown boxes**: no post shadows, no
-  weathering, no two-tone rails; hay bales are plain tan cubes.
-- **The ground texture tiles at 110x** (~2.7 m per tile), so its blotches alias
-  into a fine noise at distance; it wants a lower repeat plus a second, larger
-  octave.
+### Still weak (honest list for round 14)
+- **The magpie is not verified in play yet.** It runs clean and the states
+  cycle, but I never got a screenshot with a carrying magpie inside the camera
+  frustum, and I have not played a full round against it. Its silhouette, its
+  shadow (it has none - it is 9 m up with no ground blob) and the "is that a
+  bird or a crow?" read all need a look. Its dive also still uses the crow's
+  near-camera push, which the magpie does not have: **it can fly through the
+  chase camera.**
+- **The dog is still bad.** Untouched this round. It needs the R12 list
+  executed: a bigger, higher, more vertical tail brush and a warm tan saddle so
+  the silhouette has a bright anchor.
+- **Sheep are still one silhouette family** - no shorn / heavy-fleece variants,
+  no size range, faces never visible from the chase camera.
+- **The rally is untested at scale.** I verified it does not throw, but not that
+  it actually finishes a stalled round; the beacon is ground rings only, which
+  are easy to miss at 40 m. A tall gold beam would be much stronger.
+- **Difficulty is still "more hazards"** - the rally is the only rule change,
+  and it helps rather than challenges.
+- **No music**, still.
+- **Fences / hay bales are still 1-tone brown boxes**; the ground texture still
+  tiles at ~110x.
+- Crows still occasionally fly through the camera at the top of the frame.
