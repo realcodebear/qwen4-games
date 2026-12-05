@@ -1,118 +1,120 @@
 # Marble Labyrinth — iteration notes
 
-## Round 21 (bugs, controls, camera, game feel + two new boards)
+## Round 22 (ART DIRECTION: light, material, colour, composition)
 
 ### The 10 worst things I saw when I started this round
-1. **The board was a postage stamp in a brown void.** It filled 57% of the frame
-   width and 68% of its height on every board, at every window size.
-2. **The leash ring nobody could see (open since R19) was drawn RADALLY.**
-   `Euler(x=-90°, z=-a)` is not a tangent rotation: the dashes came out as a
-   sunburst of strokes around each post. Ten rounds of notes all said "the ring
-   is invisible" — it was there, painted the wrong way.
-3. **The hound was a white blob.** `#9a7048` at metalness 0.55 on a bright plate
-   reflects the room, so the scariest object in the cabinet rendered as a pale
-   pebble you could not tell from a spare marble.
-4. **The chain was never drawn** (open R20): the ring said where a dog could go,
-   nothing said why it stopped there.
-5. **The objective lied.** Board 1 read "grab the 1 gems · light the 1 checkpoint
-   pins" in the same voice as the goal — and you win with 0/1 and 0/1, because
-   only some boards seal the cup. Nothing on screen told you which was required.
-6. **The level grid was a wall of 69 unreadable cards.** 62px cards meant the two
-   meta lines rendered at 6px: pure noise, and every card looked like every other
-   card. "Counterweights" was sliced at the card edge on every size.
-7. **The whole game is one hue.** Light maple plate, light-tan shelf tops (the
-   chamfer was the WALL colour × 1.35 — the brightest thing on the board) and a
-   brass arris. Three values of the same tan is a woodshop photo, not a maze.
-8. **The dogs and the ring fought the plate for attention on pack boards** — three
-   full-strength rings on one plate is a red scribble.
-9. **Star times are still unmeasured guesses** (open R20) and the in-page bot is
-   worse than useless on the dog boards.
-10. **Two new boards were owed and the swell only leans on one axis at a time**,
-    so no board in the cabinet has ever had a "downhill" that moves.
+1. **One hue, start to finish.** Maple plate, tan shelf, brass, brown bench,
+   brown HUD — four values of the same orange. Nothing in the frame had anything
+   to sit against, so no board ever looked *art directed*, only lit.
+2. **The leather blotter was invisible for eight rounds.** It is 30 units across
+   with a 17.5-unit hole and the tray is 19 units wide — the whole pad sat
+   UNDER the board. Every shot since R14 has been wood on wood.
+3. **The wood had no relief.** bumpMap only reads as height where the lamp
+   happens to be, so the plate was printed card: stripe pattern, no grain.
+4. **The holes were decals.** A black disc with a painted ring = a drawing of a
+   hole. No collar, no rim light, no shadow into the mouth.
+5. **The goal cup was a gold sticker.** Halo + rosette + beam + hot disc were all
+   brighter than the brass under them, so the one object the game is about
+   rendered flat. (Flagged R19, R20, R21.)
+6. **The spare-board stack was a black hole** in the top-right corner — an unlit
+   walnut slab. Flagged R14, R15, R21.
+7. **The marble rack was cropped** half off the bottom-left corner under the
+   tilt console, so all you ever saw of it was a sliver.
+8. **The cool light was 5x too weak to see** (rim 0.72 vs key 3.7): the "cool"
+   half of the frame was just a darker warm half.
+9. **The additive lamp pools were doing all the lighting** on the desk (0.66 +
+   0.42 opacity, toneMapped false), which is why every surface read the same
+   tan no matter what colour it was underneath.
+10. **RUN SCORE was 40% opacity on a dark plate** — unreadable, and it is the
+    only reward number in the HUD.
 
 ### What changed
-**THE CAMERA IS FITTED TO WHAT YOU LOOK AT (1).** `fitCamera` was projecting the
-tray's UNDERSIDE corner at FULL DIAGONAL TILT — a pose the player is almost never
-in — and that one pose set the distance for the whole game. The fit now measures
-the tray's top silhouette (rails, brass corner caps, plate walls) plus a single-axis
-lean at 70% of full, and the margins came down to the edge of the frame (0.995 /
-0.985, was 0.945 / 0.935). The board is roughly **1.3x** bigger; the follow budget
-shrank with it (`folK` 0.8 → 0.62) so no rail can leave the frame. Verified at full
-lean: the playfield never clips; at a full diagonal lean only the dark underside of
-the near rail can slide off the bottom.
+**THE FRAME HAS A COLOUR NOW (1, 2, 9).** Every palette gained a `pad`: a wide
+(54-unit) leather blotter that reaches the frame edge — bottle green under the
+maple toy, oxblood under rust, indigo under void. The pad texture is now a
+neutral pebbled hide (5,200 soft cells, real grain, finer at board scale) that
+takes its hue from the palette, with a clearcoat sheen so the lamp runs across
+it. The two additive pools came down to 0.34 / 0.26 so they stop painting over
+the colour underneath. **Verified with a magenta test pad**: the pad was
+rendering, it was simply brown-on-brown.
 
-**THE RING IS A RING (2, 8).** Dashes are built from an explicit basis now (long
-axis on the tangent, normal up), nearly twice as long, twice as opaque, and there
-is a faint wash inside the line so the reach reads as an AREA. Both are painted
-from the same clipped-and-void-tested angles, so nothing is ever painted off the
-plate (a RingGeometry wash did exactly that on board 68 — a red band across the
-desk — and is gone). A pack board (3+ dogs) paints fainter rings and no wash;
-dark boards get 0.34 instead of 0.60.
+**REAL NORMAL MAPS (3).** `normalFrom()` sobels each wood canvas into a tangent
+normal map (wrapping, anisotropic, repeat-matched to its colour and roughness
+maps) and the plate, shelves, tray frame and bench all use it. Grain, plank
+seams and pores now catch their own highlight from every direction, not just
+the lamp's.
 
-**THE DOG IS A DOG (3, 4).** Dark iron coat (`#43332a`, metalness 0.22) — a
-silhouette against the pale wood with the amber eyes and brass collar doing the
-lighting — and there is now a taut steel lead from the post to the collar,
-stretched every frame from one mesh (no allocation), hidden when the dog is home.
+**THE LIGHT IS A LIGHT RIG (8).** Key pulled off pure amber (#ffdfb4), rim up
+from 0.72 to **1.35** and hemi 0.10 → 0.20: every shelf face that turns away
+from the lamp now gets a cold sky-coloured edge, which is what separates a dark
+walnut rib from the shadow behind it.
 
-**THE OBJECTIVE IS HONEST (5).** Optional collectibles are tagged in the line
-itself: gems read `grab the 2 gems [BONUS]`, the pin reads `light the checkpoint
-pin [RESPAWN]`. On a sealed board the requirement still leads the line.
+**HOLES HAVE DEPTH (4).** Polished brass collar torus (mirror-ish, envIntensity
+1.5) standing 0.05 off the plate at every hole, casting into the mouth; the
+painted ring is now the same polished brass. The eye reads a lit cylinder around
+the void.
 
-**THE GRID READS (6).** On a tight grid the two 6px meta lines are dropped (stars
-still show progress) and the space goes to a bigger thumbnail and a name you can
-read: 17 columns at 1280x720 instead of 18 unreadable ones. The name block is
-stretched to the card (it was sized to min-content, which is what sliced
-"Counterweights"), and the tight-grid type size now tracks the **card** through a
-`--cardw` variable written by `fitLevelGrid` — it used to track the viewport, so a
-1280 window with 71 boards got 9px names in 56px cards. Verified at 1280x720,
-1024x680, 1000x640 and 1600x900: every name whole, no scrollbar, last row centred.
-**The in-game HUD also shrinks a step under 1120x700** — with the board this large
-the old panels were covering the corner cells (it read as clipping; it was cover).
+**THE CUP IS A CUP (5).** Glare cut to a third (halo 0.30→0.13, rosette
+0.92→0.46, beam 0.22→0.13, shaft 0.22→0.15) and the light moved to a small disc
+at the bottom of a new deep black throat, so you see rim → wall → glow.
 
-**THE MAZE HAS VALUE CONTRAST (7).** Shelves are dark stained walnut with a brass
-arris now (wall ×0.66, chamfer ×0.5, plate ×1.12) — dark ribs on a pale plate.
+**THE COMPOSITION IS CLEANER (6, 7).** The black board stack is gone — that
+corner is now lit blotter, which is where the eye wants to rest. The marble
+rack moved to the lit top-right corner where the whole thing reads and the
+frame has a left-right balance again.
 
-**NEW BOARDS — 70 The Turntable, 71 The Weigh Yard** (71 total, all open).
-- **70 The Turntable**: `swell` gained a `q` (the Z-axis phase). With `q = π/2` the
-  tilt vector walks a full CIRCLE once per period — the downhill direction sweeps
-  360°, so the plate is never level and no corner is ever home. The cup sits on an
-  island in a 5x5 chasm joined to the rim by a plus of two planks; two gems seal it.
-- **71 The Weigh Yard**: four tipping planks in a diamond around a hub, a bellows
-  raking the south lane, a swinging wrecker on the hub, four gems, a 150s clock.
+**HUD (10).** RUN SCORE label 40% → 72% and tinted; gems are a bigger, more
+saturated faceted stone with the additive star/halo cut so the crystal is the
+thing you see.
+
+**A GRAIN LAYER.** One tiled SVG-noise overlay at 5.5% with `mix-blend-mode:
+overlay`, jittering on a steps(1) transform (composited, free) — the picture
+stops reading as a screenshot.
+
+**NEW BOARDS — 72 The Metronome, 73 The Grand Orrery** (73 total, all open).
+- **72 The Metronome**: every swell in the cabinet is slow (6-7 s). This one runs
+  at **2.4 s on both axes**, so the downhill flips before you finish committing.
+  Two seesaw planks over two chasms, two counter-phased bellows, a bumper, two
+  gems seal the cup, 140 s.
+- **73 The Grand Orrery**: the first board to combine the two hardest ideas in
+  the game — the cup orbits a chasm hub (board 61) **while** the deck rolls in a
+  full circle (board 70). Two wardens pace the lanes either side of the rail;
+  the three gems sit ON the rail, so they are collected by laps. 165 s.
 
 ### Verified with shot.mjs this round
-menu at 1280x720 / 1000x640 / 1600x900 · board 1 played (keys, drag, pause, win
-panel) · board 63 and 68 with the new ring, chain and dark dog · boards 70 and 71
-built and rolled · `__M.sweep()` = **71 boards, 0 errors** · **zero console errors
-on every shot**.
+menu at 1280x720 and 1000x640 (73 cards, grid fits, last row centred, no
+scrollbar) · board 1 played (keys, gems, HUD) · boards 72 and 73 built, rolled
+and photographed with the bot (gem taken on each) · `__M.sweep()` = **73 boards,
+0 errors** · **zero console errors on every shot**.
 
-### Still weak (honest list for round 22)
-- **Star times are still unmeasured** and the bot still jams on the dog boards.
-  Measuring them needs a hound-aware bot (a leash cost in its BFS) — still the
-  single biggest unmeasured thing in the game.
-- **New boards 70 and 71 are unproven by a player.** They build, they render and
-  the mechanics run, but nothing has *finished* 71, and 70's circular swell is
-  tuned by feel (0.062 / 7.0 s). Both may be too hard or too easy.
-- **The dogs still are not characters.** A growl, a shoulder hunch before a lunge,
-  and a cut-arc tell for the cutter are all still missing; the cutter's intercept
-  is still silent at the moment it commits.
-- **The desk props are clutter now that the board fills the frame**: the card stack
-  reads as a black hole at the right and the ruler is cut by the frame edge.
-- **SLIP still pays points nobody was told about** (open R19) and there is no
-  best-run ghost/replay (open R15).
-- The goal cup is still a shallow brass dish, and the HUD plates now sit hard
-  against the board edges — on a small window they cover the corner cells.
+### Still weak (honest list for round 23)
+- **The bot still jams** (it parked on board 72's first gem cell for 20 s) and
+  **star times are still unmeasured** — 72 and 73 are tuned by feel, and nothing
+  has *finished* either board. A hound/leash-aware BFS is still the missing tool.
+- **The green blotter is still muted** in the render: the warm key + the warm
+  pool pull it toward olive. It needs either a cooler pool over the pad or a
+  more saturated leather to read as bottle green rather than moss.
+- **The chasm interior is pure black** on the pit boards (73 especially): a faint
+  floor or a rim of bounced light would say "depth" instead of "hole in the
+  image".
+- **The desk props are still sparse and random** — a ruler and a pencil float on
+  the left. They need to be composed against the board, not scattered.
+- **The dogs are still not characters** (no growl, no pre-lunge tell) and
+  **SLIP still pays points nobody was told about** (open R19). No replay ghost
+  (open R15).
+- The tray's brass coping is still the brightest thing on the board and pulls
+  the eye off the maze on wide open boards.
 
 ### Earlier rounds (condensed)
-- **R20** hound rig + walk cycle, night light, earned run score, cards show dogs, 69.
-- **R19** camera FOV 24 / elev 0.87, hound telegraph + SLIP, cutter, 66-68.
-- **R18** THE HOUND (leash + body check), 63-65, camera squareness.
-- **R17** plate/shelf value split, low lamp, 61-62. **R16** frame fitted, brake,
-  par bar, 59-60. **R15** board 1 rebuilt, THE NOTCH, 56-58.
-- **R14** skim, seesaws, 54-55. **R13** flippers, 51-53. **R12** light split, ice,
-  THE SWELL, 49-50. **R11** drive/drag, the vise, 47-48. **R10** mirror glass, 45-46.
-- **R9** magnet coils, medals, live score, 42-44. **R8** mortars, 39-41.
-- **R7** rosette goal. **R6** grid fit. **R5** zone textures.
-- **R4** pits, bridges, gates, wardens, wreckers, conveyors, sealed cups.
-- **R3** bumpers, spinners, movers, ice, mud, gems, combos, audio, skins.
-- **R1-2** the toy: plate, tray, PMREM env, tilt physics, holes, level select.
+- **R21** camera fitted to the tray, ring fixed (it was a sunburst), dark dog +
+  lead, honest objective line, readable grid, walnut shelves, 70-71.
+- **R20** hound rig + walk cycle, night light, run score, 69. **R19** camera
+  FOV 24, hound telegraph + SLIP, cutter, 66-68. **R18** THE HOUND (leash),
+  63-65. **R17** plate/shelf value split, low lamp, 61-62. **R16** frame fitted,
+  brake, par bar, 59-60. **R15** board 1 rebuilt, THE NOTCH, 56-58.
+- **R14** skim, seesaws, 54-55. **R13** flippers, 51-53. **R12** light split,
+  ice, THE SWELL, 49-50. **R11** drive/drag, the vise, 47-48. **R10** mirror
+  glass, 45-46. **R9** magnet coils, medals, 42-44. **R8** mortars, 39-41.
+- **R7** rosette goal. **R6** grid fit. **R5** zone textures. **R4** pits,
+  bridges, gates, wardens, wreckers, conveyors, sealed cups. **R3** bumpers,
+  spinners, movers, ice, mud, gems, combos, audio, skins. **R1-2** the toy.
