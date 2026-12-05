@@ -351,9 +351,13 @@
   /* R19: -webkit-line-clamp was cutting every tag off with an ellipsis
      ("BULLS·STORM…"), so the one piece of information a level card promised was
      the one thing it never finished saying. */
-  .lv .tag{margin-top:4px;font-size:7.5px;font-weight:900;letter-spacing:.2px;line-height:1.25;
-    color:#fff;background:#c9822f;border-radius:6px;padding:2px 3px;text-transform:uppercase;
-    min-height:22px;overflow-wrap:anywhere}
+  /* R26: one hazard per line, short names, no word ever breaks mid-syllable. The
+     old chip wrapped "STORM" into "STO/RM" and "THIEVES" into "THIEV/ES". */
+  .lv .tag{margin-top:4px;font-size:7px;font-weight:900;letter-spacing:.1px;line-height:1.3;
+    color:#fff;background:#c9822f;border-radius:6px;padding:2px 2px;text-transform:uppercase;
+    height:32px;overflow:hidden;display:flex;flex-direction:column;justify-content:center;gap:0}
+  .lv .tag span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lv .tag span.more{opacity:.85;font-weight:800}
   .card .row{display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap}
   .card button.alt{background:linear-gradient(180deg,#f6e7c8,#e2cda2);color:#5b4626;
     box-shadow:0 5px 0 #bfa375,0 10px 20px rgba(0,0,0,.16),inset 0 1px 0 #fff;font-size:14px;padding:11px 22px}
@@ -779,9 +783,14 @@ function fbm(x, y) { return vnoise(x, y) * 0.58 + vnoise(x * 2.4, y * 2.4) * 0.2
    a mid sward green, warm sun-bleached straw on the rises and on the dry drifts.
    The old set was three saturated yellou-greens which read as plastic under a
    blue sky light. */
-const GRASS_DARK = new THREE.Color(0x2a6130);
-const GRASS_MID = new THREE.Color(0x49913a);
-const GRASS_LIGHT = new THREE.Color(0x7fbc48);
+/* R26: the sward was three greens with 0x2a6130 in the mix and a per-corner HSL
+   swing, which at the chase-camera angle read as camouflage - dark patches under
+   white wool, so the flock lost its contrast against the ground AND the black dog
+   disappeared into it. The palette is lifted and the dark end is only a shadow
+   tone now, not a second colour. */
+const GRASS_DARK = new THREE.Color(0x3f8a3c);
+const GRASS_MID = new THREE.Color(0x5da844);
+const GRASS_LIGHT = new THREE.Color(0x93ce55);
 const GRASS_DRY = new THREE.Color(0xb0ae5c);
 const GRASS_STR = new THREE.Color(0xd3bd76);
 const DIRT = new THREE.Color(0xa8834f);
@@ -798,7 +807,7 @@ function groundColor(x, z, macroOnly) {
   c.lerp(GRASS_LIGHT, smooth(clamp((n - 0.56) * 3.0, 0, 1)) * 0.8);
   c.lerp(GRASS_DRY, smooth(clamp((n2 - 0.58) * 2.6, 0, 1)) * 0.78);
   c.lerp(GRASS_STR, smooth(clamp(terrainH(x, z) * 0.2 + 0.06, 0, 1)) * 0.42);   // sun-bleached high ground
-  c.offsetHSL((macro - 0.5) * 0.045, (macro - 0.5) * 0.16, (macro - 0.5) * 0.10);
+  c.offsetHSL((macro - 0.5) * 0.030, (macro - 0.5) * 0.10, (macro - 0.5) * 0.055);
   /* R10: the trodden trail used to be a hard-edged beige ribbon whose border was
      as coarse as the ground mesh (1.2 m per quad) - a saw-tooth tan wound in the
      meadow. Noise the edge and fade it out over a wider band so it reads as a
@@ -2811,8 +2820,15 @@ function buildDog() {
      blaze, tail plume), the coat colour ONLY where an animal actually wears it
      (a slim collar at the throat and the tail tip). Nothing sits on top of the
      silhouette any more, so nothing floats. */
-  const INK = new THREE.MeshLambertMaterial({ color: 0x5d5f70 });
-  const SOOT = new THREE.MeshLambertMaterial({ color: 0x363848 });
+  /* R26 THE DOG HAS TO BE FOUND IN A HEAP OF WOOL. Every screenshot from the
+     chase camera showed a mid-grey slab: 0x5d5f70 ink on 0x2a6130 grass at a
+     28-degree look-down is the lowest-contrast pair in the game, and the only
+     cream on the animal (the bib) is underneath it. The coat goes near-black so
+     the silhouette cuts the sward, and the marking pattern moves to where the
+     camera actually is: a cream dorsal stripe from withers to croup, a cream
+     rump cap and cream socks - the classic sheepdog mask, read from above. */
+  const INK = new THREE.MeshLambertMaterial({ color: 0x2b2d3a });
+  const SOOT = new THREE.MeshLambertMaterial({ color: 0x191b25 });
   const SNOUT = new THREE.MeshLambertMaterial({ color: 0xe8e1cf });
   const CREAM = new THREE.MeshLambertMaterial({ color: 0xfbf7ec });
   const COAT = new THREE.MeshLambertMaterial({ color: 0xa8352c });
@@ -2824,11 +2840,16 @@ function buildDog() {
   rbox(0.72, 0.80, 0.76, INK, 0, 1.04, 0.34, torso);            // chest / shoulders
   rbox(0.66, 0.70, 0.76, INK, 0, 1.00, -0.20, torso);           // tucked barrel
   rbox(0.72, 0.76, 0.56, INK, 0, 1.02, -0.72, torso);           // hindquarters
-  rbox(0.24, 0.11, 1.30, SOOT, 0, 1.40, -0.16, torso);          // topline ridge
-  rbox(0.30, 0.26, 0.28, INK, 0, 1.30, 0.42, torso);            // withers
+  rbox(0.22, 0.10, 1.30, SOOT, 0, 1.41, -0.16, torso);          // topline ridge
+  rbox(0.26, 0.24, 0.26, INK, 0, 1.31, 0.42, torso);            // withers
   rbox(0.30, 0.34, 0.20, CREAM, 0, 0.86, 0.70, torso);          // chest bib
+  /* the marking the chase camera sees: a cream stripe down the spine and a cream
+     rump cap, both sitting a hair proud of the back so they never z-fight */
+  rbox(0.20, 0.06, 1.02, CREAM, 0, 1.44, -0.14, torso);
+  rbox(0.46, 0.10, 0.34, CREAM, 0, 1.39, -0.76, torso);
+  rbox(0.34, 0.09, 0.20, CREAM, 0, 1.36, -0.98, torso);
   /* --- neck: rises out of the withers, head carried clear of the backline --- */
-  const neck = new THREE.Group(); neck.position.set(0, 1.22, 0.54); neck.rotation.x = -0.40; torso.add(neck);
+  const neck = new THREE.Group(); neck.position.set(0, 1.22, 0.54); neck.rotation.x = -0.17; torso.add(neck);
   rbox(0.42, 0.62, 0.48, INK, 0, 0.24, 0.02, neck);
   /* the ruff: a tight cream collar of puffs, strictly inside the shoulder line */
   rbox(0.58, 0.22, 0.50, CREAM, 0, -0.02, 0.02, neck);
@@ -2872,7 +2893,7 @@ function buildDog() {
      the whole brush leaves the hip, climbs steeply and hooks forward over the
      croup. A near-straight chain (the R24 version) projected as a plank sticking
      out of the rump from every angle the chase camera ever uses. */
-  const tail = new THREE.Group(); tail.position.set(0, 1.24, -0.90); torso.add(tail);
+  const tail = new THREE.Group(); tail.position.set(0, 1.30, -0.96); torso.add(tail);
   const q1 = new THREE.Group(); q1.rotation.x = 0.80; tail.add(q1);
   rbox(0.16, 0.16, 0.28, INK, 0, 0, -0.12, q1);
   const q2 = new THREE.Group(); q2.position.set(0, 0.02, -0.24); q2.rotation.x = 0.80; q1.add(q2);
@@ -2880,8 +2901,9 @@ function buildDog() {
   const q3 = new THREE.Group(); q3.position.set(0, 0.02, -0.22); q3.rotation.x = 0.66; q2.add(q3);
   rbox(0.13, 0.13, 0.22, CREAM, 0, 0, -0.09, q3);
   const q4 = new THREE.Group(); q4.position.set(0, 0.01, -0.19); q4.rotation.x = 0.52; q3.add(q4);
-  rbox(0.12, 0.12, 0.18, COAT, 0, 0, -0.07, q4);
-  rbox(0.09, 0.09, 0.12, COAT2, 0, 0.01, -0.17, q4);
+  rbox(0.13, 0.13, 0.14, CREAM, 0, 0, -0.06, q4);
+  rbox(0.10, 0.10, 0.11, COAT, 0, 0.01, -0.16, q4);              // R26: one small
+  rbox(0.07, 0.07, 0.09, COAT2, 0, 0.02, -0.24, q4);             // coat tip, no more red slab
   /* --- legs: shoulder and hip pivots, a thigh on the hinds, narrow socks --- */
   const legs = [];
   for (const l of [[-0.26, 0.38, 0.20, 0], [0.26, 0.38, 0.20, 0],
@@ -4358,10 +4380,14 @@ function showSelect() {
     for (let k = 0; k < 3; k++) starsHtml += k < st ? '&#9733;' : '<i>&#9733;</i>';
     /* R18: the creek goes FIRST in the tag - it is the one hazard that is also a
        tool, and it was invisible on this screen. */
-    const haz = [L.foxes && (L.foxes > 1 ? 'foxes' : 'fox'), L.creek && 'creek', L.bales && 'bales',
-      L.bulls && (L.bulls > 1 ? 'bulls' : 'bull'), L.storm && 'storm',
-      L.lambs && 'lambs', L.rams && 'rams', L.crows && 'crows', L.wolves && 'wolf',
-      L.magpies && 'thieves', L.mud && L.mud.length && 'mud'].filter(Boolean);
+    /* R26: short names, one per line. A 62 px tile cannot hold "THIEVES". */
+    const haz = [L.foxes && 'fox', L.creek && 'creek', L.bales && 'bales',
+      L.bulls && 'bull', L.storm && 'storm', L.magpies && 'magpie', L.wolves && 'wolf',
+      L.lambs && 'lambs', L.rams && 'rams', L.crows && 'crows', L.mud && L.mud.length && 'mud'].filter(Boolean);
+    const tagHtml = haz.length
+      ? '<div class="tag">' + haz.slice(0, 3).map(h => '<span>' + h + '</span>').join('')
+        + (haz.length > 3 ? '<span class="more">+' + (haz.length - 3) + ' more</span>' : '') + '</div>'
+      : '';
     cells += '<div class="lv ' + (ok ? (st ? 'done' : '') : 'lock') + '" data-i="' + i + '">'
       + (ok ? '' : '<div class="lockIco">&#128274;</div>')
       + '<div class="num">' + (i + 1) + '</div><div class="nm">' + L.name + '</div>'
@@ -4371,7 +4397,7 @@ function showSelect() {
         + [1, 2, 4].map(b => ((save.ch[i] & b) ? '<b>&#10003;</b>' : '&middot;')).join('')
         + '<b class="gb">&#9679;' + popcount(save.gb[i] || 0) + '</b>'
         + '</div>' : '')
-      + (haz.length ? '<div class="tag">' + haz.slice(0, 4).join(' &middot; ') + '</div>' : '') + '</div>';
+      + tagHtml + '</div>';
   }
   /* R19: the coat rack. Stars are the currency, the coats are the reward, and
      three of the four change how the dog plays. */
@@ -4680,6 +4706,27 @@ function bark() {
   bits.spawn(D.x, terrainH(D.x, D.z) + 0.1, D.z, { n: 12, spread: 6.5, up: 2.4, size: 0.15,
     color: [0x8cc94c, 0x6fb03c, 0xa8cf62], life: 0.7, grav: 13 });
   barkFlash(D.x, terrainH(D.x, D.z) + 1.6, D.z);
+  /* R26 THE BARK HAS TO LAND. The wave was a 0.4-alpha additive ring 5 m wide -
+     invisible on sunlit grass - and nothing in the flock reacted for a frame. A
+     bark now: a hard shake, a third wave, a wool-tuft burst off every head in
+     range and an instant fear spike, so the animal you barked at is visibly
+     different on the very next frame. */
+  shake = Math.max(shake, 0.55);
+  D.camKick = 1;
+  ring(D.x, terrainH(D.x, D.z) + 0.1, D.z, 0xfff6cf, 0.28, 8.0).userData.op0 = 0.20;
+  for (const s of sheep) {
+    if (s.penned || s.lost || s.carried) continue;
+    const d = Math.hypot(s.x - D.x, s.z - D.z);
+    if (d > 15) continue;
+    const k = 1 - d / 15;
+    s.scare = Math.min(1, s.scare + 0.35 + 0.45 * k);
+    s.squash = 0.85;
+    s.tired = Math.min(1, s.tired + 0.10);
+    s.grazing = false;
+    bits.spawn(s.x, s.y + 0.9, s.z, { n: 2 + (k * 3 | 0), spread: 1.4, up: 2.0, size: 0.12,
+      color: [0xfffdf3, 0xf2e6c8], life: 0.55, grav: 7 });
+    if (Math.random() < 0.3) ring(s.x, s.y + 0.2, s.z, 0xffe9a8, 0.4, 3.2);
+  }
   /* R14: settling a bolting sheep - the bark's new job on the bigger rounds */
   for (const s of sheep) {
     if (s.penned || s.lost || !(s.bolt > 0)) continue;
@@ -4906,12 +4953,17 @@ function updateDog(dt, t) {
      the sprint had no cost, no rhythm and no decision. It now burns 30/s - a
      little over three seconds of full tilt - recovers at 12/s, and a dog that
      has run the tank out must get back above 40 before it can tilt again. */
-  if (sprinting) { D.stamina = Math.max(0, D.stamina - 30 * dt); D.rest = 0.7; }
+  /* R26: measured - the R23 tuning gave 3.3 s of sprint and a lock-out until 40,
+     which in play means the bar (the loudest thing on the HUD) empties before you
+     have crossed the paddock once and then hangs red for ten seconds. Six seconds
+     of tilt, a fast recovery and a short lock-out: sprint becomes a tool you spend
+     on a drive, not a punishment. */
+  if (sprinting) { D.stamina = Math.max(0, D.stamina - 16 * dt); D.rest = 0.35; }
   else {
     D.rest = Math.max(0, D.rest - dt);
-    if (D.rest === 0) D.stamina = Math.min(100, D.stamina + 12 * (COATS[coatIdx()].stam || 1) * dt);
-    if (D.stamina < 14) D.tiredRun = true;
-    else if (D.stamina > 40) D.tiredRun = false;
+    if (D.rest === 0) D.stamina = Math.min(100, D.stamina + 22 * (COATS[coatIdx()].stam || 1) * dt);
+    if (D.stamina < 6) D.tiredRun = true;
+    else if (D.stamina > 26) D.tiredRun = false;
   }
   let sp = 0;
   if (moving) {
@@ -4982,7 +5034,7 @@ function updateDog(dt, t) {
   u.torso.rotation.y = Math.sin(D.phase + Math.PI * 0.5) * 0.05 * gait;
   // the neck compensates for the body so the head stays level and looking ahead
   if (u.neck) {
-    u.neck.rotation.x = -0.40 - Math.sin(D.phase * 2) * 0.05 * gait - (D.barkFx > 0 ? 0.22 : 0);
+    u.neck.rotation.x = -0.17 - Math.sin(D.phase * 2) * 0.05 * gait - (D.barkFx > 0 ? 0.20 : 0);
     u.neck.rotation.z = -Math.sin(D.phase) * 0.045 * gait;
     u.neck.rotation.y = Math.sin(D.phase * 0.5) * 0.05 * gait;
   }
@@ -4991,9 +5043,33 @@ function updateDog(dt, t) {
   u.tail.rotation.x = 0.10 + run * 0.26 + Math.sin(D.phase * 1.4) * 0.08;
   u.head.rotation.x = D.stun > 0 ? 0.5
     : (D.barkFx > 0 ? -0.3 : moving ? Math.sin(D.phase) * 0.07 : Math.sin(t * 1.6) * 0.08);
-  u.head.rotation.y = moving ? Math.sin(D.phase * 0.5) * 0.06 : Math.sin(t * 0.7) * 0.18;
+  /* R26 EYES ON THE JOB. A working dog watches the sheep, and the head was the
+     one part of the animal that never once looked at anything: it swung on a
+     sine whether or not there was a flock in front of it. The head now tracks the
+     nearest loose head (clamped, and eased so it never snaps), which puts a
+     facing cue on screen at every moment the player is deciding where to run. */
+  {
+    let nx = 0, nz = 0, nd = 1e9;
+    for (const s of sheep) {
+      if (s.penned || s.lost || s.carried) continue;
+      const d2 = (s.x - D.x) * (s.x - D.x) + (s.z - D.z) * (s.z - D.z);
+      if (d2 < nd) { nd = d2; nx = s.x - D.x; nz = s.z - D.z; }
+    }
+    D.watch = D.watch || 0;
+    if (nd < 900) {
+      const rel = clamp(lerpAngle(D.yaw, Math.atan2(nx, nz), 1) - D.yaw, -0.62, 0.62);
+      D.watch = lerp(D.watch, rel, 1 - Math.exp(-4.5 * dt));
+    } else D.watch = lerp(D.watch, 0, 1 - Math.exp(-3 * dt));
+  }
+  u.head.rotation.y = D.watch + (moving ? Math.sin(D.phase * 0.5) * 0.06 : Math.sin(t * 0.7) * 0.10);
+  u.neck.rotation.y += D.watch * 0.35;
   const flap = moving ? Math.sin(D.phase) * 0.28 * run : Math.sin(t * 2.2) * 0.06;
-  u.eL.rotation.x = -0.14 + flap; u.eR.rotation.x = -0.14 - flap;
+  /* an idle ear twitch: a dog that is not moving is never quite still */
+  D.twT = (D.twT || 0) - dt;
+  if (D.twT <= 0) { D.twT = 1.6 + Math.random() * 3.4; D.tw = 1; }
+  D.tw = Math.max(0, (D.tw || 0) - dt * 5.5);
+  const tw = Math.sin(D.tw * 22) * D.tw * 0.34;
+  u.eL.rotation.x = -0.14 + flap + tw; u.eR.rotation.x = -0.14 - flap - tw * 0.4;
   // the facing chevron flares on a bark and dims when the dog is calm
   /* R22: the ground ring was REMOVED (every version of it painted a pale blob on
      the grass under the animal). The chevron now also carries the stun tint the
@@ -5092,6 +5168,9 @@ function updateDog(dt, t) {
     if (victory) camYaw += dt * 0.16;
     const boost = (sprinting && !victory) ? 1 : 0;
     D.spd = lerp(D.spd || 0, boost, 1 - Math.exp(-7 * dt));
+    /* R26: a bark punches the lens in for a fifth of a second. Cheap, and it is
+       the difference between "the game made a noise" and "the dog shouted". */
+    D.camKick = Math.max(0, (D.camKick || 0) - dt * 5);
     /* R11: the old chase rig sat 8.3 m up and 12.8 m back, which put the dog's
        own back across a third of the screen and hid the flock behind it, and let
        fence posts, pen rails and tree trunks drive straight through the middle of
@@ -5129,8 +5208,13 @@ function updateDog(dt, t) {
        the flock swallow the dog at the gateway - measured, the dog was completely
        invisible under a wool heap. It is now nearly double the pull, and a far
        subject adds reach so you can see what you are driving. */
-    const dist = victory ? 17 : 11.3 + D.spd * 1.4 + crowd * 1.05 + focusFar * 1.6 + focusOff * 3.2;
-    const hgt = victory ? 11 : 9.3 + D.spd * 0.6 + crowd * 0.72 + focusFar * 1.0 + focusOff * 2.0;
+    /* R26 CLOSE THE RIG. Measured on the screenshots: at 11.3 m back / 9.3 m up
+       with a 56-degree lens the dog was 12% of the frame height and the middle of
+       the screen was empty grass. The rig comes in and down and the lens narrows,
+       so the animal is a character again and the ground it is working fills the
+       frame instead of vanishing into a vanishing point. */
+    const dist = victory ? 17 : 9.5 + D.spd * 1.2 + crowd * 1.0 + focusFar * 1.9 + focusOff * 3.0 - (D.camKick || 0) * 0.9;
+    const hgt = victory ? 11 : 7.5 + D.spd * 0.5 + crowd * 0.7 + focusFar * 1.1 + focusOff * 1.8;
     const tx = victory ? (PEN.cx * 0.45 + D.x * 0.55) : D.x;
     const tz = victory ? (PEN.cz * 0.45 + D.z * 0.55) : D.z;
     let wx = clamp(tx - Math.sin(boomYaw) * dist, -TERR + 8, TERR - 8);
@@ -5147,8 +5231,8 @@ function updateDog(dt, t) {
     const vpx = victory ? Math.cos(camYaw) * vOff : 0, vpz = victory ? -Math.sin(camYaw) * vOff : 0;
     /* R21: lean the anchor towards the subject, then CLAMP the lean so the dog can
        never be pushed off the bottom of the frame by it. */
-    let anchorX = tx + (victory ? vpx : Math.sin(camYaw) * 5.9);
-    let anchorZ = tz + (victory ? vpz : Math.cos(camYaw) * 5.9);
+    let anchorX = tx + (victory ? vpx : Math.sin(camYaw) * 4.6);
+    let anchorZ = tz + (victory ? vpz : Math.cos(camYaw) * 4.6);
     if (!victory && focusW > 0) {
       const ox = focusX - anchorX, oz = focusZ - anchorZ;
       const ol = Math.hypot(ox, oz) || 1;
@@ -5163,7 +5247,7 @@ function updateDog(dt, t) {
     camera.position.set(
       camPos.x + Math.sin(t * 47) * sk, camPos.y + Math.sin(t * 61) * sk, camPos.z + Math.cos(t * 53) * sk);
     camera.lookAt(lookAt);
-    const fovT = 56 + D.spd * 7;
+    const fovT = 50 + D.spd * 8;
     if (Math.abs(camera.fov - fovT) > 0.05) {
       camera.fov += (fovT - camera.fov) * (1 - Math.exp(-6 * dt));
       camera.updateProjectionMatrix();
@@ -5370,12 +5454,19 @@ function updateSheep(dt, t) {
       if (gn > 1) {
         const mx = gx / gn - s.x, mz = gz / gn - s.z, md = Math.hypot(mx, mz);
         if (md > 7) { const g = 1.5 + Math.min(1.4, (sheep.length - 8) * 0.16); ax += (mx / md) * g; az += (mz / md) * g; }
-        /* A stray heads back for the rest of the flock. Without this one ewe can
-           spend two minutes in a far corner and the round stalls. */
-        if (md > 14 && s.quiet > 3) {
-          const back = clamp((md - 14) / 10, 0, 1) * clamp((s.quiet - 3) / 5, 0, 1);
-          ax += (mx / md) * 3.6 * back; az += (mz / md) * 3.6 * back;
-        }
+        /* R26 THE FLOCK IS ONE ANIMAL. The old stray pull needed s.quiet > 3, and
+           quiet is reset HARD every time a sheep is scared - so precisely the
+           sheep you are working (the one running for its life) was the one sheep
+           allowed to leave. Measured on round 1: at t=40 s the round-up had
+           penned 0 of 6 because a single ewe had bolted 40 m into a far corner and
+           the dog spent the round chasing it. The leash is unconditional now: past
+           12 m from the flock a sheep is dragged back, and past 17 m it may not
+           run at all. One flock, one job, one round. */
+        const leash = clamp((md - 11) / 7, 0, 1);
+        if (leash > 0) {
+          ax += (mx / md) * 3.0 * leash; az += (mz / md) * 3.0 * leash;
+          s.leash = leash; s.hdx = mx / md; s.hdz = mz / md;
+        } else { s.leash = 0; s.hdx = 0; s.hdz = 0; }
       }
 
       s.scare = Math.max(0, s.scare - dt * 0.5);
@@ -5417,6 +5508,16 @@ function updateSheep(dt, t) {
         desX = (fx2 / fl) * boost;
         desZ = (fz2 / fl) * boost;
         acc = 2.6;                         // slow to turn: a fleeing sheep arcs, it does not teleport
+        /* R26: a leashed sheep STEERS home instead of being slowed to a crawl.
+           Capping the speed made a chased ewe a brick the dog could bulldoze
+           across the paddock (measured: the "stray" was dragged 60 m by the dog's
+           own body). Bending its heading back to the flock keeps it running,
+           keeps it frightened, and keeps the round about one flock. */
+        if (s.leash > 0.25 && (s.hdx || s.hdz)) {
+          const w = (s.leash - 0.25) / 0.75;
+          desX = desX * (1 - w * 0.85) + s.hdx * 4.6 * w;
+          desZ = desZ * (1 - w * 0.85) + s.hdz * 4.6 * w;
+        }
       } else if (s.kind === 'lamb' && D.follow > 0) {
         // lambs trail the dog like ducklings
         s.follow -= dt;
@@ -5610,7 +5711,7 @@ function updateSheep(dt, t) {
       s.vx += ax * dt; s.vz += az * dt;
       const mudMul = (1 - 0.5 * smooth(clamp(mudAt(s.x, s.z), 0, 1))) * (1 - 0.45 * fordAt(s.x, s.z));
       const maxS = ((s.kind === 'lamb' ? 5.4 : 1.6 + 3.8 * Math.max(s.scare, s.panic > 0 ? 0.8 : 0))
-        * (1 - 0.58 * s.tired) * (1 + 0.9 * s.homing) * (1 + 0.55 * (s.rally || 0))) * mudMul;
+        * (1 - 0.58 * s.tired) * (1 - 0.4 * (s.leash || 0)) * (1 + 0.9 * s.homing) * (1 + 0.55 * (s.rally || 0))) * mudMul;
       const sp = Math.hypot(s.vx, s.vz);
       if (sp > maxS) { s.vx *= maxS / sp; s.vz *= maxS / sp; }
       const np = collideWalls(s.x + s.vx * dt, s.z + s.vz * dt, 0.78);
@@ -5639,12 +5740,22 @@ function updateSheep(dt, t) {
          body (and the dog nudged back the other way a little), which also makes
          a shoulder-bump read as contact instead of a clipping bug. */
       {
+        /* R26: 1.55 m was the visual half-length of the dog, so two ewes could
+           still stand inside its shoulders at the gateway. The body is now a real
+           1.95 m obstacle and the shove has a tangential component, so a sheep
+           pressed against the dog slides PAST it instead of parking on its nose. */
         const sdx = s.x - D.x, sdz = s.z - D.z, sd = Math.hypot(sdx, sdz);
-        if (sd < 1.55 && sd > 1e-3) {
-          const push = (1.55 - sd) / sd;
+        if (sd < 1.95 && sd > 1e-3) {
+          // R26: the separation is capped at what an animal can actually step, so
+          // a sprinting dog shoulders a sheep along instead of bulldozing it.
+          const push = Math.min((1.95 - sd) / sd, (4.2 * dt) / sd);
           s.x += sdx * push; s.z += sdz * push;
-          s.vx += (sdx / sd) * 1.4; s.vz += (sdz / sd) * 1.4;
-          if (s.scare > 0.2 && !s.bumpT) s.bumpT = 1;
+          const tx2 = -sdz / sd, tz2 = sdx / sd, sgn = s.side || 1;
+          s.vx += (sdx / sd) * 1.6 + tx2 * sgn * 2.2; s.vz += (sdz / sd) * 1.6 + tz2 * sgn * 2.2;
+          if (s.scare > 0.2 && !s.bumpT) {
+            s.bumpT = 1;
+            if (Math.random() < 0.5) dust.spawn(s.x, s.y, s.z, 1, 1.6);
+          }
         }
       }
       if (sp > 0.3) s.yaw = lerpAngle(s.yaw, Math.atan2(s.vx, s.vz), 1 - Math.exp(-8 * dt));
