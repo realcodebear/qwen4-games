@@ -236,6 +236,8 @@
   .lv .st{font-size:12px;letter-spacing:1px;margin-top:3px;color:#e0a53a}
   .lv .st i{font-style:normal;color:transparent;-webkit-text-stroke:1px #b3a184}
   .lv .bt{font-size:9px;font-weight:800;color:#7a6647;margin-top:1px;font-variant-numeric:tabular-nums}
+  .lv .chp{font-size:9px;letter-spacing:1.5px;color:#b3a184;margin-top:1px}
+  .lv .chp b{color:#4d7a2e}
   .lv.lock{filter:grayscale(.85) brightness(.94);cursor:not-allowed;box-shadow:0 3px 0 #cbbca0}
   .lv.lock:hover{transform:none}
   .lv.lock .num{opacity:.5}
@@ -801,10 +803,45 @@ function ambBeat(strong) {
   g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
   o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + 0.26);
 }
+/* ---- R14: the music bed. A small pentatonic pluck pattern on a slow clock,
+   a soft octave-bass every bar, and a tempo that lifts under the last 30
+   seconds. Quiet by design: it sits under the wind and the birds, never over
+   the bark and the baa. ---- */
+const MUS = { next: 0, step: 0 };
+const MUS_SCALE = [220, 246.9, 293.7, 329.6, 392, 440, 523.3];      // A pentatonic
+const MUS_PAT = [0, 2, 4, 3, 2, 4, 5, 4, 0, 2, 4, 3, 5, 6, 5, 3];
+function musPluck(f, vol) {
+  const a = ac(); if (!a || !amb.master) return;
+  const t = a.currentTime + 0.02;
+  const o = a.createOscillator(); o.type = 'triangle'; o.frequency.value = f;
+  const o2 = a.createOscillator(); o2.type = 'sine'; o2.frequency.value = f * 2;
+  const g = a.createGain(), g2 = a.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+  g2.gain.setValueAtTime(0.0001, t);
+  g2.gain.exponentialRampToValueAtTime(vol * 0.25, t + 0.015);
+  g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+  o.connect(g); o2.connect(g2);
+  g.connect(amb.master); g2.connect(amb.master);
+  o.start(t); o.stop(t + 0.5); o2.start(t); o2.stop(t + 0.25);
+}
+function musUpdate(dt) {
+  MUS.next -= dt;
+  if (MUS.next > 0) return;
+  const tense = timeLeft < 30;
+  MUS.next = tense ? 0.235 : 0.34;
+  const n = MUS_PAT[MUS.step % MUS_PAT.length];
+  musPluck(MUS_SCALE[n], 0.3);
+  if (MUS.step % 4 === 0) musPluck(MUS_SCALE[n % 3] * 0.5, 0.22);   // soft bass
+  MUS.step++;
+}
+
 /* one call per frame: birds by day, a pulse under the final ten seconds */
 function ambUpdate(dt, todKey, inRound) {
   if (!amb.on) return;
-  if (!inRound) { amb.nextBeat = 0; return; }
+  if (!inRound) { amb.nextBeat = 0; MUS.next = 0; MUS.step = 0; return; }
+  musUpdate(dt);
   const day = todKey === 'noon' || todKey === 'morning' ? 1 : todKey === 'golden' ? 0.6 : 0.12;
   amb.nextBird -= dt;
   if (amb.nextBird <= 0) {
@@ -938,7 +975,10 @@ function woolGlow(key) {
   /* R12: 0.46 made every ewe a glowing popcorn under a night sky - the flock
      out-shone the lantern and the gate beacon. Half that, with the warmth kept. */
   const woolK = key === 'night' ? 0.24 : key === 'dusk' ? 0.13 : 0;
-  for (const m of woolMats) m.emissive.setRGB(woolK, woolK * 0.9, woolK * 0.66);
+  for (const m of woolMats) {
+    const b = m.__woolBase || { r: 0, g: 0, b: 0 };
+    m.emissive.setRGB(b.r + woolK, b.g + woolK * 0.9, b.b + woolK * 0.66);
+  }
 }
 function mat(color) {
   let m = matCache.get(color);
@@ -1836,6 +1876,7 @@ const WOOD_DARK = 0x8d5f31, WOOD = 0xb07a44, WOOD_LIGHT = 0xcb9553;
 const gateArrows = [];
 let millBlades = null;
 let gateBeacon = null, gateBeam = null, gateBeamMat = null, gateFlare = 0;
+let rallyBeam = null;   // R14: the tall gold column that marks the last head home
 let signMat = null, signPos = new THREE.Vector3(), signFade = 0;
 const pennants = [];
 /* ================================================================== *
@@ -2028,6 +2069,21 @@ function buildPenArea() {
   gateBeam.position.set(bp[0], 0.16, bp[1]);
   W(gateBeam);
 
+  /* R14: the last-two beacon used to be ground rings, which vanish at 40 m.
+     A tall additive gold column over the gate is visible from anywhere on the
+     field, so the rally always has a destination the player can see. */
+  rallyBeam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.55, 1.15, 30, 12, 1, true),
+    new THREE.MeshBasicMaterial({
+      map: beamTex(), color: 0xffd24a, transparent: true, opacity: 0,
+      depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    })
+  );
+  rallyBeam.material.__own = true;
+  rallyBeam.position.set(bp[0], 15, bp[1]);
+  rallyBeam.visible = false;
+  W(rallyBeam);
+
   // props hugging the pen, placed only where they still fit inside the fence
   const penProp = (lx, lz, build) => {
     const w = penWorld(lx, lz);
@@ -2196,8 +2252,11 @@ function buildDog() {
   // dog is a black blob after dark and you lose track of yourself.
   // NOTE: the coat is a WARM charcoal, never a blue-black. A navy dog under a
   // blue sky light reads as a plastic bin from the chase camera.
-  const INK = new THREE.MeshLambertMaterial({ color: 0x4c3a2b });
-  const SOOT = new THREE.MeshLambertMaterial({ color: 0x2b2016 });
+  /* R14: the old charcoal-in-charcoal coat was a black blob at dusk and night
+     and a dark smudge by day. The coat is now a warm mid-chocolate with a much
+     lighter soot, so the collie reads against both the grass and the dark. */
+  const INK = new THREE.MeshLambertMaterial({ color: 0x7a5636 });
+  const SOOT = new THREE.MeshLambertMaterial({ color: 0x52381f });
   const SNOUT = new THREE.MeshLambertMaterial({ color: 0xe8e1cf });
   const CREAM = new THREE.MeshLambertMaterial({ color: 0xfbf7ec });
   dogMats.cream = CREAM; dogMats.ink = INK; dogMats.soot = SOOT;
@@ -2254,8 +2313,10 @@ function buildDog() {
   const ta = new THREE.Group(); ta.rotation.x = 0.5; tail.add(ta);
   rbox(0.19, 0.19, 0.56, INK, 0, 0, -0.26, ta);
   const tb = new THREE.Group(); tb.position.set(0, 0, -0.50); tb.rotation.x = 0.34; ta.add(tb);
-  rbox(0.30, 0.30, 0.52, CREAM, 0, 0, -0.24, tb);
-  rbox(0.18, 0.18, 0.20, CREAM, 0, 0, -0.56, tb);
+  // R14: a fatter, longer cream brush - the tail is the strongest "that is a
+  // dog" cue from the chase camera and the old one was a toothpick
+  rbox(0.42, 0.40, 0.66, CREAM, 0, 0, -0.30, tb);
+  rbox(0.26, 0.24, 0.26, CREAM, 0, 0, -0.68, tb);
   // head
   const head = new THREE.Group(); head.position.set(0, 0.50, 0.30); neck.add(head);
   rbox(0.74, 0.66, 0.74, INK, 0, 0, 0.06, head);
@@ -2385,8 +2446,8 @@ const FACE = 0x3b3027, FACE_L = 0x59493a;
    taupe and, lit by a blue sky, every sheep came out as a grey boulder that you
    could not tell from a rock at 20 m. Now 84% of the flock is bright cream. */
 const WOOL_PAL = [
-  { c: 0xfffdf2, w: 40 }, { c: 0xfff4dc, w: 22 }, { c: 0xfbe7c0, w: 14 },
-  { c: 0xf0dcbe, w: 12 }, { c: 0xe2cba6, w: 8 }, { c: 0xcbb08a, w: 4 },
+  { c: 0xfffdf2, w: 38 }, { c: 0xfff6de, w: 22 }, { c: 0xfdecc8, w: 14 },
+  { c: 0xf6e2c2, w: 12 }, { c: 0xecd6ae, w: 9 }, { c: 0xd8bc92, w: 5 },
 ];
 function drawWool() {
   let r = Math.random() * 100;
@@ -2400,7 +2461,15 @@ function drawWool() {
 const woolMats = [];
 function woolMat(hex) {
   const m = mat(hex);
-  if (!m.__wool) { m.__wool = true; woolMats.push(m); }
+  if (!m.__wool) {
+    m.__wool = true; woolMats.push(m);
+    /* R14: up-facing wool caught mostly the blue sky bounce, so a cream sheep
+       read as a grey boulder in the pen. A faint warm emissive keeps the fleece
+       creamy in every light without washing the whole animal out. */
+    m.emissive = new THREE.Color(hex);
+    m.emissive.multiplyScalar(0.17);
+    m.__woolBase = m.emissive.clone();
+  }
   return m;
 }
 function buildSheep(kind, tint) {
@@ -2408,8 +2477,8 @@ function buildSheep(kind, tint) {
   const lamb = kind === 'lamb', prize = kind === 'prize';
   let base = prize ? 0xfff3d4 : drawWool();
   const wool = new THREE.Color(base).offsetHSL((Math.random() - 0.5) * 0.02, 0, (Math.random() - 0.5) * 0.03);
-  const woolShade = wool.clone().offsetHSL(-0.018, 0.05, -0.11);
-  const woolLit = wool.clone().offsetHSL(0.005, -0.01, 0.05);
+  const woolShade = wool.clone().offsetHSL(-0.012, 0.02, -0.06);
+  const woolLit = wool.clone().offsetHSL(0.005, -0.01, 0.06);
   /* Quantise the per-sheep jitter: every restart used to mint three brand new
      materials per sheep (a slow leak) and the night lift never reached them. */
   const q = c => Math.round(THREE.MathUtils.clamp(c, 0, 1) * 15) / 15;
@@ -2997,7 +3066,7 @@ function clearEntities() {
   for (const w of wolves) scene.remove(w.g);
   for (const b of bulls) scene.remove(b.g);
   for (const f of fleeces) scene.remove(f.g);
-  for (const m of magpies) scene.remove(m.g);
+  for (const m of magpies) { scene.remove(m.g); if (m.blob) scene.remove(m.blob); }
   sheep.length = 0; rams.length = 0; crows.length = 0; wolves.length = 0; bulls.length = 0; fleeces.length = 0; magpies.length = 0;
 }
 function freeSpot(cx, cz, rmin, rmax) {
@@ -3082,7 +3151,12 @@ function spawnEntities(cfg) {
     const g = buildMagpie();
     g.scale.setScalar(1.7);                        // a thief has to read at 30 m
     scene.add(g);
-    magpies.push({ g, x: cfg.flock[0] + rnd(-30, 30), y: 24, z: cfg.flock[1] + rnd(-30, 30),
+    // R14: a soft ground shadow so a circling bird reads as an object above the
+    // field, not a speck stuck to the sky
+    const blob = makeBlob(2.4);
+    blob.material.opacity = 0.32;
+    scene.add(blob);
+    magpies.push({ g, blob, x: cfg.flock[0] + rnd(-30, 30), y: 24, z: cfg.flock[1] + rnd(-30, 30),
       a: Math.random() * TAU, r: rnd(9, 15), state: 'circle', t: rnd(11, 20), tgt: null,
       phase: Math.random() * TAU, esc: [0, 0], cool: 8, grabT: 0 });
   }
@@ -3102,7 +3176,20 @@ function spawnEntities(cfg) {
  * ================================================================== */
 const SAVE_KEY = 'sheepdog-roundup-r5';
 const ALL = location.hash.indexOf('all') >= 0;
-let save = { stars: [], best: [], score: [] };
+let save = { stars: [], best: [], score: [], ch: [] };
+if (!save.ch) save.ch = [];
+/* R14: three named challenges per round. Stars say how fast you were; the
+   challenge row gives something to chase after the third star. */
+const CH_NAMES = ['Flawless &mdash; lose no sheep', 'Beat par', 'Score 2600+'];
+const chMask = (i, used, par, lostN, sc) => (lostN === 0 ? 1 : 0) | (used <= par ? 2 : 0) | (sc >= 2600 ? 4 : 0);
+function chHtml(i, extra) {
+  const m = save.ch[i] || 0;
+  return '<div class="statRow">' + CH_NAMES.map((nm, k) => {
+    const on = (m >> k) & 1;
+    return '<span style="opacity:' + (on ? 1 : 0.42) + ';' + (on ? 'color:#4d7a2e;font-weight:800' : '') + '">'
+      + (on ? '&#10003; ' : '&#9675; ') + nm + '</span>';
+  }).join('') + '</div>';
+}
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.stars) save = s; } catch (e) { /* first run */ }
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* private mode */ } }
 const unlocked = i => ALL || i === 0 || (save.stars[i - 1] || 0) > 0;
@@ -3334,6 +3421,7 @@ function showSelect() {
       + '<div class="num">' + (i + 1) + '</div><div class="nm">' + L.name + '</div>'
       + '<div class="st">' + starsHtml + '</div>'
       + '<div class="bt">' + (save.best[i] ? save.best[i].toFixed(1) + 's' : headCount(L) + ' head') + '</div>'
+      + (ok && save.ch[i] ? '<div class="chp">' + [1, 2, 4].map(b => ((save.ch[i] & b) ? '<b>&#10003;</b>' : '&middot;')).join('') + '</div>' : '')
       + (haz.length ? '<div class="tag">' + haz.slice(0, 4).join(' &middot; ') + '</div>' : '') + '</div>';
   }
   showOverlay('<div class="wool"><i></i><i></i><i></i></div>'
@@ -3351,9 +3439,10 @@ function showSelect() {
   }
   document.getElementById('backBtn').onclick = () => { sfxClick(); showMenu(); };
 }
-function hazardChips(c) {
+function hazardChips(c, i) {
   const chips = ['<div class="chip">' + headCount(c) + ' head to pen</div>', '<div class="chip">' + c.time + 's limit</div>',
     '<div class="chip">3 stars under ' + c.par + 's</div>'];
+  if (i >= 4) chips.push('<div class="chip">sheep will bolt - BARK to settle (+50)</div>');
   if (c.lambs) chips.push('<div class="chip">' + c.lambs + ' lambs that follow you</div>');
   if (c.prize) chips.push('<div class="chip">' + c.prize + ' prize sheep (blue ribbon)</div>');
   if (c.rams) chips.push('<div class="chip bad">' + c.rams + ' charging rams</div>');
@@ -3372,10 +3461,11 @@ function showBrief(i) {
   showOverlay('<div class="wool"><i></i><i></i><i></i></div>'
     + '<h1>Round ' + (i + 1) + ': ' + c.name + '</h1>'
     + '<div class="sub">' + c.sub + '</div><div class="rule"></div>'
-    + hazardChips(c)
+    + hazardChips(c, i)
     + '<p style="margin-top:14px">' + c.tips[0] + '</p>'
     + '<div class="statRow"><span>Best ' + (save.best[i] ? save.best[i].toFixed(1) + 's' : 'not set')
     + '</span><span>Score ' + (save.score[i] || 0) + '</span></div>'
+    + '<div class="lbl" style="margin-top:10px">Challenges</div>' + chHtml(i)
     + '<div class="row"><button id="goBtn">Start round-up</button>'
     + '<button class="alt" id="backBtn">Levels</button></div>');
   document.getElementById('goBtn').onclick = () => startLevel(i);
@@ -3408,6 +3498,7 @@ function startLevel(i) {
     setTimeout(() => { if (running) toast('<b>MAGPIES</b> &mdash; they snatch a sheep and fly for the fence', 'good'); }, 1800);
     setTimeout(() => { if (running) toast('<b>BARK</b> while one carries your sheep and it drops it (+250)', 'good'); }, 4600);
   }
+  if (levelIndex >= 4) setTimeout(() => { if (running) toast('<b>BOLTING</b> &mdash; a spooked sheep runs; get close and BARK to settle it (+50)', 'good'); }, 6800);
 }
 let hintTimer = 0, levelIndex = 0;
 
@@ -3423,6 +3514,8 @@ function winLevel() {
   if (!(save.stars[levelIndex] >= stars)) save.stars[levelIndex] = stars;
   if (newBest) save.best[levelIndex] = used;
   if (!save.score[levelIndex] || score > save.score[levelIndex]) save.score[levelIndex] = score;
+  const chNew = chMask(levelIndex, used, c.par, lost, score) & ~(save.ch[levelIndex] || 0);
+  save.ch[levelIndex] = (save.ch[levelIndex] || 0) | chNew;
   persist();
   // confetti over the pen
   for (let i = 0; i < 10; i++) {
@@ -3439,6 +3532,8 @@ function winLevel() {
     + save.best[levelIndex].toFixed(1) + 's</span><span>Score <b>' + score + '</b></span></div>'
     + '<p>' + penned + ' sheep in the pen' + (lost ? ', ' + lost + ' lost to the wolf' : ', not one lost')
     + (newBest ? '. <b>New best time!</b>' : '') + '</p>'
+    + (chNew ? '<p style="color:#4d7a2e;font-weight:800;margin:2px 0 0">New challenge' + (chNew & 4 ? '' : 's') + ' cleared!</p>' : '')
+    + chHtml(levelIndex)
     + '<div class="row">'
     + (next ? '<button id="nextBtn">Next round</button>' : '<button id="nextBtn">Play again</button>')
     + '<button class="alt" id="againBtn">Retry</button>'
@@ -3531,6 +3626,20 @@ function bark() {
   popWoof(D.x, D.z);
   sfxWoof();
   shake = Math.max(shake, 0.3);
+  /* R14: settling a bolting sheep - the bark's new job on the bigger rounds */
+  for (const s of sheep) {
+    if (s.penned || s.lost || !(s.bolt > 0)) continue;
+    const d = Math.hypot(s.x - D.x, s.z - D.z);
+    if (d < 10) {
+      s.bolt = 0; s.scare = 0.25; s.tired = 0.45; s.panic = 0;
+      score += 50; updateScore();
+      popText('SETTLED +50', '#b8f08a', s.x, s.y + 3.2, s.z);
+      ring(s.x, s.y + 0.15, s.z, 0x9be86a, 0.6, 5);
+      bits.spawn(s.x, s.y + 1.2, s.z, { n: 10, spread: 2.4, up: 1.8, size: 0.15, color: [0xfffdf3, 0xf6e8c8], life: 0.9, grav: 5 });
+      sfxChime(1);
+      toast('<b>+50</b> sheep settled', 'good');
+    }
+  }
   for (const s of sheep) {
     if (s.penned || s.lost) continue;
     const dx = s.x - D.x, dz = s.z - D.z, d = Math.hypot(dx, dz);
@@ -3861,7 +3970,26 @@ function loseSheep(s, byWolf) {
   toast(byWolf ? '<b>Sheep lost</b> to the wolf' : 'Sheep lost', 'bad');
   if (looseCount() === 0) failLevel('wolf');
 }
+let boltTimer = 10;
 function updateSheep(dt, t) {
+  /* pick the next bolter: rounds 5+ only, never during the rally endgame */
+  boltTimer -= dt;
+  if (boltTimer <= 0) {
+    boltTimer = rnd(13, 22);
+    if (levelIndex >= 4 && running && looseCount() > 3) {
+      const cands = sheep.filter(s => !s.penned && !s.lost && !s.carried && !(s.rally > 0) && !(s.bolt > 0));
+      if (cands.length) {
+        const s = pick(cands);
+        s.bolt = 3.2;
+        s.boltA = Math.atan2(s.z - GATEC.z, s.x - GATEC.x) + rnd(-0.9, 0.9);
+        popText('!', '#ffdf6a', s.x, s.y + 3.4, s.z);
+        ring(s.x, s.y + 0.15, s.z, 0xffe07a, 0.6, 5);
+        bits.spawn(s.x, s.y + 0.8, s.z, { n: 8, spread: 2, up: 1.6, size: 0.16, color: [0xfffdf3, 0xf0e2c0], life: 0.8, grav: 6 });
+        tone(700, 0, 0.14, 'square', 0.05, 950);
+        warn('<b>A sheep is bolting</b> &mdash; close in and BARK to settle it', 2000, 6);
+      }
+    }
+  }
   for (const s of sheep) {
     if (s.lost) continue;
     /* hanging from a magpie: no flocking, no walking, just four legs kicking.
@@ -3937,7 +4065,20 @@ function updateSheep(dt, t) {
       let desX = 0, desZ = 0, acc = 1.2;
       const dx = s.x - D.x, dz = s.z - D.z, d = Math.hypot(dx, dz);
       const flight = (s.kind === 'prize' ? 18 : s.kind === 'lamb' ? 9 : 13) * (1 - 0.4 * (s.rally || 0));
-      if (d < flight && D.stun <= 0) {
+      /* R14 - BOLTING: from round 5 on, a random sheep periodically spooks and
+         runs on a fixed heading. It does not flee the dog (that would make it
+         uncatchable), it just bolts - so the counter-play is to cut it off and
+         BARK near it to settle it for +50. One new decision every ~15 s. */
+      if (s.bolt > 0) {
+        s.bolt -= dt;
+        s.scare = Math.max(s.scare, 0.55);
+        s.grazing = false;
+        const bk = 6.5 * Math.min(1, 0.35 + s.bolt / 1.2);
+        desX = Math.cos(s.boltA) * bk; desZ = Math.sin(s.boltA) * bk;
+        acc = 3.0;
+        if (Math.random() < 0.25) dust.spawn(s.x, s.y, s.z, 1, 1.2);
+        if (s.bolt <= 0) { s.tired = 0.5; }
+      } else if (d < flight && D.stun <= 0) {
         const f = 1 - d / flight;
         s.scare = Math.min(1, s.scare + dt * (1.2 + 7 * f));
         s.grazing = false;
@@ -4059,9 +4200,9 @@ function updateSheep(dt, t) {
       const rallyOn = looseCount() <= 2;
       if (rallyOn && looseCount() > 0 && !rallyToast) { rallyToast = 1; toast('<b>LAST ' + looseCount() + '</b> &mdash; follow the gold beacon to the gate', 'good'); }
       if (!rallyOn) rallyToast = 0;
-      s.rally = rallyOn ? Math.min(1, (s.rally || 0) + dt * 0.34) : 0;
+      s.rally = rallyOn ? Math.min(1, (s.rally || 0) + dt * 0.5) : 0;
       if (s.rally > 0 && gd > 9) {
-        const k = 3.0 * s.rally;
+        const k = 4.3 * s.rally;
         desX += (gdx / (gd || 1)) * k; desZ += (gdz / (gd || 1)) * k;
         s.grazing = false; s.homing = Math.max(s.homing, s.rally);
         s.rallyT = (s.rallyT || 0) - dt;
@@ -4187,11 +4328,6 @@ function updateCrows(dt, t) {
       c.x = lerp(c.x, tx, 1 - Math.exp(-2.4 * dt));
       c.z = lerp(c.z, tz, 1 - Math.exp(-2.4 * dt));
       c.y = lerp(c.y, terrainH(c.x, c.z) + 15, 1 - Math.exp(-2 * dt));
-      // a circling crow used to fly straight through the chase camera and fill
-      // the screen with a black wing; keep it out of the near field
-      const cdx = c.x - camera.position.x, cdz = c.z - camera.position.z;
-      const cd = Math.hypot(cdx, cdz);
-      if (cd < 9) { const k2 = (9 - cd) / (cd || 0.001); c.x += cdx * k2 * 0.5; c.z += cdz * k2 * 0.5; }
       if (c.t <= 0 && c.tgt) { c.state = 'dive'; c.t = 1.3; sfxCaw(); warn('Crow attack!', 900); }
     } else if (c.state === 'dive') {
       const tx = c.tgt.x, tz = c.tgt.z;
@@ -4215,6 +4351,17 @@ function updateCrows(dt, t) {
       c.y = lerp(c.y, terrainH(c.x, c.z) + 22, 1 - Math.exp(-1.6 * dt));
       c.x += Math.sin(t * 0.7 + c.phase) * dt * 4;
       if (c.t <= 0) { c.state = 'orbit'; c.t = rnd(3, 7); c.tgt = null; }
+    }
+    /* R14: the near-field push used to run only in the orbit state and only
+       horizontally, so a diving or fleeing crow still crossed the top of the
+       frame. Now every state keeps the bird out of the camera's near field. */
+    {
+      const cdx = c.x - camera.position.x, cdz = c.z - camera.position.z;
+      const cd = Math.hypot(cdx, cdz);
+      if (cd < 9 && Math.abs(c.y - camera.position.y) < 11) {
+        const k2 = (9 - cd) / (cd || 0.001);
+        c.x += cdx * k2 * 0.5; c.z += cdz * k2 * 0.5;
+      }
     }
     c.phase += dt * (c.state === 'dive' ? 26 : 13);
     const flap = Math.sin(c.phase) * (c.state === 'dive' ? 0.9 : 0.6);
@@ -4299,7 +4446,8 @@ function updateMagpies(dt, t) {
         m.esc = ex; m.state = 'carry'; m.grabT = 0;
         warn('STEAL!  BARK to make it drop the sheep', 2400);
         popText('SNATCH!', '#ff9a7a', m.x, m.y + 2, m.z);
-        sfxCaw(); shake = Math.max(shake, 0.25);
+        sfxCaw(); shake = Math.max(shake, 0.45); hitStop = Math.max(hitStop, 0.05);
+        hurtFlash();
       } else if (m.t <= 0) { m.state = 'circle'; m.t = 2; }
     } else if (m.state === 'carry') {
       const s = m.tgt;
@@ -4358,6 +4506,14 @@ function updateMagpies(dt, t) {
     m.g.rotation.y = lerpAngle(m.g.rotation.y, yaw, 1 - Math.exp(-6 * dt));
     m.g.rotation.z = m.state === 'dive' ? 0.45 : m.state === 'carry' ? 0.12 : 0;
     m.g.position.set(m.x, m.y, m.z);
+    if (m.blob) {
+      const gh = terrainH(m.x, m.z);
+      m.blob.position.set(m.x, gh + 0.1, m.z);
+      const h = Math.max(0, m.y - gh);
+      const sc = clamp(3.6 - h * 0.1, 1.2, 3.4);
+      m.blob.scale.set(sc, 1, sc);
+      m.blob.material.opacity = clamp(0.38 - h * 0.011, 0.1, 0.38);
+    }
   }
 }
 function updateWolves(dt, t) {
@@ -4991,6 +5147,17 @@ function frame(now) {
     const gs = 1 + pulse * 0.12 + gateFlare * 0.35;
     gateBeam.scale.set(gs, gs, 1);
     if (gateBeamMat) gateBeamMat.color.setHSL(0.11, 0.85, 0.6 + gateFlare * 0.2);
+    // the rally column: on while two head or fewer are loose, pulsing gold
+    if (rallyBeam) {
+      const on = running && !over && looseCount() > 0 && looseCount() <= 2;
+      rallyBeam.visible = on;
+      if (on) {
+        rallyBeam.material.opacity = 0.26 + 0.14 * Math.sin(t * 3.2);
+        rallyBeam.rotation.y += dt * 0.8;
+        const rs = 1 + 0.1 * Math.sin(t * 3.2 + 1);
+        rallyBeam.scale.set(rs, 1, rs);
+      }
+    }
     for (const f of pennants) f.rotation.y = Math.PI / 2 + Math.sin(t * 3.4 + f.userData.ph * 0.8) * 0.34;
     for (const a of gateArrows) {
       a.material.opacity = 0.3 + 0.5 * Math.max(0, Math.sin(t * 2.4 - a.userData.i * 0.7));
