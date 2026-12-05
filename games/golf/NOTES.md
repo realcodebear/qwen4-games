@@ -1,105 +1,103 @@
 # golf — NOTES
 
-## Iteration 28 (R24 — PLAY-TESTED ROUND: LIGHT, HUD, CAMERA, JUICE, SCORECARD)
+## Iteration 29 (R25 — FULL PLAYTHROUGH POLISH: THE PICTURE WAS NIGHT, THE CARD DIDN'T FIT, THE HUD COLLIDED)
 
-This round I actually PLAYED it (18 screenshots: menu, level select, hole 1 aiming/firing/sinking,
-holes 5/10/16/19/20/21, the round card, shard rush) and listed what a harsh reviewer would see.
+Brief for this round: start screen → play → win/lose → restart, zero console errors, steady 60 fps,
+every rough edge fixed. I played it properly again (17 shots: menu, level select, aiming, a real
+mouse putt, the roll, holes 2/5/10/16/21, the sink celebration, the scorecard, the round card,
+shard rush, restart).
 
-### The 10 problems I could see at the start of this round
-1. **The world was NIGHT, not pastel.** Exposure 0.98 + 0.60 hemi fill: the fairway, the regolith
-   and the boulders all sat in the same dark navy value. The brief's own words are "soft pastel".
-2. **The scorecard was an empty panel.** On hole 1, Tab / SCORECARD showed a title and one button —
-   the one screen that sells 21 holes of content said nothing.
-3. **HUD text sat on top of other HUD text.** The hole title card (top 224 px) landed straight
-   through the HOT STREAK pill (top 212 px) on every hole with a streak — illegible on 21.
-4. **Dead HUD chips.** "ROUND 0" was zero on every hole you were on, "MAX 8" was unexplained, and
-   the "TO THE PIN" gradient bar meant nothing.
-5. **The camera cut the pin off the frame** on the long holes (19-21, 18 m of lane) — the 16 m
-   distance ceiling meant the one thing you aim at was off screen.
-6. **No juice while the ball moved.** Trail beads were additive at 0.20-0.40 lightness (a grey
-   smudge) and the roll emitted two 7 cm boxes every 55 ms — a fast putt looked like a marble
-   sliding on glass. The brief asks for moon-dust puffs on every bounce.
-7. **Nothing in the HUD told you how the hole was going** — no medal, no record, only a stroke count.
-8. **No reason to replay a finished hole** — the personal best existed only in the level-select grid.
-9. **The menu was a wall of eleven feature chips** that had grown every round and said nothing.
-10. **The Earth on the title screen was a grey-tan blob** (sun behind it → the whole disc was the
-    0.62 night floor), which is the single biggest piece of art on the first screen.
+### The 10 worst problems I could see at the start of this round
+1. **The game was still NIGHT.** R24's "light pass" shipped a picture whose ground, boulders and
+   platform hulls all sat in the same dark navy value as the sky. The brief's words are "soft
+   pastel sci-fi" and 15 of 17 frames read as a diorama at 2 am.
+2. **The scorecard showed 16 of 21 holes and sliced row 16 in half.** One 21-row table needs
+   640 px in a 676 px panel that also has a title and a pinned button — the screen that sells the
+   course could not display the course.
+3. **The camera went claustrophobic near the pin.** The 6.2 m floor made a 3 m tap-out a macro
+   lens: the ball 90 px across at the frame edge, the green off shot.
+4. **The roll camera and the aim camera disagreed.** The travel branch capped distance at 16 m
+   while the aim framing on the long holes now goes to 23+ m, so the camera punched IN the instant
+   the ball moved on holes 19-21.
+5. **The HOT STREAK pill sat on top of the HUD panel.** The card grows to 243 px with a two-line
+   hole tip; the pill and the message bar were pinned to fixed 212/272 px tops.
+6. **The rush clock sat on top of the 21-pip strip**, hiding pips 5-14 for the whole mode.
+7. **"MEDAL ★★★" before the first putt** — a small lie that has been on the list since R24.
+8. **The ball wore a black ring.** The R16 "hard dark contour" shell at 1.17× / 0.78 alpha reads
+   as a sticker outline at play size, especially against the now-lit regolith.
+9. **The trail beads were pale bubbles.** Additive beads tuned for a dark plain turned into a
+   chain of grey dots over a lit one; the ball looked like it was dragging soap.
+10. **Locked gear was seven identical grey circles**, and the message chip's fade-out left 200 ms
+    of ghost grey text floating over the regolith that looks like a rendering bug.
 
 ### What changed
-- **LIGHT PASS.** Exposure 0.98 → 1.13, hemi fill 0.60 → 0.95 (cool sky / warm ground), regolith
-  bounce 0.30 → 0.52, fog pushed out (62/300) and lightened, vignette 1.15 → 0.82, grade gain 1.05,
-  saturation 1.30, and the turf base #81d4ae → #68c99d so the fairway keeps its chroma against a
-  now-bright plain. The course finally reads as a toy under a sun instead of a diorama at 2 am.
-- **EARTH RELIT.** Night floor 0.62 → 0.95 and earthshine 0.09/0.14/0.26 → 0.13/0.19/0.36: the
-  planet is a pastel marble from every camera angle, including the title screen.
-- **HUD REBUILT AROUND GOALS.** "ROUND" became **BEST** (your record on this hole, from the save
-  file); "TO THE PIN" moved next to **TO SINK** and gained a **MEDAL ★★★** chip that shows the
-  stars you would bank if the next putt dropped. The title card moved to 272 px so nothing overlaps.
-- **SCORECARD IS NOW A PROGRESS REPORT.** The in-game card always renders the whole 21-hole table
-  (par, your best under the hole name, shards); only the round card keeps its short list.
-- **CAMERA CEILING FOLLOWS THE PIN** (`12 + pinDist()*0.62`, capped 23 m) so the flag is in frame
-  on holes 19-21 instead of clipped at the top edge.
-- **ROLL JUICE.** Trail beads are 1.7× brighter and now STRETCH along the direction of travel with
-  speed (a dash at 11 m/s, a dot at 1 m/s); the roll throws 2-4 dust puffs every 30 ms behind and
-  beside the contact patch, scaled by speed, with a new short-life parameter on the burst pool so
-  they fade like dust instead of lingering like confetti.
-- **Menu chips 11 → 7**, one line each.
+- **REAL DAYLIGHT PASS.** Regolith base albedo #6f6b82 → #a5a2b8 and material colour 0xb4b2c0 →
+  0xdad8e6, the distance falloff floor 0.50 → 0.92 and the far mix target lifted 2×, crater floors
+  softened (they had become big dark ovals once the base was bright), boulders up a value step so
+  they still sit ON the plain, hull plating #67618f → #8f88b8 (the platforms were black boxes with
+  a green lid), hemi fill 0.95 → 1.18, env 0.40 → 0.62, fog 0x2a2950 → 0x474672, exposure 1.13 →
+  1.17. The plain is now a lit lunar surface under a black sky, which is what the brief describes.
+- **SCORECARD REBUILT AS TWO COLUMNS.** New `courseCardHTML()`: holes 1-11 | 12-21, each row
+  number / name / par / your score / shards, the live hole highlighted, plus a summary strip
+  (course par, played, strokes, ★, ◆). All 21 holes on screen with room to spare; the round card
+  keeps its old short table.
+- **CAMERA.** Framing floor 6.2 → 8.0 m (a tap-out reads as a putt, not a macro), ceiling now
+  `13 + pinDist*0.78` capped at 26 m so an 18 m lane still contains its own flag, and the travel
+  branch uses exactly the aim rule (the 16 m cap is gone) so the cut into the roll is invisible.
+- **HUD LAYOUT IS MEASURED, NOT GUESSED.** `--hudh` is written from the card's real offsetHeight
+  every HUD tick; the streak pill and the message bar hang off it. The pip row now carries a
+  per-hole tooltip (name, par, your best) and scales on hover, so it is a readout, not decoration.
+  The rush clock hides the pip strip instead of covering it.
+- **HONEST MEDAL CHIP.** Before the first stroke it says `MEDAL PAR ★★★` (the target); once you
+  are putting it shows the medal you are on pace for. "MOON PTS … live" became "… if holed".
+- **BALL AND TRAIL RETUNED FOR A LIT WORLD.** Contour shell 1.17× → 1.10×, alpha 0.78 → 0.52,
+  colour lifted; trail beads 45 % smaller, fully saturated, so the ribbon reads as light again.
+- **Message chip fades in 0.11 s** instead of 0.18 s (the ghost-text window is nearly gone), and
+  locked gear keeps its own colour at low saturation so the reward row shows what you are working
+  towards.
 
 ### Still weak (honest — the next round starts here)
-1. **Hole 21 is still visual noise** — six mechanics at one scale, dark boulders, and the lane
-   still fills the frame edge to edge. It needs a rebuild, not a tweak.
-2. **The purple haze band at the horizon** is still there in the mid-ground and flattens the sky.
-3. **No new mechanic or hole this round** — R24 was light/HUD/juice. The content is still 21 holes
-   that all landed by R23.
-4. **No daily seed, no modifiers, no fail state beyond the stroke cap.** "One more try" is still
-   carried only by the personal best.
-5. **Speed streaks are still missing** — the mag rail and a full-power putt go fast with no lines.
-6. **Level select: the third row is behind a fade mask** and looks clipped; gear spheres are all
-   identical grey until earned, so the reward row reads as seven empty circles.
-7. **Turf is still flat** (open since R22) and the bunker still reads as a beige blob.
-8. **The 21-pip row top-right is still inert decoration.**
-9. **The medal chip shows ★★★ before the first putt**, which is a small lie.
-10. **The end card's "0 MOON PTS" and the HUD's live total can disagree** (open since R14).
+1. **The Earth on the title screen is a grey-olive disc** while the in-game one is a lovely blue
+   marble. Same object, same per-frame anchor, different phase/lighting read. It is the biggest
+   single piece of art on the first screen and it still does not pay.
+2. **Hole 21 is still visual noise** — six mechanics at one scale, the far green washes out to
+   near-white mint, and the pin is a 12 px flag at the top edge. It needs a rebuild, not a tweak.
+3. **Turf is still flat** (open since R22) and the bunker still reads as a beige blob.
+4. **The mid-ground craters now read as big soft "eyes"** on the plain at 20-60 m. Better than
+   before, but the tiling is findable.
+5. **No new mechanic or hole this round** — R25 was picture, layout and camera. Content is still
+   the 21 holes that landed by R23.
+6. **No speed streaks** (open since R23): the mag rail and a full-power putt still go fast with no
+   lines. The trail is the only motion cue.
+7. **No daily seed, no modifiers, no fail state beyond the stroke cap.** "One more try" is still
+   carried only by the personal best and the rush clock.
+8. **The roll dust is invisible at the play camera.** 7 cm additive chips at 8-12 m are 1-2 px;
+   the brief's "moon-dust puffs on every bounce" is nominally implemented and practically absent.
+9. **The pylon light cones still have a visible silhouette** where they meet the turf.
+10. **Nobody has verified a full 21-hole round end to end.** Every sink test in this round used
+    `__M.sink()`; the stroke-cap pick-up path and the real end-of-round card have not been played
+    through since R23.
 
-## Iteration 27 (R23 — NEW CONTENT: TWO NEW MECHANICS, THREE NEW HOLES, A SEVENTH BALL)
+## Iteration 28 (R24 — light, HUD, camera, juice, scorecard)
+Played it and listed 10 problems: the world was night not pastel, the scorecard was an empty
+panel, HUD text overlapped, dead chips, the camera cut the pin off on long holes, no roll juice,
+no medal/record in the HUD, no reason to replay, a wall of menu chips, a grey Earth. Fixed with an
+exposure/fill lift, a full 21-row scorecard, a pin-following camera ceiling, stretched trail beads
+and roll dust, BEST/MEDAL chips, and menu chips 11 → 7.
 
-Brief for this round: add real content; everything old keeps working. Zero console errors in every
-state I could reach (menu, level select, shard rush, every one of the 21 holes, a sink, a smash).
-
-Problems then: no new content in five rounds, nothing destroyable, nothing that GIVES speed, no
-new reward, a stale menu, no way to fire a shot from the harness, a hole map that could not draw
-rails or rocks, boulders built 3 m tall, and a smash that bounced the ball back.
-
-What changed: **MAG RAILS** (`magRail`, a recessed channel that pumps the ball to the rail's speed
-— the first thing in the game that gives you speed, and the aim preview runs the same `stepBall`);
-**CRACKER BOULDERS** (`cracker`, real sphere colliders that take `imp*smash - 1.6` and shatter into
-pooled rock debris, letting the ball through at 60 % instead of bouncing); **holes 19-21** (SHATTER
-POINT, MAG RAIL, SMASH AND RUN — course is now 21 holes / par 84); the 7th ball **QUASAR CORE**;
-map glyphs, legend entries and hazard pills for both; blast doors re-phase on hole load.
-
-Still weak after R23 (most are fixed now or carried into R24's list): holes 19-21 unplayed, the mag
-rail has no collider of its own, debris chips read as confetti, boulders are navy blobs, no speed
-streaks, flat turf, an inert pip row, gust pods without colliders, no daily seed.
+## Iteration 27 (R23 — new content)
+MAG RAILS, CRACKER BOULDERS, holes 19-21 (SHATTER POINT, MAG RAIL, SMASH AND RUN), the 7th ball
+QUASAR CORE, map glyphs and legend entries. Course is 21 holes / par 84.
 
 ## History (earlier rounds, summarised)
-- **R22** — art direction: the mid-ground band exists, the purple haze is gone, the sky is space
-  again, the pylons are lamps, messages docked left.
-- **R21** — bugs/controls/feel: ball livery, turn ring, cup beacon, menu footer.
-- **R20** — playthrough polish: regolith void fixed, sink celebration, one modal at a time.
-- **R19** — readability + rewards: live hole map, hazard briefing, gust lanes made visible.
-- **R18** — crumble bridges, gust lanes, holes 16-18; shard sigils toned down.
-- **R17** — art direction: Earth relit, regolith rebuilt, boulders to the skyline, power gauge.
-- **R16** — bugs, camera and the first ten seconds.
-- **R15** — full playthrough polish: analytic framing, lane yaw, level select with difficulty.
-- **R14** — moon points, hot streak, 5 ranks, reactive sound, lathe-cut gems.
-- **R12** — lighting/art pass: exposure, bloom, mountain rings, craters, frosted HUD.
-- **R11** — camera around the ball, pin chevron, world relit to daylight.
-- **R10** — playthrough polish: ghost comet, aim contrast, end-card loop, scorecard.
-- **R09** — camera, hazard legibility, rush depth, real rift geometry.
-- **R08** — new content: SHARD RUSH mode, jet vent, rogue pod drifter, rifts, holes 10-12.
-- **R07** — art direction: grade pass, faceted crystals, light masts, crater relief.
-- **R06** — controls and the first ten seconds.
-- **R05** — compact HUD, bloom retune, contact disc, shards as a -1 mulligan, gear perks.
+- **R22** — art direction: mid-ground band, purple haze gone, pylons are lamps, messages docked left.
+- **R21** — ball livery, turn ring, cup beacon, menu footer. **R20** — regolith void, sink celebration, one modal at a time.
+- **R19** — live hole map, hazard briefing, visible gust lanes. **R18** — crumble bridges, holes 16-18.
+- **R17** — Earth relit, regolith rebuilt, boulders to the skyline, power gauge. **R16** — bugs, camera, first ten seconds.
+- **R15** — analytic framing, lane yaw, level select with difficulty. **R14** — moon points, hot streak, ranks, reactive sound.
+- **R12** — lighting/art pass: exposure, bloom, mountain rings, craters, frosted HUD. **R11** — camera around the ball, world relit.
+- **R10** — ghost comet, aim contrast, end-card loop, scorecard. **R09** — camera, hazard legibility, rush depth, rift geometry.
+- **R08** — SHARD RUSH mode, jet vent, rogue pod drifter, rifts, holes 10-12. **R07** — grade pass, faceted crystals, light masts.
+- **R06** — controls and the first ten seconds. **R05** — compact HUD, contact disc, shards as a mulligan, gear perks.
 - **R04** — collectible goal, unlocks, ball skins, horizon rocks, sink beam.
-- **R01-R03** — first build: nine holes, level select, moon theme, windmill/loop/mover, audio,
-  particles, lighting rig + bloom, hit-stop / fov punch / squash, IBL, recessed cup, confetti.
+- **R01-R03** — first build: nine holes, level select, moon theme, windmill/loop/mover, audio, particles, bloom, hit-stop, IBL, confetti.
