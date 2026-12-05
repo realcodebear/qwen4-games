@@ -227,9 +227,12 @@ button.small{font-size:17px;padding:11px 26px;margin:0 6px}
 .dk:hover{transform:translateY(-8px) scale(1.03);box-shadow:0 10px 0 rgba(150,96,32,.3),0 22px 32px rgba(0,40,60,.45),0 0 26px rgba(255,180,70,.6)}
 .dk .dkn{position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:#ff7a2f;color:#fff;font-size:11px;font-weight:bold;
  padding:2px 10px;border-radius:10px;box-shadow:0 2px 0 rgba(150,60,0,.4)}
-.dk .dki{width:52px;height:52px;border-radius:50%;margin:6px auto 8px;position:relative;
- display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:bold;color:#fff;letter-spacing:.5px;
- text-shadow:0 2px 3px rgba(0,30,60,.55);box-shadow:inset 0 -7px 10px rgba(0,0,0,.18),0 3px 6px rgba(0,40,60,.25)}
+.dk .dki{width:56px;height:56px;border-radius:50%;margin:8px auto 10px;position:relative;
+ display:flex;align-items:center;justify-content:center;color:#fff;
+ filter:drop-shadow(0 2px 2px rgba(0,30,60,.45));
+ box-shadow:inset 0 -7px 10px rgba(0,0,0,.2),0 3px 6px rgba(0,40,60,.25),0 0 0 3px rgba(255,255,255,.75)}
+.dk:hover .dki{animation:dkiPop .4s ease-out}
+@keyframes dkiPop{0%{transform:scale(1)}45%{transform:scale(1.18)}100%{transform:scale(1)}}
 #draft{background:radial-gradient(ellipse 62% 54% at 50% 48%,rgba(3,38,62,.80) 0%,rgba(3,34,56,.62) 55%,rgba(3,30,52,.34) 100%)}
 .dk .dkn2{font-size:16px;font-weight:bold;color:#0b6280;line-height:1.15;text-shadow:0 1px 0 #fff;margin-bottom:5px}
 .dk .dkd{font-size:12px;color:#5a7783;line-height:1.35;font-weight:bold}
@@ -287,7 +290,7 @@ button.small{font-size:17px;padding:11px 26px;margin:0 6px}
   <h1>SANDCASTLE<br>DEFENSE</h1>
   <p class="how">Crabs, gulls, shellbacks, sandworms, tide jellies and reef medics all want your castle.<br>Pick a build card, click the sand &mdash; <b>hold 15 beaches, then brave the Endless Tide</b>.</p>
   <p class="how" style="font-size:15px">Clear a wave, pick one of <b>three tide gifts</b>, and spend your shells on <b>two powers</b>: <b>Q</b> Tidal Wave shoves the whole pack back, <b>E</b> Sand Mend rebuilds the castle.</p>
-  <p class="keys"><kbd>1</kbd>&ndash;<kbd>6</kbd> pick a build &nbsp;&middot;&nbsp; <kbd>Click</kbd> place / select &nbsp;&middot;&nbsp; <kbd>U</kbd> upgrade &nbsp;&middot;&nbsp; <kbd>X</kbd> sell &nbsp;&middot;&nbsp; <kbd>Q</kbd>/<kbd>E</kbd> powers &nbsp;&middot;&nbsp; <kbd>Esc</kbd> cancel &nbsp;&middot;&nbsp; <kbd>Space</kbd> call wave early &nbsp;&middot;&nbsp; <kbd>P</kbd> pause &nbsp;&middot;&nbsp; <kbd>F</kbd> speed</p>
+  <p class="keys"><kbd>1</kbd>&ndash;<kbd>6</kbd> pick a build &nbsp;&middot;&nbsp; <kbd>Click</kbd> place / select &nbsp;&middot;&nbsp; <kbd>U</kbd> upgrade &nbsp;&middot;&nbsp; <kbd>X</kbd> sell &nbsp;&middot;&nbsp; <kbd>Q</kbd>/<kbd>E</kbd> powers &nbsp;&middot;&nbsp; <kbd>Esc</kbd> cancel &nbsp;&middot;&nbsp; <kbd>Space</kbd> call wave early &nbsp;&middot;&nbsp; <kbd>P</kbd> pause &nbsp;&middot;&nbsp; <kbd>F</kbd> speed &nbsp;&middot;&nbsp; <kbd>Wheel</kbd>/<kbd>Z</kbd> zoom</p>
   <button id="btnplay">PLAY</button>
 </div>
 <div class="overlay hidden" id="levels">
@@ -343,6 +346,19 @@ const ISLAND_R = 14.6, SAND_R = 13.6, BURROW_R = 11.7;
 const CASTLE_ATK = 4.3, BUILD_MIN = 4.7, BUILD_MAX = 12.5;
 const clamp = (v,a,b)=>v<a?a:v>b?b:v;
 const lerp = (a,b,t)=>a+(b-a)*t;
+// ---- shared geometry cache -------------------------------------------------
+// Every crab used to build ~25 fresh SphereGeometry/CylinderGeometry objects and
+// nothing ever disposed them: a long Endless run allocated thousands of GPU
+// buffers and hitched. One cache for every static geometry in the game instead.
+const _gcache=new Map();
+function _geo(k,make){ let g=_gcache.get(k); if(!g){ g=make(); _gcache.set(k,g); } return g; }
+const SPH =(...a)=>_geo('s'+a.join(),()=>new THREE.SphereGeometry(...a));
+const CON =(...a)=>_geo('c'+a.join(),()=>new THREE.ConeGeometry(...a));
+const CYL =(...a)=>_geo('y'+a.join(),()=>new THREE.CylinderGeometry(...a));
+const TOR =(...a)=>_geo('t'+a.join(),()=>new THREE.TorusGeometry(...a));
+const CIR =(...a)=>_geo('r'+a.join(),()=>new THREE.CircleGeometry(...a));
+const RING=(...a)=>_geo('g'+a.join(),()=>new THREE.RingGeometry(...a));
+const CLODS=[.10,.14,.18,.12,.16];
 const sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 const SEA_Y=-.55;
 // ---- SHAPE OF THE ISLAND -------------------------------------------------
@@ -395,8 +411,11 @@ addEventListener('resize', ()=>{
 });
 
 // lights
-const hemi = new THREE.HemisphereLight(0xa6e0ff, 0xffcd82, .80); scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff0cf, 2.15);
+// Lighting contrast pass: the old rig (hemi .8 + sun 2.15 + env .42) washed every
+// surface to the same pale pastel, so crabs, sand and castle all sat at one value.
+// Lower ambient + a harder key gives readable shadows and colour separation.
+const hemi = new THREE.HemisphereLight(0x8fd4f6, 0xffcd82, .56); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff2d6, 2.55);
 sun.position.set(-26, 26, 15);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048,2048);
@@ -424,7 +443,7 @@ const bounce2 = new THREE.DirectionalLight(0xffd9a0, .34); bounce2.position.set(
   const et=new THREE.CanvasTexture(c); et.colorSpace=THREE.SRGBColorSpace; et.mapping=THREE.EquirectangularReflectionMapping;
   const pm=new THREE.PMREMGenerator(renderer);
   scene.environment=pm.fromEquirectangular(et).texture;
-  scene.environmentIntensity=.42;
+  scene.environmentIntensity=.5;
   pm.dispose(); et.dispose();
 }
 
@@ -595,7 +614,7 @@ function bangTexture(){
 
 // ============ WORLD ============
 // sky dome
-const sky = new THREE.Mesh(new THREE.SphereGeometry(220,32,20),
+const sky = new THREE.Mesh(SPH(220,32,20),
   new THREE.MeshBasicMaterial({map:tex(skyTexture()), side:THREE.BackSide, fog:false, depthWrite:false}));
 scene.add(sky);
 // Fog is for the islets ONLY: the camera sits ~21-44 units from the island, so
@@ -702,7 +721,7 @@ const seaMat = new THREE.ShaderMaterial({
       col=mix(col,vec3(0.95,0.99,1.0),foam);
       // atmospheric haze: the frame only reaches d~42 at the top, so the haze has
       // to start much closer than the old 34..125 ramp or there is no horizon at all
-      float hz=smoothstep(25.0,54.0,d);
+      float hz=smoothstep(34.0,74.0,d);
       col=mix(col,mix(uHor,uHor*vec3(0.93,0.98,1.0),0.5),hz);
       col+=vec3(0.10,0.09,0.06)*pow(max(0.0,cos(ang-2.61)),6.0)*smoothstep(10.0,34.0,d)*hz;
       float alpha=mix(0.70,1.0,smoothstep(-0.5,4.5,sh));
@@ -712,7 +731,7 @@ const seaMat = new THREE.ShaderMaterial({
       #include <colorspace_fragment>
     }`
 });
-const seaGeo=new THREE.CircleGeometry(210,110); seaGeo.rotateX(-Math.PI/2);
+const seaGeo=CIR(210,110); seaGeo.rotateX(-Math.PI/2);
 const sea = new THREE.Mesh(seaGeo, seaMat);
 sea.position.y = -.55; sea.renderOrder = 1; scene.add(sea);
 // distant islets: a pale hazy land ring so the open water reads as an ocean with a
@@ -720,7 +739,7 @@ sea.position.y = -.55; sea.renderOrder = 1; scene.add(sea);
 {
   const near=new THREE.MeshStandardMaterial({color:0x63bd8e, roughness:1, envMapIntensity:.15, fog:true});
   const far=new THREE.MeshStandardMaterial({color:0x8fc4d8, roughness:1, envMapIntensity:.1, fog:true});
-  const G=new THREE.SphereGeometry(1,14,9);
+  const G=SPH(1,14,9);
   const put=(a,r,sy,sx,mat,y)=>{
     const h=new THREE.Mesh(G,mat);
     h.position.set(Math.cos(a)*r,y,Math.sin(a)*r);
@@ -830,7 +849,7 @@ for(let i=0;i<8;i++){
   const cl = new THREE.Group();
   const n = 3+(Math.random()*3|0);
   for(let j=0;j<n;j++){
-    const s = new THREE.Mesh(new THREE.SphereGeometry(2+Math.random()*2.4, 9, 7), cloudMat);
+    const s = new THREE.Mesh(SPH(2+Math.random()*2.4, 9, 7), cloudMat);
     s.position.set(j*2.8-n, Math.random()*.9, Math.random()*1.8);
     s.scale.y = .5; cl.add(s);
   }
@@ -877,13 +896,13 @@ const nutMat = new THREE.MeshStandardMaterial({color:0x6b4a25, roughness:.8});
 const TRUNK_GEOS=[], FROND_HOLD=[];
 for(let i=0;i<6;i++){
   const t=i/6;
-  TRUNK_GEOS.push({geo:new THREE.CylinderGeometry(.30-.035*i,.36-.035*i,1.15,8),
+  TRUNK_GEOS.push({geo:CYL(.30-.035*i,.36-.035*i,1.15,8),
     pos:[t*t*1.5*.55, i*1.15*.86+1.15*.5, 0], rot:[0,0,-t*.5]});
-  TRUNK_GEOS.push({geo:new THREE.TorusGeometry(.33-.035*i,.055,5,9),
+  TRUNK_GEOS.push({geo:TOR(.33-.035*i,.055,5,9),
     pos:[t*t*1.5*.55, i*1.15*.86+1.15*.94, 0], rot:[Math.PI/2,0,0]});
 }
 for(let i=0;i<7;i++) FROND_HOLD.push({rot:[0, i/7*Math.PI*2, -.42-(i%2)*.3]});
-const NUT_GEOS=[0,1,2].map(i=>({geo:new THREE.SphereGeometry(.22,7,6),
+const NUT_GEOS=[0,1,2].map(i=>({geo:SPH(.22,7,6),
   pos:[Math.cos(i*2.1)*.3,-.25,Math.sin(i*2.1)*.3]}));
 function makePalm(x,z,rot,scale){
   const p = new THREE.Group();
@@ -918,7 +937,7 @@ const shellMat = new THREE.MeshStandardMaterial({color:0xfff0dd, roughness:.55})
   const starGeo = new THREE.ExtrudeGeometry(shp,{depth:.1,bevelEnabled:true,bevelSize:.07,bevelThickness:.06,bevelSegments:2,curveSegments:2});
   starGeo.rotateX(-Math.PI/2);
   const deco = new THREE.InstancedMesh(starGeo, starMat, 7);
-  const deco2 = new THREE.InstancedMesh(new THREE.SphereGeometry(.18,8,6,0,6.283,0,1.9), shellMat, 12);
+  const deco2 = new THREE.InstancedMesh(SPH(.18,8,6,0,6.283,0,1.9), shellMat, 12);
   const d=new THREE.Object3D();
   for(let i=0;i<7;i++){
     const a=Math.random()*6.28, r=5.5+Math.random()*6.5;
@@ -958,7 +977,7 @@ const shellMat = new THREE.MeshStandardMaterial({color:0xfff0dd, roughness:.55})
   // sea grass: five blades merged into one tuft, instanced around the dunes
   const blades=[];
   for(let i=0;i<5;i++){
-    const g=new THREE.ConeGeometry(.055,.72,4,1,true);
+    const g=CON(.055,.72,4,1,true);
     g.translate(0,.36,0);
     g.rotateX((rnd()-.5)*.55); g.rotateZ((rnd()-.5)*.55);
     g.rotateY(i/5*6.283); g.translate((rnd()-.5)*.18,0,(rnd()-.5)*.18);
@@ -978,9 +997,9 @@ const shellMat = new THREE.MeshStandardMaterial({color:0xfff0dd, roughness:.55})
   grass.castShadow=true; scene.add(grass);
   // driftwood: a leaning log with a fork, near the tide line
   const wp=[];
-  { const log=new THREE.CylinderGeometry(.16,.22,2.4,7); log.rotateZ(Math.PI/2); log.translate(0,.18,0); wp.push(log);
-    const br=new THREE.CylinderGeometry(.07,.11,.9,6); br.rotateZ(1.0); br.translate(.7,.5,0); wp.push(br);
-    const br2=new THREE.CylinderGeometry(.06,.09,.7,6); br2.rotateZ(-.7); br2.translate(-.8,.42,.1); wp.push(br2); }
+  { const log=CYL(.16,.22,2.4,7); log.rotateZ(Math.PI/2); log.translate(0,.18,0); wp.push(log);
+    const br=CYL(.07,.11,.9,6); br.rotateZ(1.0); br.translate(.7,.5,0); wp.push(br);
+    const br2=CYL(.06,.09,.7,6); br2.rotateZ(-.7); br2.translate(-.8,.42,.1); wp.push(br2); }
   const woodGeo=mergeGeometries(wp,false);
   const wood=new THREE.InstancedMesh(woodGeo,
     new THREE.MeshStandardMaterial({color:0x9c7a55,roughness:.95}),6);
@@ -1014,18 +1033,18 @@ const CASTLE_H = 4.3;
     }
   };
   const tier = (r,h,y,mat)=>{
-    const t=new THREE.Mesh(new THREE.CylinderGeometry(r,r*1.02,h,28), mat);
+    const t=new THREE.Mesh(CYL(r,r*1.02,h,28), mat);
     t.position.y=y+h/2; t.castShadow=t.receiveShadow=true; castle.add(t);
     // rounded top lip so tiers do not read as raw cylinders
-    const lip=new THREE.Mesh(new THREE.TorusGeometry(r-.06,.1,6,28), mat);
+    const lip=new THREE.Mesh(TOR(r-.06,.1,6,28), mat);
     lip.rotation.x=Math.PI/2; lip.position.y=y+h-.06; lip.castShadow=true; castle.add(lip);
     // painted trim band so the tiers do not blend into the sand
-    const trim=new THREE.Mesh(new THREE.TorusGeometry(r*1.005,.075,6,30), CASTLE_TRIM);
+    const trim=new THREE.Mesh(TOR(r*1.005,.075,6,30), CASTLE_TRIM);
     trim.rotation.x=Math.PI/2; trim.position.y=y+.16; castle.add(trim);
     return y+h;
   };
   // base skirt + terraces
-  const skirt=new THREE.Mesh(new THREE.CylinderGeometry(3.65,4.05,.4,32), dark);
+  const skirt=new THREE.Mesh(CYL(3.65,4.05,.4,32), dark);
   skirt.position.y=.2; skirt.receiveShadow=true; castle.add(skirt);
   let y = tier(3.15,1.4,.4,mid);
   crenel(castle,2.95,y,11,.46,mid);
@@ -1036,11 +1055,11 @@ const CASTLE_H = 4.3;
   // corner turrets tucked into the outer wall, domed caps
   for(let i=0;i<4;i++){
     const a=i/4*Math.PI*2+Math.PI/4, r=2.75;
-    const t=new THREE.Mesh(new THREE.CylinderGeometry(.5,.62,2.0,14), light);
+    const t=new THREE.Mesh(CYL(.5,.62,2.0,14), light);
     t.position.set(Math.cos(a)*r,1.0,Math.sin(a)*r); t.castShadow=true; castle.add(t);
-    const cap=new THREE.Mesh(new THREE.SphereGeometry(.56,12,8,0,6.283,0,1.35), mid);
+    const cap=new THREE.Mesh(SPH(.56,12,8,0,6.283,0,1.35), mid);
     cap.position.set(Math.cos(a)*r,1.98,Math.sin(a)*r); cap.castShadow=true; castle.add(cap);
-    const pole=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,.62,5),
+    const pole=new THREE.Mesh(CYL(.03,.03,.62,5),
       new THREE.MeshStandardMaterial({color:0xf0f2f5,roughness:.4}));
     pole.position.set(Math.cos(a)*r,2.6,Math.sin(a)*r); castle.add(pole);
     const fl=new THREE.Mesh(new THREE.PlaneGeometry(.4,.24),
@@ -1049,11 +1068,11 @@ const CASTLE_H = 4.3;
   }
   // gate: arch cut into the front tier
   const gateMat=new THREE.MeshStandardMaterial({color:0x6b4520, roughness:.8});
-  const opening=new THREE.Mesh(new THREE.CircleGeometry(.62,18,0,Math.PI), gateMat);
+  const opening=new THREE.Mesh(CIR(.62,18,0,Math.PI), gateMat);
   opening.position.set(0,.85,3.16); castle.add(opening);
   const jamb=new THREE.Mesh(new THREE.PlaneGeometry(1.24,.85), gateMat);
   jamb.position.set(0,.43,3.16); castle.add(jamb);
-  const frame=new THREE.Mesh(new THREE.TorusGeometry(.78,.19,7,18,Math.PI), light);
+  const frame=new THREE.Mesh(TOR(.78,.19,7,18,Math.PI), light);
   frame.position.set(0,.85,3.2); frame.castShadow=true; castle.add(frame);
   for(const s of [-1,1]){
     const post=new THREE.Mesh(new RoundedBoxGeometry(.34,1.35,.34,2,.08), light);
@@ -1062,7 +1081,7 @@ const CASTLE_H = 4.3;
   const lintel=new THREE.Mesh(new RoundedBoxGeometry(2.2,.34,.5,2,.1), mid);
   lintel.position.set(0,1.66,3.18); lintel.castShadow=true; castle.add(lintel);
   // keep + flag
-  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,1.7,6),
+  const pole=new THREE.Mesh(CYL(.055,.055,1.7,6),
     new THREE.MeshStandardMaterial({color:0xa8adbb, roughness:.35, metalness:.5}));
   pole.position.y=y+.85; castle.add(pole);
   const flag=new THREE.Mesh(new THREE.PlaneGeometry(1.15,.62,6,1),
@@ -1076,49 +1095,59 @@ castle.scale.setScalar(.92);
 scene.add(castle);
 // contact shadow under the castle so it sits in the sand instead of floating
 {
-  const g=new THREE.Mesh(new THREE.CircleGeometry(4.9,32),
+  const g=new THREE.Mesh(CIR(4.9,32),
     new THREE.MeshBasicMaterial({map:softTexture(), color:0x8a6534, transparent:true, opacity:.26,
       depthWrite:false}));
   g.rotation.x=-Math.PI/2; g.position.y=.022; g.renderOrder=1; g.scale.setScalar(.78); scene.add(g);
-  const gl=new THREE.Mesh(new THREE.CircleGeometry(6.4,32),
+  const gl=new THREE.Mesh(CIR(6.4,32),
     new THREE.MeshBasicMaterial({map:softTexture(), color:0xffe9b8, transparent:true, opacity:.07, depthWrite:false}));
   gl.rotation.x=-Math.PI/2; gl.position.y=.019; scene.add(gl);
 }
 // ============ BURROWS ============
 const burrowGroup = new THREE.Group(); scene.add(burrowGroup);
-const moundGeo = new THREE.SphereGeometry(1,12,8);
+const moundGeo = SPH(1,12,8);
+// A flat 0x2a1a0e disc read as a hole punched in the render — pure black void on
+// six beaches at once. A warm radial gradient gives the shaft real depth.
+const holeTex=(()=>{
+  const c=mkCanvas(128), g=c.getContext('2d');
+  const gr=g.createRadialGradient(64,64,4,64,64,64);
+  gr.addColorStop(0,'#0d0803'); gr.addColorStop(.45,'#2b1a0a');
+  gr.addColorStop(.78,'#5a3a18'); gr.addColorStop(1,'#8a5d2c');
+  g.fillStyle=gr; g.fillRect(0,0,128,128);
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
+})();
 function buildBurrows(angles){
   while(burrowGroup.children.length) burrowGroup.remove(burrowGroup.children[0]);
   const list = [];
-  const holeMat = new THREE.MeshBasicMaterial({color:0x2a1a0e});
+  const holeMat = new THREE.MeshBasicMaterial({map:holeTex});
   angles.forEach(a=>{
     const x = Math.cos(a)*BURROW_R, z = Math.sin(a)*BURROW_R;
     const g = new THREE.Group(); g.position.set(x,terrainY(x,z),z); g.rotation.y=-a;
     const mound = new THREE.Mesh(moundGeo, new THREE.MeshStandardMaterial({color:0xdcb475, roughness:.95}));
     mound.scale.set(1.5,.62,1.5); mound.position.y=-.06; mound.castShadow=mound.receiveShadow=true; g.add(mound);
     // a funnel down into the dark so the hole has depth
-    const funnel = new THREE.Mesh(new THREE.CylinderGeometry(.72,.22,.85,20,1,true),
+    const funnel = new THREE.Mesh(CYL(.72,.22,.85,20,1,true),
       new THREE.MeshStandardMaterial({color:0x35240f, roughness:1, side:THREE.DoubleSide}));
     funnel.position.y=.34; g.add(funnel);
-    const hole = new THREE.Mesh(new THREE.CircleGeometry(.7,20), holeMat);
+    const hole = new THREE.Mesh(CIR(.66,22), holeMat);
     hole.rotation.x=-Math.PI/2; hole.position.y=.62; g.add(hole);
-    const innerRim = new THREE.Mesh(new THREE.TorusGeometry(.73,.12,7,22),
-      new THREE.MeshStandardMaterial({color:0x55391a, roughness:.95}));
+    const innerRim = new THREE.Mesh(TOR(.70,.13,7,22),
+      new THREE.MeshStandardMaterial({color:0x6b4620, roughness:.95}));
     innerRim.rotation.x=-Math.PI/2; innerRim.position.y=.62; g.add(innerRim);
     // crumbled lip of the dug-up sand, warm and dark, not a pale ring
-    const holeRim = new THREE.Mesh(new THREE.TorusGeometry(.98,.24,8,24),
+    const holeRim = new THREE.Mesh(TOR(.98,.24,8,24),
       new THREE.MeshStandardMaterial({color:0xc9974f, roughness:.95}));
     holeRim.rotation.x=-Math.PI/2; holeRim.position.y=.42; holeRim.castShadow=true; g.add(holeRim);
     // dug-up sand clods and pebbles thrown around the hole
     for(let i=0;i<9;i++){
-      const cl=new THREE.Mesh(new THREE.SphereGeometry(.1+Math.random()*.09,6,5),
+      const cl=new THREE.Mesh(SPH(CLODS[i%CLODS.length],6,5),
         new THREE.MeshStandardMaterial({color:i%3?0xd8ab68:0xb98a4c, roughness:.95}));
       const a=i/9*6.283+.4, rr=1.05+Math.random()*.5;
       cl.position.set(Math.cos(a)*rr,.06,Math.sin(a)*rr);
       cl.scale.y=.6; cl.castShadow=true; g.add(cl);
     }
     // warning glow (pulses when a wave is coming from here)
-    const warn = new THREE.Mesh(new THREE.RingGeometry(1.25,1.5,26),
+    const warn = new THREE.Mesh(RING(1.25,1.5,26),
       new THREE.MeshBasicMaterial({color:0xff5a3c, transparent:true, opacity:0, depthWrite:false, side:THREE.DoubleSide}));
     warn.rotation.x=-Math.PI/2; warn.position.y=.06; g.add(warn);
     burrowGroup.add(g);
@@ -1236,15 +1265,20 @@ function updateChunks(dt){
 // expanding rings
 const ringPool=[];
 for(let i=0;i<10;i++){
-  const m=new THREE.Mesh(new THREE.RingGeometry(.82,1,30),
-    new THREE.MeshBasicMaterial({color:0xfff1c4,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));
+  // a .18-thick annulus was a hairline at gameplay zoom: every ring in the game
+  // (spawn tells, boss stings, the tidal wave) was almost invisible
+  const m=new THREE.Mesh(RING(.62,1,34),
+    new THREE.MeshBasicMaterial({color:0xfff1c4,transparent:true,opacity:0,depthWrite:false,
+      depthTest:false,side:THREE.DoubleSide}));
   m.rotation.x=-Math.PI/2; m.visible=false; m.renderOrder=2; scene.add(m);
   ringPool.push({mesh:m,t:9,dur:1,max:1});
 }
 function ring(x,z,max,dur,color,y){
   const r=ringPool.find(r=>r.t>=r.dur)||ringPool[0];
   r.t=0; r.dur=dur||.5; r.max=max;
-  r.mesh.visible=true; r.mesh.position.set(x,y||.14,z);
+  // rings sat at a flat y=.14 and the dune relief (up to .075) plus the castle
+  // apron swallowed them: the whole tidal-wave power was invisible most of the time
+  r.mesh.visible=true; r.mesh.position.set(x, y!==undefined?y:terrainY(x,z)+.22, z);
   r.mesh.material.color.set(color||0xfff1c4);
 }
 function updateRings(dt){
@@ -1252,14 +1286,14 @@ function updateRings(dt){
     if(r.t>=r.dur){ r.mesh.visible=false; continue; }
     r.t+=dt; const f=Math.min(1,r.t/r.dur);
     r.mesh.scale.setScalar(.25+f*r.max);
-    r.mesh.material.opacity=(1-f)*(1-f)*.9;
+    r.mesh.material.opacity=(1-f)*(1-f*.55)*.95;
   }
 }
 
 // ground decals (sand splats)
 const decalPool=[];
 for(let i=0;i<14;i++){
-  const m=new THREE.Mesh(new THREE.CircleGeometry(1,20),
+  const m=new THREE.Mesh(CIR(1,20),
     new THREE.MeshBasicMaterial({map:softTexture(), color:0xc9a35f, transparent:true, opacity:0, depthWrite:false}));
   m.rotation.x=-Math.PI/2; m.visible=false; m.renderOrder=1; scene.add(m);
   decalPool.push({mesh:m,t:9,dur:1});
@@ -1267,7 +1301,7 @@ for(let i=0;i<14;i++){
 function decal(x,z,r,dur,color){
   const d=decalPool.find(d=>d.t>=d.dur)||decalPool[0];
   d.t=0; d.dur=dur||3; d.mesh.visible=true;
-  d.mesh.position.set(x,.025,z); d.mesh.scale.setScalar(r);
+  d.mesh.position.set(x,terrainY(x,z)+.055,z); d.mesh.scale.setScalar(r);
   d.mesh.rotation.z=Math.random()*6.28;
   d.mesh.material.color.set(color||0xc9a35f);
 }
@@ -1283,10 +1317,10 @@ function updateDecals(dt){
 const markPool=[];
 for(let i=0;i<8;i++){
   const g=new THREE.Group(); g.visible=false;
-  const disc=new THREE.Mesh(new THREE.CircleGeometry(1,26),
+  const disc=new THREE.Mesh(CIR(1,26),
     new THREE.MeshBasicMaterial({color:0xff7a3c, transparent:true, opacity:.22, depthWrite:false}));
   disc.rotation.x=-Math.PI/2; g.add(disc);
-  const edge=new THREE.Mesh(new THREE.RingGeometry(.9,1,26),
+  const edge=new THREE.Mesh(RING(.9,1,26),
     new THREE.MeshBasicMaterial({color:0xffd06a, transparent:true, opacity:.85, depthWrite:false, side:THREE.DoubleSide}));
   edge.rotation.x=-Math.PI/2; edge.position.y=.01; g.add(edge);
   g.renderOrder=2; scene.add(g);
@@ -1305,6 +1339,48 @@ function updateMarkers(dt){
   }
 }
 function killMarker(m){ if(!m) return; m.on=false; m.g.visible=false; }
+
+// ---- "build here" spots ----------------------------------------------------
+// New players stared at an empty beach with a 12s clock and no idea where a
+// tower would actually cover the path. Three pulsing pads sit between each
+// burrow and the castle until the first tower goes down.
+const spotGroup=new THREE.Group(); scene.add(spotGroup);
+const spotGeo=RING(1.05,1.45,28);
+function showBuildSpots(on){ spotGroup.visible=!!on; }
+function layoutBuildSpots(){
+  while(spotGroup.children.length) spotGroup.remove(spotGroup.children[0]);
+  const spots=[];
+  for(const b of burrows){
+    if(spots.length>=3) break;
+    const a=Math.atan2(b.z,b.x);
+    spots.push([Math.cos(a)*7.6,Math.sin(a)*7.6]);
+  }
+  while(spots.length<3) spots.push([0,8.2]);
+  for(const [x,z] of spots){
+    const g2=new THREE.Group();
+    g2.position.set(x,terrainY(x,z)+.07,z);
+    const m=new THREE.Mesh(spotGeo,new THREE.MeshBasicMaterial({color:0x2fe6ff,
+      transparent:true, opacity:.7, depthWrite:false, side:THREE.DoubleSide}));
+    m.rotation.x=-Math.PI/2; g2.add(m);
+    const glow=new THREE.Mesh(CIR(1.5,20),new THREE.MeshBasicMaterial({map:softTexture(),
+      color:0x9ff4ff, transparent:true, opacity:.42, depthWrite:false}));
+    glow.rotation.x=-Math.PI/2; glow.position.y=-.01; g2.add(glow);
+    g2.userData={ring:m,glow,t:Math.random()*6.28};
+    spotGroup.add(g2);
+  }
+}
+function updateBuildSpots(dt){
+  if(!spotGroup.visible) return;
+  for(const g2 of spotGroup.children){
+    const u=g2.userData;
+    u.t+=dt*3.4;
+    const p=.5+.5*Math.sin(u.t);
+    u.ring.material.opacity=.42+p*.5;
+    u.ring.scale.setScalar(.9+p*.2);
+    u.glow.material.opacity=.24+p*.3;
+    u.glow.scale.setScalar(.9+p*.14);
+  }
+}
 
 // "occluded enemy" markers
 const bangTex=bangTexture();
@@ -1374,14 +1450,14 @@ function updateBars(){
 // range indicator (ghost + selection)
 function makeRangeRing(){
   const g=new THREE.Group(); g.visible=false;
-  const disc=new THREE.Mesh(new THREE.CircleGeometry(1,48),
+  const disc=new THREE.Mesh(CIR(1,48),
     new THREE.MeshBasicMaterial({color:0x7dff9e, transparent:true, opacity:.15, depthWrite:false}));
   disc.rotation.x=-Math.PI/2; g.add(disc);
   // a thicker, brighter rim: a 1px hairline ring was invisible on bright sand
-  const edge=new THREE.Mesh(new THREE.RingGeometry(.955,1,64),
+  const edge=new THREE.Mesh(RING(.955,1,64),
     new THREE.MeshBasicMaterial({color:0x7dff9e, transparent:true, opacity:.95, depthWrite:false, side:THREE.DoubleSide}));
   edge.rotation.x=-Math.PI/2; edge.position.y=.012; g.add(edge);
-  const edge2=new THREE.Mesh(new THREE.RingGeometry(.90,1,64),
+  const edge2=new THREE.Mesh(RING(.90,1,64),
     new THREE.MeshBasicMaterial({color:0x7dff9e, transparent:true, opacity:.28, depthWrite:false, side:THREE.DoubleSide}));
   edge2.rotation.x=-Math.PI/2; edge2.position.y=.011; g.add(edge2);
   g.renderOrder=3; scene.add(g);
@@ -1507,9 +1583,11 @@ const FOES={
   medic:{hp:74,  spd:1.45, dmg:5,  reward:18, r:.85, heal:true, col:[0x7ef0cf,0x39c9a4,0xdcb571]},
 };
 const LEVELS=[
-  {name:'First Sandbox', shells:105, build:12, burrows:[0.15,3.29],
+  // R11 retune: a first run lost the castle inside 40 seconds (7 crabs at 1.2s on
+  // a 100 HP castle is not a tutorial, it is a coin flip). Fewer, slower, richer.
+  {name:'First Sandbox', shells:120, build:10, burrows:[0.15,3.29],
    hint:'Two burrows, one beach. Walls in front, Bucket Cannons behind them.',
-   waves:[[['crab',7,1.2]],[['crab',12,.85]],[['crab',10,.8],['hermit',6,1.0]]]},
+   waves:[[['crab',5,1.5]],[['crab',10,.95]],[['crab',9,.85],['hermit',5,1.0]]]},
   {name:'Twin Dunes', shells:130, build:12, burrows:[.7,2.44,3.84],
    waves:[[['crab',7,1.3]],[['crab',7,1.0],['hermit',5,1.1]],[['crab',11,.85]],[['hermit',9,.8],['crab',6,.9]]]},
   {name:'Gull Patrol', shells:140, build:12, tag:'GULLS', new:'gulls', hint:'Gulls fly over walls and dive straight at the castle.', burrows:[0,1.57,3.14,4.71],
@@ -1631,8 +1709,23 @@ const PERKS=[
     for(const b of buildings){ if(b.dead) continue; b.maxHp=Math.round(b.maxHp*1.4); b.hp=b.maxHp; if(b.bar) barSet(b.bar,1,.49); }
   }},
 ];
-const PERK_GLYPH={dmg:'DMG',rate:'RPM',range:'RNG',income:'$$',castle:'HP',regen:'REC',
-  crit:'x2',tough:'ARM',cheap:'-18%',tidal:'Q',mend:'E',armour:'TNT'};
+// Gift icons: three-letter abbreviations ("RPM", "ARM") made the draft look like
+// a debug menu. Inline SVG line icons instead — still zero external assets.
+const SVG=(p,f)=>'<svg viewBox="0 0 24 24" width="30" height="30" fill="'+(f?'#fff':'none')+
+  '" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>';
+const PERK_GLYPH={
+  dmg:SVG('<path d="M3 12h10"/><path d="M10 7l5 5-5 5"/><path d="M20 4v16"/>'),
+  rate:SVG('<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3.2 2"/>'),
+  range:SVG('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'),
+  income:SVG('<circle cx="12" cy="12" r="7.5"/><path d="M9 12h6M12 9v6"/>'),
+  castle:SVG('<path d="M4.5 20V9l2.5-2.4L9.5 9l2.5-3 2.5 3 2.5-2.4L19.5 9v11z"/><path d="M10 20v-4h4v4"/>'),
+  regen:SVG('<path d="M12 20.5S4.5 16 4.5 10.6A3.9 3.9 0 0112 8.6a3.9 3.9 0 017.5 2c0 5.4-7.5 9.9-7.5 9.9z"/>'),
+  crit:SVG('<path d="M12 3l2.7 5.7 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.5l6.3-.8z"/>'),
+  tough:SVG('<path d="M12 3l7.5 3v6c0 4.4-3.2 7.9-7.5 9.3C7.7 19.9 4.5 16.4 4.5 12V6z"/><path d="M9 12l2.2 2.2L15.5 10"/>'),
+  cheap:SVG('<path d="M6.5 17.5l11-11"/><circle cx="8" cy="8" r="2.3"/><circle cx="16" cy="16" r="2.3"/>'),
+  tidal:SVG('<path d="M3 9.5c3-3.2 6 3.2 9 0s6-3.2 9 0"/><path d="M3 15.5c3-3.2 6 3.2 9 0s6-3.2 9 0"/>'),
+  mend:SVG('<circle cx="12" cy="12" r="8.2"/><path d="M12 7.6v8.8M7.6 12h8.8"/>'),
+  armour:SVG('<path d="M6 7.5h12l-1.6 11.5H7.6z"/><path d="M8.5 11.5h7"/>')};
 function offerPerks(){
   const pool=PERKS.filter(p=>!(p.id==='crit'&&P.crit>=.6)&&!(p.id==='tough'&&P.tough>=.44)&&!(p.id==='tidal'&&P.tidalCd<13)&&!(p.id==='mend'&&P.mendCd<13));
   const out=[];
@@ -1690,10 +1783,16 @@ function tidalWave(){
   POW.wave.cd=POW.wave.t;
   const dmg=24+ (endless?waveIdx*3:waveIdx*4) + Math.round(castleMax*.05);
   // a wall of foam rolls out from the castle and shoves everything back
-  ring(0,0,22,.95,0x9fe4ff); ring(0,0,15,.7,0xffffff);
-  for(let i=0;i<26;i++){
-    const a=i/26*6.283, r=3.2;
-    burst(Math.cos(a)*r,.5,Math.sin(a)*r,{n:4,colors:WATERC,spd:6.5,life:.75,size:3,upY:2.4,grav:3.2,drag:1.1});
+  // three foam fronts at different speeds so the wave reads as a wave crossing
+  // the whole beach, not a single thin ring
+  // pure white + a saturated cyan: the old pale 0x9fe4ff front vanished against
+  // the sand a third of the way out from the castle
+  ring(0,0,26,1.15,0xffffff,.3); ring(0,0,19,.95,0x4fd8ff,.32); ring(0,0,12,.62,0xffffff,.34);
+  decal(0,0,13,1.6,0x8fe0f0);
+  for(let i=0;i<34;i++){
+    const a=i/34*6.283, r=3.0+Math.random()*1.4;
+    burst(Math.cos(a)*r,.6,Math.sin(a)*r,{n:5,colors:WATERC,spd:8,life:.9,size:3.6,upY:3,grav:3.2,drag:1.1});
+    burst(Math.cos(a)*r*.6,1.1,Math.sin(a)*r*.6,{n:2,colors:[0xffffff],spd:5,life:.5,size:2.4,grav:3,drag:1.4});
   }
   let hit=0;
   for(const e of enemies){
@@ -1772,7 +1871,7 @@ function writeSave(){ try{ localStorage.setItem(SAVE_KEY,JSON.stringify(save)); 
 function legPair(mat){
   const legs=[];
   for(const s of [-1,1]) for(let i=0;i<3;i++){
-    const l=new THREE.Mesh(new THREE.CylinderGeometry(.07,.045,.95,5),mat);
+    const l=new THREE.Mesh(CYL(.07,.045,.95,5),mat);
     l.position.set(s*.95,.32,(i-1)*.42); l.rotation.z=s*.95; l.rotation.x=(i-1)*.25;
     legs.push(l);
   }
@@ -1783,90 +1882,120 @@ function makeCrabMesh(kind){
   const m=new THREE.MeshStandardMaterial({color:0xf0503c, roughness:.5});
   const dark=new THREE.MeshStandardMaterial({color:0xc4372a, roughness:.6});
   if(kind==='hermit'){
-    m.color.set(0xff9d3c);
-    const shell=new THREE.Mesh(new THREE.SphereGeometry(.72,12,9),
-      new THREE.MeshStandardMaterial({color:0xc2603f, roughness:.6}));
-    shell.position.set(0,.62,-.3); shell.scale.set(1,.9,.9); shell.castShadow=true; g.add(shell);
-    const spiral=new THREE.Mesh(new THREE.TorusGeometry(.34,.14,7,14),
-      new THREE.MeshStandardMaterial({color:0xffe0b0, roughness:.55}));
-    spiral.position.set(0,.66,-.85); g.add(spiral);
-    const body=new THREE.Mesh(new THREE.SphereGeometry(.46,9,7),m);
-    body.position.set(0,.42,.35); body.scale.set(1,.72,1.15); g.add(body);
+    // The SHELL is the silhouette: a big pale spiral on the back, so the top-down
+    // camera reads "hermit crab" instead of one more orange plush blob.
+    m.color.set(0xff9d3c); dark.color.set(0xd8721f);
+    const shell=new THREE.Mesh(SPH(.84,14,10),
+      new THREE.MeshStandardMaterial({color:0xf7d49b, roughness:.5}));
+    shell.position.set(0,.74,-.16); shell.scale.set(1,.94,1.02); shell.castShadow=true; g.add(shell);
+    for(let i=0;i<3;i++){
+      const sp=new THREE.Mesh(TOR(.68-i*.2,.12-i*.025,7,16),
+        new THREE.MeshStandardMaterial({color:i%2?0xd08a4e:0xa9662f, roughness:.6}));
+      sp.rotation.x=Math.PI/2.05; sp.position.set(0,.76+i*.05,-.28+i*.02); g.add(sp);
+    }
+    const knob=new THREE.Mesh(SPH(.17,8,6),
+      new THREE.MeshStandardMaterial({color:0x8a5227, roughness:.55}));
+    knob.position.set(0,1.0,-.4); g.add(knob);
+    const body=new THREE.Mesh(SPH(.42,10,8),m);
+    body.position.set(0,.42,.6); body.scale.set(1,.8,1.15); g.add(body);
     const claws=[];
     for(const s of[-1,1]){
-      const c=new THREE.Mesh(new THREE.SphereGeometry(.2,7,6),m);
-      c.position.set(s*.34,.34,.85); g.add(c); claws.push(c);
+      const arm=new THREE.Mesh(CYL(.07,.06,.4,5),dark);
+      arm.rotation.x=Math.PI/2.4; arm.position.set(s*.3,.36,.86); g.add(arm);
+      const c=new THREE.Mesh(SPH(.21,8,6),m);
+      c.position.set(s*.32,.32,1.06); c.scale.set(1,.8,1.2); g.add(c); claws.push(c);
+      const tip=new THREE.Mesh(CON(.1,.2,5),dark);
+      tip.rotation.x=Math.PI/2; tip.position.set(s*.32,.32,1.26); g.add(tip);
     }
     const eyes=[];
     for(const s of[-1,1]){
-      const st=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.34,5),dark);
-      st.position.set(s*.16,.66,.62); g.add(st);
-      const e=new THREE.Mesh(new THREE.SphereGeometry(.1,7,6),new THREE.MeshStandardMaterial({color:0x181818}));
-      e.position.set(s*.16,.84,.62); g.add(e); eyes.push(e);
+      const st=new THREE.Mesh(CYL(.045,.045,.4,5),dark);
+      st.position.set(s*.17,.72,.78); g.add(st);
+      const w=new THREE.Mesh(SPH(.115,8,6),new THREE.MeshStandardMaterial({color:0xfdfdf6, roughness:.35}));
+      w.position.set(s*.17,.95,.8); g.add(w);
+      const e=new THREE.Mesh(SPH(.06,6,5),new THREE.MeshStandardMaterial({color:0x141414}));
+      e.position.set(s*.17,.97,.9); g.add(e); eyes.push(w);
     }
-    g.userData={claws,eyes,legs:[],mat:m,body};
+    const hlegs=[];
+    for(const s of [-1,1]) for(let i=0;i<3;i++){
+      const l=new THREE.Mesh(CYL(.05,.03,.55,4),dark);
+      l.position.set(s*.42,.26,.5-i*.34); l.rotation.z=s*1.1; g.add(l); hlegs.push(l);
+    }
+    g.userData={claws,eyes,legs:hlegs,mat:m,body};
   } else {
-    const body=new THREE.Mesh(new THREE.SphereGeometry(.72,14,10),m);
-    body.position.y=.72; body.scale.set(1.3,.6,1.0); body.castShadow=true; g.add(body);
-    const top=new THREE.Mesh(new THREE.SphereGeometry(.62,12,8),dark);
-    top.position.y=.84; top.scale.set(1.15,.36,.9); g.add(top);
-    // shell bumps so the carapace is not a plain ball
+    m.color.set(kind==='king'?0xd8321f:0xff5a3c); dark.color.set(kind==='king'?0x7d1a10:0x9e2418);
+    const body=new THREE.Mesh(SPH(.72,14,10),m);
+    body.position.y=.72; body.scale.set(1.34,.62,1.02); body.castShadow=true; g.add(body);
+    // dark ridged carapace on top: two-tone reads as a shell from the high camera
+    const top=new THREE.Mesh(SPH(.6,12,8),dark);
+    top.position.y=.86; top.scale.set(1.2,.34,.86); g.add(top);
+    const ridge=new THREE.Mesh(TOR(.44,.07,6,18),dark);
+    ridge.rotation.x=Math.PI/2; ridge.position.set(0,1.0,-.02); ridge.scale.set(1.3,1,.8); g.add(ridge);
+    // pale speckles so the shell is not a flat colour at gameplay zoom
     for(let i=0;i<5;i++){
-      const b=new THREE.Mesh(new THREE.SphereGeometry(.09,6,5),dark);
+      const b=new THREE.Mesh(SPH(.085,6,5),
+        new THREE.MeshStandardMaterial({color:0xffd9b0, roughness:.55}));
       const a=(i-2)*.5;
-      b.position.set(Math.sin(a)*.62,.98,Math.cos(a)*.35-.05); g.add(b);
+      b.position.set(Math.sin(a)*.78,.95,Math.cos(a)*.30-.1); b.scale.y=.5; g.add(b);
     }
     const claws=[];
     for(const s of[-1,1]){
-      const arm=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,.62,6),dark);
+      const arm=new THREE.Mesh(CYL(.1,.1,.62,6),dark);
       arm.rotation.z=Math.PI/2*s; arm.position.set(s*1.0,.6,.5); g.add(arm);
       const claw=new THREE.Group();
-      const a=new THREE.Mesh(new THREE.SphereGeometry(.34,10,8),m);
+      const a=new THREE.Mesh(SPH(.34,10,8),m);
       a.scale.set(1.15,.68,1.1); claw.add(a);
-      const jaw=new THREE.Mesh(new THREE.SphereGeometry(.2,8,6),dark);
+      const jaw=new THREE.Mesh(SPH(.2,8,6),dark);
       jaw.position.set(0,.1,.3); jaw.scale.set(1.05,.45,.9); claw.add(jaw);
+      // two dark pincer points: at gameplay zoom the claws are the only read on
+      // which way the crab is facing
+      for(const q of [-1,1]){
+        const pt=new THREE.Mesh(CON(.075,.3,5),dark);
+        pt.rotation.x=Math.PI/2; pt.rotation.z=q*.35;
+        pt.position.set(q*.16,.06,.5); claw.add(pt);
+      }
       claw.position.set(s*1.42,.62,.86); claw.rotation.z=s*.3;
       claw.traverse(o=>{if(o.isMesh)o.castShadow=true;});
       g.add(claw); claws.push(claw);
     }
     const eyes=[];
     for(const s of[-1,1]){
-      const stalk=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,.5,6),dark);
+      const stalk=new THREE.Mesh(CYL(.06,.06,.5,6),dark);
       stalk.position.set(s*.26,1.2,.5); g.add(stalk);
-      const e=new THREE.Mesh(new THREE.SphereGeometry(.15,8,7),new THREE.MeshStandardMaterial({color:0xfafafa}));
-      e.position.set(s*.26,1.46,.5); g.add(e);
-      const p=new THREE.Mesh(new THREE.SphereGeometry(.07,6,5),new THREE.MeshStandardMaterial({color:0x141414}));
-      p.position.set(s*.26,1.48,.62); g.add(p); eyes.push(e);
+      const e=new THREE.Mesh(SPH(.19,9,7),new THREE.MeshStandardMaterial({color:0xfffdf4, roughness:.3}));
+      e.position.set(s*.26,1.5,.52); g.add(e);
+      const p=new THREE.Mesh(SPH(.09,6,5),new THREE.MeshStandardMaterial({color:0x141414}));
+      p.position.set(s*.26,1.53,.67); g.add(p); eyes.push(e);
     }
     const legs=legPair(dark); g.add(...legs);
     if(kind==='shell'){
       // iron shell armour: a ridged steel dome, rivets and spikes over the carapace
       const steel=new THREE.MeshStandardMaterial({color:0xa9bccb, roughness:.28, metalness:.75, envMapIntensity:1.1});
-      const plate=new THREE.Mesh(new THREE.SphereGeometry(.86,16,10,0,6.283,0,1.5),steel);
+      const plate=new THREE.Mesh(SPH(.86,16,10,0,6.283,0,1.5),steel);
       plate.position.set(0,.62,-.05); plate.scale.set(1.22,.92,1.02); plate.castShadow=true; g.add(plate);
       for(let i=0;i<3;i++){
-        const rid=new THREE.Mesh(new THREE.TorusGeometry(.80-i*.16,.055,6,20),steel);
+        const rid=new THREE.Mesh(TOR(.80-i*.16,.055,6,20),steel);
         rid.rotation.x=Math.PI/2; rid.position.set(0,.72+i*.16,-.05); rid.scale.set(1.16,1,1); g.add(rid);
       }
       for(let i=0;i<7;i++){
         const a=(i-3)*.42;
-        const riv=new THREE.Mesh(new THREE.SphereGeometry(.075,6,5),
+        const riv=new THREE.Mesh(SPH(.075,6,5),
           new THREE.MeshStandardMaterial({color:0x6f8494, roughness:.35, metalness:.8}));
         riv.position.set(Math.sin(a)*.86,.86,Math.cos(a)*.5-.1); g.add(riv);
       }
       for(let i=0;i<3;i++){
-        const sp=new THREE.Mesh(new THREE.ConeGeometry(.11,.4,6),steel);
+        const sp=new THREE.Mesh(CON(.11,.4,6),steel);
         sp.position.set(0,1.32,-.5+i*.42); sp.rotation.x=-.15; sp.castShadow=true; g.add(sp);
       }
       m.color.set(0x8d2f26); dark.color.set(0x6d211a);
       g.userData.plate=plate;
     }
     if(kind==='king'){
-      const crown=new THREE.Mesh(new THREE.CylinderGeometry(.34,.42,.3,8),
+      const crown=new THREE.Mesh(CYL(.34,.42,.3,8),
         new THREE.MeshStandardMaterial({color:0xffd94e, roughness:.28, metalness:.45, emissive:0x6b4a00, emissiveIntensity:.7}));
       crown.position.y=1.82; g.add(crown);
       for(let i=0;i<5;i++){
-        const sp=new THREE.Mesh(new THREE.ConeGeometry(.09,.28,5),
+        const sp=new THREE.Mesh(CON(.09,.28,5),
           new THREE.MeshStandardMaterial({color:0xffd94e, roughness:.3, metalness:.45}));
         const a=i/5*6.283; sp.position.set(Math.cos(a)*.36,2.06,Math.sin(a)*.36); g.add(sp);
       }
@@ -1884,24 +2013,24 @@ function makeWormMesh(){
   const segs=[];
   for(let i=0;i<7;i++){
     const t=i/6, r=lerp(.62,.30,t);
-    const s=new THREE.Mesh(new THREE.SphereGeometry(r,12,9),i%2?ring:skin);
+    const s=new THREE.Mesh(SPH(r,12,9),i%2?ring:skin);
     s.position.set(0,.2,-i*.52); s.scale.set(1,.9,1); s.castShadow=true;
     g.add(s); segs.push(s);
     if(i>0&&i<6){
-      const fin=new THREE.Mesh(new THREE.ConeGeometry(.16,.42,5),skin);
+      const fin=new THREE.Mesh(CON(.16,.42,5),skin);
       fin.position.set(0,r*.75,-i*.52); fin.castShadow=true; g.add(fin);
     }
   }
   // head: ringed mouth
-  const mouth=new THREE.Mesh(new THREE.TorusGeometry(.44,.14,7,16),
+  const mouth=new THREE.Mesh(TOR(.44,.14,7,16),
     new THREE.MeshStandardMaterial({color:0x8a2f2a, roughness:.5}));
   mouth.position.set(0,.24,.34); g.add(mouth);
-  const throat=new THREE.Mesh(new THREE.CircleGeometry(.42,16),
+  const throat=new THREE.Mesh(CIR(.42,16),
     new THREE.MeshStandardMaterial({color:0x3a1410, roughness:1}));
   throat.position.set(0,.24,.30); g.add(throat);
   for(let i=0;i<8;i++){
     const a=i/8*6.283;
-    const tooth=new THREE.Mesh(new THREE.ConeGeometry(.07,.2,4),
+    const tooth=new THREE.Mesh(CON(.07,.2,4),
       new THREE.MeshStandardMaterial({color:0xfff0d0, roughness:.4}));
     tooth.position.set(Math.cos(a)*.42,.24+Math.sin(a)*.42,.42);
     tooth.rotation.x=Math.PI/2; g.add(tooth);
@@ -1914,12 +2043,12 @@ function makeJellyMesh(){
   const g=new THREE.Group();
   const bellMat=new THREE.MeshStandardMaterial({color:0xff86e0, roughness:.18, metalness:.05,
     transparent:true, opacity:.62, emissive:0xff4fc0, emissiveIntensity:.35, side:THREE.DoubleSide});
-  const bell=new THREE.Mesh(new THREE.SphereGeometry(.78,18,12,0,6.283,0,1.62),bellMat);
+  const bell=new THREE.Mesh(SPH(.78,18,12,0,6.283,0,1.62),bellMat);
   bell.position.y=1.25; bell.scale.set(1,.82,1); g.add(bell);
   // skirt so the bell has a rim instead of a cut sphere
-  const skirt=new THREE.Mesh(new THREE.TorusGeometry(.74,.10,6,20),bellMat);
+  const skirt=new THREE.Mesh(TOR(.74,.10,6,20),bellMat);
   skirt.rotation.x=Math.PI/2; skirt.position.y=1.03; g.add(skirt);
-  const core=new THREE.Mesh(new THREE.SphereGeometry(.34,12,10),
+  const core=new THREE.Mesh(SPH(.34,12,10),
     new THREE.MeshStandardMaterial({color:0xfff0ff, roughness:.2, emissive:0xffb3f0, emissiveIntensity:1.1,
       transparent:true, opacity:.9}));
   core.position.y=1.24; g.add(core);
@@ -1929,16 +2058,16 @@ function makeJellyMesh(){
   const arms=[],tents=[];
   for(let i=0;i<4;i++){
     const a=i/4*6.283+.4;
-    const arm=new THREE.Mesh(new THREE.CylinderGeometry(.13,.03,1.0,6,1,true),armMat);
+    const arm=new THREE.Mesh(CYL(.13,.03,1.0,6,1,true),armMat);
     arm.position.set(Math.cos(a)*.26,.62,Math.sin(a)*.26); g.add(arm); arms.push(arm);
   }
   for(let i=0;i<8;i++){
     const a=i/8*6.283;
-    const t=new THREE.Mesh(new THREE.CylinderGeometry(.035,.012,1.15,5),armMat);
+    const t=new THREE.Mesh(CYL(.035,.012,1.15,5),armMat);
     t.position.set(Math.cos(a)*.62,.5,Math.sin(a)*.62); g.add(t); tents.push(t);
   }
   // wet glow on the sand underneath
-  const halo=new THREE.Mesh(new THREE.CircleGeometry(1.05,20),
+  const halo=new THREE.Mesh(CIR(1.05,20),
     new THREE.MeshBasicMaterial({map:softTexture(), color:0xff7ad9, transparent:true, opacity:.3, depthWrite:false}));
   halo.rotation.x=-Math.PI/2; halo.position.y=.05; g.add(halo);
   g.userData={mat:bellMat,body:bell,bell,core,tents,arms,halo};
@@ -1949,36 +2078,36 @@ function makeMedicMesh(){
   const g=new THREE.Group();
   const m=new THREE.MeshStandardMaterial({color:0xffd8e2, roughness:.45});
   const dk=new THREE.MeshStandardMaterial({color:0xe79ab0, roughness:.55});
-  const body=new THREE.Mesh(new THREE.SphereGeometry(.5,12,9),m);
+  const body=new THREE.Mesh(SPH(.5,12,9),m);
   body.position.y=.78; body.scale.set(.85,.72,1.5); body.castShadow=true; g.add(body);
   for(let i=0;i<4;i++){
-    const r=new THREE.Mesh(new THREE.TorusGeometry(.40-i*.03,.055,5,14),dk);
+    const r=new THREE.Mesh(TOR(.40-i*.03,.055,5,14),dk);
     r.rotation.y=Math.PI/2; r.position.set(0,.78,.34-i*.30); r.scale.set(1,.85,1); g.add(r);
   }
-  const head=new THREE.Mesh(new THREE.SphereGeometry(.34,10,8),m);
+  const head=new THREE.Mesh(SPH(.34,10,8),m);
   head.position.set(0,.86,.72); head.scale.set(1,.9,.9); g.add(head);
-  const snout=new THREE.Mesh(new THREE.ConeGeometry(.14,.4,7),dk);
+  const snout=new THREE.Mesh(CON(.14,.4,7),dk);
   snout.rotation.x=Math.PI/2; snout.position.set(0,.8,1.02); g.add(snout);
-  const tail=new THREE.Mesh(new THREE.ConeGeometry(.3,.5,6),dk);
+  const tail=new THREE.Mesh(CON(.3,.5,6),dk);
   tail.rotation.x=-Math.PI/2; tail.position.set(0,.78,-.92); tail.scale.set(1,.5,1); g.add(tail);
   const eyes=[];
   for(const s of[-1,1]){
-    const e=new THREE.Mesh(new THREE.SphereGeometry(.1,7,6),
+    const e=new THREE.Mesh(SPH(.1,7,6),
       new THREE.MeshStandardMaterial({color:0x101820, roughness:.3}));
     e.position.set(s*.2,1.0,.94); g.add(e); eyes.push(e);
-    const ant=new THREE.Mesh(new THREE.CylinderGeometry(.022,.012,.9,4),dk);
+    const ant=new THREE.Mesh(CYL(.022,.012,.9,4),dk);
     ant.position.set(s*.14,1.2,1.0); ant.rotation.set(-.9,s*.4,0); g.add(ant);
   }
   const legs=[];
   for(const s of[-1,1]) for(let i=0;i<3;i++){
-    const l=new THREE.Mesh(new THREE.CylinderGeometry(.04,.025,.5,4),dk);
+    const l=new THREE.Mesh(CYL(.04,.025,.5,4),dk);
     l.position.set(s*.32,.44,.4-i*.36); l.rotation.z=s*.7; g.add(l); legs.push(l);
   }
   // the lantern: a bright bulb on the back that pulses when it heals
-  const lantern=new THREE.Mesh(new THREE.SphereGeometry(.3,12,10),
+  const lantern=new THREE.Mesh(SPH(.3,12,10),
     new THREE.MeshStandardMaterial({color:0x8effd8, roughness:.2, emissive:0x39ffc0, emissiveIntensity:1.2}));
   lantern.position.set(0,1.28,-.1); g.add(lantern);
-  const ring=new THREE.Mesh(new THREE.TorusGeometry(.46,.05,6,20),
+  const ring=new THREE.Mesh(TOR(.46,.05,6,20),
     new THREE.MeshBasicMaterial({color:0x7ef0cf, transparent:true, opacity:.55, depthWrite:false}));
   ring.rotation.x=Math.PI/2; ring.position.set(0,1.28,-.1); g.add(ring);
   g.userData={mat:m,body,legs,eyes,claws:[],lantern,healRing:ring};
@@ -1988,18 +2117,18 @@ function makeGullMesh(){
   const g=new THREE.Group();
   const wm=new THREE.MeshStandardMaterial({color:0xf7fafc, roughness:.55});
   const grey=new THREE.MeshStandardMaterial({color:0xc3ced8, roughness:.6});
-  const body=new THREE.Mesh(new THREE.SphereGeometry(.5,10,8),wm);
+  const body=new THREE.Mesh(SPH(.5,10,8),wm);
   body.scale.set(1,.85,1.6); body.castShadow=true; g.add(body);
-  const head=new THREE.Mesh(new THREE.SphereGeometry(.3,9,7),wm);
+  const head=new THREE.Mesh(SPH(.3,9,7),wm);
   head.position.set(0,.28,.62); g.add(head);
-  const beak=new THREE.Mesh(new THREE.ConeGeometry(.11,.45,7),
+  const beak=new THREE.Mesh(CON(.11,.45,7),
     new THREE.MeshStandardMaterial({color:0xffa63c, roughness:.4}));
   beak.rotation.x=Math.PI/2; beak.position.set(0,.24,1.0); g.add(beak);
-  const tail=new THREE.Mesh(new THREE.ConeGeometry(.26,.7,4),grey);
+  const tail=new THREE.Mesh(CON(.26,.7,4),grey);
   tail.rotation.x=-Math.PI/2; tail.position.set(0,.05,-.85); g.add(tail);
   const eyes=[];
   for(const s of[-1,1]){
-    const e=new THREE.Mesh(new THREE.SphereGeometry(.07,6,5),new THREE.MeshStandardMaterial({color:0x181818}));
+    const e=new THREE.Mesh(SPH(.07,6,5),new THREE.MeshStandardMaterial({color:0x181818}));
     e.position.set(s*.16,.38,.8); g.add(e); eyes.push(e);
   }
   const wings=[];
@@ -2052,7 +2181,7 @@ function makeBuilding(type){
     for(const x of [-1.02,0,1.02]) blk(.40,.34,.80,W3,x,1.66,0);  // merlons
     // a couple of shells pressed into the face so it is not a plain block wall
     for(const s of [-1,1]){
-      const sh=new THREE.Mesh(new THREE.SphereGeometry(.19,9,7,0,6.283,0,1.75),
+      const sh=new THREE.Mesh(SPH(.19,9,7,0,6.283,0,1.75),
         new THREE.MeshStandardMaterial({color:0xfff2e0, roughness:.45, envMapIntensity:.4}));
       sh.position.set(s*.72,.55,.56); sh.rotation.set(1.35,s*.4,0); g.add(sh);
     }
@@ -2063,29 +2192,29 @@ function makeBuilding(type){
     const mound=new THREE.Mesh(moundGeo,SAND_BLD);
     mound.scale.set(1.25,.42,1.25); mound.position.y=.12; mound.receiveShadow=true; g.add(mound);
     const tower=new THREE.Group(); tower.position.y=.42;
-    const bk=new THREE.Mesh(new THREE.CylinderGeometry(.72,.5,1.25,16),BLUE);
+    const bk=new THREE.Mesh(CYL(.72,.5,1.25,16),BLUE);
     bk.position.y=.72; bk.castShadow=true; tower.add(bk);
     for(let i=0;i<3;i++){
-      const band=new THREE.Mesh(new THREE.TorusGeometry(.66-i*.045,.055,6,18),
+      const band=new THREE.Mesh(TOR(.66-i*.045,.055,6,18),
         new THREE.MeshStandardMaterial({color:0x9fd0ff, roughness:.3, metalness:.4}));
       band.rotation.x=Math.PI/2; band.position.y=.35+i*.42; tower.add(band);
     }
-    const rimT=new THREE.Mesh(new THREE.TorusGeometry(.73,.1,8,20),
+    const rimT=new THREE.Mesh(TOR(.73,.1,8,20),
       new THREE.MeshStandardMaterial({color:0x2f6fd8, roughness:.35, metalness:.3}));
     rimT.rotation.x=Math.PI/2; rimT.position.y=1.34; tower.add(rimT);
-    const water=new THREE.Mesh(new THREE.CircleGeometry(.66,16),
+    const water=new THREE.Mesh(CIR(.66,16),
       new THREE.MeshStandardMaterial({color:0x8fe4ff, roughness:.15, emissive:0x1d7fb0, emissiveIntensity:.6}));
     water.rotation.x=-Math.PI/2; water.position.y=1.3; tower.add(water);
-    const spout=new THREE.Mesh(new THREE.CylinderGeometry(.17,.24,1.0,10),
+    const spout=new THREE.Mesh(CYL(.17,.24,1.0,10),
       new THREE.MeshStandardMaterial({color:0x2f6fd8, roughness:.35, metalness:.3}));
     spout.rotation.x=Math.PI/2.1; spout.position.set(0,1.05,.75); spout.castShadow=true; tower.add(spout);
-    const spoutTip=new THREE.Mesh(new THREE.TorusGeometry(.18,.06,6,12),
+    const spoutTip=new THREE.Mesh(TOR(.18,.06,6,12),
       new THREE.MeshStandardMaterial({color:0x9fd0ff, roughness:.3, metalness:.4}));
     spoutTip.position.set(0,1.28,1.2); spoutTip.rotation.x=Math.PI/2.1-.15; tower.add(spoutTip);
     const shovel=new THREE.Mesh(new RoundedBoxGeometry(.12,1.0,.34,2,.05),
       new THREE.MeshStandardMaterial({color:0xff5a5a, roughness:.5}));
     shovel.position.set(-.75,.7,-.15); shovel.rotation.z=.4; tower.add(shovel);
-    const handle=new THREE.Mesh(new THREE.TorusGeometry(.45,.06,6,12,Math.PI),
+    const handle=new THREE.Mesh(TOR(.45,.06,6,12,Math.PI),
       new THREE.MeshStandardMaterial({color:0xd8dee6, roughness:.35, metalness:.5}));
     handle.position.set(0,1.34,0); handle.rotation.y=Math.PI/2; tower.add(handle);
     g.add(tower); g.userData.tower=tower; g.userData.water=water;
@@ -2094,19 +2223,19 @@ function makeBuilding(type){
     mound.scale.set(1.4,.44,1.4); mound.position.y=.12; mound.receiveShadow=true; g.add(mound);
     const base=new THREE.Mesh(new RoundedBoxGeometry(1.5,.4,1.5,2,.14), SAND_DK);
     base.position.y=.3; base.receiveShadow=true; g.add(base);
-    const tube=new THREE.Mesh(new THREE.CylinderGeometry(.52,.66,1.15,14),YELL);
+    const tube=new THREE.Mesh(CYL(.52,.66,1.15,14),YELL);
     tube.position.set(0,.92,.12); tube.rotation.x=.62; tube.castShadow=true; g.add(tube);
-    const lip=new THREE.Mesh(new THREE.TorusGeometry(.53,.11,8,18),
+    const lip=new THREE.Mesh(TOR(.53,.11,8,18),
       new THREE.MeshStandardMaterial({color:0xe06a2b, roughness:.45}));
     lip.position.set(0,1.42,.46); lip.rotation.x=.62+Math.PI/2; g.add(lip);
-    const bb=new THREE.Mesh(new THREE.SphereGeometry(.42,12,10),
+    const bb=new THREE.Mesh(SPH(.42,12,10),
       new THREE.MeshStandardMaterial({color:0xff5a5a, roughness:.32}));
     bb.position.set(0,1.46,.5); bb.castShadow=true; g.add(bb);
-    const band=new THREE.Mesh(new THREE.TorusGeometry(.42,.075,7,18),
+    const band=new THREE.Mesh(TOR(.42,.075,7,18),
       new THREE.MeshStandardMaterial({color:0xffffff, roughness:.35}));
     band.position.copy(bb.position); band.rotation.set(.9,0,.4); g.add(band);
     for(const s of[-1,1]){
-      const w=new THREE.Mesh(new THREE.CylinderGeometry(.28,.28,.12,12),
+      const w=new THREE.Mesh(CYL(.28,.28,.12,12),
         new THREE.MeshStandardMaterial({color:0xc98b4b, roughness:.8}));
       w.rotation.z=Math.PI/2; w.position.set(s*.72,.3,.1); g.add(w);
     }
@@ -2119,16 +2248,16 @@ function makeBuilding(type){
     const legMat=new THREE.MeshStandardMaterial({color:0x7d5327, roughness:.8});
     for(let i=0;i<3;i++){
       const a=i/3*6.283;
-      const leg=new THREE.Mesh(new THREE.CylinderGeometry(.11,.08,1.7,8),legMat);
+      const leg=new THREE.Mesh(CYL(.11,.08,1.7,8),legMat);
       leg.position.set(Math.cos(a)*.55,.78,Math.sin(a)*.55);
       leg.rotation.set(Math.cos(a)*.42,0,-Math.sin(a)*.42); leg.castShadow=true; g.add(leg);
     }
-    const hub=new THREE.Mesh(new THREE.SphereGeometry(.24,10,8),brass);
+    const hub=new THREE.Mesh(SPH(.24,10,8),brass);
     hub.position.y=1.5; g.add(hub);
     const head=new THREE.Group(); head.position.y=1.9; g.add(head);
-    const ring=new THREE.Mesh(new THREE.TorusGeometry(.86,.15,10,28),brass);
+    const ring=new THREE.Mesh(TOR(.86,.15,10,28),brass);
     ring.castShadow=true; head.add(ring);
-    const glass=new THREE.Mesh(new THREE.SphereGeometry(.82,20,14),
+    const glass=new THREE.Mesh(SPH(.82,20,14),
       new THREE.MeshStandardMaterial({color:0xffe28a, roughness:.08, metalness:.1, transparent:true,
         opacity:.82, emissive:0xffb020, emissiveIntensity:.7, envMapIntensity:1.4, side:THREE.DoubleSide}));
     glass.scale.set(1,1,.26); head.add(glass);
@@ -2139,9 +2268,9 @@ function makeBuilding(type){
     const glint=new THREE.Sprite(new THREE.SpriteMaterial({map:softTexture(), color:0xfffce8,
       transparent:true, opacity:.75, depthWrite:false, blending:THREE.AdditiveBlending}));
     glint.position.set(-.3,.3,.3); glint.scale.setScalar(.7); head.add(glint);
-    const back=new THREE.Mesh(new THREE.CylinderGeometry(.3,.36,.34,12),brass);
+    const back=new THREE.Mesh(CYL(.3,.36,.34,12),brass);
     back.rotation.x=Math.PI/2; back.position.z=-.24; head.add(back);
-    const lensGlow=new THREE.Mesh(new THREE.SphereGeometry(.9,14,10),
+    const lensGlow=new THREE.Mesh(SPH(.9,14,10),
       new THREE.MeshBasicMaterial({color:0xffe08a, transparent:true, opacity:.14, depthWrite:false}));
     head.add(lensGlow);
     // beam: a soft rim-lit tube with travelling hot bands. A flat additive cylinder
@@ -2164,9 +2293,9 @@ function makeBuilding(type){
           float a=uO*along*bands*(0.22+1.05*body);
           gl_FragColor=vec4(col*a*1.6,a);
         }`});
-    const beam=new THREE.Mesh(new THREE.CylinderGeometry(.14,.30,1,14,4,true), mkBeamMat());
+    const beam=new THREE.Mesh(CYL(.14,.30,1,14,4,true), mkBeamMat());
     beam.geometry.translate(0,.5,0); beam.rotation.x=Math.PI/2; beam.visible=false;
-    const beamCore=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,1,8,4,true), mkBeamMat());
+    const beamCore=new THREE.Mesh(CYL(.055,.075,1,8,4,true), mkBeamMat());
     beamCore.material.uniforms.uCore.value=1;
     beamCore.geometry.translate(0,.5,0); beamCore.rotation.x=Math.PI/2; beamCore.visible=false;
     beam.renderOrder=4; beamCore.renderOrder=5;
@@ -2178,30 +2307,30 @@ function makeBuilding(type){
     g.userData={head,beam,beamCore,spot,glass,focus};
   } else if(type==='trap'){
     // crab trap: a shallow sand pit ringed with shells and a baited centre
-    const pit=new THREE.Mesh(new THREE.CylinderGeometry(1.05,.85,.34,20,1,true),
+    const pit=new THREE.Mesh(CYL(1.05,.85,.34,20,1,true),
       new THREE.MeshStandardMaterial({color:0xc9a35f, roughness:.95, side:THREE.DoubleSide}));
     pit.position.y=.14; pit.receiveShadow=true; g.add(pit);
-    const floor=new THREE.Mesh(new THREE.CircleGeometry(.9,20),
+    const floor=new THREE.Mesh(CIR(.9,20),
       new THREE.MeshStandardMaterial({color:0x8a6534, roughness:1}));
     floor.rotation.x=-Math.PI/2; floor.position.y=.02; g.add(floor);
-    const rimT=new THREE.Mesh(new THREE.TorusGeometry(1.05,.13,7,22),
+    const rimT=new THREE.Mesh(TOR(1.05,.13,7,22),
       new THREE.MeshStandardMaterial({color:0xf6dca6, roughness:.9}));
     rimT.rotation.x=-Math.PI/2; rimT.position.y=.3; rimT.castShadow=true; g.add(rimT);
     const shells=new THREE.Group();
     for(let i=0;i<7;i++){
       const a=i/7*6.283;
-      const sh=new THREE.Mesh(new THREE.SphereGeometry(.17,8,6,0,6.283,0,1.8),
+      const sh=new THREE.Mesh(SPH(.17,8,6,0,6.283,0,1.8),
         new THREE.MeshStandardMaterial({color:i%2?0xfff0dd:0xffc9c0, roughness:.5}));
       sh.position.set(Math.cos(a)*1.08,.3,Math.sin(a)*1.08);
       sh.rotation.set(.3,a,.2); sh.castShadow=true; shells.add(sh);
     }
     g.add(shells);
-    const bait=new THREE.Mesh(new THREE.TorusGeometry(.22,.13,6,12,Math.PI*1.4),
+    const bait=new THREE.Mesh(TOR(.22,.13,6,12,Math.PI*1.4),
       new THREE.MeshStandardMaterial({color:0xd9743c, roughness:.55, emissive:0x6b2a10, emissiveIntensity:.35}));
     bait.rotation.x=-Math.PI/2; bait.position.y=.18; g.add(bait);
     const jaw=new THREE.Group(); jaw.position.y=.34;
     for(const s of [-1,1]){
-      const pincer=new THREE.Mesh(new THREE.TorusGeometry(.62,.1,6,14,Math.PI*.8),
+      const pincer=new THREE.Mesh(TOR(.62,.1,6,14,Math.PI*.8),
         new THREE.MeshStandardMaterial({color:0xd8dee6, roughness:.35, metalness:.45}));
       pincer.rotation.set(-Math.PI/2,0,s>0?-.4:Math.PI+.4);
       pincer.position.x=s*.5; pincer.castShadow=true; jaw.add(pincer);
@@ -2213,10 +2342,10 @@ function makeBuilding(type){
     for(let i=0;i<3;i++){
       const a=i/3*6.283+.5;
       const st=new THREE.Group(); st.position.set(Math.cos(a)*1.24,0,Math.sin(a)*1.24);
-      const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.07,1.0,6),stakeMat);
+      const pole=new THREE.Mesh(CYL(.055,.07,1.0,6),stakeMat);
       pole.position.y=.5; pole.castShadow=true; st.add(pole);
       for(let k=0;k<2;k++){
-        const bd=new THREE.Mesh(new THREE.CylinderGeometry(.062,.062,.16,6),bandMat);
+        const bd=new THREE.Mesh(CYL(.062,.062,.16,6),bandMat);
         bd.position.y=.34+k*.34; st.add(bd);
       }
       const flag2=new THREE.Mesh(new THREE.PlaneGeometry(.34,.2),
@@ -2228,18 +2357,18 @@ function makeBuilding(type){
   } else {
     const mound=new THREE.Mesh(moundGeo,SAND_BLD);
     mound.scale.set(1.1,.34,1.1); mound.position.y=.1; mound.receiveShadow=true; g.add(mound);
-    const pole=new THREE.Mesh(new THREE.CylinderGeometry(.09,.11,2.5,8),
+    const pole=new THREE.Mesh(CYL(.09,.11,2.5,8),
       new THREE.MeshStandardMaterial({color:0xc98b4b, roughness:.7}));
     pole.position.y=1.3; pole.castShadow=true; g.add(pole);
-    const canopy=new THREE.Mesh(new THREE.ConeGeometry(1.5,1.0,16,1,true),PARA_MAT);
+    const canopy=new THREE.Mesh(CON(1.5,1.0,16,1,true),PARA_MAT);
     canopy.position.y=2.35; canopy.castShadow=true; g.add(canopy);
-    const knob=new THREE.Mesh(new THREE.SphereGeometry(.13,8,6),YELL);
+    const knob=new THREE.Mesh(SPH(.13,8,6),YELL);
     knob.position.y=2.95; g.add(knob);
     const aura=new THREE.Group();
-    const shade=new THREE.Mesh(new THREE.CircleGeometry(1,36),
+    const shade=new THREE.Mesh(CIR(1,36),
       new THREE.MeshBasicMaterial({map:softTexture(), color:0x8fdcff, transparent:true, opacity:.24, depthWrite:false}));
     shade.rotation.x=-Math.PI/2; aura.add(shade);
-    const aring=new THREE.Mesh(new THREE.RingGeometry(.94,1,44),
+    const aring=new THREE.Mesh(RING(.94,1,44),
       new THREE.MeshBasicMaterial({color:0xbdf0ff, transparent:true, opacity:.42, depthWrite:false, side:THREE.DoubleSide}));
     aring.rotation.x=-Math.PI/2; aring.position.y=.01; aura.add(aring);
     aura.position.y=.05; aura.renderOrder=2; g.add(aura);
@@ -2267,15 +2396,15 @@ const selRing=makeRangeRing();
 // footprint marker under the ghost + keep-out ring around the castle
 const foot=new THREE.Group(); foot.visible=false; scene.add(foot);
 {
-  const disc=new THREE.Mesh(new THREE.CircleGeometry(1.35,28),
+  const disc=new THREE.Mesh(CIR(1.35,28),
     new THREE.MeshBasicMaterial({color:0x8effa8, transparent:true, opacity:.22, depthWrite:false}));
   disc.rotation.x=-Math.PI/2; foot.add(disc);
-  const edge=new THREE.Mesh(new THREE.RingGeometry(1.22,1.35,32),
+  const edge=new THREE.Mesh(RING(1.22,1.35,32),
     new THREE.MeshBasicMaterial({color:0x8effa8, transparent:true, opacity:.85, depthWrite:false, side:THREE.DoubleSide}));
   edge.rotation.x=-Math.PI/2; edge.position.y=.01; foot.add(edge);
   foot.renderOrder=3;
 }
-const keepout=new THREE.Mesh(new THREE.RingGeometry(BUILD_MIN-.12,BUILD_MIN,48),
+const keepout=new THREE.Mesh(RING(BUILD_MIN-.12,BUILD_MIN,48),
   new THREE.MeshBasicMaterial({color:0xfff3d8, transparent:true, opacity:0, depthWrite:false, side:THREE.DoubleSide}));
 keepout.rotation.x=-Math.PI/2; keepout.position.y=.03; scene.add(keepout);
 function placementValid(x,z){
@@ -2338,7 +2467,7 @@ function addPips(b){
       new THREE.MeshStandardMaterial({color:col, roughness:.25, metalness:.4, emissive:col, emissiveIntensity:.65}));
     p.position.set(b.type==='wall'?(i-.5*(b.lvl-2))*1.1:(i-(b.lvl-2)/2)*.8, b.type==='wall'?1.5:2.5, b.type==='wall'?0:.85);
     p.castShadow=true; g.add(p);
-    const glow=new THREE.Mesh(new THREE.SphereGeometry(.42,10,8),
+    const glow=new THREE.Mesh(SPH(.42,10,8),
       new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:.18, depthWrite:false}));
     glow.position.copy(p.position); g.add(glow);
   }
@@ -2357,13 +2486,15 @@ function spawnEnemy(kind,bi,hpMul){
   const br=def.sea?Math.max(BUILD_MAX+1,coastR(ba)-.5):BURROW_R+.4+Math.random()*1.2;
   const x=Math.cos(ba)*br, z=Math.sin(ba)*br;
   const y0=def.fly?4.6:def.float?1.2:0;
-  const s=(def.fly?1.0:def.float?.92:1.35)*(kind==='king'?1.15:1);
+  // sizes were 1.35 for every walker: twelve of them swallowed the castle whole.
+  // Slightly smaller bodies + wider separation (below) keep the pack readable.
+  const s=(def.fly?1.0:def.float?.92:kind==='hermit'?.98:kind==='king'?1.2:1.14);
   mesh.scale.multiplyScalar(s);
   mesh.position.set(x, y0, z);
   mesh.rotation.y=Math.atan2(-x,-z);
   let shadow=null;
   if(def.fly||def.float){
-    shadow=new THREE.Mesh(new THREE.CircleGeometry(def.float?.85:.7,12),
+    shadow=new THREE.Mesh(CIR(def.float?.85:.7,12),
       new THREE.MeshBasicMaterial({color:def.float?0x2a1a4a:0x112233, transparent:true, opacity:.24, depthWrite:false}));
     shadow.rotation.x=-Math.PI/2; shadow.position.set(x,.05,z); scene.add(shadow);
   }
@@ -2534,7 +2665,12 @@ function damageEnemy(e,dmg,src){
     burst(e.x,airOf(e)?e.y:1.3,e.z,{n:6,colors:[0xffe28a,0xffffff],spd:3.4,life:.35,size:2,upY:1.4});
     tone(1500,.06,'square',.05,-600); }
   e.hp-=dmg; e.flash=.14;
-  if(dmg>=10&&Math.random()<.55&&!e.dead) floatText(Math.round(dmg),e.x+(Math.random()-.5),airOf(e)?e.y+1.5:1.9,e.z,'#fff3d0',.72);
+  // every solid hit gets a number and a little white spark: without it the only
+  // feedback was an HP bar appearing, which reads as nothing at all
+  if(!e.dead){
+    if(dmg>=6) floatText(Math.round(dmg),e.x+(Math.random()-.5),airOf(e)?e.y+1.6:2.05,e.z,'#fff6dc',.95);
+    burst(e.x,airOf(e)?e.y+.3:1.05,e.z,{n:3,colors:[0xffffff,0xfff0c0],spd:2.6,life:.22,size:1.9,upY:.8});
+  }
   if(!e.bar) e.bar=barGet();
   barSet(e.bar, e.hp/e.maxHp, e.hp/e.maxHp>.5?0x5fe08c:e.hp/e.maxHp>.22?0xffc93c:0xff5a3c);
   if(e.hp<=0){
@@ -2705,9 +2841,9 @@ function updateEnemies(dt){
     // separation so they don't stack in one line
     for(let j=i-1;j>=0;j--){
       const o=enemies[j]; if(o.dead||airOf(o)!==airOf(e)) continue;
-      const dx=e.x-o.x, dz=e.z-o.z, d2=dx*dx+dz*dz, mr=(e.def.r+o.def.r)*.82;
+      const dx=e.x-o.x, dz=e.z-o.z, d2=dx*dx+dz*dz, mr=(e.def.r+o.def.r)*1.12;
       if(d2<mr*mr&&d2>1e-5){
-        const d=Math.sqrt(d2), push=(mr-d)*.5/d;
+        const d=Math.sqrt(d2), push=(mr-d)*.62/d;
         e.x+=dx*push; e.z+=dz*push; o.x-=dx*push; o.z-=dz*push;
       }
     }
@@ -2956,7 +3092,8 @@ function updateBuildings(dt){
             b.cd=S.rate; b.recoil=1;
             const mx=b.pos.x+Math.sin(ang)*1.05, mz=b.pos.z+Math.cos(ang)*1.05;
             fireDrop(mx,1.9,mz,tgt,S.dmg);
-            burst(mx,1.95,mz,{n:5,colors:WATERC,spd:2.4,life:.3,size:2});
+            burst(mx,1.95,mz,{n:9,colors:WATERC,spd:3.4,life:.34,size:2.8,upY:1.2});
+            burst(mx,1.95,mz,{n:3,colors:[0xffffff],spd:1.2,life:.22,size:3.6,grav:0,drag:5});
             sfx.shoot();
           }
         } else {
@@ -2991,20 +3128,22 @@ function updateBuildings(dt){
     }
   }
 }
+// one shared water material: a fresh material per shot was another per-frame leak
+const DROP_MAT=new THREE.MeshStandardMaterial({color:0x8fe8ff, roughness:.12,
+  emissive:0x2fb8ee, emissiveIntensity:1.15});
 function fireDrop(x,y,z,tgt,dmg){
-  const m=new THREE.Mesh(new THREE.SphereGeometry(.2,8,7),
-    new THREE.MeshStandardMaterial({color:0x6fdcff, roughness:.15, emissive:0x2299cc, emissiveIntensity:.9}));
+  const m=new THREE.Mesh(SPH(.26,9,7),DROP_MAT);
   m.position.set(x,y,z); scene.add(m);
   projectiles.push({type:'drop',mesh:m,tgt,dmg,t:0,trail:0});
 }
 function lobBall(x,y,z,tx,tz,S,flight){
-  const m=new THREE.Mesh(new THREE.SphereGeometry(.42,12,10),
+  const m=new THREE.Mesh(SPH(.42,12,10),
     new THREE.MeshStandardMaterial({color:0xff5a5a, roughness:.3}));
   m.position.set(x,y,z); scene.add(m);
-  const stripe=new THREE.Mesh(new THREE.TorusGeometry(.42,.07,6,16),
+  const stripe=new THREE.Mesh(TOR(.42,.07,6,16),
     new THREE.MeshStandardMaterial({color:0xffffff, roughness:.3}));
   m.add(stripe);
-  const sh=new THREE.Mesh(new THREE.CircleGeometry(.45,14),
+  const sh=new THREE.Mesh(CIR(.45,14),
     new THREE.MeshBasicMaterial({color:0x2a1a0e, transparent:true, opacity:.3, depthWrite:false}));
   sh.rotation.x=-Math.PI/2; scene.add(sh);
   const mk=marker(tx,tz,TYPES.ball.aoe);
@@ -3018,10 +3157,12 @@ function updateProjectiles(dt){
       const tp=p.tgt.mesh.position;
       const tx=tp.x, ty=tp.y+.5, tz=tp.z;
       const d=Math.hypot(tx-p.mesh.position.x,ty-p.mesh.position.y,tz-p.mesh.position.z);
-      const step=20*dt;
+      // slower + a thicker trail: at 20 u/s the bucket shot was a blink you could
+      // not see, so hits felt like damage appearing out of nowhere
+      const step=13*dt;
       p.trail-=dt;
-      if(p.trail<=0){ p.trail=.03;
-        burst(p.mesh.position.x,p.mesh.position.y,p.mesh.position.z,{n:1,colors:WATERC,spd:.3,life:.25,size:1.4,grav:2,drag:4}); }
+      if(p.trail<=0){ p.trail=.018;
+        burst(p.mesh.position.x,p.mesh.position.y,p.mesh.position.z,{n:2,colors:WATERC,spd:.4,life:.3,size:2.4,grav:1.6,drag:4}); }
       if(d<step+.45){
         damageEnemy(p.tgt,p.dmg,'drop');
         burst(tx,ty,tz,{n:10,colors:WATERC,spd:3.8,life:.45,size:2.4,upY:1.6});
@@ -3291,6 +3432,7 @@ function startLevel(i,isEndless){
   levelIdx=i; const lv=endless?ENDLESS_CFG:LEVELS[i]; state='play'; paused=false; speed=1;
   clearEntities();
   burrows=buildBurrows(lv.burrows);
+  layoutBuildSpots();
   shells=lv.shells; castleHP=castleMax=100; killed=0; spent=0; towersLost=0; breached=0; earlyCalls=0; towersBuilt=0;
   waveIdx=-1; waveActive=false; phase='build'; countT=lv.build; spawnQ=[]; gameOver=false; endDelay=0;
   resetPerks(); showPerkBar(); resetPowers(); draftOpen=false; $('perkbar').dataset.h='';
@@ -3304,6 +3446,7 @@ function startLevel(i,isEndless){
   $('btnspeed').textContent='1x'; $('btnspeed').classList.remove('on');
   updateHUD(); showGame();
   camRig.intro=1; camRig.dist=30; camRig.el=.645; camRig.focus.set(0,1.2,0); setLift(VIEW_LIFT);
+  camRig.zoom=camRig.zoomT=1;
   showMsg(lv.name.toUpperCase());
   showSub('Build now &mdash; wave 1 in '+lv.build+'s'+(lv.hint?'<br>'+lv.hint:''));
   sfx.wave();
@@ -3396,7 +3539,8 @@ function showEnd(won){
 }
 
 // ============ CAMERA RIG ============
-const camRig={dist:44, el:.645, az:0, focus:new THREE.Vector3(0,1.2,0), intro:0};
+const camRig={dist:44, el:.645, az:0, focus:new THREE.Vector3(0,1.2,0), intro:0,
+  zoom:1, zoomT:1};
 const fitPts=[]; for(let i=0;i<48;i++) fitPts.push(new THREE.Vector3());
 const _cp=new THREE.Vector3();
 function camPos(dist,el,target,out){
@@ -3441,12 +3585,15 @@ function updateCamera(dt){
   let fx=0,fz=0;
   if(n){ sx/=n; sz/=n; const l=Math.hypot(sx,sz); const k=Math.min(1,l/8)*.30; fx=sx*k; fz=sz*k; }
   const fl=Math.hypot(fx,fz); if(fl>2.2){ fx*=2.2/fl; fz*=2.2/fl; }
-  const kf=1-Math.exp(-dt*1.1);
-  camRig.focus.x=lerp(camRig.focus.x,fx,kf);
-  camRig.focus.z=lerp(camRig.focus.z,fz,kf);
+  // gentle drift toward the action only — a strong drift made the whole island
+  // swim sideways every time a wave arrived, which felt sickening
+  const kf=1-Math.exp(-dt*.85);
+  camRig.focus.x=lerp(camRig.focus.x,fx*.55,kf);
+  camRig.focus.z=lerp(camRig.focus.z,fz*.55,kf);
+  camRig.zoom=lerp(camRig.zoom,camRig.zoomT,1-Math.exp(-dt*7));
   const want=fitDistance();
   if(camRig.intro>0) camRig.intro=Math.max(0,camRig.intro-dt*.85);
-  const tgt=want*(1+camRig.intro*camRig.intro*.28)*(1-zoomPunch*.010);
+  const tgt=want*camRig.zoom*(1+camRig.intro*camRig.intro*.28)*(1-zoomPunch*.010);
   camRig.dist=lerp(camRig.dist,tgt,1-Math.exp(-dt*3.2));
   zoomPunch=Math.max(0,zoomPunch-dt*7);
   const el=camRig.el+camRig.intro*.22;
@@ -3486,10 +3633,19 @@ function updateMenuCamera(dt){
 }
 
 // ============ INPUT ============
+let hoverT=0;
 renderer.domElement.addEventListener('pointermove',ev=>{
   mouse.x=(ev.clientX/innerWidth)*2-1; mouse.y=-(ev.clientY/innerHeight)*2+1;
   raycaster.setFromCamera(mouse,camera);
   mouseOnGround=raycaster.ray.intersectPlane(groundPlane,groundPt)!==null;
+  // cursor state: the game gave no hint that a tower is clickable, or that a click
+  // would place one. Throttled so it costs nothing.
+  const now=performance.now();
+  if(now-hoverT>70){
+    hoverT=now;
+    renderer.domElement.style.cursor = state!=='play' ? 'default'
+      : selected ? 'crosshair' : (pickTower()?'pointer':'default');
+  }
 });
 renderer.domElement.addEventListener('pointerdown',ev=>{
   ac();
@@ -3503,13 +3659,22 @@ renderer.domElement.addEventListener('pointerdown',ev=>{
   if(b) selectTower(b===selTower?null:b); else selectTower(null);
 });
 renderer.domElement.addEventListener('contextmenu',ev=>ev.preventDefault());
+// ---- camera zoom: the wheel is the one control the game was missing. You cannot
+// read a crab or a build spot at the fit distance, so the player can pull in.
+const ZOOM_MIN=.72, ZOOM_MAX=1.12;
+renderer.domElement.addEventListener('wheel',ev=>{
+  if(state!=='play') return;
+  ev.preventDefault();
+  camRig.zoomT=clamp(camRig.zoomT+(ev.deltaY>0?.09:-.09),ZOOM_MIN,ZOOM_MAX);
+},{passive:false});
+function nudgeZoom(d){ camRig.zoomT=clamp(camRig.zoomT+d,ZOOM_MIN,ZOOM_MAX); }
 function setPaused(v){
   if(state!=='play') return;
   paused=v;
   $('pause').classList.toggle('hidden',!v);
-  if(v){ $('pausetip').innerHTML=(endless
-      ?((phase==='build'?'Next up: ':'Tide ')+Math.max(1,waveIdx+1)+(endless?'':' of '+LEVELS[levelIdx].waves.length))
-      :((phase==='build'?'Next up: ':'Wave ')+Math.max(1,waveIdx+1)+' of '+LEVELS[levelIdx].waves.length))+
+  if(v){ $('pausetip').innerHTML='Paused &middot; '+(endless
+      ?('tide '+Math.max(1,waveIdx+1))
+      :((phase==='build'?'next wave ':'wave ')+Math.max(1,waveIdx+1)+' of '+LEVELS[levelIdx].waves.length))+
       ' &middot; castle '+Math.round(castleHP)+'% &middot; '+Math.floor(shells)+' shells &middot; '+killed+' crabs stopped'; }
 }
 addEventListener('keydown',ev=>{
@@ -3533,6 +3698,8 @@ addEventListener('keydown',ev=>{
   if(k==='u'){ upgradeSel(); return; }
   if(k==='x'){ sellSel(); return; }
   if(k==='m'){ toggleMute(); return; }
+  if(k==='z'||k==='='||k==='+'){ nudgeZoom(-.12); return; }
+  if(k==='-'){ nudgeZoom(.12); return; }
 });
 function toggleMute(){
   muted=!muted;
@@ -3575,6 +3742,8 @@ $('btnpmenu').addEventListener('click',()=>{ paused=false; buildLevelGrid(); sho
 // debug hooks
 window.DBG={ start:startLevel, give:n=>{shells+=n;updateHUD();}, win:winLevel, lose:loseLevel,
   spawn:(k,i)=>spawnEnemy(k,i), skip:()=>{countT=0;},
+  draft:()=>openDraft(), power:k=>usePower(k), zoom:v=>{camRig.zoomT=clamp(v,ZOOM_MIN,ZOOM_MAX);},
+  ring:(x,z,m,d,c)=>ring(x,z,m,d,c), rings:()=>ringPool.map(r=>[+r.t.toFixed(2),r.dur,r.max,r.mesh.visible,+r.mesh.position.y.toFixed(2),+r.mesh.material.opacity.toFixed(2)]),
   place:(t,x,z)=>{ selected=t; groundPt.set(x,0,z); mouseOnGround=true; placeSelected(); selected=null; updateHUD(); },
   why:(x,z)=>({r:Math.hypot(x,z).toFixed(2), ok:placementValid(x,z)}),
   sx:(px,py)=>{ mouse.x=px/innerWidth*2-1; mouse.y=-(py/innerHeight)*2+1; raycaster.setFromCamera(mouse,camera);
@@ -3662,6 +3831,8 @@ function loop(now){
     }
     $('waveinfo').classList.toggle('show',phase==='build'&&!gameOver);
     const showHint=buildings.length===0&&phase==='build'&&!gameOver;
+    showBuildSpots(showHint&&!endless);
+    updateBuildSpots(dt);
     const hEl=$('hint');
     hEl.classList.toggle('show',showHint);
     if(showHint){
