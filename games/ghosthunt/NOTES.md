@@ -7,7 +7,7 @@ per-floor CURSES, an interactive SEANCE TABLE, an endless Vigil, combos, bountie
 RELOADS, an S/A/B/C rank per floor, 3 hearts, 1-3 stars per floor, best scores saved. `#all`
 opens every floor.
 
-## Rounds 0-17 (summary)
+## Rounds 0-18 (summary)
 - **R0-R2** WASD + drag-look + click-snap, seeded floors, particle pool, Web Audio, level select
   with stars/locks, `#all`; pointer lock, sprint, spirit sense, pause; art pass, viewfinder HUD.
 - **R3-R5** species table + per-floor `mix`, endless Vigil waves; readability + juice + goals;
@@ -25,74 +25,83 @@ opens every floor.
   player chrome, edge markers clamped to a HUD-safe rect.
 - **R18** SCREECH + VEIL species, FLOOR 11 THE SEANCE ROOM, the interactive SEANCE TABLE, the
   gauntleted hand on the lamp, wisp hands, level-grid swatches.
+- **R19** PACING: the floor is played in BATCHES of 6 with a staged release, progress is counted
+  in CAPTURES (no more soft-lock), ONE message lane, bounties moved inside the floor plaque,
+  real thrown furniture (chair / mirror / candelabrum), point-size clamp, wave rank for the Vigil.
 
-## Round 19 — PACING, ONE LANE, and the endless night (this round)
-Focus was **fun and depth**: the floor did not pace itself, the HUD shouted four things at once,
-and the endless night had no reward.
+## Round 20 — full-playthrough polish (this round)
+Focus: play it start-to-finish and fix every rough edge. 8+ screenshots read on the menu, floor 1
+(look / walk / snap / sense), floors 5, 8, 9, 10, 11, poltergeists in the air, a near wisp, the
+Vigil, pause, win, lose and the floor grid.
 
 ### The ten problems I could see, and what I did
-1. **A 14-WISP FLOOR DUMPED EVERY WISP ON FRAME ONE.** The screen became a museum of coloured
-   bottles along the wall, there was no reason to move, and the difficulty was a flat wall.
-   **Fixed: THE FLOOR IS NOW PLAYED IN BATCHES** (`BATCH = 6`, `pendingMix` / `releaseBatch`).
-   You clear the first six, the dark gives up the next six — every release gets a wail, a ring of
-   spirit-light on each new hem, a spark burst, a bloom kick, camera shake and a gold callout
-   ("THE DARK GIVES UP 6 MORE" / "THE LAST OF THEM COME OUT"). `floorTotal` keeps the HUD counter
-   honest across batches.
-2. **THE BATCH TRIGGER WAS "THE ROOM IS EMPTY", AND THAT SOFT-LOCKED THE FLOOR.** Mirror echoes,
-   splitter shards and embers never die, so floor 11 stalled at 6/14 with eight wisps waiting in
-   the dark. **Fixed:** the trigger is now `captured >= releasedReal` — progress is measured in
-   CAPTURES, so a floor can never stall. Verified: 6 captured -> 10 live -> 9 captured.
-3. **FOUR BANNERS COULD BE ON SCREEN AT ONCE** (INSIDE YOUR GUARD + INCOMING + the thief chip +
-   AIM AT A WISP) on top of the objective line and the curse card. **Fixed: ONE MESSAGE LANE.**
-   Guard > seance/leech > thief panic > incoming > hint; every other lane slot is forced to
-   opacity 0 each frame.
-4. **THE BOUNTY CHIPS WERE AN ORPHAN** — a centred row of loose pills under the objective line,
-   wrapping to two rows on the big floors. **Fixed:** they live INSIDE the floor plaque now, as an
-   ORDERS list (tick column, one row each, ellipsis on overflow). The whole top-centre belongs to
-   the objective line and nothing else.
-5. **THE HOUSE THREW A PLATE, A STICK AND A ROCK** — three unidentifiable shapes that read as
-   flying cards. **Fixed:** it throws a CHAIR (seat, back, four legs, rung), a MIRROR (brass frame
-   + double-sided glass + knob) and a CANDELABRUM (brass stem, three arms, three lit candles).
-6. **A BURST AT YOUR FACE PAINTED THE SCREEN WITH 200 px STARS.** `gl_PointSize` was unclamped, so
-   a poltergeist strike at point-blank covered the frame in giant sprites. **Fixed:** clamped to
-   40 px.
-7. **THE CURSE CARD LANDED ON TOP OF THE FLOAT TEXT.** **Fixed:** the wave/curse banner moved from
-   26% to 14% of the screen height, clear of the objective line and the score floats.
-8. **THE ENDLESS NIGHT STOPPED AT THIEF** — the two newest species could never be met unless you
-   replayed floor 11. **Fixed:** SCREECH joins from wave 10, VEIL from wave 12.
-9. **THE VIGIL HAD NO GRADE AND NO RECORD OF DEPTH.** A good run and a disaster both said
-   "wave 7". **Fixed:** a wave rank (S 20+ / A 14+ / B 9+ / C), the deepest wave is saved and
-   shown on the lose card and on the menu beside the best score.
-10. **THE CAPTURED POLAROID SHELF GREW TO NINE CARDS** and ran into the middle of the screen over
-    the message lane. **Fixed:** it keeps the last six.
+1. **A CLASS-NAME COLLISION HAD BEEN PAINTING WHITE CARDS OVER THE GAME FOR SIX ROUNDS.** The
+   poltergeist edge markers were `className = 'arw pol' / 'ard pol'` ("pol" = POLTERGEIST) but
+   `.pol` was already the **captured-polaroid** style (`.pol{width:52px;height:66px;
+   background:#e9e2d2}`). Measured: `.arw.pol` was **117x102 px** and `.ard.pol` **77x78 px** —
+   every incoming marker was a cream-white CARD with a shadow, parked at the screen edge and
+   following the thrown furniture. This is the "white card blotting out the room", and it is why
+   R19 concluded the house was throwing "shapes that read as flying cards". **Fixed:** markers are
+   `.thr` now; verified 0x0 before layout.
+2. **THE MOON FILL WAS FLATTENING EVERY FLOOR.** `fill .86 + fill2 .30` directionals (no falloff)
+   on top of ambient .62 / hemi .95 lit every floor plane equally: rugs became flat blue-purple
+   rectangles with hard edges and the halls read as a lit carpentry shop. Proved it by zeroing
+   the directionals in a live shot. **Fixed:** fill .46 / fill2 .15 / amb .50 / hemi .74 — the
+   value now comes from the candles and the torch, and the blacks are back.
+3. **THE WISP AT 3-5 m WAS STILL A PALE BALLOON** (the top complaint for five rounds). The shader
+   had no idea how far away it was. **Fixed: a real VALUE pass.** `vDist` is now a varying; close
+   up, the folds deepen (a second, higher-contrast fold term weighted by `near`), the cloth is
+   multiplied down 34%, the rim light nearly doubles, the mid-body thins to vapour, and under
+   1.85 m the figure DISSOLVES instead of becoming a 700 px pale sheet across the lens. A wisp at
+   4 m now reads as a dark hooded figure with amber eyes.
+4. **THE THROWN FURNITURE WAS BLOWN OUT TO WHITE.** 0x4a3220 wood + an emissive lift, lit by a
+   235 cd spot at 7 m, smeared by bloom. **Fixed:** albedo down (wood 0x2e1e12 / brass 0x8a6a24),
+   the mirror pane is a dark sheet, the halo sprite is .42 opacity instead of .6, and the four
+   hard-coded `scale 1.7`s became one `POLT_S = 1.05`.
+5. **THE HAND WAS A BLACK WEDGE, THEN (after the first fix) A GOLD BLOB.** R18's gauntlet was
+   drawn at #0b0806-#6a4a34 — the darkest thing in the room. **Fixed:** the leather/brass gradient
+   is lifted to a mid value so it reads as a gauntlet catching the lamp, and the sleeve is shorter
+   and tapered so it exits the frame instead of filling the corner.
+6. **THE CURSE / WAVE BANNER PRINTED THROUGH THE FLOOR PLAQUE.** 46 px centred type at 14% meets a
+   five-order plaque at y=190 on the 16-wisp floors: "CURSE · THE UNHOLY HOUR" over "NOT TOUCHED".
+   **Fixed:** while a banner is up the ORDERS list collapses (`max-height:0`, animated) so the
+   plaque shrinks and the banner owns the frame; it comes back 2 s later. Banner type 39 px.
+7. **"IT IS INSIDE YOUR GUARD — SNAP" SAID THAT BUT NEVER WHERE.** The wisp is usually behind or
+   beside you, so the fix was a blind 180. **Fixed:** the band now computes the bearing and prints
+   "IN FRONT OF YOU / ON YOUR LEFT / ON YOUR RIGHT / BEHIND YOU — TURN AND SNAP · 3.7 M", smaller
+   and moved down out of the lock bracket's way.
+8. **THE FLOOR CLUTTER READ AS LITTER.** 46 paper sheets at #8f8368 — *brighter than the floorboards
+   they lay on* — plus bright books, sprinkled from 6 m out. **Fixed:** 24 sheets at #4e4636,
+   books darkened, everything pushed past 8-9 m.
+9. **THE HOUSE WAKED AT THREE SECONDS ON THE SMALL FLOORS.** "Half the floor" on a 4-wisp floor is
+   TWO catches, so floor 1 was screaming and charging before you had aimed once. **Fixed:** the
+   wake needs 18 s AND 3 captures.
+10. **TWO MORE SMALL BROKEN THINGS FOUND BY PLAYING.** (a) An empty `#rule` / `#bounties` still
+    painted its brass hairline, so the Vigil's plaque showed two ruled empty rows — `:empty` now
+    hides them. (b) The `banner` class was never cleared on restart/pause, which would have left
+    the orders list hidden forever.
 
 ### Verified this round
-Zero console errors on: menu, floor 1 play (walk / aim / snap / capture), floor 10 with three
-poltergeists in the air, floor 11 batch staging across two batches with the house-wakes banner,
-the win card (S rank, 3 stars) and the lose card. 8 screenshots read.
+Zero console errors and a steady 60.0 fps on: menu, floor grid, floor 1 (walk / look / snap /
+spirit sense / pause), floors 5, 8, 9, 10, 11, the Vigil, three poltergeists in the air, a wisp at
+3.4 m, the win card (S, 3 stars) and the lose card, and NEXT FLOOR from the win card into floor 5.
 
 ## Still weak (start the next round here)
-- **THE ROOM IS STILL A STAGE IN A VOID.** The far wall dissolves into fog on the left half of
-  every floor and the middle 20 m is bare boards with paper-scrap clutter on it. Floor 10's left
-  half is still too dark. This is now the single biggest visual weakness.
-- **THE WISP AT 3-5 m IS STILL A PALE BALLOON.** The shader has folds, a tattered hem and
-  striations, but at close range the density floor is so high the value goes flat and the
-  silhouette is lost. It needs a VALUE pass (darker cloth, brighter rim), not more shape.
-- **THE HAND IS STILL A DARK BLOB** — R18's gauntlet reads as a silhouette and the sleeve is a
-  large black wedge in the bottom-right corner of every frame.
-- **THE SEANCE TABLE HAS STILL NEVER BEEN SEEN IN PLAY.** There is no `#sei` hook, so nobody can
-  even shoot it. Add a real teleport hook, then dress the table (cloth, skull, a real board) — it
-  is still four candles on a cylinder.
-- **SCREECH AND VEIL ARE STILL UNVERIFIED.** They are on floor 11 and now in the Vigil, but I have
-  not seen a maw open, a white-out or a veil fold. The scream may still be too punishing.
-- **THE FLOOR CLUTTER READS AS LITTER.** Hundreds of small flat quads lie on the boards near the
-  spawn; they need volume or there need to be far fewer of them.
-- **NO NEW REWARD STRUCTURE.** Stars gate three reloads and that is all: nothing unlocks at
-  15/25/33 stars, no species medals, no run challenge.
-- **AUDIO IS STILL ALL STINGS.** The procedural score has never been touched, the batch release
-  and the veil fold reuse generic wails, and nothing changes musically when the house wakes.
+- **THE ROOM IS STILL A STAGE IN A VOID.** Lighting is much better, but the ceiling is still a
+  black plane, the far wall still dissolves on the left half of the wide floors, and the middle
+  20 m is bare boards. This is still the single biggest visual weakness.
+- **THE HAND STILL READS AS AN OBJECT, NOT A HAND.** It is legible now, but the fingers are tubes
+  on a stick and the wrist joint is visible; it needs a real knuckle/finger sculpt or a mitten
+  silhouette that reads at a glance.
+- **THE SEANCE TABLE HAS STILL NEVER BEEN SEEN IN PLAY.** Still no teleport hook to stand at it.
+- **SCREECH AND VEIL ARE STILL UNVERIFIED.** Never seen a maw open, a white-out or a veil fold.
+- **TWO FLOORS SHARE ONE PALETTE.** Floor 5 (CELLAR) and floor 11 (SEANCE) are both sick green;
+  the green is also very saturated and flat on the right half of both.
+- **NO NEW REWARD STRUCTURE.** Stars gate three reloads and nothing else: no species medals, no
+  15/25/33-star unlocks, no run challenge.
+- **AUDIO IS STILL ALL STINGS.** The procedural score has never been touched.
 - **THE DIFFICULTY CURVE IS STILL LINEAR IN COUNT.** Batches fixed the pacing but every floor is
-  still "more of the same, slightly faster". Two floors need a genuinely different rule (a timed
-  hunt, a dark-only hunt, wisps that only move in pairs).
-- **TEST HOOKS STILL FIGHT THE LOOP** (the loop rewrites yaw/pitch every frame), so tuning a new
-  mechanic still means editing and re-shooting.
+  still "more of the same, slightly faster". Two floors need a genuinely different rule.
+- **THE LOCK BRACKET IS A FEW PX OFF THE FIGURE** at close range because the near-fade eats the
+  hem; the bracket hugs the aim point, not the visible silhouette.
+- **THE LEVEL GRID LEAVES THE BOTTOM HALF OF THE SCREEN EMPTY** and the cards are text-dense.
