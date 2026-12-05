@@ -1,106 +1,122 @@
 # Neon Drift - iteration notes
 
-## Round 24 - focus: FUN AND DEPTH. The road was empty, and three old bugs
-   were lying about it for fifteen rounds.
+## Round 25 - focus: FULL PLAYTHROUGH POLISH. Speed, fairness, HUD legibility,
+   the hero car, and the menu that has hidden it for 24 rounds.
 
 ### Older rounds, condensed
-* **R5-R9** - hero car rebuild, engine trails, sector palettes, combo, shield /
-  overdrive / magnet pickups, near-miss chains, the lane threat strip, touch.
-* **R10-R14** - car proportions, wet asphalt, sweeper, tractor beam,
-  interceptor, nitro pads, checkpoints, reactive music, tamer bloom.
-* **R15-R17** - hazard chevron bug, wreck camera, the sun, ridge + city bands,
-  hover pods, HUD plates.
-* **R18** - seeker mines, plasma sentries + lances, three sectors, the
-  featured-threat system, threat-strip range bars.
-* **R19-R20** - the heat economy, live objective chips, boost VFX as screen
-  spokes, hazards de-bloomed, objective ticking.
+* **R1-R4** - built: 5-lane synthwave highway, curved road shader, sun, mountains,
+  instanced city, hover car + trails, bloom + grade, Web Audio loop, sectors,
+  stars, localStorage, `#all`. Then juice: sectors 1-6, HUD plates, camera,
+  traffic, drone, phase wall, shield/overdrive, Time Attack, near misses.
+* **R5-R9** - car rebuild, engine trails, sector palettes, combo, pickups,
+  chain, lane threat strip, touch, three named badges per stage.
+* **R10-R14** - proportions, wet asphalt, sweeper, tractor, interceptor, nitro
+  pads, checkpoints, reactive music, tamer bloom, hover pods, HUD plates.
+* **R15-R17** - hazard chevron bug, wreck cam, sun, ridges, city bands, grade.
+* **R18** - seeker mines, plasma sentries, three sectors, featured-threat system.
+* **R19-R20** - the heat economy, live objective chips, boost VFX, de-bloom.
 * **R21** - camera snap on launch, hull value, monotonic speed curve, `DBG`.
-* **R22** - grade pass, sparks not bokeh, grounded car paint, glass menu,
-  the threat strip became a map of the road.
-* **R23** - spike rakes, the phase core + PHASE mechanic, sectors 18/19,
-  the off-road levees.
+* **R22** - grade pass, sparks, grounded paint, glass menu, strip = road map.
+* **R23** - spike rakes, phase core + PHASE, sectors 18/19, off-road levees.
+* **R24** - spawning rewritten (hazard is the beat), threat strip fixed, levees
+  cut to a crash barrier, menu compaction, `DBG.st()` made honest.
 
-### The 10 worst problems at the start of this round
+### The 10 worst problems found this round (all measured, not guessed)
 
-1. **THE ROAD WAS EMPTY - MEASURABLY.** `DBG.st()`'s "haz" field counted ORBS
-   as hazards, so fifteen rounds of notes believed the road was full. It was
-   not: the beat router claimed nine beats in twelve for filler, and the
-   warm-up teaching gate tested `G.travel` while spawning writes to
-   `travel + 330`. The first real hazard in sector 1 was at **632 m of a
-   900 m run** - sixteen seconds of nothing.
-2. **THE LANE THREAT STRIP WAS DEAD FOR FIVE OF ITS FIVE LANES.** `TH_EL` was
-   built from `children`, which includes the "LANE THREAT" label: the loop
-   painted lane 1 onto the label, wiped the label's class, and lane 5 never
-   updated at all.
-3. **THE STRIP COULD NOT SEE HALF THE HAZARDS.** `HAZ_KIND` is a table of
-   PATTERN names (`pods`, `void`, `mines`, `sweep`) but the strip tested it
-   against ENTITY kinds (`pod`, `gapmark`, `mine`, `sweeper`, `phase`). Pods,
-   road holes, mines and phase walls were invisible to the one HUD element
-   whose whole job is "which lane is blocked".
-4. **THE LEVEES WERE A TUNNEL.** R23's 3.1 m wall sits 4.4 m outboard of the
-   outer lane and the camera is at 3.2 m, so the near wall filled the side of
-   the frame, cut across the sun and buried the skyline.
-5. **THE MENU HID THE HERO IMAGE** (open since R22, third round running).
-   Nudging the alpha down every round never works - a flat translucent violet
-   over a dark scene is still a flat violet slab.
-6. **THE MENU DID NOT FIT.** 21 sector cells each carried a two-line tag, the
-   grid grew, and LAUNCH ran off the bottom of the screen.
-7. **THE SPAWN LOGIC HAD NO RISK SHAPE.** Filler beats never sat next to a
-   threat, so a hard sector was never a *sequence* of decisions - it was
-   single hazards in a void.
-8. **A ROAD HOLE PAINTED NOTHING.** A void is the one hazard you cannot steer
-   around; it should own the whole strip.
-9. **THE DEV READOUT LYED**, which is how 1-3 survived this long.
-10. **THE DEAD BEAT ROUTER** left 60 lines of unreachable code behind.
+1. **THE SPEED WAS UNPLAYABLE.** Sector 18 opened at 269 km/h inside two
+   seconds and Time Attack hit 310 km/h at 99 m. The launch nitro was a 1.3 s
+   spike on top of a 35+ m/s cruise floor, so the first thing a player did was
+   be thrown at 300 km/h with no ramp.
+2. **THE SPAWN GAP WAS AUTHORED IN METRES, NOT SECONDS.** The old term capped
+   speed scaling at 1.34x, so a boosted sector ran at 80 m/s and still dropped
+   a hazard every 50 m - a decision every 0.6 s, forever. And the "double
+   threat" offset was a flat 34-46 m: half a second at speed, unanswerable.
+3. **WARM UP NEVER ENDED.** Its 0.22 threat roll and 205 m maxGap applied to
+   the whole 900 m. A full autopilot run measured 150-230 m of blank tarmac
+   in the second half - five seconds of nothing, twice.
+4. **THE FIRST THING TO REACT TO WAS 240 m / 20 SECONDS AWAY** (R24 fixed the
+   bug, not the design: the warm-up window was orbs-only to 340 m).
+5. **THE THREAT STRIP COULD NOT ANSWER ITS OWN QUESTION.** Five dark
+   trapezoids with a 26 %-opacity white bar. Clear lane, lane blocked at 110 m
+   and lane blocked at 12 m all looked the same.
+6. **THE HUD CHIPS WERE CRYPTOGRAMS.** "CHAIN x4  x0", "REDLINE 0%", "0 / 66".
+   No player knows what REDLINE is or whether x0 is good.
+7. **THE CAR WAS A GLOWING LUMP - AND THE CAUSE WAS FOUND.** The hull had
+   `emissive 0x1c1466 @ 0.55`, i.e. the bodywork made its own light, so no
+   facet could shade; and `backLight` at 1.15 lit the one face the camera sees
+   for the whole run head-on and evenly. On top of that there were ~30 neon
+   strips taped over the deck. Ten rounds of notes tried to fix a shape; the
+   problem was lighting and trim density.
+8. **THE BANNER WAS WHITE TEXT OVER THE SUN.** 32 px, no backing, printed
+   straight across the horizon - unreadable and covering what you look at.
+9. **THE HINT BAR WAS DARK ON DARK** at 12 px, 0.95 opacity, no plate contrast.
+10. **THE MENU HID THE HERO CAR FOR THE 24th ROUND RUNNING.** The panel is
+    centred, so the only free space is a 345 px gutter a 5.3 m car does not
+    fit in at any usable camera distance. Every round nudged the alpha.
 
 ### What changed
 
-**SPAWNING REWRITTEN (1, 7).** `spawnPattern` is now ~35 lines: the HAZARD is
-the beat and the filler is the garnish. Every beat rolls `hazRoll`
-(0.46 -> 0.84 with difficulty) and is force-placed once more than `maxGap`
-metres (126 -> 74, 205 in the warm-up) have been written without one. The
-teaching gate tests the road position being WRITTEN, not the car. A threat
-beat can add a second, smaller threat 34-46 m further on once `diff > 0.45`,
-so a hot sector asks for two decisions in a row. `placeHazard()` now owns
-pattern dispatch + the reward orb line in one place. Measured after: threats
-every 50-120 m for the whole run instead of one at 632 m.
+**FAIRNESS (1, 2, 3, 4).** Launch speed 34 -> 15 m/s and the nitro spike
+1.3 -> 0.8 s, so sector 1 now reads 70 -> 198 -> 175 km/h over the first five
+seconds instead of starting at a motorway. The beat gap is now authored in
+REACTION TIME: `lerp(1.85, 1.30, d) * speed` metres, floor 46 m, so nothing is
+ever closer than ~1.3 s of road at any speed and heat can eat 22 % of it. The
+double-threat offset and the filler-beat threat are `speed * 0.7-1.0` too.
+Warm-up teaching is now the first 400 m only - after that the sector uses the
+normal 0.46 -> 0.84 roll and 126 -> 74 m maxGap, which is why a full autopilot
+run now measures a hazard every 60-90 m the whole way. There is a scripted
+one-lane barrier gate at ~210 m in the warm-up so the first decision arrives at
+6 seconds, not 20 - and that gate can never block the lane the player launches
+in, because a first hazard you are already sitting on is a coin flip, not a
+lesson (verified: a no-input run now reaches 379 m instead of dying at 246 m).
 
-**THREAT STRIP FIXED (2, 3, 8).** `querySelectorAll('i')`, a new `HAZ_ENT`
-table of real entity kinds used by the strip AND the spawner AND `DBG.st()`,
-and a road hole paints all five lanes. Verified live: `thr 00122/...,18,18`.
+**THREAT STRIP (5).** Slots are 62x30, a blocked lane is a solid amber/red
+plate with its lane number knocked out in black, and every blocked slot prints
+the METRES to the hazard inside it. Verified live: `thr 00100/...` with "74"
+in lane 1 on screen.
 
-**LEVEES (4).** `WALL_H` 3.1 -> 1.45 and a brighter, wider coping line. It is
-now a crash barrier: the road still has hard edges and you see clean over it
-to the sun and the city. This is the biggest single frame improvement since
-R22 - the whole skyline came back.
+**HUD (6, 8, 9).** Badges renamed and given real progress: `ORBS 18 / 10`,
+`CHAIN best 0 / 4`, `HEAT 10 / 100`; the end-panel chips say "goal ...".
+The banner is 26 px on its own chamfered dark plate under the strip. The hint
+bar is 13 px, near-white, on a 0.94-opacity plate.
 
-**MENU (5, 6).** Heavier backdrop blur (9 px, brightness .62) with the panel
-alpha dropped to .40-.46, cells given their own dark backing so the text
-still reads, panel 700 -> 596 px, and the per-cell tag line replaced by one
-summary line under the grid (`#gridInfo`) that names the selected sector.
-Everything now fits and the hero car and both city banks are visible.
+**THE CAR (7).** `emissiveIntensity` 0.55 -> 0.18 and `backLight` 1.15 -> 0.38
+with `topLight` 1.85 -> 2.5: bright deck, dark tail, hot light bar - the only
+value structure a chase view can have. The tail panel is darker still. Deck
+tape cut by more than half (spine stripe deleted, seams 0.5 -> 0.22, chevrons
+0.85 -> 0.42, fender edges 0.75 -> 0.30, canopy frame 0.7 -> 0.34, cockpit
+glow 0.55 -> 0.26). It is still not a beautiful car, but it is finally a car
+with a top, a tail and a wing instead of a violet smear.
 
-**DEV (9, 10).** `DBG.st()` measures real hazards; the old router is gone.
+**MENU (10).** The panel is deliberately OFF CENTRE (`translateX(clamp(-186px,
+-14.5vw, 0))`) and the attract lens pulls back to +3.4 m. The hero car now
+sits whole and unobstructed in a 500 px stage on the right, with the skyline
+and the levees behind it. This is the first round in which the menu shows the
+thing it is selling.
+
+**TESTING.** `DBG.auto(on, level)` now launches and selects the sector itself,
+so `shot.mjs auto:60000,,12000` walks a whole level end to end. Used to verify
+sector 1 (win at 900/900, 3 stars), sector 19 (bot dies at 173 m - it never
+jumps), Time Attack and the menu.
 
 ### Verified
-Zero console errors on the menu, launch, lane changes, jump, boost, pause,
-four autopilot runs of sector 1, and a forced sector-18 launch. Sector 1 now
-puts a threat on screen from ~300 m and the autopilot reaches 655/900 m.
+Zero console errors on: menu, launch, lane changes, jump, boost, pause/resume,
+ESC to sectors, restart, a full autopilot win of sector 1, a forced sector-19
+launch and a #all menu.
 
 ### Still weak - start here next round
 
-* **THE FIRST 300 m OF EVERY SECTOR IS STILL ORBS ONLY.** Better than 632 m but
-  the first ten seconds have nothing to dodge. Consider one scripted gate at
-  180 m in every sector.
-* **THE CAR STILL READS AS A DARK LUMP WITH CYAN TAPE.** Nine rounds of notes
-  have failed on this; the answer is probably a rim light from below and a
-  brighter top deck, not more trim.
-* **THE THREAT SLOTS ARE STILL VERY DARK.** They work now but a clear lane and
-  a far lane look almost the same at 1280 px.
-* **THE BALANCE IS UNPROVEN.** The autopilot dies at 655/900 in the tutorial.
-  A human may find the new density fair or brutal; no difficulty slider or
-  practice mode exists.
-* **THE DEAD `_oldSpawnTailRemoved` STUB** is still in the file (harmless).
-* Never played end to end: Time Attack, Endless, Zero Hour. Touch untested
-  since R21. The spike rake is still small at 120 m. Phase has still never
-  been played for real.
+* **THE CAR IS FIXED-ISH BUT NOT GOOD.** It reads now; it is still a blunt
+  wedge. The next honest step is a real glasshouse (the canopy is 0.6 m wide on
+  a 1.9 m car) and narrower front track.
+* **SOMETHING FLOATS OFF THE RIGHT OF THE ROAD.** Around 300-400 m out there
+  are 3-4 soft cyan blobs beyond the levee, off the carriageway, doing nothing.
+  Never identified - check `updateArches` / `glowSprite` decorations against
+  the road offset. They look like a bug in every review screenshot.
+* **BALANCE IS STILL ONLY PROVEN BY A DUMB BOT.** It wins sector 1 and dies at
+  173 m in sector 19. There is still no difficulty option and no practice mode.
+* **SECTOR 19 AND THE SPIKE RAKE HAVE STILL NEVER BEEN PLAYED FOR REAL**, and
+  touch has not been tested since R21.
+* **THE DEAD `_oldSpawnTailRemoved` STUB** (~65 lines) is still in the file.
+* **NO FPS MEASUREMENT.** The notes claim 60 fps; nobody has measured it on a
+  sector-19 road with 130 live entities.
