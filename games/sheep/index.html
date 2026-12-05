@@ -153,8 +153,10 @@
   #flockNum{font-size:25px;font-weight:900;line-height:1.05;text-shadow:0 2px 0 rgba(0,0,0,.28)}
   #flockNum b{color:var(--gold)}
   #objHint{font-size:10.5px;font-weight:800;letter-spacing:1.2px;color:#bfe6a8;opacity:.9}
-  #dots{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap;max-width:190px}
-  #dots i{width:12px;height:12px;border-radius:4px;background:rgba(255,255,255,.16);
+  /* one tidy row for up to 18 head: 16 pips used to wrap into a second line
+     and push the score down under the panel edge */
+  #dots{display:flex;gap:3px;margin-top:8px;flex-wrap:nowrap}
+  #dots i{width:10px;height:12px;border-radius:3px;background:rgba(255,255,255,.16);
     border:1px solid rgba(255,255,255,.34);display:block;transition:transform .25s ease,background .25s ease}
   #dots i.on{background:linear-gradient(180deg,#fff0b8,var(--gold-d));border-color:#fff6d8;
     box-shadow:0 0 9px rgba(255,209,92,.85);transform:translateY(-1px) scale(1.06)}
@@ -383,6 +385,22 @@ const LEVELS = [
     walls: [[-14, 0, -14, 20], [6, -14, 6, 4], [18, 6, 18, 24]], mud: [[0, 8, 8], [-8, -12, 6], [10, -4, 6]],
     lambs: 3, rams: 2, crows: 3, wolves: 2, prize: 2,
     tips: ['Champions only: two wolves, two rams, crows, mud and twelve head. Good luck.'] },
+  { name: 'Wind Over the Hill', sub: 'A gale pushes the flock sideways', tod: 'golden', time: 180, par: 104,
+    sheep: 9, pen: { cx: -26, cz: 14, a: Math.PI }, flock: [14, -10], dog: [26, -20],
+    walls: [[-8, -6, 6, -6]], mud: [[4, 8, 7]], storm: { wind: 1.0, a: 2.2 },
+    lambs: 2, rams: 0, crows: 2, wolves: 0, prize: 1, fleece: 3,
+    tips: ['The rain comes in from the north-east. Every sheep you push drifts downwind — aim uphill of your target.'] },
+  { name: 'Bull Pasture', sub: 'Nobody owns this field', tod: 'morning', time: 185, par: 110,
+    sheep: 10, pen: { cx: 26, cz: -16, a: -Math.PI / 2 }, flock: [-14, 8], dog: [-26, 18],
+    walls: [[-6, -2, 8, -2], [8, 10, 8, 24]], mud: [[-2, 16, 6]],
+    lambs: 2, rams: 1, crows: 0, wolves: 0, prize: 1, bulls: 2, fleece: 3,
+    tips: ['A bull charges anything that comes close. Bark at one mid-charge to swerve it (+150) — and let it drive the flock for you.'] },
+  { name: 'The Blackout', sub: 'Storm, night and every hazard at once', tod: 'night', time: 255, par: 165,
+    sheep: 11, pen: { cx: 27, cz: 22, a: Math.PI / 2 }, flock: [-18, -14], dog: [-30, -24],
+    walls: [[-8, -8, -8, 12], [10, -22, 10, -4], [16, 8, 16, 26]], mud: [[-2, 4, 8], [8, -12, 6]],
+    storm: { wind: 1.35, a: 0.7 },
+    lambs: 3, rams: 2, crows: 3, wolves: 2, prize: 2, bulls: 2, fleece: 4,
+    tips: ['The last round of the show: lightning, a gale, two bulls, two wolves and thirteen head. Take the golden fleeces for time.'] },
 ];
 
 /* ---------------- pen geometry (local -> world) ---------------- */
@@ -833,11 +851,13 @@ function applyTod(key) {
   if (starMat) starMat.opacity = key === 'night' ? 0.95 : key === 'dusk' ? 0.35 : 0;
   if (lantern) lantern.intensity = T.lantern || 0;
   // the dog's white markings glow a little in low light so it never disappears
-  const glowK = key === 'night' ? 0.44 : key === 'dusk' ? 0.18 : 0;
+  const glowK = key === 'night' ? 0.52 : key === 'dusk' ? 0.2 : 0;
   if (dogMats.cream) dogMats.cream.emissive.setRGB(glowK, glowK * 0.94, glowK * 0.76);
   if (dogMats.ink) dogMats.ink.emissive.setRGB(glowK * 0.28, glowK * 0.3, glowK * 0.42);
-  const woolK = key === 'night' ? 0.3 : key === 'dusk' ? 0.11 : 0;
-  for (const m of woolMats) m.emissive.setRGB(woolK, woolK * 0.93, woolK * 0.72);
+  /* Night was so blue that every ewe turned into a grey boulder and the one
+     thing you are counting became the least readable object on the field. The
+     wool now carries a warm self-lift strong enough to beat the moonlight. */
+  woolGlow(key);
   ambTod(key);
   hillTint(T);
 }
@@ -847,6 +867,13 @@ function applyTod(key) {
  * ================================================================== */
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
 const matCache = new Map();
+/* Warm self-lift on every wool material in low light. Called again after the
+   flock is built, because the sheep of a new level are minted after applyTod
+   and used to spend the whole Grand Final as grey boulders. */
+function woolGlow(key) {
+  const woolK = key === 'night' ? 0.46 : key === 'dusk' ? 0.17 : 0;
+  for (const m of woolMats) m.emissive.setRGB(woolK, woolK * 0.9, woolK * 0.66);
+}
 function mat(color) {
   let m = matCache.get(color);
   if (!m) { m = new THREE.MeshLambertMaterial({ color }); matCache.set(color, m); }
@@ -1453,7 +1480,7 @@ function updateOccluders(dt) {
     const camD = Math.hypot(o.x - camPos.x, o.z - camPos.z);
     let want = 0;
     // the camera sitting inside a canopy, or a canopy on the sight line
-    if (camD < o.r + 1.6) want = 1;
+    if (camD < o.r + 3.2) want = 1;
     else if (t > 0.12 && t < 1.06 && side < o.r && camPos.y < o.top) want = 1;
     if (Math.abs(o.fade - want) > 0.002) {
       o.fade += (want - o.fade) * k;
@@ -1471,6 +1498,7 @@ const WOOD_DARK = 0x8d5f31, WOOD = 0xb07a44, WOOD_LIGHT = 0xcb9553;
 const gateArrows = [];
 let millBlades = null;
 let gateBeacon = null, gateBeam = null, gateBeamMat = null, gateFlare = 0;
+let signMat = null, signPos = new THREE.Vector3(), signFade = 0;
 const pennants = [];
 /* ================================================================== *
  * Paddock fence, pen (anywhere in the field, any angle), gate, barn, mill
@@ -1564,6 +1592,12 @@ function buildPenArea() {
   bd.rotation.y = -Math.PI / 2;                    // board faces the incoming dog
   const bdMat = new THREE.MeshBasicMaterial({ map: boardTex });
   bdMat.__own = true;
+  bdMat.transparent = true;
+  /* The board stands right where the camera likes to sit when you run a sheep
+     in, and a 3 m board six metres from the lens used to fill the whole screen.
+     It now fades out of the way instead. */
+  signMat = bdMat;
+  signPos = new THREE.Vector3(penWorld(-hw, 0)[0], 3.4, penWorld(-hw, 0)[1]);
   for (const s of [1, -1]) {
     const f = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 1.0), bdMat);
     f.position.z = s * 0.06;
@@ -1998,7 +2032,12 @@ function buildSheep(kind, tint) {
   const wool = new THREE.Color(base).offsetHSL((Math.random() - 0.5) * 0.02, 0, (Math.random() - 0.5) * 0.03);
   const woolShade = wool.clone().offsetHSL(-0.018, 0.05, -0.11);
   const woolLit = wool.clone().offsetHSL(0.005, -0.01, 0.05);
-  const mW = woolMat(wool.getHex()), mS = woolMat(woolShade.getHex()), mL = woolMat(woolLit.getHex());
+  /* Quantise the per-sheep jitter: every restart used to mint three brand new
+     materials per sheep (a slow leak) and the night lift never reached them. */
+  const q = c => Math.round(THREE.MathUtils.clamp(c, 0, 1) * 15) / 15;
+  const hsl = {};
+  const quant = col => { col.getHSL(hsl); return new THREE.Color().setHSL(hsl.h, q(hsl.s), q(hsl.l)); };
+  const mW = woolMat(quant(wool).getHex()), mS = woolMat(quant(woolShade).getHex()), mL = woolMat(quant(woolLit).getHex());
   const faceMat = mat(lamb ? 0x5b5364 : FACE), faceLMat = mat(lamb ? 0x756c80 : FACE_L);
   if (lamb) {
     bx(1.1, 0.95, 1.4, mW, 0, 1.0, 0, g);
@@ -2175,6 +2214,79 @@ function buildWolf() {
   return g;
 }
 
+/* ---- bull: 900 kg of bad attitude. Charges the dog, and scatters the flock ---- */
+function buildBull() {
+  const g = new THREE.Group();
+  const hide = mat(0x6a4227), hideD = mat(0x4a2d19), pale = mat(0x9c7048);
+  const hoof = mat(0x241c18), horn = mat(0xe9dcbe), eye = mat(0xffd23a);
+  rbox(1.95, 1.7, 3.0, hide, 0, 1.62, -0.05, g);                  // barrel
+  rbox(1.62, 0.86, 1.25, hideD, 0, 2.38, 0.5, g);                 // shoulder hump
+  rbox(1.55, 0.62, 1.5, pale, 0, 0.9, 0.2, g);                    // pale underside
+  rbox(1.5, 0.5, 0.9, hideD, 0, 2.2, -1.1, g);                    // quarters
+  const head = new THREE.Group(); head.position.set(0, 1.62, 1.62); g.add(head);
+  rbox(1.02, 0.98, 1.0, hide, 0, 0, 0.12, head);
+  rbox(0.72, 0.6, 0.62, pale, 0, -0.3, 0.62, head);               // muzzle
+  rbox(0.2, 0.16, 0.14, hoof, -0.16, -0.28, 0.94, head);
+  rbox(0.2, 0.16, 0.14, hoof, 0.16, -0.28, 0.94, head);
+  const ringM = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.05, 6, 12), mat(0xd9c274));
+  ringM.position.set(0, -0.52, 0.8); ringM.rotation.x = 0.3; head.add(ringM);
+  for (const sx of [-1, 1]) {
+    bx(0.22, 0.2, 0.12, eye, sx * 0.32, 0.16, 0.58, head);
+    bx(0.12, 0.13, 0.1, mat(0x1a1a20), sx * 0.33, 0.15, 0.63, head);
+    const brow = bx(0.34, 0.14, 0.16, hideD, sx * 0.32, 0.34, 0.6, head); brow.rotation.z = sx * 0.34;
+    const e = bx(0.44, 0.22, 0.3, hideD, sx * 0.62, 0.2, -0.02, head); e.rotation.z = sx * -0.5;
+    // thick curved horn sweeping up and out
+    for (let i = 0; i < 5; i++) {
+      const a = i * 0.62;
+      const b = bx(0.24 - i * 0.03, 0.24 - i * 0.03, 0.26, horn,
+        sx * (0.56 + Math.sin(a) * 0.34), 0.4 + (1 - Math.cos(a)) * 0.18, 0.06 - i * 0.06, head);
+      b.rotation.z = sx * (-0.5 - a * 0.5);
+    }
+  }
+  const tail = new THREE.Group(); tail.position.set(0, 2.1, -1.55); g.add(tail);
+  const tb = bx(0.16, 0.16, 1.0, hideD, 0, -0.42, -0.1, tail); tb.rotation.x = 0.8;
+  rbox(0.26, 0.3, 0.26, hoof, 0, -0.86, -0.34, tail);
+  const legs = [];
+  for (const l of [[-0.62, 0.86], [0.62, 0.86], [-0.62, -0.86], [0.62, -0.86]]) {
+    const p = new THREE.Group(); p.position.set(l[0], 1.05, l[1]); g.add(p);
+    rbox(0.36, 1.05, 0.38, hideD, 0, -0.52, 0, p);
+    bx(0.42, 0.2, 0.46, hoof, 0, -1.02, 0.03, p);
+    legs.push(p);
+  }
+  const warn = textSprite('!', '#ff3b1e', '#3a0a06', 104);
+  warn.position.set(0, 4.2, 0.6);
+  warn.visible = false;
+  warn.scale.multiplyScalar(1.05);
+  g.add(warn);
+  g.userData = { head, tail, legs, warn };
+  return g;
+}
+
+/* ---- golden fleece: a bonus prize lying out on the meadow ---- */
+function buildFleece() {
+  const g = new THREE.Group();
+  const gold = mat(0xffc93c), goldL = mat(0xffe58a);
+  const puffs = [[0, 0, 0, 0.5], [0.34, 0.16, 0.1, 0.36], [-0.3, 0.14, -0.14, 0.34],
+    [0.08, 0.36, -0.3, 0.32], [-0.12, -0.05, 0.36, 0.33], [0.28, -0.1, -0.32, 0.3]];
+  for (const p of puffs) rbox(p[3] * 2, p[3] * 2, p[3] * 2, p[2] > 0 ? goldL : gold, p[0], p[1], p[2], g);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: haloTex(), color: 0xffd35a, transparent: true, opacity: 0.55,
+    depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  halo.scale.set(3.4, 3.4, 1);
+  g.add(halo);
+  const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({
+    color: new THREE.Color(0xffd35a).multiplyScalar(1.3), transparent: true, opacity: 0.5,
+    side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = -0.85;
+  ring.scale.setScalar(1.5);
+  g.add(ring);
+  g.userData = { halo, ring };
+  return g;
+}
+
 function textBoard(text, fill, bg) {
   const cv = document.createElement('canvas');
   cv.width = 256; cv.height = 96;
@@ -2270,6 +2382,7 @@ function popText(text, fill, x, y, z) {
   s.position.set(x, y, z);
   scene.add(s);
   pops.push({ o: s, t: 0, life: 1.05, vy: 2.3, kind: 'spr' });
+  return s;
 }
 function updatePops(dt) {
   for (let i = pops.length - 1; i >= 0; i--) {
@@ -2410,13 +2523,15 @@ const bits = (() => {
 /* ================================================================== *
  * Entities: flock, lambs, rams, crows, wolves
  * ================================================================== */
-const sheep = [], rams = [], crows = [], wolves = [];
+const sheep = [], rams = [], crows = [], wolves = [], bulls = [], fleeces = [];
 function clearEntities() {
   for (const s of sheep) scene.remove(s.g);
   for (const r of rams) scene.remove(r.g);
   for (const c of crows) scene.remove(c.g);
   for (const w of wolves) scene.remove(w.g);
-  sheep.length = 0; rams.length = 0; crows.length = 0; wolves.length = 0;
+  for (const b of bulls) scene.remove(b.g);
+  for (const f of fleeces) scene.remove(f.g);
+  sheep.length = 0; rams.length = 0; crows.length = 0; wolves.length = 0; bulls.length = 0; fleeces.length = 0;
 }
 function freeSpot(cx, cz, rmin, rmax) {
   for (let i = 0; i < 60; i++) {
@@ -2464,6 +2579,34 @@ function spawnEntities(cfg) {
     scene.add(g);
     crows.push({ g, x: 0, y: 16, z: 0, a: Math.random() * TAU, r: rnd(7, 12), state: 'orbit',
       t: rnd(2, 6), tgt: null, phase: Math.random() * TAU, vx: 0, vy: 0, vz: 0 });
+  }
+  for (let i = 0; i < (cfg.bulls || 0); i++) {
+    const p = freeSpot((cfg.flock[0] + GATEC.x) / 2, (cfg.flock[1] + GATEC.z) / 2, 10, 26);
+    const g = buildBull();
+    // a bull has to look enormous next to a sheep, but at full size it stands
+    // between the chase camera and the dog and swallows the whole screen
+    g.scale.setScalar(rnd(0.74, 0.82));
+    scene.add(g);
+    bulls.push({ g, x: p[0], z: p[1], y: terrainH(p[0], p[1]), vx: 0, vz: 0, yaw: Math.random() * TAU,
+      state: 'graze', t: rnd(1, 3), wanderT: 0, wx: 1, wz: 0, phase: Math.random() * TAU, cd: 3, charge: 0, cyaw: 0, head: 1 });
+  }
+  for (let i = 0; i < (cfg.fleece || 0); i++) {
+    // scattered away from the direct flock->gate line, so collecting them is a choice
+    const mid = [lerp(cfg.flock[0], GATEC.x, 0.5), lerp(cfg.flock[1], GATEC.z, 0.5)];
+    let p = null;
+    for (let k = 0; k < 40 && !p; k++) {
+      const a = Math.random() * TAU, r = rnd(16, 32);
+      const x = clamp(mid[0] + Math.cos(a) * r, -FENCE + 6, FENCE - 6);
+      const z = clamp(mid[1] + Math.sin(a) * r, -FENCE + 6, FENCE - 6);
+      if (penDist(x, z) < 9 || nearWall(x, z, 3) || mudAt(x, z) > 0.4) continue;
+      if (Math.hypot(x - cfg.flock[0], z - cfg.flock[1]) < 8) continue;
+      p = [x, z];
+    }
+    if (!p) continue;
+    const g = buildFleece();
+    g.position.set(p[0], terrainH(p[0], p[1]) + 1.5, p[1]);
+    scene.add(g);
+    fleeces.push({ g, x: p[0], z: p[1], y: terrainH(p[0], p[1]), taken: false, ph: Math.random() * TAU });
   }
   for (let i = 0; i < (cfg.wolves || 0); i++) {
     const p = freeSpot(-cfg.flock[0] * 0.6, -cfg.flock[1] * 0.6, 8, 20);
@@ -2612,7 +2755,9 @@ function buildWorldFor(c) {
   buildPenArea();
   instRoot = scene;
   applyTod(c.tod);
+  wxStart(c);
   spawnEntities(c);
+  woolGlow(c.tod);
   // dog at its start, facing the flock
   D.x = c.dog[0]; D.z = c.dog[1]; D.y = terrainH(D.x, D.z);
   D.yaw = Math.atan2(c.flock[0] - D.x, c.flock[1] - D.z);
@@ -2668,9 +2813,10 @@ function showMenu() {
   showOverlay(
     '<div class="wool"><i></i><i></i><i></i><i></i><i></i></div>' + SHEEP_SVG
     + '<h1>Sheepdog Round-Up</h1>'
-    + '<div class="sub">Ten rounds &middot; one good dog</div><div class="rule"></div>'
+    + '<div class="sub">' + LEVELS.length + ' rounds &middot; one good dog</div><div class="rule"></div>'
     + '<p>Run behind the flock and drive every sheep through the golden gate into the pen '
-    + 'before the clock runs out. Mind the rams, the crows and the wolf.</p>'
+    + 'before the clock runs out. Mind the rams, the crows, the wolf and the bulls &mdash; '
+    + 'and grab the golden fleeces for time.</p>'
     + '<div class="keys">'
     + '<div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> run</div>'
     + '<div><kbd>Shift</kbd> sprint</div><div><kbd>Space</kbd> bark</div>'
@@ -2695,14 +2841,15 @@ function showSelect() {
     const L = LEVELS[i], ok = unlocked(i), st = save.stars[i] || 0;
     let starsHtml = '';
     for (let k = 0; k < 3; k++) starsHtml += k < st ? '&#9733;' : '<i>&#9733;</i>';
-    const haz = [L.lambs && 'lambs', L.rams && 'rams', L.crows && 'crows', L.wolves && 'wolf',
+    const haz = [L.bulls && (L.bulls > 1 ? 'bulls' : 'bull'), L.storm && 'storm', L.lambs && 'lambs',
+      L.rams && 'rams', L.crows && 'crows', L.wolves && 'wolf',
       L.mud && L.mud.length && 'mud'].filter(Boolean);
     cells += '<div class="lv ' + (ok ? (st ? 'done' : '') : 'lock') + '" data-i="' + i + '">'
       + (ok ? '' : '<div class="lockIco">&#128274;</div>')
       + '<div class="num">' + (i + 1) + '</div><div class="nm">' + L.name + '</div>'
       + '<div class="st">' + starsHtml + '</div>'
       + '<div class="bt">' + (save.best[i] ? save.best[i].toFixed(1) + 's' : headCount(L) + ' head') + '</div>'
-      + (haz.length ? '<div class="tag">' + haz.slice(0, 2).join(' &middot; ') + '</div>' : '') + '</div>';
+      + (haz.length ? '<div class="tag">' + haz.slice(0, 3).join(' &middot; ') + '</div>' : '') + '</div>';
   }
   showOverlay('<div class="wool"><i></i><i></i><i></i></div>'
     + '<h1>Choose a round-up</h1><div class="sub">' + totalStars() + ' of ' + (LEVELS.length * 3) + ' stars</div>'
@@ -2727,6 +2874,9 @@ function hazardChips(c) {
   if (c.rams) chips.push('<div class="chip bad">' + c.rams + ' charging rams</div>');
   if (c.crows) chips.push('<div class="chip bad">' + c.crows + ' crow attacks</div>');
   if (c.wolves) chips.push('<div class="chip bad">' + c.wolves + ' wolf' + (c.wolves > 1 ? 's' : '') + ' - lose a sheep if caught</div>');
+  if (c.bulls) chips.push('<div class="chip bad">' + c.bulls + ' bull' + (c.bulls > 1 ? 's' : '') + ' &mdash; bark to swerve them</div>');
+  if (c.storm) chips.push('<div class="chip bad">storm: wind pushes the flock, lightning</div>');
+  if (c.fleece) chips.push('<div class="chip">golden fleece: +250 and +6s each</div>');
   if (c.mud && c.mud.length) chips.push('<div class="chip bad">mud: everything slows down</div>');
   return '<div class="chips">' + chips.join('') + '</div>';
 }
@@ -2756,6 +2906,12 @@ function startLevel(i) {
   clearTimeout(hintTimer);
   hintTimer = setTimeout(() => elHint.classList.add('gone'), 8000);
   toast('<b>Round ' + (i + 1) + '</b> &mdash; pen ' + aliveCount() + ' sheep', 'good');
+  /* every new mechanic gets one spoken rule before the clock starts, so the
+     player is never learning a bull or a gale by losing a round to it */
+  const cc = cfg;
+  if (cc.bulls) setTimeout(() => { if (running) toast('<b>BULLS</b> &mdash; bark while one charges to swerve it (+150)', 'good'); }, 1600);
+  if (cc.storm) setTimeout(() => { if (running) toast('<b>GALE</b> &mdash; the wind pushes the flock downwind', 'good'); }, 3000);
+  if (cc.fleece) setTimeout(() => { if (running) toast('<b>GOLDEN FLEECE</b> &mdash; run through one for +250 and +6s', 'good'); }, 4400);
 }
 let hintTimer = 0, levelIndex = 0;
 
@@ -2907,6 +3063,24 @@ function bark() {
   for (const w of wolves) {
     const d = Math.hypot(w.x - D.x, w.z - D.z);
     if (d < 11 && w.state === 'hunt') scareWolf(w);
+  }
+  /* Barking at a charging bull makes it swerve: the one reliable answer to it,
+     and worth real points, so it is a skill rather than a punishment. */
+  for (const b of bulls) {
+    const d = Math.hypot(b.x - D.x, b.z - D.z);
+    if (d < 15 && b.state === 'charge') {
+      b.state = 'graze'; b.cd = 3.4; b.t = 0.4; b.vx *= -0.25; b.vz *= -0.25;
+      b.g.userData.warn.visible = false;
+      score += 150; updateScore();
+      popText('WHOAH!', '#ffe6a8', b.x, b.y + 4.2, b.z);
+      bits.spawn(b.x, b.y + 1.6, b.z, { n: 12, spread: 4, up: 2.6, size: 0.18, color: [0xe9dcbe, 0xd9cba6, 0x8d5f31], life: 0.9, grav: 6 });
+      ring(b.x, b.y + 0.1, b.z, 0xffe6a8, 0.6, 5);
+      sfxSnort();
+      toast('<b>+150</b> bull swerved', 'good');
+      shake = Math.max(shake, 0.35);
+    } else if (d < 10 && b.state === 'rear') {
+      b.state = 'graze'; b.cd = 2.6; b.g.userData.warn.visible = false;
+    }
   }
 }
 function scareWolf(w) {
@@ -3242,6 +3416,27 @@ function updateSheep(dt, t) {
           acc = 4.5;
         }
       }
+      /* bulls are the biggest thing on the field: a loose bull sends the whole
+         flock running, and a charging one clears a corridor through them */
+      for (const b of bulls) {
+        const bx2 = s.x - b.x, bz2 = s.z - b.z, bd = Math.hypot(bx2, bz2);
+        const reach = b.state === 'charge' ? 22 : 12;
+        if (bd < reach) {
+          const f = 1 - bd / reach;
+          s.scare = Math.min(1, s.scare + dt * (b.state === 'charge' ? 6 : 2.5) * f);
+          s.grazing = false;
+          desX += (bx2 / (bd || 1)) * (4 + (b.state === 'charge' ? 14 : 4) * f);
+          desZ += (bz2 / (bd || 1)) * (4 + (b.state === 'charge' ? 14 : 4) * f);
+          acc = 4.5;
+        }
+      }
+      /* the gale: every loose sheep is pushed downwind, harder the further it
+         gets from cover. This is what makes the storm rounds play differently */
+      if (WX.on && WX.push) {
+        const k = WX.push * (s.scare > 0.2 ? 1.5 : 0.7);
+        desX += WX.ax * k * 3.2; desZ += WX.az * k * 3.2;
+        s.grazing = false;
+      }
       const edge = FENCE - 5;
       if (s.x > edge) desX -= (s.x - edge) * 1.4;
       if (s.x < -edge) desX += (-edge - s.x) * 1.4;
@@ -3492,6 +3687,209 @@ function updateWolves(dt, t) {
   }
 }
 
+function updateBulls(dt, t) {
+  for (const b of bulls) {
+    b.t -= dt; b.cd = Math.max(0, b.cd - dt);
+    const dx = D.x - b.x, dz = D.z - b.z, d = Math.hypot(dx, dz);
+    let desX = 0, desZ = 0, acc = 2.6;
+    if (b.state === 'graze') {
+      b.wanderT -= dt;
+      if (b.wanderT <= 0) {
+        b.wanderT = 2.4 + Math.random() * 3;
+        const a = Math.random() * TAU; b.wx = Math.cos(a); b.wz = Math.sin(a);
+      }
+      desX = b.wx * 1.3; desZ = b.wz * 1.3;
+      b.head = 1;
+      // the dog is small, fast and loud: bulls notice it long before they notice a sheep
+      if (d < 13 && b.cd <= 0) { b.state = 'rear'; b.t = 0.8; b.g.userData.warn.visible = true; sfxSnort(); }
+    } else if (b.state === 'rear') {
+      b.head = -0.5;
+      desX = 0; desZ = 0;
+      if (d > 22) { b.state = 'graze'; b.g.userData.warn.visible = false; b.cd = 2; }
+      if (Math.random() < 0.5) { dust.spawn(b.x, b.y, b.z, 1, 1.8); b.stamp = (b.stamp || 0) + dt; }
+      if (b.t <= 0) {
+        b.state = 'charge'; b.t = 1.7; b.g.userData.warn.visible = false;
+        const l = Math.hypot(dx, dz) || 1;
+        b.cyaw = Math.atan2(dx, dz);
+        b.vx = (dx / l) * 16; b.vz = (dz / l) * 16;
+        sfxHit(); shake = Math.max(shake, 0.25);
+      }
+    } else if (b.state === 'charge') {
+      desX = b.vx; desZ = b.vz; acc = 7;
+      b.head = 0;
+      // hooves drum the ground: dust, shake and a rumble all the way down the field
+      b.drum = (b.drum || 0) - dt;
+      if (b.drum <= 0) { b.drum = 0.14; dust.spawn(b.x, b.y, b.z, 2, 2.2); shake = Math.max(shake, 0.12); }
+      if (d < 2.6 && D.stun <= 0) {
+        D.stun = 1.15; D.stamina = Math.max(0, D.stamina - 34);
+        shake = Math.max(shake, 1.25); hitStop = 0.09;
+        hurtFlash(); sfxHit();
+        popText('MOO-VE!', '#ffd15c', D.x, D.y + 3.6, D.z);
+        bits.spawn(D.x, D.y + 1, D.z, { n: 16, spread: 5.5, up: 4.5, size: 0.22, color: [0xd9cba6, 0xb8965f, 0xffffff], life: 0.9, grav: 9 });
+        const l = Math.hypot(dx, dz) || 1;
+        D.x -= (dx / l) * 2.8; D.z -= (dz / l) * 2.8;
+        warn('The bull caught you!', 1100);
+        for (const s of sheep) if (!s.penned && !s.lost && Math.hypot(s.x - D.x, s.z - D.z) < 16) { s.scare = 1; s.panic = 1.8; }
+        b.state = 'graze'; b.cd = 5; b.t = 0.5; b.vx = 0; b.vz = 0;
+      }
+      const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt;
+      if (Math.abs(b.x) > FENCE - 2.4 || Math.abs(b.z) > FENCE - 2.4 || b.t <= 0) {
+        b.state = 'graze'; b.cd = 4.5; b.t = 0.6; b.vx = 0; b.vz = 0;
+        dust.spawn(b.x, b.y, b.z, 4, 2.6);
+        bits.spawn(b.x, b.y + 0.6, b.z, { n: 8, spread: 3.4, up: 2.2, size: 0.18, color: [0xd9cba6, 0xb07a44], life: 0.7, grav: 8 });
+        b.x = nx; b.z = nz;
+      }
+    }
+    b.vx += (desX - b.vx) * acc * dt;
+    b.vz += (desZ - b.vz) * acc * dt;
+    const p = collideWalls(b.x + b.vx * dt, b.z + b.vz * dt, 0.95);
+    if (b.state === 'charge' && (Math.abs(p[0] - (b.x + b.vx * dt)) > 0.06 || Math.abs(p[1] - (b.z + b.vz * dt)) > 0.06)) {
+      b.state = 'graze'; b.cd = 4; b.t = 0.5; b.vx *= -0.2; b.vz *= -0.2;
+      bits.spawn(b.x, b.y + 1, b.z, { n: 10, spread: 3.6, up: 2.4, size: 0.2, color: [0xd9cba6, 0x8d5f31], life: 0.8, grav: 8 });
+      dust.spawn(b.x, b.y, b.z, 4, 2.6); shake = Math.max(shake, 0.3);
+    }
+    b.x = p[0]; b.z = p[1];
+    b.y = lerp(b.y, terrainH(b.x, b.z), 1 - Math.exp(-12 * dt));
+    const sp = Math.hypot(b.vx, b.vz);
+    if (sp > 0.4) {
+      const wantYaw = b.state === 'charge' ? b.cyaw : Math.atan2(b.vx, b.vz);
+      b.yaw = lerpAngle(b.yaw, wantYaw, 1 - Math.exp(-(b.state === 'charge' ? 12 : 6) * dt));
+    }
+    b.phase += dt * (2 + sp * 1.6);
+    const u = b.g.userData, amp = Math.min(1, sp / 3) * 0.62;
+    for (let i = 0; i < u.legs.length; i++)
+      u.legs[i].rotation.x = Math.sin(b.phase * 2 + (i < 2 ? 0 : Math.PI) + (i % 2 ? Math.PI * 0.5 : 0)) * amp;
+    u.head.rotation.x = lerp(u.head.rotation.x, b.head, 1 - Math.exp(-8 * dt));
+    u.tail.rotation.x = Math.sin(b.phase * 2.2) * 0.35 - (b.state === 'charge' ? 0.5 : 0);
+    u.warn.position.y = 4.2 + Math.sin(t * 14) * 0.16;
+    u.warn.material.opacity = 0.7 + Math.sin(t * 18) * 0.3;
+    b.g.position.set(b.x, b.y + (sp > 0.5 ? Math.abs(Math.sin(b.phase * 2)) * 0.07 : 0), b.z);
+    b.g.rotation.y = b.yaw;
+    if (sp > 3 && Math.random() < 0.25) dust.spawn(b.x, b.y, b.z, 1, 1.4);
+  }
+}
+function sfxSnort() {
+  tone(120, 0, 0.16, 'sawtooth', 0.09, 70);
+  tone(96, 0.16, 0.22, 'square', 0.07, 58);
+}
+
+/* golden fleeces: bob, spin, and pop when the dog runs through one */
+function updateFleece(dt, t) {
+  for (const f of fleeces) {
+    if (f.taken) continue;
+    f.g.rotation.y += dt * 1.3;
+    f.g.position.y = f.y + 1.5 + Math.sin(t * 2 + f.ph) * 0.22;
+    const s = 1 + Math.sin(t * 3.4 + f.ph) * 0.06;
+    f.g.userData.ring.scale.setScalar(1.4 * s);
+    f.g.userData.halo.material.opacity = 0.4 + Math.sin(t * 3 + f.ph) * 0.14;
+    const d = Math.hypot(f.x - D.x, f.z - D.z);
+    if (d < 6 && Math.random() < 0.12) {
+      bits.spawn(f.x, f.y + 1.4, f.z, { n: 1, spread: 0.5, up: 1.1, size: 0.1, color: [0xffe58a, 0xffc93c], life: 0.7, grav: -1 });
+    }
+    if (d < 2.5) {
+      f.taken = true;
+      f.g.visible = false;
+      score += 250;
+      timeLeft = Math.min(cfg.time, timeLeft + 6);
+      elapsed = Math.max(0, cfg.time - timeLeft);
+      updateScore();
+      const pt = popText('+250', '#ffd23a', f.x, f.y + 2.6, f.z);
+      if (pt) { pt.scale.multiplyScalar(0.7); pt.userData.sw *= 0.7; pt.userData.sh *= 0.7; }
+      ring(f.x, f.y + 0.1, f.z, 0xffd23a, 0.7, 6);
+      bits.spawn(f.x, f.y + 1.4, f.z, { n: 20, spread: 4.2, up: 4, size: 0.17, color: [0xffe58a, 0xffc93c, 0xfff6d0], life: 1.1, grav: 7 });
+      sfxChime(3); sfxStar(2);
+      toast('<b>+250</b> golden fleece &middot; +6s', 'good');
+      shake = Math.max(shake, 0.2);
+    }
+  }
+}
+
+/* ================================================================== *
+ * Storm: a gale that pushes the flock, rain and lightning
+ * ================================================================== */
+const WX = { on: false, ax: 0, az: 0, pow: 0, next: 6, flash: 0, gust: 0 };
+function wxStart(c) {
+  const st = c.storm;
+  WX.on = !!st;
+  WX.pow = st ? st.wind : 0;
+  WX.a = st ? st.a : 0;
+  WX.ax = Math.sin(WX.a); WX.az = Math.cos(WX.a);
+  WX.next = 5 + Math.random() * 6;
+  WX.flash = 0; WX.gust = 0;
+  rainSetVisible(WX.on);
+}
+const rain = (() => {
+  const N = 420;
+  const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.03, 0.62, 0.03),
+    new THREE.MeshBasicMaterial({ color: 0xb9d6ea, transparent: true, opacity: 0.34, depthWrite: false }), N);
+  im.frustumCulled = false;
+  im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  im.visible = false;
+  scene.add(im);
+  const ps = [];
+  const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  for (let i = 0; i < N; i++) { ps.push({ x: 0, y: 0, z: 0, v: 0 }); im.setMatrixAt(i, zero); }
+  const seed = i => {
+    const p = ps[i];
+    // keep the drops out of the near field: a 0.6 m white bar six centimetres
+    // from the lens reads as a scratch on the screen, not as rain
+    const a = Math.random() * TAU, r = rnd(7, 30);
+    p.x = D.x + Math.cos(a) * r; p.z = D.z + Math.sin(a) * r;
+    p.y = terrainH(p.x, p.z) + rnd(5, 24);
+    p.v = rnd(26, 38);
+  };
+  for (let i = 0; i < N; i++) seed(i);
+  return {
+    im,
+    respawn: seed,
+    update(dt) {
+      if (!WX.on) return;
+      for (let i = 0; i < N; i++) {
+        const p = ps[i];
+        p.y -= p.v * dt;
+        p.x += WX.ax * 9 * dt * WX.pow; p.z += WX.az * 9 * dt * WX.pow;
+        if (p.y < terrainH(p.x, p.z) || Math.hypot(p.x - D.x, p.z - D.z) > 32
+            || Math.hypot(p.x - camera.position.x, p.z - camera.position.z) < 6) { seed(i); continue; }
+        _d.position.set(p.x, p.y, p.z);
+        _d.rotation.set(WX.az * 0.35, 0, -WX.ax * 0.35);
+        _d.scale.set(1, 1, 1);
+        _d.updateMatrix();
+        im.setMatrixAt(i, _d.matrix);
+      }
+      im.instanceMatrix.needsUpdate = true;
+    },
+  };
+})();
+function rainSetVisible(v) { rain.im.visible = !!v; }
+function wxUpdate(dt, t) {
+  if (!WX.on) return;
+  // the gale breathes: a constant push with a stronger gust every few seconds
+  WX.gust = Math.max(0, WX.gust - dt * 0.5);
+  if (Math.random() < dt * 0.12) WX.gust = 1;
+  const g = 0.65 + Math.sin(t * 0.37) * 0.2 + WX.gust * 0.6;
+  WX.ax = Math.sin(WX.a + Math.sin(t * 0.21) * 0.3);
+  WX.az = Math.cos(WX.a + Math.sin(t * 0.21) * 0.3);
+  WX.push = WX.pow * g;
+  rain.update(dt);
+  WX.next -= dt;
+  if (WX.next <= 0) {
+    WX.next = rnd(7, 16);
+    WX.flash = 1;
+    elFlash.classList.add('on');
+    setTimeout(() => elFlash.classList.remove('on'), 90);
+    setTimeout(() => { elFlash.classList.add('on'); setTimeout(() => elFlash.classList.remove('on'), 60); }, 170);
+    tone(46, 0, 1.4, 'sawtooth', 0.13, 26);
+    tone(70, 0.25, 1.1, 'triangle', 0.07, 34);
+    warn('Lightning!', 900);
+  }
+  if (WX.flash > 0) {
+    WX.flash = Math.max(0, WX.flash - dt * 3.4);
+    const k = WX.flash * WX.flash;
+    hemi.intensity = WX.hB + k * 2.6;
+    sun.intensity = WX.sB + k * 3.4;
+  } else { WX.hB = hemi.intensity; WX.sB = sun.intensity; }
+}
+
 /* ================================================================== *
  * Minimap
  * ================================================================== */
@@ -3573,6 +3971,32 @@ function drawMap() {
     const mx = px(c.x - D.x, c.z - D.z), my = py(c.x - D.x, c.z - D.z);
     mctx.beginPath(); mctx.arc(mx, my, 4, 0, TAU);
     mctx.fillStyle = 'rgba(20,20,28,.85)'; mctx.fill();
+  }
+  for (const b of bulls) {
+    const mx = px(b.x - D.x, b.z - D.z), my = py(b.x - D.x, b.z - D.z);
+    mctx.beginPath(); mctx.arc(mx, my, 9, 0, TAU);
+    mctx.fillStyle = b.state === 'charge' ? '#ff3b1e' : '#6a4227'; mctx.fill();
+    mctx.lineWidth = 2.5; mctx.strokeStyle = '#ffe0b0'; mctx.stroke();
+  }
+  for (const f of fleeces) {
+    if (f.taken) continue;
+    const mx = px(f.x - D.x, f.z - D.z), my = py(f.x - D.z + 0, f.z - D.z);
+    mctx.save();
+    mctx.translate(mx, my); mctx.rotate(Math.PI / 4);
+    mctx.fillStyle = '#ffd23a'; mctx.fillRect(-5, -5, 10, 10);
+    mctx.lineWidth = 2; mctx.strokeStyle = 'rgba(60,36,4,.8)'; mctx.strokeRect(-5, -5, 10, 10);
+    mctx.restore();
+  }
+  // wind: an arrow in the corner of the disc so the gale is readable at a glance
+  if (WX.on && WX.push) {
+    mctx.save();
+    mctx.translate(cx, cy - (S / 2 - 24));
+    mctx.rotate(Math.atan2(WX.ax * rx + WX.az * rz, -(WX.ax * fx + WX.az * fz)));
+    const L = 13 + WX.push * 7;
+    mctx.strokeStyle = 'rgba(210,238,255,.95)'; mctx.lineWidth = 4; mctx.lineCap = 'round';
+    mctx.beginPath(); mctx.moveTo(0, L * 0.6); mctx.lineTo(0, -L * 0.6); mctx.stroke();
+    mctx.beginPath(); mctx.moveTo(-7, -L * 0.24); mctx.lineTo(0, -L * 0.62); mctx.lineTo(7, -L * 0.24); mctx.stroke();
+    mctx.restore();
   }
   // sheep
   for (const s of sheep) {
@@ -3750,12 +4174,15 @@ function frame(now) {
       if (keys.fwd || keys.back || keys.left || keys.right) D.follow = 1.2;
       updateSheep(dt, t);
       updateRams(dt, t);
+      updateBulls(dt, t);
       updateCrows(dt, t);
       updateWolves(dt, t);
+      updateFleece(dt, t);
     }
   } else {
     updateSheep(dt, t);
   }
+  wxUpdate(raw, t);
   ambUpdate(raw, curTodKey, running && !over);
   // an occasional distant baa keeps the meadow alive between penning
   amb.nextBaa -= raw;
@@ -3773,6 +4200,11 @@ function frame(now) {
   }
   if (millBlades) millBlades.rotation.z += dt * 0.5;
   updateOccluders(raw);
+  if (signMat) {
+    const sd = camera.position.distanceTo(signPos);
+    signFade = lerp(signFade, sd < 9 ? 1 : 0, 1 - Math.exp(-7 * raw));
+    signMat.opacity = 1 - signFade * 0.93;
+  }
   if (gateBeacon) {
     const dia = gateBeacon.userData.diamond;
     if (dia) { dia.rotation.y += dt * 1.5; dia.rotation.x += dt * 0.6; dia.position.y = 6.4 + Math.sin(t * 2.2) * 0.22; }
@@ -3821,8 +4253,11 @@ window.__dbg = () => ({
   sheep: sheep.map(s => [+s.x.toFixed(1), +s.z.toFixed(1), s.penned ? 1 : s.lost ? 2 : 0, +Math.hypot(s.vx, s.vz).toFixed(1)]),
   wolves: wolves.map(w => [+w.x.toFixed(1), +w.z.toFixed(1), w.state]),
   rams: rams.map(r => [+r.x.toFixed(1), +r.z.toFixed(1), r.state]),
+  bulls: bulls.map(b => [+b.x.toFixed(1), +b.z.toFixed(1), b.state]),
+  fleece: fleeces.map(f => [+f.x.toFixed(1), +f.z.toFixed(1), f.taken ? 1 : 0]),
+  wind: WX.on ? [+(WX.ax || 0).toFixed(2), +(WX.az || 0).toFixed(2), +(WX.push || 0).toFixed(2)] : null,
 });
-window.__game = { THREE, scene, camera, sheep, rams, crows, wolves, D, penSheep, winLevel, failLevel,
+window.__game = { THREE, scene, camera, sheep, rams, crows, wolves, bulls, fleeces, D, penSheep, winLevel, failLevel,
   startLevel, showSelect, showMenu, showBrief, LEVELS, dog, save, get screen() { return screen; } };
 </script>
 </body>
