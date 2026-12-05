@@ -32,7 +32,7 @@ civilians to panic, war blimps, barrage zones, 4 skins, 3 difficulties, stars + 
   pills, DBG.st()/endless()/rebuild()/give()/end() test hooks.
 - **R15** vitals slimmed, 5-column level select, hint pill, minimap plates.
 
-## Round 16 (this round) — BUGS, CAMERA, GAME FEEL
+## Round 16 — BUGS, CAMERA, GAME FEEL
 ### The 10 worst things I saw (all fixed)
 1. **Bright saturated "sticky notes" covering the ruined city.** The single ugliest, longest-lived bug
    in the game (R14 tried to fix it and missed). ROOT CAUSE found this round by binary-searching the
@@ -88,17 +88,58 @@ blue, crossing the frame), roar, a 26 s autopilot run of level 1 to the 3-star r
 30-building demolition from a high camera (no plates), and the endless rebuild path. **Zero console
 errors** in every pass.
 
-## Still weak (round 17 starts here)
-- **The kaiju is still the weakest asset.** From the chase camera you see a green rounded mass: the
-  arms hide behind the torso, the dorsal fins are small, and the head is only slightly bigger than the
-  shoulders. A limb/silhouette pass (bigger splayed arms visible from behind, taller fins, longer neck)
-  is still the biggest remaining visual win.
-- **The camera is better but not yet "street"**: at CAMD 46 the monster is ~40% of the frame. It could
-  go to ~38 with the look point raised, but it must not regress into the climb.
-- **Civilians are still capsules** (R13 carry-over) — fine at the new camera distance, still no faces.
+## Round 17 (this round) — ART DIRECTION: LIGHT, MATERIAL, COLOUR
+Focus was purely visual quality. The 10 worst things in the shots, and what I did:
+
+1. **The city was a bag of saturated candy** (14 fully-saturated hues side by side: bright green,
+   magenta, orange, purple). Every street read as confetti and the kaiju had nothing to stand out
+   against. → `BUILD_COLORS` is gone. Each sky has a curated `PALETTES` entry: a family of warm sand /
+   cream / clay and cool slate / teal neutrals plus a ~20% share of high-chroma ACCENT blocks (coral,
+   gold, teal) so the eye still gets landmarks. One hue family carries the city, the accents carry the
+   story. Per-building value jitter (`s.jit`) stops neighbours matching.
+2. **The whole city was BLUE whatever the palette said.** Root cause: `wallTexture` painted the glass
+   bay a saturated blue and the glass covers ~half of every facade tile, so the instance tint was
+   swamped. → the glass is a near-neutral value ramp now; the palette colour actually shows.
+3. **Nothing separated from anything else** — monster and towers merged into one mass. → `fill` was a
+   dead directional light parked at the origin. It is now a cool **rim/back light that follows the
+   kaiju from opposite the sun** every frame; every silhouette gets a bright edge.
+4. **The kaiju was one flat plastic green.** Albedo pulled down so the sun stops clipping it to
+   white-green; the hide texture went from a 5%-grey squiggle to a real scale pattern (dark seam under
+   each row, bright crown, vertical banding); and a **third skin tone** (`mBack` dorsal, `mMid`) so the
+   spine, tail and skull cap read as shadowed mass.
+5. **The dorsal crest was a purple zipper.** 9 thin cones → **7 chunky 8.4 m cones** riding higher on
+   the spine; the tail cones are dorsal hide now, so the tail is a ribbed dark limb, not a green worm.
+6. **The arms were erased every time the monster walked** — the animation lerped them back to 0.14 rad
+   (flat against the ribs). The splay (0.46) is the resting pose now; a dark deltoid caps the shoulder.
+7. **The clouds were lambert-lit from above**, so from a street camera you only saw their unlit dark
+   underside — a muddy tan blob in the corner of frame. Unlit now, tinted per sky (`SKY.cloud`), hung
+   lower and closer, and they actually DRIFT (they never moved; `userData.v` was dead code).
+8. **The minimap was a sheet of white confetti** — plates at 60-80% white on dark blue. Deep slate
+   plates with a lit top edge, plus a `CITY SCAN` label plate and gold corner brackets, so it reads as
+   an instrument instead of a debug canvas.
+9. **The podium skirt was 78% of the facade colour** — a bright coloured plinth under every tower,
+   half of the sticky-note look R16 chased. It is a weathered concrete plinth now (fixed in the
+   endless `rebuildCity` path too, which still carried the old formula).
+10. **Flat, over-exposed daylight.** Day hemi 1.0 → 0.78, blue sky bounce → neutral, fill 0.56 → 0.30,
+    exposure 1.30 → 1.20, grade saturation 1.18 → 1.14; dusk raised (hemi 1.02 → 1.30, exposure
+    1.22 → 1.34) because the low sun had turned the monster into a black hole in the frame.
+
+Verified with shot.mjs: start screen, level select, level 1 first seconds, WASD run, chain combo,
+breath, and level 9 (dusk) via `#all`. **Zero console errors** in every pass.
+
+## Still weak (round 18 starts here)
+- **The near-field city is now too beige.** Fixing the confetti overshot: most sunny-level towers are
+  cream/sand and the mid-ground reads flat. Push 2-3 more chromatic blocks per district and give tall
+  towers a distinct landmark material (glass curtain wall vs stone).
+- **The kaiju is better but still not a creature.** It has a crest, a dark back and splayed arms, but
+  from the chase camera the head still merges into the shoulders. Next win: a real limb pass (visible
+  shoulder-to-hand line, longer snout breaking the silhouette) and a subtle inverted-hull outline.
+- **The camera still surveys.** At CAMD 46 you see rooftops, not street. Dropping to ~38 with the look
+  point raised is the biggest remaining "feel" upgrade, and it must not regress into the climb.
+- **Civilians are still capsules** (R13 carry-over) and cars are undetailed boxes — the two things that
+  most say "prototype" at street level now.
 - **Barrage zones are still plain rings** — no hatch fill, no countdown number (R13 carry-over).
-- **Endless has no mid-run variety**: waves escalate numerically but never change the rules. Mutators
-  ("blackout wave", "double-score wave") are the obvious depth add, plus the promised "last enemy"
-  bonus timer so the middle of a run is not quiet.
 - **The muzzle flare is a big white ball** that eats the head at close range; it should be a ring.
-- **No touch or gamepad support**; skins are still colour swaps only.
+- **The spawn plaza is a blank cream disc** in the middle of every opening shot — it wants paving
+  joints, cracks and a few props.
+- **Endless has no mid-run variety** (mutators), **no touch/gamepad support**; skins are colour swaps.
