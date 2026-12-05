@@ -1,117 +1,119 @@
 # Neon Drift - iteration notes
 
-## Round 12 - art direction pass: the car finally reads, and the world stops being pink mush
+## Round 13 - NEW CONTENT: the sweeper, the tractor beam, and an interceptor that never leaves
 
-Focus: lighting, materials, colour, composition. Nothing placeholder-looking.
+Focus: real new content (two new sectors, two new hazards/pickups, one new
+enemy AI, guard rails). Everything old still runs.
 
 ### Older rounds, condensed
-* **R5-R9** - the long fight with the hero car. Nine rounds of light and
-  material tuning on a rounded 10-point loft: it could never read as a shape
-  because a soft ring has no corners. Fixed the inverted winding, killed the
-  EdgesGeometry wireframe, removed the fat rim shells. Also: rebuilt the
-  engine trails (strip -> instanced quads -> real ribbon), rebalanced the
-  5-light rig into a 3-point setup, added sector palettes, badges, combo,
-  shield/overdrive pickups, phase walls, ramps, head-on traffic, drones.
-* **R10** - rebuilt the car as an angular 12-point wedge (flat belly, hard
-  chine, flat deck), deleted ~20 lump-like box parts, added a rear wing and
-  canards. Fixed the boost grade wash (+vec3(.02,.26,.40) -> a tight edge
-  lift), the FOV kick that shrank the car, streaks crossing the skyline, the
-  white tail smear and the invisible canopy.
+* **R5-R9** - nine rounds on the hero car (finally an angular 12-point wedge).
+  Rebuilt the engine trails as ribbons, the 3-point light rig, sector
+  palettes, badges, combo, shield/overdrive pickups, phase walls, ramps,
+  head-on traffic, drones. R9 added the lane threat strip, touch controls,
+  three named challenges per stage, near-miss chains and an FPS guard.
+* **R10** - rebuilt the car as an angular wedge, deleted ~20 box parts, added
+  a rear wing and canards, fixed the boost grade wash and the FOV kick.
+* **R12** - art direction: killed the hot-pink env-map horizon that was
+  painting the car flat magenta, raised the chase camera to 3.20 m, gave the
+  car real height and a two-tone deck, rebuilt the tail as one full-width
+  light bar, added a top light, wet-asphalt terms on the road, and turned the
+  four corner brackets into a canopy frame.
 
-### The 10 worst problems at the start of R12 (18 screenshots)
+### The 10 worst problems found at the start of R13
 
-1. **THE CAR WAS A PINK SLAB.** Not a metaphor - literally. The env map had a
-   hot magenta horizon band at v .53; a low chase camera reflects the horizon
-   off every upward-facing panel, so the deck, the haunches and the tail were
-   painted flat hot pink. Six rounds of "the car is pink clay" were this one
-   texture stop.
-2. **THE CAMERA LOOKED DOWN ON THE CAR.** At 2.34 m over a 0.41 m tall car you
-   saw only the deck - a featureless plane. The car had no silhouette to read.
-3. **THE CAR WAS TOO FLAT AND TOO LONG.** 6.4 m long x 1.94 wide x 0.71 tall.
-   A 9:1 length-to-height ratio is a floor mat, not a car.
-4. **NO TOP LIGHT.** The chase camera only ever sees the deck and the tail and
-   there was no light coming from above, so both were a single flat value.
-5. **THE DECK HAD NO VALUE BREAK** (open since R10) - one huge dark plane.
-6. **THE TAIL WAS THREE DETACHED DASHES** at different heights on a black
-   panel. Read as broken indicators, not a light bar.
-7. **THE WING STRUTS WERE A GOAL MOUTH.** Two posts inboard at +-0.48 with a
-   thin wire blade above them.
-8. **THE ROAD WAS FLAT PAINT** (open since R9) - one purple value, no wet
-   reflection, so the neon lines had nothing to sit on.
-9. **A LONE "L" IN THE BOTTOM-LEFT CORNER.** The four HUD corner brackets were
-   half-hidden behind the score/velocity panels; only the bottom-left one was
-   ever visible, and it looked exactly like a debug artifact.
-10. **THE SUN COLUMN TURNED THE ROAD RED.** A first attempt at a wet-sun
-    reflection used a wide Gaussian at 0.085 - five times the blue channel of
-    the tarmac. The carriageway became a red carpet.
+1. **THE ROAD HAD NO EDGES.** The carriageway ended in a bright magenta line
+   and then nothing but grid, so you were driving on a painted stripe in a
+   void. (Open since R9.)
+2. **ZERO NEW CONTENT SINCE R9.** Same 13 patterns, same 11 hazards, no new
+   decisions. The whole game was one idea repeated for 13 rounds.
+3. **NO ENEMY THAT PERSISTS.** Every hazard is a parked object you pass once.
+   Nothing chases you, nothing races you, nothing has a state machine.
+4. **THE THREAT STRIP WAS ANONYMOUS.** Five unlabelled coloured rectangles
+   floating under the goal bar read as a debug artifact, not a HUD.
+5. **THE DECK PLATE WAS THE BRIGHTEST SURFACE ON THE CAR.** At 0xa9b4f5 the
+   top of the car was one flat lavender slab and the silhouette was lost.
+6. **THE WING WAS WIDER THAN THE TAIL AND HOTTER THAN THE TAIL.** A bright
+   cyan bar sitting on top of the tail lamp, hiding it.
+7. **ORBS WERE ONLY WORTH GRABBING IF YOU HAPPENED TO BE IN THE LANE.** There
+   was no way to build a run across five lanes on purpose.
+8. **NO SECTOR HAD ITS OWN WORLD FOR THE NEW CONTENT** - any new hazard would
+   have inherited one of the twelve existing palettes.
+9. **THE CAR NEVER LOOKED LIKE IT WAS RACING ANYBODY.** Pure time trial.
+10. **JUMPING WAS ALWAYS THE ANSWER** to gates and voids; nothing in the game
+    told you "you cannot jump this".
 
 ### What changed
 
-**CAR (1-7).** Proportions rewritten: 5.06 m long, 1.96 wide, **0.81 tall**
-(deck 0.49 vs 0.41) - a real car height. New ring section with a tumblehome
-(deck attaches at 0.80 w, not 0.985). **New two-tone paint**: `plateMat`
-(light periwinkle 0xa9b4f5) deck plate + shoulder blisters over a mid-slate
-hull (0x6b78cc), so the top of the car has structure without relying on the
-neon chine lines. Tail rebuilt as **one full-width cyan bar over one magenta
-bar** on a lighter recessed panel. Wing: blade 1.58 x 0.50 chord, struts moved
-out to the blade ENDS at +-0.66, magenta endplate edges. Canopy raised and
-widened so it clears the wing line.
+**GUARD RAILS (1).** `RAILS = 44 x 9 m` instanced slabs at +-ROAD_HALF+0.42,
+dark body with one hot top edge (magenta left / cyan right). They follow the
+road curve, follow the banking and are recycled with the camera, so the
+carriageway is finally a channel. 88 instances, one draw call each.
 
-**LIGHT + ENV (1, 4).** Env map horizon band moved DOWN under the horizon and
-made cool/narrow; a bright cool softbox strip added at the top where the deck
-actually reflects. Pink kick light 0.55 -> 0.30, back light 0.42 -> 0.30,
-hemisphere 0.30 -> 0.22, cyan rim up to 1.95, and a new **`topLight`**
-(0xcfe8ff, 1.85) straight down from behind-above.
+**SWEEPER - a hazard you cannot jump (2, 10).** `makeSweeper()`: a 5.5 m dark
+slab, a scrolling hazard field on both faces, hot top/bottom bars, gold caps,
+a rail on the tarmac showing it moves, a ground decal and a holo above. It
+slides from lane 1 to lane 3 and bounces, at 0.34-0.64 lane/s. Collision is
+`h < 2.3`, so **Space does nothing** - it is a lane decision, and the threat
+strip paints the two lanes it currently covers (not where it started).
 
-**CAMERA (2).** `CAM_Z` 7.55 -> 8.05, eye height 2.34 -> **3.20**, look target
-lowered. It is now a proper hang-on view: you see the deck, the canopy, the
-wing and 90 m of road.
+**TRACTOR BEAM - a new way to play the combo (7).** `makeMagnet()`: a violet
+horseshoe with pink/cyan poles. On pickup: 8 s where every orb inside 62 m is
+dragged towards your lane and back towards you, the grab radius goes 1.8 ->
+3.4 m, and it throws violet motes. Always spawned in front of a long orb
+ribbon so the payoff is legible. New `#magChip` HUD chip.
 
-**ROAD (8, 10).** Wet-asphalt terms added but kept dim so the lane lines stay
-the brightest thing on the surface: a mirrored sun column (narrow, 0.03-0.06),
-cool vertical smears under every lane divider, and a slow horizontal wet
-shimmer. Base tarmac raised slightly and shifted cooler.
+**THE INTERCEPTOR (3, 9).** A rival hover car built as a sharp red wedge -
+narrow loft, deck spine, outboard intake fins, a rear wing on struts, a red
+light bar, twin exhausts, a red wash thrown down the road ahead of it.
+It is a full state machine (`approach / block / pull / hold`):
+* `gap` = metres ahead (+) or behind (-). It always closes at 1.6-6.6 m/s;
+  **boosting shakes it off** (-17), its own draft helps (-7), 'pull' breaks
+  away (+16).
+* In `block` it commits to your lane, shows a pulsing reticle and honks.
+* Level with your door -> it takes you out (a shield or overdrive eats one).
+* Tuck inside 5-34 m behind it -> **SLIPSTREAM**: +0.42 boost/s and a 260 pt
+  DRAFT every 2.5 s.
+* Past 120 m it is **SHAKEN**: +500 and it resets closer, so it never leaves.
+* New HUD: a **pursuit rail** at the bottom (player pinned at centre, the red
+  marker slides, a centre-out danger bloom, "85 M AHEAD" readout) plus a red
+  edge vignette that scales with closeness and a two-tone siren. When it is
+  behind you and blocking, the game yells MOVE.
 
-**HUD (9).** The four corner brackets are now a full-width **canopy frame**: a
-magenta hairline at the top edge and a cyan one at the bottom, both fading out
-at the sides. Banner moved from 21% to 27% so it stops colliding with the
-threat strip.
+**TWO NEW SECTORS (8).** `Redline Club` (3800 m, blood-orange palette, sweep
++ tractor) and `Interceptor` (4600 m, gunmetal/siren-red palette, `rival:
+true`). Endless turns into a duel after 2500 m. Both added to the Endless and
+Time Attack mixes. Two new palettes; Time Attack keeps its old lime world.
 
-**MENU.** Attract camera pull-back 6.4 -> 4.6 and the sideways slide -3.3 ->
--1.7. The hero car is now fully in frame under the panel instead of being
-cropped by the bottom-right corner (open since R7).
-
-**SPEED STREAKS.** The R10 camera change had pushed the whole annulus out of
-frame - boost had *no* streaks. Moved inboard (6.2-12) and up, longer.
-
-**TRAILS.** Width 0.15 -> 0.085, growth 0.30 -> 0.16, brightness 1.85 -> 1.25,
-anchored at +-0.54 (the actual exhausts) instead of +-0.28, so they stopped
-being two laser tripwires wider than the car.
+**CAR + HUD (4, 5, 6).** Deck plate 0xa9b4f5 -> 0x5d68ad so the trim is the
+brightest thing again. Wing 1.58 -> 1.30 wide, leading edge 0.9 -> 0.42,
+endplates from 0.54-deep blocks to thin fins. Threat strip now carries a
+"LANE THREAT" label and lane numbers 1-5.
 
 ### Verified
-Zero console errors on: menu, launch, lane change left/right, jump, boost at
-144 km/h, 160 m of sector 1, and 18 screenshots across the round.
+Zero console errors on: menu, launch, lane changes, jump, boost, tractor
+pickup, orb pull-in, sweeper spawn and kill, sector 12, sector 13 with the
+interceptor at 85/14/-9 m, interceptor kill, and the win panel.
 
 ### Still weak - start here next round
 
-* **THE CAR IS READABLE BUT STILL BOXY.** The tail is a flat slab and the nose
-  is never seen. It needs a tapered tail (the blunt tail plants in frame but
-  kills the silhouette) and the nose/splitter should be visible in the menu
-  three-quarter view.
-* **The wing endplates are chunky blocks** at speed; they want to be thinner.
-* **THE OFF-ROAD GRID IS STILL BRIGHTER THAN THE ROAD** on the left, so the
-  eye goes to the wrong place. The grid should be a dark backing with the
-  road clearly the brightest band.
-* **Floating lamp heads.** The pole mesh is too thin to see, so the cyan lamp
-  bars appear to hover over the grid with nothing under them (open since R9).
-* **A dark teal triangle sits directly in front of the sun** (the mid ridge
-  layer) and reads as a rendering glitch rather than a mountain.
-* **Boost is still undercooked**: the streaks are back but there is no tunnel,
-  no chromatic pulse and no ground blur at the frame edges.
-* **The road still has no barriers.** The carriageway just ends in a bright
-  magenta line and then grid. Guard rails or a light wall would frame it.
-* **Sectors 6-8 still look alike** - the palettes differ but the geometry
-  doesn't, so "Blackout" is not visually distinct enough.
-* **Orbs are still worth too little** relative to distance at high combo (R9).
-* **The test autopilot is weak** on sectors 7/10 - still the verification
-  bottleneck.
+* **THE CAR STILL READS AS A BOAT.** It is better but the tail is still a
+  flat slab and the nose is never seen. It needs a tapered tail and the
+  camera needs a three-quarter beat on launch so the silhouette registers.
+* **THE INTERCEPTOR IS UNFAIR FROM BEHIND.** You cannot see it at all, so the
+  only warning is the rail, the vignette and a yell. It wants a rear-mirror
+  inset or the camera pulling back when it is on your bumper.
+* **THE INTERCEPTOR ONLY APPEARS IN ONE SECTOR** and in Endless after 2500 m.
+  It should be an escalating thing: two interceptors, or one that gets faster.
+* **THE SLIPSTREAM IS INVISIBLE.** No tube of light, no speed change on the
+  rival, no camera push. It reads as a HUD number, not a place.
+* **THE SWEEPER IS TOO EASY TO MISS AT NIGHT.** Its pink field is close to the
+  sweeper's own colour, so at 100 m it is a blob. It wants a white core.
+* **THE TRACTOR BEAM HAS NO SCREEN PRESENCE.** No field, no ring, no colour
+  shift - just orbs sliding sideways.
+* **The lane lines are still the brightest thing on the road** and they fight
+  every hazard for attention.
+* **The off-road grid is still brighter than the road on the left**, and the
+  dark triangle in front of the sun still reads as a glitch (open since R12).
+* **The floating lamp heads are still floating** - the mast is too thin to see
+  (open since R9).
+* **No new music.** Three new mechanics and the soundtrack never changes.
