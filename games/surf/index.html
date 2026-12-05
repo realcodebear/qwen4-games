@@ -157,7 +157,11 @@
      zero-size anchor, so two events inside 200 ms printed on top of each other and neither
      could be read. Now every pop is inserted into a flow column that grows upward, so they
      push apart instead of overlapping. */
-  #pops{position:absolute;left:50%;top:52%;width:0;height:0;display:flex;flex-direction:column-reverse;
+  /* R15: the column used to sit dead centre at 52 % — exactly on the rider, so the two most
+     important pops of a run ("STOMPED +1566") printed over the surfer they were celebrating.
+     It now lives in the empty left-centre of the frame, clear of the rider, the trick readout
+     and the top panels. */
+  #pops{position:absolute;left:27%;top:46%;width:0;height:0;display:flex;flex-direction:column-reverse;
     align-items:center;gap:5px;pointer-events:none}
   .pop{position:relative;white-space:nowrap;font-size:19px;font-weight:800;
     letter-spacing:.06em;color:#fff;animation:popfx 1.15s ease-out forwards;
@@ -166,6 +170,10 @@
     text-shadow:0 2px 4px rgba(2,20,32,.9)}
   .pop.big{font-size:27px;padding:5px 18px;letter-spacing:.09em}
   .pop.small{font-size:14px;opacity:.94}
+  /* R15: a wipeout had no text at all where your eyes were — only a banner 35 % up the screen.
+     Pops can now be red and wide so the loss is impossible to miss. */
+  .pop.bad{font-size:24px;padding:6px 20px;letter-spacing:.14em;
+    background:rgba(120,20,10,.82);box-shadow:0 4px 18px rgba(80,0,0,.5),inset 0 0 0 2px rgba(255,190,170,.55)}
   @keyframes popfx{
     0%{opacity:0;transform:translateY(16px) scale(.6)}
     12%{opacity:1;transform:translateY(0) scale(1.22)}
@@ -1728,8 +1736,11 @@ const trail = new THREE.Mesh(trailGeo, new THREE.ShaderMaterial({
       float rail = smoothstep(0.52, 0.98, abs(vE));        // the two edges of the ribbon
       float a = (1.0-vF)*(1.0-vF*0.55)*uOpacity;
       a *= smoothstep(0.0,0.06,vF);                        // no hard quad by the board
-      a *= mix(smoothstep(0.22,0.72,c)*0.55 + 0.30, 1.0, rail);
-      a = clamp(a*0.92, 0.0, 1.0);
+      // R15: the two rails were fully opaque, so the wake read as a flat white ROAD laid on the
+      // water. The churn now cuts through the rails as well and the whole ribbon is a step
+      // lighter, so it reads as disturbed water instead of a painted stripe.
+      a *= mix(smoothstep(0.18,0.80,c)*0.62 + 0.26, 0.74, rail);
+      a = clamp(a*0.80, 0.0, 1.0);
       vec3 col = mix(vec3(0.80,0.95,1.0), vec3(1.0,1.0,1.0), rail*0.7 + c*0.3);
       gl_FragColor=vec4(col, a);
     }`
@@ -1759,7 +1770,10 @@ function updateTrail(px, py, pz, dirX, dirZ, width, dz) {
 
 /* ======================= 8. hazards & pickups ======================= */
 // wet slate, not sand-brown: a rock has to read as a hard hazard against turquoise water
-const hazMat = new THREE.MeshStandardMaterial({ color: 0x4d5a66, roughness: 0.72, flatShading: true, emissive: 0x101c26, emissiveIntensity: 0.5 });
+/* R15: a hazard rendered almost black against a bright teal face read as a speck of dirt, not
+   as a rock you must dodge. The stone is lighter and warmer now, with a sun-facing rim, so the
+   silhouette separates from the water at 60 m instead of 20 m. */
+const hazMat = new THREE.MeshStandardMaterial({ color: 0x7d8794, roughness: 0.68, flatShading: true, emissive: 0x2a3540, emissiveIntensity: 0.55 });
 const foamRingMat = new THREE.MeshBasicMaterial({ color: 0xe8fbff, transparent: true, opacity: 0.8, depthWrite: false });
 const islRingMat = new THREE.MeshBasicMaterial({ color: 0xbfe4f0, transparent: true, opacity: 0.30, depthWrite: false });
 const rockG = (() => { const g = new THREE.IcosahedronGeometry(1.5, 0); const p = g.attributes.position;
@@ -2697,8 +2711,8 @@ function lipMist(x, y, z) {
       rnd(0.30, 0.62), rnd(0.7, 1.4), 0xdff6ff, 0.14, 0.95);
 }
 function bigSplash(x, y, z) {
-  burst(x, y, z, 90, 2.4, 0xffffff, 0.5, 1.5, 9, 1, 0.92);
-  burst(x, y, z, 40, 3.4, 0xcdf3ff, 1.5, 1.6, 4.5, 0.2, 0.95);
+  burst(x, y, z, 90, 2.4, 0xffffff, 0.42, 1.4, 9, 1, 0.92);
+  burst(x, y, z, 34, 3.4, 0xcdf3ff, 0.85, 1.3, 4.5, 0.2, 0.95);
   for (let i = 0; i < 40; i++)
     spawn(x + rnd(-1.5, 1.5), y - rnd(0, 1.4), z + rnd(-1.5, 1.5), rnd(-2, 2), rnd(0.5, 3), rnd(-2, 2),
       rnd(0.2, 0.6), rnd(1.2, 2.4), 0xbfeaf7, -0.12, 0.9);
@@ -2723,11 +2737,14 @@ function wipeOut(reason) {
   G.spd *= 0.3;
   const px = surferX(), py = G.y;
   bigSplash(px, Math.max(py, waveY(G.fp)), 0);
-  burst(px, py + 0.5, 0, 40, 1.8, 0xffffff, 1.15, 1.1, 7);
+  burst(px, py + 0.5, 0, 40, 1.8, 0xffffff, 0.80, 1.1, 7);
   sprayArc(px, py, 0, -1.3, -1, 22, G.spd * 0.6);
+  /* R15: the wipeout bubble field was made of 1.15 m sprites at 3 m from the lens, so it was an
+     opaque wall of white circles that swallowed the tumbling rider. Smaller, shorter-lived
+     droplets keep the impact and let you see what happened to the surfer. */
   for (let i = 0; i < 26; i++)
     spawn(px + rnd(-2, 2), py + rnd(0, 2.2), rnd(-2, 2), rnd(-4, 4), rnd(3, 11), rnd(-5, 3),
-      rnd(0.25, 0.7), rnd(0.8, 1.6), 0xffffff, 1, 0.9);
+      rnd(0.16, 0.42), rnd(0.7, 1.3), 0xffffff, 1, 0.9);
   boardFly.on = true; boardFly.t = 2.4;
   if (flyBoard) { flyBoard.position.set(px + 0.2, G.y + 0.25, 0.1); flyBoard.rotation.set(0, surfer.rotation.y, 0); }
   boardFly.v.set(rnd(-2.5, 2.5), rnd(7, 10), rnd(3, 8));
@@ -2735,6 +2752,14 @@ function wipeOut(reason) {
   shakeIt(1.35); flashIt(0.4); G.hitStop = 0.11;
   sfx.splash(1); sfx.thud();
   banner('WIPEOUT', reason || 'the wave won this one');
+  /* R15: the banner sits at 17 % of the screen and the splash is at the rider — between them
+     the loss was easy to read as a hiccup. A big red pop lands in the pop column with the
+     reason AND the number of wipeouts left, and the lives strip flashes. */
+  popText(G.lives > 0 ? 'WIPEOUT · ' + G.lives + ' BOARD' + (G.lives > 1 ? 'S' : '') + ' LEFT'
+    : 'WIPEOUT · OUT OF BOARDS', '#ffd0c4', 3);
+  const lp = $('lives');
+  if (lp) { lp.style.transition = 'none'; lp.style.filter = 'brightness(2.2) saturate(0.2)';
+    setTimeout(() => { lp.style.transition = ''; lp.style.filter = ''; }, 420); }
   updateLives();
 }
 function launch() {
@@ -3247,10 +3272,14 @@ function animateWorldObjs(t, dt) {
         // fade out with distance: far away the ring is a grey saucer floating on the crest
         m.userData.rip.material.opacity = 0.30 * (1 - ((t * 0.55 + o.ph) % 1)) * clamp(1 - o.z / 55, 0, 1);
       } else if (k === 'rock') {
+        /* R15: the white-water collar under a rock was a static thin torus, invisible at range
+           and easy to mistake for foam in the wake. It now pulses outward twice a second and
+           stays bright until the rock is on top of you. */
         const s = 1 + Math.sin(t * 4 + o.ph) * 0.12;
-        m.children[2].scale.setScalar(5.2 * s);
-        m.children[2].material.opacity = 0.30 + 0.22 * (1 - smooth(-o.z, -46, o.z));
-        m.children[1].scale.set(s, s, s);
+        const pulse = 1 + ((t * 0.9 + o.ph) % 1) * 0.55;
+        m.children[2].scale.setScalar(5.6 * s);
+        m.children[2].material.opacity = 0.42 + 0.30 * (1 - smooth(-o.z, -46, o.z));
+        m.children[1].scale.set(1.35 * s * pulse, 1.35 * s * pulse, 1.35 * s);
       }
       else if (k === 'jelly') { m.position.y += Math.sin(t * 2.2 + o.ph) * 0.35; m.rotation.y += dt * 0.6; m.scale.y = 1 + Math.sin(t * 3 + o.ph) * 0.12; }
       else if (k === 'surfer') { m.rotation.z = Math.sin(t * 1.6 + o.ph) * 0.18; m.position.y += Math.sin(t * 2.6 + o.ph) * 0.12; }
@@ -3386,15 +3415,22 @@ function updateCamera(dt, real) {
   /* aerial: the old rig dropped to the water and looked UP, which threw the rider off the top
      edge of the frame. Now it pulls back, stays level with the launch and keeps the rider in
      the middle third with water below and sky above, so height and rotation both read. */
+  /* R15: at 8.2 m back with a 70 mm-ish lens the rider was 60 px tall in the top third of the
+     frame during an aerial — the trick you just spent two seconds setting up was unreadable.
+     The rig is now tighter and narrower, so the body and the board fill a fifth of the height
+     and the beach still sits under them. */
   if (G.air) {
     const rise = Math.max(0, G.y - waveY(G.fp));
-    dist = 8.2 + Math.min(3.6, rise * 0.30); h = 1.2; side = 5.2;
-    ahead = 14.0; side2 = -6.0; fov = 70; up = -0.6; over = 0.0; maxDrop = 24;
+    dist = 6.1 + Math.min(2.4, rise * 0.20); h = 1.0; side = 3.9;
+    ahead = 12.0; side2 = -3.6; fov = 64; up = -0.45; over = 0.0; maxDrop = 20;
   }
   if (G.tube > 0) { dist = 4.6; h = 0.6; side = 2.2; ahead = 15.0; side2 = -3.4; fov = 58; up = 0.4; over = 0; maxDrop = 2.6; }
-  // R11: the wipeout rig used to look 1.6 m above a rider who was sinking under the water,
-  // so the tumbling body sat on the bottom edge of the frame. Now it leans IN on the mess.
-  if (G.wipe > 0) { dist = 5.4; h = 1.9; side = 3.2; ahead = 5.0; side2 = -3.2; fov = 64; up = 0.3; over = 0; maxDrop = 5; }
+  /* R15 WIPEOUT CAM RE-RIG. The old rig stood 5.4 m back, 3.2 m outboard and 2.8 m up while
+     looking at a point 3 m to the LEFT of the rider — so the frame filled with a blank wall of
+     wave face and the tumbling body was off-screen entirely. The rider is the whole point of a
+     wipeout: the lens now sits behind and above them, looks straight down the line at their
+     chest, and is held 2.6 m over the water so it never ends up inside the face. */
+  if (G.wipe > 0) { dist = 9.2; h = 3.6; side = 2.6; ahead = 3.5; side2 = 0.3; fov = 62; up = -0.4; over = 0; maxDrop = 9; }
   if (G.state === 'menu') {
     // slow cinematic drift so the beach, the wave and the rider all get seen
     const a = Math.sin(G.t * 0.13);
@@ -3420,9 +3456,11 @@ function updateCamera(dt, real) {
      the rider off the top edge of the frame) and then looks very slightly down, so you see
      both the sky you have left and the water you are falling back to. */
   let ty = G.tube > 0 ? py + h : G.air ? Math.max(waveY(G.fp) + 1.0, py - 0.9)
-    : G.wipe > 0 ? py + 0.9 + h : py + h + (crestY - py) * 0.055;
+    : G.wipe > 0 ? py + h : py + h + (crestY - py) * 0.055;
   ty = Math.min(ty, crestY + (G.air ? 7.0 : 2.0), py + maxDrop);   // never float absurdly above a monster set
-  ty = Math.max(ty, waveY(faceFpAt(px + side)) + 1.15);
+  // R15: over the water by a comfortable margin — 1.15 m put the lens in the chop, which is why
+  // a wipeout used to fill the frame with a flat sheet of teal.
+  ty = Math.max(ty, waveY(faceFpAt(px + side)) + (G.wipe > 0 ? 2.6 : 1.15));
   // never let the camera end up inside the curl: keep it clear of the lip's forward throw
   const tx = Math.max(px + side, LIP_X + 4.2), tz = -dist;
   const k2 = snapCam ? 1 : k; snapCam = false;
@@ -3431,6 +3469,15 @@ function updateCamera(dt, real) {
   const airLift = G.air ? Math.min(1.0, Math.max(0, py - waveY(G.fp)) * 0.13) : 0;
   const lx = px + side2, ly = py + up - airLift, lz = ahead;
   camLook.x = lerp(camLook.x, lx, k2); camLook.y = lerp(camLook.y, ly, k2); camLook.z = lerp(camLook.z, lz, k2);
+  /* R15: every wipeout rig tweak still lost the body, because the look target is a point on the
+     wave ahead of the rider while the tumbling rider is 6 m BEHIND that point. In a wipeout the
+     lens is aimed at the rider by name, so the splash, the spinning body and the flying board
+     are always the subject of the shot. */
+  if (G.wipe > 0) {
+    camLook.x = lerp(camLook.x, px, k2 * 1.6);
+    camLook.y = lerp(camLook.y, py + 0.55, k2 * 1.6);
+    camLook.z = lerp(camLook.z, -1.2, k2 * 1.6);
+  }
   // never dip into the wave face
   const camFp = faceFpAt(camPos.x);
   const minY = waveY(clamp(camFp, 0, 1)) + 1.25;
@@ -3609,8 +3656,10 @@ const BIG_POP = /CHAIN|BARRELLED|STOMPED|PEARL|SECTION|ESCAPED|BEST|DOLPHIN|GATE
 function popText(txt, col, tier) {
   const t = tier === undefined ? (BIG_POP.test(txt) ? 2 : (/^\+/.test(txt) || txt === 'BACK UP' ? 0 : 1)) : tier;
   const d = document.createElement('div');
-  d.className = 'pop' + (t === 2 ? ' big' : t === 0 ? ' small' : '');
-  d.textContent = txt;
+  d.className = 'pop' + (t === 3 ? ' bad' : t === 2 ? ' big' : t === 0 ? ' small' : '');
+  /* R15: the score panel groups thousands ("8,785") but every pop printed a bare "5351", so the
+     same number read two different ways on the same frame. */
+  d.textContent = String(txt).replace(/(^|[^A-Za-z0-9x.])(\d{4,})(?!\d)/g, (m, p, n) => p + (+n).toLocaleString('en-US'));
   d.style.color = col || '#fff';
   elPops.insertBefore(d, elPops.firstChild);
   while (elPops.children.length > 5) elPops.lastChild.remove();
@@ -3861,6 +3910,9 @@ function startRun(i) {
   resetRun();
   G.state = 'play';
   elMenu.style.display = 'none'; elOver.classList.remove('on'); elMenu.style.visibility = '';
+  /* R15: the HUD is shown/hidden with an INLINE opacity everywhere. The .hide class alone never
+     won, because an inline style outranks a class — which is why the live score stayed on screen
+     behind the results panel showing a number that contradicted the panel. */
   elHud.style.opacity = 1; elHud.classList.remove('dim', 'hide');
   buildObjRow(); refreshHUD(); updateChips();
   const g = G.lv.goals;
@@ -3878,7 +3930,7 @@ function toMenu() {
   const pc = $('pearlChip'), rc = $('ripChip');
   if (pc) pc.classList.remove('on'); if (rc) rc.classList.remove('on');
   elOver.classList.remove('on'); elMenu.style.display = 'flex'; elMenu.style.visibility = '';
-  elHud.classList.add('hide');
+  elHud.style.opacity = 0; elHud.classList.add('hide');
   resetRun();
   renderMenu();
 }
@@ -3900,8 +3952,9 @@ function endRun(win, reason) {
   if (rec) save.best[G.level] = sc;
   if (win || en) save.stars[G.level] = Math.max(save.stars[G.level], stars);
   persist();
+  /* R15: "Wave Logged" read like a form being filed. The win titles now say what happened. */
   elGTitle.textContent = en ? (stars === 3 ? 'Legend of the Reef' : stars === 2 ? 'Heavy Set' : stars === 1 ? 'Score Posted' : 'Wiped Out')
-    : win ? (stars === 3 ? 'Perfect Wave' : stars === 2 ? 'Wave Logged' : 'Shore Break') : 'Wiped Out';
+    : win ? (stars === 3 ? 'Perfect Wave' : stars === 2 ? 'Clean Set' : 'Session Logged') : 'Wiped Out';
   elCause.textContent = en ? (stars < 3 ? stars + (stars === 1 ? ' star' : ' stars') + ' · 3 stars at ' + L.star3.toLocaleString() : 'top score on the board')
     : win ? (goalsMet ? 'every objective cleared' : 'you made the beach — goals missed') : reason;
   /* a wipeout should always tell you exactly how far away the beach was — the "one more try"
@@ -3984,7 +4037,10 @@ function endRun(win, reason) {
   if (win && goalsMet) { sfx.cheer(1); sfx.chime(3); flashIt(0.4); }
   else if (!win) sfx.thud();
   setTimeout(() => elOver.classList.add('on'), win ? 700 : 400);
-  elHud.classList.add('dim');
+  /* R15: the HUD stayed at 28 % behind the panel with a DIFFERENT score printed on it, so the
+     frame showed "204" up top and "7,000" in the panel. Once the verdict is up the live HUD is
+     gone — the panel is the only number on screen. */
+  elHud.style.opacity = 0; elHud.classList.remove('dim'); elHud.classList.add('hide');
   // the level grid used to stay lit behind the panel, with its own RIDE button showing through
   elMenu.style.visibility = 'hidden';
   // nothing on screen should still be shouting at you once the run is over
@@ -4192,7 +4248,7 @@ $('menuBtn').onclick = () => toMenu();
 /* ======================= 19. boot ======================= */
 applyLevelLook();
 renderMenu();
-elHud.classList.add('hide');
+elHud.style.opacity = 0; elHud.classList.add('hide');
 G.auto = true;
 resetRun();
 G.state = 'menu';
