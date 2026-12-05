@@ -214,7 +214,18 @@ h2{font-size:30px;color:#173a4a;margin-bottom:8px}
  background:linear-gradient(180deg,rgba(18,50,66,.92),rgba(10,32,46,.94));
  border:2px solid currentColor;border-radius:12px;padding:4px 15px;
  text-shadow:0 2px 0 rgba(0,0,0,.45);box-shadow:0 4px 0 rgba(8,26,38,.4),0 10px 22px rgba(8,26,38,.35);
- -webkit-text-stroke:0;pointer-events:none;transition:transform .75s cubic-bezier(.2,.8,.2,1),opacity .75s;white-space:nowrap;transform:translate(-50%,0)}
+ -webkit-text-stroke:0;pointer-events:none;white-space:nowrap;transform:translate(-50%,0);
+ animation:floatPop .95s cubic-bezier(.16,.9,.3,1) forwards}
+/* ROUND 16: the floats used to fade over the whole 0.75 s with a plain transition, so for most of
+   their life they were a 30 % opacity navy plate over a bright sky — a grey smear with white text
+   you could not read ("BULLSEYE! +600 x2", "LAST MISS!"). They now POP in, HOLD at full opacity
+   for the middle 60 % of their life, and only then lift and fade. */
+@keyframes floatPop{
+ 0%{transform:translate(-50%,10px) scale(.7);opacity:0}
+ 12%{transform:translate(-50%,-6px) scale(1.14);opacity:1}
+ 22%{transform:translate(-50%,-14px) scale(1)}
+ 62%{transform:translate(-50%,-30px) scale(1);opacity:1}
+ 100%{transform:translate(-50%,-72px) scale(.94);opacity:0}}
 #flash{position:absolute;inset:0;background:#ff3355;opacity:0;pointer-events:none;transition:opacity .2s}
 #vig{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(255,255,255,0) 45%,rgba(255,238,190,.6) 100%)}
 /* Round 11 — THE SPEED FIX. Ten rounds of notes said the frame reads as a map because nothing in
@@ -392,7 +403,12 @@ const FOV_BASE=74;
 // horizontal line across every tall drop, and half the reason the frame reads as a map: there was
 // no real horizon at all, just a cut. far is now far beyond the fog, so the ground dissolves into
 // haze long before geometry ends and the horizon is genuine.
-const camera=new THREE.PerspectiveCamera(FOV_BASE,innerWidth/innerHeight,1,13000);
+// Round 16 BUG: near was 1 against a far of 13000, which throws away almost all of the depth
+// buffer's precision at the distances this game actually plays at (700-2500 m). The ground plane
+// and the macro-variation sheet 0.4 m above it then Z-FIGHT, and the fight shows up as a grid of
+// pale SQUARES across the far fields — the checkerboard artefact in every review frame for two
+// rounds. near 5 / far 13000 keeps the same view and buys 5x the precision.
+const camera=new THREE.PerspectiveCamera(FOV_BASE,innerWidth/innerHeight,5,13000);
 const composer=new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene,camera));
 const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.34,.62,.90);
@@ -570,13 +586,18 @@ let macroMesh=null;
  macroMesh=new THREE.Mesh(new THREE.PlaneGeometry(GROUND_SIZE,GROUND_SIZE),
   new THREE.MeshBasicMaterial({map:mt,transparent:true,depthWrite:false,premultipliedAlpha:true,
    blending:THREE.MultiplyBlending,fog:true}));
- macroMesh.rotation.x=-Math.PI/2;macroMesh.position.y=.4;macroMesh.renderOrder=-1;scene.add(macroMesh)}
+ macroMesh.rotation.x=-Math.PI/2;macroMesh.position.y=1.6;macroMesh.renderOrder=-1;scene.add(macroMesh)}
 // distant hill silhouettes on the horizon (unlit, hand-tinted = aerial perspective)
 // Round 7: the far hills were flat grey paper cut-outs (fog:false + one solid colour), which is
 // what made the horizon read as a seam. They are now vertex-tinted: horizon colour at the base,
 // ridge colour at the crest, so each range sits in its own layer of aerial perspective.
 function ridgeRing(radius,base,hMin,hMax,seed,col){const N=200,rr=mulberry32(seed),pos=[],hc=[],ts=[];
+ // ROUND 16: the ranges were baked at their raw hue, which sits within a few percent of the fog
+ // colour — so on every frame they read as a PALE GREY SMEAR floating over the horizon rather than
+ // as hills (two rounds of notes flagged it and nobody found the mesh). Darkened + saturated here
+ // AND in applyBiome, the only two places they are ever baked.
  const hz=new THREE.Color(HORIZON),tl=new THREE.Color(col),tmp=new THREE.Color();
+ tl.lerp(new THREE.Color(0x27455c),.36);
  // ROUND 14: the ranges read as a pale smear across the horizon, not as mountains. Two causes:
  // the silhouette was one low-frequency sine (a gentle swell, no peaks) and the crest was only
  // 25% of the way to the ridge hue (so the whole thing was fog colour). The profile now has
@@ -606,9 +627,11 @@ const ridges=[],h=[];
 // 20-37 degrees BELOW the horizon, so instead of reading as distant hills it read as the RIM OF A
 // BOWL around the player — a smooth ellipse drawn across the middle of every tall drop. Distant
 // hills have to be far enough away that they hug the horizon line at any altitude.
-scene.add(ridgeRing(11000,-40,150,470,3.1,0x83b0cd));
-scene.add(ridgeRing(7600,-40,110,330,7.7,0x6795b8));
-scene.add(ridgeRing(5000,-30,60,190,13.3,0x4d7896));
+// Round 16: the ranges were 150-470 m tall at 11 km, i.e. a 1.5-degree wavy strip — which is why
+// they read as a torn paper smear instead of mountains. Taller, so there are real peaks.
+scene.add(ridgeRing(11000,-40,340,900,3.1,0x83b0cd));
+scene.add(ridgeRing(7600,-40,260,640,7.7,0x6795b8));
+scene.add(ridgeRing(5000,-30,150,380,13.3,0x4d7896));
 // ---- village: conifers, broadleaves, barns, hay bales (instanced, shadowed)
 {const m=new THREE.Matrix4(),q=new THREE.Quaternion(),s=new THREE.Vector3(),p=new THREE.Vector3();
  const C=new THREE.Color();
@@ -855,6 +878,7 @@ function applyBiome(key){
  for(let i=0;i<ridges.length;i++){
   const m=ridges[i],U=m.userData,arr=m.geometry.attributes.color.array;
   _ra.setHex(B.fog);_rb2.setHex(B.ridge[Math.min(i,B.ridge.length-1)]);
+  _rb2.lerp(new THREE.Color(0x27455c),.36);   // Round 16: see ridgeRing — no more grey smear
   for(let j=0;j<U.ts.length;j++){const t=U.ts[j];
    arr[j*3]=_ra.r+(_rb2.r-_ra.r)*t;arr[j*3+1]=_ra.g+(_rb2.g-_ra.g)*t;arr[j*3+2]=_ra.b+(_rb2.b-_ra.b)*t}
   m.geometry.attributes.color.needsUpdate=true}
@@ -1151,7 +1175,9 @@ const padGroup=new THREE.Group();let padBeacon,padRing,padTarget,padLights=[];
   const bulb=new THREE.Mesh(new THREE.SphereGeometry(.72,12,10),new THREE.MeshBasicMaterial({color:0x7ff0e0,fog:false}));
   bulb.position.set(x,4.5,z);padGroup.add(bulb);
   const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0x5cffd8,transparent:true,opacity:.6,depthWrite:false,fog:false,blending:THREE.AdditiveBlending}));
-  gl.scale.set(7,7,1);gl.position.set(x,4.5,z);padGroup.add(gl);padLights.push(gl)}
+  // Round 16: a 7 m additive halo on every beacon post read as four green lollipops standing on
+  // the landing pad in the win cinematic. Tighter and dimmer — the post itself is the marker.
+  gl.scale.set(3.6,3.6,1);gl.position.set(x,4.5,z);padGroup.add(gl);padLights.push(gl)}
  // a mown clearing under the pad, so the landing site is not a random field
  // a mown clearing under the pad, feathered at the edge (a hard pale disc read as a stain)
  {const cc2=document.createElement('canvas');cc2.width=cc2.height=128;const x2=cc2.getContext('2d');
@@ -1216,6 +1242,25 @@ const landMark=new THREE.Group();
  c.rotation.x=-Math.PI/2;c.position.y=.03;landMark.add(c);
  landMark.userData={ring:o,spokes:landMark.children.slice(1,5),dot:c};
  landMark.visible=false;scene.add(landMark)}
+// ROUND 16 — THE AIM RETICLE: a camera-facing pip on the plane you are actually steering in,
+// plus a faint tether from the hero to it. See the update in updatePlay.
+const aimMark=new THREE.Group();
+{const ring=new THREE.Mesh(new THREE.RingGeometry(1.5,2.1,28),
+   new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.6,side:THREE.DoubleSide,depthWrite:false,depthTest:false,fog:false}));
+ const dot=new THREE.Mesh(new THREE.CircleGeometry(.42,14),
+   new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.6,side:THREE.DoubleSide,depthWrite:false,depthTest:false,fog:false}));
+ // four ticks so it reads as a sight, not a blob
+ for(let i=0;i<4;i++){const t=new THREE.Mesh(new THREE.PlaneGeometry(.28,1.0),
+   new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false,depthTest:false,fog:false}));
+  t.position.set(Math.cos(i*Math.PI/2)*2.9,Math.sin(i*Math.PI/2)*2.9,0);
+  t.rotation.z=i*Math.PI/2+Math.PI/2;ring.add(t)}
+ ring.renderOrder=20;dot.renderOrder=20;
+ aimMark.add(ring,dot);aimMark.visible=false;scene.add(aimMark);
+ aimMark.userData={ring,dot}}
+const aimTetherGeo=new THREE.BufferGeometry();
+aimTetherGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3));
+const aimTether=new THREE.Line(aimTetherGeo,new THREE.LineBasicMaterial({color:0xdff7ff,transparent:true,opacity:.2,depthWrite:false,fog:false}));
+aimTether.frustumCulled=false;aimTether.visible=false;scene.add(aimTether);
 // a ground-level leader line from the chute to where you will actually touch down
 const lmGeo=new THREE.BufferGeometry();const lmArr=new Float32Array(6);
 lmGeo.setAttribute('position',new THREE.BufferAttribute(lmArr,3));
@@ -1288,7 +1333,13 @@ const LEVELS=[
 // Round 14: measured with the follow bot, a whole drop was 42 SECONDS — the brief asks for a
 // 1-3 minute level and 42 s is a coffee break. The columns are ~22% longer and carry ~17% more
 // gates, which lands a drop at 55-80 s: still short enough to want another go immediately.
-for(const L of LEVELS){if(L.endless||L.chain)continue;
+// ROUND 16 — THE SPEED FIX, AND IT IS A PACING FIX TOO. Measured on a real run: 1050 m of column
+// at 15 m/s is 70 SECONDS of falling and a gate every 2.0 s. Nothing in the first ten seconds said
+// "rocket-kid freefall" — it said screensaver. The columns keep their length (the brief wants a
+// 1-3 minute drop) but every drop now falls 40% faster, so a drop is ~48 s of FAST play with a
+// gate every 1.25 s, and the whole frame finally moves.
+for(const L of LEVELS){L.fall=Math.round(L.fall*1.42);
+ if(L.endless||L.chain)continue;
  L.height=Math.round(L.height*2.5);L.rings=Math.round(L.rings*2.1);
  L.gusts=Math.round(L.gusts*1.7);L.crows=Math.round(L.crows*1.8);L.storms=Math.round(L.storms*1.7);
  L.coins=Math.round(L.coins*1.9);L.ups=Math.round(L.ups*1.7);L.vortex=Math.round(L.vortex*1.8);
@@ -1931,12 +1982,15 @@ function fpsTick(dt){fAcc+=dt;fN++;if(fAcc<.5)return;const f=fN/fAcc;fAcc=0;fN=0
 
 function floatText(txt,x,y,col,size){const d=document.createElement('div');d.className='float';d.textContent=txt;
  const w=Math.min(560,60+txt.length*(size||24)*.62);
+ // Round 16: keep floats OUT of the middle band — that is where the hero and the next gate are.
+ // A reward you cannot see because it is painted over the thing you earned it is not a reward.
+ y=(y<innerHeight*.32&&y>innerHeight*.12)?y+150:y;
  d.style.left=clamp(x,w*.5+12,innerWidth-w*.5-12)+'px';d.style.top=clamp(y,96,innerHeight-130)+'px';
  if(size)d.style.fontSize=size+'px';
  // Round 15: the TYPE stays white on the dark plate and the ACCENT goes on the rim, so a gold
  // bullseye float is still gold but never dissolves into a bright sky.
  d.style.color='#fff';if(col)d.style.borderColor=col;
- $('ui').appendChild(d);requestAnimationFrame(()=>{d.style.transform='translate(-50%,-70px)';d.style.opacity='0'});setTimeout(()=>d.remove(),820)}
+ $('ui').appendChild(d);setTimeout(()=>d.remove(),980)}
 function worldToScreen(v){V4.copy(v).project(camera);return{x:(V4.x*.5+.5)*innerWidth,y:(-V4.y*.5+.5)*innerHeight,behind:V4.z>1}}
 
 // ROUND 14: objectives live in the HUD, tick live, and pay out the instant they land.
@@ -2036,7 +2090,7 @@ function startLevel(i){curLv=i;buildLevel(i);
  {const ob=$('objs');ob.style.display=(LV.objs&&LV.objs.length)?'flex':'none';
   ob.style.top=((E||C)?116:56)+'px';ob.dataset.sig='';ob.innerHTML='';}
  $('chipLv').innerHTML=C?'<b>CHAIN</b> — gates buy time':E?'<b>SKY RUN</b> — endless drop'
-  :'DROP <b>'+(i+1)+'</b> — '+LEVELS[i].name
+  :'DROP <b>'+(i+1)+'</b> — '+LEVELS[i].name   // ROUND 16: the drop opens with a LAUNCH, not a fade-in
    +(BIOME?' &nbsp;·&nbsp; <span style="color:#0f8a7d">'+BIOME.label+'</span>':'')
    +(save.best[i]?' &nbsp;·&nbsp; best '+save.best[i]+'%':'');
  const rb=$('rbar');for(const e of rb.querySelectorAll('i,u'))e.remove();
@@ -2046,7 +2100,14 @@ function startLevel(i){curLv=i;buildLevel(i);
   const l=document.createElement('u');l.textContent=t;l.style.left='calc('+(p*100)+'% - 6px)';rb.appendChild(l)});
  $('landChip').style.display='none';landMark.visible=false;
  $('hint').style.opacity=1;updHUD();
- banner(C?'CHAIN':E?'SKY RUN':('DROP '+(i+1)),LEVELS[i].hint,1500)}
+ // ROUND 16 — THE FIRST TEN SECONDS. The drop used to begin with a 1.5 s title card over a
+ // stationary hero in a static frame: nothing happened for as long as it took to read the banner.
+ // It now opens with a LAUNCH: a dust-ring of jet wash, a shockwave, a camera kick and the
+ // banner shrunk to 1.05 s so the first gate is already on screen.
+ burst(player.position,24,SKIN.trail,13,1.5,.6);
+ shock(player.position,1.5,13,.42,0xffd166);
+ trauma=.55;noiseHit(.45,.22,700);blip(180,.3,'sawtooth',.12,240);
+ banner(C?'CHAIN':E?'SKY RUN':('DROP '+(i+1)),LEVELS[i].hint,1050)}
 
 function doPause(){if(mode!=='play')return;mode='pause';$('pause').style.display='flex';$('hud').style.display='none';if(AC)windGain.gain.setTargetAtTime(0,AC.currentTime,.05)}
 function doResume(){if(mode!=='pause')return;mode='play';$('pause').style.display='none';$('hud').style.display='block';clock.getDelta()}
@@ -2203,11 +2264,15 @@ function tick(){requestAnimationFrame(tick);
   // menu backdrop: a slow orbit low down, LOOKING UP the ring column against the sky.
   // A high orbit looked straight at the ground, so every menu was a blurred green smear.
   const top=(LV?LV.P.height:420);
-  const rr=210+Math.sin(tGlobal*.11)*18,my=118+Math.sin(tGlobal*.23)*7;
+  // ROUND 16: the menu camera looked UP the column, which pointed the lens at the ZENITH of the
+  // sky shader — a flat dark navy. Sixteen rounds of notes called it "the menu is dusk, the game
+  // is day". It now sits above the field looking slightly DOWN across it, so the card floats over
+  // the same sunlit world you are about to fall through.
+  const rr=210+Math.sin(tGlobal*.11)*18,my=186+Math.sin(tGlobal*.23)*7;
   const cx=Math.sin(a)*rr,cz=Math.cos(a)*rr;
   const fl2=Math.hypot(cx,cz)||1,rx=-cz/fl2,rz=cx/fl2;   // screen-right, so we can push the
   camera.position.set(cx,my,cz);                          // column out from behind the card
-  camera.lookAt(rx*138,top*.3,rz*138);
+  camera.lookAt(rx*150,top*.16,rz*150);
   camera.fov+=(68-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix()}
  musicTick(dt);fpsTick(dt);
  skyDome.position.set(camera.position.x,camera.position.y,camera.position.z);
@@ -2225,8 +2290,14 @@ function tick(){requestAnimationFrame(tick);
  // ROUND 14: the ground was still showing hard parcel blocks and diagonal moire out to 3.3 km,
  // which on the warm biomes read as broken texture rather than as fields. The ground now dissolves
  // into haze sooner (the ranges are fog:false, so the horizon itself is untouched).
- scene.fog.far=clamp(2050+altH*.8,2050,2950);
- scene.fog.near=clamp(altH*.6,280,980);
+ // ROUND 16 BUG FOUND BY MEASURING: the ground directly under the player is exactly altH metres
+ // from the lens, and fog.near was altH*.6 — so at 1000 m the ground under your feet was already
+ // 28 % washed with haze and everything within a kilometre was 40-60 % washed. THAT is the
+ // "the fields are a blurry watercolour" bug every round has been photographing. The near plane
+ // now sits just BEHIND the ground under you (it can never be in front of it), so the field
+ // directly below stays crisp and the distance still dissolves.
+ scene.fog.near=clamp(altH*.98,140,1500);
+ scene.fog.far=clamp(scene.fog.near+1500,1750,3300);
  sun.position.set(player.position.x-110,player.position.y+300,player.position.z-120);
  sun.target.position.set(player.position.x,player.position.y-40,player.position.z);
  // Round 6: the beacon is a 460 m tall translucent tube. At .17 opacity during the chute it
@@ -2287,7 +2358,12 @@ function updatePlay(dt){
   const od=Math.hypot(hx,hz);
   if(od>2.2){const cl=Math.min(od,46)/od;
    tx=player.position.x+hx*cl;tz=player.position.z+hz*cl}
- }
+ }else if(!S.chute&&nextRing){
+  // Round 16 BUG: until the mouse MOVES once, `mouse.has` is false and the aim point is the
+  // player's own position — so a player who starts a drop with the pointer parked over a menu
+  // button (or on a touch screen) falls straight down and threads nothing. The default line now
+  // runs to the next gate.
+  tx=nextRing.x;tz=nextRing.z}
  let kx=0,kz=0;
  if(keys.KeyA||keys.ArrowLeft)kx-=1;if(keys.KeyD||keys.ArrowRight)kx+=1;
  if(keys.KeyW||keys.ArrowUp)kz+=1;if(keys.KeyS||keys.ArrowDown)kz-=1;
@@ -2306,15 +2382,20 @@ function updatePlay(dt){
  // the last one, so the difficulty curve is the assist curve — never "impossible lateral step".
  if(nextRing&&!S.chute){
   const dy=Math.abs(nextRing.y-player.position.y);
-  if(dy<30){const t=clamp(1-dy/30,0,1)*LV.assist*.9;
+  // Round 16: the window is measured in SECONDS of flight, not metres — the drops fall 40%
+  // faster now, so a fixed 30 m window shrank from 2.0 s of rail to 1.4 s.
+  if(dy<42){const t=clamp(1-dy/42,0,1)*LV.assist*.9;
    tx+=(nextRing.x-tx)*t;tz+=(nextRing.z-tz)*t}}
  const ddx=tx-player.position.x,ddz=tz-player.position.z,dd=Math.hypot(ddx,ddz);
  let desX=0,desZ=0;
  // Round 11: the canopy used to be SLOWER than freefall steering (x.85) — you pop the chute to
 // save yourself and then lose authority at the exact moment you need it. Flaring is the hard
 // turn; cruising is now a bit stronger than it was, and flaring is a proper air-brake.
-if(dd>1.6){const sp=Math.min((S.boost&&S.jet>0?40:31)*(S.chute?(S.flare?1.45:1.02):1),dd*3.4)*(S.flare&&!S.chute?.7:1)*(S.dash>0?.72:1);desX=ddx/dd*sp;desZ=ddz/dd*sp}
- const k=1-Math.exp(-dt*(S.flare?5.5:9));
+// Round 16: the falls are 40% faster, so the lateral budget is too — 33 m/s instead of 31, and the
+// velocity lerp is snappier (12/s instead of 9/s) so the kid ANSWERS the mouse instead of drifting
+// toward it. That single number is most of what "responsive" means in a game like this.
+if(dd>1.4){const sp=Math.min((S.boost&&S.jet>0?43:34)*(S.chute?(S.flare?1.45:1.02):1),dd*4.2)*(S.flare&&!S.chute?.7:1)*(S.dash>0?.72:1);desX=ddx/dd*sp;desZ=ddz/dd*sp}
+ const k=1-Math.exp(-dt*(S.flare?7:12));
  S.vx+=(desX-S.vx)*k;S.vz+=(desZ-S.vz)*k;
  // ---- gusts
  // a gust only bites inside its visible corridor, so it can be planned around
@@ -2354,8 +2435,11 @@ if(dd>1.6){const sp=Math.min((S.boost&&S.jet>0?40:31)*(S.chute?(S.flare?1.45:1.0
  glowLight.intensity=S.chute?.2:(boosting?1.4:.35);
  // ---- scarf: kinematic ribbon streamed by the relative wind (a lag chain collapses at
  // 20 m/s, so the points are placed explicitly and only the direction is smoothed)
- {const seg=.4*PSC;
-  scarfDir.lerp(V.set(-S.vx*.075,1.5,-S.vz*.075).normalize(),Math.min(1,dt*7));
+ // Round 16: the scarf was streamed almost straight UP (the y term was 1.5 against 0.075 of
+ // lateral), so it was a 6 m pale plume standing on the hero's helmet that read as a hat or a
+ // halo in every single review frame. It now trails back and up at ~40 degrees and is shorter.
+ {const seg=.26*PSC;
+  scarfDir.lerp(V.set(-S.vx*.16,.92,-S.vz*.16).normalize(),Math.min(1,dt*7));
   const nx=player.position.x,ny=player.position.y+.6*PSC,nz=player.position.z;
   for(let i=0;i<6;i++){const c=scarfPts[i],f=Math.sin(tGlobal*11-i*1.1)*.16*i;
    c.set(nx+scarfDir.x*seg*i+f,nj(ny,scarfDir,seg*i),nz+scarfDir.z*seg*i-f);
@@ -2538,6 +2622,14 @@ if(dd>1.6){const sp=Math.min((S.boost&&S.jet>0?40:31)*(S.chute?(S.flare?1.45:1.0
       bull?34:perf?30:(S.combo>4?26:22))}
     updHUD();
    }else{
+    // Round 16: a miss used to be SILENT except for a low blip and a grey ring — you could miss
+    // three gates in a row without the frame ever answering. It now costs you something you can
+    // feel: a camera kick, a red rim flash and the hoop shedding grey shards as it goes dark.
+    trauma=Math.min(trauma+.24,1);
+    {const F=$('flash');if(!F._miss){F._miss=1;F.style.background='#ff3355';F.style.opacity=.15;
+      setTimeout(()=>{F.style.opacity=0;F._miss=0},110)}}
+    for(let i=0;i<8;i++){const a=i/8*6.283;
+     spawnP(r.x+Math.cos(a)*r.R,r.y,r.z+Math.sin(a)*r.R,Math.cos(a)*7,-2,Math.sin(a)*7,0x9fb4c0,1.5,.5)}
     LV.missed++;S.ochg=0;r.mHoop.color.setHex(0x93a9b6);r.mHoop.emissive.setHex(0x3b5462);r.mHoop.emissiveIntensity=.2;
     r.mMem.color.setHex(0x8fa6b3);r.mHalo.color.setHex(0x7d95a3);r.fade=1;
     if(S.combo>2){const sp=worldToScreen(V.set(r.x,r.y,r.z));if(!sp.behind)floatText('COMBO LOST',sp.x,sp.y,'#7d97a4',18)}
@@ -2921,6 +3013,29 @@ if(dd>1.6){const sp=Math.min((S.boost&&S.jet>0?40:31)*(S.chute?(S.flare?1.45:1.0
    sHit();endLevel(false,'pad');
   }
  }
+ // ---- ROUND 16: THE AIM RETICLE. The whole control scheme is "point at the gate and fly at it",
+ // and for sixteen rounds nothing on screen ever told you WHERE you were pointing — you had to
+ // guess that the kid would eventually drift there. This is a small camera-facing pip sitting
+ // exactly on the aim point (the gate plane), with a short tether back to the hero. It is the
+ // single biggest control-feel change available: you now see the target you are steering toward
+ // the instant the mouse moves.
+ {const U=aimMark.userData;
+  aimMark.visible=mode==='play'&&!S.ended&&!S.chute;
+  if(aimMark.visible){
+   aimMark.position.set(tx,ayp,tz);
+   aimMark.quaternion.copy(camera.quaternion);
+   const on=nextRing&&Math.hypot(tx-nextRing.x,tz-nextRing.z)<nextRing.R*.9;
+   U.ring.material.color.setHex(on?0x7fffe0:0xffffff);
+   U.ring.scale.setScalar((on?1.5:1)*(1+Math.sin(tGlobal*7)*.07));
+   U.ring.material.opacity=on?.95:.6;
+   U.dot.material.opacity=on?1:.55;
+   const dl2=Math.hypot(tx-player.position.x,tz-player.position.z);
+   aimTether.visible=dl2>7&&!S.ended;
+   if(aimTether.visible){const a=aimTether.geometry.attributes.position;
+    a.setXYZ(0,player.position.x,player.position.y,player.position.z);
+    a.setXYZ(1,tx,ayp,tz);a.needsUpdate=true;
+    aimTether.material.opacity=on?.4:.2}
+  }else aimTether.visible=false}
  // ---- camera
  const spd=Math.hypot(S.vx,S.vz);
  // A shallow chase rig: the camera sits high and far and looks only ~32 degrees down the fall
@@ -2947,8 +3062,12 @@ if(dd>1.6){const sp=Math.min((S.boost&&S.jet>0?40:31)*(S.chute?(S.flare?1.45:1.0
  // he never READ as a character, and the extra distance is exactly what made the fields below
  // look like a map. 33 m back / 11 m up keeps the same 19-degree look-down (so the aim mapping
  // and the gate framing are unchanged) and makes the hero a third bigger.
- const back=(S.chute?27:33)+(boosting?2.5:0)-Math.min(spd*.04,2.5);
- const up=S.chute?8.5:11;
+// Round 16: the rig now PULLS BACK WITH SPEED (and with altitude loss rate). At 15 m/s the frame
+// was a static triptych; at 22-34 m/s the extra 0-5 m of distance plus the FOV kick below is what
+// makes the dive read as a dive. It also leans BACK when you thread a gate wide, so a hard line
+// through a hoop physically whips the lens.
+const back=(S.chute?31:33)+(boosting?2.5:0)-Math.min(spd*.04,2.5)+clamp((_fall-15)*.16,0,5.5);
+ const up=S.chute?12.5:11+clamp((_fall-15)*.05,0,1.6);
  // Round 7: the chute rig looked 45 deg straight down, so the entire finale — the most important
  // eight seconds of the run — was a top-down view of grass with no sky and no horizon. It is now
  // a shallow rig again, and it aims at a point part of the way toward the PAD, so the landing
@@ -2971,7 +3090,12 @@ if(dd>1.6){const sp=Math.min((S.boost&&S.jet>0?40:31)*(S.chute?(S.flare?1.45:1.0
  // The sink is a capped fraction of the altitude: enough of it to pull the landing pad up into
  // the bottom of the shot (it was 200 px off screen before round 12), never enough to throw the
  // hero into the top HUD chips the way the old altitude-proportional term did at 150 m.
- const aimY=S.chute&&!LV.padless?player.position.y-clamp(player.position.y*.45,0,36):player.position.y+lookY;
+// Round 16 REWRITE OF THE FINALE RIG (three rounds of notes have called it "a compromise"). The
+// sink was py*.45 capped at 36 m: at 58 m altitude that is 26 m below the hero, and with the lens
+// 11 m above him the canopy was CLIPPED BY THE TOP HUD on the way in. The sink is now a third of
+// the altitude capped at 13 m, and the chute rig is higher and further back, so from 200 m down to
+// the grass the hero keeps the same place in frame with the pad under him and the horizon still up.
+ const aimY=S.chute&&!LV.padless?player.position.y-clamp(player.position.y*.3,0,13):player.position.y+lookY;
  const ik=introT>0?introT/1.1:0;
  V.set(aimX-S.vx*.2,player.position.y+up+ik*22,aimZ-back-ik*24);
  camera.position.lerp(V,1-Math.exp(-dt*(introT>0?3:8)));
@@ -2984,7 +3108,8 @@ if(dd>1.6){const sp=Math.min((S.boost&&S.jet>0?40:31)*(S.chute?(S.flare?1.45:1.0
  // Round 8: the beacon pad was 150 m off screen for the entire chute phase. An edge chevron with
  // the distance means the finale finally has something to aim at.
  if(S.chute&&!LV.padless)updPadArrow();else $('padArrow').style.display='none';
- const tf=FOV_BASE+(boosting?8:0)+(S.chute?-7:0)+Math.min(spd*.09,4)+ik*10+(S.over>0?5:0)+(S.dash>0?9:0);
+ const tf=FOV_BASE+(boosting?8:0)+(S.chute?-7:0)+Math.min(spd*.09,4)+ik*10+(S.over>0?5:0)+(S.dash>0?9:0)
+  +(S.chute?0:clamp((_fall-15)*.42,0,9));   // Round 16: the lens opens up with fall speed
  camera.fov+=(tf-camera.fov)*Math.min(1,dt*5);camera.updateProjectionMatrix();
  $('vig').style.opacity=clamp((_fall-17)/22,0,.85);
 }
@@ -3025,14 +3150,23 @@ function updateEnd(dt){
  // of the game was a wall of coral rings with the hero's arm clipped by the bottom edge. The rig
  // is now a proper 3/4 hero shot: further back, higher, looking down at him with the whole pad,
  // its beacons and the horizon behind.
- const h=S.won?13:10,r=31;
+ // Round 16: the hero was a 60 px jar in the middle distance with half of him under the result
+ // card. The cinematic now closes in and pushes him further clear of the card.
+ const h=S.won?9:8,r=23;
  V.set(player.position.x+Math.sin(a)*r,Math.max(player.position.y+h,15),player.position.z+Math.cos(a)*r);
- camera.position.lerp(V,1-Math.exp(-dt*4.5));
+ // Round 16 BUG (seen for the first time this round, on the MISS-BUDGET fail): the tumble drops
+ // the hero at up to 70 m/s while the camera lerped at 4.5/s, so the lens was left 200 m ABOVE
+ // him and the whole fail cinematic was a top-down map of trees with the hero a speck behind the
+ // result card. The vertical axis now tracks him directly; the orbit still eases.
+ const lam=player.position.y>2?16:4.5;
+ camera.position.x+=(V.x-camera.position.x)*(1-Math.exp(-dt*4.5));
+ camera.position.y+=(V.y-camera.position.y)*(1-Math.exp(-dt*lam));
+ camera.position.z+=(V.z-camera.position.z)*(1-Math.exp(-dt*4.5));
  const ly=player.position.y+(S.won?2.2:1.8);
  camera.lookAt(player.position.x,ly,player.position.z);
  // slide the subject to the right of frame so the result card (left) never covers the landing
  V2.set(1,0,0).applyQuaternion(camera.quaternion);
- camera.lookAt(player.position.x-V2.x*5,ly-V2.y*5,player.position.z-V2.z*5);
+ camera.lookAt(player.position.x-V2.x*7.5,ly-V2.y*7.5,player.position.z-V2.z*7.5);
  camera.fov+=(56-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();
  $('ringArrow').style.display='none';$('vig').style.opacity=0;
  guideBeam.visible=false;pathLine.visible=false;pathDots.visible=false;
