@@ -15,6 +15,8 @@ Cars stream 230 m ahead and cull behind; each car owns `obs`, `items`, `bands`, 
 `groundAt(z,x)`). Pooled Points particles + rings, pooled bullets / bombs / grenades,
 Web Audio sfx + wind bed + wheel clacks + a music bed, chase camera, EffectComposer.
 Per-level `PALS[]` re-tints everything. `pickFoe(L)` reads a level's cumulative `foes`.
+Lights: sun (shadowed, follows the player), `hemi`, `fill` (cool, from -x), `rim` (warm,
+follows), `fill2` (warm bounce, added R10), `pLamp` (night).
 
 ## OLD ROUNDS (compressed)
 - R1 camera re-centred; NaN vx; rearGap; curb; underframes; speed streaks; telegraph; pause;
@@ -33,93 +35,84 @@ Per-level `PALS[]` re-tints everything. `pickFoe(L)` reads a level's cumulative 
   sandstone texture, split-tone grade, rim flicker instead of a red lamp, level select.
 - R8 content: THE TORN DECK (x-aware `lip`), THE SWINGING WRECK (real pendulum),
   THE BULL, THE THROWER, endless WAVES, camera crane over tall props, results crane.
+- R9 WARM-UP ZONE (hits free for the first N m), FOUR STAGES in every run, RANK + full
+  scorecard, combo milestones, poles rebuilt as masts, fall recovery extracted into
+  `recoverFall()`, rings capped, rider banks/lags, danger thump audio.
 
-## ROUND 9 — DIFFICULTY CURVE, GOALS, REWARDS, AND TWO ART BUGS
+## ROUND 10 — FULL-PASS POLISH: THE GORGE, THE SCREENS, THE SCORECARD
 
 ### The 10 worst problems, as seen in the screenshots
-1. **No on-ramp.** Level 2 took two hearts off the player inside the first 130 m with the
-   bot only holding W. You could lose the tutorial before learning a verb.
-2. **A 2 km run had no shape.** Waves existed only in endless; a run level was one flat
-   difficulty from 0 m to the gate. Nothing ever changed mid-run.
-3. **Telegraph poles were glowing crosses.** The arm and a fat additive lantern sat at
-   2.85 m — dead eye level — so the brightest, most repeated shape in the game was a
-   Christian cross streaking through the player's face every 25 m.
-4. **The canyon wall texture smeared.** One tile was 147 m x 37 m, so every stratum in the
-   512 px texture became a metre-thick painted streak across the whole cliff.
-5. **The results panel was a number.** No breakdown, no criteria, no rank, no "what did I
-   actually fail to do", no celebration — and the copy contradicted itself (3 stars shown
-   plus "beat 3226 for three stars").
-6. **A hit could leave you falling forever.** Fall recovery lived inside `hurt()`, so any
-   path that skipped damage (or a new warm-up branch) dropped the rider through the canyon
-   with the camera trailing nothing. He was simply invisible for seconds.
-7. **Shockwave rings filled the screen.** Rings grew to 2.15x their radius, so a 3.2 m hurt
-   ring became a 7 m flat annulus under the lens — the bottom third of the frame turned
-   salmon every time you were hit.
-8. **The rider was a bolt-upright mannequin.** No bank into a strafe, no coat or head lag,
-   and the deck did not react to his feet, so at 25 m/s a hard cut across the cars looked
-   like a sliding doll.
-9. **The "safe lane" marker was the finish-gate material** — a blazing green slab sitting on
-   the planks that read as a rendering bug.
-10. **The curb clamp let him walk through the handrail**, so at the deck edge he was half
-    inside a metal post; and the danger was completely silent.
+1. **The canyon walls were still smeared paint.** R9 believed the UV was fixed; it was not.
+   `t*72` over 2200 m and `q*3.1` over ~80 m of cliff = one tile of rock **30 m x 26 m**.
+   Every stratum was a metre-thick streak, so both cliffs read as polished wood grain.
+2. **The shaded cliff was a black slab.** The +x wall filled 40% of the frame at near-zero
+   luminance in every daylight palette. One cool fill from -x plus a 0.70 albedo scalar and
+   a 0.42 AO floor made it a void you could not read depth from.
+3. **The results panel never showed your score.** It listed three thresholds and eight
+   objectives, and the number you actually earned appeared nowhere. "3550" was only ever a
+   target. No time, no count-up, no rank badge — rank was 14 px green text under the stars.
+4. **The start screen was three dense paragraphs** that pushed the buttons to the bottom edge
+   of a 720p frame, with no hierarchy and nothing to read at a glance.
+5. **The menu camera put the rider half off the right edge** (cam x=7.2 aiming at x=4.6 =
+   36 deg off axis) so the key art was a cropped shoulder in a dark corner on every screen.
+6. **Play unlocked nothing you could see.** No total stars, no runs cleared, no campaign
+   rank; the level cards only showed a letter after you had already finished the run.
+7. **The telegraph masts still read as crosses.** R9 moved the arms up but left two centred
+   cross-arms with insulators at both ends — a vertical bar with a horizontal bar through it,
+   repeated every 25 m down the gorge.
+8. **A water tank could fill the bottom half of the frame and hide the rider.** The camera
+   crane only knew about `obs`; whole-car silhouettes (tank, boxcar, coal) were invisible to
+   it, so entering a tank car put a teal cylinder between the lens and the player.
+9. **The level select clipped its own heading** once the campaign strip was added, and the
+   grid had no progress context at all.
+10. **The pause/lose/win backdrops were framed by whatever happened to be there**, and the
+   lose panel gave no sense of how far you got beyond one row of the objective list.
 
 ### What changed
-- **WARM-UP ZONE.** `warmMetres(level)` = 320 m on runs 1-3, 200 m on 4-7, 110 m on 8-11,
-  none after. During it a hit is a SCRAPE (+40, shove, sparks) that costs no heart, and a
-  HUD chip counts the metres down. When it runs out: "NO MORE MERCY — the train starts to
-  care". The curve now starts at "cannot fail" instead of "already dead".
-- **FOUR STAGES IN EVERY RUN.** `STAGE_AT = [0.20, 0.42, 0.63, 0.84]` of the distance fires
-  a named event from the same ladder endless uses — DOUBLE OR NOTHING, GALE HEAD-ON, POSSE
-  SURGE, IRON RAIN, BULL CHARGE, plus two new ones: **THE GOLD DROP** (a scatter of gold
-  bars down the next two cars — a reward stage, not a threat) and **RED LINE** (score x1.6
-  and the train itself 14 % faster). Each one gets a banner with a STAGE n kicker, a HUD
-  chip, +200, sparks and a shake. `updateWaves` now drives both modes.
-- **RANK + SCORECARD.** The panel lists every objective as a tick or a cross — loot quota,
-  three star gates, takedown target, 15 close calls, flawless, the gate itself — with an
-  "OBJECTIVES n / m" header and a **rank letter S/A/B/C/D** (S needs 3 stars *and* 7 of 8
-  objectives). Rank is saved and shown on the level-select card. "NEW RECORD —" is prefixed
-  to the title with a fanfare and five particle bursts.
-- **COMBO MILESTONES.** Every 10 chained events fires RIDICULOUS / UNSTOPPABLE / LEGEND OF
-  THE IRON with a banner, a scaled bonus and a gold flash.
-- **POLES REBUILT** as tall masts: 7.6 m pole, two thin cross-arms with insulators at
-  6.5 m and 7.25 m, one small caged lamp at 6.2 m with a third of the old glow, pushed out
-  to x = ±9.2 / -9.7 and given a slight lean. The speed cue is intact; the crosses are gone.
-- **WALL UV FIXED**: the tile is now ~19 m x ~11 m instead of 147 m x 37 m, bump lowered to
-  0.7. The cliff reads as banded sandstone instead of polished wood grain.
-- **FALL RECOVERY EXTRACTED** into `recoverFall()` — finds solid ground ahead of the dust,
-  pops the rider up with a dust burst and a beat of bullet-time, and is called from every
-  fall path including the warm-up branch.
-- **RINGS CAPPED** at 1.1x radius and they fade out fast now; no more screen-filling disc.
-- **RIDER ANIMATION**: body banks 0.16 rad into the strafe with 0.30 rad of yaw, the head /
-  bandana / hat are a new pivot that lags behind, the bandana tail trails and whips, and
-  the deck throws a rooster tail of dust backwards when sprinting and sideways on a hard
-  cut. The curb clamp moved in to keep him clear of the handrail (torn-deck lip widened to
-  match, or the lip would have become unreachable).
-- **DANGER IS AUDIBLE**: a low double thump beats from 1.15 s to 0.34 s as the dust closes.
-- Safe-lane marker is now three dim painted chevrons using a new `M.lane`.
-- Start screen rewritten for stages, warm-up and combo milestones.
+- **WALL UV FIXED FOR REAL**: `t*169` / `q*6.4` — a ~13 m square tile. Bump raised to 1.5 so
+  the strata catch the sun. This single change is most of the round's visual improvement.
+- **THE GORGE IS LIT**: `fill` 0.78 -> 1.25 cool, a new warm `fill2` bounce from the -x side
+  that tracks the player in both the play and idle rigs, wall albedo scalars 0.74/0.70 ->
+  0.95/0.92, cool lerp 0.44 -> 0.26, AO floor 0.42 -> 0.66 with a softer curve. Both cliffs
+  now read as banded sandstone in every palette; the shade side is cool but not a hole.
+- **SCORECARD HEADLINE**: big score with a 0.7 s eased count-up, a 56 px rank **medal badge**
+  tinted by rank, and a meta line (run time / loot / K.O. / best or NEW RECORD). `S.runT`
+  is tracked in `update()` and reset in `startLevel()`.
+- **START SCREEN REWRITTEN**: title + one line, then two compact cards (CONTROLS / HOW A RUN
+  GOES) with key caps and icon rows, then a campaign strip, then the buttons. `#start` is
+  pinned to the top so the bottom third of the frame is free for the 3D scene.
+- **MENU CAMERA**: back on the near centreline, lower and further back (7.8 / 2.85 / 10.4,
+  aim 2.8 / 1.25), fov 62. The rider is now a clean full-body silhouette on the deck in the
+  right third with the whole consist running away behind him.
+- **CAMPAIGN PROGRESS**: `campaign()` + `campHTML()` — stars banked / 48, runs cleared / 16,
+  an averaged campaign rank letter with its colour, and the best single run. Shown on the
+  start screen and above the level grid, refreshed whenever the menu or level list opens.
+- **MASTS REBUILT (again)**: one cantilevered bracketed arm to ONE side, a diagonal stay, a
+  second short arm below, lamp on the bracket. No centred cross-bar anywhere.
+- **CAMERA CRANE SEES CARS**: `CAR_TALL = {tank, box, coal, drum}` is now part of the same
+  occlusion test as `obs`, so the lens cranes over a whole water tank instead of staring at
+  its end cap.
+- **LEVEL SELECT FITS 720p** with the new strip: heading 25 px, tighter cards and tips.
 
 ### Verified with shot.mjs
-Zero console errors on: the menu, level select (`#all`), runs 1/2/3/11/12/13/14/16/17,
-9 s of sprint on each, the warm-up chip, two stage banners, the win panel with the
-scorecard, and the lose panel. 12 screenshots read.
+Zero console errors on: the menu, level select (`#all`), runs 2 / 9 / 11 / 13 / 16, 3-11 s of
+sprint + strafe + jump + punch + dynamite + restart, the pause screen, the warm-up chip,
+stage banners, the win panel with the scorecard and the lose panel. 23 screenshots read.
 
-### Still weak (round 10 starts here)
-- **The stage ladder is the only new depth.** There is still no new *car* or *enemy* since
-  R8, and no level-specific mechanic — 16 runs differ only by mix table, width, speed and
-  palette. A run should introduce something.
-- **Nobody has verified the new content by hand.** The bot only holds W. Swing period,
-  thrower cooldown, bull speed, the torn-deck lip and the new curb clamp are all untested
-  by a thinking player; the lip in particular was moved this round and may now be too wide
-  or too narrow.
-- **Ranks are not visible until you finish a run**, and there is no campaign-level progress
-  (total stars / total rank / a "clear all 16" reward). Nothing is unlocked by play except
-  the next level.
-- **The wall still smears a little at grazing angles** and casts no shadow, so there are no
-  light shafts in the gorge.
-- **The deck is still a flat plank ribbon**: no rivets, no per-car weathering.
-- **No touch or gamepad input.** The game is keyboard-only.
-- **The menu text is now three dense paragraphs** and pushes the buttons low; it wants a
-  tighter rewrite or a two-column layout.
-- **Endless waves and run stages share one ladder**, so a long run repeats the same five
-  events in the same order. It needs a shuffle or a depth-scaled subset.
+### Still weak (round 11 starts here)
+- **Nobody has verified the new content by hand.** Still no thinking-player pass: swing
+  period, thrower cooldown, bull speed, the torn-deck lip and the curb clamp are all untested,
+  and the bot only holds W. Every automated run still loses 2-3 hearts by 250 m.
+- **The wall tiling now repeats visibly** at mid distance (the same 13 m tile down 2 km of
+  cliff). It needs a second, larger-scale detail layer or per-level texture variation.
+- **No light shafts / no wall shadows**: the gorge has no god rays and the cliffs cast none,
+  so the sense of height is carried entirely by the sky slice.
+- **The deck is still a flat plank ribbon**: no rivets, no per-car weathering, no rust
+  streaks. Cars are distinguished by three deck skins and nothing else.
+- **The stage ladder is still the only new depth** — no new car or enemy since R8, and no
+  level-specific mechanic. 17 runs differ only by mix table, width, speed and palette.
+- **Endless waves and run stages share one ladder**, so a long run repeats the same events in
+  the same order.
+- **No touch or gamepad input**; keyboard only.
+- **The menu scene is static**: the rider idles, the train scrolls, but nothing happens —
+  a slow dolly or a bandit walking past would sell it.
