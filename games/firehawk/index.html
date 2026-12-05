@@ -9,7 +9,8 @@ html,body{margin:0;padding:0;overflow:hidden;background:#10141c;font-family:Sego
 #app{position:fixed;inset:0}
 canvas{display:block}
 #vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(5,8,14,.55) 100%)}
-.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(8,11,18,.72);backdrop-filter:blur(3px);z-index:20}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:radial-gradient(ellipse at 50% 46%,rgba(6,9,16,.93) 0%,rgba(6,9,16,.74) 44%,rgba(6,9,16,.34) 100%);z-index:20}
 .hidden{display:none!important}
 h1{font-size:56px;margin:0 0 6px;letter-spacing:3px;color:#ffb454;text-shadow:0 0 24px rgba(255,120,30,.55)}
 h2{font-size:30px;margin:0 0 10px;color:#ffd9a0}
@@ -80,7 +81,7 @@ h2{font-size:30px;margin:0 0 10px;color:#ffd9a0}
 .chip.done{background:rgba(70,240,140,.16);border-color:rgba(120,255,170,.55);color:#9dffc4}
 #map{position:absolute;bottom:16px;left:16px;width:190px;height:190px;border-radius:12px;border:1px solid rgba(255,170,80,.28);
   background:rgba(6,10,18,.62);box-shadow:0 8px 26px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06);backdrop-filter:blur(4px)}
-#soak{position:absolute;bottom:112px;left:50%;transform:translateX(-50%);width:250px;opacity:0;transition:opacity .12s;text-align:center}
+#soak{position:absolute;bottom:96px;left:50%;transform:translateX(-50%);width:270px;opacity:0;transition:opacity .12s;text-align:center}
 #autoChip{position:absolute;top:14px;left:50%;transform:translateX(-50%) translateY(52px);font-size:11px;font-weight:800;letter-spacing:2px;color:#a8ecff;background:rgba(10,20,34,.75);border:1px solid rgba(110,230,255,.45);border-radius:12px;padding:3px 12px;display:none}
 #soakLbl{font-size:10px;font-weight:800;letter-spacing:3px;color:#a8ecff;text-shadow:0 1px 4px #000;margin-bottom:3px}
 #soakBar{height:12px;border-radius:7px;background:rgba(4,8,14,.85);border:1px solid #4a7fa8;overflow:hidden;box-shadow:inset 0 1px 4px rgba(0,0,0,.7),0 0 14px rgba(90,190,255,.25)}
@@ -92,7 +93,7 @@ h2{font-size:30px;margin:0 0 10px;color:#ffd9a0}
 #waterBar.low #waterFill{background:linear-gradient(180deg,#ffcf8a,#d43a2a);box-shadow:0 0 12px rgba(255,110,60,.6)}
 #waterLbl{display:flex;justify-content:space-between;font-size:10px;color:#8fb8e0;margin-top:4px;text-shadow:0 1px 3px #000;letter-spacing:2px;font-weight:700}
 #waterLbl b{color:#dff0ff;letter-spacing:1px}
-#hint{position:absolute;bottom:118px;left:50%;transform:translateX(-50%);font-size:12px;color:#dbe6f7;text-shadow:0 1px 4px #000;white-space:nowrap;transition:opacity .9s;background:rgba(8,11,18,.72);padding:6px 16px;border-radius:16px;border:1px solid rgba(255,255,255,.1);text-align:center;line-height:1.5}
+#hint{position:absolute;bottom:158px;left:50%;transform:translateX(-50%);font-size:12px;color:#dbe6f7;text-shadow:0 1px 4px #000;white-space:nowrap;transition:opacity .9s;background:rgba(8,11,18,.78);padding:7px 18px;border-radius:16px;border:1px solid rgba(255,255,255,.1);text-align:center;line-height:1.55}
 #hint b{color:#ffd9a0}
 #alert{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:26px;font-weight:800;color:#ff6a4a;text-shadow:0 0 18px rgba(255,60,20,.6),0 2px 6px #000;letter-spacing:2px;opacity:0;transition:opacity .2s}
 #flash{position:fixed;inset:0;pointer-events:none;z-index:12;opacity:0;background:radial-gradient(ellipse at 50% 50%,rgba(255,80,30,0) 40%,rgba(255,60,20,.55) 100%)}
@@ -422,7 +423,15 @@ function makePool(n, additive, grav, drag, tex, pw){
   const m=new THREE.ShaderMaterial({transparent:true, depthWrite:false,
     blending: additive?THREE.AdditiveBlending:THREE.NormalBlending,
     uniforms:{map:{value:tex||softTex}},
-    vertexShader:'attribute float aSize;attribute float aAlpha;attribute vec3 aColor;varying float vA;varying vec3 vC;void main(){vA=aAlpha;vC=aColor;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=aSize*(300./max(1.,-mv.z));gl_Position=projectionMatrix*mv;}',
+    // A point sprite grows as 1/depth, so any puff that drifts within a few metres of the
+    // lens became a screen-filling white balloon. Clamp the size AND fade the ones that get
+    // close to the camera — that was the source of the "white balloons over the city".
+    vertexShader:'attribute float aSize;attribute float aAlpha;attribute vec3 aColor;varying float vA;varying vec3 vC;'+
+      'void main(){vC=aColor;vec4 mv=modelViewMatrix*vec4(position,1.);'+
+      'float dz=max(1.2,-mv.z);'+
+      'gl_PointSize=clamp(aSize*(300./dz),0.0,96.0);'+
+      'vA=aAlpha*smoothstep(2.5,15.0,dz);'+
+      'gl_Position=projectionMatrix*mv;}',
     fragmentShader:'uniform sampler2D map;varying float vA;varying vec3 vC;void main(){vec4 t=texture2D(map,gl_PointCoord);gl_FragColor=vec4(vC,1.)*t*vA;if(gl_FragColor.a<0.01)discard;}'});
   const pts=new THREE.Points(g,m); pts.frustumCulled=false; scene.add(pts);
   return {n,pos,vel,col,siz,alp,life,max,g,grav,drag,head:0,pw:pw||2,
@@ -699,52 +708,57 @@ const NOISE = 'float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5
   'return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}';
 function kit(){
   if(KIT) return KIT;
+  // ---- BLAZE BILLBOARDS -------------------------------------------------------
+  // A solid cone (any cone) read as an orange traffic cone: smooth silhouette, wrong
+  // proportions from above. A camera-facing card with a torn, rising-noise mask reads as
+  // fire at every distance and every angle, and it can never be wider than the roof.
+  const FLAME_VS = 'uniform float t;uniform float lean;varying vec2 vU;'+
+    'void main(){vU=uv;vec3 p=position;'+
+    ' p.x += lean*p.y*p.y*0.55 + sin(t*2.3+p.y*2.2)*0.10*p.y;'+
+    ' gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}';
   const flameMat = new THREE.ShaderMaterial({
-    // NORMAL blending, not additive: an additive cone over a dusk sky saturates to a cream
-    // blob after ACES + bloom. Replacing the background with saturated fire colour is what
-    // makes a blaze read as fire at any distance. A small additive core adds the glow.
     transparent:true, depthWrite:false, blending:THREE.NormalBlending, side:THREE.DoubleSide,
-    uniforms:{t:{value:0}, k:{value:1}, hot:{value:0}},
-    // the cone silhouette was the weak point: displace the tube with two travelling waves
-    // so the outline licks and folds instead of drawing a smooth traffic cone
-    vertexShader:'uniform float t;varying vec2 vU;'+
-      'void main(){vU=uv;vec3 p=position;'+
-      ' float h=clamp(p.y/11.5,0.0,1.0);'+
-      ' float w1=sin(p.y*1.9+t*5.2+p.x*2.6+p.z*1.7);'+
-      ' float w2=sin(p.y*4.1-t*8.4+p.z*3.1-p.x*2.2);'+
-      ' p.xz *= 1.0 + (w1*0.20+w2*0.13)*smoothstep(0.0,0.35,h)*(0.4+h);'+
-      ' p.x += sin(t*2.6+p.y*1.3)*0.34*h; p.z += cos(t*2.1+p.y*1.1)*0.30*h;'+
-      ' gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}',
-    fragmentShader:'uniform float t;uniform float k;uniform float hot;varying vec2 vU;'+NOISE+
-      'void main(){float y=vU.y;'+
-      // three octaves of rising noise, thresholded hard so the silhouette breaks into
-      // separate licking tongues instead of one smooth cone
-      'float w=n(vec2(vU.x*9.0,y*2.2-t*1.7))*0.45+n(vec2(vU.x*21.0,y*6.5-t*4.2))*0.33+n(vec2(vU.x*43.0,y*14.0-t*9.5))*0.22;'+
-      'float lick=pow(max(0.0,1.0-y),0.70)*(1.30-w*(1.95-hot*0.55));'+
-      'float a=smoothstep(-0.02,0.30,lick);'+
-      'a*=smoothstep(0.0,0.05,y)*(1.0-smoothstep(0.62,0.95,y));'+
-      // deep red base -> orange body -> a small hot yellow tongue near the roots only
-      'vec3 c=mix(vec3(0.30,0.020,0.004),vec3(0.95,0.20,0.020),smoothstep(0.0,0.34,y));'+
-      'c=mix(c,vec3(1.25,0.52,0.09),smoothstep(0.26,0.72,y)*hot*(1.0-y*0.65));'+
-      'c=mix(c,vec3(0.10,0.015,0.006),smoothstep(0.60,1.0,y));'+
-      'gl_FragColor=vec4(c,clamp(a*k,0.0,1.0));}'});
-  // a dark smoke shell inside the flame so the blaze reads as VOLUME against the dusk sky
+    uniforms:{t:{value:0}, k:{value:1}, hot:{value:0}, lean:{value:0}, seed:{value:0}},
+    vertexShader:FLAME_VS,
+    fragmentShader:'uniform float t;uniform float k;uniform float hot;uniform float seed;varying vec2 vU;'+NOISE+
+      'void main(){'+
+      ' float y=vU.y; float tt=t+seed*13.0;'+
+      ' float u=vU.x + sin(y*3.4 - tt*1.6 + seed*5.0)*0.06*(0.3+y);'+
+      ' float cx=abs(u-0.5)*2.0;'+
+      // four octaves of rising noise at real frequencies: this is what tears the
+      // silhouette into separate licking tongues instead of one smooth shape
+      ' float w=n(vec2(u*9.0, y*3.0-tt*1.7))*0.42+n(vec2(u*19.0+3.7, y*7.0-tt*3.4))*0.30'+
+      '        +n(vec2(u*38.0, y*15.0-tt*7.0))*0.18+n(vec2(u*4.0, y*1.4-tt*0.8))*0.10;'+
+      // teardrop profile, wide at the roots and pinching to a point
+      ' float prof=pow(max(0.0,1.0-y),0.80)*(0.52+0.48*sin(pow(y,0.55)*3.14159));'+
+      ' float f=prof*1.05 - cx*1.15 + (w-0.5)*1.35;'+
+      ' f*=smoothstep(1.0,0.60,y); f*=smoothstep(0.0,0.05,y);'+
+      ' float a=smoothstep(0.04,0.34,f);'+
+      ' vec3 c=mix(vec3(0.30,0.030,0.006),vec3(0.96,0.22,0.024),smoothstep(0.02,0.46,f));'+
+      ' c=mix(c,vec3(1.35,0.66,0.16),smoothstep(0.44,0.92,f)*hot);'+
+      ' c=mix(c,vec3(0.055,0.018,0.010),smoothstep(0.45,1.0,y)*0.80);'+
+      ' if(a<0.004) discard;'+
+      ' gl_FragColor=vec4(c,clamp(a*k,0.0,1.0));}'});
+  // a dark, wide smoke card behind the flame: gives the blaze a body against the sky
   const smokeShellMat = new THREE.ShaderMaterial({
     transparent:true, depthWrite:false, side:THREE.DoubleSide, blending:THREE.NormalBlending,
-    uniforms:{t:{value:0}, k:{value:1}},
-    vertexShader:'varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'uniform float t;uniform float k;varying vec2 vU;'+NOISE+
-      'void main(){float y=vU.y;'+
-      'float w=n(vec2(vU.x*4.0,y*2.2-t*1.3))*0.6+n(vec2(vU.x*9.0,y*5.0-t*2.6))*0.4;'+
-      'float lick=pow(max(0.0,1.0-y),0.7)*(1.05-w*1.1);'+
-      'float a=smoothstep(0.0,0.45,lick)*k;'+
-      'a*=smoothstep(0.0,0.12,y)*(1.0-smoothstep(0.55,0.95,y));'+
-      'vec3 c=mix(vec3(0.055,0.040,0.038),vec3(0.16,0.11,0.09),y);'+
-      'if(a<0.01) discard; gl_FragColor=vec4(c,a*0.85);}'});
-  const flameGeo = new THREE.ConeGeometry(3.9, 11.5, 22, 12, true); flameGeo.translate(0, 5.75, 0);
-  const shellGeo = new THREE.ConeGeometry(2.9, 8.2, 16, 9, true);  shellGeo.translate(0, 4.1, 0);
-  const coreGeo  = new THREE.ConeGeometry(1.5, 4.4, 14, 6, true);  coreGeo.translate(0, 2.2, 0);
-  const patchGeo = new THREE.CircleGeometry(5.4, 24);
+    uniforms:{t:{value:0}, k:{value:1}, seed:{value:0}, lean:{value:0}},
+    vertexShader:FLAME_VS,
+    fragmentShader:'uniform float t;uniform float k;uniform float seed;varying vec2 vU;'+NOISE+
+      'void main(){float y=vU.y;float tt=t*0.8+seed*7.0;'+
+      ' float u=vU.x + sin(y*2.1-tt*0.9)*0.07;'+
+      ' float cx=abs(u-0.5)*2.0;'+
+      ' float w=n(vec2(u*3.4,y*1.9-tt*1.1))*0.62+n(vec2(u*8.0+2.0,y*4.4-tt*2.3))*0.38;'+
+      ' float prof=pow(max(0.0,1.0-y),0.55);'+
+      ' float f=(1.0-cx*1.05)*prof + (w-0.5)*0.85;'+
+      ' f*=smoothstep(1.0,0.50,y); f*=smoothstep(0.0,0.10,y);'+
+      ' float a=smoothstep(0.02,0.42,f)*k;'+
+      ' vec3 c=mix(vec3(0.045,0.033,0.030),vec3(0.20,0.145,0.115),y);'+
+      ' if(a<0.008) discard; gl_FragColor=vec4(c,a);}'});
+  const flameGeo = new THREE.PlaneGeometry(1, 1, 1, 6); flameGeo.translate(0, 0.5, 0);
+  const shellGeo = flameGeo;
+  const coreGeo  = new THREE.ConeGeometry(0.5, 1, 14, 4, true);   coreGeo.translate(0, 0.5, 0);
+  const patchGeo = new THREE.CircleGeometry(3.3, 24);
   const glowGeo  = new THREE.PlaneGeometry(1,1);
   const beamGeo  = new THREE.CylinderGeometry(0.5, 1.5, 60, 10, 1, true);
   const patchMat = new THREE.MeshStandardMaterial({map:scorchTex(), transparent:true, roughness:1,
@@ -780,12 +794,14 @@ function addFire(x, y, z, bi, heat, kind, rnd){
   patch.rotation.x = -Math.PI/2; patch.position.set(x, y+0.06, z); patch.visible = !wreck;
   world.add(patch);
   const glow = new THREE.Mesh(K.glowGeo, K.glowMat.clone()); keep(glow.material);
-  glow.rotation.x = -Math.PI/2; glow.position.set(x, y+0.30, z); glow.scale.setScalar(4);
+  glow.rotation.x = -Math.PI/2; glow.position.set(x, y+0.30, z); glow.scale.setScalar(4); glow.renderOrder = 5;
   world.add(glow);
-  const flame = new THREE.Mesh(K.flameGeo, K.flameMat.clone()); keep(flame.material);
-  flame.position.set(x, y+0.1, z); world.add(flame);
+  patch.renderOrder = 4;
   const shell = new THREE.Mesh(K.shellGeo, K.smokeShellMat.clone()); keep(shell.material);
-  shell.position.set(x, y+0.1, z); world.add(shell);
+  shell.position.set(x, y+0.1, z); shell.renderOrder = 6; world.add(shell);
+  const flame = new THREE.Mesh(K.flameGeo, K.flameMat.clone()); keep(flame.material);
+  flame.position.set(x, y+0.1, z); flame.renderOrder = 7; world.add(flame);
+  flame.material.uniforms.seed.value = shell.material.uniforms.seed.value = r()*10;
   // hot inner core: this one IS additive, small enough not to bleach the blaze
   const coreMat2 = new THREE.ShaderMaterial({transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide,
     uniforms:{t:{value:0}, k:{value:1}},
@@ -799,7 +815,7 @@ function addFire(x, y, z, bi, heat, kind, rnd){
       'gl_FragColor=vec4(c,a*k*0.75);}'});
   keep(coreMat2);
   const core = new THREE.Mesh(K.coreGeo, coreMat2);
-  core.position.set(x, y+0.1, z); world.add(core);
+  core.position.set(x, y+0.1, z); core.renderOrder = 8; world.add(core);
   const beam = new THREE.Mesh(K.beamGeo, K.beamProto.clone()); keep(beam.material);
   beam.position.set(x, y+30, z); beam.visible = !wreck; world.add(beam);
   let car = null;
@@ -810,7 +826,6 @@ function addFire(x, y, z, bi, heat, kind, rnd){
     car.add(b); car.add(c);
     car.position.set(x, 0.34, z); car.rotation.y = r()*Math.PI*2;
     world.add(car);
-    flame.scale.setScalar(0.5);
   }
   const f = {x, y, z, bi:(bi===undefined?-1:bi), heat, prog:0, out:false, lost:false, acc:0, sacc:0,
     seed:r()*10, glow, flame, core, shell, patch, beam, car, kind:kind||'roof', warned:false, tank:null};
@@ -878,9 +893,10 @@ function buildCity(L){
   gtex.wrapS = gtex.wrapT = THREE.RepeatWrapping; gtex.repeat.set(L.cols+EXT*2, L.rows+EXT*2);
   gtex.offset.set(EXT*0.5, EXT*0.5);
   gtex.anisotropy = 4;
-  // faint self-illumination so the street grid still reads at night
-  const gm = keep(new THREE.MeshStandardMaterial({map:gtex, color:0xffffff, roughness:0.95,
-    emissiveMap:gtex, emissive:0x7d8ca8, emissiveIntensity:0.34+p.night*0.5})); gm.__own = true;
+  // faint self-illumination so the street grid still reads at night. Kept LOW: a strong
+  // emissive on the asphalt turned the whole city into one flat grey slab.
+  const gm = keep(new THREE.MeshStandardMaterial({map:gtex, color:0x8f939c, roughness:0.95,
+    emissiveMap:gtex, emissive:0x6f7d99, emissiveIntensity:0.10+p.night*0.30})); gm.__own = true;
   const ground = new THREE.Mesh(ownGeo(new THREE.PlaneGeometry(gw, gd)), gm);
   ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; world.add(ground);
 
@@ -888,14 +904,14 @@ function buildCity(L){
   const ptex = keep(paveTile()); ptex.wrapS = ptex.wrapT = THREE.RepeatWrapping; ptex.repeat.set(4,4); ptex.anisotropy=4;
   const rtex = keep(roofTile()); rtex.wrapS = rtex.wrapT = THREE.RepeatWrapping; rtex.repeat.set(3,3); rtex.anisotropy=4;
   const walkMat = keep(new THREE.MeshStandardMaterial({color:0x8f8b84, roughness:0.95})); walkMat.__own=true;
-  const parkMat = keep(new THREE.MeshStandardMaterial({color:0x33582f, roughness:1})); parkMat.__own=true;
+  const parkMat = keep(new THREE.MeshStandardMaterial({color:0x2b4a2c, roughness:1})); parkMat.__own=true;
   const roofMat = keep(new THREE.MeshStandardMaterial({map:rtex, color:0x8e8e96, roughness:0.92, metalness:0.05})); roofMat.__own=true;
   const trunkMat= keep(new THREE.MeshStandardMaterial({color:0x503623, roughness:1})); trunkMat.__own=true;
   const topMat  = keep(new THREE.MeshStandardMaterial({color:0x2f5c39, roughness:0.9})); topMat.__own=true;
   const acMat   = keep(new THREE.MeshStandardMaterial({color:0x9aa0a8, roughness:0.6, metalness:0.4})); acMat.__own=true;
   const tankM   = keep(new THREE.MeshStandardMaterial({color:0x6b5a4a, roughness:0.9})); tankM.__own=true;
   const antM    = keep(new THREE.MeshStandardMaterial({color:0xff5533, emissive:0xff3311, emissiveIntensity:1.1, roughness:0.5})); antM.__own=true;
-  const kerbMat = keep(new THREE.MeshStandardMaterial({map:ptex, color:0x9a968e, roughness:1})); kerbMat.__own=true;
+  const kerbMat = keep(new THREE.MeshStandardMaterial({map:ptex, color:0xc4bcac, roughness:1})); kerbMat.__own=true;
   // four facade variants x three brightness tiers, so neighbouring towers never glow identically
   const bases = [];
   for(let i=0;i<FACADES.length;i++) for(let tier=0;tier<3;tier++){
@@ -1327,6 +1343,7 @@ function autoPilot(dt){
 }
 let mouseDown=false, forcedSpray=false;
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Vector3(), tmpD = new THREE.Vector3();
+const camLook = new THREE.Vector3(), _sdv = new THREE.Vector3(), _hpv = new THREE.Vector3();
 function clearKeys(){ for(const k in keys) keys[k]=false; mouseDown=false; }
 function setAutoChip(){ const c=$('autoChip'); if(c) c.style.display = auto?'block':'none'; }
 addEventListener('keydown', e=>{
@@ -1458,7 +1475,7 @@ function startLevel(i){
   windA = Math.random()*Math.PI*2; windX=0; windZ=0;
   // camera swoops in from high behind on mission start
   camPos.set(heliPos.x-Math.sin(yaw)*46, heliPos.y+26, heliPos.z-Math.cos(yaw)*46);
-  clearParticles(); endCenter = null; tickAt = 99; bumpCd = 0; lowCd = 0;
+  clearParticles(); clearPops(); endCenter = null; tickAt = 99; bumpCd = 0; lowCd = 0;
   jet.visible=jetCore.visible=jetFan.visible=false; jetPress=0;
   $('lvlName').textContent = 'MISSION '+(i+1)+' / '+LEVELS.length+' · '+L.name.toUpperCase();
   $('scoreTxt').textContent = '0'; $('comboTxt').textContent='';
@@ -1669,6 +1686,7 @@ function endLevel(win, reason){
     $('btnNext').style.display='none';
   }
   $('end').classList.remove('hidden');
+  setTimeout(clearPops, 30);
   if(rotorGain) rotorGain.gain.setTargetAtTime(0, AC.currentTime, 0.25);
   if(sprayGain) sprayGain.gain.setTargetAtTime(0, AC.currentTime, 0.1);
   if(fireGain) fireGain.gain.setTargetAtTime(0, AC.currentTime, 0.3);
@@ -1684,6 +1702,8 @@ function confettiBurst(){
       1.8, 0.34, c[0], c[1], c[2]);
   }
 }
+// floating score text must never sit on top of the results panel
+function clearPops(){ for(const d of document.querySelectorAll('.pop')) d.remove(); }
 function clearParticles(){
   for(const P of [flames,smoke,embers,splash,steam,debris,conf]) for(let i=0;i<P.n;i++) P.life[i]=0;
 }
@@ -1726,7 +1746,7 @@ function douseFire(f){
     const a=Math.random()*Math.PI*2, sp=1.0+Math.random()*4.5, r=Math.random()*2.4;
     steam.spawn(f.x+Math.cos(a)*r, f.y+0.4+Math.random()*1.6, f.z+Math.sin(a)*r,
       Math.cos(a)*sp, 1.2+Math.random()*3.4, Math.sin(a)*sp, 0.8+Math.random()*0.7,
-      0.9+Math.random()*1.1, 0.86,0.89,0.93);
+      0.55+Math.random()*0.6, 0.86,0.89,0.93);
   }
   for(let i=0;i<22;i++){
     const a=Math.random()*Math.PI*2;
@@ -1918,6 +1938,7 @@ function crashHeli(){
   }
   $('btnNext').style.display='none';
   $('end').classList.remove('hidden');
+  setTimeout(clearPops, 30);
   if(endless) saveBest();
   if(rotorGain) rotorGain.gain.setTargetAtTime(0, AC.currentTime, 0.25);
 }
@@ -1983,12 +2004,14 @@ const jetMat = new THREE.ShaderMaterial({transparent:true, depthWrite:false, sid
    ' float grain=n2(vec2(vU.x*9.0, y*22.0-t*16.0));'+
    // fresnel: clear down the middle, bright where the sheet turns away from you
    ' float rim=pow(clamp(vR,0.0,1.0),1.6);'+
-   ' vec3 body=mix(vec3(0.04,0.16,0.34),vec3(0.20,0.44,0.72),foam*0.6+grain*0.3);'+
-   ' vec3 c=mix(body,vec3(0.86,0.94,1.0),foam*0.40+rim*0.45);'+
-   ' float a2=a*(0.42+0.35*foam+0.55*rim)*mix(0.20,1.0,smoothstep(0.0,0.40,y));'+
+   // WATER, not plastic: a deep blue body with only a little white in the foam and the
+   // rim. Washing it to 45% white made the column read as a solid white funnel.
+   ' vec3 body=mix(vec3(0.06,0.22,0.52),vec3(0.30,0.58,0.94),foam*0.65+grain*0.30);'+
+   ' vec3 c=mix(body,vec3(0.84,0.93,1.0),foam*0.26+rim*0.20);'+
+   ' float a2=a*(0.30+0.34*foam+0.40*rim)*mix(0.18,1.0,smoothstep(0.0,0.40,y));'+
    ' if(a2<0.02) discard;'+
    ' gl_FragColor=vec4(c, clamp(a2,0.0,0.95));}'});
-const jetGeo = new THREE.CylinderGeometry(0.30, 1.55, 1, 18, 12, true);
+const jetGeo = new THREE.CylinderGeometry(0.24, 1.02, 1, 18, 12, true);
 jetGeo.translate(0,-0.5,0);
 const jet = new THREE.Mesh(jetGeo, jetMat);
 jet.visible = false; jet.frustumCulled = false; scene.add(jet);
@@ -2015,7 +2038,7 @@ const fanMat = new THREE.ShaderMaterial({transparent:true, depthWrite:false, ble
    'float sp=h2(vec2(floor(vU.x*24.0),floor(t*14.0+y*6.0)));'+
    'float f=pow(1.0-y,1.6)*(0.35+0.65*sp)*r;'+
    'gl_FragColor=vec4(vec3(0.68,0.84,1.0), a*f*0.55);}'});
-const fanGeo = new THREE.ConeGeometry(2.6, 3.4, 20, 1, true); fanGeo.translate(0,1.7,0);
+const fanGeo = new THREE.ConeGeometry(1.7, 2.4, 20, 1, true); fanGeo.translate(0,1.2,0);
 const jetFan = new THREE.Mesh(fanGeo, fanMat);
 jetFan.visible = false; jetFan.frustumCulled = false; scene.add(jetFan);
 const retTex = canvasTex(256,256,(g,w)=>{
@@ -2161,7 +2184,7 @@ function update(dt){
         Math.cos(a)*sp, 2.0+Math.random()*5.5, Math.sin(a)*sp, 0.5, 0.36, 0.52, 0.70, 0.94);
     }
     if(Math.random()<dt*30) steam.spawn(heliPos.x+(Math.random()-0.5)*3.4, srf+0.6, heliPos.z+(Math.random()-0.5)*3.4,
-      (Math.random()-0.5)*3, 1+Math.random()*1.8, (Math.random()-0.5)*3, 0.9, 2.2, 0.66,0.74,0.82);
+      (Math.random()-0.5)*3, 1+Math.random()*1.8, (Math.random()-0.5)*3, 0.9, 1.3, 0.66,0.74,0.82);
   } else {
     jet.visible = jetCore.visible = jetFan.visible = false;
     jetMat.uniforms.a.value = coreMat.uniforms.a.value = fanMat.uniforms.a.value = 0;
@@ -2190,28 +2213,31 @@ function update(dt){
     f.heat = Math.min(1, f.heat + L.grow*dt*(1 + f.heat*3.5)*(0.85+0.3*Math.abs(Math.sin(t*0.7+f.seed))));
     const live = 1 - f.prog;                       // how much fire is left
     const flick = 0.85+0.15*Math.sin(t*13+f.seed*3);
-    const wk = f.kind==='wreck' ? 0.42 : 1;        // a burning car is a much smaller blaze
-    // a blaze eats the whole roof: the flame is as wide as the scorch and twice the height
-    const sc = (1.00 + f.heat*0.95) * (0.42 + 0.58*live) * flick * wk;
-    const sy = (0.95 + 0.85*f.heat) * (0.34 + 0.66*live) * flick * (wk*0.7+0.3);
+    const wk = f.kind==='wreck' ? 0.40 : 1;        // a burning car is a much smaller blaze
+    // BILLBOARDS, sized in metres so a blaze can never be wider than the roof it burns on.
+    // Both cards face the camera, so the flame reads the same from every angle.
+    const fw = (7.4 + f.heat*6.0) * (0.60+0.40*live) * flick * wk;
+    const fh = (9.5 + f.heat*11.0) * (0.50+0.50*live) * flick * wk;
     f.flame.visible = f.core.visible = f.shell.visible = live>0.02;
-    f.flame.scale.set(sc, sy, sc);
-    f.shell.scale.set(sc*0.94, sy*1.06, sc*0.94);
-    f.core.scale.set(sc*0.88, sy*0.74, sc*0.88);
-    f.flame.rotation.y = t*0.7+f.seed;
-    f.shell.rotation.y = -t*0.45+f.seed*2;
+    f.flame.scale.set(fw, fh, 1);
+    f.shell.scale.set(fw*1.7, fh*1.30, 1);
+    f.core.scale.set(fw*0.70, fh*0.52, fw*0.70);
+    f.flame.quaternion.copy(camera.quaternion);
+    f.shell.quaternion.copy(camera.quaternion);
     f.core.rotation.y = -t*1.1+f.seed;
-    f.flame.material.uniforms.t.value = t + f.seed;
-    f.flame.material.uniforms.k.value = Math.min(1.2, 0.85+f.heat*0.5) * (0.30+0.70*live);
+    f.flame.material.uniforms.t.value = t;
+    f.flame.material.uniforms.k.value = Math.min(1.25, 1.05+f.heat*0.30) * (0.45+0.55*live);
     f.flame.material.uniforms.hot.value = 0.45 + f.heat*0.55;
+    f.flame.material.uniforms.lean.value = windX*0.05;
     f.core.material.uniforms.t.value = t + f.seed;
-    f.core.material.uniforms.k.value = (0.7+f.heat*0.6) * (0.25+0.75*live);
+    f.core.material.uniforms.k.value = (0.30+f.heat*0.30) * (0.25+0.75*live);
     f.shell.material.uniforms.t.value = t*0.8 + f.seed;
-    f.shell.material.uniforms.k.value = 0.34*(0.25+0.75*live)*(0.5+f.heat*0.6);
+    f.shell.material.uniforms.lean.value = windX*0.07;
+    f.shell.material.uniforms.k.value = 0.80*(0.35+0.65*live)*(0.45+f.heat*0.65);
     f.patch.material.emissiveIntensity = (0.25 + f.heat*1.5) * live * (0.8+0.2*Math.sin(t*9+f.seed));
-    f.patch.scale.setScalar((0.75 + f.heat*0.85) * (0.5+0.5*live) * wk);
-    f.glow.scale.setScalar((7.5 + f.heat*11.0) * (0.4+0.6*live) * flick * wk);
-    f.glow.material.opacity = (0.30 + f.heat*0.30) * live;
+    f.patch.scale.setScalar((0.80 + f.heat*0.55) * (0.5+0.5*live) * wk);
+    f.glow.scale.setScalar((5.0 + f.heat*6.5) * (0.4+0.6*live) * flick * wk);
+    f.glow.material.opacity = (0.34 + f.heat*0.30) * live;
     const crit = f.heat>0.72;
     f.glow.material.color.setHSL(crit ? 0.005+0.01*Math.sin(t*9) : 0.028 + 0.03*(1-live), 1.0, crit?0.44:0.40);
     f.beam.material.uniforms.o.value = (0.022 + 0.028*Math.abs(Math.sin(t*1.7+f.seed))) * live * (0.5+f.heat);
@@ -2265,7 +2291,7 @@ function update(dt){
         f.heat = Math.max(0, f.heat - dt*0.085*eff);
         workFire = f;
         if(Math.random()<0.9) steam.spawn(f.x+(Math.random()-0.5)*3.0, f.y+0.7, f.z+(Math.random()-0.5)*3.0,
-          (Math.random()-0.5)*3, 2.5+Math.random()*3.0, (Math.random()-0.5)*3, 1.0, 2.1, 0.80,0.83,0.87);
+          (Math.random()-0.5)*3, 2.5+Math.random()*3.0, (Math.random()-0.5)*3, 1.0, 1.2, 0.80,0.83,0.87);
         if(Math.random()<dt*9) embers.spawn(f.x, f.y+1, f.z, (Math.random()-0.5)*6, 2+Math.random()*4, (Math.random()-0.5)*6,
           0.9, 0.24, 1.0, 0.55, 0.15);
         if(f.prog>=1){ douseFire(f); if(state!=='play') return; continue; }
@@ -2358,7 +2384,7 @@ function update(dt){
   dropLine.position.set(heliPos.x, jetTop, heliPos.z);
   dropLine.scale.set(1, jetLen, 1);
   dropLine.material.color.setHex(inRange ? 0x7fffb0 : 0xa8c4e8);
-  dropLine.material.opacity += ((inRange?0.5:0.20) - dropLine.material.opacity)*Math.min(1,dt*8);
+  dropLine.material.opacity += ((inRange?0.26:0.055) - dropLine.material.opacity)*Math.min(1,dt*8);
 
   // ============ TIMER ============
   if(!endless){
@@ -2372,7 +2398,7 @@ function update(dt){
   }
   // ============ PARTICLES / WEATHER ============
   flames.update(dt, 1.2); smoke.update(dt, 1.1); embers.update(dt, 0);
-  splash.update(dt, 0); steam.update(dt, 3); debris.update(dt, 0); conf.update(dt, 0);
+  splash.update(dt, 0); steam.update(dt, 1.4); debris.update(dt, 0); conf.update(dt, 0);
   updateRings(dt);
   if(rainPts){
     const p = rainPts.geometry.attributes.position.array;
@@ -2423,19 +2449,26 @@ function update(dt){
     }
   }
   if(tmpA.y < 2.5) tmpA.y = 2.5;
+  // ---- FOV first: heliNdc() below tests against camera.projectionMatrix, so the lens
+  // has to be the one we are about to render with or the reframe solves the wrong shot.
+  const fovT = 56 + Math.min(9, spdH*0.55) + (spraying?1.5:0);
+  if(Math.abs(camera.fov-fovT)>0.05){ camera.fov += (fovT-camera.fov)*Math.min(1,dt*4); camera.updateProjectionMatrix(); }
   // ---- reframe pass, run on the camera we are ACTUALLY going to render from: the heli is
   // the player and must never hide under the water bar or slide off the edge of the screen.
+  // NB: the corrected look point lives in camLook and IS what lookAt() uses — writing it into
+  // a scratch vector that gets overwritten afterwards threw the whole correction away.
   camPos.lerp(tmpA, Math.min(1, dt*6.0));
+  camLook.set(aimX + camF.x*3.0, aimY + 2.4 + Math.sin(bob*2.1)*0.09, aimZ + camF.z*3.0);
   {
     const hx2 = heliPos.x, hy2 = heliPos.y + Math.sin(bob*2.1)*0.09, hz2 = heliPos.z;
-    for(let it=0; it<5; it++){
-      const ndc = heliNdc(camPos, tmpB, hx2, hy2, hz2);
-      if(ndc && ndc.x > -0.62 && ndc.x < 0.62 && ndc.y > -0.40 && ndc.y < 0.46) break;
-      tmpD.set(hx2, hy2-1.0, hz2);
-      tmpB.lerp(tmpD, 0.5);                         // swing the frame onto the helicopter
-      tmpD.copy(camPos).sub(tmpD.set(hx2, hy2, hz2)); tmpD.y = 0;
-      const dl = tmpD.length() || 1;
-      if(dl < 40) camPos.addScaledVector(tmpD, (40-dl)/dl);   // keep a minimum standoff
+    for(let it=0; it<7; it++){
+      const ndc = heliNdc(camPos, camLook, hx2, hy2, hz2);
+      if(ndc && ndc.x > -0.55 && ndc.x < 0.55 && ndc.y > -0.34 && ndc.y < 0.42) break;
+      _sdv.set(hx2, hy2-0.8, hz2);
+      camLook.lerp(_sdv, 0.55);                     // swing the frame onto the helicopter
+      _sdv.copy(camPos).setY(0).sub(_hpv.set(hx2, 0, hz2));
+      const dl = _sdv.length() || 1;
+      if(dl < 34){ _hpv.set(hx2,0,hz2); camPos.x += (camPos.x-_hpv.x)*(34-dl)/dl; camPos.z += (camPos.z-_hpv.z)*(34-dl)/dl; }
     }
   }
   camera.position.copy(camPos);
@@ -2446,11 +2479,8 @@ function update(dt){
     camera.position.y += (Math.random()-0.5)*s;
     camera.position.z += (Math.random()-0.5)*s;
   }
-  tmpB.set(aimX + camF.x*3.0, aimY + 2.4 + Math.sin(bob*2.1)*0.09, aimZ + camF.z*3.0);
-  camera.lookAt(tmpB);
+  camera.lookAt(camLook);
   camera.rotateZ(-bank*0.16 - yawRate*0.02);
-  const fovT = 56 + Math.min(9, spdH*0.55) + (spraying?1.5:0);
-  if(Math.abs(camera.fov-fovT)>0.05){ camera.fov += (fovT-camera.fov)*Math.min(1,dt*4); camera.updateProjectionMatrix(); }
   // ============ HUD ============
   hudAcc += dt;
   if(hudAcc>0.1){ hudAcc=0; updateHud(); }
@@ -2561,7 +2591,16 @@ $('btnMenu').onclick=()=>{ sfx.click(); $('end').classList.add('hidden'); buildC
 
 // ---------- boot / main loop ----------
 buildCity(LEVELS[0]); // menu backdrop
+// ATTRACT SHOT: the menu used to orbit high above an empty intersection, which read as a
+// muddy grey grid. It now hangs next to a real burning tower and slowly circles it.
+let menuFocus = {x:0, y:14, z:0};
+{
+  let bf = null;
+  for(const f of fires) if(f.kind!=='wreck' && (!bf || f.heat>bf.heat)) bf = f;
+  if(bf) menuFocus = {x:bf.x, y:bf.y, z:bf.z, f:bf};
+}
 let orbitC = new THREE.Vector3(0,0,0), orbitR = cityHalf*1.35, orbitH = 46;
+const _md = new THREE.Vector3(), _rt = new THREE.Vector3();
 function orbitTo(x,z,r,h){ orbitC.set(x,0,z); orbitR=r; orbitH=h; }
 camera.position.set(-40, 34, -40); camera.lookAt(0,8,0);
 let endCenter = null;
@@ -2592,11 +2631,50 @@ function frame(){
     camera.position.set(cx+Math.cos(menuT)*r, cy+hh, cz+Math.sin(menuT)*r);
     camera.lookAt(cx, cy-2, cz);
     if(Math.abs(camera.fov-60)>0.05){ camera.fov=60; camera.updateProjectionMatrix(); }
-    smoke.update(dt,1.1); flames.update(dt,1.2); steam.update(dt,3); splash.update(dt,0);
+    smoke.update(dt,1.1); flames.update(dt,1.2); steam.update(dt,1.4); splash.update(dt,0);
     embers.update(dt,0); debris.update(dt,0); conf.update(dt,0); updateRings(dt);
     if(!endCenter){
-      heli.position.set(0, 26+Math.sin(menuT*3)*0.5, 0);
-      heli.rotation.y = menuT*2; heli.rotation.z = 0; heli.rotation.x = 0;
+      // ATTRACT SHOT: a slow sway around one burning tower, framed off to the side so the
+      // title never sits on the flame, with the heli hovering close to the heat.
+      const fx = menuFocus.x, fy = menuFocus.y, fz = menuFocus.z;
+      const ma = -0.9 + Math.sin(menuT*0.5)*0.30;
+      const mr = 31 + Math.sin(menuT*0.7)*2.5;
+      camera.position.set(fx+Math.cos(ma)*mr, fy+10.5+Math.sin(menuT*0.8)*1.2, fz+Math.sin(ma)*mr);
+      _md.set(fx-camera.position.x, 0, fz-camera.position.z).normalize();
+      _rt.set(-_md.z, 0, _md.x);
+      camera.lookAt(fx - _rt.x*15, fy+3.0, fz - _rt.z*15);
+      const ha = ma - 1.05;
+      heli.position.set(fx+Math.cos(ha)*13, fy+8.0+Math.sin(menuT*1.6)*0.35, fz+Math.sin(ha)*13);
+      heli.rotation.y = Math.atan2(fx-heli.position.x, fz-heli.position.z);
+      heli.rotation.z = 0.05; heli.rotation.x = -0.04;
+      // the menu does not run update(), so drive the hero blaze by hand: big, hot, alive
+      const et = clock.elapsedTime;
+      for(const f of fires){
+        if(f.out) continue;
+        const hero = f === menuFocus.f;
+        const fw = hero?13.5:6.5, fh = hero?18:8.5;
+        f.flame.scale.set(fw, fh, 1);
+        f.shell.scale.set(fw*1.7, fh*1.3, 1);
+        f.core.scale.set(fw*0.70, fh*0.52, fw*0.70);
+        f.flame.quaternion.copy(camera.quaternion);
+        f.shell.quaternion.copy(camera.quaternion);
+        f.flame.material.uniforms.t.value = et + f.seed;
+        f.flame.material.uniforms.k.value = hero?1.15:0.85;
+        f.flame.material.uniforms.hot.value = hero?1.0:0.5;
+        f.shell.material.uniforms.t.value = et*0.8 + f.seed;
+        f.shell.material.uniforms.k.value = hero?0.85:0.5;
+        f.glow.scale.setScalar(hero?15:7); f.glow.material.opacity = hero?0.6:0.35;
+        if(hero){
+          f.acc += dt*90;
+          while(f.acc>1){ f.acc--;
+            flames.spawn(f.x+(Math.random()-0.5)*3, f.y+0.2, f.z+(Math.random()-0.5)*3,
+              (Math.random()-0.5)*1.5, 4+Math.random()*5, (Math.random()-0.5)*1.5, 0.5, 2.6, 0.95, 0.3, 0.04); }
+          f.sacc += dt*22;
+          while(f.sacc>1){ f.sacc--;
+            smoke.spawn(f.x+(Math.random()-0.5)*3, f.y+4, f.z+(Math.random()-0.5)*3,
+              (Math.random()-0.5)*1.6, 7+Math.random()*4, (Math.random()-0.5)*1.6, 4.5, 4.0, 0.11, 0.10, 0.10); }
+        }
+      }
     } else {
       heli.position.y = endCenter.y + Math.sin(menuT*4)*0.25;
     }
