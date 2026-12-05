@@ -6,7 +6,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b1030;font-family:'T
    corner radii, so the interface read as a debug overlay. Every HUD element now shares ONE
    skin: a dark glass plate, a 1 px warm hairline that is brighter on the top edge (glass
    lit from above), a matching 2 px accent bar on the left, and a consistent 10 px radius. */
-.chip{background:linear-gradient(rgba(30,14,46,.66),rgba(11,5,20,.80));border:1px solid rgba(255,196,128,.20);
+/* R22 HUD OPACITY. The chips were 66-80 % transparent, so a bright gold ring flying behind the
+   timer chip made the clock unreadable mid-swing — the one number you cannot afford to miss.
+   The plates are near-solid now with a soft outer glow to keep them from looking like boxes. */
+.chip{background:linear-gradient(rgba(24,11,38,.90),rgba(8,3,15,.94));border:1px solid rgba(255,196,128,.26);
 border-top-color:rgba(255,220,160,.34);border-left:2px solid rgba(255,180,90,.55);border-radius:10px;padding:5px 13px;
 backdrop-filter:blur(8px);box-shadow:0 6px 20px rgba(4,1,10,.55),inset 0 1px 0 rgba(255,225,175,.12)}
 #hud{position:fixed;top:12px;left:0;right:0;display:none;justify-content:space-between;align-items:flex-start;padding:0 16px;pointer-events:none;z-index:5;gap:10px}
@@ -18,7 +21,10 @@ backdrop-filter:blur(8px);box-shadow:0 6px 20px rgba(4,1,10,.55),inset 0 1px 0 r
    into the LEFT column under the level chip; the centre is now one small timer chip. */
 #lcol{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 #lcol .brow{align-self:flex-start}
-#time{font-size:30px!important;line-height:1;padding:6px 26px 9px;font-variant-numeric:tabular-nums;letter-spacing:1.5px;color:#fff6e2;
+/* R22: the clock plate is fully opaque — a bloomed gold ring behind it bled straight through
+   10 % transparency and turned the countdown into a ghost. */
+#time{background:linear-gradient(rgba(20,9,32,.97),rgba(7,3,13,.99));
+font-size:30px!important;line-height:1;padding:6px 26px 9px;font-variant-numeric:tabular-nums;letter-spacing:1.5px;color:#fff6e2;
 border-left-width:1px!important;border-top-width:1px!important;border-bottom:2px solid rgba(255,170,70,.65)}
 #time.low{color:#ff7a6b;animation:pulse .5s infinite alternate}
 @keyframes pulse{to{transform:scale(1.1)}}
@@ -50,8 +56,8 @@ background:linear-gradient(90deg,#ff9a3e,#ffd166);box-shadow:0 0 8px rgba(255,18
 #parC{font-size:11px;letter-spacing:1.8px;color:#c9b6e8}
 /* R15: PAR was the 4th chip in the right column, under two other counters — a stack of four
    grey slabs. It is a property of the CLOCK, so it now sits under the clock, in the centre. */
-#parlab{font-size:11px;letter-spacing:1.8px;color:#d8c6f4;padding:2px 10px;border-left-width:1px!important;
-background:rgba(20,9,34,.5);box-shadow:none}
+#parlab{font-size:11px;letter-spacing:1.8px;color:#e6d8ff;padding:3px 12px;border-left-width:1px!important;
+background:rgba(16,7,28,.92);box-shadow:0 4px 14px rgba(4,1,10,.5)}
 #rrow{display:flex;gap:6px;align-items:center}
 #scoreC.pop{animation:scp .3s ease-out}
 @keyframes scp{0%{transform:scale(1.35);color:#fff}100%{transform:scale(1)}}
@@ -363,7 +369,7 @@ composer.addPass(new OutputPass());
 // R7 GRADE PASS. ACES alone leaves the frame pastel and flat. A final display-space grade
 // adds a warm lift in the highlights, a cool push in the shadows, a saturation lift and a
 // soft vignette, which is what makes the whole game read as one art-directed image.
-const GradeShader={uniforms:{tDiffuse:{value:null},uVig:{value:0.55},uSat:{value:1.26},uTime:{value:0}},
+const GradeShader={uniforms:{tDiffuse:{value:null},uVig:{value:0.55},uSat:{value:1.14},uTime:{value:0}},
 vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
 fragmentShader:`uniform sampler2D tDiffuse;uniform float uVig;uniform float uSat;uniform float uTime;varying vec2 vUv;
 vec3 aces(vec3 x){return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0);}
@@ -504,12 +510,26 @@ float mC=smoothstep(0.58,0.92,cir)*smoothstep(0.06,0.22,y)*smoothstep(0.62,0.26,
 col=mix(col,mix(uCl2*1.3,uCloud*1.25,aw),mC*0.34);
 // --- the sun: a small disc with a halo, drawn here (no sprite) ---------------
 float sd=max(0.0,dot(d,uSun));
-col+=uSunC*pow(sd,9.0)*0.085;
-col+=uSunC*pow(sd,80.0)*0.20;
+// R22 CREPUSCULAR RAYS. The sun was a white blob pasted on a gradient — no light shafts, no
+// atmosphere, so the sky behind the course was dead space. Angular noise around the sun axis
+// now draws slow god-rays that only exist near the sun and fade into the haze.
+{vec3 upv=vec3(0.0,1.0,0.0);
+ vec3 t1=normalize(cross(uSun,upv));vec3 t2=normalize(cross(t1,uSun));
+ float ang=atan(dot(d,t2),dot(d,t1));
+ float rad=sqrt(max(0.0,1.0-sd*sd));
+ float rays=fbm(vec2(ang*3.4+uT*0.02,rad*2.2));
+ rays=pow(clamp(rays,0.0,1.0),2.2);
+ float reach=smoothstep(0.86,0.05,sd)*smoothstep(0.02,0.30,sd);
+ col+=uSunC*rays*reach*0.42;}
+col+=uSunC*pow(sd,9.0)*0.11;
+col+=uSunC*pow(sd,34.0)*0.16;
+col+=uSunC*pow(sd,80.0)*0.22;
+// a warm dust band across the whole sky on the sun side (the classic sunset streaking)
+col+=uSunC*0.085*pow(aw,1.6)*smoothstep(0.34,0.02,abs(y-0.06))*fbm(vec2(az2*2.6,y*22.0));
 float disc=smoothstep(0.99950,0.99985,sd);
 col=mix(col,vec3(1.0,0.92,0.78)*1.55,disc);
 col+=mix(vec3(1.0,0.70,0.40),vec3(1.0,0.90,0.72),disc)*smoothstep(0.9974,0.9997,sd)*0.50;
-col+=(h21(d.xy*512.0+d.z*71.0)-0.5)*0.005;   // break up banding
+col+=(h21(d.xy*512.0+d.z*71.0)+h21(d.yz*311.0)-1.0)*0.011;   // break up banding
 gl_FragColor=vec4(col,1.0);}`});
 skyGroup.add(new THREE.Mesh(new THREE.SphereGeometry(1200,40,24),skyMat));
 // stars in the upper half
@@ -1054,6 +1074,25 @@ gatePost:new THREE.MeshStandardMaterial({color:0xbfc6d8,roughness:0.45,metalness
 gateGlow:new THREE.MeshStandardMaterial({color:0x9dffe0,roughness:0.25,metalness:0.3,emissive:0x2ff0b0,emissiveIntensity:0.9}),
 mineBody:new THREE.MeshStandardMaterial({color:0x584868,roughness:0.5,metalness:0.7,flatShading:true}),
 mineCore:new THREE.MeshStandardMaterial({color:0xff6a4a,roughness:0.3,emissive:0xff2a10,emissiveIntensity:1.3})};
+// R22 RING CORE — the energy disc inside the hook ring. Counter-rotating arcs, a hot inner
+// rim and a hollow centre so the hole you fly through is always visible.
+const ringCoreMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
+ blending:THREE.AdditiveBlending,fog:false,uniforms:{uT:{value:0}},
+vertexShader:'varying vec2 vP;void main(){vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+fragmentShader:`varying vec2 vP;uniform float uT;
+void main(){float rr=length(vP)/1.86;float a=atan(vP.y,vP.x);
+ if(rr>1.0)discard;
+ float hollow=smoothstep(0.22,0.62,rr);                 // clear centre
+ float arcs=0.0;
+ // spiralling arms (rr inside the phase) so it reads as a vortex, not a cog
+ arcs+=pow(max(0.0,sin(a*2.0+rr*7.0-uT*1.4)),5.0)*smoothstep(0.28,0.66,rr)*smoothstep(1.0,0.74,rr);
+ arcs+=pow(max(0.0,sin(a*3.0+rr*11.0+uT*2.0)),9.0)*smoothstep(0.46,0.84,rr)*smoothstep(1.0,0.84,rr);
+ arcs+=pow(max(0.0,sin(a*5.0-rr*4.0-uT*0.7+1.4)),14.0)*smoothstep(0.62,0.94,rr)*0.6;
+ float rim=pow(smoothstep(0.70,1.0,rr),3.0)*(1.0-smoothstep(0.96,1.0,rr));
+ float glow=(0.15+0.07*sin(uT*2.0+rr*9.0))*hollow;   // a soft warm fill so the hole glows
+ vec3 col=vec3(1.0,0.70,0.30)*(arcs*1.9+rim*1.4+glow*1.1)+vec3(1.0,0.94,0.78)*glow*0.8;
+ float al=clamp(arcs*1.3+rim*1.1+glow,0.0,1.0)*0.9;
+ gl_FragColor=vec4(col*al,al);}`});
 // updraft column shader: rising spiral bands, additive, edge faded
 const upMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,fog:false,
 uniforms:{uT:{value:0}},
@@ -1202,8 +1241,17 @@ function applyPal(n){const p=SKYPAL[clamp(n,0,SKYPAL.length-1)];
 // lit side still reads as sunlit turf and the shaded side stays green instead of going white.
 // R17: the tops were multiplied to 0.44-0.62 of an already dark hex and then had the grade
 // toe crushed on top, so every isle was a dark green plate. They are lit turf now.
-CPAL.g1=C(p.g).map(v=>v*0.70);CPAL.g2=C(p.gb).map(v=>v*0.64);CPAL.g3=C(p.gd).map(v=>v*0.56);
-CPAL.dir=C(p.g).map(v=>v*0.46+0.075);
+// R22 TURF VALUE. The key light is 2.95 and the hemisphere is 0.85, so anything above ~0.55
+// of an already bright hex clipped to a flat lime disc with no shape in it. The turf is a
+// darker, slightly cooler moss now: the baked shadow pools and the warm/cool casts have
+// something to read against, and the island stops being the brightest thing in the frame.
+CPAL.g1=C(p.g).map(v=>v*0.47);CPAL.g2=C(p.gb).map(v=>v*0.43);CPAL.g3=C(p.gd).map(v=>v*0.34);
+CPAL.dir=C(p.g).map(v=>v*0.36+0.055);
+// R22: a dry/ochre grass patch colour and the two light casts the cap now mixes with, so the
+// turf is not a single hue. The dry colour is pulled from the sky's own warm horizon so it
+// belongs to the sky it is standing under.
+CPAL.gD=C(p.g).map((v,i)=>v*(i===0?0.95:i===1?0.68:0.34)+[0.035,0.020,0.0][i]);
+CPAL.warm=[0.16,0.10,0.02];CPAL.cool=[0.02,0.05,0.13];
 // R6: the islands used to be pale pink against a pale pink sky — no contrast at all. The
 // rock is now deepened so the isles read as solid silhouettes with lit tops.
 // R9: the rock was multiplied down to 0.46, so from behind every isle was a DARK CONE with
@@ -1220,14 +1268,22 @@ const _desat=(c,k)=>{const l=c[0]*0.30+c[1]*0.59+c[2]*0.11;return c.map(v=>v+(l-
 const _stone=(c,k,warm)=>{const d=_desat(c,0.68);
  return d.map((v,i)=>clamp(v*k+[0.055,0.028,0.006][i]*warm,0,1));};
 // R17: 0.66/0.72 of a desaturated hex is charcoal. The keels are stone now, not shadow.
-CPAL.ra=_stone(C(p.rock),1.05,1.0);
-CPAL.rb=_stone(C(p.deep),0.92,0.6);CPAL.tr=C(p.t);CPAL.tr2=C(p.gb).map(v=>v*0.70);
+// R22 KEEL VALUE. At 1.05 the whole island body came out as a pale cream waffle cone against a
+// bright sky — the brightest thing in the frame under the turf. It is weathered stone now, and
+// the strata step is wider so the bands read as geology instead of shading.
+CPAL.ra=_stone(C(p.rock),0.82,1.0);
+CPAL.rb=_stone(C(p.deep),0.92,0.6);
+// R22 FOLIAGE VALUE. CPAL.tr2 was a straight 0.70 of the sky's brightest hex, so half the
+// trees on an island came out pale lime and glowed against the sunset. Both species are now
+// deep foliage tones with a hue hint of the sky's tree colour.
+CPAL.tr=_desat(C(p.t),0.30).map(v=>v*0.62);
+CPAL.tr2=_desat(C(p.gb),0.45).map(v=>v*0.50);
 // strata: 6 bands walking from the light rock down into the deep colour
 for(let i=0;i<STRATA.length;i++){const u=i/(STRATA.length-1);
  // alternate light/dark bands so the rock reads as strata instead of one flat wash
  // R12: 1.16/0.82 was a 40 % step blurred over 12 interpolated vertex rows — invisible. It is
  // a 70 % step now, so the keel has real horizontal geological bands.
- const b=(i%2?1.30:0.80)*(1-u*0.22);   // R17: the dark band went to 0.64 -> black strata
+ const b=(i%2?1.38:0.66)*(1-u*0.26);   // R22: a wider light/dark step so the bands actually read
  STRATA[i]=[clamp(CPAL.ra[0]*b,0,1),clamp(CPAL.ra[1]*b,0,1),clamp(CPAL.ra[2]*b,0,1)].map((v,k)=>v+(CPAL.rb[k]-v)*Math.pow(u,1.3));}
 sun.color.setHex(p.sun);
 // R6: the fog used to be a near-black purple, so every distant isle dissolved into the void.
@@ -1275,16 +1331,85 @@ const a=Math.atan2(z,x);const f=1+amt*(Math.sin(a*freq+seed)*0.6+Math.sin(a*(fre
 p.setX(i,x*f);p.setZ(i,z*f);}
 p.needsUpdate=true;geo.computeVertexNormals();return geo;}
 // ---------- props ----------
-// R9 PERF: tree = ONE baked mesh (was 4)
+// R22 TREES. The old tree was THREE stacked 7-gon cones on a brown stick — the single most
+// obviously generated asset in the frame, and it was the only thing on every island top.
+// There are now FOUR silhouettes chosen by seed: a tiered conifer with a drooping skirt, a
+// broadleaf with a cluster of blobby crowns, a bare wind-spire, and a low shrub. The bark is
+// a warm grey-brown with a lit side, the foliage is darker at the base and warmer at the tips,
+// and every tree leans a little so a grove never looks cloned.
+const BARK_A=[0.20,0.135,0.105],BARK_B=[0.36,0.255,0.185];
 function tree(x,y,z,s,seed){const parts=[];
-parts.push({g:vcol(new THREE.CylinderGeometry(0.11*s,0.2*s,1.5*s,6),()=>mix3(C(0x4a3226),C(0x6b4a34),hash2(seed,1))),m:xform(0,0.75*s,0)});
-const gA=hash2(seed,2)>0.5?CPAL.tr:CPAL.tr2;
-for(let i=0;i<3;i++){const k=1-i*0.24;
-const cg=new THREE.ConeGeometry(0.85*s*k,1.25*s,7);
-vcol(cg,(vx,vy)=>mix3(cpalMul(gA,0.72),cpalMul(gA,1.15),clamp(0.5+vy/(1.4*s),0,1)));
-parts.push({g:cg,m:xform(0,(1.3+i*0.7)*s,0,0,hash2(seed,i)*3,0)});}
+let sp=hash2(seed,2)<0.30?0:(hash2(seed,2)<0.62?1:(hash2(seed,2)<0.86?2:3));
+// a bare wind-spire at 0.3 m scale is just a brown stick on the grass — small trees are crowns
+if(sp===2&&s<0.62)sp=1;
+const gA=hash2(seed,5)>0.5?CPAL.tr:CPAL.tr2;
+const gB=cpalMul(gA,1.34),gC=cpalMul(gA,0.60);
+const lean=(hash2(seed,9)-0.5)*0.16,tilt=(hash2(seed,13)-0.5)*0.14;
+// --- bark: tapered, slightly bent, with root flare -------------------------
+{const th=(sp===3?0.34:sp===2?1.9:1.55)*s;
+ const tg=new THREE.CylinderGeometry(0.075*s,0.20*s,th,7,2);
+ {const tp=tg.attributes.position;
+  for(let i=0;i<tp.count;i++){const yy=tp.getY(i);const u=(yy+th/2)/th;
+   tp.setX(i,tp.getX(i)+lean*th*u*u);tp.setZ(i,tp.getZ(i)+tilt*th*u*u);}
+  tg.computeVertexNormals();}
+ parts.push({g:vcol(tg,(vx,vy)=>{const u=clamp((vy+th/2)/th,0,1);
+  const b=mix3(BARK_A,BARK_B,hash2(Math.round(vx*20),Math.round(vy*9))*0.5+0.25);
+  return mix3(cpalMul(b,0.72),b,clamp(0.45+vx*3.2,0,1))*(0.80+u*0.28);}),
+  m:xform(0,th/2,0)});
+ // root flare so the trunk does not look stapled to the grass
+ parts.push({g:vcol(new THREE.CylinderGeometry(0.20*s,0.32*s,0.16*s,7),()=>cpalMul(BARK_A,0.85)),
+  m:xform(0,0.07*s,0)});}
+const bx=(u)=>lean*u*u*1.9*s;   // follow the lean
+if(sp===0){ // ---- TIERED CONIFER: 4 skirts, each wider than the one above ----
+ const nt=4;
+ for(let i=0;i<nt;i++){const u=i/(nt-1),k=1-u*0.62;
+  const cg=new THREE.ConeGeometry(0.92*s*k,0.78*s,9);
+  {const cp=cg.attributes.position;
+   for(let j=0;j<cp.count;j++){const a=Math.atan2(cp.getZ(j),cp.getX(j));
+    const f=1+0.10*Math.sin(a*5+i*2)+0.06*Math.sin(a*11-i);
+    cp.setX(j,cp.getX(j)*f);cp.setZ(j,cp.getZ(j)*f);
+    if(cp.getY(j)<0)cp.setY(j,cp.getY(j)-0.10*s);}   // drooping skirt
+   cg.computeVertexNormals();}
+  vcol(cg,(vx,vy)=>{const t=clamp(0.5+vy/(0.9*s),0,1);
+   const nd=clamp(0.5+vx*1.5,0,1);
+   return mix3(mix3(gC,gA,t*0.75),gB,t*nd*0.55);});
+  parts.push({g:cg,m:xform(bx(0.55+i*0.30),(1.15+i*0.62)*s,tilt*u*u*s,0,hash2(seed,i)*3,0)});}
+ parts.push({g:vcol(new THREE.ConeGeometry(0.22*s,0.44*s,7),(vx,vy)=>mix3(gA,gB,clamp(vy*3+0.5,0,1))),
+  m:xform(bx(1.45),(1.15+nt*0.62)*s-0.1*s,tilt*s)});
+} else if(sp===1){ // ---- BROADLEAF: a crown of 5 blobby lobes ----
+ const nb=5;
+ for(let i=0;i<nb;i++){const a=i/nb*6.28+hash2(seed,i)*0.9;
+  const rr=(i?0.52:0.0)*s,cs=(0.62+hash2(seed,i+20)*0.26)*s;
+  const bg=new THREE.IcosahedronGeometry(cs,0);
+  {const bp=bg.attributes.position;
+   for(let j=0;j<bp.count;j++){const f=0.82+hash2(Math.round(bp.getX(j)*14),Math.round(bp.getZ(j)*14))*0.36;
+    bp.setX(j,bp.getX(j)*f);bp.setY(j,bp.getY(j)*f*0.86);bp.setZ(j,bp.getZ(j)*f);}
+   bg.computeVertexNormals();}
+  vcol(bg,(vx,vy)=>{const t=clamp(0.5+vy/(1.1*s),0,1);
+   return mix3(mix3(gC,gA,t*0.8),gB,clamp(t*0.5+vx*1.2,0,1)*0.7);});
+  parts.push({g:bg,m:xform(bx(0.8)+Math.cos(a)*rr,(1.62+hash2(seed,i+30)*0.22)*s,Math.sin(a)*rr,0,a,0)});}
+ // a couple of branch stubs poking out of the crown
+ for(let i=0;i<2;i++){const a=hash2(seed,50+i)*6.28;
+  parts.push({g:vcol(new THREE.CylinderGeometry(0.05*s,0.075*s,0.6*s,5),()=>cpalMul(BARK_A,0.9)),
+   m:xform(bx(0.9)+Math.cos(a)*0.24*s,(1.30+i*0.16)*s,Math.sin(a)*0.24*s,0,0,0)});}
+} else if(sp===2){ // ---- WIND SPIRE: bare branches, the skyline of a hard sky ----
+ for(let i=0;i<5;i++){const u=0.42+i*0.15,a=hash2(seed,60+i)*6.28;
+  const ln=(0.85-i*0.11)*s;
+  parts.push({g:vcol(new THREE.CylinderGeometry(0.035*s,0.075*s,ln,5),()=>mix3(BARK_A,BARK_B,0.35)),
+   m:xform(bx(u)+Math.cos(a)*ln*0.34,(0.85+i*0.30)*s,Math.sin(a)*ln*0.34,Math.cos(a)*0.85,0,-Math.sin(a)*0.85)});
+  if(hash2(seed,70+i)>0.45)
+   parts.push({g:vcol(new THREE.IcosahedronGeometry(0.20*s,0),(vx,vy)=>mix3(gC,gA,clamp(vy*3+0.5,0,1))),
+    m:xform(bx(u)+Math.cos(a)*ln*0.66,(1.00+i*0.30)*s,Math.sin(a)*ln*0.66,0,a,0)});}
+} else { // ---- LOW SHRUB: clumped, no trunk read, fills the gaps ----
+ for(let i=0;i<6;i++){const a=i/6*6.28+hash2(seed,i)*0.8,rr=(0.24+hash2(seed,i+3)*0.3)*s;
+  const cs=(0.36+hash2(seed,i+8)*0.20)*s;
+  const bg=new THREE.IcosahedronGeometry(cs,0);
+  vcol(bg,(vx,vy)=>mix3(mix3(gC,gA,clamp(vy*2+0.6,0,1)),gB,clamp(vx*2,0,1)*0.5));
+  parts.push({g:bg,m:xform(Math.cos(a)*rr,0.26*s+hash2(seed,i+11)*0.16*s,Math.sin(a)*rr,0,a,0)});}
+}
 const m=new THREE.Mesh(bake(parts),MAT.prop);
-m.castShadow=true;m.position.set(x,y,z);m.rotation.y=hash2(seed,9)*6.28;return m;}
+m.castShadow=true;m.position.set(x,y,z);m.rotation.y=hash2(seed,17)*6.28;
+m.scale.setScalar(0.9+hash2(seed,23)*0.28);return m;}
 function treeOLD(x,y,z,s,seed){const g=new THREE.Group();
 const t=new THREE.Mesh(vcol(new THREE.CylinderGeometry(0.11*s,0.2*s,1.5*s,6),()=>mix3(C(0x4a3226),C(0x6b4a34),hash2(seed,1))),MAT.prop);
 t.position.y=0.75*s;
@@ -1523,6 +1648,21 @@ const seg=16;
 const CAPY=0.12*r,CAPRIM=0.5403*CAPY;
 const capG=new THREE.SphereGeometry(1,26,7,0,Math.PI*2,0,1.0);
 capG.scale(r/0.8415,CAPY,r/0.8415);capG.translate(0,-CAPRIM,0);
+// R22 GROUND SHADOWS. The real shadow map only covers 42 m and the sun is a low key, so the
+// island tops had NO contact shadows at all — every tree and boulder floated on an even green
+// field, which is the single strongest "generated" cue in the frame. The prop layout is
+// deterministic from the seed, so the same spots are baked into the cap's vertex colours as
+// soft dark pools before the geometry is even built.
+const SHADOWS=[];
+{const rr=r;
+ if(type!==1&&type!==3){
+  if(rr>=4.2)SHADOWS.push([rr*0.40,-rr*0.34,1.55,0.85]);
+  if(rr>5.0)SHADOWS.push([-rr*0.46,rr*0.16,1.20,0.66]);
+  if(rr>6.4)SHADOWS.push([rr*0.10,rr*0.46,0.95,0.52]);
+  for(let k=0;k<3;k++){const a2=seed*2.1+k*2.1,q=rr*(0.34+hash2(seed,k+170)*0.44);
+   SHADOWS.push([Math.cos(a2)*q,Math.sin(a2)*q,0.62,0.34]);}
+  SHADOWS.push([rr*0.55,rr*0.40,0.42,0.30]);
+ }}
 // R7: a perfect circle reads as a floating dinner plate. The rim is now irregular so the
 // island has a coastline, and the lip/body follow the same wobble.
 {const cp2=capG.attributes.position;
@@ -1542,8 +1682,16 @@ if(ice){const crack=hash2(Math.round(x*1.3),Math.round(z*1.3));
  ic=mix3(ic,[0.92,0.99,1.0],clamp(0.5+(x*0.6-z*0.5)/r,0,1)*0.45);
  ic=mix3(ic,[0.30,0.52,0.78],clamp((d-0.2)/0.8,0,1)*0.55);
  return ic;}
+// R22 TURF. The cap was one green with a single sine patch, so from the play camera every
+// island top was a flat green disc with a dark rim — a tablecloth. It is now three scales of
+// noise: broad dry/wet patches, a mid-size mottling, and fine speckle, plus a warm sun-facing
+// cast and a cool shade cast. The rim AO ramps harder so the plate reads as a bowl.
 const big=0.5+0.5*Math.sin(x*0.55+z*0.31+seed)*Math.cos(z*0.47-x*0.22);
-let c=mix3(CPAL.g1,CPAL.g2,clamp(n*0.55+big*0.55,0,1));
+const mid=0.5+0.5*Math.sin(x*1.9-seed*1.3)*Math.cos(z*2.3+seed*0.7);
+const fine=hash2(Math.round(x*7.5),Math.round(z*7.5));
+let c=mix3(CPAL.g1,CPAL.g2,clamp(n*0.30+big*0.44+mid*0.16,0,1));
+c=mix3(c,CPAL.gD,clamp((mid*0.7+fine*0.3-0.42)*2.2,0,1)*0.55);   // dry / worn patches
+c=mix3(c,cpalMul(CPAL.g2,1.16),clamp((0.30-fine)*2.0,0,1)*0.42); // bright young tufts
 // R12: the cap AO was a 0.75 mix only in the last 58 % of the radius, so from the play camera
 // the isle top was one even green disc. It ramps from the middle out now and goes much darker
 // at the rim, which gives the plate a bowl shape and stops it eating the bottom of the frame.
@@ -1551,6 +1699,13 @@ c=mix3(c,CPAL.g3,clamp((d-0.16)/0.84,0,1)*0.92);
 c=mix3(c,cpalMul(CPAL.g3,0.42),Math.pow(clamp((d-0.05)/0.95,0,1),1.6)*0.62);
 const lit=clamp(0.5+(x*0.6-z*0.5)/r,0,1);                   // sun side vs shade side
 c=mix3(c,cpalMul(CPAL.g2,1.18),lit*0.30);
+c=mix3(c,CPAL.warm,Math.pow(lit,2.0)*0.16);                 // a warm cast on the sun side
+c=mix3(c,CPAL.cool,Math.pow(1-lit,2.2)*0.20);               // and a cool one in the shade
+// the baked contact pools: offset away from the key light, soft falloff
+for(let i=0;i<SHADOWS.length;i++){const sx=SHADOWS[i];
+ const ddx=x-(sx[0]-0.30*r),ddz=z-(sx[1]-0.55*r),rad=sx[2];
+ const t=1-clamp(Math.hypot(ddx,ddz)/rad,0,1);
+ c=mix3(c,cpalMul(CPAL.g3,0.30),t*t*0.80);}
 if(crumble)c=mix3(c,RUST_A,0.55);
 return c;});
 const IP=[];   // R9 PERF: every static rock part is baked into ONE mesh at the end
@@ -1628,8 +1783,13 @@ g.userData.spin=spin;
   rim.rotation.x=-Math.PI/2;rim.position.y=0.1;g.add(rim);
  } else if(!crumble){
   const P2=[];
-  if(r>=4.6)P2.push(tree(r*0.42,0,-r*0.3,0.95,seed));
-  if(r>6)P2.push(tree(-r*0.45,0,r*0.22,0.7,seed+3));
+  // R22: a grove, not one cone. Trees are placed on a ring away from the launch spot and the
+  // landing pad, with shrubs and ferns filling the gaps so no top is bare green.
+  if(r>=4.2)P2.push(tree(r*0.40,0,-r*0.34,0.85,seed));
+  if(r>5.0)P2.push(tree(-r*0.46,0,r*0.16,0.66,seed+3));
+  if(r>6.4)P2.push(tree(r*0.10,0,r*0.46,0.52,seed+7));
+  for(let k=0;k<3;k++){const a2=seed*2.1+k*2.1,rr=r*(0.34+hash2(seed,k+170)*0.44);
+   P2.push(tree(Math.cos(a2)*rr,0,Math.sin(a2)*rr,0.30+hash2(seed,k+180)*0.20,seed+k*11));}
   P2.push(boulder(r*0.55,0,r*0.4,0.26+hash2(seed,11)*0.14,seed));
   if(r>5)P2.push(boulder(-r*0.6,0,-r*0.1,0.2,seed+7));
   if(r>5.4)P2.push(boulder(-r*0.2,0,r*0.55,0.18,seed+13));
@@ -1638,6 +1798,19 @@ g.userData.spin=spin;
   // stones break the surface up so the top has actual texture at play distance.
   for(let k=0;k<9;k++)P2.push(tufts(Math.cos(k*2.3+seed)*r*(0.18+hash2(seed,k+50)*0.7),0,
    Math.sin(k*2.3+seed)*r*(0.18+hash2(seed,k+60)*0.7),r*0.40,seed+k*3,r>5?20:12));
+  // R22 GRASS OVERHANG. The cap used to end in a hard 16-gon cut, so every island silhouette
+  // was a dinner plate with a straight edge. A fringe of grass tongues now hangs over the lip
+  // (they follow the same radial wobble as the cap), which softens the coastline and gives the
+  // rim real thickness where the eye reads it first.
+  for(let k=0;k<44;k++){const a=k/44*6.283+hash2(seed,k+120)*0.10;
+   const f=1+0.085*Math.sin(a*3+seed)+0.05*Math.sin(a*7-seed*2)+0.032*Math.sin(a*13+seed*3);
+   const rr=r*f*0.99,hgt=(0.20+hash2(seed,k+130)*0.16)*(r/5);
+   const tg=new THREE.ConeGeometry(0.13+hash2(seed,k+140)*0.09,hgt,4);
+   vcol(tg,(vx,vy)=>mix3(cpalMul(CPAL.g3,0.80),mix3(CPAL.g2,CPAL.g1,0.5),clamp(vy/(hgt*0.5)+0.5,0,1)));
+   const tm=new THREE.Mesh(tg,MAT.prop);
+   tm.position.set(Math.cos(a)*rr,-hgt*0.16,Math.sin(a)*rr);
+   tm.rotation.set((hash2(seed,k+150)-0.5)*0.30,-a,(hash2(seed,k+160)-0.5)*0.42);
+   P2.push(tm);}
   for(let k=0;k<14;k++){const a=hash2(seed,k+70)*6.28,rr=(0.15+hash2(seed,k+80)*0.78)*r;
    const sg=new THREE.SphereGeometry(0.055+hash2(seed,k+90)*0.05,4,3);
    sg.scale(1,1.9,1);
@@ -1679,17 +1852,17 @@ function addRing(x,y,z,amp,spd,i){
 // you actually look at every second of the game and it was a 3.4 m torus 25 m away — 40 px.
 const ring=new THREE.Mesh(new THREE.TorusGeometry(2.05,0.28,12,30),MAT.ring.clone());
 ring.castShadow=false;
-// R11: the ring's swirl (2.7 m) and glow (3.4 m) sprites were BIGGER than the 3.9 m torus,
-// so at swing distance the whole thing was one white donut and you could not see the hole you
-// had to fly through. They are inside the torus now.
-const swirl=new THREE.Sprite(new THREE.SpriteMaterial({map:swirlTex,color:0xffc46a,transparent:true,opacity:0.22,depthWrite:false,blending:THREE.AdditiveBlending}));
-swirl.scale.setScalar(2.4);ring.add(swirl);
+// R22 RING CORE. The inside of the hook ring was a soft radial sprite, which at every angle
+// read as a smudge on the lens — the worst-looking thing in the frame after the trees. It is a
+// real shader now: three counter-rotating energy rings inside the torus, a hot rim that fades
+// to nothing at the centre so you can always see the hole, and a slow shimmer.
+ring.add(new THREE.Mesh(new THREE.CircleGeometry(1.86,32),ringCoreMat));
 const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xffb060,transparent:true,opacity:0.11,depthWrite:false,blending:THREE.AdditiveBlending}));
 glow.scale.setScalar(2.9);ring.add(glow);
 for(let k=0;k<4;k++){const b=new THREE.Mesh(new THREE.OctahedronGeometry(0.16,0),MAT.beacon);
 const a=k*Math.PI/2;b.position.set(Math.cos(a)*2.5,Math.sin(a)*2.5,0);ring.add(b);}
 ring.position.set(x,y-2,z);world.add(ring);
-S.rings.push({m:ring,swirl,glow,base:new THREE.Vector3(x,y,z),amp:amp||0,spd:spd||1.1,ph:(i||0)*1.7,hot:0});}
+S.rings.push({m:ring,glow,base:new THREE.Vector3(x,y,z),amp:amp||0,spd:spd||1.1,ph:(i||0)*1.7,hot:0});}
 function addOrb(x,y,z){const o=new THREE.Group();
 const core=new THREE.Mesh(new THREE.IcosahedronGeometry(0.55,0),MAT.orb);
 const cage=new THREE.Mesh(new THREE.TorusGeometry(0.92,0.055,6,18),MAT.orb);cage.rotation.x=1.1;
@@ -1883,9 +2056,9 @@ function makeFarIsle(seed,dep){
  for(let i=0;i<ca.count;i++){const y=pa.getY(i);
   const nd=na.getX(i)*-0.55+na.getY(i)*0.74+na.getZ(i)*-0.38;
   const dk=(1-clamp(-y-0.10,0,1.6)*0.34)*(0.52+0.86*clamp(nd*0.5+0.5,0,1));
-  let r=ca.getX(i)*dk*0.62,g2=ca.getY(i)*dk*0.62,b=ca.getZ(i)*dk*0.62;
+  let r=ca.getX(i)*dk*0.42,g2=ca.getY(i)*dk*0.44,b=ca.getZ(i)*dk*0.50;
   const h=farHaze();
-  const dz=dep*0.42;
+  const dz=dep*0.28;
   ca.setXYZ(i,r+(h[0]-r)*dz,g2+(h[1]-g2)*dz,b+(h[2]-b)*dz);}
  ca.needsUpdate=true;
  geo.computeBoundingSphere();
@@ -2030,9 +2203,15 @@ const playerG=new THREE.Group();
 // camera always is) it was an unreadable purple-and-gold blob. The new courier has a real
 // silhouette — narrow waist, long legs, a wide-brimmed aviator helmet with a glowing visor
 // band, an amber harness, a dark mantle and emissive trim that reads at any angle.
-const suit=M(0x1f8fa8,0.45),suitD=M(0x12566b,0.55),skin=M(0xf6d3b0,0.7),
-cloak=M(0x2c2440,0.75),gold=M(0xffcf72,0.28,0.85,0xff8a20,0.85),
-glow=M(0xbdffff,0.25,0.15,0x35e0f0,2.4),boot=M(0x241a38,0.75),trim=M(0xffb347,0.35,0.4,0xff8a20,1.1);
+// R22 COURIER READ. From behind (where the camera always is) the old palette was a dark navy
+// cloak + near-black boots + near-black helmet, so the courier was a BLACK BLOB with a red
+// square on his back. The dark masses are lifted into a warm charcoal with a visible value
+// step, the boots and the shoulder caps catch a lighter tone, and the amber trim runs in a
+// continuous line up the back so the silhouette has a spine.
+const suit=M(0x27a7c2,0.42),suitD=M(0x1a7189,0.5),skin=M(0xf6d3b0,0.7),
+cloak=M(0x4a3d63,0.7),gold=M(0xffcf72,0.28,0.85,0xff8a20,0.85),
+glow=M(0xbdffff,0.25,0.15,0x35e0f0,2.4),boot=M(0x3b2d52,0.62,0.15),trim=M(0xffb347,0.35,0.4,0xff8a20,1.3),
+trimD=M(0xd98a2c,0.4,0.3,0xff7a10,0.7);
 const add=(geo,mat,x,y,z,sx,sy,sz)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);
 if(sx)m.scale.set(sx,sy===undefined?sx:sy,sz===undefined?(sx===undefined?1:sz):sz);m.castShadow=true;playerG.add(m);return m;};
 // legs: long, tapered, with emissive knee bands
@@ -2042,6 +2221,11 @@ add(new THREE.TorusGeometry(0.10,0.022,5,12),trim,-0.135,0.40,0).rotation.x=1.57
 add(new THREE.TorusGeometry(0.10,0.022,5,12),trim,0.135,0.40,0).rotation.x=1.57;
 add(new THREE.CapsuleGeometry(0.115,0.16,3,8),boot,-0.135,0.13,-0.04,1,1,1.5);
 add(new THREE.CapsuleGeometry(0.115,0.16,3,8),boot,0.135,0.13,-0.04,1,1,1.5);
+// R22: pale soles + a lit cuff. Two dark masses merged into one black lump before; the value
+// step between boot, cuff and trouser is what makes a leg read at 120 px.
+for(const sx of[-0.135,0.135]){
+ add(new THREE.BoxGeometry(0.20,0.045,0.30),M(0xd8cbb4,0.6),sx,0.026,-0.03);
+ add(new THREE.TorusGeometry(0.118,0.026,5,12),trimD,sx,0.245,-0.04).rotation.x=1.57;}
 // torso: narrow chest, wider hips — a real waist instead of a barrel
 add(new THREE.CapsuleGeometry(0.21,0.30,4,12),suit,0,1.00,0,1,1,0.74);
 add(new THREE.SphereGeometry(0.20,10,8),suitD,0,0.74,0,1,0.66,0.78);
@@ -2090,8 +2274,17 @@ for(let i=0;i<p.count;i++){const x0=p.getX(i),y=p.getY(i),t=clamp((h/2-y)/h,0,1)
  p.setY(i,y-h/2+Math.abs(x0)*t*0.16+Math.pow(t,2.2)*(1-Math.min(1,Math.abs(x0)/(w*0.5)))*0.30);}
 g.computeVertexNormals();return g;})();
 capeG.userData.baseZ=Float32Array.from(capeG.attributes.position.array).filter((v,i)=>i%3===2);
-const cape=new THREE.Mesh(capeG,new THREE.MeshStandardMaterial({color:0xb0324f,roughness:0.72,side:THREE.DoubleSide,
- emissive:0x50101e,emissiveIntensity:0.55,metalness:0.05}));
+// R22: the mantle was one flat crimson rectangle, which from behind read as a red square
+// pinned between two black shoulders. It is a warmer, lighter crimson with an amber hem strip
+// so it has an edge, plus a darker inner fold baked into the vertex colours.
+{const pp=capeG.attributes.position,cc=new Float32Array(pp.count*3);
+ for(let i=0;i<pp.count;i++){
+  const fold=0.78+0.22*Math.cos(pp.getX(i)*13.0);
+  const hem=pp.getY(i)<-0.22?1.45:1.0;      // a lit amber hem along the trailing edge
+  cc[i*3]=fold*hem;cc[i*3+1]=fold*hem*0.93;cc[i*3+2]=fold*hem*0.95;}
+ capeG.setAttribute('color',new THREE.BufferAttribute(cc,3));}
+const cape=new THREE.Mesh(capeG,new THREE.MeshStandardMaterial({color:0xd4425f,roughness:0.68,side:THREE.DoubleSide,
+ emissive:0x6a1428,emissiveIntensity:0.6,metalness:0.05,vertexColors:true}));
 cape.position.set(0,1.16,0.20);cape.rotation.x=-0.06;cape.castShadow=true;cape.name='scarf';playerG.add(cape);
 // R17: a small warm light riding with the courier. Every other object in the frame is lit by
 // the global rig, which leaves the character flat against a bright sky; this makes the suit,
@@ -2183,8 +2376,10 @@ function updatePredict(){
  predGeo.attributes.position.needsUpdate=true;predGeo.attributes.aA.needsUpdate=true;
  predPts.visible=n>1;
  if(hitY>=0){predRing.visible=true;predRing.position.set(_pp.x,hitY+0.12,_pp.z);
-  predRing.scale.setScalar(clamp(hitR*0.55,1.1,3.4));
-  predRing.material.color.setHex(0x7dffb0);predRing.material.opacity=0.6;
+  // R22: the landing marker was a 9 m pale mint ring — on a 5 m island it covered the whole
+  // top and read as a debug gizmo. It is a tight reticle now.
+  predRing.scale.setScalar(clamp(hitR*0.22,0.55,1.05));
+  predRing.material.color.setHex(0x7dffb0);predRing.material.opacity=0.30;
   PRED.land=true;PRED.x=_pp.x;PRED.y=hitY;PRED.z=_pp.z;PRED.d=Math.hypot(_pp.x-P.pos.x,_pp.z-P.pos.z);}
  else if(fell){predRing.visible=true;predRing.position.set(_pp.x,S.killY+0.4,_pp.z);
   predRing.scale.setScalar(2.2);predRing.material.color.setHex(0xff6a5a);predRing.material.opacity=0.5;PRED.fall=true;}
@@ -2572,7 +2767,9 @@ function updHudFade(){const el=$('tc');if(!el)return;
  if(!hit&&S.beacon){S.beacon.getWorldPosition(tmpA);tmpA.project(camera);
   if(tmpA.z<1){const sx=(tmpA.x*0.5+0.5)*innerWidth,sy=(-tmpA.y*0.5+0.5)*innerHeight;
    if(sy<118&&Math.abs(sx-640)<150)hit=true;}}
- el.style.opacity=hit?'0.2':'1';}
+ // R22: the fade was 0.2, which made the clock — the one number that is a fail condition —
+ // unreadable exactly when a ring flew behind it. It dims to 0.55 now and the plate goes solid.
+ el.style.opacity=hit?'0.55':'1';}
 function updGateArrow(){const el=$('garr');
  if(mode!=='play'||!S.gates||!S.gates.length){el.style.display='none';return;}
  let best=null,bd=1e9;
@@ -2719,6 +2916,11 @@ snapCam();
 landShadow.visible=false;
 $('lvlC').textContent=(n+1)+'. '+L.name;
 $('parlab').textContent='PAR '+L.par+' S';
+// R22: the target chip sat on "TARGET —" for the first ten seconds of every sky, which read as
+// a broken HUD element. It now shows the goal (0 / N) from the first frame.
+{const tv=L.target||0;$('tgtC').style.display='';
+ $('tgtC').innerHTML='<em>TARGET</em>0 / '+fm(tv)+'<i id="tgF" style="width:0%"></i>';
+ $('tgtC').classList.remove('done');}
 $('orbC').classList.remove('done');$('orbC').innerHTML='&#9679; 0/'+S.total;
 setMods(L.mods||[]);
 $('hint').innerHTML='<b>'+L.tip+'</b>'+(MODLIST().length?' <span style="color:#e8c8ff">['+MODLIST().map(k=>MODS[k].n).join(' + ')+']</span>':'')+
@@ -2987,6 +3189,7 @@ const pX0=P.pos.x,pY0=P.pos.y,pZ0=P.pos.z;   // R8: gate crossing test needs the
 // rings animate
 updGuide(t);
 beamMat.uniforms.uT.value=t;
+if(ringCoreMat)ringCoreMat.uniforms.uT.value=t;
 for(const w of S.wind)w.mat.uniforms.uT.value=t;
 if(S.motes){S.motes.position.copy(P.pos);S.motes.rotation.y=t*0.014;S.motes.position.y+=Math.sin(t*0.4)*1.5;}
 for(const is of S.isl){if(is.spin)is.spin.rotation.y=t*0.22+is.x;
@@ -3235,9 +3438,13 @@ r.m.material.emissiveIntensity=1.1+r.hot*2.2+(aim?1.1:0)+(nxt?0.55+0.25*Math.sin
 r.m.scale.setScalar(1+0.05*Math.sin(t*3+r.ph)+r.hot*0.3+(nxt?0.10+0.05*Math.sin(t*5):0));
 if(r.glow)r.glow.material.opacity=0.11+(nxt?0.16+0.07*Math.sin(t*5):0)+(aim?0.10:0);
 r.m.rotation.y=t*0.8+r.ph;r.m.rotation.x=Math.sin(t*0.7+r.ph)*0.3;
-r.swirl.material.rotation=-t*0.9+r.ph;
-r.swirl.material.opacity=0.22+0.09*Math.sin(t*2.4+r.ph)+(aim?0.16:0);}
-for(const o of S.orbs){if(o.got)continue;o.m.rotation.y=t*1.6+o.ph;o.m.position.y+=Math.sin(t*2.5+o.ph)*0.004;
+}
+for(const o of S.orbs){if(o.got)continue;
+ // R22: the magnet could sling an orb past the player and into the lens, where a 1.8 m orb
+ // filled a quarter of the screen as a pale cyan blob. Orbs that close to the camera are hidden.
+ {o.m.getWorldPosition(tmpB);o.m.visible=tmpB.distanceTo(camera.position)>8.0;}
+ if(!o.m.visible)continue;
+ o.m.rotation.y=t*1.6+o.ph;o.m.position.y+=Math.sin(t*2.5+o.ph)*0.004;
 o.cage.rotation.z=t*2.2+o.ph;o.m.scale.setScalar(1+0.07*Math.sin(t*4+o.ph));
  // R6: ORB MAGNET. The orbs used to hang exactly where you almost-but-not-quite pass, so the
  // "collect them all" star was unreachable. Now they fly to you when you are close.
@@ -3705,9 +3912,12 @@ else if(sweet){pr.style.display='block';pr.style.color='#fff';pr.textContent='RE
 else if(R.active||HK.fly){pr.style.display='block';pr.textContent='';pr.className='';}
 else if(!aimRing&&S.rings.length){pr.style.display='block';pr.style.color='#ffd9b0';pr.textContent='look at a gold ring';pr.className='';}
 else{pr.style.display='block';pr.style.color='#ffd166';pr.textContent='HOLD to hook';pr.className='';}}
-// R16: one pill at the bottom, not two. The level tip owns the strip for its first few
-// seconds, then the contextual prompt takes over and the tip fades out of the way.
-$('hint').style.opacity=(performance.now()<(S.hintUntil||0))?'1':'0';}
+// R22: the tip and the prompt were BOTH on screen for the first seconds of every sky (the
+// opacity hand-over never landed, so two grey pills sat stacked under the courier). It is a
+// hard display switch now — one pill, ever.
+{const tipOn=performance.now()<(S.hintUntil||0);
+ $('hint').style.opacity=tipOn?'1':'0';
+ $('hint').style.display=tipOn?'block':'none';}}
 function updateFloats(dt){for(const f of flPool){if(f.t<=0)continue;
 f.t-=dt*1.15;
 if(f.t<=0){f.el.style.display='none';continue;}

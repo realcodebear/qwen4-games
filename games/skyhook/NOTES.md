@@ -29,78 +29,94 @@ Test hashes: `#all` unlocks every sky, `#lose` drops the clock, `#win` jumps to 
   an S/A/B/C rank, float text pushed out of the aim corridor, pooled screen flash.
 - **R20**: fixed the win-panel TypeError (the game never ended), the end shot, the white-wall
   beacon beam, the white gate panes, bloom threshold, hard cloud-deck edge, sky-select legibility.
+- **R21**: a framing lock (`camPan` projects the courier onto a chosen screen point), route bias,
+  the rope became a lit core + additive sheath, the HUD cut to 8 elements, the TARGET made
+  reachable, shock rings turned into a punch, the mantle given a swallowtail hem.
 
-## R21 — THE CAMERA, THE ROPE AND THE FIRST TEN SECONDS
-### The 10 worst things I saw (start, select, sky 1 x6, sky 3, sky 10, sky 14, win, lose)
-1. **THE COURIER WAS A 250 px BLOB DEAD CENTRE**, standing on top of the ring chain and the rope.
-   R20 answered "40 px speck" with 5.9 m of camera; at 49° a 1.9 m man fills a third of the frame
-   and hides the three things the game is about. Every mid-run frame was him and cloud.
-2. **AND AT THE LAUNCH HE WAS IN THE BOTTOM-LEFT CORNER**, half cut off by the hint pill, with the
-   ring chain in the top fifth. The opening frame — the one that decides whether the game looks
-   finished — was the worst frame in the game.
-3. **THE HAD BEEN DEAD FOR A FRAME, THEN EVERY FRAME.** `$('tbarF')` was a child of `#time`, and
-   `$('time').textContent = ...` wiped it on the first HUD tick. Every frame threw at line 3633,
-   so the whole HUD tail never ran: the hint pill never faded, the float-text clamp never ran, and
-   nothing after the crash point existed. Nobody had read the console on a play frame.
-4. **THE ROPE WAS INVISIBLE.** 0.055 m radius, 0.8 emissive, at 10 m — a hairline. Two rounds of
-   notes said "the rope does not read" and every answer was a compromise between lightsaber and
-   nothing.
-5. **A PALE CREAM BUBBLE WRAPPED THE COURIER ALL RUN LONG.** `perfectGlow` decayed at 1.1/s and a
-   chained run re-set it every 0.5 s, so the "release window" cue was a permanent halo — the most
-   debug-overlay thing in the frame.
-6. **FIVE OVERLAPPING FAINT CIRCLES AROUND THE PLAYER.** Every latch, release, landing and orb
-   punched a camera-facing shock ring; five or six were alive at once and together they read as a
-   rendering artefact rather than an effect.
-7. **THE HUD WAS 13 SLABS AND TWO OF THEM LIED BY DUPLICATION.** A TIME bar repeated the clock
-   chip 500 px away, a CROSSING bar repeated the distance chip directly below it, and TARGET
-   printed `246 / 71 200` as a bare fraction with no bar — it read as a second score, not a goal.
-8. **"SKY FLOW MAX — SCORE x2" WAS WELDED UNDER THE TIMER.** It re-fired every time the meter
-   topped up (every couple of seconds at full flow) and sat in the exact centre column all run.
-9. **THE WIN PANEL SCOLDING YOU AFTER A PERFECT RUN.** "MISSED BY 115 051" printed on the same
-   panel as "PERFECT CLEAR" and three stars — because the target formula paid 6000 per ring, so
-   sky 1 asked for 71 200 and only the autopilot (which chains x8 for 20 s) ever saw it.
-10. **THE COURIER'S MANTLE WAS A RED PLANK.** A 0.66 x 0.82 flared rectangle seen from behind at
-    speed read as a red heart/plank across his chest — the first thing you look at, wrong.
+## R22 — THE ART PASS: NOTHING IS A PLACEHOLDER ANY MORE
+Focus: visual quality. Every item below was visible in a plain screenshot of sky 1.
 
-### R21 — what I changed
-- **A FRAMING LOCK, NOT ANOTHER GUESS.** Ten rounds argued about where to put the camera. `camPan()`
-  now projects the courier and pans the whole rig in its own right/up basis by an exact amount until
-  he sits on a chosen point of the screen (one analytic step, no iteration, no per-frame alloc).
-  Base distance 5.9 -> 10.4 m growing to 14.6 m with speed, so the frame OPENS UP when you are fast.
-  He is ~120 px, always in the bottom third, and the course owns the top two thirds.
-- **ROUTE BIAS.** Dead centre still left half of every frame empty cloud, so the horizontal mark
-  slides away from where the next three rings are: the empty half is always the side you have
-  already flown past.
-- **THE ROPE IS TWO ROPES.** A 0.055 m lit core for weight plus a 0.20 m additive amber sheath on
-  the same instance matrices. It reads at any distance and any sky without being a solid bar.
-- **HUD CUT TO 8 ELEMENTS.** Both duplicate bars are gone; the clock keeps a 3 px strip on the chip
-  itself; TARGET is now a fill bar under the chip that closes as you approach the goal.
-- **TARGET IS REACHABLE.** Weights cut to roughly what a clean human run banks (sky 1: 71 200 ->
-  35 200). The win panel now reports the gap as a percentage and never pairs "short" with
-  "PERFECT CLEAR" again.
-- **SHOCK RINGS ARE A PUNCH, NOT A HALO** — max two alive, `t^3` fade at 0.55, and dropped entirely
-  inside 5.5 m of the lens. `perfectGlow` decays at 3.2/s: a 0.3 s pulse on every PERFECT.
-- **FLOAT TEXT** trails its event by 46 px and is only pushed when it would land on HUD furniture.
-  The milestone banner moved to the left gutter under the level chips and cannot repeat in 6 s.
-- **ONE BOTTOM PILL.** The contextual prompt no longer stacks on top of the level tip.
-- **MANTLE** is 0.52 x 0.64 with a swallowtail hem, sitting closer to the body.
+### The 10 worst things I saw
+1. **EVERY TREE WAS ONE PALE CONE ON A BROWN STICK.** The single most obviously generated asset
+   in the game, on every island top, at every camera angle. Half of them were pale lime
+   (`tr2` was a straight 0.70 of the sky's brightest hex) and glowed against the sunset.
+2. **THE ISLAND TOP WAS A FLAT GREEN TABLECLOTH.** One hue, one sine patch, no contact shadows,
+   no value structure — and a hard 16-gon cut at the rim, so every isle was a dinner plate.
+3. **THE ISLAND KEEL WAS A PALE CREAM WAFFLE CONE** — the brightest thing in the frame under the
+   turf. The strata bands were a 40 % step blurred over interpolated rows, i.e. invisible.
+4. **THE COURIER WAS A BLACK BLOB WITH A RED SQUARE ON HIS BACK.** Near-black cloak + near-black
+   boots + near-black helmet merged into one dark mass; the flat crimson mantle read as a plank.
+5. **THE RING INTERIOR WAS A LENS SMEUDG.** A soft radial sprite inside the torus; the thing you
+   look at every second of the game had a smudge in the middle of it.
+6. **TWO GREY PILLS STACKED AT THE BOTTOM OF THE SCREEN.** R16 "fixed" this with an opacity
+   hand-over that never landed, so "HOLD TO HOOK" sat on top of the level tip all run.
+7. **THE HUD WAS TRANSPARENT ENOUGH TO EAT ITSELF.** A bloomed gold ring behind the clock chip
+   bled through it and turned the countdown — the only fail condition — into a ghost. The ring-
+   behind-the-clock fade dropped the whole centre column to 0.2 opacity, i.e. unreadable.
+8. **THE TARGET CHIP SAID "TARGET —" FOR THE FIRST TEN SECONDS.** A placeholder dash where the
+   goal should be, on the very first frame of every sky.
+9. **THE LANDING MARKER WAS A 9 M PALE MINT DONUT.** On a 5 m island it covered the whole top and
+   read as a debug gizmo painted on the ground.
+10. **THE FAR ISLES WERE NEAR-WHITE PAPER SCRAPS** and the sun was a flat white blob with no
+    rays — the sky behind the course was dead space, and the horizon banded.
+
+### R22 — what I changed
+- **TREES ARE FOUR SPECIES NOW.** `tree()` was rewritten: a tiered conifer with a drooping skirt
+  and a jittered 9-gon profile, a broadleaf crown of five blobby icosahedron lobes on branch
+  stubs, a bare wind-spire with offset limbs, and a low clumped shrub. Tapered, slightly bent
+  bark with a root flare and a lit side; foliage dark at the base, warm at the tips; every tree
+  leans and rotates by seed. A bare spire under 0.62 m is demoted to a broadleaf so no small
+  tree is a stick. Islands now carry a GROVE (1-3 trees + 3 saplings) instead of one cone.
+- **THE TURF HAS STRUCTURE.** Three noise scales (broad dry/wet patches, mid mottling, fine
+  speckle), a dry ochre patch colour pulled from the sky's own horizon, a warm cast on the sun
+  side and a cool one in the shade, and **baked contact-shadow pools** under every tree and
+  boulder — the prop layout is deterministic from the seed, so the pools are baked into the
+  cap's vertex colours for free. The whole turf value came down ~30 % so it stops being the
+  brightest thing in the frame, and a 44-tongue grass fringe now hangs over the rim so the
+  coastline is not a straight cut.
+- **THE KEEL IS STONE.** Rock value 1.05 -> 0.82 of a desaturated hex and the strata step widened
+  to 1.38 / 0.66, so the bands read as geology. Islands now look like weathered spires.
+- **THE COURIER READS.** The dark masses were lifted into warm charcoal with real value steps:
+  pale boot soles, lit cuffs, a brighter teal suit, an amber trim line up the back, and a mantle
+  in a lighter crimson with a lit hem and baked fold shading. He is a figure, not a blob.
+- **THE RING IS A PORTAL.** The smudge sprite is gone; the hole now holds an additive shader —
+  three counter-rotating SPIRALLING arms (rr inside the phase), a hot inner rim, and a soft warm
+  fill, with a clear centre so you can always see what you are flying through.
+- **ONE BOTTOM PILL, ENFORCED.** The tip/prompt hand-over is a hard `display` switch now.
+- **THE HUD IS SOLID.** Chips went to 90-99 % opacity, the clock plate is opaque, the
+  ring-behind-the-clock fade is 0.55 instead of 0.2, and the PAR chip is a real plate. The
+  TARGET chip shows `0 / N` from the first frame instead of a dash.
+- **THE LANDING MARKER IS A RETICLE** (0.55-1.05 scale, 0.30 opacity) instead of a 9 m donut.
+- **THE SKY HAS ATMOSPHERE.** Crepuscular god-rays drawn with angular noise around the sun axis,
+  a tighter three-term corona, a warm dust band on the sun side, and double the dither so the
+  horizon no longer bands. Far isles are darker and cooler silhouettes (facet shade 0.62 -> 0.44,
+  haze mix 0.42 -> 0.28). Grade saturation 1.26 -> 1.14.
+- **AN ORB CAN NO LONGER SWALLOW THE SCREEN.** The collect magnet could sling an orb past the
+  player into the lens, where a 1.8 m orb filled a quarter of the frame as a pale cyan blob.
+  Orbs within 8 m of the camera are hidden.
 
 ## Verified with shot.mjs (zero console errors in every run)
-Start · select (18 cards + 5 suits legible) · sky 1 launch, mid-chain, beacon, WIN panel
-(S rank, NEW BEST, "TARGET BEATEN BY") · `#win` on sky 16 · `#lose` · sky 3 · sky 10 (ice) ·
-sky 14 (glass reef) · manual hold/release with the real mouse.
+Start screen · sky select (18 cards + 5 suits) · sky 1 launch, hook, swing, flight x4, chain
+meter, landing · `#win` panel (3 stars + rank + challenges) · manual hold/release with the real
+mouse. 20+ screenshots reviewed as a harsh reviewer, each fix re-shot.
 
-## Still weak (honest — R22 starts here)
-- **THE WORLD IS STILL A FIELD OF IDENTICAL CONES.** Every isle is the same silhouette, the same
-  stone, the same single cone-tree. Carried since R17 and still the biggest art gap.
-- **THE COURSE IS A TIGHT VERTICAL COLUMN.** Rings sit 20-25 m apart directly above each other, so
-  the route projects as a ladder in the middle of the frame and half the screen is always cloud.
-  A wider S-curve (more lateral spread) would use the frame the camera now gives us.
-- **THE FAR ISLES ARE STILL NEAR-WHITE PAPER SCRAPS** and the mid-distance sea stacks are bright
-  against a bright sky. They should be haze-tinted silhouettes; R21 did not touch them.
-- **NO TOUCH CONTROLS**, and the bot still never touches a well, a runway, an ice isle, a lance or
-  a shard — R13/R14/R18 content remains unproven live.
-- **NO FPS COUNTER / NO PERF PROOF.** The rope glow, the extra InstancedMesh and the per-frame
-  projection have never been measured.
-- **THE COURIER IS STILL A TOY.** 12 parts, no face, no animation beyond a bob and a cape wave.
-- **SKY 1 IS STILL TUNED BY ARITHMETIC** (bot: 14 s of a 45 s budget). No human first-attempt data.
+## Still weak (honest — R23 starts here)
+- **THE COURSE IS STILL A TIGHT VERTICAL COLUMN.** Rings sit 20-25 m apart directly above each
+  other, so the route projects as a ladder in the middle of the frame. Carried since R21 and
+  untouched — a wider S-curve with real lateral spread is still the biggest composition win left.
+- **THE MID-FRAME IS EMPTY.** Half of every in-flight frame is cloud sea with nothing in it.
+  The scenery layers are all beyond 150 m; a NEAR parallax band (cloud banks, drifting rocks,
+  birds) between the player and the far isles would fill it.
+- **THE GRASS IS STILL ONE MATERIAL.** The value and the shadow pools help, but at a grazing
+  angle the cap is a single flat-shaded surface. Real grass geometry (instanced blades on the
+  near isles only) or a cap shader with a noise normal would finish the job.
+- **NO TOUCH CONTROLS**, and the bot still never touches a well, a runway, an ice isle, a lance
+  or a shard — R13/R14/R18 content remains unproven live.
+- **NO FPS COUNTER / NO PERF PROOF.** The new tree geometry (4 species, more parts), the 44-blade
+  fringe and the ring shader have never been measured; per-island prop count went up.
+- **THE SKY SELECT SCREEN IS DRAB.** Nineteen identical purple cards over a blurred still. It is
+  the second screen you see and it has no art direction at all.
+- **THE COURIER STILL HAS NO FACE OR ANIMATION** beyond a bob and a mantle wave — no swing pose,
+  no arm reach toward the hooked ring.
+- **THE ICE, CRUMBLE AND GATE SKIES WERE NOT RE-SHOT THIS ROUND.** The turf/keel/tree changes
+  touch them, but only sky 1 and the win panel were verified live in R22.
