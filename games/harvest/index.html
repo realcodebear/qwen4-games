@@ -10,6 +10,11 @@
   .hud { position: fixed; inset: 0; pointer-events: none }
   #vig { position: absolute; inset: 0; pointer-events: none;
     background: radial-gradient(125% 95% at 50% 45%, rgba(0,0,0,0) 55%, rgba(12,22,12,.30) 100%) }
+  /* full-frame flash for the big beats: the green light, a full tank, a win */
+  #flash { position: absolute; inset: 0; pointer-events: none; opacity: 0;
+    background: radial-gradient(90% 70% at 50% 60%, rgba(255,244,196,.85), rgba(255,214,110,.25) 60%, rgba(255,200,80,0) 100%) }
+  #flash.go { animation: flashGo .42s ease-out }
+  @keyframes flashGo { 0% { opacity: .85 } 100% { opacity: 0 } }
 
   #panel { position: absolute; left: 14px; top: 12px; padding: 11px 15px 12px; border-radius: 15px;
     background: linear-gradient(180deg, rgba(30,48,24,.58), rgba(8,17,8,.74));
@@ -76,6 +81,7 @@
     border: 2px solid rgba(255,255,255,.22); text-shadow: 0 1px 2px rgba(0,0,0,.6); white-space: nowrap }
   #hint b { color: #ffe27a }
   #hint.hot { background: rgba(120,60,0,.62); border-color: #ffd54f }
+  #hint.dim { opacity: 0; transform: translateX(-50%) translateY(8px) }
   #fps { position: absolute; right: 16px; bottom: 14px; font-size: 10px; opacity: .5; font-weight: 700 }
   #toast { position: absolute; left: 50%; top: 88px; transform: translate(-50%, 0); font-size: 17px;
     font-weight: 800; letter-spacing: .6px; color: #fff0c4; opacity: 0; text-align: center;
@@ -249,6 +255,7 @@
 <body>
 <div class="hud">
   <div id="vig"></div>
+  <div id="flash"></div>
 
   <div id="panel">
     <div id="title">HARVEST DAY</div>
@@ -364,7 +371,7 @@ const HEADER_HW = 3.9;                 // header half width
 const HEADER_Z = 4.3;                  // header centre, local z
 const FENCE = 70, GATE = 13;           // fence half-size, gate half width
 const BARN_Z = -100;
-const UNLOAD = new THREE.Vector3(0, 0, -80);
+const UNLOAD = new THREE.Vector3(-8, 0, -77);
 const GROUND_Y = 0.06;
 const DIRT_HALF = (N * S + 5) / 2 - 1.5;   // outer edge of the visible tilled ring
 const MAXF = 22, MAXR = 9;
@@ -781,8 +788,13 @@ const fenceSegs = [];   // collision boxes [x0,z0,x1,z1]
    Without this the unload stream falls onto a blank red wall. ---- */
 let grainHeap = null;
 {
+  /* R16: this used to stand at (0, -88.6), dead centre of the barn doorway, so
+     from every useful angle the combine hid it and the grain stream fell onto a
+     blank red wall.  It now stands out on the left of the yard, 40% bigger,
+     with a lantern and a sign, so the delivery has a subject to look at. */
   const tw = new THREE.Group();
-  tw.position.set(0, 0, -88.6);
+  tw.position.set(-13, 0, -84);
+  tw.scale.setScalar(1.4);
   world.add(tw);
   const postM = M(0x8a6234, { map: texPlank });
   for (const sx of [-1.7, 1.7]) for (const sz of [-1.7, 1.7]) {
@@ -811,6 +823,25 @@ let grainHeap = null;
   spout.castShadow = true;
   box(0.5, 5.0, 0.5, postM, -1.9, 2.5, 2.9, tw);
   box(0.5, 5.0, 0.5, postM, 1.9, 2.5, 2.9, tw);
+  /* a canvas sign on the front leg so it reads as "the grain point" at a glance */
+  const signTex = canvasTex(256, (c, s) => {
+    c.fillStyle = '#f3e6c2'; c.fillRect(0, 0, s, s);
+    c.fillStyle = '#7a4b12'; c.fillRect(6, 6, s - 12, s - 12);
+    c.fillStyle = '#f3e6c2'; c.fillRect(12, 12, s - 24, s - 24);
+    c.fillStyle = '#8a5a16'; c.font = '900 62px Trebuchet MS, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('GRAIN', s / 2, s * 0.38); c.fillText('POINT', s / 2, s * 0.66);
+  });
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 1.5),
+    new THREE.MeshLambertMaterial({ map: signTex }));
+  sign.position.set(0, 3.4, 3.05);
+  tw.add(sign);
+  /* its own lantern: at night the delivery point was invisible */
+  const lampGlass = box(0.5, 0.6, 0.5, M(0xffe6a0, { emissive: 0xffc24a }), 2.1, 5.6, 2.9, tw);
+  const towerLamp = new THREE.PointLight(0xffcf7a, 0, 26, 1.8);
+  towerLamp.position.set(0, 6.4, 2.4);
+  tw.add(towerLamp);
+  window.__towerLamp = towerLamp;
 }
 
 /* ---- hay bales ---- */
@@ -1091,20 +1122,28 @@ let pondWater;
   const pg = new THREE.PlaneGeometry(1, 1);
   pg.rotateX(-Math.PI / 2);
   /* crop-row texture so the far fields read as ploughed land, not flat slabs */
+  /* R16: one shared texture at repeat 7x7 over a 200-300 unit patch put the
+     drill rows ~35 units apart, so from the drone camera the neighbour fields
+     were flat tan rectangles with a faint smudge.  Each patch now gets its own
+     cloned texture with the repeat scaled to its size, which puts the rows at
+     roughly the same pitch as the player's own crop. */
   const texPatch = canvasTex(256, (c, s) => {
     c.fillStyle = '#ffffff'; c.fillRect(0, 0, s, s);
-    for (let i = 0; i < 26; i++) {
-      c.fillStyle = 'rgba(0,0,0,' + (0.05 + Math.random() * 0.09) + ')';
-      c.fillRect(0, i * s / 26, s, s / 52);
+    for (let i = 0; i < 34; i++) {
+      c.fillStyle = 'rgba(0,0,0,' + (0.10 + Math.random() * 0.12) + ')';
+      c.fillRect(0, i * s / 34, s, s / 40);
     }
     for (let i = 0; i < 500; i++) {
-      c.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,.07)' : 'rgba(255,255,255,.09)';
+      c.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,.10)' : 'rgba(255,255,255,.13)';
       c.beginPath(); c.arc(Math.random() * s, Math.random() * s, 2 + Math.random() * 10, 0, 7); c.fill();
     }
-  }, 7, 7);
-  const matPatch = ML(0xffffff, { map: texPatch });
+  }, 1, 1);
   for (const p of PATCH) {
-    const m = new THREE.Mesh(pg, matPatch.clone());
+    const tex = texPatch.clone();
+    tex.needsUpdate = true;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(Math.max(3, Math.round(p[2] / 9)), Math.max(3, Math.round(p[3] / 9)));
+    const m = new THREE.Mesh(pg, ML(0xffffff, { map: tex }));
     m.material.color.setHex(p[5]);
     m.position.set(p[0], 0.09, p[1]);
     m.rotation.y = p[4];
@@ -1112,7 +1151,7 @@ let pondWater;
     m.receiveShadow = false;
     world.add(m);
     /* a darker strip along one edge = a ploughed headland */
-    const s = new THREE.Mesh(pg, ML(0x9a7a4c, { map: texPatch }));
+    const s = new THREE.Mesh(pg, ML(0x9a7a4c, { map: tex }));
     s.position.set(p[0], 0.11, p[1] + p[3] * 0.42);
     s.rotation.y = p[4];
     s.scale.set(p[2] * 0.98, 1, p[3] * 0.13);
@@ -1399,31 +1438,39 @@ function paintWheat(i) {
   const g2 = 0.5 + 0.5 * Math.sin(x * 0.115 - 2.0) * Math.cos(z * 0.094 + 0.7);
   const j = (Math.sin(i * 12.9898) * 43758.5453) % 1;
   const jj = j < 0 ? j + 1 : j;
-  /* a few greener, unripe clumps break up the gold */
+  /* a few paler, sun-bleached clumps break up the gold (R16: the old "unripe"
+     clumps were green and turned the whole canopy olive under a blue sky light) */
   const unripe = (Math.sin(i * 78.233 + 1.7) * 43758.5453) % 1;
-  const ur = (unripe < 0 ? unripe + 1 : unripe) > 0.955;
+  const ur = (unripe < 0 ? unripe + 1 : unripe) > 0.965;
   /* the drill rows show up in the colour as well as the height: a shallow
      shadow in the trough between two rows gives the crop real structure.
-     The per-plant jitter is deliberately small - big jitter turns 4k plants
-     into confetti and the field reads as one flat sheet of noise. */
-  const row = Math.sin(x * 0.52), rowL = row * 0.055;
-  /* R15: the crop was rendering as a flat ORANGE carpet - hue 0.098 is orange,
-     and lightness 0.59 under a 2.05 sun + ACES washed it to pale khaki.  Deeper,
-     yellower, and with a wider dark/light spread so the drill rows read. */
-  COL_STALK.setHSL(ur ? 0.150 : 0.121 + g * 0.018, ur ? 0.42 : 0.52,
-    0.235 + g * 0.075 + jj * 0.018 + rowL * 1.1);
+     R16: the banding was 0.055 - far too weak to survive the sun + ACES, so
+     the field read as one sheet of noise.  Now 0.115 with a squarer profile
+     so the rows are crisp ridges instead of a soft wash. */
+  const rs = Math.sin(x * 0.52);
+  const row = Math.sign(rs) * Math.pow(Math.abs(rs), 0.55);
+  const rowL = row * 0.115;
+  /* R16 crop regrade.  R15 pushed lightness down to fight an orange wash and
+     landed on a dark olive/khaki moss.  The canopy has to be the brightest,
+     most saturated thing in the frame: real wheat at midday is a strong
+     golden yellow, and the blue hemisphere light drains it, so saturation is
+     pushed to ~0.95 and lightness to ~0.60 with a wide row spread. */
+  COL_STALK.setHSL(ur ? 0.135 : 0.112 + g * 0.014, ur ? 0.60 : 0.72,
+    0.315 + g * 0.075 + jj * 0.016 + rowL * 1.15);
   COL_HEAD.setHSL(
-    (ur ? 0.135 : 0.113) + g * 0.016 + g2 * 0.009 + jj * 0.006,
-    (ur ? 0.60 : 0.80) + g2 * 0.05,
-    0.480 + g * 0.095 + g2 * 0.040 + jj * 0.024 + rowL * 1.4);
+    (ur ? 0.130 : 0.118) + g * 0.012 + g2 * 0.008 + jj * 0.005,
+    (ur ? 0.78 : 0.96) + g2 * 0.04,
+    0.600 + g * 0.070 + g2 * 0.030 + jj * 0.020 + rowL * 1.5);
   /* cut ground: dark tilled soil with a little straw, so a swath reads as a
-     brown lane instead of more yellow noise */
+     brown lane instead of more yellow noise.  R16: darker still - the old
+     0.135-0.21 was close to the headland dirt, so a finished pass had almost
+     no contrast with uncut ground from the chase camera. */
   const c1 = 0.5 + 0.5 * Math.sin(i * 2.399 + 0.7);
   const c2 = (Math.sin(i * 41.11) * 12345.6789) % 1;
-  COL_CUT.setHSL(0.075 + c1 * 0.03, 0.46 + c1 * 0.20, 0.135 + c1 * 0.075 + (c2 < 0.4 ? -0.035 : 0.02));
-  /* windrow straw: bright warm gold, clearly lighter than both the standing
+  COL_CUT.setHSL(0.070 + c1 * 0.03, 0.42 + c1 * 0.18, 0.085 + c1 * 0.055 + (c2 < 0.4 ? -0.025 : 0.018));
+  /* windrow straw: pale bright gold, clearly lighter than both the standing
      crop and the cut soil, so the swath is instantly readable */
-  COL_WIND.setHSL(0.113 + c1 * 0.016, 0.90 + c1 * 0.10, 0.455 + c1 * 0.10 + (c2 < 0.4 ? -0.055 : 0.035));
+  COL_WIND.setHSL(0.122 + c1 * 0.014, 0.94 + c1 * 0.06, 0.615 + c1 * 0.08 + (c2 < 0.4 ? -0.06 : 0.04));
   stalkMesh.setColorAt(i, COL_STALK);
   headMesh.setColorAt(i, COL_HEAD);
   stubMesh.setColorAt(i, COL_CUT);
@@ -1546,6 +1593,50 @@ function shapeBox(sh) {
   return [HALF, HALF];
 }
 
+/* R16: the crop used to stop on a perfectly straight instanced-mesh edge, so
+   the plot read as a texture decal laid on the grass.  A fringe of loose,
+   leaning straw tufts is scattered on the outside of every boundary cell, which
+   frays the edge and sells the headland. */
+const FRINGE_MAX = 900;
+let fringeMesh = null;
+{
+  fringeMesh = new THREE.InstancedMesh(stalkGeo, windMaterial({ vertexColors: true }), FRINGE_MAX);
+  fringeMesh.count = 0;
+  fringeMesh.frustumCulled = false;
+  world.add(fringeMesh);
+}
+const _fm = new THREE.Matrix4(), _fq = new THREE.Quaternion(), _fe = new THREE.Euler();
+const _fv = new THREE.Vector3(), _fs = new THREE.Vector3(), _fc = new THREE.Color();
+function buildFringe() {
+  let n = 0;
+  for (let j = 0; j < N && n < FRINGE_MAX; j++) {
+    for (let i = 0; i < N && n < FRINGE_MAX; i++) {
+      const k = j * N + i;
+      if (!inField[k]) continue;
+      /* only cells that touch a non-crop cell are on the boundary */
+      const edge = !inField[clamp(i - 1, 0, N - 1) + j * N] || !inField[clamp(i + 1, 0, N - 1) + j * N]
+        || !inField[i + clamp(j - 1, 0, N - 1) * N] || !inField[i + clamp(j + 1, 0, N - 1) * N];
+      if (!edge) continue;
+      const tufts = 3;
+      for (let t = 0; t < tufts && n < FRINGE_MAX; t++, n++) {
+        const a = rnd(0, 6.283), r = rnd(0.7, 2.3);
+        _fv.set(wx[k] + Math.cos(a) * r, GROUND_Y, wz[k] + Math.sin(a) * r);
+        _fe.set(rnd(-0.30, 0.30), rnd(0, 6.283), rnd(-0.30, 0.30));
+        _fq.setFromEuler(_fe);
+        const sc = rnd(0.55, 0.95);
+        _fs.set(sc * rnd(1.4, 2.2), sc, sc * rnd(1.4, 2.2));
+        _fm.compose(_fv, _fq, _fs);
+        fringeMesh.setMatrixAt(n, _fm);
+        _fc.setHSL(0.118 + rnd(-0.012, 0.012), rnd(0.72, 0.92), rnd(0.42, 0.60));
+        fringeMesh.setColorAt(n, _fc);
+      }
+    }
+  }
+  fringeMesh.count = n;
+  fringeMesh.instanceMatrix.needsUpdate = true;
+  if (fringeMesh.instanceColor) fringeMesh.instanceColor.needsUpdate = true;
+}
+
 function buildWheat(lv) {
   const sh = lv.shape;
   needTotal = 0;
@@ -1571,6 +1662,7 @@ function buildWheat(lv) {
       paintWheat(k);
     }
   }
+  buildFringe();
   placeFieldProps(lv);
   for (let k = 0; k < COUNT; k++) {
     if (!inField[k]) continue;
@@ -2796,7 +2888,7 @@ const ui = {
   swarmRow: $('swarmRow'), swarmTxt: $('swarmTxt'),
   pops: $('pops'), lvGrid: $('lvGrid'), lvInfo: $('lvInfo'), skinRow: $('skinRow'), starBar: $('starBar'),
   starsOut: $('starsOut'), newBest: $('newBest'), bAgain: $('bAgain'), bRetry: $('bRetry'), bMenu: $('bMenu'),
-  banner: $('banner'), m1: $('m1'), m2: $('m2'), m3: $('m3'),
+  banner: $('banner'), flash: $('flash'), m1: $('m1'), m2: $('m2'), m3: $('m3'),
   bestLine: $('bestLine'), unlockLine: $('unlockLine')
 };
 
@@ -2817,6 +2909,7 @@ const MILES = [
 ];
 let unloading = false, pipeSwing = 0, pipeYaw = Math.PI, pipePitch = 0;
 let shake = 0, lastBump = 0, hitStop = 0, timeScale = 1, cutShake = 0;
+let reelSpin = 0;
 let camMode = 'follow';
 const lv = () => LEVELS[state.lv];
 
@@ -2881,6 +2974,11 @@ function popup(text, x, y, z, cls) {
 }
 
 /* big fixed banner for the headline moments (chain, milestones, delivery) */
+function flashScreen() {
+  const f = ui.flash;
+  f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+}
+
 function banner(txt, sub) {
   const b = ui.banner;
   b.innerHTML = txt + (sub ? ' <span style="font-size:20px;letter-spacing:1px;opacity:.9">' + sub + '</span>' : '');
@@ -2916,7 +3014,8 @@ function mapReset() {
   mo.fillStyle = '#a8352a';
   mo.fillRect(mp(-11), mp(BARN_Z - 8), mp(11) - mp(-11), mp(BARN_Z + 8) - mp(BARN_Z - 8));
   mo.fillStyle = '#c9b458';
-  mo.fillRect(mp(-3), mp(UNLOAD.z - 3), mp(3) - mp(-3), mp(UNLOAD.z + 3) - mp(UNLOAD.z - 3));
+  mo.fillRect(mp(UNLOAD.x - 4), mp(UNLOAD.z - 4), mp(UNLOAD.x + 4) - mp(UNLOAD.x - 4),
+    mp(UNLOAD.z + 4) - mp(UNLOAD.z - 4));
 }
 function mapCell(i) {
   mo.fillStyle = '#8a6a33';
@@ -3006,10 +3105,14 @@ function beginGame(withAuto) {
   state.intro = 2.0;
   audio.init(); audio.resume();
   if (withAuto) setAuto(true);
+  /* R16: three toasts stacked on top of each other while the HUD goal row and
+     the medal chips were already saying the same thing.  One banner with the
+     goal on it, then GO!.  Anything level-specific (crows, locusts) still gets
+     its own line later, when the player has stopped reading the intro. */
   const L = lv();
-  toast('LEVEL ' + (state.lv + 1) + '  ' + L.n.toUpperCase(), 1500);
-  setTimeout(() => { if (state.started) toast('DELIVER ' + L.target.toFixed(1) + ' t  IN  ' + fmt(L.time), 1600); }, 1550);
-  if (L.crows) setTimeout(() => { if (state.started) toast(L.crows + ' CROWS IN THE CROP', 1500); }, 3100);
+  banner('LEVEL ' + (state.lv + 1) + '  ' + L.n.toUpperCase(),
+    'DELIVER ' + L.target.toFixed(1) + ' t  ·  ' + fmt(L.time) + ' of daylight');
+  if (L.crows) setTimeout(() => { if (state.started) toast(L.crows + ' CROWS IN THE CROP', 1500); }, 4200);
   audio.chime();
 }
 
@@ -3137,7 +3240,13 @@ const TINT_MATS = [];
       seen.add(m);
       let onHarv = false;
       for (let p = o; p; p = p.parent) if (p === harv) { onHarv = true; break; }
-      TINT_MATS.push({ m, c: m.color.clone(), k: onHarv ? 0.55 : 1.0 });
+      /* R16: the crop kept its identity least of all.  A full time-of-day tint
+         turned the wheat to mud brown at sunset and to grey-blue at night, so
+         the one thing the whole game is about stopped reading as wheat.  The
+         crop now takes only a fraction of the grade (lighting and fog still
+         do the time-of-day work) while the combine keeps 0.55 as before. */
+      const isCrop = o === stalkMesh || o === headMesh || o === stubMesh || o === windMesh;
+      TINT_MATS.push({ m, c: m.color.clone(), k: isCrop ? 0.30 : onHarv ? 0.55 : 1.0 });
     }
   });
 }
@@ -3195,6 +3304,7 @@ function setSky(which) {
   const night = which === 'night';
   if (headConeL) { headConeL.visible = headConeR.visible = headLampPatch.visible = night; }
   headLamp.intensity = night ? 165 : 0;
+  if (window.__towerLamp) window.__towerLamp.intensity = night ? 90 : 0;
   skyUni.uStars.value = night ? 1 : 0;
   fireflies.visible = night;
   $('bDay').classList.toggle('on', which === 'day');
@@ -3231,7 +3341,14 @@ let cineAngle = 0, camFov = 58, camZoom = 1;
    high enough to see over the crop, and aimed far enough ahead that the sky
    and the horizon stay in shot (the old rig pitched 29 deg down, which put the
    horizon above the top of the screen - no sky at all). */
-const CAM_Y = 21.0, CAM_D = 26.5, CAM_A = 26, CAM_X = 4.2;
+/* R16 camera rework.  The old rig sat 21 up / 26.5 back and looked 3 units
+   high 26 ahead, which put the machine across the bottom fifth of the frame
+   with the header hidden behind the body - you could never see the crop being
+   eaten, which is the entire game.  Now: higher, a touch closer, aimed lower
+   and further ahead, so the pitch is ~40 degrees.  That shows the header, the
+   wall of standing wheat in front of it and the swath laid down behind it,
+   and it keeps the machine at ~22% of frame height instead of 30%+. */
+const CAM_Y = 24.0, CAM_D = 21.5, CAM_A = 20, CAM_X = 8.0;
 const wantPos = new THREE.Vector3(), wantLook = new THREE.Vector3();
 
 const BLOCKERS = [
@@ -3273,24 +3390,27 @@ function updateCamera(dt) {
     const cx = harv.position.x + Math.sin(cineAngle) * r, cz = harv.position.z + Math.cos(cineAngle) * r;
     wantPos.set(cx, 9.5 + Math.sin(cineAngle * 1.7) * 2.0, cz);
     wantLook.set(harv.position.x, 7.5, harv.position.z);
-  } else if (unloading) {
+  } else if (unloading || unloadHold > 0) {
     /* A grounded 3/4 shot of the delivery: low enough that the auger, the hopper
        and the barn door are all in frame at readable size, anchored to the unload
        pad so it does not swing around with where the player happened to stop.
        (It used to sit 16.5 up and 20 behind the machine, which framed the barn
        roof and pushed the combine off the bottom edge.) */
-    const drift = Math.sin(clockT * 0.5) * 2.2;
-    wantPos.set(UNLOAD.x + 25 + drift, 12.5, UNLOAD.z + 19);
-    wantLook.set(harv.position.x * 0.5, 6.6, (UNLOAD.z + BARN_Z + 8) / 2);
+    /* R16: anchored on the delivery point itself (the tower), from the open
+       side of the yard, low and close.  The combine, the auger and the hopper
+       are all in one frame and the barn is the backdrop instead of the subject. */
+    const drift = Math.sin(clockT * 0.45) * 1.6;
+    wantPos.set(19 + drift, 11.5, POUR_AT.z + 21);
+    wantLook.set(-6, 7.4, POUR_AT.z + 2);
   } else if (camMode === 'follow') {
     const sp = Math.abs(state.speed);
     /* pull back and open up with speed so the machine keeps its size in frame
        while the view ahead stretches out - reads as speed without nausea */
-    const D = (CAM_D + sp * 0.30) * camZoom;
-    const A = CAM_A + sp * 0.34;
+    const D = (CAM_D + sp * 0.26) * camZoom;
+    const A = CAM_A + sp * 0.30;
     wantPos.set(harv.position.x - sn * D + cs * CAM_X, CAM_Y + sp * 0.075,
       harv.position.z - cs * D - sn * CAM_X);
-    wantLook.set(harv.position.x + sn * A - cs * 1.2, 3.0, harv.position.z + cs * A + sn * 1.2);
+    wantLook.set(harv.position.x + sn * A - cs * 3.0, 1.8, harv.position.z + cs * A + sn * 3.0);
   } else if (camMode === 'over') {
     /* an angled drone shot: straight down it was a minimap with no sky, no
        horizon and no sense of scale, and the sunset button changed nothing */
@@ -3363,7 +3483,7 @@ addEventListener('wheel', (e) => {
 
 /* ============================== obstacles & collisions ============================== */
 const OB_CIRC = [{ x: 18, z: BARN_Z - 3, r: 4.6 }, { x: -38, z: -86, r: 3.8 }, { x: 34, z: -95, r: 3.4 },
-  { x: 0, z: -88.6, r: 3.1 }];
+  { x: -13, z: -84, r: 4.3 }];
 for (const b of BALES) OB_CIRC.push({ x: b[0], z: b[1], r: 2.5 });
 for (const t of TREES) OB_CIRC.push({ x: t[0], z: t[1], r: 1.6 * t[2] });
 const OB_BOX = [[-12.5, BARN_Z - 9.5, 12.5, BARN_Z + 9.5], [13.5, BARN_Z - 7.5, 22.5, BARN_Z + 1.5]]
@@ -3456,7 +3576,10 @@ function inPond(x, z) {
 }
 
 function harvestStep(now) {
-  if (!state.started || state.finished || state.over) return;
+  /* R16: cutting during the intro swoop silently banked a handful of cells the
+     player never earned (the combine spawns half on the crop), so the goal bar
+     started at 1% before a single key was pressed. */
+  if (!state.started || state.intro > 0 || state.finished || state.over) return;
   const h = state.heading, cs = Math.cos(h), sn = Math.sin(h);
   const px = harv.position.x, pz = harv.position.z;
   let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
@@ -3580,7 +3703,10 @@ function harvestStep(now) {
   const mult = clamp(1 + Math.floor(state.combo / 90), 1, 6);
   if (mult > state.mult) {
     state.mult = mult;
-    banner('CHAIN x' + mult, mult >= 4 ? 'FULL SPEED AHEAD' : 'keep cutting');
+    /* R16: a full-screen CHAIN banner on every single chain-up, sitting right
+       on top of the CHAIN chip in the panel, was noise.  Only x4 and x6 - the
+       two that actually change how the run is going - get the banner. */
+    if (mult >= 4) banner('CHAIN x' + mult, mult >= 6 ? 'UNSTOPPABLE' : 'FULL SPEED AHEAD');
     ui.comboWrap.classList.remove('cpop');
     void ui.comboWrap.offsetWidth;
     ui.comboWrap.classList.add('cpop');
@@ -3593,6 +3719,7 @@ function harvestStep(now) {
     state._warned = true;
     toast('TANK FULL - unload at the barn', 2200);
     audio.alarm();
+    flashScreen();
   }
   if (state.tank < state.tankCap * 0.9) state._warned = false;
   if (state.cut >= needTotal && !state.finished) endGame('full');
@@ -3639,9 +3766,10 @@ function tryUnload() {
   toast('Unloading grain', 1200);
 }
 const tipV = new THREE.Vector3(), aimV = new THREE.Vector3();
-const POUR_AT = new THREE.Vector3(0, 8.9, -88.6);
-let pourT = 0, unloadAmt = 0;
+const POUR_AT = new THREE.Vector3(-13, 11.6, -84);
+let pourT = 0, unloadAmt = 0, unloadHold = 0;
 function unloadStep(dt) {
+  if (unloadHold > 0) unloadHold -= dt;
   pipeSwing = damp(pipeSwing, unloading ? 1 : 0, 3.4, dt);
   if (unloading) {
     pipeTip.getWorldPosition(tipV);
@@ -3657,15 +3785,19 @@ function unloadStep(dt) {
     const T = clamp(aimV.length() / 26, 0.55, 1.35);
     /* spawn along the first third of the arc so the stream reads as a ribbon of
        grain rather than one blob sitting on the pipe mouth */
-    for (let s = 0; s < 14; s++) {
-      const f = rnd(0, 0.34);
+    /* R16: 14 kernels at 0.8-1.4 scale read as a few specks.  The delivery is
+       the reward moment of the whole loop, so it now throws a fat bright
+       ribbon of grain that is unmistakable from the chase camera too. */
+    for (let s = 0; s < 26; s++) {
+      const f = rnd(0, 0.55);
       const sx = tipV.x + (POUR_AT.x - tipV.x) * f, sy = tipV.y + (POUR_AT.y - tipV.y) * f,
         sz = tipV.z + (POUR_AT.z - tipV.z) * f;
-      grainPool.spawn(sx + rnd(-0.25, 0.25), sy + rnd(-0.25, 0.25), sz + rnd(-0.25, 0.25),
-        (POUR_AT.x - tipV.x) / T + rnd(-0.9, 0.9),
+      grainPool.spawn(sx + rnd(-0.3, 0.3), sy + rnd(-0.3, 0.3), sz + rnd(-0.3, 0.3),
+        (POUR_AT.x - tipV.x) / T + rnd(-1.1, 1.1),
         (POUR_AT.y - tipV.y) / T + 0.5 * 26 * T,
-        (POUR_AT.z - tipV.z) / T + rnd(-0.9, 0.9),
-        rnd(0.8, 1.4), T * 0.72 + rnd(0.04, 0.2), Math.random() < 0.5 ? 0xf7d460 : 0xe9ba3c, 26);
+        (POUR_AT.z - tipV.z) / T + rnd(-1.1, 1.1),
+        rnd(1.5, 2.6), T * 1.15 + rnd(0.05, 0.25),
+        Math.random() < 0.45 ? 0xffe686 : 0xffd44e, 26);
     }
     pourT -= dt;
     if (pourT <= 0) {
@@ -3683,9 +3815,19 @@ function unloadStep(dt) {
       state.delivered += t;
       state.score += Math.round(t * 120);
       banner('+' + t.toFixed(1) + ' t', 'GRAIN DELIVERED');
-      toast('GRAIN DELIVERED  ' + t.toFixed(1) + ' t', 1500);
       audio.chime();
-      shake = Math.max(shake, 0.25);
+      /* hold the delivery camera a beat after the last kernel so the player
+         gets to look at what they just did instead of snapping straight back
+         to the chase rig */
+      unloadHold = 1.6;
+      shake = Math.max(shake, 0.45);
+      hitStop = Math.max(hitStop, 0.06);
+      for (let i = 0; i < 22; i++) {
+        const a = rnd(0, 6.28);
+        grainPool.spawn(POUR_AT.x, POUR_AT.y + rnd(0, 1), POUR_AT.z,
+          Math.cos(a) * rnd(3, 9), rnd(7, 15), Math.sin(a) * rnd(3, 9),
+          rnd(1.4, 2.2), rnd(1.0, 1.6), 0xffe07a, 24);
+      }
       for (let i = 0; i < 26; i++) {
         strawPool.spawn(POUR_AT.x + rnd(-3, 3), 5 + rnd(0, 2), POUR_AT.z + rnd(-2, 2),
           rnd(-6, 6), rnd(2, 8), rnd(-4, 6), rnd(0.8, 1.5), rnd(0.6, 1.1), 0xffe08a, 20);
@@ -4001,7 +4143,9 @@ function drive(dt) {
   wheelRear.forEach(w => { w.g.rotation.x += (state.speed / w.r) * dt; });
   wheelFront.forEach(w => { w.g.rotation.x += (state.speed / w.r) * dt; });
   steerPivots.forEach(p => { p.rotation.y = damp(p.rotation.y, state.steer * 0.5, 12, dt); });
-  reel.rotation.x -= dt * (1.4 + Math.abs(state.speed) * 0.6) * (unloading ? 0.12 : 1);
+  if (reelSpin > 0) reelSpin -= dt;
+  reel.rotation.x -= dt * (1.4 + Math.abs(state.speed) * 0.6 + (reelSpin > 0 ? reelSpin * 2.4 : 0))
+    * (unloading ? 0.12 : 1);
 
   /* exhaust smoke */
   exhaustT -= dt;
@@ -4160,10 +4304,16 @@ function updateHUD() {
   const inTank = state.tank * TPC;
   /* plain language: what is at the barn, what is riding in the tank, and one
      honest percentage that counts both (the old "0% › 5%" read as a bug) */
-  ui.goalTxt.innerHTML = state.delivered.toFixed(1) + ' t at barn'
-    + (inTank > 0.05 ? ' <b style="color:#ffd76a">+ ' + inTank.toFixed(1) + ' t tank</b>' : '');
+  /* R16: "0.0 t at barn + 2.2 t tank" under a label that also said "22.7 T TO
+     THE BARN" said the same number three times and led with a zero.  Now it
+     reads as one score line - what is banked / what is needed - with the
+     undelivered tank grain as a small amber suffix, and the percentage is the
+     honest one (banked + tank) so the bar always moves as you cut. */
+  ui.goalTxt.innerHTML = '<b style="color:#fff3c4">' + state.delivered.toFixed(1) + '</b> / '
+    + L.target.toFixed(1) + ' t'
+    + (inTank > 0.05 ? ' <span style="color:#ffcf3a;font-size:11px">+' + inTank.toFixed(1) + ' in tank</span>' : '');
   ui.goalPct.textContent = gpAll + '%';
-  ui.goalLbl.innerHTML = 'GOAL &middot; ' + L.target.toFixed(1) + ' T TO THE BARN';
+  ui.goalLbl.innerHTML = 'GRAIN DELIVERED &middot; TARGET ' + L.target.toFixed(1) + ' T';
   ui.goalFill.style.width = gp + '%';
   ui.goalGhost.style.width = Math.max(gp, gpAll) + '%';
   ui.sub.innerHTML = 'LEVEL ' + (state.lv + 1) + ' &middot; ' + L.n.toUpperCase();
@@ -4240,11 +4390,17 @@ function updateHUD() {
   else if (state.left < 30) msg = 'Last <b>' + Math.max(1, Math.ceil(state.left)) + ' s</b> - deliver <b>' + needT.toFixed(1) + ' t</b> more';
   else if (state.intro > 0) msg = 'Get ready&hellip;';
   else msg = '<b>W A S D</b> drive &middot; cut wheat &middot; <b>E</b> unloads at the barn &middot; grab <b>golden sheaves</b>';
+  ui.hint._base = msg;
   if (ui.hint._m !== msg) { ui.hint.innerHTML = msg; ui.hint._m = msg; }
   ui.hint.classList.toggle('hot', hot);
+  /* R16: the permanent "W A S D drive - cut wheat - E unloads" strip sat under
+     the play area for the whole level, repeating the start screen and fighting
+     the barn arrow for attention.  It fades away once the player has had ~15 s
+     and comes back the moment there is something worth telling them. */
+  ui.hint.classList.toggle('dim', !hot && state.started && state.used > 15 && msg === ui.hint._base);
 
   const showWay = state.started && !state.finished && !state.over &&
-    (state.tank > state.tankCap * 0.45 || auto.mode === 'toBarn');
+    (state.tank > state.tankCap * 0.45 || auto.mode === 'toBarn') && d > 22;
   ui.way.classList.toggle('show', showWay);
   if (showWay) {
     const ddx = UNLOAD.x - harv.position.x, ddz = UNLOAD.z - harv.position.z;
@@ -4346,9 +4502,31 @@ function tick() {
     state.intro -= dt;
     if (state.intro <= 0) {
       state.intro = 0;
-      toast('GO!', 800);
+      /* R16: "GO!" used to be a toast and two blips while the machine sat
+         perfectly still - the first thing the player did was press W and watch
+         nothing happen for a second.  Now the green light fires: the reel
+         spins up, the exhaust cracks, the header kicks a fan of chaff and the
+         frame shakes, so the machine is already alive on frame one. */
+      flashScreen();
+      shake = Math.max(shake, 0.55);
+      hitStop = Math.max(hitStop, 0.09);
+      reelSpin = 9;
+      const fx = Math.sin(state.heading), fz = Math.cos(state.heading);
+      const rx = Math.cos(state.heading), rz = -Math.sin(state.heading);
+      for (let s = 0; s < 30; s++) {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        strawPool.spawn(harv.position.x + fx * HEADER_Z + rx * side * rnd(0, HEADER_HW),
+          GROUND_Y + rnd(0.4, 1.8), harv.position.z + fz * HEADER_Z + rz * side * rnd(0, HEADER_HW),
+          rx * side * rnd(5, 15) - fx * rnd(0, 5), rnd(6, 14), rz * side * rnd(5, 15) - fz * rnd(0, 5),
+          rnd(0.9, 1.5), rnd(0.7, 1.2), Math.random() < 0.5 ? 0xffe066 : 0xd9a238, 22);
+      }
+      for (let s = 0; s < 8; s++) {
+        puffPool.spawn(harv.position.x + rnd(-2, 2), rnd(1, 3), harv.position.z + rnd(-2, 2),
+          rnd(-3, 3), rnd(2, 5), rnd(-3, 3), rnd(1.2, 2.0), rnd(0.5, 0.9), 0xcbb389, -0.4);
+      }
       audio.tone(880, 0, 0.22, 'triangle', 0.17);
       audio.tone(1320, 0.1, 0.25, 'triangle', 0.13);
+      audio.burst(180, 0.6, 0.22, 0.4, 0.5);
     }
   }
   if (state.started && state.intro <= 0 && !state.finished && !state.over) {
