@@ -1,105 +1,109 @@
 # Sheepdog Round-Up - round notes
 
 ## Old rounds (kept in `history/`)
-- **R1/R2**: voxel meadow, block terrain, 12 flocking sheep, pen + gate + race
-  walls, bark/scatter, stamina, chase camera, Web Audio. R2 added ACES + bloom,
-  a sky dome, voxel clouds, hill bands, noise ground palette, tufts/flowers,
-  crop fields / woodland / haystacks / barn / windmill, glass HUD + minimap,
-  hearts / BAA / dust on penning.
-- **R3 - new content**: 10 levels with a curve (Sunny Meadow -> Grand Final),
-  rams (rear + charge, stun), crows (dive + panic, bark to drive off), wolves
-  (hunt/eat, bark to drive off), lambs that follow the dog, prize sheep, mud
-  patches, chain bonus, hit-stop / shake / vignette / toasts, victory camera,
-  `#all` unlock, save file.
-- **R4/R5**: colour pipeline off ACES to Neutral tone mapping, the dog rebuilt
-  as a long low collie, ground cover rewritten, warm wool palette, guidance
-  everywhere (gate shaft + chevron + rim arrows), herding fixes (fence sliding,
-  homing, gateway funnel both sides), audio bed (wind / birds / heart-beat),
-  loop polish (Enter/R, head-count denominator, restart clears FX).
+- **R1/R2**: voxel meadow, 12 flocking sheep, pen + gate + race walls, bark /
+  scatter, stamina, chase camera, Web Audio. ACES + bloom, sky dome, clouds,
+  hill bands, crop fields / woodland / haystacks / barn / windmill, glass HUD +
+  minimap, hearts / BAA / dust on penning.
+- **R3 - content**: 10 levels with a curve (Sunny Meadow -> Grand Final), rams,
+  crows, wolves, lambs, prize sheep, mud, chain bonus, hit-stop / shake /
+  vignette / toasts, victory camera, `#all` unlock, save file.
+- **R4/R5**: Neutral tone mapping, collie rebuild, ground cover rewrite, warm
+  wool palette, guidance everywhere, herding fixes, audio bed, loop polish.
+- **R6 - bugs / controls / camera**: warm charcoal dog + red bandana, clouds
+  pushed out and made emissive, ground cover thinned, minimap zoom-to-fit and
+  sizing fixed, soft shadows, gate beacon toned down, real night, crows kept out
+  of the camera sphere, camera pulled back / raised with instant yaw, tighter
+  bark rings.
 
-## Round 6 (this round) - focus: bugs, controls, camera, game feel
-Zero console errors. Verified with shot.mjs: menu, brief, level select, first
-10 s of play, walking, sprinting, bark, mid-game, night (L10), golden (L6),
-win card, fail card, and a full bot round-up of round 1 (won in 19 s).
+## Round 7 (this round) - focus: art direction
+Zero console errors. Verified with shot.mjs: title, level select, brief, first
+seconds of play, walking, sprinting, bark, mid-round, the Grand Final at night,
+the win card and the fail card.
 
-### The 10 worst problems I found this round
-1. **The dog was an unreadable navy box.** `INK 0x2b3047` under a blue sky light
-   is a blue-black; from the chase camera - the only view you ever get - it was
-   a dark rectangle with no markings. Nothing said "dog".
-2. **The clouds were grey slabs hanging over the top of the screen.** They were
-   `MeshLambert` lit from above only, so the chase camera saw their *unlit
-   undersides*: dark grey boxes clipped by the top edge of the frame.
-3. **The grass read as green confetti.** ~20 000 evenly scattered isolated
-   blades, 0.085 m wide and up to 0.46 m tall, brighter than the ground. The
-   meadow looked like it had been swept with lawn clippings.
-4. **The minimap was cut in half by the right edge of the screen.** `#mapWrap`
-   shrink-to-fit computed 87 px wide while the canvas inside it was 152 px, so
-   the whole disc overflowed the viewport and the label sat on top of it.
-5. **The minimap never showed the pen.** A fixed 46 m window meant the pen was
-   off-map on every level - the one thing you navigate to was missing.
-6. **Shadows were near-black oil stains.** hemi 0.62 / fill 0.22 against a 3.2
-   sun made every tree shadow a hard dark blob on the grass.
-7. **The gate beacon was a blown-out white column.** Additive cylinder + halo +
-   bloom read as a light leak / rendering bug, and it washed out the PEN board.
-8. **The Grand Final was bright daylight under a night sky.** R5 had lifted
-   night so much (sun 1.0, hemi 0.72, exp 1.16) that "night round-up" looked
-   like noon with stars.
-9. **Crows flew through the camera.** They orbited at y=11 at 1.7x scale while
-   the camera sits at y~10, so a crow could fill the screen with a black wing.
-10. **Controls felt floaty and the bark looked like chalk.** Camera yaw followed
-    at 3.2/s (half a second of lag on every turn), there was no speed cue at
-    all, and a bark drew a 15 m pale annulus on the grass.
+### The 10 worst problems I saw at the start of the round
+1. **The meadow was a flat plastic sheet.** One saturated green over 300 m with
+   no surface detail at all - a pure Lambert plane with vertex colours.
+2. **Grass read as scattered litter.** Even after R6, individual thin dark
+   blades fanned out radially, so every tuft was a little green claw mark on the
+   ground rather than grass.
+3. **Flowers were white paper scraps.** Cream / white 0.19 m discs, brighter
+   than the grass, scattered as loose dots.
+4. **The dog was a badger with a saddlebag.** A full-width white rump panel plus
+   a white dorsal stripe turned its back into a white rectangle; no ears, so
+   nothing said "collie" from above or behind.
+5. **Sheep were white cartons on legs.** The "fluff" bumps were the same size as
+   the body corners and sat inside the outline, so the silhouette never changed.
+6. **Every hard edge was a hard edge.** Sharp cubes lit by one directional light
+   are flat coloured rectangles - the single biggest reason the whole scene
+   read as placeholder rather than a toy farm.
+7. **The HUD was floating junk.** The clock, the yellow fuse bar and the two
+   direction pills were three unparented objects hovering over the sky; the
+   minimap label sat on top of the disc; the stamina bars were clipped at the
+   screen edge with the icons over the labels.
+8. **Every menu blurred the entire game.** A full-screen `backdrop-filter` on
+   `#overlay` softened the whole 3D view into an out-of-focus mess, so the title
+   and level select looked like a broken render.
+9. **The night sky was full of dead pixels.** `THREE.Points` without a map draws
+   hard squares; nine white squares hung over the Grand Final.
+10. **Daylight grey hills under a midnight sky.** The night hill bands stayed
+    far brighter than the sky, which read as a rendering bug, and the crop
+    fields were a uniform yellow waffle.
 
 ### What changed
-- **Dog readability rebuilt.** Warm charcoal coat (`0x3a2f26` / `0x1d1712`) -
-  never blue-black. A **red working bandana** as a three-segment cape over the
-  withers (the locator: a warm wedge you can find in a heap of wool at 20 m), a
-  narrow cream dorsal stripe, a **white rump panel** on top of the hips, a white
-  blaze over the skull, and a bigger white tail carried higher. Scale 0.94 -> 1.0.
-- **Clouds**: strong emissive so the underside reads as bright cloud, 2x bigger,
-  pushed out to 190-450 m and up to 62-108 m so they never loom over the frame.
-- **Ground cover**: blades 35% thinner and 25% shorter, 3400 tuft attempts
-  instead of 5200, colour lift cut from 0.55 to 0.34, and the density mask
-  tightened so grass grows in fbm "lush" drifts instead of uniform grit. Rocks
-  are mossy green, flowers are cream/buttercup/peach only.
-- **Minimap**: explicit wrap width (it fits now) and a **zoom-to-fit radius**
-  that always contains the dog *and* the pen, eased so it never jumps.
-  Background darkened for contrast.
-- **Lighting rebalanced**: hemi up / fill up and the sky colour desaturated on
-  every daytime look, so shadows are soft green shade instead of black holes -
-  and the wool stays warm cream instead of turning blue.
-- **Night is night again** (sun 0.62 blue moonlight, hemi 0.52, exposure 1.24,
-  darker fog) with the dog's glow raised to 0.44 and the gate lantern to 5.0 so
-  it is still playable. Dusk trimmed to match.
-- **Gate beacon toned down**: shaft opacity 0.2 -> 0.1, halo 0.55 -> 0.4 and
-  smaller, diamond less blown out. It now reads as a goal, not a bug.
-- **Camera and feel**: pulled back and raised (13.6 m / 9.6 m) with the look-at
-  pushed 8.2 m ahead, so you see the field instead of the dog's back. Camera yaw
-  follow 3.2 -> 6.5 (turns are instant). Sprint now pulls the camera back and
-  opens the FOV to 70 **and** fades in radial speed streaks.
-- **Bark**: two tight gold waves (3.6 m / 2.0 m) instead of a 15 m chalk circle,
-  a bigger dust + cut-grass burst, a smaller WOOF! sprite, and a 45 ms hit-stop.
-- **Crows**: orbit altitude 11 -> 15, radius 4-8 -> 7-12, scale 1.7 -> 1.4, and
-  a hard push out of a 9 m sphere around the camera so they can never loom.
-- **Hills** tinted towards a hazy blue-teal instead of the pale horizon colour -
-  they were grey paper cut-outs. Sky gradient reaches its blue much sooner.
-- **HUD**: the "CROW ATTACK!" banner moved to y=146 so it no longer covers the
-  PEN/FLOCK pills; the stamina/bark bar icons no longer overlap their labels.
+- **Ground**: new palette (deep shade green -> sward green -> sun-bleached straw
+  instead of three yellou-greens), a very-low-frequency fbm drift so whole
+  corners of the field are a different value, and a **code-built tiling detail
+  texture** (soft blotches + 2600 fine grass strokes, tiled 110x) multiplied
+  over the vertex colours. The field finally has a surface.
+- **Grass rebuilt twice**: clumps of 7-11 blades, all leaning the **same way**
+  (prevailing wind) instead of fanning radially, wide soft blades, colour lift
+  cut to 0.26 so grass is a texture and not an object, density raised to 4600
+  clumps in fbm drifts, plus dry straw seed-head wisps only in dry drifts.
+- **Flowers**: 7 tight single-colour drifts of buttercup / amber / orange, heads
+  a third smaller on taller stems.
+- **`rbox()` / `rboxGeo()` helper** (RoundedBoxGeometry, cached): now used for
+  every sheep, every dog part and every tree leaf clump. Soft edges catch a
+  highlight and the placeholder look is gone.
+- **Sheep**: rounded body, 15 randomly rotated fluff puffs that all break the
+  silhouette, saddle marks lowered onto the wool.
+- **Dog**: proper collie read - black saddle over the back, one smaller cream hip
+  patch, small white belly / rump / tail brush, **pricked dark ears**, red
+  bandana kept as the locator. Reads as a dog from behind, above and the side.
+- **Trees**: five species tints (olive / deep green / yellow-green) instead of
+  twelve identical broccolis, rounded leaf blobs.
+- **HUD**: clock + fuse + both direction pills are now one glass panel; the
+  minimap is a real disc with a ring and its label in a pill underneath;
+  stamina / bark live in one rounded panel.
+- **Menus**: `#overlay` backdrop-filter removed, replaced by a scrim. The farm
+  behind the title is sharp now.
+- **Sprint streaks**: fine white conic scratches replaced by a soft warm edge
+  wash outside a 52% ellipse.
+- **Night**: round additive star sprites, hill bands pulled towards the fog
+  colour and dimmed, and **every wool material** gets a warm emissive lift at
+  dusk / night so the flock you are counting does not turn into grey boulders.
+- **Crop fields**: a ploughed soil slab per field plus thinner, taller, tilted
+  stalks at a tighter pitch - a ragged golden mass instead of a waffle.
 
-### Still weak (honest list for round 7)
-- **The dog is still boxy and busy.** The red bandana + white rump + dorsal
-  stripe make it findable, but up close the joints show and the rear reads a
-  little like a saddlebag. A proper silhouette pass (fewer, larger shapes) is
-  still the best remaining art win.
-- **No crowd separation outside the pen** - twelve fleeing sheep still merge
-  into one wool mass. This is still the biggest *gameplay* weakness.
-- **Shot.mjs remains a bad player.** It won round 1 in 19 s and never lets a
-  sheep settle, so the pars and the homing behaviour are still unmeasured
-  against a human, and levels 7-10 are unverified.
-- **No dive telegraph for crows.** The notes asked for a ground shadow during a
-  dive; I only fixed their altitude/scale, so they are still hard to read.
-- **Flower patches still read as light litter** at a distance, and the mud
-  patches are hard-edged brown discs.
-- **No music.** Ambience and stings only; the win/fail jingles are arpeggios.
-- **Mud, rain and wind have no effect on the camera or audio**, so sprinting
-  through mud feels the same as sprinting on grass apart from the speed.
+### Still weak (honest list for round 8)
+- **Grass is better but still individual marks.** The right answer is probably a
+  shader-driven ground (grass colour mixed in the fragment shader with a
+  wind-animated blade normal) or a real instanced-blade system with LOD, rather
+  than thousands of little boxes. This is still the top art problem.
+- **No colour grade / post chain.** Only Neutral tone mapping + a weak bloom.
+  A subtle warm lift, a touch of contrast and a cheap SSAO / contact darkening
+  under the animals and trees would tie the whole picture together.
+- **Shadows are still single-source and hard-ish.** No ambient occlusion, so the
+  sheep and the dog float slightly on the grass and trees have no ground contact
+  darkening.
+- **The sheep are still one shape.** Twelve identical silhouettes with different
+  wool tints; no ewe-with-lamb, no heavy-fleece vs shorn variation, no per-sheep
+  size.
+- **The horizon is still paper.** The hill bands are flat instanced cones with no
+  texture, no tree-line silhouette and no aerial-perspective gradient at the
+  base.
+- **The mud patches are still hard-edged discs** in the world (they only read on
+  the minimap).
+- **No music.** Ambience and stings only.
+- **Levels 7-10 have still never been played through.** shot.mjs cannot herd, so
+  the pars are unmeasured and the difficulty curve is guesswork.
