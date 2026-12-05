@@ -164,8 +164,11 @@ html,body{margin:0;padding:0;overflow:hidden;background:#0d1626;font-family:'Ari
 .lv:hover{transform:translateY(-4px) scale(1.03);border-color:#ffd85e;box-shadow:0 16px 34px rgba(4,10,24,.6)}
 .lv.lock{opacity:.85;cursor:default;filter:saturate(.78) brightness(.8)}
 .lv .thumb{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.lv .capT{position:absolute;left:6px;top:6px;font-size:9.5px;letter-spacing:1px;color:#eaf4ff;
- background:rgba(8,18,38,.62);border-radius:8px;padding:2px 7px;opacity:.95}
+/* R16: the stat header wrapped onto two lines ("· 3 CP" alone on the second) and sat on top of
+   the thumbnail. It is now one nowrap line pinned to the BOTTOM of the thumbnail. */
+.lv .capT{position:absolute;left:6px;right:6px;bottom:6px;font-size:9px;letter-spacing:.6px;color:#eaf4ff;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;
+ background:rgba(8,18,38,.68);border-radius:8px;padding:3px 6px;opacity:.95}
 .lv .tgs{min-height:16px;margin:-2px 0 2px}
 .tg{display:inline-block;font-size:9.5px;letter-spacing:.6px;padding:2px 6px;border-radius:8px;margin:0 2px;
  background:rgba(255,214,90,.9);color:#3a2200;font-weight:bold;vertical-align:middle}
@@ -197,7 +200,9 @@ html,body{margin:0;padding:0;overflow:hidden;background:#0d1626;font-family:'Ari
 /* --- bonus objectives --- */
 /* R12 HUD PASS — the bonus stack was three grey pills with no label, which read as debug
    output. It is now a titled glass panel with a gold rule and a state dot per objective. */
-#bonus{position:absolute;top:84px;left:22px;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+/* R16: the bonus column started at y=84 and its 9px label sat underneath the level chip, so
+   "BONUS OBJECTIVES" was half-eaten for the whole run. Dropped clear of it. */
+#bonus{position:absolute;top:96px;left:22px;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
 #bonus::before{content:'BONUS OBJECTIVES';font-size:9px;letter-spacing:2.6px;color:#7fa6d8;font-weight:bold;
  margin:0 0 1px 3px;text-shadow:0 1px 3px #000a}
 .bn{padding:4px 11px 4px 9px;border-radius:11px;font-size:11px;font-weight:bold;letter-spacing:.7px;white-space:nowrap;
@@ -838,7 +843,10 @@ function popText(txt,wx,wy,wz,big=0){
  p.el.textContent=txt;p.el.style.fontSize=(big?38:26)+'px';
  p.el.style.color=big?'#ffe27a':'#ffd23e';
  p.el.style.animation='none';void p.el.offsetWidth;p.el.style.animation='popk .34s ease-out';
- p.sx=(_pv.x*.5+.5)*innerWidth;p.sy=(-_pv.y*.5+.5)*innerHeight;
+ /* R16: a pop for something 6 m in front of you projected to the very bottom of the frame and
+    landed on top of the control hint bar. Clamped into the playable band. */
+ p.sx=clamp((_pv.x*.5+.5)*innerWidth,90,innerWidth-90);
+ p.sy=clamp((-_pv.y*.5+.5)*innerHeight,90,innerHeight-140);
  p.el.style.left=p.sx+'px';p.el.style.top=p.sy+'px';p.el.style.opacity=1;
 }
 function updatePops(dt){for(const p of pops){if(p.t>0){p.t-=dt*.9;p.el.style.opacity=Math.max(0,p.t);p.el.style.top=(p.sy-(1-p.t)*60)+'px'}}}
@@ -1042,9 +1050,13 @@ function buildWorld(li){
     half of every hillside the same value as the lit half. The fill is now dimmer and the key
     hotter, and the shadow is softer-but-larger-radius so tree shadows read as long soft
     rakes across the snow. This is what gives the frame its shape. */
- hemi.intensity=night?.40:(foggy?.48:.23);
- hemi.color.set(night?0x4e6cae:(foggy?0xb9c9dc:0x5f93e0));
- hemi.groundColor.set(night?0x141f36:(foggy?0x6c7d95:0x43548a));   /* violet-grey bounce, not blue */
+ /* R16: the sky fill was 0.23 in daylight and the exposure 0.82, so every surface facing away
+    from the sun rendered as near-black navy. The banks are 40 % of the frame and they were
+    reading as painted cardboard walls. Real snow bounces a LOT of light: the fill is now
+    roughly double and the exposure is up, so shadow is BLUE SNOW IN SHADE, not a hole. */
+ hemi.intensity=night?.46:(foggy?.56:.58);
+ hemi.color.set(night?0x4e6cae:(foggy?0xb9c9dc:0x8fbcf5));
+ hemi.groundColor.set(night?0x141f36:(foggy?0x8496ad:0x6d80b8));   /* violet-grey bounce, not blue */
  /* R15: the key light was a saturated amber (0xffe6c6) at 6.4, and ACES + the warm split-tone
     grade turned every square metre of snow into BEIGE SAND. The sun is now pulled 45 % toward
     white so the snow keeps its blue-white body and only the shadows carry the colour. */
@@ -1063,7 +1075,7 @@ function buildWorld(li){
  gradePass.uniforms.uVig.value=night?.75:(foggy?.55:.62);
  gradePass.uniforms.uLift.value=night?1:.55;
  gradePass.uniforms.uContrast.value=foggy?.98:1.30;
- renderer.toneMappingExposure=LV.expo=night?.96:(foggy?.88:.82);
+ renderer.toneMappingExposure=LV.expo=night?1.00:(foggy?.94:.95);
  bloom.strength=night?.85:(foggy?.35:.5);
  bloom.threshold=night?2.4:(foggy?4.0:5.2);
 
@@ -1111,8 +1123,9 @@ function buildWorld(li){
     contrast, so the whole hillside went the same colour once the grade was applied. */
  /* R15: lit snow was 0xfffdf3 (a warm cream) which, under the amber key, baked sand into the
     mesh before a single pixel was drawn. Lit snow is now a cool blue-white. */
- const cSnow=new THREE.Color(night?0xa8c4ee:0xf4faff),cShade=new THREE.Color(night?0x16244a:0x6f96d8),
-       cDeep=new THREE.Color(night?0x0a1226:0x27427f),
+ /* R16: shade/deep lifted ~35 % — baked dark AND lit dark made the banks pure black-blue. */
+ const cSnow=new THREE.Color(night?0xa8c4ee:0xf4faff),cShade=new THREE.Color(night?0x27406e:0x8db2ea),
+       cDeep=new THREE.Color(night?0x121d38:0x4668b0),
        cPow=new THREE.Color(night?0x2f5187:0x8fc0f0),cIce=new THREE.Color(night?0x3f6ea8:0x8fd0f2),
        cRock=new THREE.Color(night?0x161f33:0x4c5670),cRock2=new THREE.Color(night?0x222c48:0x8a93a8),
        _tc=new THREE.Color();
@@ -1180,9 +1193,19 @@ function buildWorld(li){
   gateObjs.push(makeGate(gx,gz,gap,i));
   gz+=Math.max(38,(LV.len-150)/LV.gates)*(i<3?1.12:1);
  }
- for(let i=0;i<LV.kick;i++){
-  const z=90+i*((LV.len-150)/Math.max(1,LV.kick-.35)),x=(i%2?1:-1)*LV.halfW*.42;
-  kickers.push(makeKicker(clamp(x,-LV.halfW+6,LV.halfW-6),z));
+ /* R16: mountain 1 had THREE kickers over 900 m and every one of them sat 9 m off the racing
+    line, so a normal run never left the ground once — the entire trick half of the game (and
+    the "6 TRICKS" bonus) was invisible in the first minute. Kickers are now ~70 % more
+    frequent and every third one sits ON the fall line, so air comes round every ~20 s and a
+    skilled line gets it every ~8 s. */
+ {
+  const NK=Math.round(LV.kick*1.7)+1;
+  for(let i=0;i<NK;i++){
+   const z=90+i*((LV.len-160)/Math.max(1,NK-.35));
+   const onLine=i%3===2;
+   const x=onLine?(rnd()-.5)*3:(i%2?1:-1)*LV.halfW*.42;
+   kickers.push(makeKicker(clamp(x,-LV.halfW+6,LV.halfW-6),z));
+  }
  }
 
  /* ---- NEW CONTENT: ice patches, logs, air rings, boost strips ---- */
@@ -1419,7 +1442,12 @@ function buildWorld(li){
    /* R15: hue .455 is TEAL — with the warm grade it came out mint plastic. True alpine spruce
       sits at hue .36-.40 (blue-green), very low lightness, and the darkest instances are pushed
       almost to the shadow colour so the forest has depth instead of one flat green wall. */
-   col.setHSL(night?.50:(.365+v*.045),night?.40:(.48+v*.22),night?(.075+v*.025):(.072+v*.038));
+   /* R16: measured with a debug red — the instance colour DOES reach the shader, but the grade
+      pass has uLift .55, which raises every dark value by roughly a third of the frame range.
+      A "dark spruce" albedo therefore landed on the screen as mid mint. The needles are now
+      far darker AND much less saturated (hue .34, sat .30) so after the lift they read as a
+      muted blue-green conifer instead of toy plastic. */
+   col.setHSL(night?.52:(.34+v*.03),night?.30:(.30+v*.16),night?.035:(.030+v*.018));
    V.set(x,terrH(x,z)-.35,z);M.compose(V,Q,S);
    for(let k=0;k<tierG.length;k++){lI[k].setMatrixAt(i,M);lI[k].setColorAt(i,col)}
    V.set(x,terrH(x,z)-.35+.1*s,z);M.compose(V,Q,S);
@@ -1549,6 +1577,32 @@ function buildWorld(li){
     cap.position.set(c.position.x,hh*.91,c.position.z);cap.rotation.y=c.rotation.y;cap.scale.set(1,1,.62);g.add(cap);
    }
    g.position.set(px,-pz*LV.slope-10,pz);world.add(g);
+  }
+ }
+ /* ---- R16: THE VALLEY HEAD. Eleven rounds kept every ridge out of the fall line (fair — a
+    cone at the vanishing point reads as a party hat on the piste) and the result was that the
+    middle third of every frame was an empty gradient. Looking DOWN a slope you should see the
+    valley and a far ridge closing it off, so there is now a wide, LOW, heavily-hazed silhouette
+    band right down the fall line at 1.5-2.4 km: low enough and pale enough to read as
+    atmosphere, tall enough to give the sky an edge. */
+ {
+  const far1=new THREE.MeshBasicMaterial({color:night?0x1b2947:mixHex2(0x7f97bd,haze,.90),fog:false});
+  const far2=new THREE.MeshBasicMaterial({color:night?0x24365c:0x9db2d2,fog:false});
+  const capF=new THREE.MeshBasicMaterial({color:night?0x3a527e:mixHex2(0xdce8f8,haze,.88),fog:false});
+  const zm=LV.len*.5;
+  for(let i=0;i<16;i++){
+   const t=(i/15-.5)*2;                       /* -1..1 across the fall line */
+   const px=t*(1500+rnd()*900), pz=zm+1500+rnd()*900-Math.abs(t)*420;
+   const h=150+rnd()*190,r=430+rnd()*300;
+   const g=new THREE.Group();
+   for(let k=0;k<3;k++){
+    const rr=r*(k===0?1:k===1?.7:.5),hh=h*(k===0?1:k===1?.78:.6);
+    const c=new THREE.Mesh(new THREE.ConeGeometry(rr,hh,6),k?far1:far1);
+    c.position.set(k===0?0:(k===1?r*.55:-r*.5),hh*.5,0);c.rotation.y=rnd()*3;c.scale.set(1,1,.7);g.add(c);
+    const cp=new THREE.Mesh(new THREE.ConeGeometry(rr*.3,hh*.22,6),capF);
+    cp.position.set(c.position.x,hh*.9,0);cp.rotation.y=c.rotation.y;cp.scale.set(1,1,.7);g.add(cp);
+   }
+   g.position.set(px,-pz*LV.slope*.7-40,pz);world.add(g);
   }
  }
  for(let ring=0;ring<3;ring++){
@@ -2341,7 +2395,11 @@ function makeGate(x,z,gap,i){
     chord through every roll and read as a floating white sheet */
  /* R15: the line was 16 m WIDER than the piste and additive at .42, so seen from a low camera
     it smeared into a screen-wide coloured band across the hillsides. Piste width, softer. */
- const LW=LV.halfW*2-1,SEG=26;
+ /* R16: even at piste width this additive stripe is a 40 m translucent slab lying at a grazing
+    angle to a 3 m tall camera, and with bloom it smeared into a pink rainbow arch across the
+    whole frame on every gate pass. It is now only as wide as the gap plus a metre of margin —
+    which is also what it is actually telling you. */
+ const LW=gap+2.4,SEG=10;
  const lineG=new THREE.PlaneGeometry(LW,1.6,SEG,1);lineG.rotateX(-Math.PI/2);
  {
   const lp=lineG.attributes.position;
@@ -2352,7 +2410,7 @@ function makeGate(x,z,gap,i){
   lp.needsUpdate=true;lineG.computeBoundingSphere();
  }
  const line=new THREE.Mesh(lineG,new THREE.MeshBasicMaterial({
-  color:gcol,transparent:true,opacity:.40,depthWrite:false,side:THREE.DoubleSide,
+  color:gcol,transparent:true,opacity:.34,depthWrite:false,side:THREE.DoubleSide,
   blending:THREE.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-5}));
  /* (R5 "luminous gate line" was built here and then left visible=false forever, so it never
     rendered on a single frame. It is the only thing that tells you the line you must hit.) */
@@ -2373,14 +2431,13 @@ function makeGate(x,z,gap,i){
     washed the snow magenta. It is now a tight, low-contrast chevron ring on the snow plus a
     small floating diamond — a marker, not a lamp. */
  const beam=new THREE.Group();
- const bulb=new THREE.Mesh(new THREE.OctahedronGeometry(.38),new THREE.MeshBasicMaterial({color:gcol,toneMapped:false}));
- const halo=new THREE.Mesh(new THREE.SphereGeometry(.62,10,7),new THREE.MeshBasicMaterial({color:gcol,transparent:true,opacity:.13,depthWrite:false,blending:THREE.AdditiveBlending}));
+ const bulb=new THREE.Mesh(new THREE.OctahedronGeometry(.26),new THREE.MeshBasicMaterial({color:gcol,toneMapped:false}));
+ const halo=new THREE.Mesh(new THREE.SphereGeometry(.44,10,7),new THREE.MeshBasicMaterial({color:gcol,transparent:true,opacity:.10,depthWrite:false,blending:THREE.AdditiveBlending}));
  beam.add(bulb);beam.add(halo);
  /* a thin needle of light instead of a fat shaft */
- const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.11,.34,5.2,7,1,true),new THREE.MeshBasicMaterial({color:gcol,
-  transparent:true,opacity:.10,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
- shaft.position.y=-2.9;beam.add(shaft);
- beam.position.set(x,py+7.4,z);g.add(beam);
+ /* R16: the shaft + halo + bloom turned the next-gate marker into a 200 px pink lollipop with
+    a light column down the middle of the piste. It is a marker: small diamond, no column. */
+ beam.position.set(x,py+5.6,z);g.add(beam);
  /* a pulsing ring painted on the snow right under the gate line: the "aim here" cue */
  const aimRing=new THREE.Mesh(new THREE.RingGeometry(gap*.42,gap*.52,28),new THREE.MeshBasicMaterial({
   color:gcol,transparent:true,opacity:.5,depthWrite:false,side:THREE.DoubleSide,
@@ -2551,7 +2608,9 @@ function renderMirror(){
 }
 
 /* ---------- rider ---------- */
-const rider=new THREE.Group();rider.scale.setScalar(1.3);scene.add(rider);
+/* R16: 1.3 was a giant. The rider is 1.15 now and the camera is further back, so the body
+   reads as a person on a board instead of a monument. */
+const rider=new THREE.Group();rider.scale.setScalar(1.15);scene.add(rider);
 const rBody=new THREE.Group();rider.add(rBody);
 const rLean=new THREE.Group();rBody.add(rLean);
 let scarfTail=null,rArmL=null,rArmR=null,rTorso=null;
@@ -2588,8 +2647,13 @@ let scarfTail=null,rArmL=null,rArmR=null,rTorso=null;
  /* --- torso --- */
  const jacket=M(0xe8442e,.55),sleeve=M(0xb62d1c,.6);
  rTorso=new THREE.Group();rTorso.position.set(0,.86,-.06);rTorso.rotation.y=.42;rLean.add(rTorso);
- const torso=new THREE.Mesh(cap(.24,.4,5,14),jacket);
- torso.rotation.x=-.2;torso.castShadow=true;rTorso.add(torso);
+ const torso=new THREE.Mesh(cap(.235,.42,5,14),jacket);
+ torso.rotation.x=-.22;torso.scale.set(1,1,.86);torso.castShadow=true;rTorso.add(torso);
+ /* R16: a dark side panel + a hood bulge break the "red ball" read on the back. */
+ const sidep=new THREE.Mesh(new THREE.BoxGeometry(.055,.34,.30),M(0x1d2b47,.7));
+ sidep.position.set(0,-.02,-.02);sidep.scale.set(1,1,1.05);rTorso.add(sidep);
+ const hood=new THREE.Mesh(new THREE.SphereGeometry(.155,12,10),M(0x8f2416,.65));
+ hood.position.set(0,.20,-.16);hood.scale.set(1.15,.7,.8);rTorso.add(hood);
  const chest=new THREE.Mesh(new THREE.BoxGeometry(.4,.09,.32),M(0xf4f7ff,.5));
  chest.position.set(0,.08,.14);chest.rotation.x=-.2;rTorso.add(chest);
  const hem=new THREE.Mesh(new THREE.CylinderGeometry(.25,.22,.15,12),M(0x1d2b47,.7));
@@ -2601,14 +2665,26 @@ let scarfTail=null,rArmL=null,rArmR=null,rTorso=null;
  const bn=new THREE.Mesh(new THREE.BoxGeometry(.16,.16,.06),M(0x16233d,.6));
  bn.position.set(0,-.02,-.258);rTorso.add(bn);
  /* --- arms angled down and back --- */
- rArmL=new THREE.Group();rArmL.position.set(-.26,.12,-.02);rTorso.add(rArmL);
- rArmR=new THREE.Group();rArmR.position.set(.26,.12,-.02);rTorso.add(rArmR);
+ /* R16 ARMS: a real two-segment arm with an elbow. The old one was a single capsule rotated
+    63° outward with a floating ball at the end, so from the chase camera the rider was a red
+    blob with two blue marbles stuck out sideways — a T-pose, every frame. Now: shoulder pad,
+    upper arm angled down, a bent elbow, a forearm coming forward, mitt near the hip. The
+    shoulder group is exposed so the pose code can tuck the arms in and pull a grab. */
+ const shoulderM=M(0x8f2416,.6);
+ rArmL=new THREE.Group();rArmL.position.set(-.245,.15,-.01);rTorso.add(rArmL);
+ rArmR=new THREE.Group();rArmR.position.set(.245,.15,-.01);rTorso.add(rArmR);
  [[rArmL,-1],[rArmR,1]].forEach(function(pr){
   const arm=pr[0],s=pr[1];
-  const up=new THREE.Mesh(cap(.075,.28),sleeve);
-  up.position.set(s*.1,-.06,0);up.rotation.z=s*1.1;up.rotation.x=-.35;up.castShadow=true;arm.add(up);
-  const mitt=new THREE.Mesh(new THREE.SphereGeometry(.085,10,8),M(0x2b6cb0,.6));
-  mitt.position.set(s*.34,-.19,-.11);arm.add(mitt);
+  const pad=new THREE.Mesh(new THREE.SphereGeometry(.115,12,10),shoulderM);
+  pad.scale.set(1,.85,1);pad.castShadow=true;arm.add(pad);
+  const up=new THREE.Mesh(cap(.072,.20),sleeve);
+  up.position.set(s*.055,-.145,0);up.rotation.z=s*.30;up.castShadow=true;arm.add(up);
+  const fore=new THREE.Group();fore.position.set(s*.11,-.27,-.02);arm.add(fore);
+  const fm=new THREE.Mesh(cap(.062,.17),sleeve);
+  fm.position.set(0,-.09,.07);fm.rotation.x=-.85;fm.castShadow=true;fore.add(fm);
+  const mitt=new THREE.Mesh(new THREE.SphereGeometry(.082,10,8),M(0x1f4f96,.55));
+  mitt.position.set(0,-.16,.20);fore.add(mitt);
+  arm.userData.fore=fore;
  });
  /* --- head: helmet, goggle lens, pom --- */
  const headG=new THREE.Group();headG.position.set(.02,1.27,.02);rLean.add(headG);
@@ -2671,7 +2747,7 @@ function setMode(d){duelOn=d;
 let P=null,runT=0,shake=0,hitstop=0,goTimer=0,landT=0,hintT=9;
 let crashT=0,crashSpin=0,crashBounce=0;
 const camPos=new THREE.Vector3(),camLook=new THREE.Vector3(),_look=new THREE.Vector3(),_av=new THREE.Vector3();
-let camRoll=0,camInit=false,camKick=0;
+let camRoll=0,camInit=false,camKick=0,tuckFov=0;
 function newRun(li){
  hideScreens();musicStart();
  buildWorld(li);makeSnowfall();
@@ -3244,6 +3320,12 @@ function update(dt){
     if(mode!=='play')return;
     if(hard){mist.burst(pl.x,pl.y+.5,pl.z,12,4.5,.93,.96,1,.9,4,2);ring(pl.x,pl.y,pl.z,3,0xffffff,.4,.6);pl.speed*=.85}
     shake=Math.max(shake,hard?.45:.2);
+    /* R16 GAME FEEL: landing was the only moment in the run with no body reaction at all.
+       The rider now absorbs the impact (knees buckle, board compresses) and the camera takes a
+       vertical punch, so a landing feels like a landing. */
+    _landSquash=clamp(.25+Math.abs(pl.vy)*.02,.25,.9);
+    camKick=Math.max(camKick,.18+clamp(-pl.vy*.012,0,.35));
+    spray.burst(pl.x,pl.y+.15,pl.z,10,3.2,1,1,1,.45,7,1.5);
    }
    pl.vy=0;pl.air=0;
   }
@@ -3402,13 +3484,66 @@ function update(dt){
  const lean=pl.grounded?clamp(aDiff(pl.heading,pl.va)*1.6,-1,1):0;
  rBody.rotation.z=lerp(rBody.rotation.z,lean*.55,1-Math.exp(-dt*10));
  rBody.rotation.x=lerp(rBody.rotation.x,pl.grounded?(pl.charging?.45*pl.charge:0):clamp(-pl.vy*.035,-.45,.75),1-Math.exp(-dt*9));
- const sq=pl.grounded&&pl.charging?1-pl.charge*.22:1;
+ /* R16: at .22 the full charge squashed the rider into a pancake and the board read as a
+    separate plank floating under him. .13 crouches without detaching the body from the deck. */
+ const sq=pl.grounded&&pl.charging?1-pl.charge*.13:1;
  rBody.scale.set(2-sq,sq,2-sq);
+ poseRider(dt,pl);
  trailBuild(pl.grounded&&pl.speed>6);
  updateSpeedLines(dt,pl);
  updateLandMark(dt,pl);
  updateDial(pl);
  updateCam(dt);updateHUD();
+}
+/* ---------- R16 RIDER POSE ----------
+   Every frame the body was frozen in the same modelled stance, so at 120 km/h the rider looked
+   like a parked mannequin: arms rigid, knees straight, no reaction to tucking, carving, ollie
+   charge, grabbing or landing. This drives the shoulders, the elbows, the torso and the head
+   from the actual state, smoothed, so the body now reads as something being ridden. */
+let _poseT=0,_landSquash=0;
+function poseRider(dt,pl){
+ _poseT+=dt;
+ const air=!pl.grounded, k=1-Math.exp(-dt*11);
+ const tuck=air?0:(keys.ArrowUp||keys.KeyW)?1:0;
+ const charge=pl.charging?pl.charge:0;
+ const lean=air?0:clamp(aDiff(pl.heading,pl.va)*1.5,-1,1);
+ /* shoulders: tucked = arms in and low, air = arms out for balance, grab = right hand to the board */
+ let axT=.10+charge*-.35, azT=0, foreT=-.15;
+ if(tuck){axT=-.55;foreT=-.75}
+ if(charge>0){axT=-.9*charge;foreT=-.2}
+ if(air){
+  axT=-.42+clamp(-pl.vy*.05,-.35,.5);
+  azT=clamp(pl.spinV*.035,-.5,.5);
+  foreT=-.5;
+  if(pl.grabT>.15){axT=-1.5;foreT=-1.5}
+ }
+ if(rArmL){
+  rArmL.rotation.x=lerp(rArmL.rotation.x,axT*(tuck?1:1)-lean*.25,k);
+  rArmR.rotation.x=lerp(rArmR.rotation.x,axT+lean*.25,k);
+  rArmL.rotation.z=lerp(rArmL.rotation.z,-.12-azT,k);
+  rArmR.rotation.z=lerp(rArmR.rotation.z,.12+azT+(pl.grabT>.15?.9:0),k);
+  const fl=rArmL.userData.fore,fr=rArmR.userData.fore;
+  if(fl)fl.rotation.x=lerp(fl.rotation.x,foreT,k);
+  if(fr)fr.rotation.x=lerp(fr.rotation.x,foreT-(pl.grabT>.15?.5:0),k);
+ }
+ /* torso: hunch forward when tucked, twist a little into the carve */
+ if(rTorso){
+  rTorso.rotation.x=lerp(rTorso.rotation.x,.42*tuck+charge*.35+(air?-.18:0),k);
+  rTorso.rotation.y=lerp(rTorso.rotation.y,.42+lean*.35,k);
+ }
+ /* the whole body sinks in a tuck and pops on an ollie release */
+ _landSquash=Math.max(0,_landSquash-dt*3.4);
+ const sink=.16*tuck+.04*charge-_landSquash*.5;
+ rLean.position.y=lerp(rLean.position.y,-sink,k);
+ /* knees: the legs are parented to the board, so the crouch is faked by rotating the whole
+    lean group and letting the boots stay on the deck */
+ rLean.rotation.x=lerp(rLean.rotation.x,tuck*.20+(air?-.12:0),k);
+ /* scarf whips with speed and air */
+ if(scarfTail){
+  const w=Math.sin(_poseT*11)*.22*clamp(pl.speed/26,0,1);
+  scarfTail.rotation.x=lerp(scarfTail.rotation.x,.42+(air?.7:0)+w*.4,k);
+  scarfTail.rotation.y=lerp(scarfTail.rotation.y,-lean*.5+w,k);
+ }
 }
 function updateCam(dt){
  const pl=P,t=clamp(dt,.001,.05);
@@ -3423,8 +3558,11 @@ function updateCam(dt){
  /* R12: pulled back and up. At dist 3.35 / h 2.15 the rider's helmet covered the landing zone
     on every kicker and the bottom 40 % of the frame was blank snow. A metre further back and
     half a metre higher frames the rider, the line and the landing together. */
- const dist=4.5+spd*.05+air*1.7+crm*4.2;
- const h=2.62+air*1.05+clamp(pl.vy*.045,-.5,1.0)+crm*2.6;
+ /* R16: the rider filled 30 % of the frame height dead-centre and hid the line, the landing
+    and every gate. Pulled back 1.5 m and up 0.5 m: the rider is now ~20 % of the frame and
+    you can see the terrain you are about to hit. */
+ const dist=5.6+spd*.05+air*1.9+crm*4.0;
+ const h=3.05+air*1.15+clamp(pl.vy*.045,-.5,1.0)+crm*2.6;
  /* camera sits behind but biased toward the fall line: keeps the mountain readable */
  let cdx=Math.sin(pl.va),cdz=Math.cos(pl.va);
  cdx*=.82;cdz=cdz*.82+.24;
@@ -3437,7 +3575,7 @@ function updateCam(dt){
  /* The camera used to look at the rider's chest, which put the horizon in the middle of the
     frame and left 40% of the screen as blank sky. Aiming well DOWN the fall line puts the
     snow, the gates and the landing in view and pushes the horizon to the top fifth. */
- const la=9+spd*.34;
+ const la=11+spd*.36;
  /* blend the look direction toward the fall line so the horizon stays readable when carving across */
  let lx=Math.sin(pl.va)*.76, lz=Math.cos(pl.va)*.76+.30;
  const ll=Math.hypot(lx,lz);lx/=ll;lz/=ll;
@@ -3452,7 +3590,11 @@ function updateCam(dt){
  camera.lookAt(camLook);
  if(!location.hash.includes('cam')){
   camKick=Math.max(0,camKick-dt*3.2);
-  const want=49+clamp(spd,0,34)*.34+air*2.5+camKick*6;
+  /* R16: the lens only ever widened with speed. Tucking now pushes the FOV out on its own, so
+     the player FEELS the tuck in the first 10 seconds without reading a number. */
+  const tk=(mode==='play'&&pl.grounded&&(keys.ArrowUp||keys.KeyW))?1:0;
+  tuckFov=lerp(tuckFov,tk*5.5,1-Math.exp(-dt*5));
+  const want=49+clamp(spd,0,34)*.34+air*2.5+camKick*6+tuckFov;
   camera.fov=lerp(camera.fov,want,1-Math.exp(-dt*3));camera.updateProjectionMatrix();
  }
  skyDome.position.copy(camera.position);
@@ -3721,7 +3863,7 @@ function toSelect(){
   if(L.ring>=4)tags.push('<span class="tg ring">&#9711; AIR RINGS</span>');
   if(L.mogul)tags.push('<span class="tg">&#8767; MOGULS</span>');
   d.innerHTML='<div class="cap" style="'+cap+'"><img class="thumb" src="'+thumbCanvas(L,i,unlocked(i))+'" alt="">'+
-   '<span class="capT">'+L.gates+' gates &middot; '+L.len+' m &middot; '+L.time+'s &middot; 3 CP'+(unlocked(i)&&cl?' &nbsp;<b style="color:#7dffc0">&#10004;</b>':'')+'</span></div>'+
+   '<span class="capT">'+L.gates+' gates &middot; '+L.len+' m &middot; '+L.time+'s'+(unlocked(i)&&cl?' &nbsp;<b style="color:#7dffc0">&#10004;</b>':'')+'</span></div>'+
    '<div class="n">'+(unlocked(i)?(i+1)+'. '+L.name:'&#128274; '+L.name)+'</div>'+
    '<div class="tgs">'+tags.slice(0,2).join('')+'</div>'+
    '<div class="st">'+(unlocked(i)?s:'')+
@@ -3855,7 +3997,7 @@ function loop(){
    const target=(d<55?clamp((d-15)/40,0,1):1)*want;
    if(Math.abs(target-u.fade)>.02){u.fade=lerp(u.fade,target,.35);
     for(const m of u.fadeMats){m.opacity=m===u.fadeMats[0]?.35+.65*u.fade:u.fade}}}
-  if(u.beam.visible){u.beam.position.y=terrH(u.x,u.z)+7.4+Math.sin(runT*2.4+u.z)*.3;
+  if(u.beam.visible){u.beam.position.y=terrH(u.x,u.z)+5.6+Math.sin(runT*2.4+u.z)*.3;
    u.beam.children[1].scale.setScalar(1+Math.sin(runT*5)*.12);
    u.aimRing.material.opacity=.34+Math.sin(runT*5)*.16;
    u.aimRing.scale.setScalar(1+Math.sin(runT*3)*.05)}
