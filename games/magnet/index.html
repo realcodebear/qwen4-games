@@ -130,8 +130,12 @@ button:active{transform:translateY(2px);box-shadow:0 2px 0 #7a3c10}
 .lv.cur{border-color:var(--amber);box-shadow:0 0 16px rgba(255,160,60,.45)}
 .stars{font-size:36px;letter-spacing:8px;color:#4d3218;margin:8px 0}
 .stars .on{color:#ffd23e;text-shadow:0 0 16px rgba(255,210,60,.8)}
-.ftxt{position:fixed;z-index:6;font-weight:bold;font-size:21px;color:#ffe27a;letter-spacing:1px;
- text-shadow:0 2px 0 #6d3410,0 3px 10px #000;pointer-events:none;display:none;transform:translate(-50%,-50%)}
+/* ROUND 19: the pop-ups were 21 px amber with a soft shadow straight onto sunlit dirt — over a
+   bright bed they washed out completely. They now carry a hard dark outline and a solid backing
+   glow, so a score never disappears into the yard it was scored in. */
+.ftxt{position:fixed;z-index:6;font-weight:bold;font-size:20px;color:#ffe27a;letter-spacing:1px;
+ -webkit-text-stroke:3px rgba(24,11,4,.85);paint-order:stroke fill;
+ text-shadow:0 2px 0 #6d3410,0 3px 12px rgba(0,0,0,.95);pointer-events:none;display:none;transform:translate(-50%,-50%)}
 /* shift briefing toast */
 /* briefing card: pinned high and clear of the load, on a solid plate so it is always readable */
 #toast{position:fixed;bottom:92px;left:50%;transform:translateX(-50%);width:min(560px,60vw);text-align:center;z-index:6;
@@ -386,6 +390,16 @@ const LEVELS=[
  // round 14 also re-seasons the middle of the campaign: the coil / iron / smelter / last shifts
  // now carry copper and jammers, so shifts 13-16 are not the same yard with a bigger number.
 ];
+// ROUND 19 — THE LADDER WAS RE-MEASURED. R9 tuned every target against a bot that COULD NOT DRIVE
+// (the gantry position bug of R16-R18), so the numbers had never been checked against a real run.
+// With a working gantry the in-game autopilot hauls ~22 kg/s on shift 1 with chains running — it
+// reached 353 kg in 15.7 s and would have made 1660 kg on a 74 s clock, against a target of 1900.
+// Shift 1 was therefore an automatic failure for anyone but a perfect player. The first third of
+// the campaign is eased by 22%, the middle by 12% and the authored end-game by 5%, and the par time
+// for the speed medal drops with it, so the curve runs "tutorial you can win" -> "you must be fast".
+for(let i=0;i<LEVELS.length;i++){
+ const f=i<8?.78:(i<16?.88:.95);
+ LEVELS[i].target=Math.max(600,Math.round(LEVELS[i].target*f/50)*50);}
 LEVELS[12].copper=2;LEVELS[12].ctr=['cop','coil'];
 LEVELS[13].copper=2;LEVELS[13].jam=1;LEVELS[13].ctr=['cop','big'];
 LEVELS[14].jam=2;LEVELS[14].copper=2;
@@ -1021,8 +1035,8 @@ const girderSteelM=new THREE.MeshStandardMaterial({color:0x6a4a33,roughness:.74,
 // twice as fast away from the trolley, so the crane reads where you are working and vanishes else.
 // ROUND 13: the plate girder was still a rust slab straight through the frame whenever the camera
 // parked under it at the delivery bay. It now dissolves twice as far out from the trolley.
-const girderM=fadeMat(girderSteelM,1.5,9.5,[1.0,2.5]);
-const girderHazM=fadeMat(hazM,1.5,9.5,[1.0,2.5]);
+const girderM=fadeMat(girderSteelM,1.5,9.5,[2.6,7.0]);
+const girderHazM=fadeMat(hazM,1.5,9.5,[2.6,7.0]);
 const legM=fadeMat(steelDarkM,0.6,4.6);   // the runway legs get the x-ray too (round 15)
 const RAILX=[YARD.x0-3.5,TRUCK_X+3.5];
 { // runway rails along Z + support legs at both ends
@@ -2215,25 +2229,37 @@ let dustTick=null;
 
 // wind streaks
 const windStreaks=[];
-{const wm=new THREE.MeshBasicMaterial({color:0xfff2d8,transparent:true,opacity:.35,depthWrite:false});
- for(let i=0;i<14;i++){const s=new THREE.Mesh(new THREE.PlaneGeometry(3.5,.06),wm);
-  s.position.set(Math.random()*60-30,1+Math.random()*9,Math.random()*36-18);
+{const wm=new THREE.MeshBasicMaterial({color:0xfff2d8,transparent:true,opacity:.16,depthWrite:false});
+ // ROUND 19: the wind streaks were bright white 3.5 m wires at ground level, so every gust painted
+ // stray white lines across the dirt that read as rendering glitches. They are dimmer, shorter and
+ // high in the air now, where wind is actually visible.
+ for(let i=0;i<14;i++){const s=new THREE.Mesh(new THREE.PlaneGeometry(2.6,.045),wm);
+  s.position.set(Math.random()*60-30,5+Math.random()*8,Math.random()*36-18);
   s.visible=false;scene.add(s);windStreaks.push(s);}}
 
+// ROUND 19 — score bookkeeping. Points are the replay hook: kg alone is a target you hit once,
+// points are a number that moves every run.
+const fmt=n=>Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,',');
+const fk=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?Math.round(n/1e3)+'k':n>=1e3?(n/1e3).toFixed(1)+'k':''+Math.round(n);
+if(!save.bestScore)save.bestScore=LEVELS.map(()=>0);
+while(save.bestScore.length<LEVELS.length)save.bestScore.push(0);
+function gradeOf(sc,tg){const k=sc/Math.max(1,tg);return k>=26?'S':k>=20?'A':k>=14?'B':'C';}
 // floating score texts
 const fTexts=[];for(let i=0;i<8;i++){const d=document.createElement('div');d.className='ftxt';document.body.appendChild(d);fTexts.push({el:d,t:0,x:0,y:0,z:0});}
 function floatText(txt,x,y,z,col){
  const f=fTexts.find(ft=>ft.t<=0)||fTexts[0];f.t=1.1;
  f.el.textContent=txt;f.el.style.color=col||'#ffe27a';f.el.style.display='block';
- // round 9: stack simultaneous pop-ups instead of printing them on top of each other
+ // ROUND 19: simultaneous pop-ups used to stack on the same world point and read as one smear
+ // ("CONTRACT DONE — 6 LOADS" over "BULLSEYE +30%"). They now climb in lanes AND stagger sideways
+ // in screen space, so two or three at once are all readable.
  let busy=0;for(const o of fTexts)if(o!==f&&o.t>0)busy++;
- f.x=x;f.y=y+busy*.95;f.z=z;}
+ f.x=x;f.y=y+busy*1.45;f.z=z;f.dx=(busy%2?1:-1)*(busy?96:0);f.lane=busy;}
 const v3=new THREE.Vector3();
 function updateFloats(dt){
  for(const f of fTexts){if(f.t<=0)continue;f.t-=dt;
   if(f.t<=0){f.el.style.display='none';continue;}
   v3.set(f.x,f.y+(1.1-f.t)*2.2,f.z).project(camera);
-  f.el.style.left=((v3.x*.5+.5)*innerWidth)+'px';
+  f.el.style.left=(((v3.x*.5+.5)*innerWidth)+(f.dx||0))+'px';
   f.el.style.top=((-v3.y*.5+.5)*innerHeight)+'px';
   f.el.style.opacity=Math.min(1,f.t*2);}}
 
@@ -2556,12 +2582,15 @@ function updateHUD(){
  else lab='<span style="color:#8a6a4a">empty</span>';
  document.getElementById('loadChip').innerHTML=lab;
  document.getElementById('loadPlate').classList.toggle('hot',!!G.held);
+ // ROUND 19 — the shift now has a SCORE, not just a tonnage. Kilos are the goal, but the score is
+ // the number that changes every single run (chain, precision, prize copper, time left), so there is
+ // always one more go. It sits next to the record on the same line as the objective bar.
  document.getElementById('barTxt').textContent=endless
-  ?('SCORE  '+delivered+' kg   •   WAVE '+wave)
-  :('TRUCK  '+delivered+' / '+target+' kg   ('+Math.floor(delivered/target*100)+'%)');
+  ?('SCORE  '+fmt(score)+'   •   WAVE '+wave+'   •   '+delivered+' kg')
+  :('TRUCK '+delivered+'/'+target+' kg  ('+Math.floor(delivered/target*100)+'%)');
  document.getElementById('barBest').textContent=endless
-  ?(save.endless?'BEST '+save.endless:'')
-  :(save.best[level]?'BEST '+save.best[level]+' kg':'');
+  ?(fk(score)+(save.score&&save.score[0]?'  BEST '+fk(save.score[0]):''))
+  :('SCORE '+fk(score)+(save.bestScore&&save.bestScore[level]?'  / '+fk(save.bestScore[level]):''));
  document.getElementById('barIn').style.width=(endless?Math.min(100,(delivered%1200)/12):
   Math.min(100,delivered/target*100))+'%';
  document.getElementById('objChip').innerHTML='<b>'+hazDone+'</b> / '+hazLeft+' in skip';
@@ -2674,6 +2703,7 @@ function endLevel(won){
  if(endless){ // endless: no stars, just the best score ever hauled
   won=delivered>0;
   if(delivered>(save.endless||0)){save.endless=delivered;store();}
+  save.score=save.score||[0];save.score[0]=Math.max(save.score[0]||0,score);store();
   state=delivered>0?'win':'lose';}
  else state=won?'win':'lose';
  document.getElementById('hud').style.display='none';
@@ -2699,7 +2729,7 @@ function endLevel(won){
  const pct=Math.floor(delivered/Math.max(1,target)*100);
  // ROUND 9: "time to spare" used to be measured against the starting clock and could come out over
  // 100% because chains handed time back. It is now measured against a fixed PAR time per shift.
- const par=Math.round(LV().time*.30);   // seconds you must have LEFT to earn the speed medal
+ const par=Math.round(LV().time*.20);   // seconds you must have LEFT to earn the speed medal (R19: re-measured)
  const bits=[];
  if(hazLeft>0)bits.push(hazDone+'/'+(hazDone+hazLeft)+' gas bottles secured');
  const extra=bits.length?' • '+bits.join(' • '):'';
@@ -2710,8 +2740,13 @@ function endLevel(won){
   for(const c of ctrList)if(CTR[c.id].f(ST))c.done=true;
   const allC=ctrList.length>0&&ctrList.every(c=>c.done);
   const stars=1+(fast?1:0)+(allC?1:0);
+  // ROUND 19 — the clock pays out at the end: a shift finished with 30 s in hand is worth far more
+  // than the same tonnage crawled in, and the payout is the biggest single number on the report.
+  const timeBonus=Math.round(timeLeft*260)+stars*900;
+  score+=timeBonus;
   save.stars[level]=Math.max(save.stars[level],stars);
   save.best[level]=Math.max(save.best[level],delivered);
+  save.bestScore[level]=Math.max(save.bestScore[level]||0,score);
   save.ct=save.ct||[];save.ct[level]=Math.max(save.ct[level]||0,contractsDone());
   store();sndWin();confetti();
   if(stars===3)setTimeout(()=>{sndGood();confetti();},450);
@@ -2725,16 +2760,19 @@ function endLevel(won){
   for(const c of ctrList){const ok=CTR[c.id].f(ST);if(ok)c.done=true;
    reasons.push((ok?'<span class="ok">★</span> ':'<span class="no">✗</span> ')+CTR[c.id].lab);}
   // operator rating, purely from speed + precision
-  const rating=(timeLeft>=par*1.7&&(ST.bull||0)>=2)?'S':(fast?'A':timeLeft>0?'B':'C');
-  const best=save.best[level]||0,isBest=delivered>=best&&delivered>0;
-  reasons.push('<span style="color:#ffd24a">RATING '+rating+'</span> &nbsp;•&nbsp; '+(ST.bull||0)+
-   ' bullseye &nbsp;•&nbsp; best chain x'+ST.maxChain+(isBest?' &nbsp;•&nbsp; <b style="color:#7aff9a">NEW BEST</b>':''));
+  const rating=gradeOf(score,target);
+  const isBest=score>=(save.bestScore[level]||0)&&score>0;
+  reasons.push('<br><span style="color:#ffd24a;font-size:15px">OPERATOR RATING '+rating+
+   (timeBonus?'  <span style="color:#8fd8ff">(+'+fmt(timeBonus)+' time bonus)</span>':'')+'</span>');
+  reasons.push((ST.bull||0)+' bullseye &nbsp;•&nbsp; best chain x'+ST.maxChain+
+   ' &nbsp;•&nbsp; record '+fmt(save.bestScore[level]||0)+(isBest?' &nbsp;•&nbsp; <b style="color:#7aff9a">NEW RECORD</b>':''));
   document.getElementById('endWhy').innerHTML=reasons.join('<br>');
   // ROUND 14: the shift report now names the record and the race, so a run has a number to beat
  const rep=[];
  rep.push(delivered+' kg loaded • '+ST.loads+' loads'+extra);
  if(riv.on)rep.push((delivered>riv.kg?'BEAT THE GRUBBER ':'OUT-HAULED BY THE GRUBBER ')+
   Math.round(delivered)+' vs '+Math.round(riv.kg)+' kg');
+ rep.push('SCORE '+fmt(score));
  document.getElementById('endInfo').textContent=rep.join('   •   ');
   document.getElementById('btnNext').style.display=level<LEVELS.length-1?'inline-block':'none';
  }else if(won&&endless){
@@ -2780,7 +2818,8 @@ function buildLevelGrid(){
  const tot=totalMedals();
  buildSkins();
  document.getElementById('totStars').innerHTML=
-  '<span style="color:#ffd23e">★</span> '+tot+' / '+(LEVELS.length*3)+' medals &nbsp;•&nbsp; endless best '+(save.endless||0)+' kg';
+  '<span style="color:#ffd23e">★</span> '+tot+' / '+(LEVELS.length*3)+' medals &nbsp;•&nbsp; endless best '+
+  fmt(save.endless||0)+' kg &nbsp;•&nbsp; total score '+fmt((save.bestScore||[]).reduce((a,b)=>a+b,0));
  LEVELS.forEach((L,i)=>{
   const d=document.createElement('div');d.className='lv'+(unlocked(i)?'':' locked')+(i===level?' cur':'');
   const st=[0,1,2].map(s=>'<span class="'+(s<save.stars[i]?'on':'')+'">★</span>').join('');
@@ -2789,7 +2828,9 @@ function buildLevelGrid(){
   d.innerHTML='<div>'+((i+1)<10?'0':'')+(i+1)+'</div><div style="font-size:10px;font-weight:normal;color:#c89a6a">'+L.name+'</div>'+
    '<div style="font-size:10px;font-weight:normal;color:#c89a6a">'+L.target+' kg</div><div class="st">'+(unlocked(i)?st:'LOCK')+'</div>'+
    '<div style="font-size:8.5px;line-height:1.5;margin-top:2px">'+ct+'</div>'+
-   (save.best[i]?'<div style="font-size:9px;color:#8a6a4a">best '+save.best[i]+'</div>':'');
+   // ROUND 19: the record on every card is the SCORE, with the grade — that is the thing to beat
+   (save.bestScore[i]?'<div style="font-size:9px;color:#c8a06a">'+gradeOf(save.bestScore[i],L.target)+
+    ' '+fmt(save.bestScore[i])+'</div>':'');
   if(unlocked(i))d.onclick=()=>{audio();startLevel(i);};
   g.appendChild(d);});
  // endless bonus shift
@@ -2799,7 +2840,8 @@ function buildLevelGrid(){
  e.innerHTML='<div style="color:#8fe0ff">∞</div><div style="font-size:10px;font-weight:normal;color:#7fb8d8">Endless Night</div>'+
   '<div style="font-size:10px;font-weight:normal;color:#7fb8d8">score attack</div>'+
   '<div class="st" style="color:#3b5566">'+(endlessUnlocked()?'OPEN':'6 ★')+'</div>'+
-  (save.endless?'<div style="font-size:9px;color:#6f93a8">best '+save.endless+'</div>':'');
+  (save.endless?'<div style="font-size:9px;color:#6f93a8">'+fmt(save.score&&save.score[0]?save.score[0]:0)+
+   ' pts</div>':'');
  if(endlessUnlocked())e.onclick=()=>{audio();startLevel(0,true);};
  g.appendChild(e);}
 
@@ -3192,6 +3234,13 @@ function deliver(s,pad){
     sndChain(2+Math.round(q*5));}
    if(t.pay){floatText('x2 COPPER  +'+kg+' kg',TGT.x,TGT.y+5.6,TGT.z,'#ffb066');
     confettiBurst(TGT.x,TGT.y+2.4,TGT.z,40);sndGood();}}}
+ // ROUND 19 — points. Chain, precision, prize metal and a big load all pay more, so the line you
+ // drive is worth more than the same scrap dropped one load at a time.
+ {const cm=1+.13*Math.max(0,G.chain-1);
+  const sm=cm*(t.gold?1.6:1)*(t.pay?1.7:1)*(kg>=300?1.25:1)*(isFlat?1.3:1);
+  const pts=Math.round(kg*10*sm);
+  score+=pts;
+  floatText('+'+fmt(pts),TGT.x+(Math.random()-.5)*2,TGT.y+1.2,TGT.z,'#ffd27a');}
  chainTick(true);
  const px=isHazPad?hazPad.x:truckBed.x,pz=isHazPad?hazPad.z:truckBed.z,py=isHazPad?hazPad.y:truckBed.y;
  if(isHazPad){
@@ -3288,7 +3337,9 @@ const camDir=DIR_EMPTY.clone();
 const _fit=new THREE.Vector3(),_pts=[],_fp=new THREE.Vector3();
 for(let i=0;i<6;i++)_pts.push(new THREE.Vector3());
 let camDist=20,camInit=false,camRoll=0;
-function camRefresh(){camera.updateMatrixWorld();camera.matrixWorldInverse.copy(camera.matrixWorld).invert();}
+const _rt=new THREE.Vector3(1,0,0),_up=new THREE.Vector3(0,1,0);
+function camRefresh(){camera.updateMatrixWorld();camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+ const e=camera.matrixWorld.elements;_rt.set(e[0],e[1],e[2]);_up.set(e[4],e[5],e[6]);}
 function fitScore(d,fx,fy,fz,n){
  _fp.set(fx+camDir.x*d,fy+camDir.y*d,fz+camDir.z*d);
  camera.position.copy(_fp);camera.lookAt(fx,fy,fz);camRefresh();
@@ -3343,39 +3394,85 @@ function updateCamera(dt){
   // the cab filled the frame and hid the very thing you were aiming at. The rig now swings round
   // to a higher three-quarter angle over the open side of the yard the closer the hook gets to the
   // bay, and pulls back with it, so the bed is always the subject.
+  // ---------------------------------------------------------------------------
+  // ROUND 19 — THE SHOT IS SOLVED, NOT GUESSED.
+  // Rounds 9-18 all argued about constants (pitch, distance, aim bias) because nothing in the rig
+  // ever LOOKED at the frame it produced. With a working gantry the hook drifted off the left edge,
+  // the bay pull dragged it out of shot, and the distance changed character every time the yard
+  // position changed. This keeps R12's fixed three-quarter angle (a film has one lens) and adds the
+  // two things that were missing:
+  //   1. FIT      — the distance is solved every frame so the hook, the load and the dirt you are
+  //                 aiming at always occupy a fixed slice of the frame.
+  //   2. RECENTRE — the projected centre of that group is measured and the rig is TRUCKED sideways
+  //                 until the group sits where the composition wants it. Nothing important can
+  //                 leave the frame any more, however far the bay pull drags the aim.
+  // Both are measured on the real projection and both are damped, so the shot keeps its character.
+  // ---------------------------------------------------------------------------
+  // NDC space runs -1..1 with 0 = screen centre, and the full frame is 2.0 wide — so FRAME_* is
+  // the fraction of the frame the subject may use, and CX/CY is where its centre lands (a hair
+  // above centre, clear of the prompt bar at the bottom).
+  const FRAME_W=1.30,FRAME_H=1.20,CX=0,CY=.06;
   const bayT=THREE.MathUtils.clamp((G.bx-5)/13,0,1);
-  const dir=(_cdir.copy(G.held?CAM_DIR_LOAD:CAM_DIR_EMPTY).lerp(CAM_DIR_BAY,bayT*.85)).normalize();
-  // distance breathes with the cable: the further the hook drops, the further back you sit
-  const drop=THREE.MathUtils.clamp((ANCHOR_Y-G.magY)/12,0,1);
-  let dist=(G.held?CAM_D_LOAD:CAM_D_EMPTY)+drop*2.2+bayT*3.0;
-  // a heavy coil gets a tighter shot — mass reads as closeness
-  if(G.held)dist*=1-Math.min(.13,G.held.kg/4200);
-  // aim: the hook carries most of the frame, the bay pulls the rest so you can always see the target
+  const dir=(_cdir.copy(G.held?CAM_DIR_LOAD:CAM_DIR_EMPTY).lerp(CAM_DIR_BAY,bayT*.78)).normalize();
+  // aim: the hook, pulled a little toward the bay you are carrying to
   const pad=G.held?(G.held.type.haz&&PADS[1].on?PADS[1]:PADS[0]):null;
   const pull=pad?CAM_PAD_PULL:0;
   let tx=G.magX+(pad?(pad.x-G.magX)*pull:0);
   let tz=G.magZ+(pad?(pad.z-G.magZ)*pull:0);
-  // The old .62 weight put the hook on the top edge whenever it was hauled up to full cable —
-  // the hero object of the game was clipped. It is now nearly locked on vertically.
-  let ty=G.magY*.80+1.15;
+  let ty=G.magY*.82+1.1;
   if(!camInit){camFocus.set(tx,ty,tz);camTgt.copy(camFocus);camInit=true;}
   const kf=1-Math.pow(.0009,dt);
   camFocus.x+=(tx+G.vx*.10-camFocus.x)*kf;
   camFocus.z+=(tz+G.vz*.10-camFocus.z)*kf;
   camFocus.y+=(ty-camFocus.y)*Math.min(1,5*dt);
-  camDist+=(dist-camDist)*Math.min(1,2.2*dt);
+  // ---- the group that must stay on screen ------------------------------------
+  // drum top, magnet face, bottom of the load, the dirt you are aiming at. The girder and the
+  // runway are deliberately NOT in here — the lens lives under them.
+  let np=0;const addP=(x,y,z)=>{if(np<6)_pts[np++].set(x,y,z);};
+  // ROUND 19: the ground patch under the hook is deliberately NOT a fit point. Fitting it dragged
+  // the whole rig down into the dirt (the group centre sat 6 m below the hook), because a point 5 m
+  // below the camera lands far off the bottom of the frame and swallows the centre. The hook and
+  // its load are the subject; the ground is context, and the drop shadow shows where you are aiming.
+  addP(G.magX,G.magY+.95,G.magZ);
+  addP(G.magX,G.magY-.95,G.magZ);
+  if(G.held)addP(G.magX,Math.max(.6,G.magY-3.0),G.magZ);
+  addP(G.magX+1.5,G.magY-.2,G.magZ);
+  addP(G.magX-1.5,G.magY-.2,G.magZ);
+  np=G.held?5:4;
+  // ---- solve distance and recentre together ----------------------------------
+  const tanH=Math.tan(camera.fov*Math.PI/360),aspect=innerWidth/Math.max(1,innerHeight);
+  let d=camDist;
+  for(let pass=0;pass<3;pass++){
+   _fp.set(camFocus.x+dir.x*d,camFocus.y+dir.y*d,camFocus.z+dir.z*d);
+   camera.position.copy(_fp);camera.lookAt(camFocus);camRefresh();
+   let mnx=9,mxx=-9,mny=9,mxy=-9;
+   for(let i=0;i<np;i++){_fit.copy(_pts[i]).project(camera);
+    if(_fit.x<mnx)mnx=_fit.x;if(_fit.x>mxx)mxx=_fit.x;
+    if(_fit.y<mny)mny=_fit.y;if(_fit.y>mxy)mxy=_fit.y;}
+   const cx=(mnx+mxx)*.5,cy=(mny+mxy)*.5;
+   // truck the rig so the group lands where the composition wants it: moving the aim moves the
+   // camera with it, so the view direction is unchanged — a pure pedestal move.
+   const halfH=tanH*d,halfW=halfH*aspect,ox=(cx-CX)*halfW*.65,oy=(cy-CY)*halfH*.65;
+   camFocus.x+=_rt.x*ox+_up.x*oy;
+   camFocus.y+=_rt.y*ox+_up.y*oy;
+   camFocus.z+=_rt.z*ox+_up.z*oy;
+   camFocus.y=THREE.MathUtils.clamp(camFocus.y,2.2,13.5);
+   // and pull in or back until the group occupies its fixed slice of the frame
+   d=THREE.MathUtils.clamp(d*(.35+.65*Math.max((mxx-mnx)/FRAME_W,(mxy-mny)/FRAME_H)),12.0,24.0);
+  }
+  camDist+=(d-camDist)*Math.min(1,2.4*dt);
   const want=_fp.set(camFocus.x+dir.x*camDist,camFocus.y+dir.y*camDist,camFocus.z+dir.z*camDist);
-  want.x=THREE.MathUtils.clamp(want.x,-27,TRUCK_X+20);
-  want.z=THREE.MathUtils.clamp(want.z,-24,26);
+  want.x=THREE.MathUtils.clamp(want.x,-29,TRUCK_X+22);
+  want.z=THREE.MathUtils.clamp(want.z,-26,28);
   // ROUND 12: the aim point used to trail the hook by half a second, which at 12.5 m/s of gantry
   // travel pushed the magnet to the edge of the frame every time you drove. It is nearly locked on
   // now, with only a hint of easing so fast direction changes do not snap.
   camTgt.lerp(camFocus,Math.min(1,11*dt));
   shake=Math.max(0,shake-dt*1.5);
   const sh=shake*shake;
-  camera.position.set(want.x+(Math.random()-.5)*sh,Math.max(3.2,want.y)+(Math.random()-.5)*sh,
+  camera.position.set(want.x+(Math.random()-.5)*sh,Math.max(3.0,want.y)+(Math.random()-.5)*sh,
    want.z+(Math.random()-.5)*sh);
-  camera.lookAt(camTgt);
+  camera.lookAt(camTgt);camRefresh();
   // lean into the drive, and a touch more while a heavy load swings
   const lat=(G.vx+G.vz)*.7071;
   const wantRoll=THREE.MathUtils.clamp(-lat*.0050,-.05,.05)
@@ -3691,7 +3788,7 @@ function loop(now){
  // ROUND 15: the x-ray cylinder runs from the lens to the hook every frame
  xrayU.uCam.value.copy(camera.position);
  xrayU.uHook.value.set(G.magX,G.magY,G.magZ);
- xrayU.ghost.value+=((state==='play'?.26:1)-xrayU.ghost.value)*Math.min(1,3.5*dt);
+ xrayU.ghost.value+=((state==='play'?.90:1)-xrayU.ghost.value)*Math.min(1,3.5*dt);
  updateLoadTag();updateArrows();
  renderFrame(dt,now);}
 function renderFrame(dt,now){
@@ -3733,7 +3830,9 @@ applyLook(5);   // the title screen sits in the golden hour the pitch was painte
 showScreen('menu');
 
 window.DBG={
- st:()=>state+'|'+level+'|'+delivered+'|'+Math.ceil(timeLeft)+'|held:'+(G.held?G.held.kg:0)+'|len:'+G.len.toFixed(1),
+ st:()=>{const v=new THREE.Vector3(G.magX,G.magY,G.magZ).project(camera);
+  return state+'|'+level+'|'+delivered+'|'+Math.ceil(timeLeft)+'|held:'+(G.held?G.held.kg:0)+'|len:'+G.len.toFixed(1)
+   +' camD:'+camDist.toFixed(1)+' f:'+camFocus.toArray().map(n=>n.toFixed(1))+' ndc:'+v.x.toFixed(2)+','+v.y.toFixed(2);},
  win:()=>{delivered=target;endLevel(true);},
  lose:()=>{timeLeft=.01;endLevel(false);},
  go:(i)=>startLevel(i||0),

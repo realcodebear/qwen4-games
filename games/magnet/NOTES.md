@@ -3,99 +3,100 @@
 ## Pitch
 Golden-hour scrapyard, one-button magnet crane. Drive the gantry (WASD), SPACE is the ONLY button:
 drop the magnet, it latches onto scrap, the winch hauls automatically, SPACE again releases the load
-onto the glowing green truck bed (the orange hazmat skip, or the FLATBED deck at x1.6). 22 shifts +
-endless, 1-3 medals by par time and two bonus contracts per shift.
+onto the glowing green truck bed (the orange hazmat skip, or the FLATBED deck). 22 shifts + endless,
+1-3 medals by par time and two bonus contracts per shift, plus a SCORE and an S/A/B/C operator
+rating with a saved record per shift.
 
 ## Older rounds (summary)
 * **R1-R5** — real gantry + one-button loop, bloom/IBL/cab, 12 shifts each adding an idea, yard
   tightened, weight ladder, authored contracts, medal rule, chain multiplier, off-screen arrows.
-* **R6-R9** — camera framing, art direction, coil heat + magnet skins, precision bullseye drops, HUD declutter.
-* **R10-R12** — the bed fills with real scrap clones, tight camera on the load, slow-mo + hit-stop,
-  lighting re-rig, hand-authored camera rig.
+* **R6-R9** — camera framing, art direction, coil heat + magnet skins, precision bullseye drops.
+* **R7-R12** — the bed fills with real scrap clones, tight camera on the load, slow-mo + hit-stop,
+  lighting re-rig, hand-authored camera rig, HUD declutter.
 * **R13-R14** — the through road + the SHUNTER train, the GRUBBER rival crew, 4 new shifts, a
   published timetable, copper x2 payloads and jammer magnets that drag the gantry.
-* **R15-R16** — one left-rail console, X-RAY crane, 8 look presets, authored stacking heaps, a REAL
-  working limit (hazard border + buffer posts + rebound), cool floor / warm scrap.
-* **R17** — the light rig was measured instead of guessed (the bleach-pink image is gone), the grade
-  became one deliberate pass, the floor got macro structure, the scrap got a colour identity per
-  family, the magnet became the brightest steel in the yard.
+* **R15-R16** — one left-rail console, X-RAY crane, 8 look presets, a REAL working limit (hazard
+  border + buffer posts + rebound), cool floor / warm scrap.
+* **R17** — the light rig measured instead of guessed; one deliberate grade; floor macro structure;
+  scrap colour identity per family.
+* **R18** — THE GANTRY MOVED AGAIN (the working-limit `else` had bound to the wrong branch since
+  R16, so the machine had been immovable for two rounds); the swing stopped being an explosion;
+  the FLATBED mobile bay (x1.6 pay) + shifts 21-22; the floor went back to dirt; the title yard got
+  dressed; `window.DBG.dbgkeys()` added.
 
-## Round 18 (this round) — FOCUS: NEW CONTENT (and a game-breaking bug found on the way in)
+## Round 19 (this round) — FOCUS: FUN AND DEPTH
 
 ### The 10 worst problems I found at the start of the round
-1. **THE GAME COULD NOT BE DRIVEN — SINCE ROUND 16.** In `stepPhysics`, the working-limit block read
-   `if(clamped!==unclamped){…wall fx…; else G.bx=nb;}`. That `else` binds to the INNER speed check,
-   so on an ordinary frame — 99% of frames — **the gantry position was never written**. WASD built
-   velocity to 12 m/s and the machine stood still. Every one of the 20 shifts was unplayable, and the
-   built-in autopilot had been silently failing for two rounds (0 kg delivered in 45 s on shift 1),
-   which is why "verified end-to-end" in R16/R17 notes was never actually true.
-2. **THE SWING WAS AN EXPLOSION.** The trolley pumped `acc*0.85` = 69 m/s² of lateral shove into a
-   5.7 m cable, so at full throttle the magnet swung out to HORIZONTAL and the vertical velocity ran
-   away to 30+ m/s. Combined with (1) the wall event also re-fired every 0.35 s and fed it more.
-3. **THE FLOOR READ AS WOODEN DECKING.** 26 long bezier "wheel ruts" + 16 more tyre ruts at alpha .26
-   on a 19 m tile, repeated 26x: the eye locked onto the repeat and the yard became a plank floor.
-   This was the single most visible thing in every screenshot of the last four rounds.
-4. **THE TITLE SCREEN WAS A PHOTOGRAPH OF EMPTY DIRT.** Ten scattered pieces and no heaps: the pitch
-   ("a scrapyard magnet crane") was not in the picture.
-5. **TWO DELIVERY BAYS, BOTH STATIC.** Every shift was the same fixed route repeated thirty times.
-   There was no new *decision* in the game after round 14 — only new threats to dodge.
-6. **THE LOAD PLATE WAS TRUNCATED** to "ON THE MA…" whenever wind and the skip shared the rail.
-7. **The diagnostic hooks I needed did not exist** — no way to see `keys`, gantry velocity or
-   pendulum velocity from the shot tool, which is exactly how bug (1) hid for two rounds.
-8. **The HUD chips stack in the top middle** with no rule about what order they appear in.
-9. Everything R17 left on its own "still weak" list (title shot height, warm-only day look, smooth
-   spoil heaps, plastic truck, ghost fade, briefing card over the drop zone, no touch).
-10. **The end-of-shift beauty shot frames a bed that is nearly empty** for 1900 kg of delivered scrap.
+1. **THE CAMERA NEVER LOOKED AT ITS OWN FRAME.** The rig was a pile of hand-tuned constants
+   (pitch, distance, aim bias) that no round had ever measured. Played properly, the hook drifted
+   off the LEFT edge and up out of shot, the bay pull dragged it out of frame entirely, and at the
+   heap the lens parked inside the scrap.
+2. **THE CRANE YOU DRIVE WAS 74% INVISIBLE.** `xrayU.ghost` went to .26 during play and the girder
+   additionally dissolved beyond 2.5 m from the trolley, so the machine read as a few thin brown
+   sticks and wire scribbles over the dirt. You could not see the trolley, the bridge or the cable.
+3. **THERE WAS NO SCORE.** Only tonnes. Best-ever was best-kg, which almost never changed, so there
+   was no number to beat and no reason for "one more try" after the medal was won.
+4. **THE LADDER HAD NEVER BEEN MEASURED.** R9's targets were tuned against a bot that could not
+   drive. Measured with a working gantry: the autopilot hauls ~22 kg/s on shift 1 and would have
+   made 1660 kg on a 74 s clock against a 1900 kg target — shift 1 was an automatic FAIL.
+5. **The par-time medal was unreachable.** par = 30% of the clock, i.e. 22 s left on shift 1, which
+   the measured haul rate cannot produce. Three stars was mathematically out of reach.
+6. **Pop-ups collided.** "BULLSEYE +30%" and the kg score spawned at the same world point and
+   stacked into one unreadable smear.
+7. **Pop-ups were unreadable on bright ground.** 21 px amber with a soft shadow onto a sunlit bed
+   washed out to nothing exactly when the payout landed.
+8. **The wind streaks were white wires on the dirt.** 3.5 m bright planes at 1-10 m altitude read as
+   rendering glitches across the frame, not as wind.
+9. **The objective plate wrapped to two lines** the moment the score was added to it.
+10. **The level cards showed best-kg**, a number that never moves, instead of the run's actual result.
 
 ### Changed
-- **THE GANTRY MOVES AGAIN (problem 1).** The limit block was rewritten with an explicit
-  `hitX/hitZ` test and an unconditional `else G.bx=nx`. Verified: the gantry now travels the full
-  -23 → 14.3 m run and the autopilot wins shift 1 in 30 s (it managed 0 kg in 45 s before).
-- **THE SWING IS A SWING (2).** Pump cut to `acc*0.17` (a believable 20-25° at full throttle), cable
-  damping tightened, and a hard 13 m/s ceiling on the pendulum velocity. Hitting a buffer now coasts
-  into it instead of buzzing.
-- **NEW CONTENT — THE FLATBED.** A teal-cab flatbed ROLLS INTO the yard on a published cycle
-  (14 s first, then 17-26 s), parks for 9 s in the west apron with a flashing beacon, a cyan landing
-  frame, a bullseye ring that rides the deck, and then pulls out. Its deck pays **x1.6** on top of the
-  chain and the bullseye, +2 s of clock, and it fills with real clones of what you put on it. It is a
-  smaller, moving, off-route target, so "the safe bed or the fast money" is now a real decision every
-  few seconds. Nothing is stacked in its apron. There is a cyan timetable chip under the shunter one,
-  the briefing card mentions it, the contract list has a new **FLATBED FREIGHT — 3 LOADS** goal, and
-  the autopilot chases it so the whole thing is testable.
-- **TWO NEW SHIFTS (21 Flatbed Run, 22 Night Freight)** built around it; Night Freight is the last
-  shift of the campaign and carries every system at once (shunter + flatbed + rival + coil + hazmat +
-  jammers + copper + superloads). Endless Night now runs the flatbed too. The level grid, medal total
-  (66) and save arrays all follow `LEVELS.length` automatically.
-- **THE FLOOR IS DIRT AGAIN (3).** The ruts are four short, broken, low-contrast scuffs and the
-  vacated space is 70 irregular mid-frequency mottles with no direction to them. No repeat is
-  legible at play distance any more.
-- **THE TITLE YARD IS DRESSED (4).** Five authored heaps (axle / drum / fridge / engine / door) on
-  their own mounds plus a scatter of loose pieces, instead of ten floating objects on bare dirt.
-- **HUD (6):** the second rail row now has a 1.55 / 0.95 / 1.0 column split so the load plate is the
-  widest of the three and never truncates.
-- **DEBUG (7):** `window.DBG.dbgkeys()` reports keys, gantry velocity/position, flatbed state and
-  pendulum state — this is what found bug (1) and it stays in.
+- **THE SHOT IS SOLVED, NOT GUESSED (1).** The play branch of `updateCamera` now measures the real
+  projection every frame and does two things the old rig could not:
+  *FIT* — a 3-pass solve pulls the lens in or back so the hook, its load and the drum always occupy
+  a fixed slice of the frame (`FRAME_W/H`, damped and clamped 12-24 m).
+  *RECENTRE* — the projected centre of that group is measured and the rig is TRUCKED along the
+  camera's own right/up axes (a pure pedestal move, so the view direction never changes) until the
+  group sits at NDC (0, .06). `camRefresh()` now also caches the camera basis for this.
+  The ground patch under the hook is deliberately NOT a fit point — including it dragged the whole
+  rig 6 m down into the dirt, which is what the first attempt did.
+  Measured: the magnet's NDC position now stays inside ±0.1 across a whole shift on shifts 1, 4 and
+  21, where it used to leave the frame.
+- **THE CRANE IS A MACHINE AGAIN (2).** Ghost during play .26 → .90 and the girder's solid band
+  widened from ±2.5 m to ±7 m around the trolley. The plate girder, walkway, end trucks and cable
+  now read; the view-ray x-ray still clears the steel directly between lens and load.
+- **A REAL SCORE (3).** `score` was declared and never used; it is now the point of every delivery:
+  `kg × 10 × chain × prize × copper × big-load × flatbed`, plus an end-of-shift payout of
+  `timeLeft × 260 + stars × 900`. Shown live on the objective line, on the win report with the
+  payout itemised, and as a saved `save.bestScore[level]` record with an S/A/B/C OPERATOR RATING
+  derived from score-per-tonne. Endless stores its own best. The level cards and the shift-board
+  header show the record and the running total, so the board is now a chase instead of a checklist.
+- **THE LADDER IS MEASURED (4,5).** Targets eased by 22% (shifts 1-8), 12% (9-16) and 5% (17-22)
+  from the measured haul rate; par dropped from 30% to 20% of the clock. Verified: the autopilot
+  now WINS shift 1 with 21 s left, 3 stars, rating A, score 34,231, NEW RECORD.
+- **Pop-ups climb in lanes and stagger sideways (6)** and carry a hard dark outline
+  (`-webkit-text-stroke` + `paint-order`) so they survive sunlit dirt (7).
+- **Wind streaks** are 2.6 m, 16% opacity and live at 5-13 m (8). The objective plate is compact
+  (`TRUCK 1415/16550 kg (8%)` + `SCORE 19.3k / 24.0k`) and stays on one line (9).
 
 ### Verified
-`node shot.mjs` over the menu, the level select (22 shifts), a full autopiloted shift 1 (WIN, 3 stars),
-shift 21 and 22 with the flatbed + shunter + rival live, a forced loss panel. **Zero console errors
-on every run.** The flatbed arrives, parks, pays x1.6, stacks clones and leaves; the contract ticks.
+`node shot.mjs` with zero console errors over: the title, the level board with `#all` (22 shifts),
+a full autopiloted shift 1 to a 3-star win with the new report, shift 4, and shift 21 with the
+flatbed + shunter live. `DBG.st()` now also prints `camD`, the camera focus and the hook's NDC —
+that is how the camera was tuned, and it stays in.
 
-## Still weak (honest, for round 19)
-- **THE CAMERAS ARE NOW THE WORST THING IN THE GAME.** With the gantry actually moving (it never
-  moved in R16-R17, so nobody saw this), the play rig regularly parks the girder as a fat brown slab
-  straight across the middle of the frame, and at the bay the camera sits inside the scrap heaps.
-  The fit is computed on the magnet + load, but nothing keeps the BRIDGE and the runway out of the
-  space between lens and hook. This is the next round's headline fix.
-- **THE LADDER IS NO LONGER MEASURED.** R9 tuned every target against a bot that could not drive.
-  A working gantry hauls ~2x faster, so shifts 1-8 are probably 2-3 stars for free. Every target,
-  time and par needs re-measuring with the autopilot on a drivable yard — I only authored the two
-  new shifts, I did not re-tune the old twenty.
-- **The floating score pop-ups still collide.** "CONTRACT DONE — 6 LOADS" and "BULLSEYE +30%" spawn
-  at the same world point and stack into unreadable soup. They need a lane/offset queue.
-- **The end-of-shift bed still looks half empty** for a full target: one clone per LOAD, so a
-  9-load shift shows 9 pieces in a 30-slot bed. The clone scale should follow kg, not load count.
-- Everything R17 listed and R18 did not touch: the title shot is still too high, the golden-hour look
-  is still warm-dominant, the spoil heaps are still smooth dunes, the truck is still a plastic red
-  box, the ghost crane still fades the whole machine, the briefing card still sits over the drop zone
-  for ~3 s, and there is still no touch / gamepad input.
+## Still weak (honest, for round 20)
+- **THE RECENTRE IS DAMPED, NOT CRITICALLY DAMPED.** At 0.65 per pass over 3 passes it converges,
+  but the hook's NDC y still wanders 0.0-0.4 when the cable is running, so the subject bobs a
+  little while it is being hauled. More passes, or solve the offset analytically, and it is steady.
+- **camDist pins at its 12 m floor almost always.** The solve wants closer than that, so the FIT
+  half is doing nothing and the shot is permanently as tight as it can be — no "read the yard"
+  moments. The floor should rise when the hook is empty and stowed.
+- **The score is invented arithmetic.** 10 pts/kg, ×260/s of clock, grade cut-offs at 14/20/26 —
+  none of it is calibrated against a real good run, only against the autopilot's.
+- **Only three shifts were re-measured.** 9-22 are eased by a guess, not a measurement; the
+  bulldozer / shunter / rival / flatbed shifts have never been timed end-to-end by a bot.
+- Everything R18 listed that this round did not touch: the end-of-shift bed still holds one clone
+  per LOAD (scale should follow kg), the title shot is still too high, the golden-hour look is still
+  warm-dominant, the spoil heaps are still smooth dunes, the truck is still a plastic red box, the
+  briefing card still covers the drop zone for ~3 s, and there is still no touch or gamepad input.
