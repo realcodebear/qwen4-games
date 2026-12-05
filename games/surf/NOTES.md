@@ -5,9 +5,9 @@ Chase-cam surfing on one long living wave. Ride the face (A/D carve, W pump, S s
 launch off the lip with Space for spins/flips/grabs, duck into barrels, collect golden shells,
 skim hazards for CLOSE CALLS that fill a FEVER meter, ride SET WAVE windows for x2.
 9 beaches + an endless Score Attack, 1-3 stars, boards + wetsuits unlock, localStorage saves.
-`#all` unlocks everything. `#auto` autoplays beach 1 (scoring-balance test / attract mode).
+`#all` unlocks everything. `#auto` autoplays beach 1 (attract / scoring test).
 
-## Rounds 1-5 (summary)
+## Rounds 1-6 (summary)
 - **R1** killed the dead attract mode, rebuilt the chase rig, added sets & lulls, fixed the dead
   Space launch, re-based scoring, magnetised shells, bigger wipeout, HUD rework.
 - **R2** art direction: ripple normals, form shading, low side sun, procedural sand, softer swell.
@@ -16,92 +16,88 @@ skim hazards for CLOSE CALLS that fill a FEVER meter, ride SET WAVE windows for 
   rebuilt as scallops. HUD contrast. In-run difficulty ramp. Audio bed + event stings.
 - **R5** palette + light rebuild, camera made rider-relative, crest made a solid white lip,
   bloom tamed, foam churn, offshore whitewater, saturated sky, sun raised, HUD overlap fixed.
+- **R6** LOW BOARD CAM (rider-relative, ~2.5 m under the crest), sets that peel 0.26→1.12, sky +
+  fog de-washed, water re-textured (cross-line chop, lip shadow, shed), crest spray x4, bigger
+  aerials, near-lens cull, slate rocks, night foam glow, menu/results layout fixes.
 
-## Round 6 (this round) — camera, wave read and first-10-seconds feel
+## Round 7 (this round) — art direction pass: colour, light, sky, wake, camera, HUD
 ### The 10 worst problems I saw in shot.mjs frames
-1. **The camera looked DOWN on the wave.** Height was crest-relative
-   (`py + 2.1 + (crestY-py)*0.30`, clamped to `crestY+3.4`), so the lens sat above the lip and
-   the 8 m wall rendered as a flat diagonal sheet. There was no "dwarfed by a wave" feeling at all.
-2. **The wave did not read as a wave.** The crest was off the top of the frame near the camera, so
-   the only place you ever saw it was the horizon, as a thin white scratch. Up close it was a
-   smooth teal→white gradient with no edge, no curl and no whitewater.
-3. **The beach was invisible.** With the camera out in the channel and lower than the crest, the
-   sightline over the lip hits the sand long before the shore — the tropical setting was a
-   thumbnail on the horizon or nothing at all. The brief's whole art direction was missing.
-4. **The whole frame was washed out.** Ocean fog was `near 300 / far 1500` tinted with the SKY
-   colour, so everything past ~150 m turned pale cream. Sky horizon band was `uHor` cream up to
-   h=0.26, i.e. the sky above the horizon was white — a white crest on a white sky.
-5. **The water smeared.** All the mid-field noise (`streak`, `f1`, `f2`, `stri`) was low frequency
-   in z, which stretches into long motion-blur ribbons running down the frame. No cross-line
-   structure anywhere, so the mid-field had zero texture.
-6. **The offshore whitewater lines read as floating garbage** — long white scratches on the
-   left horizon that looked like debris/boats, not surf.
-7. **The aerial had no height.** Launch vy 7.6, camera glued 1 m above the rider and looking
-   exactly AT the rider, so a 5 m air looked like a 1 m hop and the rotation was unreadable.
-8. **Objects flew through the camera.** The chase cam sits 7 m back; shells/rocks keep scrolling
-   to z=-70, so a shell passed 2 m from the lens and its glow sprite filled a quarter of the
-   screen with a yellow blob (seen in the wipeout frame).
-9. **Rocks were sand-coloured** (0x9c8f78 + brown emissive) and sat on turquoise water as flat
-   brown polygons — no telegraph, easy to miss, and they read as driftwood/scenery.
-10. **Menu + results panel layout.** The "Kit" label collided with the last board chip; the
-    results stats were a flex row that wrapped 7+1; a cleared beach had no confetti and the
-    hazard-warning pill kept shouting over the win panel.
+1. **The whole ocean was one milky cyan.** `uDeep` was 0x053f63 and `uMid` 0x0eb3c4, and the form
+   term only multiplied to 0.44, so the trough and the face were nearly the same value. The frame
+   had no dark anywhere — the strongest reason it read as "washed out placeholder".
+2. **The wake was one giant white blob.** `updateTrail` never moved the 34 ribbon samples
+   backward, so all of them stacked on top of the board: 34 alpha-blended quads = an opaque white
+   smear filling the bottom of the frame. This was the single ugliest thing in the game.
+3. **The wave did not tower.** Level wave heights were 9-14 m against a 19-25 m/s rider, so the
+   lip sat on the horizon and the "wall" was a low hump. Nothing in the frame said "big wave".
+4. **The clouds were flat white paste.** MeshLambert with `emissiveIntensity 0.95` blew them out
+   to pure white, and at r=820-1500 with base 46-92 they were huge crumpled-paper blobs filling
+   a third of the sky.
+5. **The upper sky was dead.** Nothing between the cumulus and the top of the frame.
+6. **Spray read as bokeh discs.** Hard round sprites, alpha 0.8, point size clamped at 110 px and
+   no fade near the lens, so lip mist became opaque white circles floating in the air.
+7. **Hazard glows flew through the lens.** The near-lens cull was a hardcoded `z < -4.5`, but the
+   chase cam sits at z ≈ -7, so a shell's additive halo passed 2 m from the lens and filled the
+   corner with a rainbow-fringed blob (visible in three consecutive frames).
+8. **No contact shadow.** The rider and board floated; the water shader takes no shadows and the
+   existing contact shadow was 0.55-alpha and barely visible.
+9. **No speed cue in the render.** No motion blur, no radial streaks, no lens response to speed —
+   the first 10 s felt like a slideshow of a static shot.
+10. **Menu bugs.** `renderMenu()` appended a fresh "Kit" label + cells every time without clearing,
+    so the panel grew a duplicate KIT row; and `.lbl` is cyan (#7fe6ff) which is unreadable on the
+    cream menu panel.
 
 ### What I changed
-- **Camera rebuilt as a LOW BOARD CAM.** Every value is rider-relative
-  (`ty = py + 1.9 + (crestY-py)*0.055`, `maxDrop 3.4`), dist 7.2, side 3.4, look 20 m ahead and
-  3.6 m inboard of the rider, fov 72 (speed-pumped). The lens is now ~2.5 m under the crest, so
-  the wall rises past the top of the frame and the beach sits over the lip. Aerial rig drops to
-  the water and its look target sinks with height so the rider CLIMBS through the frame.
-- **The swell peels in real sets.** `waveEnv` now ranges 0.26 → 1.12 (was 0.55 → 1.0) with a third
-  harmonic. In a lull the wave drops to a third of its height and the whole beach opens up over
-  the lip; in a set it swallows you. This is what finally puts the tropical setting in frame, and
-  it makes the ride dynamic instead of one constant wall.
-- **Sky + fog de-washed.** Horizon band cut to h<0.075 and `uTop` reached by h=0.26, so the sky is
-  saturated blue right down to the horizon. Ocean fog pushed to 420/2400 and tinted from the WATER
-  colour at 0.82 brightness.
-- **Water re-textured.** New `cross`/`cross2` high-frequency chop running ACROSS the line (the
-  missing speed cue), `f1/f2/stri` z-frequencies raised 3-5x, `footDark` trough term, a hard
-  `lipShadow` dark line immediately under the white lip, a noise-proof `lipEdge`, and `shed` —
-  whitewater streaming back down the face from the crest. Foam is now a high-contrast ramp
-  (deep blue-green hollows → bright crest) that is itself shaded by the sun.
-- **Offshore whitewater tamed**: fewer, shorter, further out; no more horizon garbage.
-- **Crest spray quadrupled** and thrown higher — it is the only part of the lip that is reliably
-  in frame, so it has to carry the read.
-- **Aerials are bigger**: launch vy 9.4 + spd*0.26 + fp term (≈1.8 s of air), camera rig drops and
-  looks up, fov 76.
-- **Near-lens cull**: any pooled object with `z < -4.5` is hidden, so nothing flies through the
-  camera any more.
-- **Rocks** are wet slate (0x4d5a66) with a brighter, bigger warning halo.
-- **Night level** got a `uFoamGlow` uniform (0.45) so the whitewater does not blow out to a white
-  sheet under a dim moon — Moonlight Reef now reads as glowing water instead of fog.
-- **HUD/menu**: banner moved to 27% (was overlapping the goal panel), gear row is a 2-column grid
-  (Board / Kit no longer collide), results stats are a 4-up grid of chips, stars pop in one by one,
-  a 150-piece confetti burst fires in front of the lens on a cleared beach, and the warn pill /
-  hint / trick readout are cleared when the run ends.
+- **Ocean palette rebuilt for contrast.** `uDeep` 0x022c4e, `uMid` 0x0694ad, `uShallow` 0x63e0d4;
+  the channel now mixes to `uDeep*0.55` by 360 m. Form term is `0.26 + 0.96*smoothstep(0,0.74,face)`
+  so the trough is genuinely dark and the wall genuinely lit. Added `lam` — long diagonal laminar
+  bands running down the face, the striation a real wave has.
+- **All the "paint white on water" terms turned down** (lace 0.40→0.34 and now tints the water
+  instead of mixing to white, `stri` 0.60→0.36, `cross` 0.34→0.20, `shed` 0.62→0.40) and the foam
+  ramp darkened in the hollows. Fog pulled to 300/1700 so the far water meets the sky as haze.
+  Offshore whitewater lines shortened and faded out by 340 m — no more horizon garbage.
+- **The wake is fixed and re-designed.** `updateTrail(..., dz)` streams the ribbon backward through
+  the world, so it is a real 12 m foam wake instead of a stack. New shader breaks it into churn
+  with two noise octaves, tints it from pale blue to white, and drops the peak alpha to 0.30.
+- **Waves are waves now**: every level's `wave` raised ~35% (beach 1 9.4→12.8 m … Cliff Break
+  14→18.4 m). Combined with a taller, tighter camera rig the lip and the wall finally enter frame.
+- **Camera re-tuned**: dist 7.2→6.3, height 1.9→2.25, look-ahead 20→19 m, fov 72→64, plus a
+  speed "push" that drifts the rig back and opens the fov when you pump. The rider is ~2.2x larger
+  in frame than in R6.
+- **Clouds rewritten** as an instanced custom shader: cool blue belly → white body → sun-warm
+  crown, three tone steps plus a sun-facing term. Cumulus layout (wide flat base, two towers),
+  pushed out to r 1500-2600 so they are sky furniture, not foreground props.
+- **Cirrus added**: 16 soft canvas-gradient streaks high in the sky at 0.10-0.20 opacity.
+- **Spray re-made**: feathered `pow(smoothstep(...),1.7)` droplets, alpha 0.8→0.62, point size
+  clamped 110→74 px, and a `smoothstep(1.2,5.5,-mvZ)` fade so nothing blooms into a disc at the lens.
+- **Near-lens cull is camera-relative** (`z < camPos.z + 7.5`) instead of a magic constant.
+- **Contact shadow** made 2.9x3.8, darker (0.78 core) and full opacity on the water; it shrinks and
+  fades with air height so it doubles as the aerial height cue.
+- **Grade pass upgraded**: 6-tap radial speed blur driven by real speed + fever + air (`uSpeed`),
+  saturation 1.24→1.30, deeper cool shadows, and a soft S-curve that kills the haze.
+- **Menu**: gear grid rebuilt from scratch each render (duplicate KIT row gone) and the labels are
+  dark teal on the cream panel.
 
 ### Verified with shot.mjs
-Menu, beach 1 start + 20 s of play, carve up/down, aerial with spin + grab, wipeout on a rock,
-forced win panel, Moonlight Reef (night), Barrel Bay, Score Attack. **Zero console errors** on
-every run. Autoplay beach 1 finishes ~9.5k against a 6.5k target with 0 tricks, so the goals are
-reachable but still ask for skill.
+Menu (with and without `#all`), 12 s of autoplay, carve + aerial, a close-call run with combo x4
+and fever, mid-run at 333 m. **Zero console errors** on every run.
 
 ### Still weak — start the next round here (be honest)
-- **The crest still has no hard silhouette near the camera.** The lip edge and dark shadow line
-  help, but from the normal riding line the crest is right at the top edge of the frame, so the
-  single strongest "this is a wave" cue is only visible in lulls. A short forced "look back at the
-  wall" beat on a big set, or a lip that throws visibly INTO frame, would fix it.
-- **The tube moment is still carried by vignette + slow-mo**, not geometry. There is no curtain of
+- **The face directly in front of the lens is still a big pale sheet.** The trough and the far
+  channel are good now, but the 5-25 m band of water under the camera is a flat light-teal ramp
+  with only faint chop. It needs real near-field structure: bigger swell lumps, a visible
+  sun-glitter path, and the `shed` whitewater broken into distinct tongues.
+- **The tube still has no geometry.** Barrel is still vignette + slow-mo + fov, not a curtain of
   water over the rider.
-- **Speed feel is still weak.** No speed lines, no motion blur, no camera punch on pump; the wake
-  trail is a faint white smear. A first 10 s should feel faster than it does.
-- **The rider is still a doll**: bolt upright, arms straight out, no crouch depth tied to carve,
-  no board angle at speed, no squash-and-stretch on landing.
-- **No feedback for how close a close call was**, and fever balance is still untuned by a human.
-- **Trick system is shallow**: spins/flips only, no two-air combo chain, no reason to prefer a hard
-  trick over a safe 180. Landing tolerance is guesswork — there is no visual "you will land it"
-  cue other than the HUD turning green.
-- **Beach 1's first 10 seconds are empty**: no hazard, no shell run and no barrel until ~15 s in.
-  The opening should teach carve → pump → first shell in the first five seconds.
-- **The menu background is half dead open water**; the attract cam should orbit the rider.
-- **Score targets are still derived from one autoplay run**, not from a bot that tricks and tubes.
+- **The rider is still a doll**: bolt upright, no crouch depth tied to carve, no board angle at
+  speed, no squash-and-stretch on landing. The contact shadow helps but the pose does not sell it.
+- **Cirrus is barely visible** at 0.10-0.20 opacity — either commit to it or drop it.
+- **Rocks at 3-5 m are an ugly grey slab** in the corner of the frame. They need a foam collar and
+  a silhouette that reads at that distance.
+- **Shell halos still fringe** slightly (chromatic aberration on the additive sprite). Consider
+  killing chroma on pickups or shrinking the halo.
+- **Speed blur is subtle**; a pumped ride should visibly streak. `uSpeed` is tuned conservative.
+- **Beach 1's first 10 s are still empty** (no hazard, no shell run until ~15 s).
+- **Trick system is shallow** (no combo chain, no "you will land it" cue), **fever is untuned**,
+  and **score targets still come from one autoplay run**.
+- **The menu attract cam does not orbit the rider** and the backdrop is half open water.
