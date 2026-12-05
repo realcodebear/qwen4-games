@@ -24,6 +24,12 @@
   /* ---- R19 side jobs: two bonus objectives per contract, ticking chips ---- */
   #jobs{padding:7px 12px 8px;min-width:214px;margin-top:9px;display:none}
   #jobs.on{display:block}
+  /* R20: the side jobs are the second objective of every run; they used to be
+     announced by a toast that duplicated the panel. The panel now pulses once. */
+  #jobs.beat{animation:jbeat 1.1s ease-out 2;border-color:#ffd75e}
+  @keyframes jbeat{0%{box-shadow:0 9px 26px rgba(20,12,4,.45),0 0 0 3px rgba(255,215,94,.0)}
+    35%{box-shadow:0 9px 26px rgba(20,12,4,.45),0 0 26px 6px rgba(255,215,94,.45)}
+    100%{box-shadow:0 9px 26px rgba(20,12,4,.45),0 0 0 3px rgba(255,215,94,0)}}
   #jlist{display:flex;flex-direction:column;gap:4px;margin-top:4px}
   .job{display:flex;align-items:center;gap:7px;font-size:10.5px;font-weight:800;letter-spacing:.6px;
     color:#f0dcb0;opacity:.92;transition:color .2s,opacity .2s}
@@ -153,10 +159,14 @@
     box-shadow:0 2px 6px rgba(0,0,0,.5)}
   #gauge{position:relative;width:138px;height:138px;pointer-events:none;flex:0 0 auto}
   #gauge canvas{width:138px;height:138px;filter:drop-shadow(0 4px 8px rgba(20,12,4,.5))}
+  /* R20: the readout was cream on a cream face with the needle crossing it - the
+     single number you watch most was the least readable thing on screen. It is
+     now dark painted ink inside a recessed hub plate drawn on the dial face. */
   #gtext{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
-    justify-content:center;pointer-events:none;padding-top:6px}
-  #kmh{font-size:34px;font-weight:800;line-height:.95;color:#fff6df;text-shadow:0 2px 6px rgba(0,0,0,.8)}
-  #gu{font-size:8px;font-weight:800;letter-spacing:2.4px;color:#e6cd97;margin-top:3px}
+    justify-content:center;pointer-events:none;padding-top:2px}
+  #kmh{font-size:33px;font-weight:800;line-height:.95;color:#3f2c12;
+    text-shadow:0 1px 0 rgba(255,246,220,.75);font-variant-numeric:tabular-nums}
+  #gu{font-size:8px;font-weight:800;letter-spacing:2.4px;color:#7a5d2c;margin-top:2px}
   #gear{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);font-size:10px;font-weight:800;
     letter-spacing:1.4px;color:#f0d69a;background:rgba(0,0,0,.42);border-radius:5px;padding:1px 8px}
   /* R15: going off the lane used to be a dead end - the road was often out of
@@ -274,7 +284,9 @@
   .lv .nm{font-size:11px;font-weight:800;color:#f8ecd0;line-height:1.12;margin:1px 0 2px;min-height:23px;
     display:flex;align-items:center;justify-content:center}
   .lv .st{font-size:12px;letter-spacing:1px;color:#f0b93a;text-shadow:0 2px 0 #8d6212}
-  .lv .st .off{color:rgba(230,215,180,.28);text-shadow:none}
+  /* R20: unearned stars were 28% alpha on dark wood - you could not tell a
+     three-star contract from an empty one at a glance. */
+  .lv .st .off{color:rgba(240,226,190,.5);text-shadow:0 1px 0 rgba(0,0,0,.5)}
   .lv .bs{font-size:8px;font-weight:700;letter-spacing:.4px;color:#d9c39a;opacity:.8;margin-top:1px}
   .lv .ic{font-size:15px;position:absolute;left:5px;top:4px;opacity:.85}
   /* the bonus mode card spans the whole grid so it reads as a mode, not a level */
@@ -3660,6 +3672,9 @@ function placeHazards(L) {
 /* ---- weather / time of day ---- */
 const wetCol = new THREE.Color(0x54432f);
 const NIGHT_TINT = new THREE.Color(0x2a3d63);
+/* R20: base colours for the two timber materials, so applyLevelLook can tint
+   them every time instead of compounding a darkening on the previous value */
+const WOOD_BASE = 0x8e6a41, WOOD_DARK_BASE = 0x6b4a29;
 const NIGHT_FAR = new THREE.Color(0x1b2740);
 const FOLIAGE_BASE = new THREE.Color(0xe9efdf);
 function applyLevelLook(L) {
@@ -3720,6 +3735,23 @@ function applyLevelLook(L) {
     wu.uDeep.value.setHex(0x0e3346).multiplyScalar(1 - L.night * 0.5).lerp(NIGHT_TINT, L.night * 0.4);
     wu.uShallow.value.setHex(0x3d7f7c).multiplyScalar(1 - L.night * 0.5).lerp(NIGHT_TINT, L.night * 0.4);
   }
+  /* R20: the fords were the one hazard that read as a LIGHT at night. Their
+     water is a mirror-smooth standard material with a full-strength room env
+     map, so under a midnight sky it reflected a bright indoor room and the
+     bloom pass turned every ford into a white smear across the lane. */
+  {
+    const nl2 = L.night;
+    for (const h of HAZ.ford) {
+      const m = h.mat;
+      m.envMapIntensity = 1.1 * (1 - nl2 * 0.88);
+      m.color.setHex(0x74a9bd).multiplyScalar(1 - nl2 * 0.62).lerp(NIGHT_TINT, nl2 * 0.55);
+      m.emissiveIntensity = 0.5 * (1 - nl2 * 0.72);
+      m.opacity = 0.66 - nl2 * 0.1;
+    }
+    MAT.fordFoam.color.setHex(0xdff0f2).multiplyScalar(1 - nl2 * 0.72)
+      .lerp(NIGHT_TINT, nl2 * 0.5);
+    MAT.fordFoam.opacity = 0.5 - nl2 * 0.22;
+  }
   roadMat.roughness = lerp(0.92, 0.5, wetness);
   if (!roadMat.envMap) roadMat.envMap = envRT.texture;
   roadMat.envMapIntensity = lerp(0.2, 0.5, wetness) * (1 - L.night * 0.85);
@@ -3727,10 +3759,17 @@ function applyLevelLook(L) {
   /* the countryside is lit flat, so at night every leaf and every field has to be
      pulled towards moonlight by hand or the farm stays bright noon green */
   const nl = L.night;
+  /* R20: 0.42 was not enough. Under a moon the hedges stayed at three-quarter
+     daylight green while the fields under them went navy, so every night
+     contract looked like two different games stacked in one frame. Timber
+     (fences, gates, barn trim, barrier arms) was never touched at all and read
+     as bright orange cardboard in the dark. */
   if (foliageMat) {
-    foliageMat.color.copy(FOLIAGE_BASE).multiplyScalar(1 - nl * 0.42).lerp(NIGHT_TINT, nl * 0.55);
-    MAT.trunk.color.setHex(0x8a6238).multiplyScalar(1 - nl * 0.4).lerp(NIGHT_TINT, nl * 0.45);
+    foliageMat.color.copy(FOLIAGE_BASE).multiplyScalar(1 - nl * 0.66).lerp(NIGHT_TINT, nl * 0.72);
+    MAT.trunk.color.setHex(0x8a6238).multiplyScalar(1 - nl * 0.6).lerp(NIGHT_TINT, nl * 0.62);
   }
+  MAT.wood.color.setHex(WOOD_BASE).multiplyScalar(1 - nl * 0.6).lerp(NIGHT_TINT, nl * 0.6);
+  MAT.woodDark.color.setHex(WOOD_DARK_BASE).multiplyScalar(1 - nl * 0.6).lerp(NIGHT_TINT, nl * 0.6);
   if (groundMat) {
     groundMat.color.copy(WHITE_COL).multiplyScalar(1 - nl * 0.5).lerp(NIGHT_TINT, nl * 0.55);
     MAT.grass.color.setHex(0x74a84e).multiplyScalar(1 - nl * 0.55).lerp(NIGHT_TINT, nl * 0.55);
@@ -4484,8 +4523,14 @@ function updateCamera(dt) {
      The boom is now 19.5 m and *tightens* as you go faster (a chase cam that
      backs away kills all urgency); the eye comes down to 6.6 m so the horizon
      sits high and the road fills the frame. */
-  const wantBack = 21 + vr * 1.6 + bend0 * 2.6 + (car.drift || 0) * 1.2;
-  const up = 7.2 + vr * 0.8 + bend0 * 1.0;
+  /* R20 CAMERA. Every round since R10 has nudged this boom by a metre and the
+     frame still ended the same way: the load owned the bottom third, the near
+     lane was hidden behind the trailer, and every milestone post / gate pylon
+     that passed the eye filled a third of the screen as a flat coloured slab.
+     The boom goes back out and the eye up, and the aim point drops with it so
+     the rig keeps its size in frame while the road ahead finally reads. */
+  const wantBack = 23.4 + vr * 1.6 + bend0 * 2.6 + (car.drift || 0) * 1.2;
+  const up = 8.15 + vr * 0.8 + bend0 * 1.0;
   const ahead = surfaceAt(car.x + Math.sin(car.a) * 18, car.z + Math.cos(car.a) * 18);
   const lift = clamp((ahead - car.y) * 0.5, -1.4, 4.5);
   const pivotY = car.y + 2.0;                     // orbit around the top of the cab
@@ -4817,6 +4862,24 @@ function drawGauge(v, grip) {
   c.beginPath(); c.arc(0, 0, 13, 0, 7);
   c.fillStyle = '#4a3418'; c.fill();
   c.beginPath(); c.arc(0, 0, 6, 0, 7); c.fillStyle = '#e2c98d'; c.fill();
+  /* R20: a recessed hub plate over the middle of the face. The needle now dies
+     into its edge instead of sweeping through the digits, and the digits sit on
+     a flat pale plate in dark ink - readable at a glance, like a real dial. */
+  const pw = 150, ph = 82, pr = 16, py = -8;
+  c.beginPath();
+  c.moveTo(-pw / 2 + pr, py - ph / 2);
+  c.arcTo(pw / 2, py - ph / 2, pw / 2, py + ph / 2, pr);
+  c.arcTo(pw / 2, py + ph / 2, -pw / 2, py + ph / 2, pr);
+  c.arcTo(-pw / 2, py + ph / 2, -pw / 2, py - ph / 2, pr);
+  c.arcTo(-pw / 2, py - ph / 2, pw / 2, py - ph / 2, pr);
+  c.closePath();
+  const hub = c.createLinearGradient(0, py - ph / 2, 0, py + ph / 2);
+  hub.addColorStop(0, '#f9f1da'); hub.addColorStop(1, '#e8d9b2');
+  c.fillStyle = hub; c.fill();
+  c.lineWidth = 4; c.strokeStyle = 'rgba(110,82,36,.5)'; c.stroke();
+  c.beginPath(); c.lineWidth = 2;
+  c.moveTo(-pw / 2 + 10, py - ph / 2 + 5); c.lineTo(pw / 2 - 10, py - ph / 2 + 5);
+  c.strokeStyle = 'rgba(255,255,255,.6)'; c.stroke();
   c.restore();
 }
 const elClock = document.getElementById('tclock');
@@ -5000,10 +5063,15 @@ function paintGrid() {
     for (let k = 0; k < 3; k++) s += '<span class="' + (k < SAVE.st[i] ? '' : 'off') + '">&#9733;</span>';
     d.querySelector('.st').innerHTML = s;
     /* R19: the card now carries the track record as well as the high score */
+    /* R20: every card used to say "8 bales", so eighteen contracts looked like
+       eighteen copies of one contract and the clock - the thing that actually
+       makes contract 18 harder than contract 3 - was invisible before you drove
+       it. The card now quotes the load and the time limit. */
     d.querySelector('.bs').textContent = ok
       ? (SAVE.bs[i] || SAVE.bt[i]
         ? 'best ' + (SAVE.bs[i] || '-') + (SAVE.bt[i] ? '  ·  ' + fmtTime(SAVE.bt[i]) : '')
-        : L.load + ' bales')
+          + '  ·  ' + fmtTime(L.time)
+        : L.load + ' bales  ·  ' + fmtTime(L.time) + ' clock')
       : '';
     d.classList.toggle('rec', !!(ok && SAVE.bt[i]));
     d.querySelector('.lk').textContent = ok ? '' : 'LOCKED';
@@ -5066,8 +5134,10 @@ function beginDelivery(loaded) {
   } else toast('the barn... empty handed?', 1600);
   setWarn('');
 }
-function failRun(why) {
+let failWhy = '';                     // R20: 'time' or 'bales' - the card quotes it
+function failRun(why, kind) {
   if (state === 'over') return;
+  failWhy = kind || why;
   state = 'over';
   elapsed = (performance.now() - tStart) / 1000;   // the fail card shows time used too
   blip(300, 90, 0.5, 0.16, 'sawtooth');
@@ -5080,10 +5150,11 @@ function showResult() {
   if (state === 'over') return;
   // turning up with less than the quota is not a delivery
   if (delivered < LV.quota)
-    showCard(false, 'Only ' + delivered + ' of ' + LV.quota + ' bales');
+    showCard(false, 'Only ' + delivered + ' of ' + LV.quota + ' bales delivered', 'bales');
   else showCard(true, '');
 }
-function showCard(win, why) {
+function showCard(win, why, kind) {
+  if (kind) failWhy = kind;
   /* the card is only ever built once: without this the frame loop kept calling
      showResult every tick and the bonuses (and the star pop animation) reset
      60 times a second, which is how a 3000 point run turned into 826,762 */
@@ -5196,10 +5267,17 @@ function showCard(win, why) {
   elB.style.color = win ? '' : '#ff9d86';
   /* R16: "NO PAY - TRY AGAIN" was a shrug. The fail line now says how close the
      run was, what the best score on this contract is, and that R restarts. */
+  /* R20: "PRESS R - YOU GOT 100% OF THE RUN" was printed on a card that had just
+     said the run FAILED, and it never said WHY the run ended. The fail line now
+     names the cause (clock or bales), says how far the barn was, and keeps the
+     personal best. */
+  const whyTxt = failWhy === 'time'
+    ? 'THE CLOCK BEAT YOU ' + Math.round((1 - roadProg) * 100) + '% SHORT OF THE BARN'
+    : 'ONLY ' + delivered + ' OF ' + LV.quota + ' BALES MADE IT';
   elB.textContent = !win
     ? ((bestOf(LVL) || SAVE.bt[LVL])
       ? 'BEST HERE: ' + bestOf(LVL) + (SAVE.bt[LVL] ? '  ·  ' + fmtTime(SAVE.bt[LVL]) : '') + '  ·  '
-      : '') + 'PRESS R - YOU GOT ' + Math.round(roadProg * 100) + '% OF THE RUN'
+      : '') + whyTxt + '  ·  PRESS R TO RETRY'
     : (isNew && isRec) ? 'NEW BEST SCORE  ·  NEW TRACK RECORD ' + fmtTime(elapsed) + '!'
       : isRec ? 'NEW TRACK RECORD  ·  ' + fmtTime(elapsed) + '  (best ' + fmtTime(SAVE.bt[LVL]) + ')'
         : isNew ? (L.rush ? 'NEW RUSH RECORD!' : 'NEW BEST SCORE!')
@@ -5316,8 +5394,18 @@ function reset(play) {
   _s = (0x5f3a1c + ((performance.now() * 1000) | 0)) & 0x7fffffff;   // cosmetic randomness again
   jobs = pickJobs(LV);
   buildJobHud();
-  if (play && jobs.length) setTimeout(() => toast('SIDE JOBS: ' +
-    jobs.map(j => j.txt.toUpperCase()).join('  +  '), 3000), 3400);
+  /* R20: the run used to open with a bottom-left toast repeating, word for word,
+     the panel that was already sitting under HAY LOAD - and it landed on top of
+     the toast stack every other message needs. The panel itself now does the
+     announcing: it swings in and glows once, right after GO. */
+  if (play && jobs.length) {
+    const jEl = document.getElementById('jobs');
+    jEl.classList.remove('beat');
+    void jEl.offsetWidth;
+    jEl.classList.add('beat');
+    setTimeout(() => jEl.classList.remove('beat'), 2200);
+    setTimeout(() => chime(2), 300);
+  }
   car.y = surfaceAt(car.x, car.z);
   for (const b of BUMPS) b.cool = 0;
   tractor.position.set(car.x, car.y, car.z);
@@ -6068,7 +6156,7 @@ function frame(now) {
       const t = Math.ceil(timeLeft);
       if (t !== tickAt && t <= 10) { tickAt = t; blip(880, 660, 0.1, 0.1, 'square'); }
     }
-    if (timeLeft <= 0) { timeLeft = 0; failRun('Out of time!'); }
+    if (timeLeft <= 0) { timeLeft = 0; failRun('Out of time!', 'time'); }
     // the score box has to tick from the first metre, otherwise a clean start
     // feels like nothing is happening
     if (car.v > 0.5) {
