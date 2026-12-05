@@ -3,109 +3,126 @@
 Toy-plastic sumo with bumper cars. One self-contained file: `games/bumper/index.html`
 (three r187 + RoomEnvironment / RoundedBoxGeometry / post-processing).
 
-## Round 11 — camera, countdown and first-ten-seconds feel
+## Round 12 — ART DIRECTION: the plate, the light and the frame
 
-Briefed as **bugs, controls, camera and game feel: it must feel responsive and
-satisfying in the first 10 seconds.** I shot the menu, the countdown, round 1 idle
-and driving, a pile-up, round 3, round 4 with the spinning bar, the win panel and a
-20-second free-play run, and read the projected car state out of `window.__st`
-instead of eyeballing it.
+Briefed as **visual quality and art direction: nothing may look placeholder, flat
+or debug-like.** I shot the menu, the countdown, first-ten-seconds driving, a
+pile-up with a boost, round 4 with the bar + posts, a KO with a combo, a teeter on
+the far lip and the champion panel, and read the shots as a harsh reviewer.
 
 ### The 10 worst problems, and what I did
 
-1. **THE CAMERA FRAMED THE ARENA, NOT THE GAME.** The fit box always contained the
-   whole disc at a 0.745 vertical budget, so the *height* bound and the frame kept
-   34% dead sea down each side: the toys were 110 px tall and the floor was a
-   postage stamp. Goals are now 1.05 x 0.885 at a 31° pitch — the disc fills the
-   frame width edge to edge and the toys are ~170 px. This is the single biggest
-   change of the round.
-2. **YOUR OWN CAR COULD LEAVE THE SHOT AND NEVER COME BACK.** The pivot was pinned
-   to the arena centre and clamped to 0.30 R, so driving to the far lip put you 40 px
-   tall behind the roster cards, half hidden by the lip. The camera now takes a
-   player-weighted focus point, leans towards a tight pile-up, and a new
-   **off-screen chevron marker** (coloured per toy, pinned to the frame edge,
-   pointing back) means nobody is ever lost.
-3. **THE ROUND STARTED BLIND.** The floor shrank for 1.7 s under a banner and then
-   play began with a 30 px "GO!" in world space. There is now a real **3 · 2 · 1 ·
-   GO!** (2.85 s, ink-outlined number over the platform wall, a beep per tick, a
-   flash + shockwave + shake on GO) with the toys frozen on their start ring.
-4. **THE AI RAN OFF AT THE COUNTDOWN.** (found by shooting, not by reading) When I
-   re-gated the input block the AI kept its old `drive || attract` guard removed for
-   a moment and the whole field charged the middle during the countdown. The gate is
-   back and explicit: player input and AI only when `state === 'play'`, parade only
-   in the menu.
-5. **THE CLIMB-BACK WINDOW WAS INVISIBLE.** Going over the lip gave you 1.95 s and
-   no idea of it, plus two UI elements saying the same sentence (the red EDGE! bar
-   *and* a toast). The bar now names the fix ("hold a drive key — climb back!") and
-   carries a **draining deadline bar**; the duplicate toast is gone.
-6. **THE SPINNING BAR WAS THE LEAST TOY-LIKE THING ON THE FLOOR** (a thin grey pole,
-   a yellow stick, two red cubes) and it is the hazard you must read fastest. It is
-   now a fat candy barber-pole batter: striped beam, two glossy ball mallets, cream
-   collars, and the collision radius was widened to match the new silhouette.
-7. **THE MENU ATTRACT MODE OPENED ON A PILE-UP.** The fight AI ran in the menu and
-   the four toys ground against each other in the middle for as long as anybody
-   looked at the title screen. They now drive a tidy **parade** on three radii and
-   never touch.
-8. **HIT FEEDBACK WAS WHISPER-QUIET.** Small collisions printed `thump / boink`
-   at 24 px in flat white, which read as a rendering glitch rather than a bonk.
-   They are now shouting toy words at 31 px in cream with the ink stroke.
-9. **THE MOJO ROSTER CARD WAS UNREADABLE** — 0.42 x 0.55 opacity put the description
-   at 23% contrast on cream. Inactive cards are now 0.68 / 0.72.
-10. **THE COUNTDOWN, THE BANNER AND THE FAR LIP ALL FIGHTED FOR THE SAME PIXELS.**
-    The number went through three placements (46% over your own car, 23% on the far
-    lip) before landing at 83% over the platform wall, with the banner moved to 39%
-    so the two never overlap.
+1. **THE PLAYMAT WAS A WASHED-OUT CREAM VOID.** Every wedge of the old print sat
+   between 0.94 and 1.00 luminance, so under the key light it clipped to white,
+   the cars (also cream/white bumpers) dissolved into it, and the arena read as a
+   blank dinner plate. The print is rebuilt: 20 wide wedges of ivory / deep mango
+   / coral, real ink seams (was a 3 px 16 %-alpha line), an ink-ringed teal centre
+   field, ink-outlined teal guide rings with cream pips, and a bolder sunflower
+   medallion. The toys are now unmistakably the brightest thing on the plate.
+2. **THE DANGER BAND DID NOT EXIST.** My first rewrite drew the tomato/cream lip
+   wedges as one ring path with two arcs; Canvas filled it unreliably and painted
+   the whole band cream, so the single most important "you will fall here" signal
+   vanished into the plate. It is 20 per-wedge tomato/cream wedges, 1.45 units
+   wide, with a 7 px ink line inside and out, and the ambient-occlusion gradient
+   now draws UNDER it instead of grey-washing it to dusty pink.
+3. **THE CAMERA CROPPED YOU.** The fit box used `hang = R + 0.35`, i.e. the lip sat
+   exactly on the frame border, and a teetering car at the wall was sliced in half
+   by the edge of the screen — the worst possible moment to lose your own toy.
+   `hang` is now `R + 1.55`, the post-solve `dScale` squeeze is gone, and the
+   look-target lag dropped from 100 ms to ~70 ms (it was throwing the solved frame
+   off-target exactly when a car hung over the lip). Verified with a deliberate
+   left-lip teeter: the whole car is in frame.
+4. **EVERY DUST PUFF WAS A HARD WHITE MARSHMALLOW.** Drift smoke, landing dust,
+   ball bounces, wind and boost exhaust were all lit *spheres*, which at this
+   camera distance rendered as a trail of glossy white balls rolling over the
+   playmat. There is now a pooled `puffs` system: camera-facing quads with a soft
+   radial alpha (three lobes so a puff is not a perfect circle). Boost also throws
+   a real exhaust plume plus a ribbon of tiny cinders in the toy's own colour.
+5. **THE BOOST TRAIL LITTERED THE FLOOR WITH GOLD HEXAGONS.** The icosahedral
+   sparks were 0.12–0.24 units and fully `toneMapped:false`, so a boost left a
+   spray of flat gold dinner-plate hexagons on the mat. They are now 0.055–0.115,
+   shorter-lived and pulled 35 % toward white; the collision sparks came down too.
+6. **THE PICTURE WAS HAZY AND LOW-CONTRAST.** Bloom was 0.34 at a 1.75 threshold
+   over a scene whose floor was already near 1.0, so a white veil sat on the whole
+   plate. Bloom is 0.22 / 2.05, the grade contrast went 1.045 → 1.11 and saturation
+   1.10 → 1.17 with a slightly deeper vignette, the sea lost some of its smeared
+   diagonal swell, and the clouds went from a grey standard material (dirty smudges)
+   to near-pure emissive illustration white.
+7. **THE WATER BETWEEN THE PLATFORM AND THE HORIZON WAS ONE FLAT BLUE FILL.** The
+   frame had no depth. The sea now has a deep/mid/turquoise ramp, a fine two-lobe
+   chop in the middle distance and stretched crest foam (the first attempt printed
+   a grid of polka dots — the crests are now masked by a second low-frequency wave
+   so they read as wavelets).
+8. **THE "YOU" RING WAS A SMEAR OF DIRT.** A flat 65 %-opacity white annulus on the
+   new printed mat. It is a printed ring now: an ink-outlined tomato band with
+   cream dashes on a canvas texture, slowly rotating, and the pennant sits higher
+   so it stops covering your own car's face.
+9. **BONK POPUPS LANDED ON TOP OF THE BONK.** Every word was projected straight
+   onto the car that caused it, hiding both the hit and the "YOU" tag. Words are
+   now thrown sideways off the impact, away from screen centre.
+10. **THE HUD SAID THINGS IN INK YOU COULD NOT READ.** The countdown was floating
+    plain white text over the near lip (now a yellow toy rosette sticker with an
+    ink rim, moved to the empty centre medallion, banner moved to 26 % so the two
+    never fight); the boost cooldown number was greyed out by a `saturate(.35)`
+    filter on the whole card (now only the gauge desaturates); the combo chip never
+    pulsed (it pops on every new multiplier); and the "climb back" bar sat on the
+    left edge exactly where a teetering car lives (now top-centre under the cards,
+    with the toast moved below it).
 
 ### Verified
 
-Zero console errors and 60 fps on: the menu, the countdown, round 1 idle and
-driving, a four-car pile-up, round 3, round 4 with the bar + posts, the win panel
-and a 20-second run that ended a round and rolled into round 2.
+Zero console errors and ~55–60 fps (headless) on: the menu, the countdown, first
+seconds of driving, a four-car pile-up with a boost, a KO with a combo, round 4
+with the spinning bar and bumper posts, a left-lip teeter with the climb-back bar,
+and the CHAMPION panel.
 
-### Still weak (honest list for round 12)
+### Still weak (honest list for round 13)
 
-- **The floor print is still washed out.** The cream/yellow playmat has very low
-  contrast against the toys and the danger ring near the lip does not read; with
-  the arena now much bigger this is the most obvious remaining art problem.
-- **Nobody has played a whole 5-round cup with the round-11 camera.** The new fit
-  is untested over a long session, and round 5 (r = 7.4) may now be *too* close.
-- **The camera still does not track a single car closely.** It frames the arena and
-  leans a little; C gives a close cam but that is a separate mode, not a feel fix.
-  A speed-based dolly or a look-ahead lead vector would add pace.
-- **The gust fans are still white ring + pinwheel** and read as beach toys, not wind.
-  The wind streaks are still pale.
+- **The floor print is now bold but the outer band is busy.** Sunburst + three teal
+  rings + a tomato/cream lip checker + a red/white curb skirt is a lot of
+  concentric rhythm; at a glance the lip zone and the curb compete. A simpler
+  two-value outer field would probably read faster.
+- **The camera still frames, it does not perform.** No dolly-in on a pile-up, no
+  speed-based pull-back beyond the FOV kick, no look-ahead lead vector. The lean
+  is 0.22 R and the player weight 2.15 — tuned by eye, never tested over a full
+  5-round cup with the new `hang` margin (round 5 at r = 7.4 is now much closer
+  in).
+- **The near platform wall is still ~12 % of the frame** and is the least
+  interesting thing in the picture. Pitch 0.585 rad is a compromise between seeing
+  the print and seeing the toys as toys; nobody has A/B'd it.
+- **The crowd and sea toys are still tiny background confetti.** The pennants,
+  parasols and floating balls read as noise at the frame edges rather than as an
+  audience.
 - **No music bed, no difficulty options, no touch/gamepad.**
-- **The combo chip still does not pulse**, and the score bump is the only reward
-  feedback on the HUD.
-- **Teetering on the FAR lip is still partly hidden** by the platform: the car hangs
-  below floor level so its lower half is occluded. An x-ray silhouette or a floor
-  marker under a hanging car would close it.
+- **The gust fans are still white ring + pinwheel** and read as beach toys, not wind.
+- **Teetering on the FAR lip is still partly occluded** by the platform (the car
+  hangs below floor level). Needs an x-ray silhouette or a floor marker.
 - **The pause blur is a downsampled smear.**
-- **Boost feedback is thin**: sparks + a ring, but no exhaust plume or trail, and
-  the HUD meter is the only thing that says "ready".
+- **Power-up crates are still flat coloured boxes**; the "bad" trap crate reads as
+  a dark lump rather than a hazard at gameplay distance.
 
 ### Older rounds (summary)
 
-- **Round 10** — camera fit-solver honesty (centred AND full), fit the playable disc
-  only, 35° pitch, HUD-aware framing, pennant rescale, toy parcels, warm weak
-  planks, petrol oil slick, de-cluttered toasts, Gale Dock junk drawer fixed,
-  gold/slate end panels + a four-second confetti rain.
+- **Round 11** — box-fit camera, player-weighted focus, off-screen chevrons, a real
+  3·2·1·GO! countdown, AI gated out of the countdown, climb-back deadline bar,
+  candy barber-pole batter, menu parade, louder hit words, readable roster cards.
+- **Round 10** — camera fit-solver honesty, fit the playable disc only, HUD-aware
+  framing, toy parcels, warm planks, petrol oil slick, gold/slate end panels.
 - **Round 9** — box-fitting camera rewrite, AI safety ring, teeter window 1.95 s,
-  aggression ramp pushed later, gust force down, spectate floor, QA hooks.
+  aggression ramp, gust force down, spectate floor, QA hooks.
 - **Round 8** — fifth toy (MOJO + herder brain), gust fans, weak planks, the SLAM
   crate, cup 6 GALE DOCK, compacted menu, hazard chips.
-- **Round 7** — art direction: two-value toy cars, printed playmat, battle decals
-  and lip, deeper sea, key/rim lighting, bloom, sticker HUD.
-- **Round 6** — camera fit-everything solver, cars 12% bigger, cups smaller, slower
-  top speed, teeter window + slow-mo, decals, speed streaks.
+- **Round 7** — art direction: two-value toy cars, printed playmat, battle decals,
+  deeper sea, key/rim lighting, bloom, sticker HUD.
+- **Round 6** — camera fit-everything solver, cars 12 % bigger, slower top speed,
+  teeter window + slow-mo, decals, speed streaks.
 - **Round 5** — speed/steering retune, "YOU" pennant, danger vignette, AI idle
   stations, real KO scoring, spectate camera.
-- **Round 4** — climbable teeter lip, SCORE ATTACK mode with lives, combo/KO points,
-  four tellable toys.
-- **Round 3** — beach ball, launch pads, ballistic Y, SHIELD/NITRO/GOO crates, cup 5
-  MAYHEM PIER, sudden death, KO tally.
-- **Round 2** — sky/sea/clouds, ink outlines, googly eyes, printed floor with a live
-  danger stripe, lighting, sticker HUD, bloom + grade.
+- **Round 4** — climbable teeter lip, SCORE ATTACK mode with lives, combo/KO points.
+- **Round 3** — beach ball, launch pads, ballistic Y, SHIELD/NITRO/GOO crates,
+  cup 5 MAYHEM PIER, sudden death, KO tally.
+- **Round 2** — sky/sea/clouds, ink outlines, googly eyes, printed floor with a
+  live danger stripe, lighting, sticker HUD, bloom + grade.
 - **Round 1** — camera fitted to the action, sea/crowd/toys, drift, pause, camera
   toggle, clutch save, AI targeting rewrite, cups with stars, unlocks and a save.
 - **Original build** — arcade car physics with grip/drift/mass/impulse collisions,
