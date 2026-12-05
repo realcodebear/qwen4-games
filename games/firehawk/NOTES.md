@@ -12,7 +12,7 @@ stars, best score, S/A/B/C rank, mechanic chips, 3 stars + localStorage, `#all` 
 **4 unlockable HELI LIVERIES** bought with campaign stars (12 / 27 / 40).
 ESC pause, R restart, M mute, **G bucket drop** (or right mouse), F spray, SPACE/SHIFT up/down.
 
-## Rounds 1-14 (summary)
+## Rounds 1-16 (summary)
 **R1** flight model, chase cam, fires, water jet, HUD. **R2** dusk art direction, real textures,
 instanced traffic. **R3** minimap, burning cars, winch rescues, gas cylinders, fire spread.
 **R4** jet rebuilt, results screen, bonus objectives, FIRE SURGES. **R5** balance + water
@@ -25,80 +25,100 @@ missions 14-15, CLEAN SWEEP bonus, camera pulled back. **R14** sun-core bloom fi
 ground, rescue beacon, smoke columns, HUD decluttered, 4 LIVERIES, route numbers, difficulty.
 **R15** THE WASH FIX (deeper fog palette, real S-curve grade, hotter key / colder ambient),
 water jet widened, bucket drop rebuilt as particles, RAIN rewritten as LineSegments streaks,
-soot smoke, mechanic chips in-mission, locked cards dimmed by saturate(), sky gradient fixed,
-rooftop tanks lightened.
+soot smoke, mechanic chips in-mission, locked cards dimmed by saturate(), sky gradient fixed.
+**R16** THE COUNTER-LIGHT (cold blue fill vs warm key so the city stopped being one peach
+hue), water impact read (`wetPatch`), fires +25%, FLOOD sheets under a bucket drop, camera
+lead/lerp/NDC box retuned, input juice on the first key press, marker labels clamped,
+fail-screen copy fixed.
 
-## Round 16 (this round) — focus: BUGS, CONTROLS, CAMERA, GAME FEEL
+## Round 17 (this round) — focus: VISUAL QUALITY & ART DIRECTION
 
 ### The 10 worst problems, as seen on screen
-1. **THE WHOLE CITY WAS ONE HUE.** Every warm mission was a peach monochrome: key light
-   0xffab6a @ si*2.55, a warm hemi ground colour, a fill lerped 72% towards 0xffd8b0, warm
-   street emissive and a warm grade on top. Concrete, roofs, kerbs and tarmac all came out the
-   same peach, so nothing separated from anything and the fire had nothing to beat.
-2. **"SOPRING BLAZE"** — a typo in the soak label, dead centre, at the exact moment you are
-   aiming the water. Visible in every single spray frame.
-3. **The water jet still did not say "water is hitting THAT".** Nothing on the ground reacted
-   except a few white dots, so from 15-25 m you could not tell if the stream was on the blaze.
-4. **Fires read as campfires.** A 6-11 m flame card on a 17 m block, with a small ground glow:
-   you could fly past a "burning" tower and not believe it was on fire.
-5. **The bucket drop was still a cloud of white balls** plus one flat ring — 35% of the tank
-   and a charge produced no water anywhere on the ground.
-6. **The camera felt like it was watching a toy.** Fixed 6 m nose lead regardless of speed, so
-   at 17 m/s the frame was always 30 m behind the airframe; the chase lerp was a constant
-   dt*6.0; and the heli NDC box (-0.26..0.34) let it drift to the top of the frame while
-   climbing, right when you need to see the roof you are coming down onto.
-7. **The chase cam was too far back** (26-44 m, up to 15 m up), which made the helicopter a
-   40-px speck and the city unreadable at the moment you were flying it.
-8. **Nothing answered the first key press.** No downwash, no rotor thump, no camera response —
-   the first three seconds of every mission felt dead.
-9. **Marker labels ran off the right edge** ("2 · 97m" half clipped — the diamond was clamped
-   but the centred label was not) and hovering over a blaze printed **"1 · 0m"**.
-10. **The fail screen showed three grey empty stars**, which reads as "you were RATED zero"
-    rather than "no rating yet", and gave no reason to press RETRY.
+1. **THE CITY WAS FLAT.** R16 stacked three big lights on the key (fill 1.70, bounce 0.70,
+   hemi 1.14 = **3.5 of ambient against a 5.1 key**). Every face of every tower landed within
+   a few percent of the same value: no lit side, no shadow side, no form. The city read as a
+   pile of coloured cardboard crates rather than a place.
+2. **THERE WAS NO SUN IN THE SKY.** The `pow(sd,300)` core was too small to see and too dim
+   to matter, and the sky's `sunD` uniform was a hard-coded vector that did not follow the
+   key light at all. The whole scene was lit from nowhere and the top quarter of every frame
+   was an empty pink gradient with no structure in it.
+3. **FIRES WERE STILL CAMPFIRES** (the R16 carry-over complaint). A blaze touched its roof
+   and nothing else: no scorched facade, no windows lighting up, no fire light on the
+   concrete. You could fly past a "burning" tower and not believe it.
+4. **THE FIRE YOU WERE STANDING ON HAD NO SMOKE.** The plume's near-distance factor was 0.55
+   under 20 m, so at working range the column vanished — the strongest "this is on fire" cue
+   at 30 m was simply absent.
+5. **THE LOWER HALF OF EVERY FRAME WAS MUD.** With the ambient cut, the grade's gamma (>1)
+   crushed the streets, the lots and the far ground to near-black. 40% of the frame was a
+   dark void under the city.
+6. **THE HELICOPTER WAS A RED BLOB.** From behind it was a red ball, a white ball and two
+   sticks; from the title screen it was a sliver clipped by the frame edge.
+7. **THE TITLE SCREEN WAS MIS-FRAMED.** The attract camera put the hero blaze dead centre
+   behind the FIREHAWK logo and the keys card, with the heli off the side of the screen.
+   The first image a player saw had nothing readable in it.
+8. **THE HUD WAS DEBUG BOXES.** Every panel was the same neutral grey fill with a hairline
+   border and one orange edge — no internal structure, no hierarchy, no shared language.
+   The score panel was a large empty grey slab; the flight brief was a 5-line paragraph.
+9. **THE AIR WAS PERFECTLY CLEAN.** Nothing between the camera and the buildings: no drifting
+   ash, no embers, no sense of wind or depth. The fires read as props pasted on a model.
+10. **THE CAMERA HID THE FIRE.** At 21 m back and 4.4 m to the side the airframe sat exactly
+    on top of the blaze you were aiming at, and at cruise it was a 60-px speck with a huge
+    empty foreground. No focal point.
 
 ### What I changed
-- **THE COUNTER-LIGHT (fixes 1).** The key is desaturated (lerp 0.52 to warm white) and calm
-  (`si*2.05`). `fill` is now a real COLD sky-blue directional (0x7fb0ff, intensity 1.35+night)
-  from the anti-sun side, plus a new third `bounce` light straight down from the sky. The
-  hemi ground colour is no longer warm, the street emissive went sodium-warm -> cool blue-grey
-  and the far ground plane lost its brown lerp. The grade's shadow tint went from -10% blue to
-  `lo = (0.78,0.93,1.22)` with `warm` 0.58 -> 0.72 and a lower highlight knee, so shadows are
-  genuinely cyan-blue and the ONLY warm things left are the fire and the sunlit faces.
-  Verified on missions 1 and 5 and the title screen — this is the biggest single change.
-- **WATER IMPACT READ (fixes 3).** New `wetPatch` shader: a dark, glossy, ripples-and-rim wet
-  sheet on the surface under the column, warm-tinted when it lands on a live blaze. Droplets
-  went 9+9 -> 22+8 per frame, larger and brighter.
-- **FIRES (fixes 4).** Flame card +25% (`7.8+heat*6.2` x `9.2+heat*11.4`), roof glow
-  8+11 -> 10.5+14 m. A fully involved blaze now nearly fills its roof.
-- **BUCKET DROP (fixes 5).** New pooled FLOOD system (5 wet-patch clones, spread + fade over
-  1.5 s): a 15 m sheet on the landing roof plus a warm-tinted 11 m sheet on every blaze it
-  hits, on top of the existing drop curtain / collar / steam.
-- **CAMERA (fixes 6, 7).** The aim point now LEADS along the actual velocity vector (up to
-  9 m) as well as the nose; the chase lerp speeds up while you are inputting (5.4 -> 8.8);
-  the heli NDC box tightened to x ±0.30, y -0.20..0.24; base distance 26 -> 21 m with a much
-  softer altitude term and a lower camera height.
-- **INPUT JUICE (fixes 8).** Every change of throttle fires a rotor click, a 0.10 camera
-  thump, 14 downwash puffs off the surface under the skids and a small shockwave ring.
-- **Small fixes (9, 10).** Marker labels clamped to the safe box (78 px margins) and a blaze
-  within 6 m now says "SPRAY IT" / "!! ON IT" instead of "0m". Fail screen shows
-  "NO RATING EARNED · BEAT THIS MISSION TO UNLOCK THE NEXT". "SOPRING" -> "SOAKING".
-- **MID-FRAME LIFT.** The counter-light initially pushed the shaded 40-120 m band almost to
-  black. The cold fill went 1.35 -> 1.70 and the grade's shadow lift up a third, so the middle
-  of the frame reads again without giving the orange monochrome back.
-- Verified end to end: the in-game autopilot still clears mission 1 with 3 stars / rank A /
-  5730 points; mission 5 (Blue Hour) and the fail screen checked; zero console errors; ~59 fps.
+- **THE FORM FIX (1).** The key is now the dominant light (`si*2.55`) and the two fill lights
+  are RIM lights only: `fill 1.70 -> 0.88+night*0.50`, `bounce 0.70 -> 0.30+night*0.22`,
+  `hemi -> hi*0.70+night*0.55`. Ambient fell from 3.5 to ~2.2 against a 6.3 key. Sunlit faces
+  are hot, shaded faces are genuinely blue, towers throw readable shadows again. Verified on
+  missions 1, 5, 13 and 16.
+- **A REAL SUN + A SKY WITH STRUCTURE (2).** Crisp low disc (`smoothstep(0.99835,0.99925,sd)`)
+  plus a wider warm wedge of horizon haze towards the sun, a much stronger cloud band and a
+  new high **cirrus layer** so the upper sky is no longer an empty gradient. `sunD` is now
+  `sun.position.normalize()` — the visible disc and the shadows point at the same place.
+- **THE TOWER CATCHES FIRE (3) — the big one of the round.** Two unit boxes fitted to every
+  burning building: an ADDITIVE shell that lights a **window grid** (per-cell flicker, heat
+  rising with `pow(y,3.2)`) and licks flame over the parapet, plus a dark **soot shell** that
+  scorches the concrete under it. Both scale with heat and die with `prog`, and are hidden on
+  douse / collapse. A blaze is now visibly a BUILDING on fire from any distance.
+- **SMOKE COLUMN AT EVERY RANGE (4).** Plume near factor 0.55 -> 0.82 and the soot colour
+  lifted from near-black (0.030) to lit grey-brown (0.075 -> 0.400 at the top), so the column
+  is LIGHTER than the towers behind it instead of disappearing into them.
+- **THE MID-FRAME LIFT (5).** Grade back to a gentle S (`gamma 0.97/0.98/1.02`, lift up, gain
+  up), exposure 1.10 -> 1.20, and the street / lot / far-ground emissive all raised. The
+  tarmac reads as tarmac; only the deepest corners go dark.
+- **CAMERA (10).** 21 -> 25.5 m back, 7.6 -> 8.8 m up, 4.4 -> 6.2 m to the side: the airframe
+  moves into the upper third and the blaze you are soaking sits in the middle of the frame.
+- **ATMOSPHERE (9).** A slow drift of ember/ash motes spawned around the helicopter every
+  85 ms (pooled, no allocation) gives every frame depth and a sense of wind.
+- **HUD LANGUAGE (8).** All panels are now one "fire-service tactical glass": deep navy plate,
+  cool glass rim, warm accent edge on the OUTSIDE (mirrored for the right-hand panels), a
+  hairline warm rule along the top, inner warm bloom. The score is a warm plate with a
+  gradient underline and bigger tabular numerals; all captions are monospace; the flight brief
+  is a cool cyan-accented card; the tac map and water plate are clearly the cool elements.
+  The results card got the same treatment (top rule, deeper shadow, monospace figures).
+- **TITLE SCREEN (6,7).** The attract camera is lower and closer, the look point is offset so
+  the hero blaze sits right of the logo, and the heli is now placed in **camera space**
+  (20 m ahead, 9.5 m left, 5 m below) so it always lands in the lower-left over the street,
+  clear of every piece of UI, at every point of the sway. The old code used the focus
+  direction, which was 22 degrees away from where the camera actually pointed.
+
+- Verified end to end: mission 1 still clears for 3 stars / rank A / 6080; missions 5, 8, 13
+  and 16 (Night Siege) checked; the fail screen and the win card checked; **zero console
+  errors** on every run.
 
 ### Still weak (start the next round here)
-- **Fires are bigger but still not on the BUILDING.** The flame card floats above the roof;
-  there is no scorched/burning facade, no window glow spreading up the tower as heat rises,
-  so a blaze still reads as "a fire on a roof" rather than "a building on fire".
-- **The jet sheet is still faint at long range.** The wet patch fixed the impact read but the
-  column between the belly and the roof is only obvious inside ~20 m.
+- **THE WATER JET IS STILL THE WEAKEST ASSET.** At 20-30 m it is a thin white smear under the
+  belly; you cannot see where it lands on the roof. The wet patch helps but the COLUMN does
+  not. It needs a real tapered sheet + mist, and a bright impact splash card.
+- **The near rooftops are big flat planes.** Clutter is 1-3 units per roof and the roof texture
+  is very low contrast, so the bottom-right quadrant of a low frame is a featureless tan slab.
+  Needs parapet shading, more/denser clutter and a stronger roof texture.
+- **The burn shell can look like a solid orange box** on short towers where the whole facade is
+  within `pow(y,3.2)` range. It needs a per-building cap on how much of the tower is involved.
 - **Missions 2-15 have still never been flown by a human.** Only the autopilot has cleared
   mission 1. The real difficulty curve is unverified.
 - **No music, no heat shimmer, no rain-on-glass.** Audio is still all one-shot SFX + rotor.
 - **Liveries are still colour swaps only** — no tail number, decal or rotor-blur difference.
-- **The lose screen still hides the city** behind the card (it orbits, but you cannot see it).
+- **The lose screen hides the city** behind the card (it orbits, but you cannot see it).
 - **Smoke banks are still only a vision penalty** — no hidden blaze, no reward for flying them.
-- **The wet patch / flood sheet can z-fight or float** over sloped rubble and collapsing
-  buildings; it is placed on `surfaceBelow()` only.
+- **The heli model is undetailed up close** — no panel lines, no rotor-head detail, no strobe.
