@@ -93,16 +93,18 @@ canvas{display:block}
 #boostbar{width:180px;height:11px;background:rgba(4,24,32,.7);border:1px solid rgba(160,235,255,.28);border-radius:5px;overflow:hidden}
 #boostf{height:100%;width:0;background:linear-gradient(90deg,#37e0c8,#c8fff4);border-radius:5px;transition:width .08s;
   box-shadow:0 0 10px rgba(90,240,220,.8)}
-#go{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%);font-size:74px;font-weight:900;letter-spacing:4px;
-  color:#a8fff0;text-shadow:0 4px 22px rgba(0,220,190,.7),0 2px 6px rgba(0,0,0,.6);opacity:0;pointer-events:none}
+#go{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%);font-size:46px;font-weight:900;letter-spacing:3px;
+  color:#a8fff0;text-shadow:0 3px 16px rgba(0,220,190,.7),0 2px 6px rgba(0,0,0,.75);opacity:0;pointer-events:none;
+  -webkit-text-stroke:0}
 #go.pop{animation:gopop .7s ease-out}
-@keyframes gopop{0%{opacity:1;transform:translate(-50%,-50%) scale(2.2)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+@keyframes gopop{0%{opacity:1;transform:translate(-50%,-50%) scale(1.5)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+#go.small{font-size:26px;top:22%}
 #garrow{position:fixed;top:96px;transform:translateX(-50%);font-size:22px;color:#8ef5a5;opacity:0;pointer-events:none;
   text-shadow:0 2px 8px rgba(0,0,0,.7);transition:opacity .2s}
 #vig{position:fixed;inset:0;pointer-events:none;opacity:0;
   background:radial-gradient(ellipse at 50% 50%,transparent 52%,rgba(130,235,255,.5) 100%)}
 #flash{position:fixed;inset:0;opacity:0;pointer-events:none;mix-blend-mode:screen;
-  background:radial-gradient(ellipse at 50% 52%,rgba(255,60,80,0) 30%,rgba(255,70,90,.55) 72%,rgba(255,40,60,.95) 100%)}
+  background:radial-gradient(ellipse 78% 78% at 50% 50%,rgba(255,60,80,0) 62%,rgba(255,70,90,.16) 84%,rgba(255,50,70,.46) 100%)}
 .float{position:fixed;font-weight:900;font-size:21px;letter-spacing:.6px;pointer-events:none;
   transform:translate(-50%,-50%);opacity:0;white-space:nowrap;
   text-shadow:0 0 4px rgba(0,0,0,.95),0 2px 0 rgba(0,0,0,.55),0 0 16px rgba(0,0,0,.75),
@@ -156,6 +158,7 @@ kbd{background:rgba(255,255,255,.16);border-radius:6px;padding:1px 7px;font-fami
       <div class="chip" id="lvlname"><span class="lab">RIVER</span>LEVEL 1</div>
       <div class="chip" id="gatechip"><span class="lab">GATES</span>0/4</div>
       <div class="chip" id="mult"><span class="lab">CHAIN</span><span id="multv">x1</span><span id="multbar"><span id="multf"></span></span></div>
+      <div class="chip" id="gchip" style="display:none"><span class="lab">GHOST</span>—</div>
     </div>
     <div id="tcen"><div class="chip" id="timechip"><span class="lab">TIME</span>1:30</div></div>
     <div id="tright">
@@ -184,13 +187,14 @@ kbd{background:rgba(255,255,255,.16);border-radius:6px;padding:1px 7px;font-fami
   <h1>RAPIDS</h1>
   <svg width="230" height="16" viewBox="0 0 230 16"><path d="M2 9 Q 20 1 38 9 T 74 9 T 110 9 T 146 9 T 182 9 T 218 9"
     fill="none" stroke="#6fd8ff" stroke-width="3" stroke-linecap="round" opacity=".85"/></svg>
-  <div class="sub" style="margin-bottom:8px"><b>Whitewater Run.</b> Paddle down eleven wild rivers — or survive the endless Gauntlet.</div>
+  <div class="sub" style="margin-bottom:8px"><b>Whitewater Run.</b> Paddle down fourteen wild rivers — or survive the endless Gauntlet.</div>
   <div class="tag">ALTERNATE <kbd>A</kbd> <kbd>D</kbd> FOR SPEED</div>
   <div class="tag"><kbd>SPACE</kbd> HOP LOGS</div>
   <div class="tag" style="background:rgba(255,211,74,.22)">KICKER WAVE &rarr; FLY THROUGH STARS</div>
   <div class="tag" style="background:rgba(142,245,165,.18)">GATES REFILL THE CLOCK</div>
   <div class="tag" style="background:rgba(127,232,255,.16)">CAPSIZED? MASH <kbd>A</kbd><kbd>D</kbd></div>
   <div class="tag" style="background:rgba(255,211,74,.16)">CHAIN CLEAN RUNS &rarr; <b>x5</b> SCORE</div>
+  <div class="tag" id="tttog" style="background:rgba(127,240,255,.2);cursor:pointer;pointer-events:auto"></div>
   <div id="levels"></div>
   <div class="sub" style="font-size:13px;opacity:.6" id="tot"></div>
 </div></div>
@@ -213,10 +217,11 @@ import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 /* ============================== save / levels ============================== */
 const KEY='rapids.save.v1', ALL=location.hash.indexOf('all')>=0;
-let save={unlocked:1,stars:[],best:[],bestT:[],gBest:0,gruns:0};
+let save={unlocked:1,stars:[],best:[],bestT:[],gBest:0,gruns:0,traces:[],tt:false};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.stars){save=Object.assign(save,s);
   save.bestT=save.bestT||[];save.stars=save.stars||[];save.best=save.best||[];}}catch(e){}
 const put=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
+if(location.hash.indexOf('tt')>=0) save.tt=true;   // #tt forces time trial on for testing
 
 // mv = drifting logs, ramp = kicker waves (launch), crate = supply crates
 const LV=[
@@ -231,6 +236,13 @@ const LV=[
  {n:'Falling Water', len:760, flow:13.0,b1:18, b2:8, hw:8.8,  rocks:28, logs:8,  wh:4, mv:4, ramp:7, crate:3, gates:7, time:108, w:'sunset'},
  {n:'Ghost Gorge',   len:820, flow:13.8,b1:20, b2:10,hw:8.4,  rocks:30, logs:10, wh:6, mv:6, ramp:5, crate:4, gates:8, time:112, w:'night'},
  {n:'The Maelstrom', len:900, flow:15.0,b1:22, b2:11,hw:8.2,  rocks:34, logs:12, wh:7, mv:8, ramp:6, crate:4, gates:8, time:118, w:'storm'},
+ // round 8 content — new mechanics: cross-currents (xc), spike reefs (spike), slipstream lanes (lane), gems
+ {n:'Riptide Alley',  len:840, flow:14.2,b1:17, b2:9, hw:8.8,  rocks:24, logs:10, wh:4, mv:6, ramp:4, crate:3, gates:7, time:106, w:'sunset',
+   xc:7, spike:5, lane:9, gem:7},
+ {n:'Spike Reef',     len:880, flow:14.6,b1:19, b2:9, hw:8.6,  rocks:22, logs:9,  wh:5, mv:5, ramp:5, crate:3, gates:8, time:110, w:'night',
+   xc:4, spike:20, lane:6, gem:7},
+ {n:'Slipstream',     len:920, flow:15.4,b1:16, b2:10,hw:8.4,  rocks:26, logs:11, wh:5, mv:7, ramp:6, crate:4, gates:8, time:112, w:'dawn',
+   xc:5, spike:8, lane:16, gem:8},
 ];
 // GAUNTLET — endless run: a long random river, gates are checkpoints that refill the clock,
 // the current speeds up the further you get. Score = distance + style. Best distance is saved.
@@ -582,6 +594,38 @@ function texStar(){ // glowing pickup token
   x.shadowBlur=0; x.strokeStyle='#8a5400'; x.lineWidth=4; x.stroke();
   const t=new THREE.CanvasTexture(c); return t;
 }
+function texGem(){ // floating time-crystal: a faceted cyan diamond with a bright core
+  const [c,x]=cv(128,128); x.clearRect(0,0,128,128);
+  const g=x.createRadialGradient(64,64,4,64,64,62);
+  g.addColorStop(0,'rgba(210,255,255,.95)'); g.addColorStop(0.35,'rgba(90,220,255,.45)'); g.addColorStop(1,'rgba(40,180,255,0)');
+  x.fillStyle=g; x.fillRect(0,0,128,128);
+  const fg=x.createLinearGradient(0,26,0,104); fg.addColorStop(0,'#e8ffff'); fg.addColorStop(0.45,'#5fd8ff'); fg.addColorStop(1,'#1b7fc4');
+  x.fillStyle=fg; x.beginPath(); x.moveTo(64,20); x.lineTo(98,58); x.lineTo(64,108); x.lineTo(30,58); x.closePath(); x.fill();
+  x.strokeStyle='rgba(255,255,255,.85)'; x.lineWidth=3; x.stroke();
+  x.strokeStyle='rgba(255,255,255,.5)'; x.lineWidth=2;
+  x.beginPath(); x.moveTo(30,58); x.lineTo(98,58); x.moveTo(64,20); x.lineTo(64,108); x.stroke();
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
+}
+function texArrows(dir){ // flow arrows painted on the water: dir=1 downstream, 2 sideways
+  const [c,x]=cv(128,256); x.clearRect(0,0,128,256);
+  const arrow=(px,py,w,h,col,a,rot)=>{ x.save(); x.translate(px,py); x.rotate(rot);
+    x.fillStyle='rgba('+col+','+a+')'; x.beginPath();
+    x.moveTo(0,-h*0.5); x.lineTo(w*0.5,h*0.1); x.lineTo(w*0.18,h*0.1); x.lineTo(w*0.18,h*0.5);
+    x.lineTo(-w*0.18,h*0.5); x.lineTo(-w*0.18,h*0.1); x.lineTo(-w*0.5,h*0.1); x.closePath(); x.fill(); x.restore(); };
+  if(dir===1){ for(let i=0;i<4;i++){ const a=0.30+i*0.06; arrow(64,40+i*58,54,40,'190,255,225',a,0); } }
+  else { for(let i=0;i<3;i++){ arrow(34+i*30,128,30,46,'225,205,255',0.36,-Math.PI/2); }
+    const g=x.createLinearGradient(0,0,128,0);
+    g.addColorStop(0,'rgba(150,110,230,0)'); g.addColorStop(0.5,'rgba(170,140,245,.20)'); g.addColorStop(1,'rgba(150,110,230,0)');
+    x.globalCompositeOperation='destination-over'; x.fillStyle=g; x.fillRect(0,0,128,256);
+    // fade the band's own edges so it never shows as a hard rectangle on the water
+    x.globalCompositeOperation='destination-in';
+    const gv=x.createLinearGradient(0,0,0,256);
+    gv.addColorStop(0,'rgba(0,0,0,0)'); gv.addColorStop(0.22,'rgba(0,0,0,1)');
+    gv.addColorStop(0.78,'rgba(0,0,0,1)'); gv.addColorStop(1,'rgba(0,0,0,0)');
+    x.fillStyle=gv; x.fillRect(0,0,128,256);
+    x.globalCompositeOperation='source-over'; }
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping; return t;
+}
 function texRamp(){ // standing wave: opaque deep water at the foot, churning foam at the lip
   const [c,x]=cv(128,128);
   const g=x.createLinearGradient(0,0,0,128);           // canvas y=0 is the lip (uv v=1)
@@ -602,7 +646,7 @@ function texRamp(){ // standing wave: opaque deep water at the foot, churning fo
     x.fillStyle='rgba(6,42,64,'+(0.10+Math.random()*0.14)+')'; x.fillRect(px,34+Math.random()*30,2+Math.random()*4,94); }
   const t=new THREE.CanvasTexture(c); t.wrapS=THREE.ClampToEdgeWrapping; t.colorSpace=THREE.SRGBColorSpace; return t;
 }
-const TEX={fbm:fbmCanvas(256,5),crate:texCrate(),star:texStar(),ramp:texRamp(),drop:texDrop(),ring:texRing(),water:texWater(),foam:texFoam(),rap:texRapids(),wake:texWake(),swirl:texSwirl(),banner:texBanner(),chev:texChevron(),gline:texGateLine()};
+const TEX={fbm:fbmCanvas(256,5),gem:texGem(),flow:texArrows(1),cross:texArrows(2),crate:texCrate(),star:texStar(),ramp:texRamp(),drop:texDrop(),ring:texRing(),water:texWater(),foam:texFoam(),rap:texRapids(),wake:texWake(),swirl:texSwirl(),banner:texBanner(),chev:texChevron(),gline:texGateLine()};
 TEX.ground=texGround(); TEX.bark=texBark(); TEX.rock=texRock();
 TEX.chev.repeat.set(1,3);   // three chevrons down the runway instead of one huge X
 /* ============================== renderer / scene ============================== */
@@ -653,7 +697,8 @@ const grade=new ShaderPass({
     ' col=mix(col,col*vec3(1.06,1.005,0.95),uWarm+0.12);',
     ' col=mix(col,vec3(l),-0.05);',
     ' col*=1.0-smoothstep(0.34,0.98,r)*0.5;',
-    ' col+=vec3(1.0,0.16,0.22)*uDmg*smoothstep(0.12,0.72,r)*0.62;',
+    // damage is a RIM only — the middle of the frame must stay readable
+    ' col+=vec3(1.0,0.18,0.24)*uDmg*smoothstep(0.36,0.74,r)*0.60;',
     ' float g=fract(sin(dot(uv*uRes+uTime,vec2(12.9898,78.233)))*43758.5453);',
     ' col+=(g-0.5)*0.012;',
     ' gl_FragColor=vec4(col,1.0); }'].join('\n')});
@@ -801,8 +846,10 @@ function updateFloats(dt){
     f.t-=dt; f.p.y+=dt*1.6;
     _v.copy(f.p).project(camera);
     if(_v.z>1){f.d.style.opacity='0';continue;}
-    f.d.style.left=((_v.x*0.5+0.5)*innerWidth)+'px';
-    f.d.style.top=((-_v.y*0.5+0.5)*innerHeight)+'px';
+    // keep pop-ups inside the frame — the measure of a text's width keeps them off the edges
+    const tw=(f.d.offsetWidth||140)*0.5+10;
+    f.d.style.left=Math.max(tw,Math.min(innerWidth-tw,(_v.x*0.5+0.5)*innerWidth))+'px';
+    f.d.style.top=Math.max(150,Math.min(innerHeight-120,(-_v.y*0.5+0.5)*innerHeight))+'px';
     f.d.style.opacity=String(Math.min(1,f.t*1.6));
     f.d.style.transform='translate(-50%,-50%) scale('+(1+ (1.1-f.t)*0.25)+')';
   }
@@ -816,6 +863,10 @@ const MAT={
   vest:new THREE.MeshStandardMaterial({color:0xffd23f,roughness:0.6}),
   vest2:new THREE.MeshStandardMaterial({color:0x39c3e8,roughness:0.6}),
   skin:new THREE.MeshStandardMaterial({color:0xf0b48c,roughness:0.85}),
+  vestDark:new THREE.MeshStandardMaterial({color:0x24404e,roughness:0.7}),
+  helm:new THREE.MeshStandardMaterial({color:0xffd23f,roughness:0.35,metalness:0.1}),
+  helm2:new THREE.MeshStandardMaterial({color:0xeaf6ff,roughness:0.35,metalness:0.1}),
+  blade:new THREE.MeshStandardMaterial({color:0x2b3a44,roughness:0.5}),
   wood:new THREE.MeshStandardMaterial({color:0xffffff,map:TEX.bark,roughness:0.92}),
   logEnd:new THREE.MeshStandardMaterial({color:0xa8825a,roughness:0.9}),
   rock:new THREE.MeshStandardMaterial({color:0xb2b3ae,map:TEX.rock,roughness:0.9,metalness:0.03}),
@@ -828,13 +879,14 @@ const MAT={
   banner:new THREE.MeshStandardMaterial({map:TEX.banner,roughness:0.7,side:THREE.DoubleSide}),
   pole:new THREE.MeshStandardMaterial({color:0xf2f2f2,roughness:0.6}),
   foamDecal:new THREE.MeshBasicMaterial({map:TEX.foam,transparent:true,opacity:0.42,depthWrite:false,color:0xcfeaf2}),
-  waveApron:new THREE.MeshBasicMaterial({map:TEX.foam,transparent:true,opacity:0.6,depthWrite:false,color:0xeafaff,blending:THREE.AdditiveBlending}),
+  waveApron:new THREE.MeshBasicMaterial({map:TEX.foam,transparent:true,opacity:0.34,depthWrite:false,color:0xd6f2fa}),
   rapids:new THREE.MeshBasicMaterial({map:TEX.rap,transparent:true,opacity:0.24,depthWrite:false,color:0xbfe4f0,side:THREE.DoubleSide}),
   boost:new THREE.MeshBasicMaterial({map:TEX.chev,transparent:true,opacity:0.55,depthWrite:false,blending:THREE.AdditiveBlending,color:0x7fffe0}),
   whirl:new THREE.MeshBasicMaterial({map:TEX.swirl,transparent:true,opacity:0.95,depthWrite:false,color:0x9fe4ff}),
   funnel:new THREE.MeshBasicMaterial({color:0x062b40,transparent:true,opacity:0.7,depthWrite:false,side:THREE.DoubleSide}),
   whirlRim:new THREE.MeshBasicMaterial({map:TEX.drop,transparent:true,opacity:0.3,depthWrite:false,blending:THREE.AdditiveBlending,color:0x7fe8ff}),
   boostHalo:new THREE.MeshBasicMaterial({map:TEX.drop,transparent:true,opacity:0.22,depthWrite:false,blending:THREE.AdditiveBlending,color:0x6ffce0}),
+  warn:new THREE.MeshBasicMaterial({map:TEX.foam,transparent:true,opacity:0.30,depthWrite:false,color:0xffe9a8}),
   wake:new THREE.MeshBasicMaterial({map:TEX.wake,transparent:true,opacity:0.9,depthWrite:false}),
   flag:new THREE.MeshStandardMaterial({color:0xffd23f,roughness:0.6,side:THREE.DoubleSide,emissive:0x906a00,emissiveIntensity:0.5}),
   arch:new THREE.MeshStandardMaterial({color:0xffc23c,roughness:0.45,metalness:0.15,emissive:0x6b3f00,emissiveIntensity:0.55}),
@@ -842,13 +894,25 @@ const MAT={
   buoy:new THREE.MeshStandardMaterial({color:0xff5a2a,roughness:0.5,emissive:0x881f00,emissiveIntensity:0.5}),
   lantern:new THREE.MeshBasicMaterial({color:0xffe0a8}),
   crate:new THREE.MeshStandardMaterial({color:0xffffff,map:TEX.crate,roughness:0.8,emissive:0x3a1a10,emissiveIntensity:0.5}),
-  ramp:new THREE.MeshStandardMaterial({map:TEX.ramp,roughness:0.22,metalness:0.0,color:0xdff4ff,side:THREE.DoubleSide}),
-  rampEdge:new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.4,emissive:0x8fd8ea,emissiveIntensity:0.55}),
-  crest:new THREE.MeshStandardMaterial({color:0xf6ffff,roughness:0.3,emissive:0xaee4f2,emissiveIntensity:0.6}),
+  ramp:new THREE.MeshStandardMaterial({map:TEX.ramp,roughness:0.34,metalness:0.0,color:0xa8cfdc,side:THREE.DoubleSide}),
+  rampEdge:new THREE.MeshStandardMaterial({color:0xe8f6fa,roughness:0.55,emissive:0x2c5566,emissiveIntensity:0.3}),
+  crest:new THREE.MeshStandardMaterial({color:0xdfeff4,roughness:0.62,emissive:0x28525f,emissiveIntensity:0.28}),
   cliff:new THREE.MeshStandardMaterial({vertexColors:true,map:TEX.rock,roughness:0.95,metalness:0.02,side:THREE.DoubleSide}),
   star:new THREE.SpriteMaterial({map:TEX.star,color:0xffffff,transparent:true,depthWrite:false,depthTest:true,opacity:1}),
   drifter:new THREE.MeshStandardMaterial({color:0xb08a60,map:TEX.bark,roughness:0.9}),
   drifterMark:new THREE.MeshStandardMaterial({color:0xff8a2a,roughness:0.5,emissive:0x803000,emissiveIntensity:0.7}),
+  // ---- new content ----
+  flow:new THREE.MeshBasicMaterial({map:TEX.flow,transparent:true,opacity:0.55,depthWrite:false,blending:THREE.AdditiveBlending,color:0xbfffe0}),
+  flowHalo:new THREE.MeshBasicMaterial({map:TEX.drop,transparent:true,opacity:0.14,depthWrite:false,blending:THREE.AdditiveBlending,color:0x7fffc0}),
+  cross:new THREE.MeshBasicMaterial({map:TEX.cross,transparent:true,opacity:0.95,depthWrite:false,blending:THREE.AdditiveBlending,color:0xe8dcff}),
+  crossHalo:new THREE.MeshBasicMaterial({map:TEX.drop,transparent:true,opacity:0.075,depthWrite:false,blending:THREE.AdditiveBlending,color:0xa888ff}),
+  gem:new THREE.SpriteMaterial({map:TEX.gem,transparent:true,depthWrite:false,color:0xffffff}),
+  gemRock:new THREE.MeshStandardMaterial({color:0x2a3a44,map:TEX.rock,roughness:0.85}),
+  spike:new THREE.MeshStandardMaterial({color:0xa8b6bd,map:TEX.rock,roughness:0.55,metalness:0.05,flatShading:true,
+    emissive:0x24404c,emissiveIntensity:0.55}),
+  gemGlow:new THREE.SpriteMaterial({map:TEX.drop,color:0xbfe4ff,transparent:true,opacity:0.3,depthWrite:false,blending:THREE.AdditiveBlending}),
+  ghost:new THREE.MeshBasicMaterial({color:0x7ff0ff,transparent:true,opacity:0.34,depthWrite:false}),
+  ghostLine:new THREE.MeshBasicMaterial({color:0xd8ffff,transparent:true,opacity:0.5,depthWrite:false}),
 };
 const PENN=(()=>{const s2=new THREE.Shape();s2.moveTo(0,-0.3);s2.lineTo(1.2,0);s2.lineTo(0,0.3);s2.closePath();return new THREE.ShapeGeometry(s2);})();
 const GEO={
@@ -914,14 +978,25 @@ function buildRaft(){
   const crew=[];
   for(let i=0;i<2;i++){
     const c=new THREE.Group(); c.position.set(i?0.62:-0.62,0.36,i?-0.35:0.35);
-    const body=new THREE.Mesh(new THREE.CapsuleGeometry(0.27,0.42,4,8),i?MAT.vest2:MAT.vest); body.position.y=0.42; body.castShadow=true;
-    const head=new THREE.Mesh(new THREE.SphereGeometry(0.24,12,10),MAT.skin); head.position.y=0.95; head.castShadow=true;
-    const hat=new THREE.Mesh(new THREE.ConeGeometry(0.34,0.24,10),i?MAT.vest:MAT.vest2); hat.position.y=1.13;
-    c.add(body,head,hat);
+    const vc=i?MAT.vest2:MAT.vest;
+    // torso + life jacket (two-tone, strapped) so the crew read as people, not bottles
+    const body=new THREE.Mesh(new THREE.CapsuleGeometry(0.26,0.36,4,8),vc); body.position.y=0.44; body.castShadow=true;
+    const vest=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.28,0.42,10),MAT.vestDark); vest.position.y=0.42; vest.castShadow=true;
+    const strap=new THREE.Mesh(new THREE.TorusGeometry(0.29,0.035,5,12),MAT.rope);
+    strap.rotation.x=Math.PI/2; strap.position.y=0.56; c.add(vest,strap);
+    const neck=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.12,0.1,7),MAT.skin); neck.position.y=0.74; c.add(neck);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(0.22,12,10),MAT.skin); head.position.y=0.92; head.castShadow=true;
+    // helmet: dome + brim, not a party hat
+    const helm=new THREE.Mesh(new THREE.SphereGeometry(0.235,12,8,0,6.283,0,1.35),i?MAT.helm2:MAT.helm);
+    helm.position.y=0.94; const brim=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,0.035,12),i?MAT.helm2:MAT.helm);
+    brim.position.set((i?0.06:-0.06),0.955,(i?-0.05:0.05)); c.add(helm,brim,head);
+    c.add(body);
     const arm=new THREE.Group(); arm.position.set(i?0.22:-0.22,0.66,0);
-    const shaft=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,2.0,6),MAT.wood);
+    const shaft=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,2.0,6),MAT.wood);
     shaft.rotation.z=Math.PI/2; shaft.position.x=(i?0.85:-0.85); shaft.castShadow=true;
-    const blade=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.07,0.3),MAT.vest); blade.position.x=(i?2.0:-2.0);
+    const blade=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.06,0.26),MAT.blade); blade.position.x=(i?1.95:-1.95);
+    const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(0.085,0.3,3,6),vc);
+    sleeve.rotation.z=Math.PI/2; sleeve.position.x=(i?0.2:-0.2); arm.add(sleeve);
     arm.add(shaft,blade); c.add(arm);
     c.userData={arm,side:i?1:-1};
     g.add(c); crew.push(c);
@@ -934,12 +1009,60 @@ const raft=buildRaft(); scene.add(raft);
 const wakeGeo=new THREE.PlaneGeometry(6.5,12); wakeGeo.rotateX(-Math.PI/2);
 { const uv=wakeGeo.attributes.uv; for(let i=0;i<uv.count;i++) uv.setY(i,1-uv.getY(i)); uv.needsUpdate=true; }
 const wakeMesh=new THREE.Mesh(wakeGeo,MAT.wake);
+/* ---- ghost raft: replays your best time-trial run down the same river ---- */
+function buildGhost(){
+  const g=new THREE.Group();
+  const tube=new THREE.Mesh(new THREE.TorusGeometry(1.45,0.44,6,16),MAT.ghost);
+  tube.rotation.x=Math.PI/2; g.add(tube);
+  const tube2=new THREE.Mesh(new THREE.TorusGeometry(1.9,0.06,4,20),MAT.ghostLine);
+  tube2.rotation.x=Math.PI/2; tube2.position.y=0.42; g.add(tube2);
+  for(let i=0;i<2;i++){ const b=new THREE.Mesh(new THREE.CapsuleGeometry(0.27,0.42,3,6),MAT.ghost);
+    b.position.set(i?0.62:-0.62,0.78,i?-0.35:0.35); g.add(b);
+    const h=new THREE.Mesh(new THREE.SphereGeometry(0.24,8,6),MAT.ghost);
+    h.position.set(i?0.62:-0.62,1.31,i?-0.35:0.35); g.add(h); }
+  g.scale.setScalar(1.16); g.visible=false; scene.add(g); return g;
+}
+const ghost=buildGhost();
+const TRACE=[];                    // [t,x,z, ...] flat, sampled while playing
+const TT={i:0,on:false,data:null,sample:0};
+function ttLoad(i){
+  TT.data=(save.traces&&save.traces[i])||null; TT.i=0; TT.sample=0;
+  ghost.visible=!!TT.data;
+  const c=document.getElementById('gchip'); if(c) c.style.display=TT.data?'':'none';
+}
+function ttUpdate(dt){
+  const c=document.getElementById('gchip');
+  if(!TT.data){ if(c)c.style.display='none'; return; }
+  // record this run
+  if(G.state==='play'&&!G.demo){
+    TT.sample+=dt;
+    if(TT.sample>0.1){ TT.sample=0; TRACE.push(+G.elapsed.toFixed(2),+P.x.toFixed(2),+P.z.toFixed(2)); }
+  }
+  // replay the saved best
+  const d=TT.data, n=d.length/3;
+  while(TT.i<n-1&&d[(TT.i+1)*3]<G.elapsed) TT.i++;
+  const t=d[TT.i*3], x=d[TT.i*3+1], z=d[TT.i*3+2];
+  const t2=d[Math.min(n-1,TT.i+1)*3], x2=d[Math.min(n-1,TT.i+1)*3+1], z2=d[Math.min(n-1,TT.i+1)*3+2];
+  const k=t2>t?Math.min(1,Math.max(0,(G.elapsed-t)/(t2-t))):1;
+  ghost.position.set(x+(x2-x)*k,0.05+Math.sin(G.t*3.4)*0.05,z+(z2-z)*k);
+  ghost.rotation.y=Math.atan2(x2-x,z2-z);
+  // never let the camera end up inside the ghost mesh — that fills the screen with a flat sheet
+  const nearCam=Math.hypot(ghost.position.x-camera.position.x,ghost.position.z-camera.position.z)<7;
+  ghost.visible=!nearCam&&z>P.z-150&&z<P.z+220&&G.elapsed<=t2+0.4&&G.state!=='menu';
+  TT.delta=z-P.z;
+  if(c&&G.state==='play'){
+    const a=Math.abs(TT.delta);
+    c.innerHTML='<span class="lab">GHOST</span>'+(TT.delta>=0?'<b style="color:#ff8a8a">-'+Math.round(a)+' m</b>'
+      :'<b style="color:#8ef5a5">+'+Math.round(a)+' m</b>');
+  }
+}
 MAT.wake.side=THREE.DoubleSide;
 wakeMesh.renderOrder=2; scene.add(wakeMesh);
 
 /* ============================== world build ============================== */
 let world=null, waterMat=null;
-const obstacles={rocks:[],logs:[],whirls:[],gates:[],boosts:[],drifts:[],ramps:[],stars:[],crates:[]};
+const obstacles={rocks:[],logs:[],whirls:[],gates:[],boosts:[],drifts:[],ramps:[],stars:[],crates:[],
+  lanes:[],crosses:[],gems:[],spikes:[]};
 let finishZ=400;
 
 function ribbon(zFrom,zTo,step,profile,colorFn,attrFn){
@@ -984,10 +1107,10 @@ function buildWorld(L){
   skyMat.uniforms.uTop.value.set(W.top); skyMat.uniforms.uBot.value.set(W.bot);
   sun.color.set(W.sun); sun.intensity=W.si;
   hemi.color.set(W.hemi[0]); hemi.groundColor.set(W.hemi[1]); hemi.intensity=W.hemi[2];
-  amb.intensity=W.amb+0.14;
   const night=(L.w==='night'), storm=(L.w==='storm');
-  bounce.color.set(W.hemi[0]); bounce.intensity=(night?0.55:(storm?0.85:1.15));
-  bounce2.color.set(W.sun); bounce2.intensity=(night?0.12:0.32);
+  amb.intensity=W.amb+(night?0.30:0.14);
+  bounce.color.set(W.hemi[0]); bounce.intensity=(night?0.95:(storm?0.85:1.15));
+  bounce2.color.set(W.sun); bounce2.intensity=(night?0.26:0.32);
   MAT.leaf.color.set(night?0x2b6b4c:(storm?0x3c8348:0x59b45c));
   MAT.leaf2.color.set(night?0x38825c:(storm?0x51994f:0x86cc66));
   MAT.conifer.color.set(night?0x2c6b52:(storm?0x35744a:0x43965e));
@@ -1136,6 +1259,51 @@ function buildWorld(L){
     for(let i=0;i<profL.length-1;i++){ const a=Math.abs(profL[i].d), b=Math.abs(profL[i+1].d);
       if(ad>=b&&ad<=a){ const k=(a-ad)/Math.max(0.001,a-b); y=profL[i].y*(1-k)+profL[i+1].y*k; break; } }
     const k=(ad-HW)/34; return y+nse(0,ad)*Math.min(1.6,0.25+Math.max(0,k)*3.4)*(k>0.12?1:0.25)*0.6; };
+  // ---- NEW: cliff furniture — stratified ledge slabs, outcrops and spires bolted onto the
+  //      wall so the gorge face stops reading as a smooth dune ----
+  {
+    const slabG=new THREE.BoxGeometry(1,1,1); slabG.__lvl=1;
+    const nL=Math.ceil((zEnd-zStart)/3.2)+2;
+    const slabs=new THREE.InstancedMesh(slabG,new THREE.MeshStandardMaterial({map:TEX.rock,roughness:0.95,metalness:0.02,flatShading:true}),nL*3);
+    const spireG=new THREE.ConeGeometry(1,1,6); spireG.translate(0,0.5,0); spireG.__lvl=1;
+    const spires=new THREE.InstancedMesh(spireG,new THREE.MeshStandardMaterial({map:TEX.rock,roughness:0.9,flatShading:true}),nL);
+    slabs.castShadow=slabs.receiveShadow=spires.castShadow=true;
+    slabs.frustumCulled=spires.frustumCulled=false;
+    const cA=new THREE.Color(PAL.rock), cB=new THREE.Color(PAL.rock2), cc2=new THREE.Color();
+    let iS=0,iP=0;
+    const m4l=new THREE.Matrix4(), q2=new THREE.Quaternion(), eu2=new THREE.Euler(), v2=new THREE.Vector3(), s2=new THREE.Vector3();
+    for(let z=zStart;z<zEnd;z+=3.2){
+      for(const s of [-1,1]){
+        const cw=Math.sin(z*0.052+(s>0?1.3:0))*0.85+Math.sin(z*0.019+2.1)*1.5+Math.sin(z*0.14)*0.3;
+        // three strata bands up the face; each band gets ledges at its own height
+        for(let b=0;b<3;b++){
+          if(Math.random()<(b===2?0.55:0.3)) continue;
+          const yF=[0.09,0.28,0.50][b]+(Math.random()-0.5)*0.06;
+          const off=HW+4.5+yF*25+Math.random()*1.6+cw*0.3;
+          const yy=Math.max(0.8,bankY(off)+0.1+(Math.random()-0.5)*0.7);
+          const w=2.2+Math.random()*5.0, h=0.5+Math.random()*1.3, dp=1.0+Math.random()*1.8;
+          eu2.set((Math.random()-0.5)*0.26,Math.atan(riverD(z))+(Math.random()-0.5)*0.3,(Math.random()-0.5)*0.22);
+          q2.setFromEuler(eu2);
+          m4l.compose(v2.set(riverX(z)+s*(off-dp*0.25),yy,z+(Math.random()-0.5)*2.2),q2,
+            s2.set(dp*1.1,h,w));
+          if(iS<slabs.count){ slabs.setMatrixAt(iS,m4l);
+            cc2.copy(cB).lerp(cA,0.25+Math.random()*0.7).multiplyScalar(0.78+Math.random()*0.42);
+            slabs.setColorAt(iS,cc2); iS++; }
+        }
+        if(Math.random()<0.045&&iP<spires.count){         // a crag breaking the skyline
+          const off=HW+12+Math.random()*14, hh=4+Math.random()*7, rr=2.4+Math.random()*3.6;
+          m4l.compose(v2.set(riverX(z)+s*off,bankY(off)-1.5,z),q2.setFromEuler(eu2.set(0,Math.random()*6.28,0)),
+            s2.set(rr,hh,rr*(0.7+Math.random()*0.6)));
+          spires.setMatrixAt(iP,m4l);
+          cc2.copy(cA).lerp(cB,Math.random()*0.5).multiplyScalar(0.9+Math.random()*0.25);
+          spires.setColorAt(iP,cc2); iP++;
+        }
+      }
+    }
+    slabs.count=iS; spires.count=iP;
+    slabs.instanceMatrix.needsUpdate=spires.instanceMatrix.needsUpdate=true;
+    world.add(slabs,spires);
+  }
   const nRows=Math.ceil((zEnd-zStart)/5.5)+2, nT=nRows*2;
   const trunkG=new THREE.CylinderGeometry(0.16,0.36,3.4,7); trunkG.translate(0,1.7,0); trunkG.__lvl=1;
   const coneG=new THREE.ConeGeometry(1,1.5,8); coneG.__lvl=1;
@@ -1341,13 +1509,11 @@ function buildWorld(L){
     const crest=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,4.7,10,1,false,0,Math.PI),MAT.crest);
     crest.rotation.z=Math.PI/2; crest.rotation.y=Math.PI; crest.position.set(0,1.62,1.3); rg.add(crest);
     const lip=new THREE.Mesh(new THREE.BoxGeometry(4.8,0.16,0.4),MAT.rampEdge); lip.position.set(0,1.9,1.55); rg.add(lip);
-    for(const s of [-1,1]){ const f=new THREE.Mesh(PENN,MAT.flag); f.position.set(s*2.5,2.35,1.3); f.scale.x=s; rg.add(f);
-      const fp=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,1.6,6),MAT.pole); fp.position.set(s*2.5,1.6,1.3); rg.add(fp); }
-    // telegraph: chevron runway painted on the water in front of the wave
-    const warn=new THREE.Mesh(GEO.decal,MAT.boost); warn.rotation.x=-Math.PI/2; warn.position.set(0,0.24,-4.2);
-    warn.scale.set(3.4,7,1); rg.add(warn);
-    const halo=new THREE.Mesh(GEO.decal,MAT.boostHalo); halo.rotation.x=-Math.PI/2; halo.position.y=0.2;
-    halo.scale.set(6,6,1); rg.add(halo);
+    for(const s of [-1,1]){ const f=new THREE.Mesh(PENN,MAT.flag); f.position.set(s*2.45,2.15,1.3); f.scale.set(s*0.42,0.42,0.42); rg.add(f);
+      const fp=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,1.3,6),MAT.pole); fp.position.set(s*2.45,1.5,1.3); rg.add(fp); }
+    // telegraph: a dim warning band painted on the water in front of the wave
+    const warn=new THREE.Mesh(GEO.decal,MAT.warn); warn.rotation.x=-Math.PI/2; warn.position.set(0,0.235,-4.0);
+    warn.scale.set(5.2,5.5,1); rg.add(warn);
     world.add(rg);
     obstacles.ramps.push({grp:rg,x:rx,z,used:false});
     // star arc in the air after the ramp
@@ -1389,11 +1555,65 @@ function buildWorld(L){
     const z=(i===0)?30+rnd(0,8):place(80,L.len-60), x=riverX(z)+rnd(-HW*0.45,HW*0.45);
     const bg=new THREE.Group(); bg.position.set(x,0,z);
     const m=new THREE.Mesh(GEO.decal,MAT.boost); m.rotation.x=-Math.PI/2; m.position.y=0.26;
-    m.scale.set(4.2,11,1); bg.add(m);
+    m.scale.set(3.4,8.5,1); bg.add(m);
     const halo=new THREE.Mesh(GEO.decal,MAT.boostHalo); halo.rotation.x=-Math.PI/2; halo.position.y=0.25;
-    halo.scale.set(8,15,1); bg.add(halo);
+    halo.scale.set(6,11,1); bg.add(halo);
     world.add(bg);
     obstacles.boosts.push({x,z,used:false,m:bg});
+  }
+  // ---- NEW: slipstream lanes — a fast ribbon of current, arrows downstream ----
+  const nLane=(L.lane!==undefined)?L.lane:Math.max(3,Math.round(L.len/170));
+  for(let i=0;i<nLane;i++){
+    const z=(i===0)?72+rnd(0,10):place(120,L.len-70), lx=riverX(z)+rnd(-HW*0.55,HW*0.55);
+    const L2=26+rnd(0,14);
+    const lg2=new THREE.Group(); lg2.position.set(lx,0,z+L2*0.5); lg2.rotation.y=Math.atan(riverD(z));
+    const m=new THREE.Mesh(GEO.decal,MAT.flow); m.rotation.x=-Math.PI/2; m.position.y=0.25;
+    m.scale.set(4.4,L2,1); lg2.add(m);
+    const halo=new THREE.Mesh(GEO.decal,MAT.flowHalo); halo.rotation.x=-Math.PI/2; halo.position.y=0.235;
+    halo.scale.set(7,L2*1.1,1); lg2.add(halo);
+    world.add(lg2);
+    obstacles.lanes.push({x:lx,z0:z-L2*0.5,z1:z+L2*0.5,m:lg2,deco:m,used:0});
+  }
+  // ---- NEW: cross-currents — a lateral shove you must paddle against ----
+  for(let i=0;i<(L.xc||0);i++){
+    const z=place(130,L.len-80), cz=riverX(z)+rnd(-1.5,1.5), sgn=Math.random()<0.5?-1:1;
+    const cg2=new THREE.Group(); cg2.position.set(cz,0,z);
+    const m=new THREE.Mesh(GEO.decal,MAT.cross); m.rotation.x=-Math.PI/2; m.position.y=0.245;
+    m.scale.set((HW-0.6)*2,13,1); if(sgn<0)m.scale.x*=-1; cg2.add(m);
+    const halo=new THREE.Mesh(GEO.decal,MAT.crossHalo); halo.rotation.x=-Math.PI/2; halo.position.y=0.23;
+    halo.scale.set(HW*2.2,17,1); cg2.add(halo);
+    for(const s of [-1,1]){ const b2=new THREE.Mesh(GEO.buoy,MAT.buoy); b2.position.set(s*(HW-1.2),0.3,0); cg2.add(b2); }
+    world.add(cg2);
+    obstacles.crosses.push({x:cz,z,sgn,deco:m,ph:Math.random()*6.28});
+  }
+  // ---- NEW: time gems — a floating crystal that buys you seconds ----
+  for(let i=0;i<(L.gem!==undefined?L.gem:Math.round(L.len/150));i++){
+    const z=place(90,L.len-60), gx=riverX(z)+rnd(-HW*0.62,HW*0.62);
+    const gg=new THREE.Group(); gg.position.set(gx,1.35,z);
+    const sp=new THREE.Sprite(MAT.gem); sp.scale.set(2.4,2.4,1); gg.add(sp);
+    const halo=new THREE.Mesh(GEO.decal,MAT.crossHalo); halo.rotation.x=-Math.PI/2;
+    halo.position.y=-1.1; halo.scale.set(4.4,4.4,1); gg.add(halo);
+    world.add(gg);
+    obstacles.gems.push({grp:gg,sp,x:gx,z,taken:false,ph:Math.random()*6.28});
+  }
+  // ---- NEW: spike reefs — jagged rock spires, narrower but deadlier ----
+  for(let i=0;i<(L.spike||0);i++){
+    const z=place(150,L.len-60), sx=riverX(z)+rnd(-HW+2.4,HW-2.4);
+    if(obstacles.gates.some(g=>Math.abs(g.z-z)<14&&Math.abs(g.x-sx)<5)) continue;
+    const sg=new THREE.Group(); sg.position.set(sx,0,z); sg.rotation.y=rnd(0,6.28);
+    const n=3+((Math.random()*3)|0);
+    for(let k=0;k<n;k++){
+      const h=1.5+Math.random()*2.2, r=0.34+Math.random()*0.3;
+      const sp=new THREE.Mesh(new THREE.ConeGeometry(r,h,5),MAT.spike);
+      sp.position.set(rnd(-1.1,1.1),h*0.42,rnd(-1.0,1.0));
+      sp.rotation.set(rnd(-0.24,0.24),rnd(0,6.28),rnd(-0.24,0.24));
+      sp.castShadow=true; sg.add(sp);
+    }
+    const fd=new THREE.Mesh(GEO.ringfoam,MAT.foamDecal); fd.rotation.x=-Math.PI/2;
+    fd.position.y=0.24; fd.scale.set(5.2,5.2,1); sg.add(fd);
+    const gl=new THREE.Sprite(MAT.gemGlow); gl.scale.set(5.5,5.5,1); gl.position.y=1.2; sg.add(gl);
+    world.add(sg);
+    obstacles.spikes.push({x:sx,z,r:1.5,m:sg});
   }
   // ---- rapids: churning foam patches anchored in the current (calm pools between them) ----
   {
@@ -1467,7 +1687,7 @@ function setMult(n){
   multEl.style.transform=''; void multEl.offsetWidth; multEl.classList.add('pop');
   clearTimeout(multEl._t); multEl._t=setTimeout(()=>multEl.classList.remove('pop'),130);
   multF.style.width=((n-1)/4*100)+'%';
-  if(n>1&&!G._multTaught){ G._multTaught=true; goPop('CHAIN x'+n+'!','#ffd34a'); SFX.tick(); }
+  if(n>1&&!G._multTaught){ G._multTaught=true; goPop('CHAIN x'+n+'!','#ffd34a',true); SFX.tick(); }
 }
 function toggleSound(){
   audioInit(); musInit(); MUS.muted=!MUS.muted;
@@ -1495,8 +1715,9 @@ function resetRaft(z){
   P.strokeT=0; P.lastSide=0; P.lastStroke=-9; P.lean=0; P.whirlT=0;
   raft.position.set(P.x,0,P.z);
 }
-function goPop(txt,col){
+function goPop(txt,col,small){
   goEl.textContent=txt; goEl.style.color=col||'#a8fff0';
+  goEl.classList.toggle('small',!!small);
   goEl.classList.remove('pop'); void goEl.offsetWidth; goEl.classList.add('pop');
   clearTimeout(goEl._t); goEl._t=setTimeout(()=>{goEl.classList.remove('pop');goEl.style.opacity='0';},720);
 }
@@ -1530,6 +1751,11 @@ function startLevel(i,demo){
   for(const r of obstacles.ramps) r.used=false;
   for(const s of obstacles.stars){ s.taken=false; s.sp.visible=true; }
   for(const c of obstacles.crates){ c.taken=false; c.grp.visible=true; }
+  for(const gm of obstacles.gems){ gm.taken=false; gm.grp.visible=true; }
+  for(const ln of obstacles.lanes) ln.used=0;
+  G.crossT=0; G.inLane=0;
+  G.tt=(!demo&&!!save.tt);
+  TRACE.length=0; ttLoad(G.gau?-1:G.li);
   P.flip=0; P.mash=0; P.airT=0; P.launched=false; P.roll=0; P.flipT=0; G.mashNeed=0; G.mashT=0;
   mashEl.style.opacity='0';
   camera.position.set(P.x,6.2,P.z-11);
@@ -1821,7 +2047,9 @@ function update(dt){
   }
   // air stars
   for(const s of obstacles.stars){
-    if(s.taken)continue; const dz=s.z-P.z; if(dz>26||dz<-3)continue;
+    if(s.taken)continue; const dz=s.z-P.z;
+    if(s.sp.visible) s.sp.visible=dz>-4; else if(dz>-4) s.sp.visible=true;
+    if(dz>26||dz<-3)continue;
     s.sp.position.y=s.y+Math.sin(G.t*2.6+s.z)*0.16;
     s.sp.material.rotation=Math.sin(G.t*1.4+s.z)*0.35;
     if(Math.abs(dz)<2.2&&Math.abs(P.x-s.x)<2.4&&Math.abs(P.y+1.1-s.y)<2.2){
@@ -1840,6 +2068,59 @@ function update(dt){
       if(G.hull<3){ G.hull++; hud(); floatText(c.x,2.2,c.z,'HULL REPAIRED','#8ef5a5'); }
       else { floatText(c.x,2.2,c.z,'SUPPLY +'+addScore(250),'#ffd34a'); } bumpRun(1);
       P.boost=Math.min(5.2,P.boost+1.6);
+    }
+  }
+  // ---- slipstream lanes: hold the green ribbon and the current grabs you ----
+  let inLane=0;
+  for(const ln of obstacles.lanes){
+    if(P.z>ln.z0&&P.z<ln.z1&&Math.abs(P.x-ln.x)<2.6){
+      inLane=1;
+      P.boost=Math.min(5.6,P.boost+2.6*d);
+      if(!ln.used||G.t-ln.used>1.2){ ln.used=G.t; addScore(30); bumpRun(1);
+        floatText(P.x,2.3,P.z+2,'SLIPSTREAM','#7fffc0'); SFX.boost();
+        ring(P.x,P.z,0x7fffc0,4,10); G.shake=Math.max(G.shake,0.16); }
+      if(Math.random()<0.85) spawn(P.x+(Math.random()-0.5)*4,0.2+Math.random()*0.5,P.z+(Math.random()-0.5)*3,
+        0,0.4,-6-Math.random()*4,0.4,0.65,1,0.85,0.55,2.5);
+    }
+  }
+  G.inLane=inLane;
+  // ---- cross-currents: a lateral shove ----
+  let crossPush=0;
+  for(const cr of obstacles.crosses){
+    const dz=cr.z-P.z;
+    cr.deco.position.x=Math.sin(G.t*0.7+cr.ph)*0.6;
+    if(Math.abs(dz)<6.5&&P.y<0.9){
+      crossPush+=cr.sgn*(1-Math.abs(dz)/6.5)*11.5;
+      if(Math.random()<0.5) spawn(P.x+(Math.random()-0.5)*4,0.2,P.z+(Math.random()-0.5)*3,
+        cr.sgn*4,0.3,0,0.4,0.82,0.74,1,0.5,2.5);
+    }
+  }
+  if(crossPush){ P.vx+=crossPush*d; G.crossT=(G.crossT||0)+dt;
+    if(G.crossT>0.55){ G.crossT=0; SFX.whirl(); }
+    P.lean-=crossPush*0.035; }
+  // ---- time gems ----
+  for(const gm of obstacles.gems){
+    if(gm.taken)continue; const dz=gm.z-P.z;
+    // a pickup the raft has passed must never sit in the camera's face
+    if(gm.grp.visible) gm.grp.visible=dz>-4; else if(dz>-4) gm.grp.visible=true;
+    if(dz>44||dz<-3)continue;
+    gm.grp.position.y=1.35+Math.sin(G.t*2.2+gm.ph)*0.18;
+    gm.sp.material.rotation=Math.sin(G.t*1.1+gm.z)*0.22;
+    if(Math.abs(dz)<2.2&&Math.abs(P.x-gm.x)<2.3&&P.y<2.2){
+      gm.taken=true; gm.grp.visible=false; SFX.gate(); SFX.tick();
+      ring(gm.x,gm.z,0x8fe8ff,4.2,11); burst(gm.x,1.4,gm.z,22,4.2,0.5,[0.55,0.9,1],0.8,4,1);
+      G.timeLeft=Math.min(G.timeLeft+5,LVCFG.gauntlet?40:240);
+      floatText(gm.x,2.2,gm.z,'+5s  GEM +'+addScore(80),'#8fe8ff');
+      bigPop('+5 SECONDS','#8fe8ff'); G.kick=0.7; bumpRun(1); hud();
+    }
+  }
+  // ---- spike reefs ----
+  for(const s of obstacles.spikes){
+    const dz=s.z-P.z; if(dz>4||dz<-4)continue;
+    if(Math.random()<0.18&&dz<40) spawn(s.x+(Math.random()-0.5)*2.4,0.2,s.z+(Math.random()-0.5)*2.4,0,0.6,0,0.35,0.8,0.92,1,0.5,3);
+    const dx=s.x-P.x;
+    if(dx*dx+dz*dz<(s.r+1.2)*(s.r+1.2)&&P.y<1.1){
+      const dd=Math.max(0.4,Math.hypot(dx,dz)); P.x-=dx/dd*1.5; hurt('A spike reef tore the raft open!');
     }
   }
   for(const g of obstacles.gates){
@@ -1903,7 +2184,12 @@ function update(dt){
   // flies through an arch, and low enough that the raft still fills the lower third.
   const dist=(dm?15.0:8.9)+P.spd*(dm?0.13:0.10), camY=(dm?7.4:3.8)+P.spd*(dm?0.05:0.022)+P.y*(dm?0.3:0.4);
   const swing=dm?Math.sin(G.t*0.16)*3.4:0;
-  const cxx=P.x*0.86+riverX(P.z-12)*0.14+swing;
+  // when a gate is coming up, pull the camera back towards the middle of the channel so it
+  // threads the arch instead of flying through a pole / banner up close
+  let gatePull=0, gz=0;
+  for(const g of obstacles.gates){ const d2=g.z-P.z; if(!g.passed&&d2>2&&d2<34){ gatePull=1-Math.abs(d2-16)/20; gz=g.x; break; } }
+  const cxx=(P.x*0.86+riverX(P.z-12)*0.14+swing)*(1-Math.max(0,gatePull)*0.5)
+    +(gz*0.5+riverX(P.z)*0.5)*Math.max(0,gatePull)*0.5;
   const cx2=cxx-_cd.x*dist, cz2=P.z-_cd.z*dist;
   const sh=G.shake;
   camera.position.x+=((cx2+(Math.random()-0.5)*sh)-camera.position.x)*Math.min(1,d*7);
@@ -1953,6 +2239,7 @@ function update(dt){
       } else garrowEl.style.opacity='0';
     } else garrowEl.style.opacity='0';
   } else { garrowEl.style.opacity='0'; vigEl.style.opacity='0'; }
+  ttUpdate(dt);
   updateParticles(d); updateRings(dt); updateFloats(dt); updateRain(dt,camera);
   if(G.state==='play') hudTimer();
 }
@@ -1990,7 +2277,13 @@ function hudTimer(){
   if(G.gau&&hudAcc%10===0) hud();
 }
 function show(el,on){ el.style.display=on?'grid':'none'; }
+const ttEl=document.getElementById('tttog');
+function ttLabel(){ ttEl.innerHTML=save.tt?'&#9201; TIME TRIAL <b>ON</b> &mdash; race your ghost'
+  :'&#9201; TIME TRIAL <b>OFF</b> &mdash; click to race your ghost';
+  ttEl.style.background=save.tt?'rgba(127,240,255,.35)':'rgba(255,255,255,.10)'; }
+ttEl.onclick=e=>{e.stopPropagation(); save.tt=!save.tt; put(); SFX.ui(); ttLabel(); buildMenu();};
 function buildMenu(){
+  ttLabel();
   const el=document.getElementById('levels'); el.innerHTML='';
   let tot=0;
   LV.forEach((L,i)=>{
@@ -1998,10 +2291,18 @@ function buildMenu(){
     const st=save.stars[i]||0; tot+=st;
     const d=document.createElement('div'); d.className='lv'+(unlocked?'':' locked');
     let s=''; for(let k=0;k<3;k++) s+=k<st?'&#9733;':'<i>&#9733;</i>';
-    const feats=[]; if(L.mv)feats.push('drift logs'); if(L.ramp)feats.push('kickers'); if(L.wh)feats.push('whirlpools'); if(L.crate)feats.push('crates');
+    const feats=[];
+    if(L.xc)feats.push('cross-currents'); if(L.spike>8)feats.push('spike reefs');
+    if((L.lane||0)>=12)feats.push('slipstream lanes');
+    if(!feats.length){ if(L.wh&&L.wh>=5)feats.push('whirlpools'); if(L.mv&&L.mv>=6)feats.push('drift logs');
+      else if(L.ramp&&L.ramp>=5)feats.push('big kickers');
+      else feats.push(L.len<500?'short run':(L.len<700?'medium run':'long run')); }
+    const par=Math.round(L.time*0.72);
     d.innerHTML='<div class="n">'+(i+1)+'. '+L.n+'</div><div class="m">'+(unlocked?feats.join(' · '):'locked')+'</div>'+
-      '<div class="m" style="min-height:14px;font-size:10px;opacity:.6">'+(L.len|0)+'m · '+L.gates+' gates'+(L.w!=='day'?' · '+L.w:'')+'</div>'+
-      '<div class="st">'+s+'</div><div class="b">'+(save.bestT[i]?fmt(save.bestT[i]):'')+(save.best[i]?' · '+(save.best[i]|0):'')+'</div>';
+      '<div class="m" style="min-height:14px;font-size:10px;opacity:.6">'+(L.len|0)+'m · '+L.gates+' gates · par '+fmt(par)+
+      (L.w!=='day'?' · '+L.w:'')+'</div>'+
+      '<div class="st">'+s+'</div><div class="b">'+(save.bestT[i]?fmt(save.bestT[i]):'')+(save.best[i]?' · '+(save.best[i]|0):'')+
+      (save.traces&&save.traces[i]?' <span style="color:#8fe8ff">ghost</span>':'')+'</div>';
     if(unlocked) d.onclick=()=>{audioInit();SFX.ui();startLevel(i,false);};
     el.appendChild(d);
   });
@@ -2026,7 +2327,11 @@ function win(){
   if(G.gau){ save.gBest=Math.max(save.gBest||0,Math.round(G.maxZ)); put(); }
   else { save.stars[G.li]=Math.max(save.stars[G.li]||0,st);
     save.best[G.li]=Math.max(save.best[G.li]||0,sc);
-    save.bestT[G.li]=save.bestT[G.li]?Math.min(save.bestT[G.li],G.elapsed):G.elapsed; put();
+    save.bestT[G.li]=save.bestT[G.li]?Math.min(save.bestT[G.li],G.elapsed):G.elapsed;
+    // keep the fastest run's ghost so the next attempt has somebody to race
+    if(G.tt&&TRACE.length>12){ const old=save.traces&&save.traces[G.li];
+      if(!old||G.elapsed<(old[old.length-2]||1e9)) { save.traces=save.traces||[]; save.traces[G.li]=TRACE.slice(); } }
+    put();
     save.unlocked=Math.max(save.unlocked,Math.min(LV.length,G.li+2)); put(); }
   SFX.win();
   const CONF=[[1,0.85,0.3],[0.4,1,0.7],[0.5,0.9,1],[1,0.5,0.7]];
@@ -2129,13 +2434,20 @@ const DBG0=window.DBG={
   g1:()=>{const g=obstacles.gates[0]; if(g){P.x=g.x;P.z=g.z-16;P.vx=0;}},
   w1:()=>{const g=obstacles.whirls[0]; if(g){P.x=g.x;P.z=g.z-16;}},
   b1:()=>{const g=obstacles.boosts[0]; if(g){P.x=g.x;P.z=g.z-16;}},
+  ln1:()=>{const g=obstacles.lanes[0]; if(g){P.x=g.x;P.z=g.z0-14;}},
+  cr1:()=>{const g=obstacles.crosses[0]; if(g){P.x=g.x;P.z=g.z-16;}},
+  gm1:()=>{const g=obstacles.gems[0]; if(g){P.x=g.x;P.z=g.z-14;}},
+  sp1:()=>{const g=obstacles.spikes[0]; if(g){P.x=g.x+3;P.z=g.z-16;}},
 };
 // test triggers exposed as getters so a bare `DBG.r1` in an eval both reads and runs them
 {const T={r1:DBG0.r1,c1:DBG0.c1,d1:DBG0.d1,flip:DBG0.flip,g1:DBG0.g1,w1:DBG0.w1,b1:DBG0.b1,near:DBG0.near,
   l0:DBG0.l0,l5:DBG0.l5,l6:DBG0.l6,l8:DBG0.l8,l10:DBG0.l10,night:DBG0.night,storm:DBG0.storm,logs:DBG0.logs,
   whirl:DBG0.whirl,big:DBG0.big,sun:DBG0.sun,win:DBG0.win,kill:DBG0.kill,l2:()=>startLevel(2,false),
   l3:()=>startLevel(3,false),l7:()=>startLevel(7,false),l9:()=>startLevel(9,false),gau:()=>startLevel('g',false),
-  low:DBG0.low,tp2:DBG0.tp2};
+  low:DBG0.low,tp2:DBG0.tp2,ln1:DBG0.ln1,cr1:DBG0.cr1,gm1:DBG0.gm1,sp1:DBG0.sp1,
+  l11:()=>startLevel(11,false),l12:()=>startLevel(12,false),l13:()=>startLevel(13,false),
+  retry:()=>startLevel(G.gau?'g':G.li,false),
+  l1:()=>startLevel(1,false),l2:()=>startLevel(2,false),l4:()=>startLevel(4,false)};
  for(const k in T) Object.defineProperty(window.DBG,k,{get(){T[k]();return 1},configurable:true});}
 /* ---- URL self-test: #all&t=l0@1500,g1@2500,flip@900[&fps] runs a scripted playthrough. ---- */
 window.RAP={G,P,obstacles,DBG:window.DBG,startLevel,win,lose,hurt,addScore,bumpRun,
