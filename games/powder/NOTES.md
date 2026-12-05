@@ -31,76 +31,85 @@ plus 3 bonus objectives per run.
   snowcats, snowcat hazard, gate juice, comet trail on a chain.
 - **R10** — three extra terrain octaves, tighter chase cam, cliff bands, boundary ribbon, level
   lengths ×1.55 with a real clock.
+- **R11** — `terrN()` slope-aligned props (killed the giant floating plates), quadratic-drag speed
+  model (tuck/carve now matter), one-click RIDE, banner placement, gate fade at 17 m, title typo.
 
-## R11 (this round) — BUGS, CONTROLS, CAMERA AND GAME FEEL
+## R12 (this round) — ART DIRECTION + THE MOUNTAIN-2 FREEZE
 
-### The 10 worst problems (19 screenshots: menu, select, lvl 1/3/5, carve, air, mid-run)
-1. **Giant grey plates hung in the air over both banks in almost every frame.** The R10 "cliff
-   ribs" were flat dodecahedron pancakes dropped on `terrH()` with a random tilt and sunk 45 %
-   of their own height. On a 45° bank the downhill half of a 14 m slab floats 4 m clear of the
-   snow. Three rounds of screenshots had them and nobody named them.
-2. **A row of white lozenges floated over the right bank.** Same cause, three props: the
-   powder-patch rim mounds (8 m wide, sunk 0.55 m), the wind drifts (7 m wide, sunk 0.95 m) and
-   the baked contact-shadow discs (14 m **horizontal** discs offset 5 m down-sun, i.e. half a
-   disc in mid-air on a slope).
-3. **MOUNTAIN 2 FREEZES THE GAME — permanently, with no error.** `#lvl2` never fires `load`, and
-   `DBG.start(1)` never returns (180 s protocol timeout). It is **pre-existing** (reproduced on
-   `history/powder_r11`), so a player who unlocks Pine Alley and clicks it gets a dead tab. NOT
-   fixed this round — see "still weak", it is the first thing R12 must do.
-4. **The title said `POWWDER`.** `<h1>PO<em>W</em>WDER</h1>` — a duplicated W, on the first
-   thing anybody sees.
-5. **The speedometer read 122 km/h from the first second to the last and never moved again.**
-   Drag was a flat fraction of speed under a hard 34 m/s cap, so the terminal speed was ~60 m/s
-   and the cap did all the work. TUCK DID NOTHING, charging an ollie was free and carving cost
-   nothing. The single biggest game-feel hole in the game.
-6. **The start screen was abstract blue shards.** The menu fly-through ran 9 m above the snow
-   *inside* the corridor, so every frame was a wall of banked snow with a gate banner punched
-   through it, behind a heavy overlay.
-7. **RIDE cost three clicks** (RIDE → level select → card) before the first drop, and the card
-   grid is the only way in.
-8. **The level-idea banner sat on top of the rider** at the bottom of the screen, and it lied:
-   "◆ GREEN STRIPS = BOOST" on a mountain with one boost strip.
-9. **The gate banner ate a third of the frame** right as you committed to the line. The
-   near-lens fade started at 9 m, which is far too late for an 8 m banner under a 60° lens.
-10. **Nothing in the first 10 seconds told you what to do** — no banner placement, no speed
-    feedback, no reason to press anything except "go".
+### The 10 worst problems, from 16 screenshots
+1. **MOUNTAIN 2 (Pine Alley) HARD-FROZE THE TAB.** Reproduced: `#lvl2` never fires `load`, and
+   `DBG.start(1)` never returns (5 min protocol timeout). Mountains 1, 3, 4, 5, 6, 7 and 8 were
+   all fine, and so was a rebuild of mountain 1 — so it was level-2 specific.
+2. **A field of pale cream lozenges hovered over both banks in almost every frame.** Not one
+   object: the R10 cliff ribs. A 7 m wide dodecahedron plate tangent to a 36° hillside is 2 m
+   clear of the snow at both ends, so every rib read as a floating pill. R11 "fixed" it by
+   aligning to the slope normal, which fixes the *tilt* but not the *width*.
+3. **Row of white paper party hats standing exactly at the vanishing point.** The horizon rule was
+   "not within 1.15·d of the fall line", but a 62° vertical lens on 16:9 has a **48° half-field**,
+   so a ridge at 49° landed dead centre of the frame.
+4. **Every backlit tree was a black paper cut-out.** Needles at HSL lightness .085 under a hot
+   exposure; the near tree on the left bank was pure #000.
+5. **The whole hillside was one flat blue-grey.** Lit snow (0xf7fbff) and shaded snow (0x84a7db)
+   had almost no hue separation, so once the grade ran the mountain had no form at all.
+6. **The banks were a smooth wedge with nothing on them.** Eleven rounds of "put a rock on it"
+   produced floaters; the terrain itself had no geology.
+7. **The camera was too tight and too low.** The rider's helmet covered the landing on every
+   kicker and the bottom 40 % of the frame was blank snow.
+8. **The title screen was a muddy purple blur.** Menu used the gameplay exposure (dark,
+   contrasty) behind a blurred overlay; the fly-through sat low enough that the near bank filled
+   two thirds of the frame.
+9. **The HUD read as debug output.** Three unlabelled grey pills top-left, a wide flat grey
+   capsule across the bottom, and a plain grey piste map.
+10. **The end-card buttons and the avalanche mirror were placeholder-grade.** MENU/RETRY were the
+    disabled `gray` style, and the mirror was a bare grey rectangle with a hard top edge.
 
 ### What I changed
-- **`terrN(x,z)` — a terrain-normal helper — and every non-upright prop is now aligned to it.**
-  Cliff ribs are oriented with their up axis on the hillside normal and sunk so exactly
-  0.5–1.6 m of granite breaks the surface; the cornice rides the same frame. Powder rim mounds,
-  wind drifts and both kinds of contact-shadow disc are aligned and sunk by their own height.
-  The floating-geometry problem is gone (verified in 6 fresh shots on mountains 1, 3 and 5).
-- **Speed model rewritten (quadratic drag).** `slopeAcc = G·sin(atan(slope))·0.75`, drag
-  `= (tuck ? .0038 : .0060)·v²  +  |slide|·v·0.12  (×1.5 while charging, ×.45 on ice)`, cap 42.
-  Terminal speed is now real: ~135 km/h tucked and straight, ~112 km/h cruising, ~95 km/h
-  through a hard carve, faster on ice, +27 km/h off a boost strip. Every input now has a speed
-  consequence you can read on the dash, and the dash bar is scaled 8→42 so it actually moves.
-- **Menu camera** is a proper establishing shot: above the piste, 17 m up, looking 72 m down the
-  fall line at 58°. You see the valley, the gate line and the forest instead of blue shards.
-- **One click to the mountain.** RIDE now drops you straight onto the first mountain you have not
-  starred; a second `MOUNTAINS n/12` button opens the level select.
-- **Level-idea banner moved** to under the score chips (and to 152 px on avalanche mountains so
-  it never collides with the avalanche meter).
-- **Gate fade starts at 17 m** (3.5→17 m ramp) so the banner ghosts out before it fills the frame.
-- **Title typo fixed.** Zero console errors on mountains 1, 3, 4 and 5.
+- **THE FREEZE IS FIXED.** Cause found by bisecting live level params through `DBG.LEVELS`: the
+  air-ring placement loop. `rn` only advanced on SUCCESS, so every failed attempt re-rolled the
+  *same* z band. On Pine Alley that band (147–162 m) sits inside gate 2's 13 m exclusion, and
+  gate 2 is dead centre at x=0, so `|x-g.x|<16` blocked the entire ±11 m search width ~77 % of
+  the time; with an unlucky seed it simply never terminated. Every failed attempt now steps to
+  the next band and the loop has a hard 400-iteration guard. `#lvl2` loads in 6 s.
+- **The floating lozenges are gone.** The cliff ribs are now small (1.6–3 m), dark granite and
+  sunk 1.5 radii so only a shoulder breaks the surface, with the pale cornice cap deleted
+  entirely. The drifts are the same warm white as the snow, flatter, wider and sunk deeper, and
+  there are a third fewer of them.
+- **Granite is now BAKED INTO THE TERRAIN VERTEX COLOURS.** A slow z-band plus a slope threshold
+  decides where the snow slips off the banks; the rock is lit by the same `lit` term as the snow,
+  so it follows the hillside exactly, can never float, and costs nothing. This is the first time
+  in twelve rounds the banks have had geology.
+- **Warm/cool snow.** Lit snow 0xfffdf3 (warm white), shade 0x7a9ed6, hollows 0x27427f, and the
+  sky fill dropped .30→.23 while the key went 5.4→6.4 with a 2.6 shadow radius. The mountain now
+  has a lit side and a shadow side.
+- **Horizon rule rewritten** to `|px| < pz·1.45/1.5` (≈55–56°), which is genuinely outside the
+  48° half-field. The vanishing point is open valley now.
+- **Trees** lifted out of black into dark blue-green spruce (HSL .425/.44/.15).
+- **Camera** pulled back and up (dist 3.35→4.5, h 2.15→2.62). The rider, the line and the
+  landing are all in frame at once.
+- **Title screen** gets a brighter, more saturated exposure (×1.3 / ×1.18 applied in the loop from
+  a stored `LV.expo`/`LV.sat`), a lighter overlay and a real drone establishing pass 30 m up off
+  the ridge looking 150 m down the fall line.
+- **HUD pass**: bonus stack is a titled glass panel with a gold rule and accent border; the
+  control legend is a compact frosted strip with SPACE highlighted in gold; the avalanche mirror
+  got scanlines so it reads as a camera feed; MENU/RETRY are now real buttons.
 
-### Still weak (be honest — R12 starts here)
-- **MOUNTAIN 2 (Pine Alley) HARD-FREEZES THE TAB.** Reproduced on the previous round's file, so
-  it is old. `#lvl2` never reaches `load`; `DBG.start(1)` never returns. Mountains 1, 3, 4 and 5
-  are fine, so it is NOT the snowcats (mountain 5 has them) and not the tree count (mountain 5
-  has more). Bisect `buildWorld(1)` — add a `console.time` per section, or comment out half and
-  re-run `node shot.mjs "games/powder/index.html#lvl2" 3`. **This is R12's first job.**
-- **A few small white shapes still float** on the banks (drifts and rock caps at the far edge of
-  the corridor). Much smaller than before but not zero; the fix is to clamp every decorative prop
-  to `|x| < halfW + 34` and re-check with a low side-on camera.
-- **The camera is still too tight and too centred.** The rider covers the landing zone on a
-  kicker; a slight pull-back (dist ~6, h ~2.4) plus a look-at biased down-piste would help.
-- **No touch / gamepad support, no settings, no fps counter.** Perf is 60 fps in headless Chrome
-  on mountain 1 with ~640 trees + 1400 flakes, but unmeasured on the night/whiteout mountains.
-- **Difficulty is still untuned against a human.** The autopilot threads every gate, but nobody
-  has finished a 3-star run; the new drag model made runs ~10 % slower, so the per-mountain
-  clocks should be re-checked (they were tuned at the old fixed 34 m/s).
-- **The rails are still hard to find at speed** and the grind is still mostly a held key.
-- **The avalanche mirror is still not dramatic** (carried since R6).
-- **No new obstacle type since R8**; the snowcat is the only moving hazard.
+### Still weak (be honest — R13 starts here)
+- **The piste surface is still a single material.** The snow texture is 256 px of value noise;
+  up close the corduroy tiles visibly and the middle of the piste is a large blank cream sheet.
+  The next big art win is a second detail layer (track lines down the fall line, wind scallops,
+  a subtle blue shadow gradient toward the banks) and/or a triplanar-ish detail map.
+- **The trees are still instanced cones with a snow shelf.** They read fine at 60 m and as
+  stacked paper triangles at 15 m. They need a real silhouette (irregular tier offsets, a bent
+  top, per-tree hue jitter on the *snow* as well as the needles).
+- **The rider is the weakest model in the game** — a red block with a green stripe, no face, no
+  poles, no animation beyond a lean. A proper rider (helmet goggle glint, jacket folds, board
+  edge visible, carve/squash) is the obvious R13 target.
+- **The granite bands are subtle.** They work but at a glance the banks still read as blue
+  wedges; the band function needs a second, higher-frequency octave and a snow-lip highlight
+  where the rock meets the snow.
+- **Only ever verified visually on mountains 1, 2, 5, 7, 8, 9 and 12.** Kicker Park, Blue Ice,
+  Log Jam, The Chute, Glade Run and Rail Yard load without errors but their *look* is unreviewed.
+- **Difficulty is still untuned against a human** (carried since R11) — the camera change may
+  have made landings slightly harder to read; nobody has 3-starred a mountain.
+- **No touch/gamepad support, no settings, no fps counter.**
+- **The rails are still hard to find at speed** and the avalanche mirror is still not dramatic.
