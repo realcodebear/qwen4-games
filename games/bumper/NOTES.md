@@ -3,114 +3,112 @@
 Toy-plastic sumo with bumper cars. One self-contained file: `games/bumper/index.html`
 (three r187 + RoomEnvironment / RoundedBoxGeometry / post-processing).
 
-## Round 9 — the camera was lying, and the rounds were 6 seconds long
+## Round 10 — full playthrough polish
 
-Briefed as **fun and depth: difficulty curve, variety, goals, rewards, juice.** I shot
-the menu, brawl round 1 (played and idle), Gale Dock round 5, score attack, the win
-panel and the lose panel, and read every PNG like a harsh reviewer. I also added a
-`LOG:`-style probe (scratch/pb.mjs) plus `eval:` runs of `window.__st` so I could
-*measure* the game instead of guessing.
+Briefed as **polish the whole loop: start screen → win/lose → restart, zero console
+errors, steady 60 fps, every rough edge fixed.** I shot the menu, round 1 (idle and
+driving), Gale Dock round 5, Toybox Pro round 4, Storm Bay round 3, sudden death, the
+win panel, the lose panel and the pause panel, and measured the projected arena box
+with an `eval:` probe instead of eyeballing it.
 
 ### The 10 worst problems I could see, and what I did
 
-1. **THE CAMERA WAS THE WHOLE PROBLEM AND NOBODY HAD FOUND IT.** The "fit-everything"
-   solver demanded that *every point of the lip ring* stay on screen. A 3/4 view turns
-   the disc into a very tall ellipse in NDC, so the **near** lip always bound: the
-   solver ran the camera out to ~3.2 x the arena radius, the toys were 50 px tall in a
-   720 px window and half the frame was empty sea. Measured: `cam = [0, 20.9, 26]` with
-   `r = 10.4`. **Rewrote it as a box-fitting camera** (`frameSolve`): measure the
-   projected *bounding box* of the points that matter, scale the distance so the box
-   fills the frame, and slide the pivot along the camera's own right/up axes so the box
-   is centred. Six passes, a small downward bias so the top HUD never sits on a car.
-   Arena now fills ~90% of the width instead of 46%. This is the single biggest change
-   in the game's life.
-2. **The framing changed every frame**, because the solver re-fitted a radius that
-   depended on where the cars happened to be. The new solver centres a box and the
-   pivot is clamped to ±0.30 R, so the shot is calm and consistent now.
-3. **A round lasted six seconds and the player lost it without touching a key.**
-   Logged `window.__st.alive` once a second on PLAYSET round 1: 4 → 3 at 5 s, → 2 at
-   7 s, → 0 at 9 s. The AIs cruised to 0.85 R, got nudged, and sailed over the lip.
-   Fixed in three places: the AI safety ring is now 3.0 units wide instead of 1.7 with
-   a much bigger bubble when already heading outward, the pull-in blends hard from 2.8
-   units out instead of 1.4, and braking starts at R−4.6 instead of R−3.4.
-4. **Going over the lip was a death sentence.** `TEETER_T` was 1.15 s and 45% of AI
-   teeters were flagged unrecoverable. Now 1.95 s, hard-launch threshold 7.6 instead of
-   5.2, and only 24% of AI teeters are hopeless — every near-edge moment is a struggle
-   you can win, which is the whole point of the mechanic.
-5. **The AI went maniacal before the player had found the arrow keys.** The aggression
-   ramp started at 4.5 s and the "nobody is falling, get impatient" rush started at 7 s
-   of quiet. Now 7.5 s and 14 s. Round 1 is a warm-up again; the mean floors are still
-   mean because they scale off `CUPS[].ai`.
-6. **The gust fans were a death trap.** The blow force was 30 units/s² and on Gale Dock
-   round 5 the player was in the sea inside 6 s every time, before they could react to
-   the charge tell. Cut to 17 — the fans are now a hazard you can read and drive out of.
-7. **Spectating punched through the windscreen.** With one car left on a half-sunk
-   floor the fit box was one toy, so the camera ended up 6 units away looking at a car
-   the size of a building. Added a floor: the fit ring is never smaller than a 7-unit
-   disc and the distance never drops below 13.5.
-8. **The menu framed the arena into the wrong half of the screen** once the solver
-   changed: the disc hung off the right edge. Menu goals are now 0.58 x 0.86 so the
-   whole platform sits in the space right of the sheet.
-9. **No QA hook for the camera.** There was no way to see what distance the solver had
-   actually chosen, which is why problem 1 survived eight rounds. Added
-   `window.__st.dbgD` (turns on a per-frame distance log) — use it before you tune the
-   camera again.
-10. **`shot.mjs` cannot pass a URL hash**, so every "test round 5" run was silently
-    testing round 1. Not a game bug, but it means the notes from earlier rounds about
-    Gale Dock were probably never looking at Gale Dock. `node shot.mjs "games/bumper/index.html#all-cup6-round5"` (quoted) works.
+1. **THE CAMERA SOLVER LIED ABOUT BEING DONE.** `frameSolve` broke out of its loop
+   as soon as the fit box was *centred* — it never checked whether the box was
+   *full*. So the arena settled at ~67% of the frame width with a dead band of
+   platform wall and empty sea across the bottom of every shot. Ten passes now, and
+   it only stops when it is centred **and** filled.
+2. **The fit included the whole circus lip + platform wall**, which is not
+   playable floor, so a third of the frame was decoration. It now fits the playable
+   disc plus a 0.6-unit teeter margin and lets the lip run off the sides/bottom:
+   the frame is arena instead of sea.
+3. **The camera pitch was too steep for a 16:9 frame.** A 42° view turns the disc
+   into a tall ellipse, so the vertical budget (which the top HUD eats) forced the
+   arena small. Pitch is now 35° — the same vertical budget buys ~20% more width.
+4. **The framing ignored the HUD.** The fit box is now biased down by a fixed
+   0.10 NDC so its top edge lands exactly under the roster cards, and the vertical
+   fill was tuned so a car teetering at the near lip is never cut off at the bottom.
+   Measured: the disc lands at y 113…671 with nothing important clipped.
+5. **The "YOU" pennant floated a whole car-length above its own toy.** With the
+   flatter camera a world-space height projects to far more pixels, so the marker
+   sat over whichever car happened to be behind. Height 3.85 → 2.55, scale 1.55 →
+   1.28: it is now a tag on the car, not a waypoint.
+6. **A teetering car's wheels went off the bottom of the frame** — the one moment
+   you most need to see. Cars now contribute both a ground point and a roof point
+   to the fit box, and the fit ring includes the teeter margin.
+7. **Power-up crates were plain white boxes with a letter** (round 7 complaint,
+   still untouched). They are now toy parcels: the power colour all over, a cream
+   ribbon cross, an ink border, a round badge for the letter, and a floating name
+   tag ("SHIELD", "NITRO", "GOO!") that rides above the crate and does not spin.
+8. **The weak planks read as grey concrete slabs** with scratch marks. Rebuilt as
+   warm scaffold wood: three boards, per-board grain, knots, four screws, an ink
+   edge under the hazard-striped border — plus a **splinter overlay whose opacity
+   tracks heat**, so the board visibly splits and groans before it gives.
+9. **The oil slick was a rainbow blob.** It read as a rendering glitch on a
+   saturated blue floor. Now near-black petrol with a faint sheen and two wet
+   specular streaks, and it sits in the outer ring so it never lands on the bar.
+10. **The UI stacked on top of the action.** The teeter tutorial toast and the
+    red EDGE! bar said the same sentence at the same time, and the EDGE! bar sat
+    at the bottom of the frame directly on top of the car you were trying to save.
+    The toast is now once per game on cup 1 and reworded; the EDGE! bar moved to
+    the left edge over open sea; the toast moved down so it clears the roster.
+
+Also fixed this round: **Gale Dock was a junk drawer** — tier 6 now retires old
+hazards instead of only adding (2 posts instead of 3, 1 fan instead of 2, oil pushed
+out to 0.62 R). **The win/lose panel was a grey rectangle over a grey rectangle** —
+the panel is gold for a win and cold slate for a loss, and a win now rains confetti
+from above the camera for four seconds with crowd cheers and a camera punch instead
+of one burst that was over before you read the title.
 
 Re-tested clean: **zero console errors, 60 fps** on the menu, brawl round 1 (idle and
-driving), Gale Dock round 5 through to the round-end, score attack, the win panel and
-the lose panel.
+driving), Storm Bay round 3, Toybox Pro round 4, Gale Dock round 5, sudden death,
+the win panel, the lose panel and the pause panel.
 
-### Still weak (honest list for round 10)
+### Still weak (honest list for round 11)
 
-- **I fixed the camera and the pace but NOT the fun curve on paper.** Round lengths are
-  better (20-40 s observed) but nobody has played a whole 5-round cup start to finish
-  with the new numbers. The AI edge margin may now be *too* safe: the AIs hang around
-  0.6 R and the middle of the floor is a slow shove-fest. Measure round length per cup
-  before tuning further.
-- **The round-5 Gale Dock floor is still a junk drawer** — bar + 2 posts + ball + oil +
-  2 fans + 2 planks on a 7.8 disc. It reads better now that the camera is closer, but
-  old hazards should be switched OFF as the new ones arrive.
-- **The weak planks are still grey.** They read as a concrete patch or a stain, not
-  wood, and the "cracking" tell is still only a wobble and a yellow rim. Needs warm wood
-  + grain + a growing crack pattern + a countdown ring.
-- **The fan wind streaks are still pale grey smears** over a saturated blue sea, and the
-  fans themselves still read as striped lollipops on stalks rather than windmills.
-- **Power-up crates are still plain white boxes with a letter** (round 7 complaint,
-  untouched). They are the least polished thing in the game now.
-- **No music bed, no difficulty options, no touch/gamepad.** Score gained still has no
-  floating "+50 KO" number and the combo chip does not pulse.
-- **The win/lose panel has no celebration behind it** — no confetti, no camera punch,
-  the arena is barely in shot. It is a grey rectangle over a grey rectangle.
-- **The camera has a permanent downward bias of −0.05** which leaves a little dead sea
-  at the bottom of the frame. It is deliberate (clears the top HUD) but it could be
-  better: bias against the HUD height instead of a constant.
-- **Menu attract mode still piles the four toys into one clump** at the start of the
-  shot; the idle stations only kick in once a target is chosen.
-- **No new mode.** Score attack and brawl are the only two; nothing uses the new hazards
-  as the *goal* (a shrinking safe zone, a king-of-the-hill ring, a delivery round).
+- **The arena is 70% of the frame width, not 90%.** That is the honest price of
+  "nothing is ever clipped + the top HUD clears". A 16:9 frame, a disc and a 35°
+  pitch cannot give more without cutting a teetering car. If someone wants it
+  bigger, the roster cards have to move off the top-centre.
+- **Nobody has played a whole 5-round cup start to finish** with the round-9 pace
+  numbers and the round-10 camera. Round length per cup is still unmeasured.
+- **The middle of the floor is still a slow shove-fest.** The AI edge margin from
+  round 9 is safe but the AIs park around 0.6 R and bump each other there.
+- **The spinning bar is still a thin yellow pole with two red balls.** It is the
+  least toy-like object on the floor and it is easy to miss at a glance.
+- **The gust fans are still white ring + pinwheel**; they read as beach toys, not
+  as wind. The wind streaks are still pale.
+- **No music bed, no difficulty options, no touch/gamepad.**
+- **KO score still has no floating "+450" number** at the point of the kill, and
+  the combo chip still does not pulse.
+- **The floor print is washed out.** The cream/yellow playmat has very low
+  contrast against the cars, so the danger ring near the lip does not read.
+- **Menu attract mode still starts with the toys in one clump** before the idle
+  stations kick in.
+- **The pause blur is a downsampled smear**; a real depth-of-field or a cheaper
+  two-pass blur would look better.
 
-## Older rounds (summary)
+### Older rounds (summary)
 
-- **Round 8** — fifth toy (MOJO + herder brain), gust fans, weak planks, the SLAM crate,
-  cup 6 GALE DOCK, compacted menu, hazard chips moved to a column, QA pop-ups gated.
-- **Round 7** — art direction pass: two-value toy cars, printed playmat, rebuilt battle
-  decals and lip, deeper sea with foam rings, key/rim lighting, bloom threshold fixed,
-  keycap HUD, menu dead keys fixed.
-- **Round 6** — camera fit-everything solver, cars 12% bigger, cups ~10% smaller, slower
-  top speed, 1.15 s teeter window + slow-mo dip, battle decal layer, speed streaks.
-- **Round 5** — speed/steering retune, "YOU" pennant, danger vignette, AI idle stations,
-  real KO scoring, "you're out" chip + spectate camera.
-- **Round 4** — climbable teeter lip (EDGE!/SCRAPE!/clutch save), SCORE ATTACK mode with
-  lives + respawn, score/combo/KO points and bests, four tellable toys.
+- **Round 9** — box-fitting camera rewrite (`frameSolve`), AI safety ring 3.0 wide,
+  teeter window 1.95 s, aggression ramp pushed later, gust force 30 → 17, spectate
+  floor, menu framing, `window.__st.dbgD` QA hook.
+- **Round 8** — fifth toy (MOJO + herder brain), gust fans, weak planks, the SLAM
+  crate, cup 6 GALE DOCK, compacted menu, hazard chips in a column.
+- **Round 7** — art direction pass: two-value toy cars, printed playmat, rebuilt
+  battle decals and lip, deeper sea with foam rings, key/rim lighting, bloom, sticker HUD.
+- **Round 6** — camera fit-everything solver, cars 12% bigger, cups ~10% smaller,
+  slower top speed, teeter window + slow-mo, battle decal layer, speed streaks.
+- **Round 5** — speed/steering retune, "YOU" pennant, danger vignette, AI idle
+  stations, real KO scoring, "you're out" chip + spectate camera.
+- **Round 4** — climbable teeter lip (EDGE!/SCRAPE!/clutch save), SCORE ATTACK mode
+  with lives + respawn, score/combo/KO points and bests, four tellable toys.
 - **Round 3** — beach ball, launch pads, ballistic Y, SHIELD/NITRO/GOO crates, cup 5
   MAYHEM PIER, sudden death, KO tally, AI edge-braking rewrite.
 - **Round 2** — sky/sea/clouds, ink outlines, googly eyes, printed floor with a live
   danger stripe, lighting, sticker HUD, pop-up avoidance, bloom + grade.
-- **Round 1** — camera fitted to the action, sea/crowd/toys, drift, pause, camera toggle,
-  clutch save, AI targeting rewrite, cups with stars, unlocks and a save.
-- **Original build** — arcade car physics with grip/drift/mass/impulse collisions and an
-  aggressor bonus, three AI personalities, power-ups, hazards, a crumbling arena with
-  instanced debris, comic BONK pop-ups, Web Audio only.
+- **Round 1** — camera fitted to the action, sea/crowd/toys, drift, pause, camera
+  toggle, clutch save, AI targeting rewrite, cups with stars, unlocks and a save.
+- **Original build** — arcade car physics with grip/drift/mass/impulse collisions and
+  an aggressor bonus, three AI personalities, power-ups, hazards, a crumbling arena
+  with instanced debris, comic BONK pop-ups, Web Audio only.
