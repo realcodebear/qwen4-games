@@ -220,6 +220,9 @@
   #combo b{display:block}
   #combo b{display:block;font-size:30px;font-weight:bold;color:#ffd257;line-height:1;
     text-shadow:0 2px 4px rgba(0,0,0,.7),0 3px 16px rgba(255,150,50,.85)}
+  /* ROUND 25: the combo dock was a bare bar over a bare "x2" pinned into the
+     corner with nothing saying what either of them meant. It is labelled now. */
+  #combo .clbl{display:block;font-size:10px;letter-spacing:.22em;color:#c79a76;margin-bottom:3px}
   #combob{display:block;margin:0 0 4px auto;
     width:104px;height:7px;border-radius:4px;overflow:hidden;
     background:rgba(10,4,8,.75);border:1px solid rgba(255,200,140,.34);box-shadow:inset 0 1px 3px rgba(0,0,0,.7)}
@@ -227,8 +230,15 @@
     box-shadow:0 0 8px rgba(255,170,60,.8)}
   /* a permanent soft shade across the bottom of the frame: the valley floor is a
      big flat tan plane, and without this it eats the lower third of every shot */
-  #floorshade{position:fixed;left:0;right:0;bottom:0;height:32%;z-index:6;pointer-events:none;
-    background:linear-gradient(180deg,rgba(26,12,10,0),rgba(30,13,12,.18) 40%,rgba(24,10,10,.38) 74%,rgba(18,7,7,.55));}
+  /* ROUND 25 — the old shade stopped at .55 over 32% of the frame and the floor
+     still came out as the brightest thing on screen. It is now a real foreground:
+     taller, deeper, and with a soft uneven top edge so it reads as shadowed rock
+     close to the lens instead of a grey filter. */
+  #floorshade{position:fixed;left:0;right:0;bottom:0;height:42%;z-index:6;pointer-events:none;
+    background:
+      radial-gradient(140% 60% at 18% 108%, rgba(14,6,8,.62), rgba(14,6,8,0) 62%),
+      radial-gradient(130% 58% at 82% 110%, rgba(14,6,8,.58), rgba(14,6,8,0) 60%),
+      linear-gradient(180deg,rgba(22,10,10,0),rgba(26,11,11,.24) 34%,rgba(20,8,9,.52) 66%,rgba(12,5,6,.80));}
   #grain{position:fixed;inset:0;z-index:7;pointer-events:none;
     background:radial-gradient(120% 88% at 50% 46%,rgba(0,0,0,0) 52%,rgba(14,4,24,.42) 100%)}
   #vig{position:fixed;inset:0;z-index:9;pointer-events:none;opacity:0;
@@ -337,7 +347,7 @@
     <div id="bar"><div id="barf"></div><div id="barmark"></div><span id="bargoal">&#9678;</span></div>
     <div id="hint">HOLD <b>SPACE</b> = BURNER</div>
   </div>
-  <div id="combo"><span id="combob"><i></i></span><b>x2</b></div>
+  <div id="combo"><span class="clbl">CHAIN</span><span id="combob"><i></i></span><b>x2</b></div>
 </div>
 
 <div id="start" class="screen">
@@ -842,12 +852,19 @@ function hillTexture(theme, layer){
 // scrub — the valley reads as the bottom of a gorge, not as farmland
 function groundTexture(theme){
   const T = THEMES[theme], S = 512, [c,x] = cvs(S,S);
-  const rock = new THREE.Color(T.hills[2]).lerp(new THREE.Color(STONE_BASE[theme]||'#b08a68'), 0.52).multiplyScalar(0.82);
+  /* ROUND 25 — TWENTY-FOUR ROUNDS OF A BROWN FLOOR. The theme table has always
+     carried a `ground` and `grass` colour and the floor never used either: it was
+     hills[2] lerped halfway to the (always warm) stone base, so every canyon came
+     out sandstone. The floor is now BUILT FROM THE THEME — day is a dry olive pan,
+     storm a teal slate flat, night a deep cold green — with the stone hue only
+     binding the whole thing together. */
+  const rock = new THREE.Color(T.ground||'#7d8a4a').lerp(new THREE.Color(T.hills[2]), 0.34)
+    .lerp(new THREE.Color(STONE_BASE[theme]||'#b08a68'), 0.30).multiplyScalar(0.86);
   x.fillStyle = '#'+rock.getHexString(); x.fillRect(0,0,S,S);
-  /* ROUND 24 — a theme wash over the whole floor: every canyon now has its own
-     ground hue (teal-slate in storm, plum at dusk, bone in day) instead of one
-     sandstone that came out of the grade as the same brown twenty-three times. */
-  x.globalAlpha = 0.30;
+  // a second, cooler stratum so the floor is not one flat value either
+  x.globalAlpha = 0.34;
+  x.fillStyle = '#'+new THREE.Color(T.hills[1]).getHexString(); x.fillRect(0,0,S,S);
+  x.globalAlpha = 0.20;
   x.fillStyle = '#'+new THREE.Color(T.fog).getHexString(); x.fillRect(0,0,S,S);
   x.globalAlpha = 1;
   // soft blotches only — hard rectangles tiled across the floor read as a
@@ -1389,10 +1406,38 @@ function haloRingTexture(){
   }
   return tex(c);
 }
+/* ROUND 25 — THE CHECKPOINT LANTERN WAS A FLAT CREAM EGG. It was a plain sphere
+   with an emissive tint and no surface at all, so at any distance it read as an
+   untextured placeholder prop bolted to a stick. It is now an actual PAPER
+   LANTERN: a warm ribbed globe with a hot centre, dark cage bands top and
+   bottom, and a fibre grain — used as both the colour map and the emissive map
+   so the ribs stay dark while the paper between them burns. */
+function lanternTexture(){
+  const S = 256, [c,x] = cvs(S,S);
+  const g = x.createLinearGradient(0,0,0,S);
+  g.addColorStop(0,'#7a3a18'); g.addColorStop(0.18,'#ffb457');
+  g.addColorStop(0.5,'#fff0c8'); g.addColorStop(0.82,'#ffb457'); g.addColorStop(1,'#7a3a18');
+  x.fillStyle = g; x.fillRect(0,0,S,S);
+  // vertical bamboo ribs
+  for(let i=0;i<14;i++){
+    const px = i/14*S + 4;
+    x.fillStyle = 'rgba(74,34,18,0.55)'; x.fillRect(px, 0, 3.2, S);
+    x.fillStyle = 'rgba(255,240,200,0.20)'; x.fillRect(px+3.2, 0, 1.6, S);
+  }
+  // two dark cage bands
+  x.fillStyle = 'rgba(46,24,16,0.85)';
+  x.fillRect(0, S*0.13, S, 7); x.fillRect(0, S*0.85, S, 7);
+  // paper fibre
+  for(let i=0;i<900;i++){
+    x.fillStyle = 'rgba('+(Math.random()<0.5?'255,240,210':'120,70,40')+','+(0.03+Math.random()*0.07)+')';
+    x.fillRect(Math.random()*S, Math.random()*S, 1+Math.random()*7, 1);
+  }
+  return tex(c);
+}
 const TEX = {
   stone: stoneTexture(), streak: streakTexture(), puff: puffTexture(), fg: fgTexture(),
   fire: fireTexture(), vent: ventTexture(), haloRing: haloRingTexture(),
-  cloud: cloudTexture()
+  cloud: cloudTexture(), lantern: lanternTexture()
 };
 /* camera-locked foreground ridge — always frames the bottom of the shot */
 const fgMesh = new THREE.Mesh(new THREE.PlaneGeometry(15, 3.2),
@@ -1990,147 +2035,9 @@ function buildCourse(idx){
   // every canyon that rains also gets one aegis lantern in its first third
   if(c.rains.length && !c.charms.length) charm(c.len*0.30, mid, 'aegis');
 
-  if(false&&idx===0){                            // (legacy layouts, replaced by the beat system)
-    // an ember trail starts right in front of the launch so the first second pays off
-    emb(24, mid-3); emb(38, mid+2); emb(52, mid-1);
-    for(let i=3;i<c.need;i++){ const t=(i+1)/(c.need+1); emb(40+t*(c.len-80), mid + Math.sin(t*7.2)*7); }
-    gpillar(66,2.2,6.5);                          // one low hill to hop over inside 8 seconds
-    gpillar(140,2.2,6); gpillar(215,2.4,7);
-  }
-  if(false&&idx===1){                                // STONE ARCHES — pillars then hanging columns
-    let x = 62;
-    while(x < c.len-60){
-      const up = R()<0.55;
-      const gap = 7.6 - Math.min(2.0, (x/c.len)*2.0);
-      const cy = mid + (R()-0.5)*(c.ceiling*0.34);
-      if(up){ gpillar(x,2.6, cy-gap*0.5); hang(x,2.6, cy+gap*0.5); }
-      else  { gpillar(x,2.6, cy-gap*0.5); hang(x,2.6, cy+gap*0.5); }
-      emb(x, cy);
-      x += 34 + R()*14;
-    }
-    while(c.embers.length < c.need){ emb(50+R()*(c.len-110), mid+(R()-0.5)*12); }
-  }
-  if(false&&idx===2){                                // THERMALS — up & down draft columns
-    const n = 5;
-    for(let i=0;i<n;i++){
-      const x = 70 + i*((c.len-140)/n);
-      const up = i%2===0;
-      zone(x, 11, 1, c.ceiling-1, 0, up? 13 : -8, up?'up':'down');
-      emb(x-4, up? c.ceiling-5 : 6);
-      emb(x+4, up? c.ceiling-9 : 10);
-      if(i%2===1){ gpillar(x+16, 2.4, mid+3); }
-    }
-    emb(c.len*0.35, mid+4); emb(c.len*0.72, mid-3);
-    while(c.embers.length < c.need){ emb(40+R()*(c.len-90), mid+(R()-0.5)*14); }
-  }
-  if(false&&idx===3){                                // THE DRIFTERS — bobbing rocks + head winds
-    for(let i=0;i<7;i++){
-      const x = 62 + i*((c.len-130)/7);
-      rock(x, mid + (R()-0.5)*6, 2.0+R()*0.9, 2.6+R()*2.4, 0.6+R()*0.7);
-      emb(x+14, mid + (R()-0.5)*10);
-    }
-    zone(90, 26, 1, c.ceiling, -3.2, 0, 'wind');
-    zone(c.len*0.62, 26, 1, c.ceiling, -3.6, 0, 'wind');
-    gpillar(c.len*0.42, 2.4, 8); hang(c.len*0.82, 2.4, c.ceiling-9);
-    while(c.embers.length < c.need){ emb(46+R()*(c.len-100), mid+(R()-0.5)*14); }
-  }
-  if(false&&idx===4){                                // STORMFRONT — clouds shove you down
-    for(let i=0;i<4;i++){
-      const x = 78 + i*((c.len-150)/4);
-      const cy = c.ceiling-3.5;
-      c.storms.push({x, y:cy, r:9, t:1+R()*2});
-      zone(x, 15, 1, cy-2.5, -1.2, -7.5, 'storm');
-      emb(x, 5.5);
-    }
-    gpillar(c.len*0.3, 2.6, 9); hang(c.len*0.5, 2.6, c.ceiling-10);
-    rock(c.len*0.7, mid, 2.6, 2.5, 0.8);
-    while(c.embers.length < c.need){ emb(50+R()*(c.len-110), mid+(R()-0.5)*13); }
-  }
-  if(false&&idx===5){                                // THE NEEDLE — winding tunnel
-    let x = 58, ph = R()*6.28;
-    while(x < c.len-70){
-      const cy = mid + Math.sin(x*0.024+ph)*6.5;
-      const gh = 9.4;
-      gpillar(x, 2.5, cy-gh*0.5);
-      hang(x, 2.5, cy+gh*0.5);
-      if(Math.abs(Math.round(x)%2)<1) emb(x, cy);
-      x += 13;
-    }
-    while(c.embers.length < c.need){ emb(60+R()*(c.len-130), mid+(R()-0.5)*16); }
-  }
-  // NIGHTFALL and EMBER WINDS use a beat lattice: exactly ONE idea every 38-44
-  // units, so two hazards can never land on top of each other.
-  if(false&&(idx===6 || idx===7)){
-    const step = idx===7 ? 40 : 44, hard = idx===7;
-    let i = 0;
-    for(let x = 76; x < c.len-58; x += step, i++){
-      const k = i % 4;
-      if(k===0){
-        rock(x, mid+(R()-0.5)*6, hard?2.4:2.2, hard?3.2:2.6, 0.85);
-      } else if(k===1){
-        const cy = mid + Math.sin(x*0.03)*(hard?7:5);
-        gpillar(x, hard?3.0:2.6, cy-(hard?4.8:4.4)); hang(x, hard?3.0:2.6, cy+(hard?4.8:4.4));
-        if(R()<0.5) emb(x, cy);
-      } else if(k===2){
-        const up = (i%8) < 4;
-        zone(x, 13, 1, c.ceiling, 0, up? (hard?13:12) : (hard?-8:-7), up?'up':'down');
-        emb(x, up? c.ceiling-6 : 7);
-      } else {
-        gpillar(x, 2.6, mid-5.2); emb(x+13, mid+(R()-0.5)*8);
-        if(hard){ c.storms.push({x:x+22, y:c.ceiling-3.5, r:9, t:1+R()*2});
-                  zone(x+22, 15, 1, c.ceiling-7, -1.2, -7.5, 'storm'); }
-      }
-    }
-    while(c.embers.length < c.need){ emb(50+R()*(c.len-110), mid+(R()-0.5)*14); }
-    // the finale also teaches the late hazards once each, in the last third
-    rotor(c.len*0.58, 7.0, 1.15, 2); hoop(c.len*0.72, mid-4);
-  }
-  if(false&&idx===8){                                // THE MILLS — hanging windmills + golden gates
-    let x = 70, i = 0;
-    while(x < c.len-70){
-      if(i%2===0){
-        rotor(x, 6.4 + R()*1.4, 0.95 + R()*0.5, R()<0.35?3:2);
-        hoop(x, groundY(x)+7.5, 3.1);             // the safe lane under the blades
-        emb(x, groundY(x)+7.5);
-      } else if(i%4===1){
-        gpillar(x, 2.6, mid+2); emb(x, c.ceiling-6);
-      } else {
-        const up = (i%8)===5;
-        zone(x, 12, 1, c.ceiling, 0, up? 12 : -7.5, up?'up':'down');
-        hoop(x, mid+(up? 5 : -4), 3.2);
-      }
-      x += 46; i++;
-    }
-    while(c.embers.length < c.need){ emb(52+R()*(c.len-110), mid+(R()-0.5)*13); }
-  }
-  if(false&&idx===9){                                // FIRE FIELDS — erupting vents on a beat
-    const n = 7;
-    for(let i=0;i<n;i++){
-      const x = 78 + i*((c.len-160)/n);
-      gey(x, 3.9, i*0.62);
-      if(i%2===0){ emb(x, 7.5); rock(x+16, c.ceiling*0.62, 2.3, 2.4, 0.7); }
-      else { hoop(x+18, groundY(x)+11.5, 3.2); emb(x+18, groundY(x)+11.5); }
-      if(i===2) zone(x+8, 14, 1, c.ceiling, 0, 11, 'up');   // a lift out of the fire zone
-      if(i===5) gpillar(x+22, 2.4, mid-2);
-    }
-    while(c.embers.length < c.need){ emb(56+R()*(c.len-120), mid+(R()-0.5)*12); }
-  }
-  if(false&&idx===10){                               // WISP MOON — the spirits hunt you
-    let x = 74, i = 0;
-    while(x < c.len-70){
-      const k = i%4;
-      if(k===0){ wisp(x, mid + (R()-0.5)*8, 6.5, 0.62); emb(x+9, mid+(R()-0.5)*9); }
-      else if(k===1){ rotor(x, 6.2, 1.25, R()<0.4?3:2); hoop(x, groundY(x)+7.5, 3.1); }
-      else if(k===2){ gey(x, 3.9, R()*3); rock(x+13, mid+(R()-0.5)*7, 2.4, 2.6, 0.9); }
-      else {
-        const cy = mid + Math.sin(x*0.026)*6.0;
-        gpillar(x, 2.5, cy-4.6); hang(x, 2.5, cy+4.6); emb(x, cy);
-        if(R()<0.5) wisp(x+20, cy+(R()-0.5)*6, 5, 0.7);
-      }
-      x += 42; i++;
-    }
-    while(c.embers.length < c.need){ emb(54+R()*(c.len-120), mid+(R()-0.5)*14); }
-  }
+  /* ROUND 25 — DELETED after ten rounds of notes. Eleven `if(false&&idx===N)`
+     legacy layout blocks (141 dead lines) sat here from rounds 1-6, superseded by
+     the beat system above. Every round's notes said "delete it"; it is gone. */
   // ROUND 16: the first ten seconds used to be empty air — no ember, no score, no
   // feedback while the player was still learning that SPACE = up. Every canyon now
   // opens with three embers laid on the natural launch line, so the first scoop
@@ -2559,6 +2466,7 @@ function buildWorld(idx, ext){
   {
     const n = gg.attributes.position.count, ca = new Float32Array(n*3);
     const fogC = new THREE.Color(T.fog);
+    const SHADE_C = new THREE.Color(T.hills[0]).multiplyScalar(0.42);
     const base = new THREE.Color(1,1,1), tmp = new THREE.Color();
     for(let i=0;i<n;i++){
       const ly = gg.attributes.position.getY(i);      // local +y is world -z (far)
@@ -2572,8 +2480,13 @@ function buildWorld(idx, ext){
                      * (0.6 + 0.4*Math.sin(gx*0.063 + sd*2.1));
       const blot2 = 0.5 + 0.5*Math.sin(gx*0.0071 + sd*0.7 + wz*0.02);
       base.setRGB(1,1,1).multiplyScalar(0.74 + blot*0.30 + blot2*0.16);
-      tmp.copy(base).multiplyScalar(1 - nearK*0.44);
-      tmp.lerp(new THREE.Color(0.72,0.76,0.92), nearK*0.30);
+      /* ROUND 25 — THE BOTTOM THIRD WAS A BROWN SMEAR. The near valley is the
+         shadowed floor of a gorge the height of a cathedral: it should fall away
+         into cool darkness so the eye is left with the LIT corridor, not a flat
+         tan table under the HUD. The falloff is now much deeper and it lands on a
+         shadow hue taken from the theme, not a generic blue. */
+      tmp.copy(base).multiplyScalar(1 - nearK*0.62);
+      tmp.lerp(SHADE_C, nearK*0.52);
       tmp.lerp(fogC, farK*0.86);
       ca[i*3]=tmp.r; ca[i*3+1]=tmp.g; ca[i*3+2]=tmp.b;
     }
@@ -3539,14 +3452,29 @@ function buildWorld(idx, ext){
         0, 0.30, 0,   2.5, 1.15, 0,   3.5, 0.10, 0,
         0, 0.30, 0,   3.5, 0.10, 0,   0.35, -0.62, 0], 3));
       wingGeo.computeVertexNormals();
-      const wingMat = new THREE.MeshStandardMaterial({color:0x35262c, roughness:0.92, side:THREE.DoubleSide,
-        flatShading:true, emissive:0xff5a1c, emissiveIntensity:0.12});
+      const wingMat = new THREE.MeshStandardMaterial({color:0x2a1e24, roughness:0.94, side:THREE.DoubleSide,
+        flatShading:true, emissive:0xff5a1c, emissiveIntensity:0.06});
+      /* ROUND 25 — the wings now have a HOT TRAILING EDGE: a thin lit strip along
+         the swept rear, so at any size the beast reads as a winged shape with a
+         span, not a lump. It is the cheapest silhouette fix in the game. */
+      const edgeGeo = new THREE.BufferGeometry();
+      edgeGeo.setAttribute('position', new THREE.Float32BufferAttribute([
+        0.35, -0.62, 0,   3.5, 0.10, 0,   3.30, 0.30, 0,   0.35, -0.62, 0,
+        3.30, 0.30, 0,   0.55, -0.50, 0], 3));
+      edgeGeo.computeVertexNormals();
+      const edgeMat = new THREE.MeshBasicMaterial({color:0xff9c4a, side:THREE.DoubleSide,
+        transparent:true, opacity:0.85, depthWrite:false});
       // near wing in front of the body, far wing behind it — both hinged at the
       // shoulder, both swept the same way, a little out of phase in the tick
       const wl = new THREE.Mesh(wingGeo, wingMat), wr = new THREE.Mesh(wingGeo, wingMat);
       wl.position.set(0.1, 0.42, 0.62); wr.position.set(0.1, 0.42, -0.62);
       wl.rotation.y = 0.22; wr.rotation.y = -0.22;
       g.add(wl); g.add(wr);
+      const el = new THREE.Mesh(edgeGeo, edgeMat), er = new THREE.Mesh(edgeGeo, edgeMat);
+      el.position.copy(wl.position); el.position.z += 0.02; el.rotation.y = wl.rotation.y;
+      er.position.copy(wr.position); er.position.z += 0.02; er.rotation.y = wr.rotation.y;
+      el.renderOrder = 3; er.renderOrder = 3;
+      g.add(el); g.add(er);
       // tail: a tapering streamer
       const tail = new THREE.Mesh(new THREE.ConeGeometry(0.30, 2.2, 5),
         new THREE.MeshStandardMaterial({color:0x3a2228, roughness:0.85, flatShading:true,
@@ -3556,10 +3484,16 @@ function buildWorld(idx, ext){
       const eyeMat = new THREE.MeshBasicMaterial({color:0xffd257});
       const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), eyeMat); e1.position.set(-1.25, 0.30, 0.34);
       const e2 = e1.clone(); e2.position.z = -0.34; g.add(e1); g.add(e2);
-      const halo = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6),
-        new THREE.MeshBasicMaterial({map:TEX.puff, color:0xff7a2c, transparent:true, opacity:0.22,
+      /* ROUND 25 — THE HOUND WAS A RED BLOB, and the cause was measured: a 4.6-unit
+         additive orange puff at z=+0.6 sat IN FRONT of the beast and, once bloom got
+         hold of it, dissolved the whole silhouette into one glowing disc. The glow
+         is now a thin heat haze BEHIND the body at a quarter of the strength, and
+         the beast itself carries a bone-white ink rim so it silhouettes as a shape
+         instead of a smudge. */
+      const halo = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 5.6),
+        new THREE.MeshBasicMaterial({map:TEX.puff, color:0xff6a1c, transparent:true, opacity:0.10,
           blending:THREE.AdditiveBlending, depthWrite:false}));
-      halo.position.z = 0.6; halo.renderOrder = 4; g.add(halo);
+      halo.position.z = -1.6; halo.renderOrder = 1; g.add(halo);
       // the lock-on line drawn to the altitude it has stolen
       const aim = new THREE.Mesh(new THREE.PlaneGeometry(1,1),
         new THREE.MeshBasicMaterial({map:TEX.puff, color:0xffcf6a, transparent:true, opacity:0,
@@ -3577,28 +3511,59 @@ function buildWorld(idx, ext){
   if(course.maws.length){
     course.maws.forEach(mw=>{
       const g = new THREE.Group(); g.position.set(mw.x, mw.y, 0);
-      const core = new THREE.Mesh(new THREE.IcosahedronGeometry(mw.r, 1),
-        new THREE.MeshStandardMaterial({color:0x0a0710, roughness:1, metalness:0.0, flatShading:true,
-          emissive:0x2a1250, emissiveIntensity:0.7}));
+      /* ROUND 25 — THE MAW WAS PALE PINK PLASTIC. Two additive violet tori at 85%
+         and a fat purple puff read as a glowing donut, i.e. a friendly object, for
+         the one hazard in the game that eats you. It is rebuilt in the paper-cut
+         language the rest of the world speaks:
+           · a truly BLACK core with an ink outline (the only dark thing on screen)
+           · a bone-edged MEMBRANE — a jagged paper disc with a lit rim, tilted,
+             that occludes the world behind it instead of glowing over it
+           · the accretion rings are now dark stone-coloured tori BEHIND the core,
+             so depth order says "hole" and not "lamp"
+           · one thin cold rim light on the membrane edge, nothing additive over it */
+      const core = new THREE.Mesh(new THREE.IcosahedronGeometry(mw.r, 2),
+        new THREE.MeshBasicMaterial({color:0x04030a}));
       core.castShadow = false; g.add(core);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(mw.r*1.75, mw.r*0.16, 6, 26),
-        new THREE.MeshBasicMaterial({color:0xb98cff, transparent:true, opacity:0.85,
-          blending:THREE.AdditiveBlending, depthWrite:false}));
-      ring.rotation.x = 1.15; ring.renderOrder = 4; g.add(ring);
-      const ring2 = new THREE.Mesh(new THREE.TorusGeometry(mw.r*2.5, mw.r*0.09, 6, 30),
-        new THREE.MeshBasicMaterial({color:0x7a5ce0, transparent:true, opacity:0.45,
-          blending:THREE.AdditiveBlending, depthWrite:false}));
-      ring2.rotation.x = 1.35; ring2.rotation.z = 0.5; ring2.renderOrder = 4; g.add(ring2);
+      const col = new THREE.Mesh(core.geometry, outlineMaterial(0.10));
+      col.scale.setScalar(1.02); g.add(col);
+      // the membrane: a jagged annulus of dark paper with a pale cut edge
+      const memb = (()=>{
+        const seg = 46, r0 = mw.r*1.06, r1 = mw.r*1.92, vs = [], idx = [];
+        const R4 = rnd((mw.x|0)+7);
+        for(let i=0;i<=seg;i++){
+          const a = i/seg*6.283, jr = r1*(0.86 + R4()*0.28);
+          vs.push(Math.cos(a)*r0, Math.sin(a)*r0, 0, Math.cos(a)*jr, Math.sin(a)*jr, 0);
+          if(i<seg){ const b=i*2; idx.push(b,b+1,b+2, b+1,b+3,b+2); }
+        }
+        const bg = new THREE.BufferGeometry();
+        bg.setAttribute('position', new THREE.Float32BufferAttribute(vs,3));
+        bg.setIndex(idx); bg.computeVertexNormals(); return bg;
+      })();
+      const membrane = new THREE.Mesh(memb, new THREE.MeshStandardMaterial({color:0x140f22,
+        roughness:1, metalness:0, side:THREE.DoubleSide, flatShading:true,
+        emissive:0x2a1450, emissiveIntensity:0.55}));
+      membrane.rotation.x = 1.16; membrane.renderOrder = 2; g.add(membrane);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(mw.r*1.02, mw.r*0.055, 6, 30),
+        new THREE.MeshBasicMaterial({color:0xd8c8ff}));
+      rim.renderOrder = 3; g.add(rim);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(mw.r*1.75, mw.r*0.13, 5, 24),
+        new THREE.MeshStandardMaterial({color:0x2b2140, roughness:0.95, flatShading:true,
+          emissive:0x6a3cff, emissiveIntensity:0.5}));
+      ring.rotation.x = 1.15; ring.position.z = -1.4; ring.renderOrder = 1; g.add(ring);
+      const ring2 = new THREE.Mesh(new THREE.TorusGeometry(mw.r*2.5, mw.r*0.075, 5, 28),
+        new THREE.MeshStandardMaterial({color:0x241a36, roughness:1, flatShading:true,
+          emissive:0x4a2ca0, emissiveIntensity:0.4}));
+      ring2.rotation.x = 1.35; ring2.rotation.z = 0.5; ring2.position.z = -2.4; ring2.renderOrder = 1; g.add(ring2);
       // ROUND 23 fix: the halo was a 22-unit purple wash that swallowed the frame.
-      // It is now a tight core glow, and the pull radius is only TOLD by the
-      // particles streaming inward — the corridor keeps its rock.
-      const halo = new THREE.Mesh(new THREE.PlaneGeometry(mw.r*4.2, mw.r*4.2),
-        new THREE.MeshBasicMaterial({map:TEX.puff, color:0x9a6cff, transparent:true, opacity:0.34,
+      // It is now a tight cold glow BEHIND the core, and the pull radius is only
+      // TOLD by the particles streaming inward — the corridor keeps its rock.
+      const halo = new THREE.Mesh(new THREE.PlaneGeometry(mw.r*4.6, mw.r*4.6),
+        new THREE.MeshBasicMaterial({map:TEX.puff, color:0x6a48d8, transparent:true, opacity:0.20,
           blending:THREE.AdditiveBlending, depthWrite:false}));
-      halo.position.z = -0.5; halo.renderOrder = 3; g.add(halo);
+      halo.position.z = -3.2; halo.renderOrder = 0; g.add(halo);
       const lgt = new THREE.PointLight(0x8a5cff, 9, mw.reach*1.5, 2); g.add(lgt);
       world.add(g);
-      mw.mesh = {grp:g, core, ring, ring2, halo, lgt};
+      mw.mesh = {grp:g, core, ring, ring2, halo, lgt, membrane, rim, col};
     });
   }
 
@@ -3626,10 +3591,10 @@ function buildWorld(idx, ext){
      completely swallowed a 0.72-unit lantern, so all you saw was a white ball on a
      thin dark post. The lantern is now the object and the halo is just its glow:
      bigger paper body, ribbed, a third of the halo and half the brightness. */
-  const cpGeo = new THREE.SphereGeometry(1.02, 16, 12);
+  const cpGeo = new THREE.SphereGeometry(1.02, 18, 14);
   cpGeo.scale(1, 1.22, 1);
-  const cpMat = new THREE.MeshStandardMaterial({color:0xffd79a, emissive:0xff7a20,
-    emissiveIntensity:1.05, roughness:0.72});
+  const cpMat = new THREE.MeshStandardMaterial({map:TEX.lantern, color:0xffffff,
+    emissiveMap:TEX.lantern, emissive:0xff9a3c, emissiveIntensity:1.35, roughness:0.8});
   const cpMesh = new THREE.InstancedMesh(cpGeo, cpMat, ncp);
   const capGeo = new THREE.ConeGeometry(0.58, 0.52, 10);
   const capMesh = new THREE.InstancedMesh(capGeo, new THREE.MeshStandardMaterial({color:0x5e3826, roughness:1}), ncp);
@@ -4048,14 +4013,16 @@ function floatText(str, wx, wy, color){
      banner lives — so every pop from a high ember landed on top of the mission
      text at the top of the sky. Pops now stay in the middle 22-72% band and are
      nudged off the centre line so they never sit on the balloon. */
-  sx = clamp(sx + 13, 17, 88); sy = clamp(sy - 5.0, 24, 72);
+  /* ROUND 25: the pops now live in 31-74% — the toast banner and the rank chip
+     own the top of the frame and nothing else may enter it. */
+  sx = clamp(sx + 13, 17, 88); sy = clamp(sy - 5.0, 33, 74);
   for(let guard=0; guard<7; guard++){
     let clash = false;
     for(const p of _pops)
       if(now - p.t < 1100 && Math.abs(p.sx-sx) < 13 && Math.abs(p.sy-sy) < 6.5){ sy -= 7.0; clash = true; }
     if(!clash) break;
   }
-  sy = clamp(sy, 22, 72);
+  sy = clamp(sy, 31, 74);
   _pops.push({sx, sy, t:now});
   const d = document.createElement('div');
   d.className='ft'; d.textContent=str; d.style.color = color||'#ffd257';
@@ -4065,11 +4032,33 @@ function floatText(str, wx, wy, color){
   setTimeout(()=>d.remove(), 1000);
 }
 let toastT=0;
-const TOAST_BAD = /^(THE VALLEY FLOOR|A MILL BLADE|A KILN FIREBALL|THE CROWS|A DUST DEVIL|A FIRE GEYSER|A WISP|STONE|THE CLOUD DECK|MISS|A FALLING CINDER|THE BURNING FLOOR|THE BACKDRAFT)/;
+/* ROUND 25 — A TOAST QUEUE. For twenty-four rounds two messages could fire in the
+   same second (an ember bounty and a rank-up) and the second one simply REPLACED
+   the first mid-animation, so the player never saw half of what happened, and the
+   banner sat in the same band the score pops rise through. Messages now queue, each
+   one gets a full beat on screen, and a new one only cuts in once the old is 60%
+   faded — so every reward is actually read. */
+const _toastQ = [];
+const TOAST_BAD =/^(THE VALLEY FLOOR|A MILL BLADE|A KILN FIREBALL|THE CROWS|A DUST DEVIL|A FIRE GEYSER|A WISP|STONE|THE CLOUD DECK|MISS|A FALLING CINDER|THE BURNING FLOOR|THE BACKDRAFT)/;
 const TOAST_GOOD = /(EMBER|BEACON|LEG |BEST|LEGEND|CLEARED|HORIZON|MENDED|AEGIS LANTERN LIT|BOUNTY SECURED|MASTERED|CHAIN)/;
 function toast(msg, col){
-  elToast.innerHTML = msg.replace(/&/g,'&amp;').replace(/</g,'&lt;'); elToast.style.color = col||'#fff0cc'; elToast.style.opacity='1'; toastT = 1.5;
+  msg = String(msg).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  if(elToast.textContent === msg){ toastT = Math.max(toastT, 1.0); return; }
+  // a bad-news toast always jumps the queue and clears whatever was queued
+  if(TOAST_BAD.test(msg)){ _toastQ.length = 0; toastT = 0; }
+  else if(toastT > 0.45){
+    if(_toastQ.length < 3 && !_toastQ.some(q=>q.msg===msg)) _toastQ.push({msg, col});
+    return;
+  }
+  elToast.innerHTML = msg; elToast.style.color = col||'#fff0cc'; elToast.style.opacity='1'; toastT = 1.5;
   elToast.className = TOAST_BAD.test(msg) ? 'bad' : (TOAST_GOOD.test(msg) ? 'good' : '');
+}
+function toastPop(){
+  if(!_toastQ.length) return;
+  const q = _toastQ.shift();
+  elToast.innerHTML = q.msg; elToast.style.color = q.col||'#fff0cc';
+  elToast.style.opacity='1'; toastT = 1.35;
+  elToast.className = TOAST_BAD.test(q.msg) ? 'bad' : (TOAST_GOOD.test(q.msg) ? 'good' : '');
 }
 
 /* ============================ level flow ============================ */
@@ -5044,7 +5033,7 @@ function update(dt){
        to do the thing you are doing. The tutorial line dies on the first burn, and
        the control strip fades with it. */
     if(manual && (toastT>0 && /HOLD SPACE/i.test(elToast.textContent))){
-      toastT = 0; elToast.style.opacity = '0';
+      toastT = 0; elToast.style.opacity = '0'; _toastQ.length = 0;
       toast('BURNER LIT  ·  RELEASE TO SINK', '#ffd257');
     }
     P.wasBurn = manual; P.wasVent = venting;
@@ -5450,7 +5439,7 @@ function update(dt){
   }
 
   /* ---- HUD ---- */
-  if(toastT>0){ toastT-=dt; if(toastT<=0) elToast.style.opacity='0'; }
+  if(toastT>0){ toastT-=dt; if(toastT<=0){ elToast.style.opacity='0'; if(_toastQ.length) setTimeout(toastPop, 260); } }
   if(state==='play'||state==='won'){
     syncHUD();
     // ground proximity: red floor glow + PULL UP banner + an escalating beep
@@ -6111,6 +6100,7 @@ function hunterTick(dt, t, live){
       mw.spin += dt*0.9;
       m.ring.rotation.z = mw.spin;
       m.ring2.rotation.z = -mw.spin*0.62;
+      if(m.membrane){ m.membrane.rotation.z = -mw.spin*0.42; m.rim.rotation.z = -mw.spin*0.42; }
       const pul = 1 + Math.sin(t*2.4 + mw.ph)*0.05;
       m.core.scale.setScalar(pul);
       m.core.rotation.y += dt*0.5; m.core.rotation.x += dt*0.3;
