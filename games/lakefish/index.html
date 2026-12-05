@@ -144,8 +144,8 @@
   #barfill{height:100%;width:0%;background:linear-gradient(90deg,#69d06e,#ffd257 55%,#ff5e4a);
     transition:width .04s linear;box-shadow:0 0 14px rgba(255,180,90,.5)}
   #bartick{position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff;opacity:.85;left:0%}
-  #bite{position:absolute;top:26%;left:0;right:0;text-align:center;font-size:46px;font-weight:bold;color:#ffd257;
-    letter-spacing:2px;text-shadow:0 0 24px #ff8a3c,0 4px 0 #7a3c10;display:none;animation:pulse .18s infinite alternate}
+  #bite{position:absolute;left:50%;top:30%;transform:translate(-50%,-100%);text-align:center;font-size:42px;font-weight:bold;color:#ffd257;
+    letter-spacing:2px;text-shadow:0 0 24px #ff8a3c,0 4px 0 #7a3c10,0 0 6px #000;display:none;animation:pulse .18s infinite alternate;white-space:nowrap}
   #warn{position:absolute;top:17%;left:0;right:0;text-align:center;font-size:25px;font-weight:bold;color:#ff6b5e;
     letter-spacing:2px;text-shadow:0 0 22px #ff2a1a,0 3px 0 #4a0e08;display:none;animation:pulse .3s infinite alternate}
   #lives{position:absolute;top:66px;left:50%;transform:translateX(-50%);font-size:16px;letter-spacing:4px;
@@ -165,8 +165,8 @@
     background:radial-gradient(ellipse at 50% 50%,transparent 40%,rgba(255,120,40,.5) 100%)}
   .pop{position:fixed;z-index:7;pointer-events:none;font-family:Verdana,sans-serif;font-weight:bold;font-size:19px;
     color:#ffd257;text-shadow:0 2px 3px #000,0 0 10px rgba(0,0,0,1);animation:rise 1.4s ease-out forwards;
-    white-space:nowrap;transform:translateX(-50%);padding:4px 13px;border-radius:13px;
-    background:rgba(5,10,18,.82);border:1px solid rgba(255,255,255,.22);
+    white-space:nowrap;transform:translateX(-50%);padding:5px 14px;border-radius:13px;
+    background:rgba(4,8,15,.94);border:1px solid rgba(255,190,110,.5);
     box-shadow:0 6px 18px rgba(0,0,0,.55);letter-spacing:.5px}
   @keyframes rise{0%{opacity:0;margin-top:0}12%{opacity:1}100%{opacity:0;margin-top:-64px}}
   #fname{font-size:15px;letter-spacing:2px;text-align:center;margin-bottom:7px;
@@ -705,9 +705,12 @@ const water=new THREE.Mesh(waterGeo,new THREE.ShaderMaterial({
       // reflection actually points at the sun, and cool everything else
       vec2 rd=normalize(rf.xz+vec2(1e-4)), sdir=normalize(sd_.xz+vec2(1e-4));
       float align=pow(max(dot(rd,sdir),0.),3.5);
-      refl=mix(refl*vec3(0.62,0.74,0.86),refl,align);
+      refl=mix(refl*vec3(0.50,0.68,0.92),refl,align);
+      // R11: the mid-distance sky reflection was a purple STAIN across the lake —
+      // bleed it toward the water's own deep colour so it stays a lake
+      refl=mix(refl,uDeep*1.25,0.45);
       float fres=0.02+0.98*pow(1.-ndv,5.0);
-      float mirror=clamp(fres*0.86,0.,0.66)*smoothstep(6.,30.,vDist);
+      float mirror=clamp(fres*0.80,0.,0.44)*smoothstep(6.,30.,vDist);
       vec3 col=mix(base,refl,mirror);
       col=mix(col,base*1.10,0.22*(1.-smoothstep(10.,70.,vDist)));
       // ---- sun glitter path: a broken ribbon of sparkles running to the sun
@@ -1361,7 +1364,7 @@ const player=new THREE.Group();
 }
 /* rod: pivot at the hands, two segments that bend under load.
    rotation.x: -1.15 = out over the water, +0.35 = wound back over the shoulder */
-const ROD_REST=-1.15,ROD_BACK=0.95,ROD_FWD=-1.62;
+const ROD_REST=-1.15,ROD_BACK=0.55,ROD_FWD=-1.62;
 const rodPivot=new THREE.Group(); rodPivot.position.set(.34,1.18,-.18); player.add(rodPivot);
 const rodMat=new THREE.MeshStandardMaterial({color:0x3a2a1c,roughness:.55,metalness:.25});
 const rodSeg1=new THREE.Mesh(new THREE.CylinderGeometry(.028,.048,2.3,7),rodMat);
@@ -1394,10 +1397,11 @@ bobber.scale.setScalar(2.0);
 }
 bobber.visible=false; scene.add(bobber);
 const bobDip={v:0};
-/* a warm pool of light under a hooked fish — it makes the fight readable at a glance
-   and it squashes/stretches with the thrashing so the fish never disappears */
-const hookGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xbfe8ff,
-  transparent:true,opacity:.0,depthWrite:false,blending:THREE.AdditiveBlending}));
+/* a DARK pool under a hooked fish — R11: the old additive white pool bleached every
+   species into the same pale ghost; a soft shadow blob makes the fish READ as a
+   silhouette against the bright water instead of dissolving into it */
+const hookGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0x06222e,
+  transparent:true,opacity:.0,depthWrite:false}));
 hookGlow.scale.setScalar(3); hookGlow.visible=false; hookGlow.renderOrder=2; scene.add(hookGlow);
 /* a real light that rides with the hooked fish: it lights the fish, the spray and
    the water around it, so the fight is a lit event and not a white smudge */
@@ -1417,7 +1421,7 @@ const aimDots=[];
   // small soft pucks lying flat on the arc — the old version was a chain of fat
   // opaque cream balls that arced off the top of the screen and read as bubbles
   const g=new THREE.SphereGeometry(.075,8,6);
-  const m=new THREE.MeshBasicMaterial({color:0xffd79a,transparent:true,opacity:.5,
+  const m=new THREE.MeshBasicMaterial({color:0xffab4a,transparent:true,opacity:.6,
     fog:false,depthWrite:false,blending:THREE.AdditiveBlending});
   for(let i=0;i<16;i++){const d=new THREE.Mesh(g,m.clone());d.visible=false;scene.add(d);aimDots.push(d);}
 }
@@ -1475,6 +1479,13 @@ function bangTex(){
   return new THREE.CanvasTexture(c);}
 const bangSpr=new THREE.Sprite(new THREE.SpriteMaterial({map:bangTex(),transparent:true,depthWrite:false,fog:false}));
 bangSpr.scale.setScalar(1.4); bangSpr.visible=false; scene.add(bangSpr);
+/* the HOOKSET WINDOW as a ring on the water: it shrinks onto the bobber and
+   blinks red in the last third, so the timing test is a shape you watch, not
+   a number you guess */
+const biteRing=new THREE.Mesh(new THREE.RingGeometry(.82,1,40).rotateX(-Math.PI/2),
+  new THREE.MeshBasicMaterial({color:0xffd257,transparent:true,opacity:.9,depthWrite:false,
+    blending:THREE.AdditiveBlending,fog:false}));
+biteRing.visible=false; biteRing.renderOrder=3; scene.add(biteRing);
 /* ---------- DRIFTWOOD: floating deadheads that tear your line ----------
    New obstacle for the whole late game. Cast onto a log and you must tap it free
    before it drags the lure under; miss and the cast is gone. */
@@ -1897,6 +1908,11 @@ function updateFish(dt,t){
       const r=Math.hypot(f.x,f.z);
       if(r>50)f.hdg=Math.atan2(-f.z,-f.x)+rand(-.5,.5);
       if(r<11)f.hdg=Math.atan2(f.z,f.x)+rand(-.5,.5);
+      // R11 BUG FIX: wandering fish used to swim straight through the pier and
+      // past the camera — a fish three metres from the lens filled the whole
+      // screen. Keep the water clear of the dock and of the lens.
+      const dpz=Math.hypot(f.x,f.z-PIERZ), dcp=Math.hypot(f.x-camera.position.x,f.z-camera.position.z);
+      if(dpz<10||dcp<7)f.hdg=Math.atan2(f.z-PIERZ+rand(-2,2),f.x+rand(-2,2));
     }else if(st==='attract'){
       const dx=G.lure.x-f.x,dz=G.lure.z-f.z,d=Math.hypot(dx,dz);
       f.hdg=Math.atan2(dz,dx);
@@ -2058,8 +2074,8 @@ function updHUD(){
   const tl=Math.max(0,Math.ceil(G.timeLeft));
   $('timer').textContent=endless?'∞':tl;
   $('timer').classList.toggle('low',!endless&&tl<=15);
-  $('lives').innerHTML='LINES <b>'+'♦'.repeat(Math.max(0,G.lives))+
-    '<span style="color:#5a4a44">'+'♦'.repeat(Math.max(0,3-G.lives))+'</span></b>';
+  $('lives').innerHTML='LINES LEFT <b>'+'🎣'.repeat(Math.max(0,G.lives))+
+    '<span style="opacity:.35">'+'🎣'.repeat(Math.max(0,3-G.lives))+'</span></b>';
   // shadow-closing meter during the wait
   const sh=$('shadow');
   const cand=(G.state==='wait'||G.state==='bite')&&G.candidate&&
@@ -2117,7 +2133,7 @@ function startLevel(n){
   applyPal(L.pal); populate(L.spawns); driftReset(L.drift||0); frzReset((L.frenzy||L.endless)?undefined:1e9);
   G.snag=null;
   $('frenzy').style.opacity=0;
-  G.state='ready'; bobber.visible=false; lineMesh.visible=false; bangSpr.visible=false;
+  G.state='ready'; bobber.visible=false; lineMesh.visible=false; bangSpr.visible=false; biteRing.visible=false;
   if(aimRing)aimRing.visible=false; if(aimRing2)aimRing2.visible=false;
   if(aimLabel)aimLabel.visible=false; G.candidate=null; G.slow=0; G.aimYaw=0;
   $('card').classList.remove('show'); $('subbars').classList.remove('show');
@@ -2268,10 +2284,10 @@ function hookQuality(){
 }
 function hookFish(){
   const f=G.biteFish; if(!f)return;
-  $('bite').style.display='none'; bangSpr.visible=false;
+  $('bite').style.display='none'; bangSpr.visible=false; biteRing.visible=false;
   const q=hookQuality();
   if(q.grade===2)G.perfects++;
-  f.state='hooked'; f.leap=0; f.g.scale.setScalar(1.5);   // big on screen for the duel
+  f.state='hooked'; f.leap=0; f.g.scale.setScalar(1.28);  // big on screen for the duel
   const S=SPECIES[f.sp];
   G.state='fight';
   // the fish is fought in a near lane so you can actually SEE it the whole time
@@ -2280,10 +2296,15 @@ function hookFish(){
   // whole time — and it is a real fight: the reel is slow and the fish takes line back
   const d0=clamp(realD*.55,6.5,10)+S.size*1.0;
   doSplash(G.lure.x,G.lure.z,true);
-  // brighten the fish so it reads against the water for the whole fight
-  f.g.traverse(o=>{if(o.isMesh&&o.material&&o.material.emissive){
-    o.material.__ei=o.material.emissiveIntensity; o.material.__ec=o.material.emissive.getHex();
-    o.material.emissive.setHex(S.color); o.material.emissiveIntensity=Math.max(o.material.__ei,.07);}});
+  // R11: keep the fish its TRUE colour — a darkened version of its own hue as
+  // emissive, never the full pastel species colour (that turned it into a ghost)
+  f.g.traverse(o=>{if(o.isMesh&&o.material&&o.material.color){
+    if(o.material.__col===undefined){o.material.__col=o.material.color.getHex();
+      o.material.color.multiplyScalar(.55);}   // full sun washes species colour out
+    if(o.material.emissive){
+      o.material.__ei=o.material.emissiveIntensity; o.material.__ec=o.material.emissive.getHex();
+      o.material.emissive.setHex(S.color).multiplyScalar(.3);
+      o.material.emissiveIntensity=Math.max(o.material.__ei,.35);}}});
   if(f.sh){f.sh.visible=false;}
   hookGlow.visible=true;
   bobber.visible=false;   // the fish has the lure in its mouth — no bobber to crowd it
@@ -2313,12 +2334,15 @@ function endFightUI(){
   $('subbars').classList.remove('show');$('barwrap').classList.remove('alert');
   $('barwrap').classList.remove('tension');
   $('surge').className=''; $('warn').style.display='none'; weedProp.visible=false;
-  hookGlow.visible=false; fishLight.visible=false; fishLight.intensity=0;
+  hookGlow.visible=false; fishLight.visible=false; fishLight.intensity=0; biteRing.visible=false;
   rodBend.rotation.x=0; rodPivot.position.x=.34;
 }
 function snapLine(){
   endFightUI(); AU.snap();
-  const f=G.fight.fish; fleeFish(f); G.fight.fish=null;
+  const f=G.fight.fish;
+  if(f)f.g.traverse(o=>{if(o.isMesh&&o.material&&o.material.__col!==undefined){
+    o.material.color.setHex(o.material.__col);delete o.material.__col;}});
+  fleeFish(f); G.fight.fish=null;
   burst(new V3(G.lure.x,.3,G.lure.z),26,0xff8a6a,3,.38,.8,6);
   ripple(G.lure.x,G.lure.z,5,1);
   bobber.visible=false;lineMesh.visible=false;
@@ -2336,7 +2360,9 @@ function landFish(){
   f.g.traverse(o=>{if(o.isMesh&&o.material&&o.material.__ei!==undefined){
     o.material.emissiveIntensity=o.material.__ei;
     o.material.emissive.setHex(o.material.__ec!==undefined?o.material.__ec:0x000000);
-    delete o.material.__ei; delete o.material.__ec;}});
+    delete o.material.__ei; delete o.material.__ec;}
+    if(o.isMesh&&o.material&&o.material.__col!==undefined){
+      o.material.color.setHex(o.material.__col);delete o.material.__col;}});
   doSplash(G.lure.x,G.lure.z,true);
   G.shake=.3; G.hitstop=.07; G.slow=1.5;   // slow-motion leap
   burst(new V3(G.lure.x,.4,G.lure.z),34,0xdff2f8,4,.45,.9,7,1.6);
@@ -2399,7 +2425,7 @@ function finishCatch(){
 }
 function reelIn(){ // retrieve empty line
   if(G.state==='wait'||G.state==='bite'){
-    $('bite').style.display='none';bangSpr.visible=false;
+    $('bite').style.display='none';bangSpr.visible=false;biteRing.visible=false;
     fleeFish(G.biteFish);G.biteFish=null;
     for(const f of fishes)if(f.state==='attract'||f.state==='inspect')fleeFish(f);
     bobber.visible=false;lineMesh.visible=false;G.state='ready';G.snag=null;
@@ -2596,8 +2622,8 @@ function updateCamera(dt){
       // the angler, the bent rod and the plunging bobber are all in one frame.
       // (The old version stood the camera next to the lure on the water, which put
       // it beside the pier lamp and threw the whole angler out of shot.)
-      setCam(_tmpA.set(-ux*3.5+px*2.35, 2.72, PIERZ-uz*3.5+pz*2.35),
-             _tmpB.set(lerp(lookX,lx,.55), .95, lerp(lookZ,lz,.55)), 44);
+      setCam(_tmpA.set(-ux*2.7+px*1.75, 2.55, PIERZ-uz*2.7+pz*1.75),
+             _tmpB.set(lerp(lookX,lx,.62), .85, lerp(lookZ,lz,.62)), 40);
     }else{
       // wait: anchored behind the angler's right shoulder — rod, line, bobber and
       // open water in one frame, and the bobber is never more than ~25 m away.
@@ -2613,9 +2639,12 @@ function updateCamera(dt){
     const F=G.fight;
     const near=clamp(1-F.dist/Math.max(1,F.d0),0,1);
     const surge=F.surging?.4:(F.run>0?.25:0);
-    const back=4.6+near*1.1, side=2.35+near*.4;
-    setCam(_tmpA.set(-ux*back+px*side, 3.05-near*.10+surge*.06, PIERZ-uz*back+pz*side),
-           _tmpB.set(lerp(lx,0,.26), 1.05+near*.1, lerp(lz,PIERZ,.26)), 44-near*3+surge*2);
+    // R11: punch in — the old framing left the fish a 5 % smudge on the right of
+    // a wall of pier. The duel is now framed on the fish, the angler at the edge.
+    const back=3.35+near*.85, side=1.95+near*.35;
+    const jit=(F.reeling&&!F.surging)?0.018:0;   // reel vibration in the lens
+    setCam(_tmpA.set(-ux*back+px*side+rand(-1,1)*jit, 2.85-near*.08+surge*.06+rand(-1,1)*jit, PIERZ-uz*back+pz*side),
+           _tmpB.set(lerp(lx,0,.14), .95+near*.08, lerp(lz,PIERZ,.14)), 39-near*4+surge*2);
   }else if(st==='land'){
     // THE PAYOFF: a low camera beside the deck that follows the leap and then holds
     // a close-up on the fish thrashing in the net — the reward moment shows THE FISH.
@@ -2733,12 +2762,16 @@ function updateFight(dt){
   const reelSpd=(2.85-S.size*0.42)/(S.armor?1.35:1)*(S.slim?.9:1)*tiredK;
   if(F.reeling&&!F.surging&&!snagged&&!running)F.dist-=dt*reelSpd;
   else if(F.reeling&&(F.surging||snagged))F.dist+=dt*(1.15+S.pull*.30);  // you are fighting it
-  else if(!running)F.dist+=dt*.22;                                       // it swims off slowly
+  else if(F.surging)F.dist+=dt*(.55+S.pull*.28);                          // a surge TAKES LINE even if you let go
+  else if(!running)F.dist+=dt*.22;                                        // it swims off slowly
   F.dist=clamp(F.dist,4.6,F.d0+6);   // never let it swim under the pier: it stays in frame
   F.prog=clamp(1-F.dist/F.d0,0,1);
   // --- move the fish + bobber: swims toward the pier with a lazy, erratic arc ---
   const erm=S.erratic||1;
-  const side=Math.sin(G.t*.85*erm+f.ph)*Math.min(3.6*erm,F.dist*.26);
+  // R11: more life in the fight — the fish arcs wider and darts, and while you
+  // reel it thrashes against the line instead of sliding along like a towed toy
+  const thrash=F.reeling&&!F.surging?Math.sin(G.t*9.5+f.ph)*.5:0;
+  const side=Math.sin(G.t*1.15*erm+f.ph)*Math.min(4.8*erm,F.dist*.34)+thrash;
   const z=clamp(PIERZ-F.dist,3,60);
   // the fight happens to the right of the pier axis so the angler never hides the fish
   const x=laneX+1.7+(F.et>=1?side*.5:0);
@@ -2765,14 +2798,14 @@ function updateFight(dt){
   updateWeedProp(laneX,laneZ,G.t,F.weed>0,F.shake);
   // --- the fish carries a pool of light so it never disappears into the water ---
   {const gs=Math.max(1.5,S.size*1.7)*(1+Math.sin(G.t*9)*.09)+(F.surging?.5:0);
-   hookGlow.position.set(x,surf+.05,z); hookGlow.scale.set(gs,gs*.42,1);
-   hookGlow.material.opacity=.09+(F.surging?.07:0)+(F.reeling?.03:0);
-   // WORLD-SPACE TELEGRAPH: the pool of light under the fish goes red and pulses
-   // during the wind-up, so the warning is on the FISH, not just on the HUD
-   hookGlow.material.color.setHex(F.warnPending?0xff5a3c:(F.surging?0xff8a4a:0xffffff));
+   hookGlow.position.set(x,surf+.04,z); hookGlow.scale.set(gs,gs*.40,1);
+   hookGlow.material.opacity=.30+(F.surging?.10:0)+(F.reeling?.04:0);
+   // WORLD-SPACE TELEGRAPH: the dark pool under the fish goes hot red during the
+   // wind-up, so the warning is on the FISH, not just on the HUD
+   hookGlow.material.color.setHex(F.warnPending?0x7a1408:(F.surging?0x4a1206:0x06222e));
    fishLight.visible=true; fishLight.position.set(x,surf+.55,z);
    fishLight.color.setHex(F.warnPending?0xff5a3c:(S.glow||0xa8e4ff));
-   fishLight.intensity=(0.42+S.size*0.22)*(F.surging?1.35:1)*(F.reeling?1.15:1);}
+   fishLight.intensity=(0.22+S.size*0.10)*(F.surging?1.3:1)*(F.reeling?1.1:1);}
   // --- the fish leaves a white wake so you never lose sight of it ---
   F.wakeT=(F.wakeT||0)-dt;
   if(F.wakeT<=0){F.wakeT=.09;
@@ -3085,9 +3118,23 @@ function update(dt){
       bangSpr.position.y=waterH(G.lure.x,G.lure.z,t)+1.30+Math.sin(t*14)*.08;
       // keep the "!" a readable size whether the bobber is near or far
       const bd=camera.position.distanceTo(bobber.position);
-      bangSpr.scale.setScalar(clamp(bd*.13,.55,1.1)*(1+Math.sin(t*18)*.14));
+      bangSpr.scale.setScalar(clamp(bd*.13,.8,1.25)*(1+Math.sin(t*18)*.14));
+      // the shrinking hookset ring + the prompt pinned to the bobber
+      {const k=clamp(G.biteT/G.biteWindow,0,1);
+       biteRing.visible=true;
+       const rs=clamp(bd*.05,.7,2.2);
+       biteRing.position.set(G.lure.x,waterH(G.lure.x,G.lure.z,t)+.05,G.lure.z);
+       biteRing.scale.setScalar(rs*(3.2-2.2*k));
+       biteRing.material.opacity=.55+.4*Math.sin(t*16);
+       biteRing.material.color.setHex(k>.66?0xff5a3c:0xffd257);
+       // pin the STRIKE label just above the bobber, clamped on-screen
+       _bobb.copy(bobber.position).project(camera);
+       const sx=clamp((_bobb.x*.5+.5)*innerWidth,150,innerWidth-150);
+       const sy=clamp((-_bobb.y*.5+.5)*innerHeight-110,90,innerHeight-200);
+       const bEl=$('bite');
+       bEl.style.left=sx+'px'; bEl.style.top=sy+'px'; bEl.style.right='auto';}
       if(G.biteT>G.biteWindow){
-        $('bite').style.display='none';bangSpr.visible=false;
+        $('bite').style.display='none';bangSpr.visible=false;biteRing.visible=false;
         fleeFish(G.biteFish);G.biteFish=null;
         popup('It got away…',G.lure.x,.8,G.lure.z,'#cfc0a2');
         G.state='wait';G.waitT=4;G.lastBite=t;
@@ -3112,7 +3159,7 @@ function update(dt){
           G.land.from.z*a*a+(PIERZ+1.4)*2*a*k+NETZ*k*k);
         f.g.rotation.y=(G.land.broad||-2.2)*(1-k)+(0.95-k*0.9)*k;
         f.g.rotation.x=-k*3.2;f.g.rotation.z=Math.sin(k*16)*.34;
-        f.g.scale.setScalar(1.5-k*.52);
+        f.g.scale.setScalar(1.28-k*.32);
         if(Math.random()<dt*45)burst(new V3(f.g.position.x,f.g.position.y,f.g.position.z),2,0xdff2f8,1.2,.3,.7,8);
         if(k>.55&&Math.random()<dt*30)burst(new V3(f.g.position.x,f.g.position.y,f.g.position.z),1,0xffd257,.9,.35,.9,-1);
         if(k>=1){ // ---- IT IS LANDED: the flop, the spray, the shake of the net ----
