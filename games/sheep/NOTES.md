@@ -1,106 +1,97 @@
 # Sheepdog Round-Up - round notes
 
-## Old rounds (kept in `history/`)
+## Old rounds (summarised)
 - **R1/R2**: voxel meadow, 12 flocking sheep, pen + gate + race walls, bark /
   scatter, stamina, chase camera, Web Audio. ACES + bloom, sky dome, clouds,
   distant farm, glass HUD + minimap, hearts / BAA / dust on penning.
 - **R3 - R7**: 13 levels with a curve, rams, crows, wolves, lambs, prize sheep,
   mud, chain bonus, hit-stop / shake / vignette / toasts, `#all`, save.
-- **R8 - R10**: the **bull**, golden fleece pickups, **the gale** (wind, rain,
-  lightning), levels 11-13. Shake + hit-stop, danger rings, sward grass, decals.
-- **R11 - R12**: ground detail in the FRAGMENT SHADER, `camClear()` boom walk,
-  warm reticle + chevron, prize-ewe rosette, trees pushed to a 13 m band.
-- **R13**: the **magpie** (steal minigame), **the RALLY**, levels 14-16.
-- **R14**: dog tail / coat pass, balance.
-- **R15**: playthrough polish, farm track can no longer enter the paddock, night
-  rebalanced, dev helpers (`__ray`, `__look`, `__free`) kept for the harness.
-- **R16**: dog rebuilt (short body, high head, red bandana), THREE-QUARTER chase
-  rig, one-press-to-play, **THE CALL** endgame mechanic, sky bounce lifted,
-  minimap wedge, level-select tags fixed.
-- **R17**: VISUAL PASS. Split-tone colour grade ShaderPass, palette desaturated,
-  bloom 0.26/1.05, fog pulled in to 85-105 m, the chase-rig axis bug FIXED (the
-  dog finally faces away from the lens), sheep marks moved off the back, grass
-  emissive cut, HUD icons to inline SVG, minimap survey grid, night darkened.
+- **R8 - R12**: the bull, golden fleece, the gale, levels 11-13, the ground
+  detail FRAGMENT SHADER, `camClear()`, prize-ewe rosette, tree band.
+- **R13/R14**: the magpie (steal minigame), THE RALLY, levels 14-16, dog coat pass.
+- **R15/R16**: playthrough polish, THREE-QUARTER chase rig, one-press-to-play,
+  THE CALL, minimap wedge, level-select tags.
+- **R17**: VISUAL PASS - split-tone grade, palette, bloom, fog, chase-rig axis fix.
+- **R18**: THE CREEK (sheep will not cross water, the ford is the only way),
+  levels 17-18, the dog rebuilt structurally, sprint streaks, win camera.
 
-## Round 18 (this round) - focus: NEW CONTENT + the dog
-Shot log: menu, brief, 3 play passes, sprint, bark, freecam dog studies
-(front / side / three-quarter), levels 13 / 14 / 17 / 18, the creek from two
-angles, ford + wade probes via `eval`, the win card, the fail card, the level
-select. **Zero console errors in every pass.**
+## Round 19 (this round) - focus: fun and depth
+Shot log: title, brief, a full autopilot playthrough of round 1 (win), round 18
+creek playthrough, levels 9/10 night, the bark, the CALL, the level select before
+and after, the coat rack, the HURRY state, the win card with a coat unlock, the
+fail card. **Zero console errors in every pass.**
 
 ### The 10 worst problems found this round
-1. **The dog was a COW, not a dog.** Verified in a freecam close-up: two fat
-   cream slabs pinned to the FLANKS, a cream belly bar, a cream chest plate and
-   a 1.30 m cream ruff ring on a 0.94 m chest - so from the always-above chase
-   camera it was a black-and-white pied bull with white boots.
-2. **The ruff floated.** The ring was wider than the shoulders and its puffs were
-   randomly rotated, so a cream box hung in mid-air next to the dog.
-3. **The tail detached.** A 0.24 m stub, then a gap, then the cream brush.
-4. **The head was a 0.68 m cube** on a 0.52 m neck with cream blobs on the sides
-   instead of a muzzle - it read as a brick with ears.
-5. **No new content in six rounds.** Every level is the same square paddock with
-   "one more hazard". Difficulty never changes a RULE.
-6. **The flock is one white blob.** Every ewe is the same scale, the same wool
-   and the same white, so twelve of them read as a single popcorn mass and you
-   cannot tell which head you have already driven.
-7. **Sprint feedback was invisible** (R17 note, unfixed): the `#speed` wash was
-   masked almost to nothing.
-8. **The win camera framed half an empty meadow** with the pen at the edge.
-9. **Level-select chips truncate** ("BULLS·STORM…") and never mention the new
-   mechanic.
-10. **The dog's legs were stubby blocks** with cream boots as big as the thighs,
-    so it stood on four chair legs.
+1. **The endgame stalled and the round could die.** An autopilot penned 5 of 6 on
+   round 1 and then could not finish for 40 s. Cause found: every "go home" force
+   (rally, anti-stall homing, the gateway funnel) aimed STRAIGHT at the gate
+   centre, so a sheep beside or behind the yard shoved itself into the outside of
+   the pen wall and stood there.
+2. **The flock was still one popcorn blob** (open since R18). Same scale, same
+   cream, same brown face, and half of them had no mark at all - and the mark
+   that existed was a flank patch you cannot see from a camera that is always
+   ABOVE the animal.
+3. **No reward for clearing old rounds.** Stars were a number on a card; nothing
+   changed, nothing unlocked, so there was no reason to go back.
+4. **Level-select tags were truncated** ("BULLS·STORM…") - the open R18 item.
+5. **Dead ground.** The pen can be 67 m from the flock at 7.6 m/s, so a third of
+   a round was jogging across empty grass with nothing to look at or do.
+6. **The last 30 seconds looked exactly like the first 30.** Only the clock
+   changed; no colour, no sound cue, no frame treatment.
+7. **The CALL was a blue bug.** Saturated blue rings plus a "COME ON!" sprite on
+   EVERY loose sheep, so three of them stacked into one unreadable ice-blue smear
+   over the flock.
+8. **The level-select card overflowed the screen** once content was added - the
+   title was cut off the top and the buttons fell off the bottom.
+9. **A new coat arrived with no announcement** (found while building 3).
+10. **No dev way to reach the end of a round**, so the clock, the fail card and
+    the late-game pacing could not be tested at all.
 
 ### What changed
-- **NEW CONTENT - THE CREEK.** A real stream through the paddock, and a real
-  herding rule, not scenery:
-  - `CREEK` / `FORDS` are parsed in `buildWorldFor` BEFORE the ground is built,
-    because the channel is cut into the heightfield (`terrainH` dishes it).
-  - **Sheep will not cross moving water.** `creekPush()` is a soft wall for the
-    flock (rams, wolves and bulls too) exactly like a race fence, and they are
-    also steered clear of the bank 3 m out so the flock flows ALONG a creek
-    instead of grinding to a halt against it. A splash and a droplet pop when one
-    refuses.
-  - **The FORD is the only way across.** A gravel bar with stepping stones; sheep
-    may cross it but at 55% speed, so a crossing is a slow, exposed operation.
-  - **The dog can wade** at 70% speed: white spray, a ripple ring on the surface
-    and a new `sfxSplash()` (band-passed noise + chirp) on every pawfall.
-  - Trees, rocks, reeds and every spawned entity keep out of the channel
-    (`nearCreek()`), the creek is drawn on the minimap in blue with a white ford
-    dot, and the level-select chip says "a wall for the flock - cross only at
-    the ford".
-  - **Feedback**: the first sheep that refuses the water fires a one-per-round
-    toast ("THE FLOCK WON'T CROSS THE CREEK - drive them to the FORD") plus a
-    baa, so the new rule is taught by the world instead of by a wall of text.
-- **TWO NEW LEVELS** (18 total): **17 The Crossing** (one creek, one ford, rams +
-  crows + mud) and **18 Two Branches** (a long diagonal creek with TWO fords,
-  a bull, a wolf, magpies, storm-free golden hour). Both are routing puzzles:
-  the pen is on the far side of the water, so the whole round is "which ford".
-- **THE DOG IS REBUILT (3rd time, and this time structurally).** The body is one
-  continuous dark mass (chest / barrel / haunches, no bright patch on a flank
-  ever); cream only where a collie has it - a narrow chest bib, a tight neck ruff
-  (0.74 m, puffs at radius 0.34, strictly inside the shoulder line), narrow socks
-  and a tail tip; a narrower skull with an occiput taper, cheek taper and a long
-  tapered muzzle; a two-link tapered tail that visibly leaves the hip; hind
-  thighs; longer legs so it stands on legs instead of a loaf.
-- **Level select** now tags the creek rounds "CREEK · …" and the brief lists the
-  ford count, so the new mechanic is advertised before the player pays for it.
-- **Sprint** streaks are now driven by the real speed with a wider mask.
-- **Win camera** frames the midpoint of the dog and the gate from 17 m / 11 m
-  instead of 23 m on the pen centre.
+- **THE GATE WAYPOINT (fixes 1).** One new function `gateAim(x,z)`: in front of
+  the fence line it returns the gate, otherwise the near corner of the yard. The
+  rally, the anti-stall homing and a NEW funnel branch (within 12 m of the pen
+  from any side) all route through it, so the flock walks AROUND the pen instead
+  of into it. Measured: the same autopilot that stalled at 5/6 for 40 s now
+  finishes round 1 in **17.5 s**. The rally also gets +50% pull under 45 s.
+- **SHEEP IDENTITY (fix 2).** Every ewe is marked now: a coloured EAR TAG (the
+  first mark that is actually visible from above), a flank patch, and a coloured
+  TAIL FLAG. Plus four face colours (black / brown / grey / dark brown) and the
+  size spread widened from 0.76-0.96 to 0.70-1.04, lambs 0.58-0.70.
+- **DOG COATS - the replay hook (fix 3).** Four coats bought with total stars,
+  three of them with a real perk: Trial Dog (0), Working Dog (10, +15% stamina
+  recovery), Show Dog (26, bark cools 20% faster), Champion (44, +10% long-run
+  speed). A coat rack sits on the level select, locked ones show the star cost,
+  the chosen one recolours the dog's bandana, and the pick is saved. The win card
+  announces a coat the moment it unlocks, with a fanfare and a confetti burst
+  (fix 9).
+- **OPEN GROUND (fix 5).** With no loose sheep within ~15 m the dog breaks into a
+  long run (+26%, more with the Champion coat), with a dust trail and kicked
+  grass so the speed reads. The dead ground is now a sprint, not a tax.
+- **HURRY (fix 6).** Under 30 s: a breathing ember rim over the whole frame, a
+  HURRY band under the clock, a two-note warning and a toast. (The music tempo
+  and the heartbeat already existed under 30 s / 10 s.)
+- **THE CALL is gold, not blue (fix 7)** - the same colour as the rally beacon -
+  with gold sparks and ONE shout on the nearest sheep instead of three stacked.
+- **Level select rebuilt (fixes 4, 8).** Tags wrap instead of clamping, cards are
+  tighter, and every card now fits the viewport (`max-height:94vh`, scroll).
+- **`window.__clock(secondsLeft)`** dev hook so the endgame is testable (fix 10).
 
-### Still weak (honest list for round 19)
-- **The creek is one idea and two levels.** It should be in the mid-game too (a
-  ford on 8 or 9), and the water is a flat ribbon: no current lines, no reflection
-  of the sky, and the ribbon shows visible cross-section steps where it bends.
-- **The dog still only half-reads.** The silhouette is finally dog-shaped, but it
-  is still 20 interpenetrating boxes with hard seams and no taper between the
-  rump, barrel and chest. It needs fewer, larger, overlapping forms.
-- **The flock is still one white blob** (problem 6 - NOT fixed this round): no
-  per-sheep identity, no size/wool variation beyond one random scale.
-- **Trees are still five species of green broccoli** with flat Lambert canopies:
-  the largest objects in frame and the least considered.
-- **The endgame is still slow** and only the RALLY / CALL change the rules there.
-- **No music.** The bed is birds + wind + an occasional baa.
-- **Difficulty is still "more hazards"** everywhere except the creek, the rally
-  and the CALL.
+### Still weak (honest list for round 20)
+- **Round 1 is now too easy.** The bot finishes it in 17.5 s against a 72 s par,
+  so 3 stars is free. The pars and the per-level time limits need a re-tune pass
+  now that the endgame actually works - probably par 40 s on round 1 and a
+  tighter curve, plus a reason for the early rounds to be interesting (the first
+  four rounds are still just "herd the white blobs").
+- **The late rounds are brutal in a different way**: the autopilot penned 0 of 16
+  on round 18 in 50 s because the flock scatters into four corners. 16 head may
+  be one too many; the flocking cohesion needs to scale with head count.
+- **The coat colour is nearly invisible from the chase camera** - the bandana is
+  at the throat and the camera is behind and above. The unlock needs a bigger
+  visual (collar, ear tags, a saddle patch) or players will not feel it.
+- **The bull is still a dark blue-black box** that reads as a plastic bin, and
+  the trees are still five species of green broccoli.
+- **Night rounds (9-16) are still murky**; no lantern on the dog, no lift on the
+  sheep emissive under a full moon.
+- **No combo meter.** The chain counter is text only; there is no decaying
+  multiplier bar, so the score loop has no visible tension.
