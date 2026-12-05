@@ -1,7 +1,7 @@
 # Neon Drift - iteration notes
 
-## Round 14 - focus: fun and depth (pacing, a new reward mechanic, checkpoints,
-## reactive music, road contrast)
+## Round 16 - focus: bugs, controls, camera and game feel
+## (first 10 seconds, responsiveness, the wreck, the car's readability)
 
 ### Older rounds, condensed
 * **R5-R9** - nine rounds on the hero car (finally an angular 12-point wedge).
@@ -14,107 +14,108 @@
 * **R12** - art direction: killed the hot-pink env-map horizon, raised the
   chase camera, gave the car height and a two-tone deck, rebuilt the tail as
   one light bar, wet-asphalt road terms, canopy frame.
-* **R13** - new content: the sweeper (a wall you cannot jump), the tractor beam,
-  the interceptor (a rival with a state machine, slipstream, pursuit rail),
-  guard rails, two new sectors (Redline Club, Interceptor).
+* **R13** - new content: the sweeper, the tractor beam, the interceptor (a rival
+  with a state machine, slipstream, pursuit rail), guard rails, two new sectors.
+* **R14** - pacing (pattern gap 94-66 -> 76-47 m), NITRO PADS, CHECKPOINTS at
+  33 %/66 %, reactive music driven by combo/overdrive/nitro, calmer lane dashes,
+  tamer interceptor/redline bloom, side chines, lower chase camera, a
+  hazard-only danger filter.
+* **R15** - the hazard "giant chevrons over the skyline" bug was found and fixed
+  (entities were drawn between the car and the lens; they now shrink out), plus
+  a tail pinch on the hull, a wreck camera and a pause exit.
 
-### The 10 worst problems found at the start of R14
+### The 10 worst problems found at the start of R16
 
-1. **THE ROAD WAS EMPTY.** 94-66 m between pattern beats = three seconds of
-   nothing at 34 m/s. Sector 1 in particular was a long grey stretch with one
-   gate every few seconds. Nothing to do, nothing to chase.
-2. **NOTHING ON THE ROAD WAS WORTH STEERING TOWARDS.** Every object was
-   something to avoid, or an orb you happened to be near. There was no decision
-   of the form "that is worth a lane change".
-3. **A 4 KM SECTOR WAS ONE GREY STRETCH.** No intermediate goal, no reward
-   between the start and the finish line, so a long run had no shape and a
-   crash at 3 km felt like losing everything.
-4. **THE MUSIC NEVER REACTED TO THE RUN.** Ten mood tables, but the same bass +
-   arp loop whether you were on a x1 chain or a x9 chain in overdrive. The
-   single best-feeling state in the game was sonically silent.
-5. **THE LANE DASHES WERE THE BRIGHTEST THING ON THE ROAD** (0.52 + halo 0.30 +
-   the lane tracker on top). Hazards sat on top of a light box and got lost.
-6. **THE INTERCEPTOR PALETTE BLOOMED THE ROAD INTO A MOLTEN SMEAR.** Sector 13
-   at bloom 0.66 turned the carriageway into one orange wash with a white-hot
-   bottom third - the road disappeared. Same problem, milder, in Redline Club.
-7. **THE CAR STILL READ AS A BATH TUB.** A wide flat dark slab with a bright bar
-   on the back: no waist, no nose, no lean. Open since R5.
-8. **THE CHASE CAMERA LOOKED STRAIGHT DOWN ON THE ROOF** (3.20 m), which is the
-   reason the car had no silhouette and the horizon sat too high.
-9. **NITRO/REWARD OBJECTS WOULD HAVE FLARED THE DANGER VIGNETTE** - the
-   lane-danger read did not filter non-hazard entities, so anything new placed
-   on the road would have painted the threat strip red and pulsed the red edge.
-10. **THE PAD AND CHECKPOINT DECALS NEEDED TO SAY WHAT THEY WERE.** A glowing
-    strip on tarmac at 100 m is anonymous; a first-time player cannot learn the
-    rule from colour alone.
+1. **THE CAR WAS A BLACK HOLE IN THE FRAME.** The hull rim was a 2 cm shell
+   that bloom ate, so the car was an unlit dark mass: a "washing machine" with
+   no readable shape. Open since R5, eleven rounds.
+2. **A MINT GREEN PLANK SAT ON THE ROOF.** A flat `plateMat` deck slab caught
+   the white top light and read as a green shelf/bench balanced on the car.
+3. **THE REAR WING FLOATED.** It sat 0.11 m above the deck on two thin posts,
+   so it read as a handle, not a wing, and it was the highest-contrast shape on
+   the car.
+4. **THE TAIL WAS A DARK SLAB WITH A HAIRLINE ON IT.** A 0.36 m panel with a
+   7 cm bar - the surface you look at for the entire run had no graphic weight.
+5. **THE CHASE CAMERA LOOKED DOWN ON THE DECK** (8.05 m back / 2.88 m up), so
+   you saw the roof and none of the tail face, wing or chines.
+6. **THE LANE DASH HAD NO PAYLOAD.** 0.28 s glide, one quiet swish, no particles,
+   no camera response, no body language. The most-pressed control in the game
+   felt like nothing.
+7. **THE FIRST FOUR SECONDS WERE EMPTY TARMAC.** 140 m of nothing after LAUNCH
+   at a slow crawl - exactly the window where a player decides if this is good.
+8. **THE WRECK VANISHED.** `car.visible = false` on impact and the shards were
+   gone by 1.15 s, so the last 0.6 s before the panel showed literally nothing.
+9. **THE MENU HERO CAR WAS HALF BURIED BY THE PANEL** (and after the camera
+   change it went fully behind it), so the attract shot was wasted.
+10. **THE HULL WAS AN UNLIT VOID** against a dark road - no emissive floor, no
+    env contribution, so every panel on the car was the same near-black.
 
 ### What changed
 
-**NITRO PADS (1, 2).** A new tarmac object and a new beat in the spawn rhythm:
-every 6th pattern places a lane-wide scrolling chevron strip (`makeNitro`:
-additive chevron field, two hot edges, two light columns, a NITRO wordmark
-holo). It is always placed in an EDGE lane or one you must swing into, with an
-orb ribbon riding over it, so taking it costs a line. Driving over it:
-+0.34 boost, +30 m/s for 1.5 s, +200 (x2 on overdrive), +1 combo, hit-stop,
-flash, camera shake, a cyan ring, 28 particles and a new `nitro` Web Audio
-voice (rising saw through a sweeping band-pass + noise whoosh).
+**CAR READABILITY (1, 2, 3, 4, 10).**
+* The silhouette rim is now a real neon shell (1.021/1.030/1.006 at 0.80
+  opacity) with a hard dark shell outside it: the whole car is outlined in cyan,
+  the Tron read, and it finally separates from the road.
+* The mint deck slab is GONE. The deck is now a narrow dark spine plus two
+  haunch blisters in hull material with thin cyan seams - three values instead
+  of one bright shelf.
+* The wing is an integrated duck-tail: a 1.26 m blade sitting on solid pylons,
+  WIDER than the tail so it cuts the silhouette, with tall magenta endplates and
+  a cyan trailing edge.
+* The tail is a 0.54 m recessed panel with a THICK 11.5 cm light bar, two red
+  brake blocks inside it, a magenta underline, taller corner blades and a wider
+  bloom quad. The rear now has real graphic weight.
+* Hull colour lifted (0x7d8ae0, env 1.25) and the emissive floor raised to
+  0.50 so the bodywork is not pure black.
 
-**CHECKPOINTS (3).** Every finite sector over 1500 m now has two, at 33 % and
-66 %. They drop into the world 230 m out as a full-width gold chevron line with
-two beam pillars and a CHECKPOINT holo (`makeCP`). Crossing one: +1200 (x2 on
-overdrive), boost refilled to 100 %, a 1.4 s nitro burst, +2 combo with a 3.6 s
-window, +7 s in Time Attack, a banner reading `CHECKPOINT 1/2`, double ring
-shockwaves, 60 particles, flash and shake. A long sector is now three stages.
+**CAMERA (5, 9).** 8.05/2.88 -> 8.35/2.28. The lens is now level with the
+canopy: you see the tail face, the wing endplates and the chine lines instead of
+a plan view of the deck. It also rides the car's lean (+-0.16 m) so a lane
+change has weight. Menu lens re-framed (camZ +5.4, height +2.25) so the hero car
+sits fully below the sector panel instead of behind it.
 
-**REACTIVE MUSIC (4).** `AU.heat` is driven every frame by combo, overdrive,
-nitro and the tractor beam. Above 0.35 the track adds a backbeat kick, an
-octave-up square stab every fourth 16th and a busier hat, and the BPM lifts 8.
-A x6 chain now sounds different from a x1 chain.
+**CONTROLS (6).** Lane settle 16.5/s -> 26/s (0.28 s -> 0.16 s), lean rate up
+and lean amplitude up (0.055 / 0.30 rad), and a dash now throws sparks off the
+rear wheel line, kicks the camera 0.55 m INTO the turn (decaying in 0.15 s),
+pops a hull squash-and-stretch and adds a small shake. Camera follow stiffened
+13 -> 17 to match.
 
-**PACING (1).** Pattern gap `lerp(94,66)` -> `lerp(76,47)` plus a per-sector
-`pace` hook (default 1), so the road is never empty for more than about two
-seconds and tightens as difficulty climbs.
+**FIRST TEN SECONDS (7).** LAUNCH now fires a 1.3 s nitro beat: flash, shock
+ring, exhaust burst, hit-stop, a GO! pop. The warm-up road opens with an orb
+ribbon down the middle lane at 52 m and a second at 96 m, so there is something
+to steer towards in the first second instead of four seconds of grey tarmac.
 
-**ROAD CONTRAST (5).** Lane dashes 0.52 -> 0.26, halo 0.30 -> 0.14, lane
-tracker 0.34/0.20 -> 0.20/0.12. The tarmac is now a surface hazards sit on.
-
-**PALETTES (6).** Interceptor bloom 0.66 -> 0.50 with a deeper fog and a less
-saturated sun/halo; Redline Club 0.60 -> 0.52.
-
-**CAR + CAMERA (7, 8).** Added two SIDE CHINE light blades laid exactly on the
-hull's hard chine (plus a soft flank glow each side), registered as livery trim,
-so the body has an edge and the lean reads. Chase camera 3.20 -> 2.88 m so you
-see the body, the chines and the tail instead of a plan view.
-
-**DANGER FILTER (9).** The lane-danger scan skips `nitro` and `cp`: a reward on
-the road no longer flares the red vignette or the threat strip.
+**THE WRECK (8).** The hull stays. It tumbles on a random axis, sinks onto the
+tarmac, squashes to 72 %, glows hot orange-red and cools over the slow-motion
+beat while throwing smoke and ember particles. The camera drift is reduced so
+the wreck stays in frame.
 
 ### Verified
-Zero console errors on: menu, launch, 20 s of autopilot in sector 1, a forced
-nitro pad at 46 m, the sector 2 checkpoint at 528 m (banner + gold beams +
-particles), lane changes, boost, the win panel and its badges.
+Zero console errors on: menu, launch, 30 s of autopilot in sector 1 through the
+win panel, sector 13 (interceptor palette) for 11 s, forced crash at 77 m and
+its wreck + panel, lane dashes, boost, pause.
 
 ### Still weak - start here next round
 
-* **THE CAR IS STILL THE WEAKEST THING IN THE GAME (open since R5).** The
-  chines help a little but the rear is still a wide flat panel: it needs a real
-  tapered tail (the last two SECS entries pinched in) and a visible nose from a
-  three-quarter launch beat. The canopy blob on the roof still reads as a
-  blue dome, not glass.
-* **THE NITRO PAD IS EASY TO MISS AT 120 m.** It needs a taller holo, a beam
-  you can see over a gate, or a sound cue when it enters range.
-* **CHECKPOINTS HAVE NO STAKES.** They are pure reward. A "clean checkpoint"
-  bonus, or a checkpoint that opens a second gate you must hit, would make the
-  middle of a sector a skill test instead of a freebie.
-* **NO NEW SECTOR OR HAZARD THIS ROUND.** The content list is unchanged from
-  R13; the new depth is pacing and rewards, not new decisions.
+* **THE CAR IS STILL NOT A CAR.** It is now a legible neon-outlined vehicle with
+  a tail bar and a wing, but the hull cross-section is a rounded blob: from
+  behind it is still a rounded rectangle, not a wedge with fenders. The next
+  round should re-cut `hullRing` (flat top, vertical sides, a real waist between
+  the cabin and the haunches) rather than adding parts.
+* **THE ROAD IS EMPTY AGAIN PAST ~350 m.** R14 tightened the pattern gap but the
+  autopilot screenshots still show 200 m of nothing between beats. Hazards are
+  also tiny dots at 100 m; they need a taller silhouette or a painted lane
+  warning 120 m out so a threat is readable before it is a problem.
+* **THE LANE THREAT STRIP IS STILL USELESS** - five grey boxes and a 3 px arrow.
+  It should colour the blocked lanes and show the closing distance.
+* **SPEEDOMETER LIES.** `G.speed * 3.1` reads 90-135 km/h for what looks like
+  250 km/h. Either scale honestly or re-tune the sector speeds.
 * **THE INTERCEPTOR IS STILL INVISIBLE FROM BEHIND** and still only in one
-  sector (open since R13). Slipstream is still invisible too.
-* **THE DEATH CAMERA IS STILL BAD**: after a crash the lens sits low beside the
-  guard rail and the panel covers the wreck.
-* **The lane lines are calmer but the off-road grid is still brighter than the
-  road on the left**, and the dark triangle in front of the sun still reads as
-  a glitch (open since R12). The floating lamp heads still float (R9).
-* **Giant orange chevrons appeared over the skyline once** in a sector 13
-  screenshot (never reproduced, never identified). If it comes back, bisect by
-  hiding scene groups.
+  sector; slipstream is still invisible (open since R13).
+* **CHECKPOINTS STILL HAVE NO STAKES** - pure reward, no skill test.
+* **THE DARK TRIANGLE IN FRONT OF THE SUN** still reads as a glitch (R12) and
+  the floating lamp heads still float (R9).
+* **STAR AWARDS ARE TOO EASY**: sector 1 hands out 3 stars on a first autopilot
+  run (3rd star at 14 orbs, the run collects 20+).
+* **NO NEW SECTOR OR HAZARD SINCE R13.** Two rounds of depth work have been
+  polish; the content list is stale.
