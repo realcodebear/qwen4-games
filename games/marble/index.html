@@ -2094,6 +2094,49 @@ const LEVELS = [
     bumpers: [[7, 6]],
     checks: [[2, 1]],
   },
+  { // 83 — round 27: THE BELLOW YARD — a chasm you cross in the wind's window
+    name: "The Bellow Yard", tag: "one plank across the whole plate", mech: "wind lane · single bridge · chasm · sealed",
+    hint: "the only plank over the chasm sits in a bellows lane — cross while the air blows your way, not against it",
+    /* ROUND 27 · A NEW IDEA: EVERY OTHER BOARD'S DIFFICULTY IS A THING ON THE
+       PLATE. Here it is a thing in the air. A chasm runs the full width of the
+       board and exactly ONE plank crosses it, and two brass bellows fire down
+       the lane the plank stands in — so the bridge is safe for a beat and then
+       the wind is either your ally or your shove. You read the rhythm, step onto
+       the plank, and commit. A checkpoint pin sits at the head of the bridge so
+       a mistimed crossing costs seconds, not the board. */
+    start: [1, 1], goal: [11, 11], stars: [56, 100], pal: "cool", needGems: true, timeLimit: 170,
+    pits: [[1, 5, 11, 2]],
+    bridges: [[6, 5, 1, 2]],
+    gusts: [
+      { x: 6, z: 1, dir: [0, 1], power: 8.0, r: 2.2, period: 2.6, phase: 0 },
+      { x: 6, z: 11, dir: [0, -1], power: 8.0, r: 2.2, period: 2.6, phase: 1.3 },
+    ],
+    walls: [[3, 3, 2, 1], [9, 8, 2, 1]],
+    holes: [[2, 3], [10, 3], [2, 9], [10, 9]],
+    gems: [[1, 10], [11, 2], [3, 7]],
+    wardens: [{ path: [[2, 2], [10, 2]], speed: 3.2 }],
+    bumpers: [[8, 9]],
+    checks: [[6, 3]],
+  },
+  { // 84 — round 27: THE NIGHT SHIFT — the dark board, but the route is a sequence
+    name: "The Night Shift", tag: "four pins, in order, in the dark", mech: "darkness · ordered waypoints · whirls · hound",
+    hint: "no lantern route here — light the four brass pins in order; each one you light is the only thing you can see by",
+    /* ROUND 27 · THE SECOND NEW IDEA. Board 11 is dark and empty: you see what
+       your lantern shows and you find the cup by feel. This is the dark board
+       with a ROUTE. Four waypoint pins stand around the plate and the cup stays
+       sealed until they are lit IN ORDER, so the whole board becomes a chain of
+       short hops in the dark, each one pointed at by the pin you just lit. Two
+       whirls turn the middle of the plate and a hound is leashed to the last
+       room. Hardest board in the game after 80. */
+    start: [1, 1], goal: [11, 11], stars: [64, 116], pal: "ink", dark: true, timeLimit: 185,
+    way: [[9, 2], [2, 6], [9, 9], [3, 11]],
+    whirls: [{ x: 6, z: 4, r: 2.3, power: 17, dir: 1 }, { x: 6, z: 9, r: 2.3, power: 17, dir: -1 }],
+    walls: [[5, 1, 1, 3], [7, 10, 1, 3], [1, 8, 3, 1]],
+    holes: [[3, 3], [10, 5], [4, 8], [11, 7], [7, 1]],
+    hounds: [{ x: 10, z: 10, speed: 2.5, leash: 4.0 }],
+    bumpers: [[1, 4]],
+    checks: [[1, 1]],
+  },
 ];
 /* --------------------------------------------------------------- renderer */
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -2102,7 +2145,7 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.02;
+renderer.toneMappingExposure = 0.99;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -2125,23 +2168,85 @@ let camDist = 26;
   pmrem.dispose();
 }
 
+/* ROUND 27 · THE HERO OBJECTS WERE LIT BY A 30% ROOM. scene.environment is the
+   dim grey RoomEnvironment at 0.30, and every shiny thing on the board — the
+   chrome marble, the brass collars, the gems — takes its light ONLY from that.
+   So the "polished steel marble" the brief asks for rendered as a dull grey bead
+   and the brass read as ochre paint. This is a second, hand-painted environment:
+   an equirectangular studio (dark floor, warm wall, one hard lamp disc, a cool
+   window, a long tube highlight) baked through PMREM and assigned to the hero
+   materials individually, so they get a real reflection without the room going
+   any brighter. */
+function makeStudioTex() {
+  const W = 512, H = 256;
+  const c = canvasOf(W, H), g = c.getContext("2d");
+  const v = g.createLinearGradient(0, 0, 0, H);
+  v.addColorStop(0.00, "#4a3626");   /* ceiling, warm */
+  v.addColorStop(0.34, "#7a5533");
+  v.addColorStop(0.50, "#3a2617");   /* the horizon: the bench edge */
+  v.addColorStop(0.62, "#1a1109");
+  v.addColorStop(1.00, "#08060a");   /* floor, near black */
+  g.fillStyle = v; g.fillRect(0, 0, W, H);
+  /* the lamp: a hot disc with a soft halo — this is the highlight every metal
+     object gets, and the shape of it is what makes chrome read as chrome */
+  const lamp = g.createRadialGradient(140, 54, 3, 140, 54, 120);
+  lamp.addColorStop(0.00, "rgba(255,255,246,1)");
+  lamp.addColorStop(0.10, "rgba(255,236,196,0.95)");
+  lamp.addColorStop(0.34, "rgba(255,186,110,0.34)");
+  lamp.addColorStop(1.00, "rgba(255,150,70,0)");
+  g.fillStyle = lamp; g.fillRect(0, 0, W, H);
+  /* a cool window on the far side: the counter-hue that keeps a metal from
+     going one-note orange */
+  const win = g.createRadialGradient(392, 78, 4, 392, 78, 96);
+  win.addColorStop(0.00, "rgba(226,240,255,0.92)");
+  win.addColorStop(0.30, "rgba(150,190,240,0.42)");
+  win.addColorStop(1.00, "rgba(90,130,190,0)");
+  g.fillStyle = win; g.fillRect(0, 0, W, H);
+  /* a long horizontal tube light: a crisp streak across the middle of the sphere */
+  const tube = g.createLinearGradient(0, 96, 0, 122);
+  tube.addColorStop(0.0, "rgba(255,244,220,0)");
+  tube.addColorStop(0.5, "rgba(255,248,232,0.72)");
+  tube.addColorStop(1.0, "rgba(255,244,220,0)");
+  g.fillStyle = tube; g.fillRect(210, 96, 300, 26);
+  /* and a soft bounce card low on the bench so the underside is never black */
+  const bounce = g.createRadialGradient(256, 206, 6, 256, 206, 150);
+  bounce.addColorStop(0.0, "rgba(196,142,86,0.44)");
+  bounce.addColorStop(1.0, "rgba(120,80,40,0)");
+  g.fillStyle = bounce; g.fillRect(0, 120, W, H - 120);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  return t;
+}
+const ENV_STUDIO = (() => {
+  const p = new THREE.PMREMGenerator(renderer);
+  const src = makeStudioTex();
+  const rt = p.fromEquirectangular(src);
+  src.dispose();
+  p.dispose();
+  return rt.texture;
+})();
+
 /* ------------------------------------------------------------------ lights */
 const LIGHTS = {
   /* ROUND 17: the key had to out-shout everything that does NOT cast a shadow,
      or the shadow side of the plate was only 20% darker than the lit side and
      the whole board read flat. Key up, rim and fill down. */
-  key: new THREE.DirectionalLight("#ffdfb4", 3.7),
+  key: new THREE.DirectionalLight("#ffdfb4", 3.9),
   /* ROUND 22 · THE COOL SIDE WAS 5x TOO WEAK TO SEE. A warm key with a whisper
      of cool fill is still one colour. The rim now actually rims: a cold, sky
      coloured edge on every shelf face that turns away from the lamp, which is
      what separates a dark walnut rib from the shadow behind it. */
-  rim: new THREE.DirectionalLight("#8fbcff", 1.35),
-  hemi: new THREE.HemisphereLight("#b8d2ff", "#2a1a0c", 0.20),
+  /* ROUND 27 · the picture was one warm hue from the marble to the far wall.
+     The cool side is up ~30% and the sky bounce is warmer at the ground, so the
+     shadow side of every rib is a DIFFERENT temperature instead of less warm. */
+  rim: new THREE.DirectionalLight("#8fbcff", 1.5),
+  hemi: new THREE.HemisphereLight("#b8d2ff", "#33200f", 0.21),
   /* Round 6: the key light throws the board's own shadow straight down onto the
      front of the tray, so the near face — a fifth of the frame — was pure black
      and read as a hole in the desk. This is a shadowless fill from the camera
      side: it only lifts those faces, it casts nothing. */
-  fill: new THREE.DirectionalLight("#ffc07a", 0.34),
+  fill: new THREE.DirectionalLight("#ffc07a", 0.42),
 };
 /* ROUND 17 · THE LIGHT WAS TOO HIGH TO DRAW A SHADOW.
    The key sat at 50 degrees above the horizon, so a 0.5-unit shelf threw a
@@ -2480,10 +2585,14 @@ function makeShaftTex() {
   const grd = g.createLinearGradient(0, 0, 0, 512);
   grd.addColorStop(0.000, "#120b05");
   grd.addColorStop(0.300, "#2c1b0c");
-  grd.addColorStop(0.420, "#6d4a21");
-  grd.addColorStop(0.500, "#dcaa66");
-  grd.addColorStop(0.580, "#b8854a");
-  grd.addColorStop(0.680, "#6a4520");
+  /* ROUND 27 · the R26 band was so hot that a chasm rendered as a glowing orange
+     BOX rather than a hole: the timber was brighter than the plate around it.
+     The band is a third as bright now — a sawn ledge in half-light, with the
+     throat below it clearly darker than anything on the top of the board. */
+  grd.addColorStop(0.420, "#4a3116");
+  grd.addColorStop(0.500, "#9a7238");
+  grd.addColorStop(0.580, "#7d5828");
+  grd.addColorStop(0.680, "#4c3116");
   grd.addColorStop(0.800, "#33200e");
   grd.addColorStop(0.920, "#1a1008");
   grd.addColorStop(1.000, "#0e0804");
@@ -3129,7 +3238,12 @@ const MAT = {
      the lamp — so every wall (including the four border walls, where it runs
      right round the plate) carried a dull OLIVE line that read as a rendering
      artifact rather than brass. Brushed, warmer, less mirror. */
-  cap: new THREE.MeshStandardMaterial({ color: "#c99a52", metalness: 0.72, roughness: 0.44, envMapIntensity: 0.7 }),
+  /* ROUND 27: every metal on the toy now reflects the studio bake, so the brass
+     is a metal again instead of ochre paint */
+  /* round 27 second pass: at 1.5 the studio lamp came back down the rim coping
+     as one blown white streak — the exact artifact R19 removed. A rougher,
+     half-strength reflection keeps it a metal without the hotspot. */
+  cap: new THREE.MeshStandardMaterial({ color: "#cf9f56", metalness: 0.78, roughness: 0.5, envMap: ENV_STUDIO, envMapIntensity: 0.6 }),
   frame: new THREE.MeshPhysicalMaterial({
     map: texFrame, normalMap: WD.frame.nrm, normalScale: new THREE.Vector2(0.6, 0.6),
     roughnessMap: WD.frame.rough, color: "#3f2712",
@@ -3148,9 +3262,9 @@ const MAT = {
      coping — a bright blob that sat on the left rim in every shot since R16 and
      read as a rendering artifact, not as metal. A slightly rougher, less mirrored
      brass keeps the shine but spreads the highlight into a soft sheen. */
-  brass: new THREE.MeshStandardMaterial({ color: "#c09350", metalness: 0.88, roughness: 0.55, envMapIntensity: 0.85 }),
-  brassDark: new THREE.MeshStandardMaterial({ color: "#8a6830", metalness: 1, roughness: 0.42, envMapIntensity: 0.8 }),
-  steel: new THREE.MeshStandardMaterial({ color: "#5c6470", metalness: 0.95, roughness: 0.35, envMapIntensity: 1 }),
+  brass: new THREE.MeshStandardMaterial({ color: "#cb9c55", metalness: 0.92, roughness: 0.42, envMap: ENV_STUDIO, envMapIntensity: 1.6 }),
+  brassDark: new THREE.MeshStandardMaterial({ color: "#93702f", metalness: 1, roughness: 0.38, envMap: ENV_STUDIO, envMapIntensity: 1.3 }),
+  steel: new THREE.MeshStandardMaterial({ color: "#6d7684", metalness: 0.95, roughness: 0.3, envMap: ENV_STUDIO, envMapIntensity: 1.8 }),
   iron: new THREE.MeshStandardMaterial({ color: "#2b2f36", metalness: 0.8, roughness: 0.5 }),
   pitWall: new THREE.MeshBasicMaterial({ map: texShaft, side: THREE.DoubleSide }),
   /* the floor of a shaft has to be BackSide: a front-facing floor is culled when
@@ -3158,7 +3272,9 @@ const MAT = {
      void behind the bench instead of a bottom */
   /* round 26: this grey was the cool cast that made every pit bottom read as
      moss. The floor of a chasm is oak, like everything else on the toy. */
-  pitFloor: new THREE.MeshBasicMaterial({ map: texPitFloor, side: THREE.BackSide, toneMapped: false, color: "#b9a184" }),
+  /* round 27: lit, but a clear step BELOW the plate — a hole is only a hole if
+     its floor is darker than the wood around the mouth */
+  pitFloor: new THREE.MeshBasicMaterial({ map: texPitFloor, side: THREE.BackSide, toneMapped: false, color: "#8a7358" }),
   pitLiner: new THREE.MeshBasicMaterial({ map: texShaft, side: THREE.BackSide, toneMapped: false }),
   pitLid: new THREE.MeshBasicMaterial({ color: "#000000", side: THREE.BackSide, toneMapped: false }),
   holeDark: new THREE.MeshStandardMaterial({ color: "#0a0705", roughness: 1, metalness: 0, side: THREE.DoubleSide }),
@@ -3176,7 +3292,7 @@ const MAT = {
   /* round 22: polished brass for the hole collars — the one metal on the board
      that is allowed to be MIRROR, because a collar is the only thing that gives
      a hole a rim you can see light run around. */
-  holeLip: new THREE.MeshStandardMaterial({ color: "#e0b166", metalness: 0.95, roughness: 0.24, envMapIntensity: 1.5 }),
+  holeLip: new THREE.MeshStandardMaterial({ color: "#e8bb70", metalness: 0.96, roughness: 0.2, envMap: ENV_STUDIO, envMapIntensity: 2.4 }),
   chamfer: new THREE.MeshStandardMaterial({
     map: texWall, bumpMap: texWall, bumpScale: 0.1, color: "#d8ab68",
     roughness: 0.5, metalness: 0, envMapIntensity: 0.5,
@@ -3251,7 +3367,10 @@ scene.add(ROOM);
     pg.fillStyle = grd; pg.fillRect(0, 0, 256, 256);
     const pool = new THREE.Mesh(new THREE.PlaneGeometry(62, 62), new THREE.MeshBasicMaterial({
       map: toTex(pc), transparent: true, blending: THREE.AdditiveBlending,
-      depthWrite: false, opacity: 0.46, toneMapped: false,
+      /* round 27: the bench pool was lifting the empty sides of the frame to a
+         mid grey-brown, which is what made the whole picture read hazy. The lamp
+         pool is narrower in value now so the tray is the bright thing again. */
+      depthWrite: false, opacity: 0.34, toneMapped: false,
     }));
     pool.rotation.x = -Math.PI / 2;
     pool.position.set(-1.5, -2.02, 1.5);
@@ -3370,7 +3489,7 @@ scene.add(ROOM);
     return t;
   })();
   const pool = new THREE.Mesh(planeWithHole(44, HOLE_HALF), new THREE.MeshBasicMaterial({
-    map: poolTex, transparent: true, opacity: 0.34, depthWrite: false,
+    map: poolTex, transparent: true, opacity: 0.26, depthWrite: false,
     blending: THREE.AdditiveBlending, toneMapped: false,
   }));
   pool.position.y = -2.03;
@@ -3659,10 +3778,14 @@ for (let i = 0; i < 3; i++) {
   const sk = MARBLE_SKINS[i];
   const m = new THREE.MeshPhysicalMaterial({
     map: makeMarbleTex(sk.base, sk.ribbon, sk.accent),
-    color: "#ffffff", metalness: i === 0 ? 0.92 : 0.15, roughness: i === 0 ? 0.13 : 0.07,
-    envMapIntensity: i === 0 ? 1.9 : 1.5, clearcoat: 1, clearcoatRoughness: 0.04,
-    transmission: 0, ior: 1.5,
-    emissive: new THREE.Color(sk.base).multiplyScalar(i === 0 ? 0.0 : 0.12),
+    color: "#ffffff", metalness: i === 0 ? 0.96 : 0.2, roughness: i === 0 ? 0.085 : 0.07,
+    /* ROUND 27: the studio reflection instead of the 30% room, so the marble is
+       the brightest object on the bench — chrome with a hard lamp highlight, a
+       cool window edge and a dark bench line under it. */
+    envMap: ENV_STUDIO, envMapIntensity: i === 0 ? 2.5 : 1.7,
+    clearcoat: 1, clearcoatRoughness: 0.03,
+    transmission: 0, ior: 1.55,
+    emissive: new THREE.Color(sk.base).multiplyScalar(i === 0 ? 0.10 : 0.12),
   });
   const mesh = new THREE.Mesh(marbleGeo, m);
   mesh.castShadow = true; mesh.receiveShadow = true;
@@ -4050,12 +4173,17 @@ function buildLevel(idx) {
      a pale plate, the way a real marble run is built — and the plate itself is
      lifted a step so the contrast is a value jump, not a hue nudge. */
   MAT.board.color.set(P.board).multiplyScalar(1.12);
-  MAT.wall.color.set(P.wall).multiplyScalar(0.66);
-  MAT.frame.color.set(P.wall).multiplyScalar(0.26);
+  /* ROUND 27 · THE MAZE SIDES WERE BLACK. The walls were stained to 66% of the
+     palette colour and then lit from one side, so every vertical face — which is
+     most of what you actually see of a shelf from this camera — rendered as a
+     flat black bar. The stain is lifted and the camera-side fill is stronger, so
+     a shelf reads as walnut with a lit top, a mid side and a shadow behind it. */
+  MAT.wall.color.set(P.wall).multiplyScalar(0.82);
+  MAT.frame.color.set(P.wall).multiplyScalar(0.30);
   MAT.desk.color.set(P.desk);
   if (window.__padMat) window.__padMat.color.set(P.pad || "#2b2118");
   MAT.bridge.color.set(P.board).multiplyScalar(0.8);
-  MAT.chamfer.color.set(P.wall).multiplyScalar(0.5);
+  MAT.chamfer.color.set(P.wall).multiplyScalar(0.62);
   MAT.kerb.color.set(P.wall).multiplyScalar(0.28);
   scene.background.set(P.sky);
   scene.fog.color.set(P.sky);
@@ -5165,9 +5293,10 @@ function buildLevel(idx) {
      brightness coming from the environment reflected off the flat facets — a
      stone catches light, it does not glow. */
   const gemMat = new THREE.MeshPhysicalMaterial({
-    color: "#1aa7d6", emissive: "#06304a", emissiveIntensity: 0.22,
+    color: "#1aa7d6", emissive: "#0a4a68", emissiveIntensity: 0.5,
     metalness: 0.05, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02,
-    envMapIntensity: 4.2, reflectivity: 1,
+    /* ROUND 27: the studio bake — every facet now catches a real highlight */
+    envMap: ENV_STUDIO, envMapIntensity: 3.4, reflectivity: 1,
     flatShading: true, iridescence: 0.65, iridescenceIOR: 1.9,
     sheen: 0.4, sheenColor: new THREE.Color("#bff4ff"),
   });
