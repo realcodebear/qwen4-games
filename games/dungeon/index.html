@@ -272,7 +272,9 @@ renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.34;
+// R7: 1.34 exposure plus a fat additive light pool on every brazier turned the crypt floor into
+// a flat salmon wash. The renderer now sits lower and the grade shader does the lifting.
+renderer.toneMappingExposure=1.22;
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x08070e);
 scene.fog=new THREE.Fog(0x0a0913,24,50);
@@ -291,13 +293,17 @@ const grade=new ShaderPass({
   float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   void main(){
    vec3 c=texture2D(tDiffuse,vUv).rgb;
+   // R7: an S-curve. Everything used to land in the mid-greys — a crypt has to own its blacks
+   // and let the torch pools be the only bright thing in the frame.
+   c=c/(c+vec3(0.86))*1.86;
    float l=dot(c,vec3(0.2126,0.7152,0.0722));
-   c=mix(c,c*vec3(0.74,0.90,1.16),smoothstep(0.30,0.0,l)*0.45);         // cold shadows
-   c=mix(c,c*vec3(1.14,1.00,0.82),smoothstep(0.40,1.05,l)*0.5);         // warm highlights
-   float g=dot(c,vec3(0.2126,0.7152,0.0722));
-   c=mix(vec3(g),c,1.12);                                                // saturation
-   c=clamp(c*1.06,0.0,4.0);                                              // a little punch
-   vec2 d=vUv-0.5; float v=1.0-dot(d,d)*(0.55*uVig);
+   c=mix(vec3(l),c,1.22);                                                // saturation
+   c=mix(c,c*vec3(0.66,0.86,1.20),smoothstep(0.34,0.0,l)*0.60);         // cold shadows
+   c=mix(c,c*vec3(1.18,1.00,0.78),smoothstep(0.42,1.10,l)*0.55);        // warm highlights
+   l=dot(c,vec3(0.2126,0.7152,0.0722));
+   // deep blacks in the shadows, a little extra bite up top
+   c=clamp(pow(max(c,vec3(0.0)),vec3(1.22))*1.10,0.0,4.0);
+   vec2 d=vUv-0.5; float v=1.0-dot(d,d)*(0.78*uVig);
    c*=v;
    c+=(h(vUv*vec2(1024.0,768.0)+fract(uT)*97.0)-0.5)*0.022;              // grain
    c=mix(c,vec3(0.55,0.02,0.05),uFlash*smoothstep(0.15,0.75,length(d))); // hurt pulse at the edges
@@ -312,8 +318,8 @@ addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updat
 // R4: the ambient flood was washing every biome into one flat hue. The hemisphere is much
 // dimmer now so the torch pools, the crystals and the foes carry the colour, and the stone
 // keeps real dark-to-light values instead of a single tinted value.
-const hemi=new THREE.HemisphereLight(0x6a7cc0,0x1a1520,0.62);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xb9c8ff,1.05);
+const hemi=new THREE.HemisphereLight(0x6a7cc0,0x1a1520,0.46);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xb9c8ff,1.35);
 sun.position.set(9,20,5);sun.castShadow=true;
 sun.shadow.mapSize.set(1024,1024);
 sun.shadow.camera.left=-20;sun.shadow.camera.right=20;sun.shadow.camera.top=20;sun.shadow.camera.bottom=-20;
@@ -357,7 +363,7 @@ const BOONS=[
  {id:'glass',g:'✜',n:'GLASS FURY',d:'+60% slash damage, but you lose one heart'},
  {id:'whirl',g:'↻',n:'WHIRLWIND',d:'Your slash becomes a full circle'},
  {id:'blood',g:'✚',n:'BLOODTHIRST',d:'30% of kills cough up a heart'},
- {id:'midas',g:'⚱',n:'MIDSAS FURY',d:'+60% gold, but foes move 12% faster'},
+ {id:'midas',g:'⚱',n:'MIDAS FURY',d:'+60% gold, but foes move 12% faster'},
  {id:'wind',g:'☩',n:'SECOND WIND',d:'Cheat death once per depth'},
  {id:'haste',g:'»',n:'UNREAL HASTE',d:'+22% speed and 40% shorter dash cooldown'},
  {id:'reach',g:'†',n:'OATHBLADE',d:'+35% reach on every slash'},
@@ -544,23 +550,28 @@ function crescentGeo(rIn,rOut,seg,arc){
  g.setAttribute('aT',new THREE.Float32BufferAttribute(tq,1));
  g.setAttribute('aR',new THREE.Float32BufferAttribute(rq,1));
  g.setIndex(idx);g.computeVertexNormals();return g;}
+/* R7: the slash used to draw as two thin gold outline arcs lying on the floor — pure debug
+   overlay. It is a solid wedge of moonlit air now: filled from the hilt out, bright at the
+   leading edge, fading to nothing at the hilt, and it sweeps through the swing. */
 const trailMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,
- uniforms:{uOp:{value:0},uCol:{value:new THREE.Color(0x5fb4ff)}},
+ uniforms:{uOp:{value:0},uCol:{value:new THREE.Color(0xbfe0ff)}},
  vertexShader:'attribute float aT;attribute float aR;varying float vT;varying float vR;void main(){vT=aT;vR=aR;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
  fragmentShader:`varying float vT;varying float vR;uniform float uOp;uniform vec3 uCol;
   void main(){
-   float sweep=pow(1.0-vT,1.5)*(1.0-smoothstep(0.86,1.0,vT));
-   float edge=smoothstep(0.0,0.45,vR)*(1.0-smoothstep(0.55,1.0,vR));
-   float a=uOp*sweep*edge;if(a<0.004)discard;
-   vec3 c=mix(uCol,vec3(1.0),0.35*pow(1.0-vT,3.0)*edge);
-   gl_FragColor=vec4(c*(0.6+0.5*sweep),a*0.8);}`});
+   // vT: 0 at the leading (forward) edge -> 1 trailing; vR: 0 inner -> 1 outer
+   float sweep=pow(1.0-vT,0.85);
+   float body=smoothstep(0.0,0.22,vR)*(1.0-smoothstep(0.62,1.0,vR));
+   float rim=smoothstep(0.0,0.10,vT)*(1.0-smoothstep(0.10,0.42,vT));   // hot leading lip
+   float a=uOp*(sweep*body+rim*body*0.9);if(a<0.004)discard;
+   vec3 c=mix(uCol,vec3(1.0,0.96,0.86),0.55*rim+0.28*pow(1.0-vT,3.0));
+   gl_FragColor=vec4(c*(0.7+0.9*sweep),a*0.7);}`});
 const trails=[];
-for(let i=0;i<8;i++){const m=new THREE.Mesh(crescentGeo(1.25,3.0,20,1.35),trailMat.clone());
+for(let i=0;i<8;i++){const m=new THREE.Mesh(crescentGeo(0.85,2.9,26,1.5),trailMat.clone());
  m.rotation.order='YXZ';m.position.y=0.8;m.visible=false;scene.add(m);trails.push({m,t:0,dir:1,yaw:0});}
 function swingTrail(x,z,yaw,dir){let t=null;for(const o of trails){if(o.t<=0){t=o;break;}}if(!t)t=trails[0];
- t.m.position.set(x,0.8,z);t.dir=dir;t.yaw=yaw;t.p=0;
- t.m.rotation.y=yaw+dir*0.8;
- t.m.scale.set(0.9,1,0.9);t.m.material.uniforms.uOp.value=0.6;t.m.visible=true;t.t=0.24;}
+ t.m.position.set(x,0.95,z);t.dir=dir;t.yaw=yaw;t.p=0;
+ t.m.rotation.y=yaw+dir*0.8;t.m.rotation.x=0.16;
+ t.m.scale.set(0.9,1,0.9);t.m.material.uniforms.uOp.value=0.40;t.m.visible=true;t.t=0.20;}
 
 /* ---------- shared textures: soft glow, contact shadow, rune ring, slash arc ---------- */
 const SHARED=new Set();
@@ -586,6 +597,38 @@ const runeTex=cvTex(256,(g,S)=>{const R=S/2;g.translate(R,R);
  const gr=g.createRadialGradient(0,0,R*0.1,0,0,R*0.62);
  gr.addColorStop(0,'rgba(255,255,255,0.07)');gr.addColorStop(1,'rgba(255,255,255,0)');
  g.fillStyle=gr;g.beginPath();g.arc(0,0,R*0.62,0,6.3);g.fill();});
+// the doorway the portal stands in: not a black hole, a shaft with depth in it
+const doorTex=cvTex(256,(g,S)=>{
+ const gr=g.createLinearGradient(0,0,0,S);
+ gr.addColorStop(0,'#05040a');gr.addColorStop(0.45,'#0a0916');gr.addColorStop(0.78,'#141a30');gr.addColorStop(1,'#24314e');
+ g.fillStyle=gr;g.fillRect(0,0,S,S);
+ // side jambs so the opening reads as a recess, not a poster
+ const sg=g.createLinearGradient(0,0,S,0);
+ sg.addColorStop(0,'rgba(0,0,0,0.95)');sg.addColorStop(0.22,'rgba(0,0,0,0)');
+ sg.addColorStop(0.78,'rgba(0,0,0,0)');sg.addColorStop(1,'rgba(0,0,0,0.95)');
+ g.fillStyle=sg;g.fillRect(0,0,S,S);
+ g.fillStyle='rgba(150,190,255,0.05)';
+ for(let i=0;i<5;i++)g.fillRect(S*0.2,S*0.72+i*S*0.055,S*0.6,S*0.012);});
+// a thin cold ring for the cursor
+const ringTex=cvTex(128,(g,S)=>{const R=S/2;g.strokeStyle='rgba(255,255,255,0.95)';g.lineWidth=S*0.055;
+ g.beginPath();g.arc(R,R,R*0.72,0,6.3);g.stroke();
+ g.strokeStyle='rgba(255,255,255,0.35)';g.lineWidth=S*0.02;
+ g.beginPath();g.arc(R,R,R*0.44,0,6.3);g.stroke();
+ g.fillStyle='rgba(255,255,255,0.9)';g.beginPath();g.arc(R,R,S*0.035,0,6.3);g.fill();});
+// a worn mosaic inlay for the centre of the floor: rings of dark stone, nothing luminous
+const inlayTex=cvTex(512,(g,S)=>{const R=S/2;g.translate(R,R);g.clearRect(0,0,S,S);
+ const ring=(r,w,a)=>{g.strokeStyle='rgba(0,0,0,'+a+')';g.lineWidth=w;g.beginPath();g.arc(0,0,r,0,6.3);g.stroke();};
+ ring(R*0.94,S*0.020,0.55);ring(R*0.86,S*0.006,0.4);ring(R*0.52,S*0.010,0.34);ring(R*0.20,S*0.006,0.30);
+ // radial wedges between the rings, like a paved rosette
+ g.strokeStyle='rgba(0,0,0,0.34)';g.lineWidth=S*0.006;
+ for(let i=0;i<24;i++){const a=i/24*6.283;g.beginPath();g.moveTo(Math.cos(a)*R*0.52,Math.sin(a)*R*0.52);
+  g.lineTo(Math.cos(a)*R*0.86,Math.sin(a)*R*0.86);g.stroke();}
+ // a few missing / chipped pieces so it looks worn rather than drawn
+ g.globalCompositeOperation='destination-out';
+ for(let i=0;i<26;i++){const a=Math.random()*6.283,r=R*rnd(0.25,0.95);
+  g.beginPath();g.arc(Math.cos(a)*r,Math.sin(a)*r,rnd(4,16),0,6.3);g.fill();}
+ g.globalCompositeOperation='source-over';});
+SHARED.add(doorTex);
 // the slash-arc footprint: a soft band, not a filled cone (a filled cone read as a debug decal)
 const arcTex=cvTex(256,(g,S)=>{const R=S/2,half=1.12;g.translate(R,R);
  g.strokeStyle='rgba(255,255,255,1)';g.lineCap='round';
@@ -601,6 +644,15 @@ function markerMesh(color,blend,tex){const m=new THREE.Mesh(new THREE.PlaneGeome
  new THREE.MeshBasicMaterial({map:tex||runeTex,color:color,transparent:true,opacity:0,depthWrite:false,blending:blend||THREE.AdditiveBlending}));
  m.rotation.x=-Math.PI/2;m.position.y=0.03;m.visible=false;scene.add(m);return m;}
 const marks=[];for(let i=0;i<26;i++){const m=markerMesh(0xff5030);marks.push({m,t:0,dur:1,r:1,follow:null});}
+/* R7: kills used to stamp a 7-metre gold rune circle on the floor — the single most "debug
+   overlay" thing in the game. Impacts are a soft radial light flash instead. */
+const flashes=[];
+for(let i=0;i<14;i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),
+ new THREE.MeshBasicMaterial({map:glowTex,color:0xffffff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+ m.rotation.x=-Math.PI/2;m.position.y=0.06;m.visible=false;scene.add(m);flashes.push({m,t:0,dur:1,r:1});}
+function flash(x,z,r,color,dur){let o=null;for(const q of flashes){if(q.t<=0){o=q;break;}}if(!o)o=flashes[0];
+ o.m.scale.setScalar(r*2);o.m.material.color.setHex(color);o.m.position.set(x,0.06,z);
+ o.t=o.dur=dur||0.28;o.r=r;o.m.visible=true;}
 function groundMark(x,z,r,color,dur,follow){let o=null;for(const q of marks){if(q.t<=0&&!q.owned){o=q;break;}}if(!o)return null;
  // R5: the mark mesh is a shared 1x1 plane, so EVERY call has to set its own scale. Before this,
  // a mark inherited the scale of whatever enemy telegraph used the slot last and a giant rune
@@ -669,7 +721,7 @@ function stoneTex(base,variance,grout,opts){
 /* ---------- world container ---------- */
 const world=new THREE.Group();scene.add(world);
 let room={hx:13,hz:9},pillars=[],BOSS_ROOM=false,MENU_VIEW=false;
-const torchFlames=[];const emberSrcs=[];
+const torchFlames=[];const emberSrcs=[];let torchGlows=[];
 function disposeMat(m){if(!m)return;if(m.map&&!SHARED.has(m.map))m.map.dispose();m.dispose();}
 // warm pool of light painted on the floor (fake light spill — cheap and reads beautifully)
 function pool(x,z,r,color,op,parent){
@@ -685,10 +737,11 @@ function clearWorld(){
  world.traverse(o=>{if(o.geometry&&!SHARED.has(o.geometry))o.geometry.dispose();
   if(o.material){if(Array.isArray(o.material))o.material.forEach(disposeMat);else disposeMat(o.material);}});
  while(world.children.length)world.remove(world.children[0]);
- pillars.length=0;torchFlames.length=0;emberSrcs.length=0;sparks.clear();puffs.clear();hazards.length=0;
+ pillars.length=0;torchFlames.length=0;emberSrcs.length=0;torchGlows.length=0;sparks.clear();puffs.clear();hazards.length=0;
  for(const d of decals){d.t=0;d.m.visible=false;}
  for(const t of trails){t.t=0;t.m.visible=false;}
  for(const m of marks){m.t=0;m.follow=null;m.m.visible=false;}
+ for(const f of flashes){f.t=0;f.m.visible=false;}
 }
 /* ---------- biomes: every depth is a different place in the crypt ---------- */
 const BIOMES=[
@@ -725,16 +778,15 @@ function buildRoom(hx,hz,seed){
  hemi.groundColor.setHex(BIO.hemi[1]).lerp(new THREE.Color(0x181420),0.5);
  sun.color.setHex(BIO.sky);
  sun.intensity=BIO.id==='ember'?1.25:1.05;
- hemi.intensity=0.62;
+ hemi.intensity=BIO.id==='bone'?0.56:0.46;
  for(const l of[brazierL,brazierR])l.color.setHex(BIO.fire);
- const floorTex=stoneTex(BIO.floor,22,'#141110',{rows:4,cols:3,moss:BIO.id!=='frost'});
- floorTex.repeat.set(hx/2.2,hz/2.2);
+ // R7: the floor was a pale salmon slab with no readable stone. Smaller slabs, a much darker
+ // base value and a hard bump so the torch rakes across real relief.
+ const floorTex=stoneTex(BIO.floor,38,'#0c0a09',{rows:4,cols:3,moss:BIO.id!=='frost'});
+ floorTex.repeat.set(hx/1.55,hz/1.55);
  const floor=new THREE.Mesh(new THREE.PlaneGeometry(hx*2+2,hz*2+2),
-  new THREE.MeshStandardMaterial({map:floorTex,bumpMap:floorTex.bump,bumpScale:1.4,roughness:0.78,metalness:0.08,
-   // R5: the biome tint was applied at full strength and every depth read as one flat saturated
-   // hue (depth 8 was an unbroken slab of indigo). Pull the tint most of the way to neutral stone
-   // and let the fire, the gems and the foes carry the colour.
-   color:new THREE.Color(BIO.tint).lerp(new THREE.Color(0x9a9184),0.38).multiplyScalar(0.66)}));
+  new THREE.MeshStandardMaterial({map:floorTex,bumpMap:floorTex.bump,bumpScale:2.6,roughness:0.72,metalness:0.05,
+   color:new THREE.Color(BIO.tint).lerp(new THREE.Color(0x8d8578),0.45).multiplyScalar(0.40)}));
  floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;world.add(floor);
  // endless dark stone beyond the walls so the camera never reveals a black void
  const outTex=floorTex.clone();outTex.needsUpdate=true;outTex.repeat.set(hx,hz);
@@ -748,10 +800,10 @@ function buildRoom(hx,hz,seed){
  const rim=new THREE.Mesh(new THREE.PlaneGeometry(hx*2+2,hz*2+2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(rimCv),transparent:true,depthWrite:false}));
  rim.rotation.x=-Math.PI/2;rim.position.y=0.012;world.add(rim);
  // walls: tall far/side, low near (never blocks the player)
- const wallTex=stoneTex(BIO.wall,22,'#161210',{rows:5,cols:4});
+ const wallTex=stoneTex(BIO.wall,34,'#0e0b0a',{rows:5,cols:4});
  const mkWall=(w,d,x,z,h)=>{const t2=wallTex.clone();t2.needsUpdate=true;t2.repeat.set(Math.max(w,d)/3.0,h/2.2);
   const b2=t2.bump;t2.bump=null;
-  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({map:t2,bumpMap:b2,bumpScale:1.1,roughness:0.88,color:new THREE.Color(BIO.tint).lerp(new THREE.Color(0x9a9184),0.38).multiplyScalar(0.84)}));
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({map:t2,bumpMap:b2,bumpScale:1.8,roughness:0.9,color:new THREE.Color(BIO.tint).lerp(new THREE.Color(0x8d8578),0.45).multiplyScalar(0.62)}));
   m.position.set(x,h/2,z);m.castShadow=true;m.receiveShadow=true;world.add(m);return m;};
  mkWall(hx*2+3,1.2,0,-hz-0.6,4.6);mkWall(hx*2+3,1.2,0,hz+0.6,0.92);
  // side walls are taller than the far wall: from this camera angle they hide the crypt exterior
@@ -763,8 +815,10 @@ function buildRoom(hx,hz,seed){
  [[hx*2+7,3,0,-hz-2.6,5.8],[hx*2+7,3,0,hz+2.6,0.86],[3,hz*2+7,-hx-2.6,0,5.8],[3,hz*2+7,hx+2.6,0,5.8]].forEach(s=>{
   const m=new THREE.Mesh(new THREE.BoxGeometry(s[0],s[4],s[1]),shellMat);m.position.set(s[2],s[4]/2,s[3]);world.add(m);});
  // ---- architecture: plinth, cornice, pilasters. A crypt needs mouldings, not flat boxes.
- const stoneMat=new THREE.MeshStandardMaterial({color:BIO.stone,roughness:0.86,metalness:0.04});
- const darkStoneMat=new THREE.MeshStandardMaterial({color:BIO.dark,roughness:0.95});
+ // R7: mouldings and pillars were the BRIGHTEST thing in the frame — pale grey columns shouting
+ // over the hero. All architecture is pulled down a stop so the light pools and the foes lead.
+ const stoneMat=new THREE.MeshStandardMaterial({color:new THREE.Color(BIO.stone).multiplyScalar(0.52),roughness:0.88,metalness:0.04});
+ const darkStoneMat=new THREE.MeshStandardMaterial({color:new THREE.Color(BIO.dark).multiplyScalar(0.7),roughness:0.95});
  const box=(w,h,d,x,y,z,mat)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat||stoneMat);m.position.set(x,y,z);
   m.castShadow=true;m.receiveShadow=true;world.add(m);return m;};
  box(hx*2+3,0.55,0.5,0,0.27,-hz+0.15,darkStoneMat);            // far plinth
@@ -781,7 +835,9 @@ function buildRoom(hx,hz,seed){
  {const aw=3.4,arch=new THREE.Mesh(new THREE.TorusGeometry(aw/2,0.28,8,18,Math.PI),stoneMat);
   arch.position.set(0,2.55,-hz+0.05);arch.castShadow=true;world.add(arch);
   box(0.55,2.6,0.5,-aw/2-0.1,1.3,-hz+0.05);box(0.55,2.6,0.5,aw/2+0.1,1.3,-hz+0.05);
-  const recess=new THREE.Mesh(new THREE.PlaneGeometry(aw-0.2,3.9),new THREE.MeshBasicMaterial({color:0x0a0710}));
+  // R7: the doorway was a flat black rectangle punched in the wall — it read as a hole in the
+  // render. It is a depth-graded shaft now: black at the top, a cold draught at the bottom.
+  const recess=new THREE.Mesh(new THREE.PlaneGeometry(aw-0.2,3.9),new THREE.MeshBasicMaterial({map:doorTex}));
   recess.position.set(0,1.95,-hz+0.09);world.add(recess);}
  // crimson banners: the one saturated colour in the room, and it reads from anywhere
  const bannerMat=new THREE.MeshStandardMaterial({color:BIO.banner,roughness:0.85,side:THREE.DoubleSide});
@@ -794,8 +850,9 @@ function buildRoom(hx,hz,seed){
  // pillars: keep the player spawn, the portal spot and the room centre clear
  const LCG={s:seed*48271+11,next(){this.s=(this.s*16807)%2147483647;return this.s/2147483647;}};
  const np=2+Math.min(3,Math.floor(seed/3));
- const colMat=new THREE.MeshStandardMaterial({map:stoneTex([116,107,96],16,'#3a322a',{rows:3,cols:1}),roughness:0.9});
- const capMat=new THREE.MeshStandardMaterial({color:0x6b6154,roughness:0.9,bumpMap:colMat.map,bumpScale:0.8});
+ const colTex=stoneTex([62,57,50],26,'#100d0b',{rows:3,cols:1});
+ const colMat=new THREE.MeshStandardMaterial({map:colTex,bumpMap:colTex.bump,bumpScale:1.6,roughness:0.92});
+ const capMat=new THREE.MeshStandardMaterial({color:0x2e2921,roughness:0.95,bumpMap:colTex.bump,bumpScale:1.0});
  let placed=0,guard=0;
  // R6: the menu camera orbits the room, and any pillar ends up between it and the hero
  // (its cap rendered as a grey slab in the corner). The menu diorama has no pillars.
@@ -832,7 +889,14 @@ function buildRoom(hx,hz,seed){
   f3.scale.set(0.06*s,0.20*s,0.06*s);f3.position.y=0.24*s;
   g.add(f1);g.add(f2);g.add(f3);
   torchFlames.push(f1);torchFlames.push(f2);torchFlames.push(f3);
-  {emberSrcs.push(new THREE.Vector3(x,y+0.5*s,z));pool(x,z,4.6*s,BIO.fire,0.44);pool(x,z,1.9*s,0xffd9a0,0.30);}
+  // R7: two fat additive discs per brazier (4.6u at 0.44 + 1.9u at 0.30) overlapped across the
+  // whole floor and painted it salmon. Tight pools now, plus a sprite halo so the fire still
+  // reads as a light source from across the room.
+  {emberSrcs.push(new THREE.Vector3(x,y+0.5*s,z));pool(x,z,2.7*s,BIO.fire,0.26);pool(x,z,1.15*s,0xffd9a0,0.20);
+   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:BIO.fire,transparent:true,opacity:0.55,
+    blending:THREE.AdditiveBlending,depthWrite:false}));
+   sp.scale.setScalar(1.5*s);sp.position.y=0.34*s;g.add(sp);
+   (torchGlows||(torchGlows=[])).push({s:sp,b:0.55});}
   return g;}
  // two big floor braziers flank the arch — these are the lights the camera sees
  brazier(-hx*0.55,-hz+1.35,1.05,1.35,true);brazier(hx*0.55,-hz+1.35,1.05,1.35,true);
@@ -840,24 +904,37 @@ function buildRoom(hx,hz,seed){
  for(let i=0;i<4;i++){const tx=(i/3-0.5)*(hx*1.5);if(Math.abs(tx)<2.6)continue;brazier(tx,-hz+0.5,2.35,0.8,false);}
  for(const sx of[-1,1])for(let i=0;i<2;i++){brazier(sx*(hx-0.45),(i-0.5)*(hz*1.2),2.35,0.8,false);}
  // teal crystals in the corners, with a cold pool of light under each
- const cryMat=new THREE.MeshStandardMaterial({color:BIO.gem,emissive:BIO.gemGlow,emissiveIntensity:0.9,roughness:0.12,metalness:0.35});
+ // R7: the corner crystals were flat saturated paper cut-outs. They are dark mineral now with a
+ // glowing heart and a halo sprite, so they read as light sources rather than stickers.
+ const cryMat=new THREE.MeshStandardMaterial({color:new THREE.Color(BIO.gem).multiplyScalar(0.30),emissive:BIO.gemGlow,
+  emissiveIntensity:1.5,roughness:0.06,metalness:0.25,flatShading:true,transparent:true,opacity:0.94});
  const cryGeo=new THREE.OctahedronGeometry(1,0);
+ const cryGlow=new THREE.SpriteMaterial({map:glowTex,color:BIO.gemPool,transparent:true,opacity:0.34,blending:THREE.AdditiveBlending,depthWrite:false});
  [[-hx+1.6,-hz+1.6],[hx-1.6,-hz+1.6],[-hx+1.6,hz-1.4],[hx-1.6,hz-1.4]].forEach(c=>{
   const n=3+(Math.random()*2|0);
+  const bed=new THREE.Mesh(new THREE.DodecahedronGeometry(0.55,0),new THREE.MeshStandardMaterial({color:0x211d1a,roughness:1,flatShading:true}));
+  bed.position.set(c[0],0.1,c[1]);bed.scale.y=0.45;bed.receiveShadow=true;world.add(bed);
   for(let i=0;i<n;i++){const s=rnd(0.15,0.3);
    const cr=new THREE.Mesh(cryGeo,cryMat);
    cr.scale.set(s,s*2.3,s);
    cr.position.set(c[0]+rnd(-0.5,0.5),s*1.5,c[1]+rnd(-0.5,0.5));
    cr.rotation.set(rnd(-0.3,0.3),rnd(0,6),rnd(-0.3,0.3));cr.castShadow=true;world.add(cr);}
-  pool(c[0],c[1],2.6,BIO.gemPool,0.16);});
+  const gs=new THREE.Sprite(cryGlow);gs.position.set(c[0],0.5,c[1]);gs.scale.setScalar(2.6);world.add(gs);
+  pool(c[0],c[1],2.2,BIO.gemPool,0.11);});
  // rubble, bones, broken statues
- const rubMat=new THREE.MeshStandardMaterial({color:0x5f574c,roughness:1});
- const boneMat=new THREE.MeshStandardMaterial({color:0xb9b09a,roughness:0.85});
- for(let i=0;i<14;i++){const s=rnd(0.12,0.32);
+ // R7: the arena used to be littered with pale grey rocks that were brighter than the hero and
+ // had no contact shadow, so they read as floating debug spheres. Darker, flatter, and pushed
+ // out of the middle of the fight.
+ const rubMat=new THREE.MeshStandardMaterial({color:0x453d33,roughness:1,flatShading:true});
+ const boneMat=new THREE.MeshStandardMaterial({color:0x8b836c,roughness:0.9});
+ for(let i=0;i<14;i++){const s=rnd(0.12,0.28);
   const r=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),Math.random()<0.3?boneMat:rubMat);
   const bx=rnd(-hx+1,hx-1),bz=rnd(-hz+1,hz-1);
   if(Math.hypot(bx,bz-(hz-2.5))<2.5)continue;
-  r.position.set(bx,s*0.7,bz);r.rotation.set(rnd(0,3),rnd(0,3),rnd(0,3));r.castShadow=true;world.add(r);}
+  // nothing in the middle third of the arena: the fight floor must stay clean
+  if(Math.hypot(bx,bz)<Math.min(hx,hz)*0.62)continue;
+  r.scale.y=0.62;
+  r.position.set(bx,s*0.42,bz);r.rotation.set(rnd(0,3),rnd(0,3),rnd(0,3));r.castShadow=true;world.add(r);}
  // ---- biome set dressing. Every depth is a different place, not the same crypt repainted.
  {
   // dressing hugs the walls: the middle of the arena must stay readable
@@ -928,12 +1005,14 @@ function buildRoom(hx,hz,seed){
  // ---- boss rooms get a set piece: a cracked dais with two broken sentinels
  if(BOSS_ROOM){
   const daisMat=new THREE.MeshStandardMaterial({color:BIO.dark,roughness:0.95});
-  const ring=new THREE.Mesh(new THREE.RingGeometry(4.6,4.95,40),new THREE.MeshBasicMaterial({color:BIO.gemPool,transparent:true,opacity:0.16,blending:THREE.AdditiveBlending,depthWrite:false}));
+  // R7: the boss dais was a giant saturated neon clock-face on the floor. It is an inlaid
+  // stone ring with a whisper of light in it now.
+  const ring=new THREE.Mesh(new THREE.RingGeometry(4.6,4.95,40),new THREE.MeshBasicMaterial({color:BIO.gemPool,transparent:true,opacity:0.06,blending:THREE.AdditiveBlending,depthWrite:false}));
   ring.rotation.x=-Math.PI/2;ring.position.y=0.026;world.add(ring);
   const slab=new THREE.Mesh(new THREE.CylinderGeometry(4.7,4.7,0.10,40),daisMat);
   slab.position.y=0.05;slab.receiveShadow=true;world.add(slab);
   const daisRune=new THREE.Mesh(new THREE.PlaneGeometry(9,9),
-   new THREE.MeshBasicMaterial({map:runeTex,color:BIO.gemPool,transparent:true,opacity:0.14,depthWrite:false,blending:THREE.AdditiveBlending}));
+   new THREE.MeshBasicMaterial({map:inlayTex,color:new THREE.Color(BIO.gemPool).lerp(new THREE.Color(0x0a0a0a),0.35),transparent:true,opacity:0.42,depthWrite:false}));
   daisRune.rotation.x=-Math.PI/2;daisRune.position.y=0.11;world.add(daisRune);
   const statMat=new THREE.MeshStandardMaterial({color:BIO.stone,roughness:0.95,flatShading:true});
   for(const sx of[-1,1]){
@@ -956,10 +1035,11 @@ function buildRoom(hx,hz,seed){
  // a great sigil worked into the middle of the floor: gives the empty centre something to be
  // R5: the centre sigil was a bright cyan rune circle at full strength — it read as a debug
  // decal pasted on the floor. It is now a faint, warm, inlaid stone marking.
- {const sig=new THREE.Mesh(new THREE.PlaneGeometry(9,9),
-   new THREE.MeshBasicMaterial({map:runeTex,color:new THREE.Color(BIO.gemPool).lerp(new THREE.Color(0xc9a066),0.55),
-    transparent:true,opacity:0.045,depthWrite:false,blending:THREE.AdditiveBlending}));
-  sig.rotation.x=-Math.PI/2;sig.position.set(0,0.018,0);world.add(sig);}
+ // R7: a big additive rune circle in the middle of the floor read as a debug decal no matter how
+ // far the opacity was dialled down. It is a worn stone mosaic inlay now: dark rings, no glow.
+ {const sig=new THREE.Mesh(new THREE.PlaneGeometry(8.4,8.4),
+   new THREE.MeshBasicMaterial({map:inlayTex,color:0x0a0806,transparent:true,opacity:0.34,depthWrite:false}));
+  sig.rotation.x=-Math.PI/2;sig.position.set(0,0.016,0);world.add(sig);}
  // hanging chains from the far wall for silhouette
  const chainMat=new THREE.MeshStandardMaterial({color:0x3a3a44,roughness:0.5,metalness:0.7});
  for(let i=0;i<3;i++){const cx=(i-1)*hx*0.55;
@@ -980,45 +1060,69 @@ const P3={pos:new THREE.Vector3(0,0,6),vel:new THREE.Vector3(),yaw:Math.PI,hp:5,
 const player=new THREE.Group();
 const heroLegs=[];
 {
- // steel with a cool blue cast, gilded trim, a crimson cloak: three values that all read against grey stone
- const steel=new THREE.MeshStandardMaterial({color:0x7488ad,roughness:0.46,metalness:0.5});
- const steelDark=new THREE.MeshStandardMaterial({color:0x4a5878,roughness:0.4,metalness:0.6});
- const gold=new THREE.MeshStandardMaterial({color:0xf0bb4c,roughness:0.28,metalness:0.85,emissive:0x3a2708,emissiveIntensity:1});
- const cloth=new THREE.MeshStandardMaterial({color:0xa81f2e,roughness:0.75,side:THREE.DoubleSide});
- const leather=new THREE.MeshStandardMaterial({color:0x5a3a22,roughness:0.8});
+ /* R7 HERO REBUILD — from the 3/4 play camera the hero read as a blue barrel with a red fin and
+    a gold ball on his back. Everything below is built for that camera: a broad shoulder mantle
+    and a swinging cape break the round outline from above, the helm crest is a tall fin, the
+    plate is darker so the gilded trim and the cyan eyes are the only bright things on him, and
+    no polished metal sphere is left anywhere for a torch to blow out into a white blob. */
+ const steel=new THREE.MeshStandardMaterial({color:0x7d90ae,roughness:0.38,metalness:0.35});
+ const steelDark=new THREE.MeshStandardMaterial({color:0x465570,roughness:0.34,metalness:0.45});
+ const gold=new THREE.MeshStandardMaterial({color:0xc79a3c,roughness:0.34,metalness:0.8,emissive:0x241704,emissiveIntensity:1});
+ const cloth=new THREE.MeshStandardMaterial({color:0x8e1524,roughness:0.82,side:THREE.DoubleSide});
+ const clothDark=new THREE.MeshStandardMaterial({color:0x4a0c16,roughness:0.9,side:THREE.DoubleSide});
+ const leather=new THREE.MeshStandardMaterial({color:0x3d2717,roughness:0.85});
  const add=(geo,mat,x,y,z,rx,ry,rz)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);
   if(rx||ry||rz)m.rotation.set(rx||0,ry||0,rz||0);m.castShadow=true;player.add(m);return m;};
- // legs (animated by the run cycle)
- for(const sx of[-1,1]){const l=add(new THREE.CapsuleGeometry(0.11,0.30,3,7),steelDark,sx*0.16,0.30,0);heroLegs.push(l);
-  add(new THREE.BoxGeometry(0.2,0.11,0.3),leather,sx*0.16,0.07,0.04);}
- // R6: the hero read as a blue barrel with a candle on his head. Rebuilt: narrower waist,
- // a real chest plate, a gilded gorget, spiked pauldrons and a helm with glowing eye slits
- // so the face resolves from the play camera. The crest is deep oxblood, never emissive.
- const plume=new THREE.MeshStandardMaterial({color:0x7a1220,roughness:0.9});
- add(new THREE.CylinderGeometry(0.26,0.36,0.60,12),steel,0,0.87,0);          // tapered cuirass
- add(new THREE.BoxGeometry(0.46,0.30,0.20),steel,0,0.98,0.14);               // chest plate
- add(new THREE.CylinderGeometry(0.30,0.30,0.08,12),gold,0,0.64,0);           // gilded belt band
- add(new THREE.CylinderGeometry(0.235,0.27,0.10,12),gold,0,1.16,0);          // gorget
- for(const sx of[-1,1]){const p=add(new THREE.SphereGeometry(0.175,10,8),steel,sx*0.37,1.10,0);p.scale.set(1.1,0.75,1);
-  const spike=add(new THREE.ConeGeometry(0.05,0.16,5),gold,sx*0.42,1.22,0);spike.rotation.z=-0.5*sx;}
- // crimson cloak trailing behind
- const cloak=add(new THREE.ConeGeometry(0.42,1.05,10,1,true,Math.PI*0.35,Math.PI*1.3),cloth,0,0.80,-0.14);
- cloak.scale.set(1,1,0.85);cloak.rotation.y=Math.PI;player.userData.cloak=cloak;
- // head: rounded helm, dark visor with two cyan eye glints, gilded circlet, oxblood crest
- add(new THREE.SphereGeometry(0.215,12,10),steel,0,1.30,0);
- add(new THREE.BoxGeometry(0.30,0.085,0.10),new THREE.MeshBasicMaterial({color:0x0e0a14}),0,1.31,0.175);
- const eyeM=new THREE.MeshBasicMaterial({color:0x9fe8ff});
- for(const sx of[-1,1])add(new THREE.SphereGeometry(0.028,6,6),eyeM,sx*0.07,1.315,0.21);
- add(new THREE.CylinderGeometry(0.215,0.225,0.05,12),steelDark,0,1.45,0);
- const crest=add(new THREE.BoxGeometry(0.055,0.24,0.26),plume,0,1.58,-0.06);crest.rotation.x=-0.3;
- add(new THREE.ConeGeometry(0.05,0.14,5),plume,0,1.50,-0.16);
- // off-hand: round gilded shield with a boss
- const sh=add(new THREE.CylinderGeometry(0.30,0.30,0.07,14),steelDark,-0.52,0.88,0.06,0,0,Math.PI/2);
- add(new THREE.SphereGeometry(0.1,8,6),gold,-0.58,0.88,0.06);
- add(new THREE.TorusGeometry(0.29,0.035,6,16),gold,-0.52,0.88,0.06,0,Math.PI/2,0);
+ // legs + a skirt of tassets so there is a waist between the legs and the torso
+ for(const sx of[-1,1]){const l=add(new THREE.CapsuleGeometry(0.105,0.30,3,7),steelDark,sx*0.16,0.30,0);heroLegs.push(l);
+  add(new THREE.BoxGeometry(0.19,0.10,0.29),leather,sx*0.16,0.07,0.04);}
+ add(new THREE.CylinderGeometry(0.30,0.40,0.30,10,1,true),steelDark,0,0.60,0);   // tasset skirt
+ for(let i=0;i<6;i++){const a=i/6*6.283;
+  add(new THREE.BoxGeometry(0.16,0.24,0.05),steel,Math.cos(a)*0.33,0.50,Math.sin(a)*0.33,0,-a,0);}
+ // torso: narrow waist, chest plate, gilded belt
+ add(new THREE.CylinderGeometry(0.255,0.30,0.52,12),steel,0,0.94,0);
+ add(new THREE.BoxGeometry(0.42,0.30,0.18),steel,0,1.00,0.14);
+ add(new THREE.CylinderGeometry(0.285,0.285,0.075,12),gold,0,0.70,0);
+ add(new THREE.BoxGeometry(0.10,0.10,0.05),gold,0,0.70,0.29);
+ // THE silhouette move: a wide mantle across the shoulders. From above this is a V, not a circle.
+ const mantle=add(new THREE.SphereGeometry(0.30,14,10),steelDark,0,1.12,0);
+ mantle.scale.set(1.26,0.40,0.90);
+ // a crimson capelet over the shoulders: from ANY angle the hero is steel + gold + oxblood,
+ // never a blue barrel (this is the one change that fixed the front view)
+ add(new THREE.ConeGeometry(0.46,0.56,14,1,true),cloth,0,1.14,0);
+ add(new THREE.TorusGeometry(0.20,0.03,6,14),gold,0,1.20,0,Math.PI/2,0,0);
+ for(const sx of[-1,1]){const p=add(new THREE.SphereGeometry(0.255,12,9),steelDark,sx*0.40,1.11,0);p.scale.set(1.20,0.70,1.06);
+  const spike=add(new THREE.ConeGeometry(0.055,0.24,5),gold,sx*0.56,1.26,0);spike.rotation.z=-0.62*sx;
+  add(new THREE.SphereGeometry(0.035,6,6),gold,sx*0.66,1.34,0);}
+ // crimson cape: wide, long, and it swings with the run (animated in the main loop)
+ const cloak=add(new THREE.ConeGeometry(0.44,1.28,12,1,true,Math.PI*0.42,Math.PI*1.16),cloth,0,0.80,-0.20);
+ cloak.scale.set(1,1,0.66);cloak.rotation.y=Math.PI;player.userData.cloak=cloak;
+ const cloakInner=add(new THREE.ConeGeometry(0.34,1.08,10,1,true,Math.PI*0.44,Math.PI*1.12),clothDark,0,0.84,-0.16);
+ cloakInner.scale.set(1,1,0.6);cloakInner.rotation.y=Math.PI;player.userData.cloak2=cloakInner;
+ add(new THREE.CylinderGeometry(0.155,0.175,0.06,10),gold,0,1.20,-0.02);   // cape clasp
+ // helm: domed, dark visor with two cyan glints, a gilded circlet and a TALL oxblood fin crest
+ add(new THREE.SphereGeometry(0.205,12,10),steel,0,1.34,0);
+ add(new THREE.BoxGeometry(0.28,0.08,0.10),new THREE.MeshBasicMaterial({color:0x0b0810}),0,1.345,0.17);
+ const eyeM=new THREE.MeshBasicMaterial({color:0xa8ecff});
+ for(const sx of[-1,1])add(new THREE.SphereGeometry(0.026,6,6),eyeM,sx*0.068,1.35,0.205);
+ add(new THREE.CylinderGeometry(0.205,0.215,0.045,12),gold,0,1.485,0);
+ add(new THREE.BoxGeometry(0.07,0.13,0.24),steelDark,0,1.44,0.02);          // helm ridge
+ const plume=new THREE.MeshStandardMaterial({color:0x8e1524,roughness:0.88});
+ const crest=add(new THREE.BoxGeometry(0.065,0.42,0.36),plume,0,1.70,-0.04);crest.rotation.x=-0.30;
+ add(new THREE.ConeGeometry(0.07,0.24,5),plume,0,1.57,-0.22);
+ add(new THREE.SphereGeometry(0.045,8,6),gold,0,1.52,0.02);
+ // off-hand: a small dark steel shield, rimmed in gold, worn on the forearm (no metal boss —
+ // that sphere was the white blob in the R6 screenshots)
+ const sh=add(new THREE.CylinderGeometry(0.24,0.24,0.055,14),steelDark,-0.44,0.92,0.16,Math.PI/2,0,0);
+ add(new THREE.TorusGeometry(0.235,0.028,6,16),gold,-0.44,0.92,0.19);
+ add(new THREE.BoxGeometry(0.045,0.26,0.04),gold,-0.44,0.92,0.20);
+ add(new THREE.BoxGeometry(0.26,0.045,0.04),gold,-0.44,0.92,0.20);
  // a warm light on the hero so he never disappears into the dark floor — kept off his crest
  // so the plume stays oxblood instead of reading as a burning candle
- const heroGlow=new THREE.PointLight(0xffc98a,0.6,6.5,2);heroGlow.position.set(1.4,2.4,3.0);player.add(heroGlow);
+ // R7: the hero sank into the floor. He now carries a real key light from above-front plus a
+ // cold rim from behind, so his silhouette always separates from the stone.
+ const heroGlow=new THREE.PointLight(0xffcf9a,2.6,8.0,2);heroGlow.position.set(1.0,2.8,2.2);player.add(heroGlow);
+ const heroRim=new THREE.PointLight(0x86c8ff,1.5,6.0,2);heroRim.position.set(-0.8,2.2,-2.0);player.add(heroRim);
  player.scale.setScalar(1.3);
 }
 // hero footprint: a warm pool of torchlight + a gilded ring, so the eye always finds you
@@ -1032,12 +1136,18 @@ const heroRing=(function(){
  poolM.rotation.x=-Math.PI/2;poolM.position.y=0.026;grp.add(poolM);grp.userData.pool=poolM;
  contactShadow(grp,0.62,0.032);
  grp.position.y=0;scene.add(grp);return grp;})();
-// slash-arc footprint on the floor: lights up gold when the swing would actually connect
+/* R7: the "slash footprint" was a set of thin gold concentric arcs painted on the floor — the
+   loudest debug-looking thing in the game, and it was drawn over the whole arena. It is gone.
+   In its place: a short blade-glint that only appears when a foe is actually inside the arc. */
 const aimWedge=(function(){
- const m=new THREE.Mesh(new THREE.PlaneGeometry(6.2,6.2),
-  new THREE.MeshBasicMaterial({map:arcTex,color:0xffc86a,transparent:true,opacity:0.12,depthWrite:false,blending:THREE.AdditiveBlending}));
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(2.6,2.6),
+  new THREE.MeshBasicMaterial({map:arcTex,color:0xffe0a8,transparent:true,opacity:0.0,depthWrite:false,blending:THREE.AdditiveBlending}));
  m.rotation.order='YXZ';m.rotation.x=-Math.PI/2;m.position.y=0.05;m.visible=false;scene.add(m);return m;})();
-const aimDot=markerMesh(0xbfe8ff,THREE.AdditiveBlending,glowTex);aimDot.scale.setScalar(0.75);
+// the cursor: a small cold ring on the floor, not a white blob
+const aimDot=(function(){
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(0.9,0.9),
+  new THREE.MeshBasicMaterial({map:ringTex,color:0x9fd8ff,transparent:true,opacity:0.3,depthWrite:false,blending:THREE.AdditiveBlending}));
+ m.rotation.x=-Math.PI/2;m.position.y=0.04;scene.add(m);return m;})();
 // dash afterimages
 const ghosts=[];
 {
@@ -1052,12 +1162,14 @@ function afterimage(delay){
 }
 const swordArm=new THREE.Group();swordArm.position.set(0.44,1.06,0);player.add(swordArm);
 {
- const steel=new THREE.MeshStandardMaterial({color:0x7488ad,roughness:0.46,metalness:0.5});
- const gold=new THREE.MeshStandardMaterial({color:0xf0bb4c,roughness:0.28,metalness:0.85});
- const arm=new THREE.Mesh(new THREE.CapsuleGeometry(0.085,0.3,3,7),steel);arm.position.y=-0.2;swordArm.add(arm);
+ const steel=new THREE.MeshStandardMaterial({color:0x62748f,roughness:0.4,metalness:0.55});
+ const gold=new THREE.MeshStandardMaterial({color:0xc79a3c,roughness:0.34,metalness:0.8});
+ const arm=new THREE.Mesh(new THREE.CapsuleGeometry(0.075,0.28,3,7),new THREE.MeshStandardMaterial({color:0x3d2717,roughness:0.85}));
+ arm.position.y=-0.2;swordArm.add(arm);
+ const bracer=new THREE.Mesh(new THREE.CylinderGeometry(0.095,0.085,0.12,8),gold);bracer.position.y=-0.1;swordArm.add(bracer);
  // a proper longsword: slim tapering blade, gilded crossguard, a restrained fuller.
  // R6: the old blade was a fat cone that caught the bloom and turned into a giant blue spike.
- const blade=new THREE.Mesh(new THREE.CylinderGeometry(0.014,0.075,1.05,4),steel);
+ const blade=new THREE.Mesh(new THREE.CylinderGeometry(0.014,0.070,1.05,4),new THREE.MeshStandardMaterial({color:0x9fb2c8,roughness:0.22,metalness:0.85,emissive:0x0a1018,emissiveIntensity:1}));
  blade.position.y=0.64;blade.rotation.y=Math.PI/4;blade.scale.z=0.38;blade.castShadow=true;swordArm.add(blade);
  const tip=new THREE.Mesh(new THREE.ConeGeometry(0.05,0.14,4),steel);
  tip.position.y=1.22;tip.rotation.y=Math.PI/4;tip.scale.z=0.38;swordArm.add(tip);
@@ -1102,11 +1214,16 @@ function buildEnemyMesh(t){
   g.userData.body=body;
   const glint=new THREE.Mesh(new THREE.SphereGeometry(0.11*s,8,6),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.55}));
   glint.position.set(-0.16*s,0.62*s,0.2*s);glint.scale.y=0.6;g.add(glint);g.userData.glint=glint;
-  const eMat=new THREE.MeshBasicMaterial({color:0x0a0e12});
-  const sMat=new THREE.MeshBasicMaterial({color:0xf4f8ff});
+  // R7: huge googly whites read as a toy. Small amber eyes set INTO the gel, plus a dark
+  // sediment at the base so the blob has weight.
+  const eMat=new THREE.MeshBasicMaterial({color:0x120a04});
+  const sMat=new THREE.MeshBasicMaterial({color:0xffcf5a});
   for(const sx of[-1,1]){
-   const wht=new THREE.Mesh(new THREE.SphereGeometry(0.1*s,8,6),sMat);wht.position.set(0.18*s*sx,0.48*s,0.4*s);wht.scale.z=0.5;g.add(wht);
-   const e=new THREE.Mesh(new THREE.SphereGeometry(0.055*s,6,6),eMat);e.position.set(0.19*s*sx,0.47*s,0.45*s);g.add(e);}
+   const wht=new THREE.Mesh(new THREE.SphereGeometry(0.062*s,8,6),sMat);wht.position.set(0.16*s*sx,0.46*s,0.41*s);wht.scale.z=0.45;g.add(wht);
+   const e=new THREE.Mesh(new THREE.SphereGeometry(0.032*s,6,6),eMat);e.position.set(0.165*s*sx,0.455*s,0.44*s);g.add(e);}
+  {const sed=new THREE.Mesh(new THREE.SphereGeometry(0.36*s,12,8),new THREE.MeshStandardMaterial({
+    color:new THREE.Color(c).multiplyScalar(0.35),roughness:0.5,transparent:true,opacity:0.85}));
+   sed.scale.y=0.4;sed.position.y=0.16*s;g.add(sed);}
   if(t==='slimeking'){
    const core=new THREE.Mesh(new THREE.SphereGeometry(0.34*s,10,8),new THREE.MeshStandardMaterial({color:0x0e5a7a,roughness:0.3}));
    core.position.y=0.42*s;g.add(core);
@@ -1325,7 +1442,7 @@ function bombBlast(e){
  const R=3.7,x=e.pos.x,z=e.pos.z;
  burst(sparks,x,0.7,z,34,{r:1.9,g:0.9,b:0.25,sp0:3,sp1:11,sz0:1.8,sz1:5,l0:0.25,l1:0.6,grav:7});
  burst(puffs,x,0.5,z,16,{r:0.5,g:0.28,b:0.14,sp0:2,sp1:6,sz0:3,sz1:6,l0:0.4,l1:0.8,grav:2});
- spawnWave(x,z);splat(x,z,2.4,0xff7a1e);groundMark(x,z,9,0xff7a2a,0.4);
+ spawnWave(x,z);splat(x,z,2.4,0xff7a1e);flash(x,z,4.6,0xff7a2a,0.4);
  shake=Math.max(shake,0.75);hitstop=Math.max(hitstop,0.06);sfx.hit();
  if(Math.hypot(P3.pos.x-x,P3.pos.z-z)<R)damagePlayer(x,z);
  // the blast also hurts other foes — positioning matters
@@ -1897,7 +2014,7 @@ function killEnt(e){
  else if(e.t==='bomber'){ burst(sparks,e.pos.x,0.8,e.pos.z,22,{r:1.9,g:0.9,b:0.3,sp0:2,sp1:7,sz0:1.6,sz1:4,l0:0.25,l1:0.6,grav:7});sfx.boom();}
  else if(e.t==='cultist'){ // pops into runes
   burst(sparks,e.pos.x,1.1,e.pos.z,20,{r:1.2,g:0.45,b:1.7,sp0:1,sp1:4.5,sz0:1.4,sz1:3.4,l0:0.3,l1:0.7,grav:1.5});
-  groundMark(e.pos.x,e.pos.z,5.5,0xc060ff,0.5);sfx.runes();}
+  flash(e.pos.x,e.pos.z,2.6,0xc060ff,0.42);sfx.runes();}
  else if(e.t==='skeleton'||e.t==='archer'||e.t==='knight'){ // bone clatter
   burst(puffs,e.pos.x,0.7,e.pos.z,7,{r:0.62,g:0.6,b:0.55,sp0:1,sp1:3.5,sz0:1.6,sz1:3.2,l0:0.25,l1:0.5,grav:6});
   splat(e.pos.x,e.pos.z,e.contactR*1.8,0xcfc7b2);if(e.t!=='knight')sfx.clack();}
@@ -1905,7 +2022,7 @@ function killEnt(e){
  else if(e.t==='colossus'||e.t==='golem'){
   burst(puffs,e.pos.x,1.2,e.pos.z,26,{r:0.6,g:0.55,b:0.45,sp0:2,sp1:7,sz0:3,sz1:6,l0:0.5,l1:1.0,grav:5});
   splat(e.pos.x,e.pos.z,3.4,0xd8cdb0);shake=Math.max(shake,1.0);}
- groundMark(e.pos.x,e.pos.z,e.contactR*7,0xffd070,0.35);
+ flash(e.pos.x,e.pos.z,e.contactR*1.5,0xffc060,0.26);
  splat(e.pos.x,e.pos.z,e.contactR*1.6,c);
  shake=Math.max(shake,e.def.boss?0.8:0.32);
  hitstop=Math.max(hitstop,e.def.boss?0.14:0.055);
@@ -1928,7 +2045,7 @@ function damagePlayer(srcX,srcZ){
  P3.hp--;LV.hits++;P3.inv=1.25+MOD.ward;LV.combo=0;LV.comboT=0;
  if(MOD.thorn){ // saint's bone: every hit bursts a shockwave that shoves the pack back
   burst(sparks,P3.pos.x,0.7,P3.pos.z,20,{r:1.5,g:1.3,b:0.7,sp0:2,sp1:7,sz0:1.6,sz1:4,l0:0.25,l1:0.5,grav:6});
-  groundMark(P3.pos.x,P3.pos.z,7,0xffe08a,0.4);
+  flash(P3.pos.x,P3.pos.z,3.6,0xffe08a,0.36);
   for(const e of ents){if(e.dead||e.spawnT>0||e.def.boss)continue;
    const dx=e.pos.x-P3.pos.x,dz=e.pos.z-P3.pos.z,d=Math.hypot(dx,dz)||1;
    if(d<4.2)hurtEnt(e,1,dx/d,dz/d);}}
@@ -1938,13 +2055,13 @@ function damagePlayer(srcX,srcZ){
  P3.vel.x+=dx/d*11;P3.vel.z+=dz/d*11;
  burst(sparks,P3.pos.x,1,P3.pos.z,14,{r:1.8,g:0.35,b:0.45,sp0:2,sp1:6,sz0:1.8,sz1:4.5,l0:0.2,l1:0.5,grav:8});
  burst(puffs,P3.pos.x,0.9,P3.pos.z,3,{r:0.42,g:0.06,b:0.09,sp0:1,sp1:3,sz0:1.1,sz1:2.2,l0:0.18,l1:0.32,grav:2});
- groundMark(P3.pos.x,P3.pos.z,3.2,0xff3040,0.4);
+ flash(P3.pos.x,P3.pos.z,2.0,0xff3040,0.34);
  if(P3.hp<=0){
   if(RUN.wind&&!RUN.windUsed){ // second wind: one free death per depth
    RUN.windUsed=true;P3.hp=1;P3.inv=2.4;
    banner('SECOND WIND',1500);sfx.phase();shake=Math.max(shake,0.9);
    burst(sparks,P3.pos.x,1,P3.pos.z,34,{r:1.9,g:1.5,b:0.7,sp0:2,sp1:8,sz0:2,sz1:5,l0:0.4,l1:0.9,grav:3});
-   groundMark(P3.pos.x,P3.pos.z,10,0xffe08a,0.8);
+   flash(P3.pos.x,P3.pos.z,5.0,0xffe08a,0.7);
    for(const e of ents){if(e.dead||e.spawnT>0||e.def.boss)continue;
     const dx=e.pos.x-P3.pos.x,dz=e.pos.z-P3.pos.z,d=Math.hypot(dx,dz)||1;
     if(d<5)hurtEnt(e,2,dx/d,dz/d);}
@@ -2310,10 +2427,15 @@ const camFocus={x:0,z:0,e:0};
 function updateCam(dt){
  if(mode==='menu'||mode==='select'){ // slow orbit over a lit crypt as the backdrop
   menuAng+=dt*0.085;
+  // R7: the menu camera orbited a fixed point and kept catching the hero from behind, so the
+  // title screen opened on a blue blob. It now frames the knight himself and he turns to meet it.
+  // R7: orbiting AROUND the hero put a foreground wall across the bottom of the frame. Back to
+  // the room-centred orbit, but the knight turns to face the lens instead of showing his back.
   const R=13.8;
   camera.position.set(Math.sin(menuAng)*R,9.4,Math.cos(menuAng)*R);
   camera.fov=50;camera.updateProjectionMatrix();
   camera.lookAt(0.6,1.1,0.4);
+  player.rotation.y=menuAng+Math.PI;
   // R5: the menu diorama was almost black — the crypt that sells the game was invisible.
   // R6: the menu torch sat at head height and bloomed the sword hand into a white orb
   torchLight.position.set(player.position.x-1.2,3.6,player.position.z+2.2);
@@ -2383,8 +2505,8 @@ function updateCam(dt){
  torchLight.position.set(P3.pos.x,3.1,P3.pos.z+1.4);
  torchLight.intensity=4.6+Math.sin(nowT*0.02)*0.6+Math.random()*0.3;
  const fl=1+Math.sin(nowT*0.011)*0.13+Math.random()*0.09;
- brazierL.position.set(-room.hx*0.55,1.9,-room.hz+1.35);brazierL.intensity=13*fl;
- brazierR.position.set(room.hx*0.55,1.9,-room.hz+1.35);brazierR.intensity=12.4*fl;
+ brazierL.position.set(-room.hx*0.55,1.9,-room.hz+1.35);brazierL.intensity=20*fl;
+ brazierR.position.set(room.hx*0.55,1.9,-room.hz+1.35);brazierR.intensity=19*fl;
  for(let i=0;i<torchFlames.length;i++){const f=torchFlames[i];const b=f.userData.by||(f.userData.by=f.scale.y);
   f.scale.y=b*(0.86+Math.sin(nowT*0.013+i*2.1)*0.17+Math.random()*0.06);
   f.rotation.y+=dt*(0.6+i*0.13);}
@@ -2429,6 +2551,11 @@ function loop(){
    const bob=moving?Math.sin(P3.runT)*0.05:Math.sin(P3.runT)*0.02;
    player.scale.lerp(tmpV.set(1.3*(1-bob*0.5),1.3*(1+bob),1.3*(1-bob*0.5)),Math.min(1,dt*14));
    for(let i=0;i<heroLegs.length;i++)heroLegs[i].rotation.x=moving?Math.sin(P3.runT+i*Math.PI)*0.55:0;
+   // R7: the cape swings. A hero whose cloth never moves reads as a statue from this camera.
+   {const cl=player.userData.cloak,cl2=player.userData.cloak2;
+    const sw=(moving?0.42:0.16)+Math.sin(P3.runT*0.9)*0.10+(moving?0.16:0);
+    if(cl){cl.rotation.x=sw;cl.rotation.z=Math.sin(P3.runT*0.8)*0.10;}
+    if(cl2){cl2.rotation.x=sw*0.82;cl2.rotation.z=Math.sin(P3.runT*0.8+0.4)*0.12;}}
    P3.vel.x*=Math.max(0,1-dt*8);P3.vel.z*=Math.max(0,1-dt*8);
    P3.pos.x+=(ix/il*spd+P3.vel.x)*dt;P3.pos.z+=(iz/il*spd+P3.vel.z)*dt;
    if(moving&&Math.random()<dt*9)burst(puffs,P3.pos.x,0.12,P3.pos.z,1,{r:0.26,g:0.24,b:0.22,sp0:0.2,sp1:0.9,sz0:2,sz1:4,l0:0.2,l1:0.4,grav:1});
@@ -2461,9 +2588,10 @@ function loop(){
     if(ang<=1.15*MOD.arc){inReach=true;break;}}
    aimWedge.position.set(P3.pos.x,0.05,P3.pos.z);
    aimWedge.rotation.y=P3.yaw;
-   aimWedge.material.opacity=inReach?0.09+0.04*Math.sin(nowT*0.012):0.02;
-   aimDot.position.set(a.x,0.035,a.z);
-   aimDot.material.opacity=inReach?0.5:0.22;
+   aimWedge.material.opacity=inReach?0.085+0.03*Math.sin(nowT*0.012):0.0;
+   aimDot.position.set(a.x,0.04,a.z);
+   aimDot.material.opacity=inReach?0.30:0.10;
+   aimDot.rotation.z+=dt*0.8;
   }
   runTimers(dt);
   updateHazards(dt);
@@ -2544,7 +2672,7 @@ function loop(){
  sparks.update(dt);puffs.update(dt);
  for(const d of decals){if(d.t>0){d.t-=dt;d.m.material.opacity=Math.min(0.55,d.t*0.3);if(d.t<=0)d.m.visible=false;}}
  for(const t of trails){if(t.t>0){t.t-=dt;const k=clamp(t.t/0.24,0,1),p=1-k;
-  t.m.material.uniforms.uOp.value=Math.max(0,k*k*0.62);
+  t.m.material.uniforms.uOp.value=Math.max(0,k*k*0.42);
   // the arc sweeps across the swing instead of sitting still
   t.m.rotation.y=t.yaw+t.dir*(0.85-1.7*p);
   const s=0.92+p*0.16;t.m.scale.set(s,1,s);
@@ -2554,6 +2682,10 @@ function loop(){
   m.t-=dt;const k=Math.max(0,m.t/m.dur);
   m.m.material.opacity=Math.min(0.85,k*1.6)*(m.dur>0.6?0.55:0.8);
   if(m.t<=0){m.m.visible=false;}}}
+ for(const f of flashes){if(f.t>0){f.t-=dt;const k=Math.max(0,f.t/f.dur);
+  f.m.material.opacity=k*k*0.5;const s=f.r*2*(1.3-k*0.5);f.m.scale.set(s,s,1);
+  if(f.t<=0)f.m.visible=false;}}
+ for(const q of torchGlows){q.s.material.opacity=q.b*(0.82+Math.sin(nowT*0.017+q.s.id)*0.18);}
  for(const f of floats){if(f.t>0){f.t-=dt;if(f.t<=0)f.el.classList.add('hidden');}}
  updateCam(dt);
  if(usePlain)renderer.render(scene,camera);else composer.render();
