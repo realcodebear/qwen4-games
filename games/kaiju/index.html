@@ -23,6 +23,19 @@ html,body{margin:0;padding:0;overflow:hidden;background:#0b1020;font-family:'Ari
  box-shadow:0 6px 20px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.25);animation:critp .5s infinite alternate}
 @keyframes critp{from{transform:translateX(-50%) scale(1)}to{transform:translateX(-50%) scale(1.05)}}
 #flash{position:fixed;inset:0;pointer-events:none;z-index:8;background:#fff;opacity:0;transition:opacity .18s}
+/* R21: a screen-space shock ring. Additive ground rings vanish against a bright daytime
+   street, so every heavy impact (ROAR, SLAM, FURY, building collapse) also fires this —
+   a hard-edged ring that blows out from the middle of the screen and fades. */
+#dmgDir{position:fixed;left:50%;top:50%;width:88vmin;height:88vmin;margin:-44vmin 0 0 -44vmin;pointer-events:none;z-index:9;
+ opacity:0;transition:opacity .3s;border-radius:50%;
+ background:conic-gradient(from -34deg,rgba(255,40,40,.85) 0deg,rgba(255,60,40,.55) 26deg,transparent 68deg,transparent 360deg);
+ -webkit-mask:radial-gradient(circle,transparent 60%,#000 74%,#000 100%);mask:radial-gradient(circle,transparent 60%,#000 74%,#000 100%)}
+#shock{position:fixed;left:50%;top:50%;width:24vmax;height:24vmax;margin:-12vmax 0 0 -12vmax;
+ pointer-events:none;z-index:9;opacity:0;border-radius:50%;
+ border:0.9vmax solid rgba(255,238,190,.95);
+ box-shadow:0 0 3vmax rgba(255,190,90,.85),inset 0 0 3vmax rgba(255,210,140,.7)}
+#shock.go{animation:shockring .5s cubic-bezier(.15,.75,.25,1) forwards}
+@keyframes shockring{0%{opacity:.95;transform:scale(.16)}55%{opacity:.5}100%{opacity:0;transform:scale(2.6)}}
 .screen{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;background:linear-gradient(rgba(10,16,40,.58),rgba(10,16,40,.84));backdrop-filter:blur(2px) saturate(1.12)}
 #endScr{align-items:flex-start;text-align:left;padding-left:7%}
 #startScr{align-items:flex-start;text-align:left;padding-left:9%;
@@ -292,7 +305,7 @@ html,body{margin:0;padding:0;overflow:hidden;background:#0b1020;font-family:'Ari
 <body>
 <div id="c"></div>
 <div id="tsTop" class="ts"></div><div id="tsBot" class="ts"></div>
-<div id="vig"></div><div id="hurt"></div><div id="flash"></div><div id="speed"></div>
+<div id="vig"></div><div id="hurt"></div><div id="flash"></div><div id="shock"></div><div id="speed"></div>
 <div id="lowhp"></div>
 <div id="hud">
  <div id="topbar">
@@ -689,7 +702,11 @@ const fill=new THREE.DirectionalLight(SKY.fill,SKY.fillI);scene.add(fill);scene.
 // rendered as a black cut-out — the one object the player looks at 100% of the time went
 // unreadable. A soft cool light now rides over the monster's camera-side shoulder, so the
 // face, chest and arms always catch a little light no matter where the sun is.
-const heroLight=new THREE.PointLight(0xd8e6ff,26,90,1.1);scene.add(heroLight);
+// R21: the 26/42/60 cd point light with decay 1.1 and a 90-115 m radius also lit every tower
+// within 40 m of the kaiju, which is why the night cities grew a blown-out BEIGE slab next to
+// the monster. Tighter radius, much steeper falloff, and the monster now carries its own
+// self-glow (see kaijuGlow) so it reads at midnight without washing the city.
+const heroLight=new THREE.PointLight(0xcfe0ff,22,44,1.9);scene.add(heroLight);
 const sun=new THREE.DirectionalLight(SKY.sun,2.6);sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.0009;sun.shadow.normalBias=0.6;
 sun.shadow.radius=2.2;
@@ -1365,6 +1382,9 @@ function buildKaiju(skinIdx){
   emissive:new THREE.Color(sk.spike),emissiveIntensity:0.18});
  mSpike.userData.baseEi=0.18;kj.spikeMats.push(mSpike);
  kj.glowMats=[mBody,mBelly];mBody.userData.baseEi=0;mBelly.userData.baseEi=0;
+ // R21: the night self-glow tints with the HIDE colour, not white — a cool white emissive
+ // bleached the green monster into a cream blob at midnight.
+ kj.glowCol=new THREE.Color(sk.body);
  const mWhite=new THREE.MeshStandardMaterial({color:0xfdfdff,roughness:0.25});
  const mDark=new THREE.MeshStandardMaterial({color:0x15152c,roughness:0.15});
  const mGlow=new THREE.MeshBasicMaterial({color:sk.eye});
@@ -1894,6 +1914,16 @@ function fireBreath(dt){
  addShake(dt*(hits?2.2:0.9));                     // a continuous rumble while the beam burns
  if(hits&&BREATH.hitT<=0){BREATH.hitT=0.24;sfx.beam();}
 }
+// R21: the kaiju carries a little self-illumination so it never becomes a black cut-out at
+// night and never depends on a point light that also blasts the towers next to it.
+function kaijuGlow(){
+ const base=[0,0.05,0.13][SKY_IDX]||0,fu=S.furyT>0;
+ for(const m of kj.glowMats){
+  if(fu){m.emissive.setHex(0xff6a12);m.emissiveIntensity=0.55;}
+  else{m.emissive.copy(kj.glowCol||WHITE);m.emissiveIntensity=base;}
+ }
+ for(const m of kj.spikeMats)m.emissiveIntensity=fu?2.4:m.userData.baseEi;
+}
 function endBreath(){
  if(!BREATH.on)return;
  BREATH.on=false;beamGrp.visible=false;beamLight.intensity=0;
@@ -1915,13 +1945,16 @@ function doRoar(){
  // nothing. It is now a physical event: a hard hit-stop, a lens punch, three shockwaves,
  // a street of dust blown radially, every civilian in earshot flattened and a shower of
  // debris lifting off the roofs.
- sfx.roar();sfx.thump(1.2);addShake(1.5);hitStop(0.16);
- flash(0.3,120);P.roarPunch=1;
+ sfx.roar();sfx.thump(1.2);addShake(1.9);hitStop(0.20);
+ flash(0.34,130);P.roarPunch=1;screenShock(1.25);
  shockwave(P.x,P.z,54,0xffe6a0,1.1);shockwave(P.x,P.z,34,0xffffff,2.0);shockwave(P.x,P.z,74,0xff9d3c,0.7);
- dustBurst(P.x,4,P.z,60,20,0.64,0.59,0.52);
- for(let i=0;i<18;i++){const a=rand(0,6.28),r=rand(8,34);
-  dustSys.spawn(P.x+Math.cos(a)*r,rand(0.5,4),P.z+Math.sin(a)*r,Math.cos(a)*16,rand(3,9),Math.sin(a)*16,
-   rand(1.4,2.6),rand(4,9),0.62,0.58,0.5,0,2);}
+ // R21: the roar dust now starts OUTSIDE the body and rolls outward, plus a second slower
+ // ring so the blast reads for a full second instead of one frame.
+ groundRing(P.x,P.z,11,26,54,15,[0.44,0.40,0.34]);
+ groundRing(P.x,P.z,7,17,36,7,[0.56,0.51,0.42]);
+ for(let i=0;i<20;i++){const a=rand(0,6.28),r=rand(12,34);
+  dustSys.spawn(P.x+Math.cos(a)*r,rand(0.5,5),P.z+Math.sin(a)*r,Math.cos(a)*18,rand(4,11),Math.sin(a)*18,
+   rand(2.0,3.6),rand(5,11),0.62,0.58,0.5,0,2);}
  for(const c of civs){const cx=c.horiz?c.pos:c.lane,cz=c.horiz?c.lane:c.pos;
   if(!c.dead&&c.down<=0&&Math.hypot(cx-P.x,cz-P.z)<38){c.down=2.0;c.spin=rand(-1,1);}}
  for(const b of BUILDINGS){if(b.alive&&Math.random()<0.25&&Math.hypot(b.x-P.x,b.z-P.z)<70)
@@ -2685,6 +2718,23 @@ let flashT=null;
 function flash(a,ms){const f=$('flash');f.style.transition='none';f.style.opacity=a;
  clearTimeout(flashT);flashT=setTimeout(()=>{f.style.transition='opacity .22s';f.style.opacity=0;},ms||50);}
 function comboMul(){return 1+Math.min(0.8,(S.combo-1)*0.1);}
+// R21 IMPACT LANGUAGE. Two things every heavy action now shares:
+//  (a) screenShock() — a screen-space ring that reads on ANY sky and at ANY camera angle
+//  (b) groundRing()  — dust thrown outwards on a CIRCLE at radius r0, i.e. OUTSIDE the
+//      monster's own body. The old bursts spawned at the kaiju's centre and were literally
+//      buried inside its torso, which is why the ROAR looked like a text label.
+let shockT=null;
+function screenShock(scale){
+ const el=$('shock');el.classList.remove('go');void el.offsetWidth;
+ el.style.setProperty('--s',scale||1);el.classList.add('go');
+ clearTimeout(shockT);shockT=setTimeout(()=>el.classList.remove('go'),600);
+}
+function groundRing(x,z,r0,r1,n,spd,col){
+ for(let i=0;i<n;i++){const a=rand(0,Math.PI*2),s=spd*rand(0.75,1.25);
+  dustSys.spawn(x+Math.cos(a)*r0,rand(0.3,1.6),z+Math.sin(a)*r0,
+   Math.cos(a)*s,rand(0.8,4),Math.sin(a)*s,rand(1.1,2.2),rand(2.6,5),
+   col[0],col[1],col[2],2.2,1.9);}
+}
 // ---------- difficulty ----------
 const DIFFS=[{k:'CASUAL',tm:1.3,dmg:0.6,rage:1.3},{k:'KAIJU',tm:1,dmg:1,rage:1},{k:'NIGHTMARE',tm:0.8,dmg:1.45,rage:0.8}];
 const diff=()=>DIFFS[save.opt.diff|0]||DIFFS[1];
@@ -2696,16 +2746,18 @@ function addRage(v){
  if(before<100&&S.rage>=100){showMsg('RAMPAGE FULL — PRESS E FOR FURY',1700);sfx.rageFull();flash(0.12,90);}
 }
 function startFury(){
- if(S.mode!=='play'||S.rage<100||S.furyT>0||S.won||P.dead)return;
+ if(S.mode!=='play'||S.furyT>0||S.won||P.dead)return;
+ // R21: pressing E at 20% rage used to do absolutely nothing at all — no sound, no message.
+ if(S.rage<100){showMsg('RAMPAGE '+Math.round(S.rage)+'% — KEEP SMASHING',750);sfx.beep();return;}
  S.furyT=11;S.rage=0;S.furyN++;
  S.slowmo=Math.max(S.slowmo,0.55);                 // a beat of slow-mo so the burst lands
  if(furyAura){furyAura.visible=true;}
  for(const m of kj.spikeMats)m.emissiveIntensity=2.4;
  for(const m of kj.glowMats){m.emissive.setHex(0xff6a12);m.emissiveIntensity=0.55;}
- sfx.fury();flash(0.46,200);addShake(1.3);hitStop(0.10);
+ sfx.fury();flash(0.46,200);addShake(1.6);hitStop(0.12);screenShock(1.35);
  $('furyTint').style.opacity=1;$('furyTag').classList.add('on');$('rageBar').classList.add('fury');
  shockwave(P.x,P.z,28,0xffd24a,1.5);shockwave(P.x,P.z,17,0xffffff,2.8);
- dustBurst(P.x,1.5,P.z,34,18,0.95,0.76,0.42);
+ groundRing(P.x,P.z,6,22,40,16,[0.95,0.72,0.38]);
  for(let i=0;i<26;i++){const a=rand(0,Math.PI*2),r=rand(4,13);
   sparkSys.spawn(P.x+Math.cos(a)*r,rand(1,4),P.z+Math.sin(a)*r,Math.cos(a)*10,rand(6,16),Math.sin(a)*10,
    rand(0.5,0.9),rand(2.5,5),1.9,1.2,0.35,-6,0);}
@@ -2717,8 +2769,7 @@ function endFury(){
  if(furyAura)furyAura.visible=false;
  if(furyRing)furyRing.visible=false;
  if(furyLight)furyLight.intensity=0;
- for(const m of kj.spikeMats)m.emissiveIntensity=m.userData.baseEi;
- for(const m of kj.glowMats)m.emissiveIntensity=m.userData.baseEi;
+ kaijuGlow();
 }
 let lastRage=-1,lastRageFull=false;
 function updateRageHUD(){
@@ -2810,8 +2861,15 @@ function bumpCombo(){
  $('comboMul').textContent='+$'+Math.round((comboMul()-1)*100)+'%';
  sfx.chain(S.combo);
 }
-function damagePlayer(d){
+function damagePlayer(d,sx,sz){
  if(P.dead||S.mode!=='play'||S.won)return;
+ // R21 FAIRNESS. On the night cities a standing-still player went 100 -> 0 in under five
+ // seconds: a shell, a missile and a gunship burst all landed on the same frame. Every hit
+ // now buys 0.75 s of invulnerability, the first 4 s of a level are a shield, and the frame
+ // flashes a red arc from the direction the shot came from so you know which way to run.
+ if((P.inv||0)>0)return;
+ P.inv=0.75;
+ if(sx!==undefined)hitDir(sx,sz);
  P.hp-=d*diff().dmg*MOD.edmg*(S.furyT>0?0.4:1);S.noDmgT=0;S.combo=0;$('comboChip').classList.remove('on');
  sfx.hurt();
  const h=$('hurt');h.style.opacity=1;setTimeout(()=>h.style.opacity=0,170);
@@ -2820,6 +2878,16 @@ function damagePlayer(d){
  dustBurst(P.x,7,P.z,12,7,0.72,0.26,0.26);
  sparkBurst(P.x,P.y+8,P.z,10,0xff5533);
  if(P.hp<=0){P.hp=0;P.dead=true;sfx.roar();setTimeout(()=>{if(S.endless)endEndless();else endLevel(false);},900);showMsg('KAIJU DOWN!',1400);}
+}
+// R21: a red arc on the screen edge pointing at whatever just shot you
+let dirT=null;
+function hitDir(sx,sz){
+ let el=$('dmgDir');
+ if(!el){el=document.createElement('div');el.id='dmgDir';document.body.appendChild(el);}
+ // conic 0 deg points UP the screen = straight ahead of the lens; +deg is clockwise = right
+ const deg=((Math.atan2(sx-P.x,sz-P.z)-camYaw)*180/Math.PI+540)%360-180;
+ el.style.transform='rotate('+deg+'deg)';
+ el.style.opacity=1;clearTimeout(dirT);dirT=setTimeout(()=>el.style.opacity=0,420);
 }
 const _bc=new THREE.Color(),_tc=new THREE.Color();
 function damageBuilding(b,dmg){
@@ -2888,15 +2956,18 @@ function stompImpact(){
  // R11: the landing left no mark. A crater scorch, a ring of thrown slabs and a grit wall
  // make the SLAM the heaviest single action in the game.
  addScorch(P.x,P.z,rand(15,19));
- shockwave(P.x,P.z,30,0xffb060,2.2);
- for(let i=0;i<14;i++){const a=rand(0,6.28),r=rand(6,17);
-  dustSys.spawn(P.x+Math.cos(a)*r,0.8,P.z+Math.sin(a)*r,Math.cos(a)*rand(6,14),rand(2,6),Math.sin(a)*rand(6,14),
-   rand(0.7,1.2),rand(4,8),0.62,0.57,0.5,1,1.2);}
- for(let i=0;i<8;i++){const a=rand(0,6.28),r=rand(4,12);
-  debris(P.x+Math.cos(a)*r,1,P.z+Math.sin(a)*r,2,0x8b8577,rand(6,14),rand(6,14));}
- dustBurst(P.x,1,P.z,46,17,0.60,0.55,0.48);
- sparkBurst(P.x,1.5,P.z,16,0xffd48a);
- addShake(1.05);hitStop(0.075);sfx.slam();flash(0.16,70);
+ shockwave(P.x,P.z,30,0xffb060,2.2);shockwave(P.x,P.z,44,0xffffff,3.4);
+ // R21: the SLAM was the heaviest action in the game and looked like a dropped box — the
+ // dust was spawned under the belly and the additive rings disappear in daylight. It now
+ // throws a full circle of grit past the feet, a screen shock and a real camera kick.
+ groundRing(P.x,P.z,7,20,50,17,[0.40,0.36,0.30]);
+ groundRing(P.x,P.z,3,11,26,8,[0.54,0.49,0.40]);
+ for(let i=0;i<10;i++){const a=rand(0,6.28),r=rand(6,17);
+  debris(P.x+Math.cos(a)*r,1,P.z+Math.sin(a)*r,2,0x8b8577,rand(9,20),rand(9,20));}
+ sparkBurst(P.x,1.5,P.z,22,0xffd48a);
+ screenShock(0.95);
+ addShake(1.5);hitStop(0.11);sfx.slam();flash(0.2,90);
+ popup(P.x,P.y+9,P.z,'SLAM!','#ffd15a',true);
  for(const b of BUILDINGS){if(!b.alive)continue;
   const dx=clamp(P.x,b.x-b.w/2,b.x+b.w/2)-P.x,dz=clamp(P.z,b.z-b.d/2,b.z+b.d/2)-P.z;
   const dist=Math.hypot(dx,dz);
@@ -3236,6 +3307,7 @@ function startLevel(n){
  S.alert=0;S.kills=0;S.cars=0;S.paused=false;S.fireGate=2.0;S.fireGap=Math.max(1.15,2.7-S.lv*0.22);
  S.endless=false;END=null;$('timeLbl').textContent='TIME';$('retryBtn').textContent='Retry';
  P.x=0;P.z=0;P.y=0;P.vx=P.vz=P.vy=0;P.hp=100;P.dead=false;P.grounded=true;P.yaw=Math.PI*0.25;
+ P.inv=4;   // R21: four seconds of spawn shield — you used to be shelled before the level finished loading
  P.slamming=false;P.squash=0;P.walk=0;P.lean=0;P.crouch=0;P.jaw=0;
  kaiju.position.set(0,0,0);kaiju.rotation.set(0,P.yaw,0);kaiju.scale.setScalar(KJS);
  P.stam=100;P.dashT=0;P.dashCd=0;$('speed').style.opacity=0;
@@ -3673,6 +3745,7 @@ function update(dt){
    dustBurst(P.x+Math.cos(a)*r,0.5,P.z+Math.sin(a)*r,5,4.5,0.78,0.73,0.64);}
  }
  // ----- regen -----
+ if(P.inv>0)P.inv-=dt;
  S.noDmgT+=dt;if(S.noDmgT>5&&P.hp<100&&!P.dead)P.hp=Math.min(100,P.hp+3.2*dt);
  // low-health heartbeat
  if(P.hp<38&&!P.dead){S.beatT=(S.beatT||0)-dt;
@@ -4165,11 +4238,12 @@ const mechBox={x:0,z:0,w:15,d:15,h:25,sh:1,alive:true};
 // game — was off the top of the screen. The lens now sits at CHEST height and the look point
 // is lifted to the HEAD, so the camera looks slightly UP at the monster: it towers, the jaw is
 // in profile and the street still runs away under it.
-const CAMH=1.6,CAMD=46;
-// R20: THREE-QUARTER BIAS, widened and made deliberate. 34 deg still read as "behind"; 60 deg
-// is a true flank shot. Two slow harmonics (63 s + 17 s) make the arm drift round the shoulder
-// over a run instead of holding one angle forever.
-const SIDE=1.05,SIDEW=0.30,SIDEF=0.10,SIDEW2=0.13,SIDEF2=0.37;
+const CAMH=1.6,CAMD=38;
+// R21: THREE-QUARTER BIAS. 60 deg still read as "behind the skull" in every screenshot; 78 deg
+// is a true PROFILE — jaw, snout and the street ahead are all in frame while the kaiju walks
+// away from the lens. The slow harmonics are halved so the arm holds that profile instead of
+// drifting back round behind the monster over a run.
+const SIDE=1.48,SIDEW=0.12,SIDEF=0.10,SIDEW2=0.06,SIDEF2=0.37;
 let sideSgn=1;
 const camP={a:0,d:CAMD,l:0,hits:0};let camPickT=0;
 // is the straight line a->b free of buildings? (sampled; buildings are axis-ish boxes)
@@ -4286,7 +4360,9 @@ function updateCamera(dt){
   const end=S.mode==='end';
   // R20: a defeated monster is folded into a 10 m heap, so the loss shot pulls back and drops
   // the look point — otherwise the camera frames empty sky over a corpse behind the card.
-  const R=end?(S.won?58:68):46,H=end?(S.won?16:11):22;
+  // R21: at 68 m the collapsed heap sat BEHIND the panel's right edge with its head clipped
+  // by the card. The loss shot is tighter, lower and pushes the hero further right.
+  const R=end?(S.won?54:48):42,H=end?(S.won?15:9):19;
   // R20: the menu and result cameras drifted to whatever angle happened to be clear, which on
   // the result card meant the BACK of the skull. They now settle onto a front three-quarter of
   // the monster's own heading, so the face is always what the card is talking about.
@@ -4298,11 +4374,11 @@ function updateCamera(dt){
   // push the framing so the hero sits in the RIGHT column and the copy owns the left
   // a FIXED lateral offset in metres, not a fraction of R: the card owns the left 44% of the
   // screen no matter how far the lens pulls back, so the hero has to clear it by a distance.
-  const off=end?-22:-R*0.27;
+  const off=end?(S.won?-24:-21):-R*0.27;
   const rx=Math.cos(a),rz=-Math.sin(a);
-  _look.set(P.x+rx*off,P.y+(end?(S.won?13.5:7.5):11.5),P.z+rz*off);
+  _look.set(P.x+rx*off,P.y+(end?(S.won?13:8.5):11.5),P.z+rz*off);
   camera.lookAt(_look);
-  const wantFov=end?42:42;
+  const wantFov=46;
   if(Math.abs(camera.fov-wantFov)>0.01){camera.fov=wantFov;camera.updateProjectionMatrix();}
   setSun();
   // key + rim from the camera side so the hero never sits in flat shadow on the menus
@@ -4316,8 +4392,10 @@ function updateCamera(dt){
  // R11: frame point AHEAD of the kaiju, scaled with speed. Looking at the monster's own chest
  // put 40 m of back-and-tail in the middle of the screen and hid the block you were walking
  // into; leading the lens pushes the monster into the lower third and shows the street ahead.
- const lead=5+clamp(spd,0,26)*0.5+(P.dashT>0?5:0);
- let lx=P.x+f.x*lead,lz=P.z+f.z*lead,ly=P.y*0.4+15.6;
+ // R21: the lead used to throw the monster into the corner of the frame at a 38 m arm, so
+ // the whole shot was the tail end of a small green box. It is now barely half as long.
+ const lead=2.5+clamp(spd,0,26)*0.24+(P.dashT>0?3:0);
+ let lx=P.x+f.x*lead,lz=P.z+f.z*lead,ly=P.y*0.4+14.6;
  // the side bias flips sign only once the monster has really turned round (hysteresis),
  // so the arm never snaps through the back of the skull mid-turn
  {const rel=((camYaw+Math.PI)-camS.orbit+Math.PI*3)%(Math.PI*2)-Math.PI;
@@ -4360,24 +4438,29 @@ function updateCamera(dt){
  // solver swung all the way round to a dead-behind shot and STAYED there — that is why every
  // run looked like the back of a skull. Nudges only: if the flank is blocked the arm DOLLIES
  // IN, it never abandons the three-quarter.
- const ANG=BREATH.on?[0,0.24,-0.24]:[0,0.2,-0.2,0.42,-0.42];
+ const ANG=BREATH.on?[0,0.18,-0.18]:[0,0.15,-0.15,0.32,-0.32];
  const prevO=camP.a-baseA;
  let bestScore=-1e9,bestO=0,bestD=wantD,bestLift=0;
  const ax=lx,ay=ly+2.0,az=lz;                 // look from the chest, not the feet
  for(let i=0;i<ANG.length;i++){
   const o=ANG[i],a=baseA+o,hx=Math.sin(a),hz=Math.cos(a);
   let d=0,lift=0;
-  for(let k=0;k<5;k++){                       // 1.00 -> 0.60 of the ideal distance
-   const dd=wantD*(1-k*0.10);
+  // R21: EIGHT dolly steps down to 0.44 before we ever think about lifting. The old solver
+  // gave up after five and reached for a 3-9 m crane, which is what turned half of every
+  // level into a bird's-eye view of the back of the skull.
+  for(let k=0;k<8;k++){
+   const dd=wantD*(1-k*0.08);
    if(segClear(camObs,ax,ay,az,ax+hx*dd,ay+CAMH,az+hz*dd)){d=dd;break;}
   }
-  if(!d)for(const L of[3,6,9]){               // last resort: a small lift, never a bird's eye
-   const dd=wantD*0.6;
+  if(!d)for(const L of[2.5,5]){               // last resort: a tiny lift, never a bird's eye
+   const dd=wantD*0.46;
    if(segClear(camObs,ax,ay,az,ax+hx*dd,ay+CAMH+L,az+hz*dd)){d=dd;lift=L;break;}
   }
-  if(!d){d=wantD*0.55;lift=8;}
+  if(!d){d=wantD*0.42;lift=7;}
   const da=Math.abs(((a-camS.orbit+Math.PI*3)%(Math.PI*2))-Math.PI);
-  let sc=(d/wantD)*400-da*90-lift*80-Math.abs(o)*70;
+  // R21: distance is cheap, HEIGHT is expensive (260 vs 80). Closing in 20 m costs the same
+  // as gaining 4 m of altitude, so the arm now hugs the street instead of craning over it.
+  let sc=(d/wantD)*520-da*90-lift*260-Math.abs(o)*70;
   if(Math.abs(o-prevO)<0.14)sc+=150;          // hysteresis: keep the angle we are holding
   if(sc>bestScore){bestScore=sc;bestO=o;bestD=d;bestLift=lift;}
  }
@@ -4385,7 +4468,7 @@ function updateCamera(dt){
  }
  const bestA=camP.a,bestD=camP.d,bestLift=camP.l;
  camS.orbit=lerpAngle(camS.orbit,bestA,Math.min(1,dt*5.5));
- camS.dist=bestD<camS.dist?lerp(camS.dist,bestD,Math.min(1,dt*14)):lerp(camS.dist,bestD,Math.min(1,dt*3.0));
+ camS.dist=bestD<camS.dist?lerp(camS.dist,bestD,Math.min(1,dt*18)):lerp(camS.dist,bestD,Math.min(1,dt*1.8));
  camS.lift=lerp(camS.lift,bestLift,Math.min(1,dt*4.5));
  // R20-A: the forward LEAD is tuned for a 46 m arm. When a tower forces the arm to shorten the
  // same lead throws the kaiju into the bottom corner of the frame with a facade filling the
@@ -4397,12 +4480,12 @@ function updateCamera(dt){
  // R20-B: last-resort wall-hug repair. The flank arm parks in doorways and the sideways shove
  // below then lands the lens flat against a facade, which is what filled the frame with a
  // wall on the night cities. Climb the arm a little instead — but only as a last resort.
- for(let q=0;q<9;q++){
+ for(let q=0;q<6;q++){
   let bad=false;
   for(let k2=0;k2<camObs.length;k2++){const b=camObs[k2];
-   if(Math.abs(_want.x-b.x)<b.w/2+5&&Math.abs(_want.z-b.z)<b.d/2+5&&_want.y<b.h*b.sh+3){bad=true;break;}}
+   if(Math.abs(_want.x-b.x)<b.w/2+2.5&&Math.abs(_want.z-b.z)<b.d/2+2.5&&_want.y<b.h*b.sh+2){bad=true;break;}}
   if(!bad)break;
-  camS.lift=Math.min(camS.lift+4,20);
+  camS.lift=Math.min(camS.lift+3,9);
   _want.y=ly+CAMH+camS.lift;
  }
  // if smoothing would drag the camera through a wall, snap instead of sliding
@@ -4532,10 +4615,19 @@ function frame(now){
  // R20: a 26 cd hero light left the kaiju a near-black cut-out on the night cities. It now
  // scales with the sky (night needs 3x the punch) and rides higher so it washes the whole
  // body instead of one shoulder.
- {const dx=camera.position.x-P.x,dz=camera.position.z-P.z,l=Math.hypot(dx,dz)||1;
-  heroLight.position.set(P.x+dx/l*17,P.y+16,P.z+dz/l*17);
-  heroLight.intensity=[26,42,60][SKY_IDX]||26;
-  heroLight.distance=SKY_IDX===2?115:90;}
+ if(S.mode!=='play'){
+  // R21: the result card was lit like midnight — the hero was a dark shape behind a dark
+  // panel. The card gets its own key light from the lens side.
+  const dx=camera.position.x-P.x,dz=camera.position.z-P.z,l=Math.hypot(dx,dz)||1;
+  heroLight.position.set(P.x+dx/l*9,P.y+14,P.z+dz/l*9);
+  heroLight.intensity=26;heroLight.distance=40;
+ }else{
+  const dx=camera.position.x-P.x,dz=camera.position.z-P.z,l=Math.hypot(dx,dz)||1;
+  heroLight.position.set(P.x+dx/l*11,P.y+15,P.z+dz/l*11);
+  heroLight.intensity=[16,30,52][SKY_IDX]||16;
+  heroLight.distance=SKY_IDX===2?52:44;
+ }
+ kaijuGlow();
  // cloud drift (R17): the sky was a static gradient with no motion at all
  for(const g of clouds){g.position.x+=g.userData.v*dt*1.6;if(g.position.x>250)g.position.x=-250;}
  updateSys(dustSys,dt);updateSys(sparkSys,dt);
