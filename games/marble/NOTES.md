@@ -1,99 +1,116 @@
 # Marble Labyrinth — iteration notes
 
-## Round 15 (full-playthrough polish: start → win → restart, every rough edge)
+## Round 16 (bugs, controls, camera and game feel)
 
-### The 10 worst things at the start of the round
-1. **Board 1 was still the hardest thing in the first 10 seconds** (open since
-   R12): start cell hugged a hole and both shelf gaps were 3 cells wide.
-2. **Grid cards lied**: "55s cap" ran into the best time as "555 cap41.00",
-   and long single words were clipped by the flex name box ("Counterweights"
-   read as "ounterweights").
-3. **The tray never moved with the plate** (open since R11) — at full tilt a
-   dark wedge opened under the near rail.
-4. **The spare-board stack still read as a floating dark slab** (open R11/R14).
-5. **The seesaw was half a mechanic**: no sound under load, no way to rest
-   mid-crossing, so it was a dare, not a puzzle.
-6. **The skim had no HUD presence**: the chip only lit on a chain and the
-   toast fired once ever; there was no goal attached to skims.
-7. **No sealed-cup board had ever been won by anything** — the test bot
-   ignored gems entirely, so 34/46/48/50/53/55 were argued-solvable only.
-8. **The bot dropped constantly** because its BFS walked hole-adjacent cells.
-9. **Board 58's start (when I first added it) was inside a sealed wall
-   pocket** — proof that new boards need a real solvability check, not a
-   sweep-only check (sweep only catches throws).
-10. **Star thresholds everywhere are suspect** — nobody has measured since
-    R11 and the skim changed every optimal line.
+### The 10 worst things I saw when I started this round
+1. **THE FRAME WAS WRONG.** The camera fit only measured the tray lying flat.
+   Tilt 10° and a corner lifts 1.3 world units, so the near rail slid off the
+   bottom of the screen *exactly when the player was doing the one thing the
+   game is about*. Every tilt shot had a rail cut off.
+2. **The marble would not stop.** Measured on the old build: 0.9 s to reach
+   speed, then **1.7 s of coasting after you let go of the keys**. A tap threw
+   you two cells. That single number is most of "this feels janky".
+3. **Gems needed surgical precision.** The test bot orbited a gem on board 1
+   for 28 seconds without collecting it — it hovered 0.6-0.7 out of a 0.54
+   pickup radius. A player would feel the same thing.
+4. **Speed had no texture.** The only dust in the game came off a wall knock,
+   so at 9 u/s the board looked as dead as at 0. The speed streak fired above
+   6.2 u/s, which the ball barely ever reached.
+5. **The player's marble was the least visible object on the board** — the
+   "you are here" lamp was 0.13-0.29 opacity on a lit maple plate.
+6. **The HUD printed noise where the eye lands.** A five-line 8px economy note
+   sat directly under the live score, and the star target appeared twice
+   ("3★ UNDER 17S" + "★★★") with no live indication of progress.
+7. **Board 1's 3★ gate (18 s) had never been run by anything.** The bot needs
+   20 s just to reach the gem. The first board gated the first minute.
+8. **The camera lagged a fixed beat behind the ball**, so at speed the corridor
+   you were about to enter was off the edge of the frame.
+9. **The follow was tuned for a flat board.** Combined with (1) it made the
+   clipping worse on every aspect.
+10. **Two mechanics still had no feedback of their own** (notch, warden) and
+    there had been no new board in the cabinet since round 15.
 
 ### What changed
-**Board 1 rebuilt**: shelves now reach the walls (two 5-cell doors,
-alternating sides), the only holes are the three in the middle band, plus a
-gem in the far corner and a checkpoint pin in the middle row. Bot: 0 drops
-over 25 s, 3 stars still earnable.
+**THE FRAME (1, 9).** `FIT_PTS` now also projects every tray corner at full tilt
+on both axes (6 tilt combinations × 4 corners) and the fit runs against a real
+margin (0.945/0.935 at 16:9, 0.90/0.92 narrow). The tray is fully on screen at
+every tilt at every aspect — verified at 1280×720 and 900×600.
 
-**New mechanic — THE NOTCH.** `seesaws:[{..., notch:true}]`: a brass cradle
-wedge under the pivot; stand within 20 % of the middle and the plank settles
-LEVEL. The middle of a notched plank is now a place to WAIT — which turns
-crossings into timing puzzles instead of dares. A loaded plank also CREAKS
-(new `SFX.creak`, throttled, quiet).
+**THE BRAKE (2).** `stepBall` adds up to +3.6 of rolling drag when no key is
+held, the board is flat, and it is not a swell/mirror board. Coast time dropped
+from 1.7 s to ~0.55 s (re-measured with the same probe). Tilted boards and
+rolling decks are untouched, so no line that needed momentum lost it.
 
-**Three new boards, all open from the grid (58 total):**
-- **56 Frost Plank** — ice column with no brakes feeding two chasm planks;
-  the second carries the notch. Ice × seesaw is the fresh idea.
-- **57 High Wire** — the notch as the puzzle: notched plank over a chasm,
-  warden on a fixed rhythm below, 3 gems sealing the cup.
-- **58 The Reckoning** — finale: jaws on the one-cell chute to the cup,
-  plain seesaw with a gem ON the plank, pinball apron, 3 sealed-cup gems.
-  (Fixed after testing: start and one gem were in sealed wall pockets.)
+**LOOK-AHEAD (8).** The camera now leans into the ball's velocity (±1.5 world
+units, 2.6/s smoothing) on top of the position follow, and the follow itself is
+slightly reduced. A fast line now reads as a fast line.
 
-**Shot.mjs bot upgraded (test tooling)**: two-pass BFS that prefers routes
-with a cell of clearance from every hole, and a GEM-SEEKING mode — it now
-chases the nearest live gem before the goal (`info()` exposes `gemPos`).
-It collected a gem and lit the pin on 56 in testing.
+**PICKUP MAGNET (3).** Gems, checkpoint pins, keys and the next waypoint draw
+the ball in over their last cell (1.30/1.05 radius, 6-9 u/s²). The gem radius
+went 0.54 → 0.62. The bot now collects on the first pass, on every board.
 
-**Tray follows the plate** at 0.62× tilt (with 0.10 of slack) — the seam
-stays closed at full lean, at every aspect.
+**ROLL DUST + SMEAR (4, 5).** Every surface throws its own stuff off the back
+of the ball — sawdust off varnish, ice glitter, mud clods — every 50 ms above
+1.4 u/s, and a soft additive smear above 4.4 u/s. Trail sprites are bigger and
+shorter so they overlap into a smear instead of a dotted line. The you-are-here
+lamp is now 0.26-0.60 and grows with speed.
 
-**Cards fixed**: name box is grid-centred with `overflow-wrap:anywhere`
-(no clipped first letter); the "55s cap" token is its own bordered token
-with real spacing, so "555 cap41.00" is gone. Grid fits 58 cards at
-1280×720 and 900×600, nothing cut off.
+**HUD (6).** The economy note is gone. In its place is a **par bar**: a live
+fill with brass ticks at the 3★ and 2★ thresholds, coloured green → amber →
+red, plus a one-line verdict ("on pace for 3★" / "3★ lost · 2★ under 45s").
+Updated every frame.
 
-**Skim now has a goal**: the combo chip shows `x4 · 6 skims` live from the
-first skim, and 5 skims in one run pays a "RIM RUNNER +275" bonus with a
-toast and chime.
+**Board 1 (7).** 3★ moved 18 s → 26 s, 2★ 34 s → 45 s.
 
-**Stack grounded**: contact-shadow blob on the desk plus a small warm glint
-light — it reads as a stack lying on the bench now.
+**Tilt attack** 34 → 52 /s — the plate answers the key in ~60 ms.
+
+**Two new boards, both open from the grid (60 total):**
+- **59 The Sorting Line** — the first board where the FLOOR is the player: two
+  full-width conveyors running opposite ways, and a tipping plank (the second
+  one notched) in each half. You cross with a speed you did not choose.
+- **60 Crossfire** — the new hardest. The plate is cut into three bands by two
+  shelves with narrow doors, and **two** crusher bars rake the middle — one
+  along z, one along x — so the middle is a grid of danger, not a line. The
+  outer ring is safe and leads nowhere.
 
 ### Verified with shot.mjs
-- `__M.sweep()`: 58 boards, 0 errors. No console errors on ANY shot this
-  round: start screen, board 1 (built + 25 s bot), boards 56/57/58 played by
-  the bot, win panel, pause panel, grid at 1280×720 and 900×600.
-- Win panel (tp-cheat on board 1): 3 stars, medals, Next/Replay/Levels all
-  correct. Pause panel correct.
+- `__M.sweep()`: **60 boards, 0 errors.** No console errors on any shot this
+  round: menu at 1280×720 and 900×600, board 1 played with the keys, tilt held
+  both ways, speed run, gem magnet, win panel, pause, boards 59 and 60 rolled.
+- Physics probe (page eval, 150 ms samples): accel 0→8.5 u/s in 1.67 s
+  (unchanged), stop 1.7 s → 0.55 s.
+- Grid at 60 cards fits 1280×720 and 900×600 with nothing cut off.
 
-### Still weak (honest list for round 16)
-- **Star thresholds are still unmeasured.** 54/55/56/57/58 are guesses; the
-  bot now collects gems, so a measured pass is finally possible — nobody has
-  done it. Do it and commit the numbers.
-- **The bot still cannot WIN a sealed board** (it hoovers near gems: on 58 it
-  parked at the gem cell without always collecting). Gem pickup needs a
-  slower-approach waypoint or the bot needs to slow near the target.
-- **Board 58 has never been completed by anything** — only pathed. Its three
-  gems (apron corner, middle band, on the plank) are argued-solvable.
-- **The notch has no feedback of its own**: no sound when the plank CLICKS
-  into the cradle, no visual when it rests (emissive could go cool/level).
-- **The warden is a plain black ball** — the least-designed prop on the
-  board; it needs eyes/a lamp/a trail to read as a hazard.
-- **No ghost/replay of the best run** and no per-board personal-best line.
-- **Seesaw pits are still one cell deep** — the chasm reads as a slot from a
-  low camera angle.
-- **Skim counter is per-run only** — no best-chain saved to localStorage.
-- **The grid's last row is 6 of 13** (58 boards); cosmetic.
-- **`__M.mock()` pips**: fine now that spacing is fixed, but the mock still
-  fabricates gem counts; a `mockReal()` from measured data would be honest.
+### Still weak (honest list for round 17)
+- **Star thresholds are still mostly guesses.** Only board 1 was touched, and
+  by eye. 2-59 have never been timed by anything that could beat them. This has
+  been the #1 unresolved item since R11 — please actually measure and commit.
+- **The test bot cannot beat a belt or a sweeper.** It walked into board 59's
+  leftward conveyor and pinned itself on the wall for 16 s, and it cannot read
+  board 60's bars at all. Every "solvable" claim for 59/60 is still argued from
+  the geometry, not driven. A belt-aware / phase-aware bot is the only way to
+  earn that claim.
+- **Board 60 may be unfairly lethal.** Two crossing bars plus a pinch rule can
+  kill you with no frame of warning in the door columns. It needs a telegraph
+  (a painted beat, or a bar that slows at the ends) before it is fair.
+- **The notch still has no feedback** — no CLICK into the cradle, no cool
+  emissive when it rests. Open since R15.
+- **The warden is still a plain black ball** — the least-designed prop on the
+  board. Open since R15.
+- **Seesaw pits are still one cell deep**, so the chasm reads as a slot from a
+  low camera angle. Open since R15.
+- **No ghost/replay of the best run.** Open since R15.
+- **The `#scoreNote` removal left the timer box slightly bottom-heavy** — the
+  par bar and "drops 0" are now the last two rows and the spacing between them
+  is loose.
+- **A single bright white blob appeared once** near the tray's front-left corner
+  in one frame of a 45 s bot run and I could not reproduce it. Probably a
+  mis-scaled additive sprite; worth a hunt.
+- **The grid's last row is 12 of 15** (60 boards) — cosmetic.
 
 ### Earlier rounds (condensed)
+- **R15** board 1 rebuilt, THE NOTCH, boards 56-58, tray follows the plate,
+  card text fixes, skim goal, stack grounded.
 - **R14** skim (rim-run payday), seesaws, boards 54-55, bench props, camera
   aspect fit.
 - **R13** flippers, boards 51-53, the whole-cabinet finale.
