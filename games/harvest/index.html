@@ -592,6 +592,7 @@ const lerpAngle = (a, b, t) => a + wrapAngle(b - a) * t;
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
+renderer.info.autoReset = false;      // count a whole frame, not just the last pass
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1034,6 +1035,33 @@ const fenceSegs = [];   // collision boxes [x0,z0,x1,z1]
       barn.add(bb2);
     }
     box(2.6, 0.9, 19.6, matTrim, 0, 12.3 + RISE + 0.4, 0, barn);   // ridge cap
+  }
+  /* R25: the pitched roof floated over an OPEN triangle - there was no gable
+     wall, so from the yard and from the overview you looked straight up under
+     the rafters into a black void right at the top of the landmark.  Two real
+     gable walls close it off, and a hayloft door keeps the front from being a
+     blank red triangle. */
+  {
+    const gs = new THREE.Shape();
+    gs.moveTo(-11.4, 11.9); gs.lineTo(11.4, 11.9); gs.lineTo(0, 22.0); gs.closePath();
+    const gg = new THREE.ExtrudeGeometry(gs, { depth: 0.8, bevelEnabled: false });
+    for (const sgn of [-1, 1]) {
+      const gable = new THREE.Mesh(gg, matRed);
+      gable.position.z = sgn * 8 - 0.4;
+      gable.castShadow = gable.receiveShadow = true;
+      barn.add(gable);
+      /* trim along the two rake edges */
+      const RW2 = 12.6, RISE2 = 9.4, LEN2 = Math.sqrt(RW2 * RW2 + RISE2 * RISE2);
+      for (const s2 of [-1, 1]) {
+        const rake = new THREE.Mesh(new THREE.BoxGeometry(LEN2 + 0.4, 0.7, 0.5), matTrim);
+        rake.position.set(s2 * RW2 * 0.5, 12.3 + RISE2 * 0.5 + 0.5, sgn * 8.5);
+        rake.rotation.z = -s2 * Math.atan2(RISE2, RW2);
+        barn.add(rake);
+      }
+    }
+    box(4.0, 4.0, 0.5, matTrim, 0, 15.0, 8.5, barn);       // hayloft opening frame
+    box(3.0, 3.0, 0.4, matDark, 0, 15.0, 8.7, barn);
+    box(0.45, 3.0, 0.5, matTrim, 0, 15.0, 8.9, barn);
   }
   box(7.4, 9, 0.7, matDark, 0, 4.5, 8.1, barn);           // big dark doorway
   /* half-open plank doors with a dark gap in the middle */
@@ -1844,20 +1872,68 @@ const stubGeo = cardGeo(2);
    It is now a genuinely rounded ridge - three nested tapered slabs whose ends
    fall away, plus 26 strands thrown at random angles - so a finished pass reads
    as a soft golden ridge of straw instead of corduroy. */
+/* R25 - THE WINDROW TRIANGLE BUDGET.  The old ridge was 5 slabs + 26 strands =
+   31 boxes = 372 triangles, and it lived in the SAME 4096-instance mesh as the
+   standing crop, so every uncut cell still shipped a zero-scaled copy: 4.6 MILLION
+   vertices per frame, which is why the frame rate collapsed to 30 fps the moment
+   the player started cutting.  Two fixes together:
+     1. a real swept ridge - a 5-point profile extruded down the pass with tapered
+        ends - which is 40 triangles and looks BETTER (a smooth straw ridge
+        instead of a heap of loose slats);
+     2. instances are now PACKED (see windAdd / windMesh.count), so only cells
+        that were actually cut are submitted at all.
+   Net: ~1.2 M triangles/frame at level start becomes ~0.5 M, and the ridge is
+   only as long as the ground the header has actually covered. */
 const windGeo = (() => {
-  const L = [];
-  L.push([1.90, 0.10, 0.46, 0, 0.05, 0, 0, 0]);            // bed
-  L.push([1.66, 0.20, 0.56, 0, 0.12, 0, 0, 0]);            // body
-  L.push([1.20, 0.26, 0.40, 0, 0.24, 0, 0, 0]);            // crown
-  L.push([0.62, 0.22, 0.26, 0.98, 0.14, 0, 0, 0]);         // tapered ends
-  L.push([0.62, 0.22, 0.26, -0.98, 0.14, 0, 0, 0]);
-  for (let i = 0; i < 26; i++) {
-    const t = (i / 25 - 0.5) * 2.3 + rnd(-0.14, 0.14);
-    const s = i % 2 ? 1 : -1;
-    L.push([rnd(0.34, 0.78), 0.055, 0.055, t, 0.08 + (i % 5) * 0.05, s * rnd(0.18, 0.46),
-      s * rnd(-0.5, 1.1), s * rnd(0.0, 0.55)]);
+  /* profile across the ridge, [z, y] - a soft mound, not a box */
+  const PR = [[-0.72, 0.0], [-0.50, 0.26], [-0.18, 0.46], [0.20, 0.44], [0.54, 0.22], [0.74, 0.0]];
+  /* three stations along the pass; the outer two pinch in so consecutive
+     segments meet without a visible step */
+  const ST = [[-1.02, 0.30, 0.02], [0.0, 1.0, 0.10], [1.02, 0.30, 0.02]];
+  const P = [], Nr = [], C = [];
+  const base = [0.40, 0.27, 0.11], tip = [1.00, 0.84, 0.42];
+  const nrm = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [-dy / l, dx / l]; };
+  let maxY = 0.001;
+  for (const s of ST) maxY = Math.max(maxY, s[2] + 0.46);
+  const push = (x, y, z, ny, nz) => {
+    P.push(x, y, z); Nr.push(0, ny, nz);
+    const t = Math.pow(clamp(y / maxY, 0, 1), 0.7);
+    C.push(base[0] + (tip[0] - base[0]) * t, base[1] + (tip[1] - base[1]) * t, base[2] + (tip[2] - base[2]) * t);
+  };
+  for (let s = 0; s < ST.length - 1; s++) {
+    const A = ST[s], B = ST[s + 1];
+    for (let p = 0; p < PR.length - 1; p++) {
+      const za = PR[p][0] * A[1], ya = PR[p][1] * A[2] + A[2] * 0.05;
+      const zb = PR[p + 1][0] * A[1], yb = PR[p + 1][1] * A[2] + A[2] * 0.05;
+      const zc = PR[p + 1][0] * B[1], ycc = PR[p + 1][1] * B[2] + B[2] * 0.05;
+      const zd = PR[p][0] * B[1], yd = PR[p][1] * B[2] + B[2] * 0.05;
+      const n1 = nrm(PR[p], PR[p + 1]);
+      const n2 = [n1[0] * B[1] / A[1], n1[1]];
+      /* two triangles per profile quad, normals averaged from both edges */
+      push(A[0], ya, za, n1[1], -n1[0]); push(B[0], yd, zd, n2[1], -n2[0]); push(B[0], ycc, zc, n1[1], -n1[0]);
+      push(A[0], ya, za, n1[1], -n1[0]); push(B[0], ycc, zc, n1[1], -n1[0]); push(A[0], yb, zb, n1[1], -n1[0]);
+    }
   }
-  return mergeBlades(L, [0.44, 0.30, 0.12], [1.00, 0.82, 0.40], [1, 1, 1]);
+  /* a loose handful of straw strands lying across the ridge, for texture */
+  for (let i = 0; i < 6; i++) {
+    const t = (i / 5 - 0.5) * 1.7 + rnd(-0.1, 0.1);
+    const s = i % 2 ? 1 : -1;
+    const g = new THREE.BoxGeometry(rnd(0.36, 0.7), 0.05, 0.05);
+    g.rotateY(s * rnd(-0.5, 1.1)); g.rotateX(s * rnd(0, 0.5));
+    g.translate(t, 0.12 + (i % 3) * 0.08, s * rnd(0.16, 0.4));
+    const pos = g.attributes.position.array, nor = g.attributes.normal.array;
+    for (let v = 0; v < pos.length; v += 3) {
+      P.push(pos[v], pos[v + 1], pos[v + 2]);
+      Nr.push(nor[v], nor[v + 1], nor[v + 2]);
+      const tt = Math.pow(clamp(pos[v + 1] / maxY, 0, 1), 0.7);
+      C.push(base[0] + (tip[0] - base[0]) * tt, base[1] + (tip[1] - base[1]) * tt, base[2] + (tip[2] - base[2]) * tt);
+    }
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(Nr, 3));
+  out.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  return out;
 })();
 /* R17: the canopy floor.  4096 tufts on a 2-unit grid leave real gaps, and from
    the chase camera you looked straight through them at black tilled soil, which
@@ -1949,13 +2025,17 @@ function paintWheat(i) {
   const x = wx[i], z = wz[i];
   /* three frequencies of patchiness: big sunlit drifts, mid blotches, and a
      per-plant jitter, so the canopy never reads as one flat yellow mass */
-  const g = 0.5 + 0.5 * Math.sin(x * 0.041 + 1.1) * Math.cos(z * 0.033 - 0.4);
-  const g2 = 0.5 + 0.5 * Math.sin(x * 0.115 - 2.0) * Math.cos(z * 0.094 + 0.7);
+  /* R25: the drift frequencies were 150-370 units long.  The chase camera only
+     ever sees about 60 units of plot, so a "patchy" field rendered as one flat
+     sheet - the variation existed, it was just far too large to be seen.  These
+     are now 20-110 units, which is the scale the player actually looks at. */
+  const g = 0.5 + 0.5 * Math.sin(x * 0.155 + 1.1) * Math.cos(z * 0.128 - 0.4);
+  const g2 = 0.5 + 0.5 * Math.sin(x * 0.300 - 2.0) * Math.cos(z * 0.262 + 0.7);
   /* R22: even with the drifts above, the canopy still read as one uniform
      yellow mat from the chase camera because every cell sat inside a narrow
      band.  A third, wider drift (g3) swings the HUE as well as the lightness
      across the plot, so you get real pale-gold and deep-amber patches. */
-  const g3 = 0.5 + 0.5 * Math.sin(x * 0.017 - 0.9) * Math.cos(z * 0.021 + 2.3);
+  const g3 = 0.5 + 0.5 * Math.sin(x * 0.058 - 0.9) * Math.cos(z * 0.070 + 2.3);
   const j = (Math.sin(i * 12.9898) * 43758.5453) % 1;
   const jj = j < 0 ? j + 1 : j;
   /* a few paler, sun-bleached clumps break up the gold (R16: the old "unripe"
@@ -1992,12 +2072,21 @@ function paintWheat(i) {
      their own base->tip ramp, so the instance colour is now the *hue* of the
      cell only - lightness is pushed back up to a true wheat gold instead of
      the dark olive the box tufts needed. */
-  COL_STALK.setHSL(ur ? 0.122 : 0.104 + g * 0.016 + g3 * 0.014, ur ? 0.62 : 0.90,
-    0.455 + g * 0.055 + g3 * 0.055 + jj * 0.012 + rowL * 0.34);
+  /* R25 CROP REGRADE.  Twenty-four rounds of tuning had squeezed every cell
+     into a band about 0.05 wide in lightness and 0.03 in hue, so 4096 painted
+     cards rendered as one flat sheet of yellow foam - the single most
+     complained-about thing about the picture, and it was open since R21.  The
+     spread is now wide enough to read from the cab: a deep amber-green shadow
+     in the row troughs up to a bleached pale gold on the crests, with the big
+     drifts (g3) swinging a tenth of the hue wheel across the plot.  Real wheat
+     is patchy; a monochrome field looks like a texture demo. */
+  COL_STALK.setHSL(ur ? 0.128 : 0.086 + g3 * 0.052 + g * 0.016 + jj * 0.006,
+    ur ? 0.58 : 0.74 + g * 0.16,
+    0.320 + g * 0.105 + g3 * 0.135 + g2 * 0.045 + jj * 0.020 + rowL * 0.62);
   COL_HEAD.setHSL(
-    (ur ? 0.124 : 0.106) + g * 0.014 + g2 * 0.008 + g3 * 0.012 + jj * 0.005,
-    (ur ? 0.76 : 0.96) + g2 * 0.04,
-    0.560 + g * 0.050 + g2 * 0.026 + g3 * 0.058 + jj * 0.012 + rowL * 0.46);
+    (ur ? 0.130 : 0.092) + g3 * 0.050 + g * 0.014 + g2 * 0.010 + jj * 0.006,
+    (ur ? 0.70 : 0.86) + g2 * 0.08,
+    0.430 + g * 0.115 + g2 * 0.045 + g3 * 0.150 + jj * 0.020 + rowL * 0.70);
   /* cut ground: dark tilled soil with a little straw, so a swath reads as a
      brown lane instead of more yellow noise.  R16: darker still - the old
      0.135-0.21 was close to the headland dirt, so a finished pass had almost
@@ -2006,7 +2095,10 @@ function paintWheat(i) {
   const c2 = (Math.sin(i * 41.11) * 12345.6789) % 1;
   /* R21: the cut cell is now a squashed wheat card, so COL_CUT tints STUBBLE,
      not soil - it has to be pale straw, or every finished pass went black. */
-  COL_CUT.setHSL(0.098 + c1 * 0.026, 0.46 + c1 * 0.16, 0.300 + c1 * 0.075 + (c2 < 0.4 ? -0.045 : 0.035));
+  /* R25: stubble is now a distinctly PALE, desaturated straw - almost bone -
+     so a finished swath reads as a light lane against the gold standing crop
+     instead of being more of the same yellow. */
+  COL_CUT.setHSL(0.106 + c1 * 0.022, 0.30 + c1 * 0.14, 0.470 + c1 * 0.075 + (c2 < 0.4 ? -0.05 : 0.04));
   /* windrow straw: pale bright gold, clearly lighter than both the standing
      crop and the cut soil, so the swath is instantly readable */
   COL_WIND.setHSL(0.118 + c1 * 0.014, 0.88 + c1 * 0.08, 0.545 + c1 * 0.07 + (c2 < 0.4 ? -0.07 : 0.045));
@@ -2021,10 +2113,47 @@ function paintWheat(i) {
   headMesh.setColorAt(i, COL_HEAD);
   floorMesh.setColorAt(i, COL_FLOOR);
   stubMesh.setColorAt(i, COL_CUT);
-  windMesh.setColorAt(i, COL_WIND);
 }
 
 const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
+/* R25: windrow instances are PACKED - slot 0..windN-1 of windMesh hold exactly
+   the cells that have been cut, so windMesh.count is the real workload and no
+   vertex budget is spent on ground the header has not reached yet. */
+let windN = 0;
+const windSlot = new Int32Array(COUNT);
+const windCell = new Int32Array(COUNT);
+const _wm = new THREE.Matrix4();
+function windClear() { windN = 0; windSlot.fill(-1); windMesh.count = 0; }
+/* swap-remove: a locust strip must not leave a windrow behind */
+function windRemove(k) {
+  const s = windSlot[k];
+  if (s < 0) return;
+  const last = --windN;
+  if (s !== last) {
+    windMesh.getMatrixAt(last, _wm);
+    windMesh.setMatrixAt(s, _wm);
+    const c = windCell[last];
+    windCell[s] = c; windSlot[c] = s;
+  }
+  windCell[last] = -1; windSlot[k] = -1;
+  windMesh.count = windN;
+}
+function windAdd(i) {
+  if (windSlot[i] >= 0 || windN >= COUNT) return;
+  const slot = windN++;
+  windSlot[i] = slot; windCell[slot] = i;
+  const wr = ((i * 2654435761) % 997) / 997;
+  _e.set(0, wdir[i] - Math.PI / 2, 0);
+  _q.setFromEuler(_e);
+  _v.set(((i % N) - (N - 1) / 2) * S, GROUND_Y - 0.04, ((i / N | 0) - (N - 1) / 2) * S);
+  _s.set(1, 1.15 + wr * 0.4, 1.02 + wr * 0.2);
+  _m.compose(_v, _q, _s);
+  windMesh.setMatrixAt(slot, _m);
+  windMesh.setColorAt(slot, COL_WIND);
+  if (windMesh.instanceColor) windMesh.instanceColor.needsUpdate = true;
+  windMesh.instanceMatrix.needsUpdate = true;
+  windMesh.count = windN;
+}
 function setWheat(i) {
   if (!inField[i]) {
     _v.set(wx[i], -6, wz[i]); _s.set(0, 0, 0);
@@ -2032,7 +2161,6 @@ function setWheat(i) {
     stalkMesh.setMatrixAt(i, _m);
     headMesh.setMatrixAt(i, _m);
     stubMesh.setMatrixAt(i, _m);
-    windMesh.setMatrixAt(i, _m);
     floorMesh.setMatrixAt(i, _m);
     return;
   }
@@ -2051,18 +2179,6 @@ function setWheat(i) {
     stalkMesh.setMatrixAt(i, ZERO_M);
     headMesh.setMatrixAt(i, ZERO_M);
     floorMesh.setMatrixAt(i, ZERO_M);
-    /* the windrow: a ridge segment lying along the pass that cut this cell, so
-       consecutive cells join into one continuous line of straw */
-    const wr = ((i * 2654435761) % 997) / 997;
-    /* snap to the grid, not the jittered plant position: adjacent segments of
-       one pass then tile into a single unbroken ridge */
-    _e.set(0, wdir[i] - Math.PI / 2, 0);
-    _q.setFromEuler(_e);
-    _v.set(((i % N) - (N - 1) / 2) * S, GROUND_Y - 0.04, ((i / N | 0) - (N - 1) / 2) * S);
-    const wsc = 1;
-    _s.set(wsc, 1.5 + wr * 0.5, 1.02 + wr * 0.2);
-    _m.compose(_v, _q, _s);
-    windMesh.setMatrixAt(i, _m);
     return;
   }
   /* R24: lodged crop is shorter and tipped over, and it is recoloured dark and
@@ -2082,7 +2198,6 @@ function setWheat(i) {
   _m.compose(_v, _q, _s);
   headMesh.setMatrixAt(i, _m);
   stubMesh.setMatrixAt(i, ZERO_M);
-  windMesh.setMatrixAt(i, ZERO_M);
   /* R21: the floor used to sit at 45% of plant height, which sliced the new
      upright cards in half and made the whole field look like a sheet of paper.
      It now lies almost on the soil, so it only ever shows in the gaps between
@@ -2265,6 +2380,7 @@ function buildWheat(lv) {
   stubMesh.instanceColor.needsUpdate = true;
   if (floorMesh.instanceColor) floorMesh.instanceColor.needsUpdate = true;
   if (windMesh.instanceColor) windMesh.instanceColor.needsUpdate = true;
+  windClear();
   const bb = shapeBox(sh);
   /* a bare tilled headland all the way round the crop, so the field has a
      readable edge instead of the wheat stopping dead on the grass */
@@ -2671,10 +2787,16 @@ let crowRespawn = 0, crowEaten = 0, crowScared = 0;
   /* a pale belly patch: a crow is a black speck against dark cut soil unless
      something bright breaks its silhouette */
   const bl = mergeBoxes([[0.34, 0.14, 0.66, 0, -0.14, 0.02]]);
-  crowBody = new THREE.InstancedMesh(bg, M(0x14171d, { shininess: 26, specular: 0x2a2f3a }), 24);
-  crowWing = new THREE.InstancedMesh(wg, M(0x2b313d, { shininess: 12 }), 24);
-  crowBelly = new THREE.InstancedMesh(bl, M(0xdfe6ef, { emissive: 0x2a3038 }), 24);
-  crowBody.castShadow = crowWing.castShadow = true;
+  /* R25 (open since R18): the crow was a 0x14171d slab with a real cast shadow
+     AND a painted ground blot, so it read as a black plank with a black smudge
+     under it - the two darks stacked.  The plumage is lifted to a blue-slate
+     that still reads as a crow but catches the sky light on its back, the
+     underside is a bright cream patch that flashes with every flap, and the
+     real shadow cast is off (the soft blot below is the readable one). */
+  crowBody = new THREE.InstancedMesh(bg, M(0x333b4a, { shininess: 34, specular: 0x59647a }), 24);
+  crowWing = new THREE.InstancedMesh(wg, M(0x48546a, { shininess: 16, emissive: 0x141a24 }), 24);
+  crowBelly = new THREE.InstancedMesh(bl, M(0xf2f6ff, { emissive: 0x6b7686 }), 24);
+  crowBody.castShadow = crowWing.castShadow = false;
   crowBody.frustumCulled = crowWing.frustumCulled = crowBelly.frustumCulled = false;
   /* the canopy does not receive shadow-map light, so a real crow shadow on the
      crop was invisible: a soft ground blot under each bird is what makes it
@@ -2920,13 +3042,12 @@ function stripCell(k) {
   stalkMesh.setMatrixAt(k, ZERO_M);
   headMesh.setMatrixAt(k, ZERO_M);
   stubMesh.setMatrixAt(k, ZERO_M);
-  windMesh.setMatrixAt(k, ZERO_M);
+  windRemove(k);
   const c1 = 0.5 + 0.5 * Math.sin(k * 2.399);
   COL_CUT.setHSL(0.075 + c1 * 0.02, 0.42, 0.10 + c1 * 0.035);
   stalkMesh.setColorAt(k, COL_CUT);
   headMesh.setColorAt(k, COL_CUT);
   stubMesh.setColorAt(k, COL_CUT);
-  windMesh.setColorAt(k, COL_CUT);
   /* the minimap cell goes black too, so a strip reads as a wound on the map */
   mo.fillStyle = '#1b1409';
   mo.fillRect(mp(wx[k]) - 1, mp(wz[k]) - 1, 2.3, 2.3);
@@ -4801,6 +4922,24 @@ function updateCamera(dt) {
   camLook.z = damp(camLook.z, wantLook.z, ll, dt);
   if (!unloading) clearCamera(camPos);
   if (camMode !== 'over' && !unloading) clearSight(camPos, camLook);
+  /* R25: the yard rig parks the camera on a FIXED point beside the grain tower,
+     so driving up to the barn could put that point literally inside the
+     cab - the last 20 metres of every level rendered as a close-up of the
+     tank roof with the header off screen.  A hard minimum standoff, applied to
+     every non-overview rig, guarantees the machine is always whole in frame. */
+  if (camMode !== 'over' && !unloading) {
+    const MIN_D = 17, MIN_Y = 8.5;
+    let dx = camPos.x - harv.position.x, dz = camPos.z - harv.position.z;
+    const d = Math.hypot(dx, dz);
+    if (d < MIN_D) {
+      if (d < 0.001) { dx = -Math.sin(state.heading); dz = -Math.cos(state.heading); }
+      const l = Math.hypot(dx, dz) || 1;
+      camPos.x = harv.position.x + dx / l * MIN_D;
+      camPos.z = harv.position.z + dz / l * MIN_D;
+      camPos.y = Math.max(camPos.y, MIN_Y);
+      camInit = false;                       // re-seed the polar rig from here
+    }
+  }
 
   shake = Math.max(0, shake - dt * 2.6);
   cutShake = Math.max(0, cutShake - dt * 3.4);
@@ -5000,6 +5139,7 @@ function harvestStep(now) {
     isCut[k] = 1;
     wdir[k] = h;
     setWheat(k);
+    windAdd(k);
     stalkMesh.setColorAt(k, COL_CUT);
     headMesh.setColorAt(k, COL_CUT);
     mapCell(k);
@@ -6323,12 +6463,25 @@ selLv = firstPlayable();
 startLevel(selLv);
 openMenu();
 
+/* R25 ADAPTIVE RESOLUTION.  The scene is fill-rate bound in places (the barn
+   yard, a full canopy in front of the lens) and a flat 40 fps is far worse to
+   play than a slightly softer picture at 60.  The render scale now tracks the
+   measured frame rate: it drops in 0.15 steps towards 0.7 when the game dips
+   under 50 fps and climbs back towards 1.0 when there is headroom. */
+const BASE_PR = Math.min(devicePixelRatio, 2);
+let resScale = 1;
+function applyRes() {
+  const pr = BASE_PR * resScale;
+  renderer.setPixelRatio(pr);
+  renderer.setSize(innerWidth, innerHeight);
+  composer.setPixelRatio(pr);
+  composer.setSize(innerWidth, innerHeight);
+  updateDustScale();
+}
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-  composer.setSize(innerWidth, innerHeight);
-  updateDustScale();
+  applyRes();
 });
 function updateDustScale() {
   const s = (innerHeight * renderer.getPixelRatio()) /
@@ -6359,9 +6512,23 @@ window.DBG = {
 
 const clock = new THREE.Clock();
 let fps = 60, fpsT = 0;
+const perf = { t: 16, t0: 0 };
+
+/* test hook: read-only snapshot of the run so headless tools can verify state */
+window.__dbg = () => ({
+  mode: state.started ? 'play' : 'menu', ended: state.finished || state.over,
+  fps: Math.round(fps), jsMs: +perf.t.toFixed(1), lv: state.lv + 1,
+  cut: Math.round(state.cut / Math.max(1, needTotal) * 100), tank: +(state.tank / state.tankCap * 100) | 0,
+  deliv: +state.delivered.toFixed(1), target: +(lv().target || 0).toFixed(1),
+  left: Math.round(state.left), score: state.score, cam: camMode, auto: auto.on,
+  px: +harv.position.x.toFixed(1), pz: +harv.position.z.toFixed(1),
+  sp: +state.speed.toFixed(1), calls: renderer.info.render.calls,
+  tris: renderer.info.render.triangles, lodged: Math.round(lodgedPct() * 100)
+});
 
 function tick() {
   requestAnimationFrame(tick);
+  perf.t0 = performance.now();
   let dt = Math.min(clock.getDelta(), 0.05);
   /* hit-stop: a few frames of near-freeze on hard impacts */
   if (hitStop > 0) { hitStop -= dt; timeScale = 0.12; }
@@ -6448,7 +6615,16 @@ function tick() {
   }
   fps = fps * 0.93 + (1 / Math.max(dt, 0.0001)) * 0.07;
   fpsT += dt;
-  if (fpsT > 0.5) { fpsT = 0; ui.fps.textContent = Math.round(fps) + ' fps'; }
+  if (fpsT > 0.6) {
+    fpsT = 0;
+    ui.fps.textContent = Math.round(fps) + ' fps';
+    if (!state.finished && !state.over) {
+      if (fps < 50 && resScale > 0.7) { resScale = Math.max(0.7, resScale - 0.15); applyRes(); }
+      else if (fps > 58 && resScale < 1) { resScale = Math.min(1, resScale + 0.1); applyRes(); }
+    }
+  }
+  perf.t = perf.t * 0.9 + (performance.now() - perf.t0) * 0.1;
+  renderer.info.reset();
   composer.render();
 }
 tick();

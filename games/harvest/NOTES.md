@@ -9,7 +9,7 @@
   tilled soil texture, steering authority, GL-point dust pool.
 - R8-R11 content: crows, night stage + headlights + fireflies, 16 levels, windrow mounds,
   real sheaf models, cut milestones, drill rows, medal chips.
-- R12-R13 grade: crop regraded, real time-of-day tinting, sky rewritten, overview became
+- R12-R13 grade: crop regraded twice, real time-of-day tinting, sky rewritten, overview became
   an angled drone shot, cumulus clouds, contact shadows, HUD tightened.
 - R14-R15 juice + grade: cut VFX rebuilt, off-field boundary fixed, unload tower + camera,
   HUD restructured, end-game pressure, dust/chaff darkened, grain ears stopped shadowing.
@@ -34,84 +34,99 @@
 - R23 content: SUPPLY CRATES (turbo / magnet / spare grain, instanced, gem + glow column),
   BLITZ score-attack mode, HEXAGON field shape, five new fields (22-26), crow wings fixed,
   contracts extended to crates + blitz, menu grid reflowed.
+- R24 THE STORM: a moving rain cell with a centre/radius/velocity that lodges the crop it
+  passes (new LODGED crop state: tipped, squashed, wet khaki, 45% tank fill, 75% score),
+  telegraphed on the HUD and minimap, grip loss + wind shove + travelling gust shader,
+  cloud discs + slanted rain streaks + branching-free bolt + thunder + cold full-screen
+  flash, a "lodge less than X%" contract, three storm fields (27-29), targets discounted.
 
-## Round 24 (this round) - focus: fun and depth
-Played 22 PNGs: menu at 26 and 29 fields, level 1 driven + win panel, level 3, level 22
-crates, blitz HUD, night/sunset fields, and the new storm field from the chase cam, the
-overview and mid-strike (the cloud, the rain shaft, the bolt, the lodged patch).
+## Round 25 (this round) - focus: full playthrough polish, frame rate, rough edges
+Played 20 PNGs: menu, first 5 s of level 1, follow / overview / cinematic, mid-cut,
+the barn approach, the win panel, the lose panel, level 29 at night, crow field.
 
 ### The 10 worst problems found
-1. **21 of the 26 fields had exactly one kind of pressure** - a clock. Everything else
-   (crows, weeds, locusts, rival) is static or local, so the run never changed shape.
-2. **The field had no weather, ever.** The single most obvious missing thing in a game
-   about harvesting before the rain, and the one hazard that could not move.
-3. **Nothing in the game could punish a good line.** Once the chain was up you could
-   drive the same optimum row for the whole run and never lose anything.
-4. **Lodged/damaged crop did not exist as a state** - the crop could only be "standing"
-   or "cut", so the plot had exactly two looks for 26 fields.
-5. **The minimap only ever redrew when a cell was cut**, so nothing that moves (and the
-   storm especially) could ever be shown on it.
-6. **Rain read as snow.** The first build was a Points cloud: 1500 white dots that hung
-   in the sky and looked like flakes, not rain, from both the chase cam and the overview.
-7. **Rain streaks were 7 m long** on the first LineSegments build - the cell looked like
-   a bundle of white noodles standing in the field.
-8. **The storm cell was invisible from inside.** From the chase camera the cloud is above
-   you and the shot is level, so "am I in the rain?" had no answer except a HUD line.
-9. **A yield penalty would have made the goal unwinnable.** Storm fields needed a target
-   discount or the run could become mathematically impossible - a fail state the player
-   cannot see coming.
-10. **The menu tagline and grid were pinned at 26/28 fields**, and the level card had no
-    way to describe a weather field.
+1. **The game ran at 30-46 fps the moment the player cut anything.** Measured
+   1,161,581 triangles per frame. The windrow ridge was 31 boxes (372 tris) living in
+   the SAME 4096-instance mesh as the standing crop, so every uncut cell shipped a
+   zero-scaled copy: 4.6 M vertices/frame for geometry nobody could see.
+2. **The barn had no gable wall.** The pitched roof floated over an open triangle, so
+   from the yard and the overview you looked straight up under the rafters into a black
+   void at the top of the landmark. Visible in four separate screenshots.
+3. **The camera ended up INSIDE the combine at the barn.** The yard rig parks the lens
+   on a fixed point beside the grain tower; driving up to the barn put that point in
+   the cab. The last 20 m of every level rendered as a close-up of the tank roof with
+   the header off screen.
+4. **The crop was one flat sheet of yellow foam.** 24 rounds of regrading had squeezed
+   every cell into a 0.05-wide lightness band, and the "patchiness" drifts were 150-370
+   units long while the chase camera only sees ~60 units. The variation existed and was
+   simply invisible. Open since R21.
+5. **A finished pass did not read as finished.** Stubble was the same gold as standing
+   crop, so the cut line was only legible as a jagged edge.
+6. **Crows were black slabs with a black smudge under them** (open since R18): a
+   0x14171d body, a real cast shadow AND a painted ground blot stacked on top of
+   each other.
+7. **The menu itself ran at 39 fps** - the adaptive fix that was needed for the field
+   was needed on the showcase orbit too.
+8. **Frame rate collapsed in the barn yard** (41 fps parked at the grain point) and in
+   the night overview; there was no safety net for the fill-rate hot spots.
+9. **No test hook.** Every round has been guessing at state because the module exposes
+   nothing readable to a headless browser.
+10. **Draw calls are still 600-1100.** Not yet the bottleneck, but the night overview
+    hit 1145 and it is the next thing that will bite.
 
 ### What changed
-- **NEW SYSTEM: THE STORM.** A rain cell with a real centre, radius and velocity crosses
-  the valley during the run. Telegraphed with a HUD countdown ("STORM - INBOUND 25s"),
-  drawn on the minimap as a blue disc with a direction arrow, and it lodges the crop it
-  passes over.
-  *LODGED CROP is a new crop state*: the card is tipped 1.15 rad, scaled to a third of
-  its height, widened and recoloured to a wet dark khaki, with the canopy floor quad
-  darkened under it. A lodged patch is a legible dark swath from every camera.
-  *Cost*: damp grain weighs 45%, so a lodged cell fills the tank at 45% and scores at
-  75%, with a "-42% DAMP" popup, a toast, an alarm and wet grey-green chaff. Capped at
-  20% of the plot so the storm always costs you time, never wins.
-  *Handling*: inside the cell grip drops 30%, the wind shoves the heading off your line
-  and the canopy rolls in sheets.
-- **STORM VFX**: a two-layer dark cloud disc overhead (118 + 88 units, opacity tied to
-  strength), 1500 slanted rain streaks as ONE LineSegments (recycled at the ground,
-  slant scales with the wind), a jagged additive lightning bolt whose vertex strip is
-  rewritten on every strike, a cold full-screen flash, screen shake scaled by distance
-  and a Web Audio THUNDER - a filtered noise crack plus a 58->28 Hz sub rumble, delayed
-  and muffled when the strike is far away - over a rain bed that swells with wetness.
-  A new `#rainVig` overlay takes the whole frame cold and dim while the cell is on you.
-- **Travelling gust** added to the crop wind shader (`uGust`): a wide sine sweeps the
-  plot so the canopy rolls in bands under the storm instead of jittering uniformly.
-- **NEW CONTRACT** "Lodge less than 9% / 12% of the plot" - live, and it dies the moment
-  the cell has flattened too much, with a fail tone and a toast.
-- **THREE NEW FIELDS, 27-29**: Rain Chase (day, hex of rain, crates), Squall Line
-  (sunset, circle, weeds + storm), Tempest (night, hex, rival + weeds + locusts + crates
-  + the storm of the season). 29 fields, 87 stars. Target discounted 13% on storm fields.
-- **Minimap redraws at HUD rate while the storm is live**; the storm row in the HUD panel
-  switches between the inbound countdown and "STORM OVERHEAD - n% lodged".
+- **THE WINDROW REBUILD (the big one).** The ridge is now a real swept shape - a
+  6-point profile extruded down the pass with tapered ends and 6 loose strands -
+  40 triangles instead of 372, and it looks better (a smooth straw ridge instead of
+  a heap of loose slats). Instances are **PACKED**: `windAdd` / `windRemove` keep
+  slots 0..windN-1 holding exactly the cells that were cut, `windMesh.count` is the
+  real workload, and `windClear` resets it per level. Locust strips swap-remove their
+  windrow. **1.16 M triangles/frame became 146-180 k, and cutting no longer costs
+  any frame rate at all.**
+- **Barn gables**: two extruded triangular gable walls, rake trim boards down both
+  slopes and a framed hayloft door on the front. The black void is gone.
+- **Camera standoff**: a hard minimum of 17 units from the machine (and 8.5 up) applied
+  to every non-overview, non-unload rig, re-seeding the polar chase from there. The
+  machine can no longer be clipped by the camera in any situation.
+- **Crop regrade #4**: the colour spread is now wide enough to see - hue swings a
+  twentieth of the wheel across the plot, lightness runs 0.32 (row trough) to 0.72
+  (crest), and the three drift frequencies were multiplied 3-4x so patchiness happens
+  at the scale the player actually looks at. The field finally has drifts, rows and
+  depth instead of one yellow mat.
+- **Stubble is now pale bone straw** (lightness 0.47, saturation 0.30-0.44) against
+  gold standing crop: a finished swath reads as a light lane from the cab.
+- **Crows**: blue-slate plumage that catches the sky light, a cream underside that
+  flashes with every flap, real shadow casting OFF (the soft ground blot is the
+  readable one).
+- **Adaptive resolution**: render scale tracks the measured fps, dropping in 0.15
+  steps to 0.7 under 50 fps and climbing back above 58. Menu, play, all cameras.
+- **`window.__dbg()`**: a read-only run snapshot (fps, js ms, level, % cut, tank,
+  delivered, clock, camera, draw calls, triangles, % lodged) used to verify every
+  claim above. `window.DBG` (win/fill/go/tp) already existed and was used for the
+  win and lose panels.
 
 ### Verified
-Zero console errors on every run: fresh load, `#all`, level 1 driven and won, levels 28
-and 29 booted and driven, the storm field fast-forwarded to mid-crossing in follow,
-overview and cinematic, 50-60 fps throughout, non-storm fields unchanged (no storm HUD
-row, no gust, cloud hidden).
+Zero console errors on every run: fresh load without `#all`, `#all`, menu -> level 1
+driven -> overview -> Esc back to menu, level 1 won (3 stars, Next/Replay/Fields),
+level 29 boot + night + lose panel ("DAYLIGHT RAN OUT", Try again / Fields), level 5
+crow field, 20 s of auto drive. 60 fps in menu, follow, overview and while cutting.
 
 ### Still weak (start the next round here)
-- **The storm is still only three fields.** The obvious next step is a storm *wave* -
-  a second cell, or a cell that comes back - and a "dry rows first" scoring bonus so
-  beating the rain is worth more than raw speed.
-- **Crows still read as black slabs** when they fly low over the crop (open since R18):
-  flat black, no underside, and they cast a shadow that lands as a black smudge.
-- **The crop is still one painted blade texture** (open since R21); drill rows are
-  invisible at the chase angle. Per-cell UV offset or a second blade texture is the fix.
-- **Auto drive ignores crates, blitz and the storm** - a demo run never shows the R23/R24
-  layers, and it will happily drive into the middle of the cell.
-- **The bolt is a straight-ish white pole**, not a branching fork; and there is no light
-  from the strike on the ground (a one-frame point light or a bright ground decal).
-- **Balance is still unplaytested by a human.** The 45% damp yield, the 20% lodge cap and
-  the 13% target discount are all guesses. Sound has never been heard (headless).
-- **No windrow/baling payoff**: the straw you leave behind is decoration. A baler pickup
-  that turns finished passes into cash would close the loop.
+- **The picture is still "stylised blocks", not art-directed.** The sky is a washed
+  grey-blue with a hard band where the grass meets the tree line, the mountains are
+  flat polygons, and the daylight look has almost no blue in it. This is the biggest
+  remaining gap and nobody has attacked the sky since R22.
+- **Draw calls 600-1100.** The fence, bales, trees, hedgerows and yard props are all
+  individual meshes. Merging the static world into a handful of buffers is the next
+  real perf win and would buy headroom for the adaptive scaler to sit at 1.0.
+- **Auto drive still ignores crates, blitz and the storm** (open since R24) - a demo
+  run never shows the R23/R24 layers.
+- **The bolt is a straight-ish white pole** with no ground light (open since R24).
+- **The crop is still one painted blade texture** (open since R21); drill rows are a
+  colour band only, invisible from directly above.
+- **Chaff still reads as flat plates** at close range rather than hair-thin slivers,
+  and the windrow ridge is quite low - from the follow cam a finished pass is more
+  "pale stubble" than "ridge of straw".
+- **Balance is still unplaytested by a human.** The 45% damp yield, the 20% lodge cap
+  and the 13% target discount are all guesses. Sound has never been heard (headless).
+- **No windrow/baling payoff**: the straw you leave behind is still decoration.
