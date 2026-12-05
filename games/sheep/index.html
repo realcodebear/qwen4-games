@@ -68,8 +68,12 @@
   #clock{font-size:27px;font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:.5px;
     line-height:1.08;text-shadow:0 2px 0 rgba(0,0,0,.34)}
   #timeRow{display:flex;align-items:center;gap:8px;justify-content:center}
-  #timebar{width:118px;height:6px;margin:5px auto 0;border-radius:4px;overflow:hidden;
+  #timebar{position:relative;width:118px;height:6px;margin:5px auto 0;border-radius:4px;
     background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.18)}
+  /* R29: a white tick marks the PAR moment on the clock bar - when the green
+     fill drops under it you are chasing the third star. */
+  #timebar>b{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;z-index:2;
+    background:#fff;box-shadow:0 0 4px rgba(0,0,0,.8);border-radius:1px}
   #timebar>i{display:block;height:100%;width:100%;border-radius:4px;
     background:linear-gradient(90deg,#8fe86f,#ffd45e)}
   #timebar.low>i{background:linear-gradient(90deg,#ff8a5c,#ff4d4d)}
@@ -186,6 +190,10 @@
   .card p{margin:9px 0;font-size:14.5px;line-height:1.55;font-weight:600;color:#5c4a30}
   .card .big{font-size:46px;margin:2px 0;font-weight:900;color:#2f8f4a;font-variant-numeric:tabular-nums;
     text-shadow:0 3px 0 rgba(255,255,255,.8)}
+  .newBest{margin:2px auto 0;display:inline-block;font-size:13px;font-weight:900;letter-spacing:1px;color:#7a4d08;
+    background:linear-gradient(180deg,#ffe9a8,#ffcf5c);border:1px solid #d9a83c;border-radius:20px;padding:4px 14px;
+    box-shadow:0 2px 0 #c89430,0 0 18px rgba(255,207,92,.55);animation:bestPop .5s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes bestPop{0%{transform:scale(.4);opacity:0}100%{transform:scale(1);opacity:1}}
   .statRow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px}
   .statRow span{font-size:11px;font-weight:800;letter-spacing:.4px;color:#7a6033;
     background:rgba(224,165,58,.15);border:1px solid #e2c893;border-radius:10px;padding:4px 10px;
@@ -346,9 +354,24 @@
   .lv .bt{font-size:9px;font-weight:800;color:#7a6647;margin-top:1px;font-variant-numeric:tabular-nums}
   .lv .chp{font-size:9px;letter-spacing:1.5px;color:#b3a184;margin-top:1px}
   .lv .chp b{color:#4d7a2e}
-  .lv.lock{filter:grayscale(.85) brightness(.94);cursor:not-allowed;box-shadow:0 3px 0 #cbbca0}
-  .lv.lock:hover{transform:none}
-  .lv.lock .num{opacity:.5}
+  /* R29: a locked card is a closed gate, not a grey void - dusk-tinted parchment,
+     the number and name faded, a padlock and the round that opens it. */
+  .lv.lock{cursor:not-allowed;background:linear-gradient(180deg,#efe3cd,#d9c8a8);
+    border-color:#c4ad85;box-shadow:0 3px 0 #b7a077,inset 0 0 0 1px rgba(255,255,255,.25)}
+  .lv.lock:hover{transform:none;filter:none}
+  .lv.lock .num{opacity:.45}
+  .lv.lock .nm{opacity:.4}
+  .lv.lock .st,.lv.lock .bt{opacity:.35}
+  .lv.lock .lockReq{font-size:8px;font-weight:900;letter-spacing:.3px;color:#8a6f3e;margin-top:2px;
+    background:rgba(255,255,255,.4);border-radius:8px;padding:1px 4px}
+  /* R29: the padlock is drawn in CSS - the emoji glyph does not exist in every
+     browser's font set and used to render as an empty box. */
+  .lv.lock .lockIco{position:absolute;top:5px;right:5px;width:11px;height:9px;background:#8a6f3e;
+    border-radius:2px;box-shadow:0 1px 0 rgba(0,0,0,.2);font-size:0;line-height:0}
+  .lv.lock .lockIco::before{content:'';position:absolute;left:1.5px;top:-6px;width:8px;height:7px;
+    border:2px solid #8a6f3e;border-bottom:none;border-radius:5px 5px 0 0;box-sizing:border-box}
+  .lv.lock .lockIco::after{content:'';position:absolute;left:4.5px;top:3px;width:2px;height:3px;
+    background:#efe3cd;border-radius:1px}
   .lv .lockIco{position:absolute;right:6px;top:6px;font-size:12px;opacity:.7}
   .lv.done{border-color:#9dc878;background:linear-gradient(180deg,#fbfff2,#e6f3d0)}
   /* R16: the hazard tag wrapped to four lines, so every tile in a row came out a
@@ -409,7 +432,7 @@
   <div id="timeWrap">
     <div id="timeCard" class="glass">
       <div id="clock">100.0</div>
-      <div id="timebar"><i></i></div>
+      <div id="timebar"><i></i><b id="parTick"></b></div>
       <div id="dirRow">
         <div id="compass"><span id="arrow"></span><span id="penDist">PEN 50m</span></div>
         <div id="flockPill"><span id="farrow"></span><span id="flockDist">FLOCK 40m</span></div>
@@ -4180,8 +4203,18 @@ function spawnEntities(cfg) {
     g.position.set(p[0], terrainH(p[0], p[1]), p[1]);
     scene.add(g);
     addBlob(g, 4.2);
+    /* R29: the calm patch is now VISIBLE. A dashed cool-blue ring is painted on
+       the grass around the donkey, so the player can see the hole in the drive
+       before walking into it and the flock going strange inside it. */
+    const dRing = new THREE.Mesh(softPatchGeo(), new THREE.MeshBasicMaterial({
+      map: dashRingTex(), color: 0xe8cf8a, transparent: true, opacity: 0.26, depthWrite: false }));
+    dRing.rotation.x = -Math.PI / 2;
+    dRing.scale.setScalar(19.6);
+    dRing.position.y = 0.1;
+    dRing.material.__own = true;
+    g.add(dRing);
     donkeys.push({ g, x: p[0], z: p[1], y: terrainH(p[0], p[1]), yaw: Math.random() * TAU,
-      vx: 0, vz: 0, state: 'guard', t: rnd(3, 7), phase: Math.random() * TAU, r: 9.5, cool: 0, moved: 0 });
+      vx: 0, vz: 0, state: 'guard', t: rnd(3, 7), phase: Math.random() * TAU, r: 9.5, cool: 0, moved: 0, ring: dRing });
   }
   for (let i = 0; i < (cfg.scarecrows || 0); i++) {
     const mid3 = [lerp(cfg.flock[0], GATEC.x, rnd(0.3, 0.7)), lerp(cfg.flock[1], GATEC.z, rnd(0.3, 0.7))];
@@ -4204,6 +4237,15 @@ function spawnEntities(cfg) {
     g.rotation.y = Math.random() * TAU;
     scene.add(g);
     addBlob(g, 3.2);
+    /* R29: the no-go line is now painted on the grass - a dark trampled ring the
+       size of the patch, so a flock bouncing off an invisible edge reads instead. */
+    const sDec = new THREE.Mesh(softPatchGeo(), new THREE.MeshBasicMaterial({
+      map: softPatchTex(), color: 0x2c331c, transparent: true, opacity: 0.26, depthWrite: false }));
+    sDec.rotation.x = -Math.PI / 2;
+    sDec.scale.setScalar(13.4);
+    sDec.position.y = 0.07;
+    sDec.material.__own = true;
+    g.add(sDec);
     scarecrows.push({ g, x: p[0], z: p[1], y: terrainH(p[0], p[1]), r: 6.2, ph: Math.random() * TAU });
   }
   spawnProps(cfg);
@@ -4350,7 +4392,7 @@ let cfg = LEVELS[0];
 let screen = 'menu';              // menu | select | brief | play | pause | win | fail
 let running = false, over = false;
 let elapsed = 0, timeLeft = 0, penned = 0, lost = 0, score = 0, stars = 0, totalHead = 0;
-let shake = 0, menuT = 0, hitStop = 0, warnT = 0, camSnap = true, hurryOn = false;
+let shake = 0, menuT = 0, hitStop = 0, warnT = 0, camSnap = true, hurryOn = false, lastTickSec = -1;
 function sfxWarn() { tone(300, 0, 0.1, 'square', 0.05, 220); tone(300, 0.14, 0.12, 'square', 0.05, 200); }
 
 const overlay = document.getElementById('overlay');
@@ -4503,6 +4545,7 @@ function buildWorldFor(c) {
   totalHead = sheep.length;
   /* R24 goals */
   fleecesTaken = 0; drivenOff = 0; maxChain = 0; firstThree = 0; firstSix = 0; donkeysMoved = 0;
+  donkeyCalmT = 0; donkeyChipT = 0; rally2T = 0; halfDone = false; oneMoreT = 0;
   goals = buildGoals(c).map(k => ({ k, done: false, dead: false }));
   goalDone = 0;
   hitStop = 0; shake = 0; combo = 0; comboT = 0; creekToast = 0;
@@ -4598,10 +4641,11 @@ function showSelect() {
         + (haz.length > 3 ? '<span class="more">+' + (haz.length - 3) + ' more</span>' : '') + '</div>'
       : '';
     cells += '<div class="lv ' + (ok ? (st ? 'done' : '') : 'lock') + '" data-i="' + i + '">'
-      + (ok ? '' : '<div class="lockIco">&#128274;</div>')
+      + (ok ? '' : '<div class="lockIco"></div>')
       + '<div class="num">' + (i + 1) + '</div><div class="nm">' + L.name + '</div>'
       + '<div class="st">' + starsHtml + '</div>'
       + '<div class="bt">' + (save.best[i] ? save.best[i].toFixed(1) + 's' : headCount(L) + ' head') + '</div>'
+      + (ok ? '' : '<div class="lockReq">win round ' + i + '</div>')
       + (ok && (save.ch[i] || save.gb[i]) ? '<div class="chp">'
         + [1, 2, 4].map(b => ((save.ch[i] & b) ? '<b>&#10003;</b>' : '&middot;')).join('')
         + '<b class="gb">&#9679;' + popcount(save.gb[i] || 0) + '</b>'
@@ -4701,6 +4745,10 @@ function startLevel(i) {
   hideOverlay();
   // the minimap used to say "MEADOW" on all thirteen rounds
   elMapLbl.textContent = LEVELS[i].name;
+  /* R29: the par tick on the clock bar - the moment the third star dies */
+  document.getElementById('parTick').style.left =
+    (clamp(1 - LEVELS[i].par / LEVELS[i].time, 0, 1) * 100).toFixed(1) + '%';
+  lastTickSec = -1;
   document.body.classList.remove('card-up');
   elHint.classList.remove('gone');
   clearTimeout(hintTimer);
@@ -4725,6 +4773,9 @@ let hintTimer = 0, levelIndex = 0;
 
 function winLevel() {
   running = false; over = true; screen = 'win';
+  /* R29: the whistle now lands - a beat of hit-stop and a hard shake so the last
+     pen reads as an event, not a state change. */
+  hitStop = 0.22; shake = Math.max(shake, 0.5);
   const c = cfg;
   const used = c.time - timeLeft;
   const prevBest = save.best[levelIndex] || 0;
@@ -4746,6 +4797,7 @@ function winLevel() {
   if (gbNew) { save.gb[levelIndex] = gbPrev | gm; }
   // save.best now holds the fastest completion TIME (lower is better)
   const newBest = !prevBest || used < prevBest;
+  const beatBest = newBest && prevBest;   // R29: an actual record, not a first clear
   if (!(save.stars[levelIndex] >= stars)) save.stars[levelIndex] = stars;
   if (newBest) save.best[levelIndex] = used;
   if (!save.score[levelIndex] || score > save.score[levelIndex]) save.score[levelIndex] = score;
@@ -4759,6 +4811,15 @@ function winLevel() {
   }
   sfxWin();
   for (let k = 0; k < stars; k++) setTimeout(() => sfxStar(k), 420 + k * 150);
+  /* R29: beating your own record now has its own fanfare, ribbon and shower */
+  if (beatBest) {
+    setTimeout(() => { sfxChime(3); sfxStar(2); sfxChime(4); }, 240);
+    for (let i = 0; i < 8; i++) {
+      setTimeout(() => bits.spawn(PEN.cx + rnd(-6, 6), 4 + rnd(0, 4), PEN.cz + rnd(-6, 6),
+        { n: 10, spread: 5, up: 4.5, size: 0.24, color: [0xffd15c, 0xffe9a8, 0xffffff, 0xff6b6b], life: 1.8, grav: 5 }), 240 + i * 100);
+    }
+    shake = Math.max(shake, 0.3);
+  }
   /* R19: a new coat is the biggest reward in the game and it used to arrive with
      no announcement at all - you simply found a green chip on the level select.
      It is now called out on the win card, with a fanfare and a burst of confetti. */
@@ -4780,6 +4841,8 @@ function winLevel() {
   const next = levelIndex + 1 < LEVELS.length;
   showOverlay('<div class="wool"><i></i><i></i><i></i><i></i><i></i></div>' + SHEEP_SVG
     + '<h1>All penned!</h1><div class="sub">' + cfg.name + '</div>' + starRow(stars)
+    + (beatBest ? '<div class="newBest">&#9733; NEW BEST TIME &mdash; ' + prevBest.toFixed(1) + 's beaten by '
+      + (prevBest - used).toFixed(1) + 's &#9733;</div>' : '')
     + '<div class="big">' + used.toFixed(1) + 's</div>'
     + '<div class="statRow"><span>Par ' + c.par + 's</span><span>Best '
     + save.best[levelIndex].toFixed(1) + 's</span><span>Score <b>' + score + '</b></span></div>'
@@ -5529,7 +5592,7 @@ function camClear(tx, ty, tz, ex, ey, ez) {
 /* ================================================================== *
  * Sheep, lambs, rams, crows, wolves: behaviour
  * ================================================================== */
-let combo = 0, comboT = 0, tensionT = 0;
+let combo = 0, comboT = 0, tensionT = 0, halfDone = false, oneMoreT = 0;
 function penSheep(s) {
   s.penned = true; s.scare = 0; s.panic = 0; s.vx = 0; s.vz = 0;
   combo = comboT > 0 ? Math.min(5, combo + 1) : 1;
@@ -5559,11 +5622,36 @@ function penSheep(s) {
   if (s.kind === 'lamb') gain += 150;
   if (s.kind === 'prize') gain += 250;
   score += gain;
+  popText('+' + gain, '#ffe08a', s.x, s.y + 5.3, s.z);   // R29: the number flies too
   toast((combo > 1 ? '<b>&times;' + combo + ' chain</b> ' : '') + 'Penned <b>+' + gain + '</b>',
     combo > 2 ? 'good' : '');
+  /* R29 MILESTONES. Every round used to end with the same flat chime three times.
+     The first 3 home, halfway and the last head now each get a banner, a chord,
+     a confetti burst and a score kick, so the round has a shape you feel. */
+  if (penned === 3) {
+    score += 100; updateScore();
+    toast('<b>FIRST 3 HOME</b> +100', 'good');
+    sfxChime(3); shake = Math.max(shake, 0.25); hitStop = Math.max(hitStop, 0.05);
+    for (let i = 0; i < 3; i++) setTimeout(() => bits.spawn(s.x + rnd(-2, 2), s.y + 2 + rnd(0, 2), s.z + rnd(-2, 2),
+      { n: 8, spread: 3.5, up: 3.5, size: 0.2, color: [0xffd15c, 0xff6b6b, 0x7ed957, 0xffffff], life: 1.4, grav: 5 }), i * 80);
+  }
+  if (!halfDone && penned >= Math.ceil(totalHead / 2)) {
+    halfDone = true;
+    score += 150; updateScore();
+    toast('<b>HALFWAY HOME</b> +150', 'good');
+    sfxChime(2); sfxStar(1); shake = Math.max(shake, 0.22);
+    for (let i = 0; i < 2; i++) setTimeout(() => bits.spawn(PEN.cx + rnd(-4, 4), 3.5 + rnd(0, 2), PEN.cz + rnd(-4, 4),
+      { n: 10, spread: 4, up: 4, size: 0.22, color: [0xffd15c, 0x6bb6ff, 0x7ed957, 0xffffff], life: 1.5, grav: 5 }), i * 110);
+  }
+  if (looseCount() === 1 && !oneMoreT) {
+    oneMoreT = 1;
+    toast('<b>ONE MORE HEAD!</b>', 'good');
+    sfxChime(3);
+  }
+  if (looseCount() > 1) oneMoreT = 0;
   if (looseCount() === 0) winLevel();
 }
-let rallyToast = 0;
+let rallyToast = 0, rally2T = 0;
 function loseSheep(s, byWolf) {
   s.lost = true; s.penned = false;
   scene.remove(s.g);
@@ -5797,6 +5885,16 @@ function updateSheep(dt, t) {
           s.scare = Math.max(0, s.scare - dt * 2.6 * q);
           s.panic = 0;
           if (f > 0.4 && !(s.bolt > 0) && s.leash <= 0.2) { s.grazing = true; s.tired = Math.max(0, s.tired - dt); }
+          /* R29: the calm is no longer invisible. The first ewe caught in a patch
+             says so out loud, and a HUD chip tells the player what to do. */
+          if (f > 0.45 && dk.state === 'guard') {
+            s.calmT = (s.calmT || 0) - dt;
+            if (s.calmT <= 0) {
+              s.calmT = 4;
+              popText('calm…', '#bcd8f4', s.x, s.y + 3.0, s.z);
+              donkeyCalmT = 2.2;
+            }
+          }
         }
       }
       /* R28 THE SCARECROW IS A FENCE YOU DID NOT BUILD: sheep refuse to enter it */
@@ -5885,6 +5983,11 @@ function updateSheep(dt, t) {
       const rallyOn = looseCount() <= 3;
       if (rallyOn && looseCount() > 0 && !rallyToast) { rallyToast = 1; toast('<b>LAST ' + looseCount() + '</b> &mdash; follow the gold beacon, or BARK to CALL them', 'good'); }
       if (!rallyOn) rallyToast = 0;
+      /* R29: the run-in got its own moment. At two loose the pull jumps a gear,
+         the toast shouts it and the chime answers - the endgame stops being the
+         same three toasts in a row. */
+      if (looseCount() === 2 && !rally2T) { rally2T = 1; toast('<b>FINAL HEADS!</b> &mdash; they will follow you home', 'good'); sfxChime(3); shake = Math.max(shake, 0.2); }
+      if (looseCount() > 2) rally2T = 0;
       s.rally = rallyOn ? Math.min(1, (s.rally || 0) + dt * 1.4) : 0;
       /* R19: the rally aimed at the gate, so a sheep on the far side of the yard
          pressed itself into the pen wall. It now walks the corner waypoint, and
@@ -5911,11 +6014,17 @@ function updateSheep(dt, t) {
             }
           }
         }
-        const k = 9.6 * s.rally * rallyDrag;
+        const k = 9.6 * s.rally * rallyDrag * (looseCount() <= 2 ? 1.4 : 1);
         desX += rax * k; desZ += raz * k;
         s.grazing = false; s.homing = Math.max(s.homing, s.rally);
         s.rallyT = (s.rallyT || 0) - dt;
         if (s.rallyT <= 0) { s.rallyT = 0.85; ring(s.x, s.y + 0.22, s.z, 0xffd24a, 0.9, 7); }
+        /* R29: a gold sparkle wakes behind every rallied ewe, so the last heads
+           leave a lit trail across the grass you can follow with the eye */
+        if (Math.random() < dt * 9) {
+          bits.spawn(s.x + rnd(-0.5, 0.5), s.y + 0.5 + Math.random() * 0.8, s.z + rnd(-0.5, 0.5),
+            { n: 1, spread: 0.4, up: 0.8, size: 0.11, color: [0xffd76a, 0xffe9a8], life: 0.8, grav: -0.6 });
+        }
       }
       /* R20 THE LAST THREE METRES. Two autopilot runs in a row ended the same
          way: one ewe parked 2.5 m from the gateway with the dog standing on its
@@ -6678,7 +6787,7 @@ function sfxBray() {
   tone(300, 0.34, 0.24, 'square', 0.05, 180);
 }
 function sfxCreak() { tone(180, 0, 0.3, 'sawtooth', 0.035, 130); }
-let donkeysMoved = 0;
+let donkeysMoved = 0, donkeyCalmT = 0, donkeyChipT = 0;
 function updateDonkeys(dt, t) {
   for (const d of donkeys) {
     d.t -= dt;
@@ -6723,6 +6832,16 @@ function updateDonkeys(dt, t) {
     // the donkey is a body: shove the dog out of it
     const dd = Math.hypot(D.x - d.x, D.z - d.z);
     if (dd < 2.5 && dd > 1e-3) { const k = (2.5 - dd) / dd; D.x += (D.x - d.x) * k; D.z += (D.z - d.z) * k; }
+    /* R29: the calm ring breathes while the donkey guards and vanishes when it
+       is spooked, so the player can read its state from across the field. */
+    if (d.ring) {
+      const guarding = d.state === 'guard';
+      d.ring.visible = guarding;
+      if (guarding) {
+        d.ring.material.opacity = 0.20 + 0.08 * Math.sin(t * 2.2);
+        d.ring.rotation.z = t * 0.25;
+      }
+    }
     // calm motes: a slow drift of pale seeds over the donkey's patch while it guards
     if (d.state === 'guard' && Math.random() < 0.1) {
       const a = Math.random() * TAU, r = 2 + Math.random() * 6;
@@ -7086,6 +7205,16 @@ function updateHUD(dt, t) {
   elClock.textContent = timeLeft.toFixed(1);
   const frac = clamp(timeLeft / cfg.time, 0, 1);
   elTimebar.style.width = (frac * 100).toFixed(1) + '%';
+  /* R29: the last ten seconds tick. One dry woodblock per second, rising in
+     pitch for the final three - the clock itself joins the hurry band. */
+  if (running && !over) {
+    const sec = Math.ceil(timeLeft);
+    if (sec !== lastTickSec && timeLeft <= 10 && timeLeft > 0) {
+      lastTickSec = sec;
+      tone(sec <= 3 ? 1500 : 1050, 0, 0.05, 'square', sec <= 3 ? 0.055 : 0.035);
+    }
+    if (timeLeft > 10) lastTickSec = -1;
+  }
   const low = timeLeft < 15;
   elClock.classList.toggle('low', low);
   elTimeWrap.classList.toggle('low', low);
@@ -7253,6 +7382,12 @@ function frame(now) {
     elapsed += dt;
     timeLeft = Math.max(0, cfg.time - elapsed);
     if (comboT > 0) { comboT -= dt; if (comboT <= 0) combo = 0; }
+    /* R29: while a guard donkey is holding the flock, the HUD says so */
+    if (donkeyCalmT > 0) {
+      donkeyCalmT -= dt;
+      donkeyChipT -= dt;
+      if (donkeyChipT <= 0) { donkeyChipT = 3; warn('<b>CALM</b> a guard donkey is holding your flock &mdash; BARK it to move on!', 2600, 1); }
+    }
     // last-seconds tension: a woodblock tick each second, faster and higher as
     // the gate closes, over a low swelling note. Silence at the finish line made
     // the last ten seconds feel identical to the first.
@@ -7370,6 +7505,9 @@ buildMeadow(false);
 buildWorldFor(LEVELS[0]);
 applyCoat();
 showMenu();
+/* test aid: #lv12 jumps straight into that round (used by the screenshot harness) */
+const lvBoot = location.hash.match(/lv(\d+)/);
+if (lvBoot) setTimeout(() => startLevel(clamp(+lvBoot[1] - 1, 0, LEVELS.length - 1)), 300);
 requestAnimationFrame(frame);
 
 /* debug hook (used by the screenshot harness) */

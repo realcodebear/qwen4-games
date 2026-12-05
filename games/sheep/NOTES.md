@@ -1,118 +1,93 @@
 # Sheepdog Round-Up - round notes
 
 ## Old rounds (summarised)
-- **R1/R2**: voxel meadow, flocking sheep, pen + gate + race walls, bark /
-  scatter, stamina, chase camera, Web Audio. ACES + bloom, sky dome, clouds,
-  distant farm, glass HUD + minimap, hearts / BAA / dust on penning.
-- **R3 - R7**: levels with a curve, rams, crows, wolves, lambs, prize sheep,
-  mud, chain bonus, hit-stop / shake / vignette / toasts, `#all`, save.
-- **R8 - R12**: the bull, golden fleece, the gale, the ground detail FRAGMENT
-  SHADER, `camClear()`, prize-ewe rosette, tree band.
-- **R13/R14**: the magpie (steal minigame), THE RALLY, dog coat pass.
-- **R15 - R18**: playthrough polish, THREE-QUARTER chase rig, one-press-to-play,
-  THE CALL, minimap wedge, level-select tags, VISUAL PASS, THE CREEK.
-- **R19 - R22**: gate waypoint, per-sheep identity, DOG COATS, HURRY, the gold
-  CALL, rebuilt level select, light rig de-blued, screen-constant pops, crowd
-  rig, gauges as recessed tracks, trees with tapering trunks.
-- **R23**: THE FOX + its den, hay bales + trough as solid props, sprint as a
-  resource, the 8x3 level grid.
-- **R24**: BONUS GOALS, flock tonal variety, bark juice, mid-paddock cleared,
-  the mill rebuilt, HUD collisions, dog lifted for dusk.
-- **R25**: the dog rebuilt on collie proportions with a real gait; 3D canopy
-  occlusion; chain bar as a countdown; a fence-pin watchdog.
-- **R26** (bugs / controls / camera / feel): sprint is a 6 s tool, the dog TRACKS
-  the nearest loose ewe, character chase rig, an 11 m leash, no bulldozing,
-  bark reacts on the frame it is pressed, sward lifted, black-and-white coat.
-- **R27** (visual quality): the sun became an AFTERNOON sun (30-35 deg), the
-  ground got mown bands, fog pulled to 62/285, the dog got a cream ruff/neck,
-  the tail became one curve, the HUD went one palette, night stopped being a
-  grey ghost.
+- **R1-R7**: voxel meadow, flocking sheep, pen + gate + race walls, bark /
+  scatter, stamina, chase camera, Web Audio. ACES + bloom, sky, clouds, glass
+  HUD + minimap. Levels with a curve, rams, crows, wolves, lambs, prize sheep,
+  mud, chain bonus, hit-stop / shake, `#all`, save.
+- **R8-R14**: the bull, golden fleece, the gale, ground FRAGMENT SHADER,
+  prize-ewe rosette, the magpie steal minigame, THE RALLY, THE CALL.
+- **R15-R22**: THREE-QUARTER chase rig, one-press-to-play, minimap wedge,
+  level-select rebuild, gate waypoint, per-sheep identity, DOG COATS, HURRY,
+  crowd rig, gauge tracks.
+- **R23-R26**: THE FOX + den, hay bales + trough, sprint as a resource, the
+  8x3 level grid; BONUS GOALS, flock variety, the mill; collie-proportion
+  dog, canopy occlusion, chain countdown; sprint as a 6 s tool, dog tracks
+  the nearest ewe, 11 m leash, bark reacts on the press frame.
+- **R27**: afternoon sun, mown bands, fog, cream ruff, one-curve tail, one
+  HUD palette, night fixed.
+- **R28**: THE GUARD DONKEY (the first anti-player mechanic: its patch calms
+  the flock, BARK to move it) + THE SCARECROW (no-go island), rounds 23-26,
+  sward carpet fix, night elevation, fleece rebuilt, grid minmax(0,1fr).
 
-## Round 28 (this round) - focus: NEW CONTENT
-Shot log (19 shots): title, brief, first seconds, jog, a 50 s autopilot
-playthrough on round 1, the pause card, level select before/after, level 23
-(the donkey) at play-distance and at 5 m, a bark, level 24 (scarecrows), level
-26 (night) before and after the light change, level 25 (dusk, both new
-features at once), and a fresh-save level-select pass.
+## Round 29 (this round) - focus: FUN AND DEPTH
+16 shots: title, first seconds, play, pause, donkey level from spawn and at
+5 m (ring before/after recolor), a bark that moves the donkey (goal tick),
+milestone toasts mid-round, one-head-left rally, win card (x2, with NEW BEST
+ribbon), fail card, level select unlocked + locked, a keyboard play pass.
 **Zero console errors in every pass.**
 
-### The 10 worst things I saw this round
-1. **The game had no new idea in it.** 22 rounds, every hazard is a thing that
-   SCATTERS or STEALS. Nothing in the field ever does the opposite, so every
-   round is the same verb for 22 rounds.
-2. **The sward read as litter.** 15 000 clumps lifted +0.26 toward a bright
-   palette colour and leaning 0.2-0.54 rad: at 2-3 m the field was pale green
-   shards scattered on green paint, visible in every single shot.
-3. **"Night" was an overcast noon.** The night sun sat 58 deg up, so a flat
-   field took 0.75 NdotL; The Blackout and The Den Round rendered as daylight
-   with a dark sky.
-4. **The golden fleece was a gold box** with a glow ring - the one reward object
-   on the field looked like a placeholder.
-5. **The level-select grid broke with a long tag**: `repeat(8,1fr)` lets min-content
-   widen a column, so a 9-letter hazard name pushed column 8 off the card.
-6. **The dog is still a black blob** from the chase camera: no head-to-body
-   break at speed, and a red nub on the hip that reads as a wound.
-7. **The camera can still end up inside a tree canopy** (seen on round 1 at
-   t=40 s): the dog is fully hidden behind opaque leaves with no fade.
-8. **The mid-frame is empty** - the lower third of every frame is bare grass.
-9. **Materials are all flat Lambert**: no specular, no gradient, no rim anywhere.
-10. **Locked level cards are still grey disabled boxes.**
+### The 10 worst problems I saw this round
+1. **The endgame had no moment of its own.** The last three head got the same
+   "LAST 3" toast and the same pull as everything else; the run-in felt like
+   the rest of the round, only longer.
+2. **The donkey's calm was invisible.** A sheep could stop dead for no visible
+   reason - the calm mote was sub-pixel at 20 m and nothing named the cause.
+3. **The scarecrow's no-go line was invisible from the dog's side.** The flock
+   bounced off an unseen edge in the near field.
+4. **Beating your own best time changed one word** on the win card ("New best
+   time!") - the strongest replay hook in the game had no celebration.
+5. **Locked level cards were grey voids** (open since R23) and the padlock was
+   an emoji that renders as nothing in headless Chrome.
+6. **Milestones felt like any other pen.** First 3 home, halfway and the last
+   head all fired the same chime as head #1.
+7. **The score gain never appeared in the world** - only in a toast you may
+   not be reading; the pen itself paid silently.
+8. **The clock never counted down.** HURRY band at 30 s, then silence to 0.
+9. **No par reference during play** - you only learned you missed the third
+   star on the win card.
+10. **The win state was a state change, not an event** - no hit-stop, no shake.
 
 ### What changed
-- **THE GUARD DONKEY - a new animal AND the first mechanic that works against
-  you instead of for you.** A grey donkey with a red halter wanders the middle
-  of the field. Inside its 9.5 m patch a sheep STOPS fleeing, goes back to
-  grazing and drifts TOWARD it (`updateSheep`: desX/desZ damped by up to 72%,
-  scare drained at 2.6/s, tired refilled). One donkey parked on the drive is a
-  hole in the round that no amount of pushing will close. The answer is the
-  verb you already have: **BARK within 15 m and it gets up and moves** - a
-  bray (three-tone Web Audio glissando), a BRAY! pop, a gold ring, +120, and a
-  3.4 s trot away from the dog before it settles again. It is a body (the dog
-  is shoved out of it), it has a walk cycle, flicking ears and a switching
-  tail, and it is drawn on the minimap as a dashed blue calm disc with a grey
-  dot. New bonus goal: **Move every guard donkey**.
-- **THE SCARECROW - a fence you did not build.** A post, cross-arms, a straw
-  head, a floppy hat and a red coat that sways with the wind and flaps when a
-  sheep brushes it. Sheep refuse to enter its 6.2 m (+1.4) patch, so it is a
-  soft no-go island you must bank the flock around. Spawns are forced 14 m away
-  from the gateway and 13 m from the pen, so no round becomes unsolvable.
-- **FOUR NEW ROUNDS (23-26), 78 stars total**: *The Guard Donkey* (one donkey
-  on the drive), *Straw Men* (three scarecrows + bales + a ram), *Calm and
-  Chaos* (two donkeys, two scarecrows, a bull and a wolf at dusk), *The Trial
-  of Fields* (night: two donkeys, three scarecrows, six bales, a gale, two
-  bulls, two wolves, magpies, two foxes). Brief chips, level-select tags and
-  the bonus-goal row all describe the new features.
-- **THE SWARD IS A CARPET AGAIN (2).** The clump lerp dropped 0.26 -> 0.11
-  (dry 0.42 -> 0.20), the +0.02 lightness went, and the blade tilt dropped
-  0.2-0.54 -> 0.10-0.30. The field now reads as one fuzzy surface at chase
-  height instead of 40 000 pale claws - the biggest single visual change of
-  the round, and it applies to every level.
-- **NIGHT IS NIGHT (3).** The moon went from [40,58,-30] to [46,20,-36] (20 of
-  62 units of elevation) and the sky bounce came down 0.62 -> 0.44, so the
-  ground takes a third of the direct light it used to, shadows run long across
-  the paddock and the lantern / gate beacon / white wool carry the scene.
-- **THE FLEECE IS A FLEECE (4).** Twelve unequal locks, a five-lock hanging
-  skirt and an asymmetric silhouette instead of six equal cubes.
-- **GRID AND TAGS (5).** `repeat(8,minmax(0,1fr))` plus a `strawmen` tag name:
-  the column can no longer be pushed off the card, and both new features get
-  a tag on the level tile.
+- **THE RUN-IN GETS ITS OWN GEAR (1).** At two loose: a "FINAL HEADS!" banner,
+  a chime and a shake; the rally pull goes to x1.4 and every rallied ewe drags
+  a gold sparkle wake, so the last head leaves a lit trail you can follow.
+- **THE CALM IS NOW NAMED (2).** A dashed warm-gold ring is painted on the
+  grass around every guard donkey (breathes while it guards, vanishes when
+  spooked), the first ewe caught in a patch pops "calm...", and a HUD chip
+  says "a guard donkey is holding your flock - BARK it". First version was
+  cool blue and read as a stream; recoloured to the game's gold.
+- **THE SCARECROW LINE IS PAINTED (3).** A dark trampled soft-patch disc the
+  size of the no-go zone sits under every straw man.
+- **NEW BEST TIME IS AN EVENT (4).** A gold ribbon on the win card ("beaten by
+  N.Ns"), a three-note fanfare, an extra confetti shower and a shake - only
+  when a real record fell, not on a first clear.
+- **LOCKED CARDS ARE CLOSED GATES (5).** Dusk-tinted parchment, faded content,
+  a CSS-drawn padlock and a "win round N" chip naming the key.
+- **MILESTONES (6+7).** First 3 home +100, halfway +150, "ONE MORE HEAD!":
+  each with banner, chord, confetti, shake/hit-stop - and every pen now pops
+  its "+gain" in the world as well as the toast.
+- **THE CLOCK TICKS (8).** One dry woodblock per second under 10 s, rising in
+  pitch for the last three.
+- **THE PAR TICK (9).** A white tick on the clock bar marks the par moment -
+  when the fill drops under it you are chasing the third star.
+- **THE WHISTLE LANDS (10).** winLevel now fires 0.22 s of hit-stop and a hard
+  shake before the card.
+- Test aid: `#lvN` in the URL jumps straight into round N (kept).
 
-### Still weak (honest list for round 29)
-- **The donkey mechanic is not tuned.** Its patch is 9.5 m and the drain is
-  strong, but nothing tells the player WHY the flock stopped: there is no
-  on-screen cue when a sheep is being calmed (a calm mote drifts over the
-  patch, but it is too subtle at 20 m). A "CALM" pop over the first sheep
-  caught, and a HUD chip while any sheep is calmed, would do it.
-- **The scarecrow is invisible from the dog's side.** It reads at 40 m but has
-  no ground decal or shadow spill, so a flock can bounce off an invisible line
-  in the near field.
-- **The dog is still a black blob** (problem 6) - untouched this round.
-- **Camera-in-canopy** (problem 7) - untouched.
-- **Flat Lambert everywhere** (problem 9) - the biggest remaining render win.
-- **Locked level cards** (problem 10) - still grey boxes.
-- **The mid-frame is still empty** (problem 8): no trodden lanes near the
-  working area, no foreground props.
-- Bonus goals are still not tuned per level, the endgame still drags for the
-  last two sheep, and there is still no flock queue at the gateway.
-- **No endgame content for the new features**: the donkey and the scarecrow
-  never appear together with a fox or a magpie until round 26.
+### Still weak (honest list for round 30)
+- **The mid-frame is still empty** - no trodden lanes near the working area,
+  no foreground props (open since R28).
+- **The dog is still a black blob at speed** - the R26 mask helps standing
+  still, but at full sprint the cream stripe smears; the red tail tip still
+  reads as a nub from directly behind.
+- **Camera-in-canopy** relies on the R25 opacity fade; a fast pass under a
+  dense canopy still flashes opaque leaves across the lens.
+- **Flat Lambert everywhere** - the single biggest remaining render win.
+- **Bonus goals are still generic picks**, not tuned per round; "Score 2500"
+  on a 6-sheep warm-up is nearly free.
+- **No flock queue at the gateway** - two ewes can still deadlock on the gate.
+- The donkey ring is a big flat disc; on slopes it can clip the ground.
+- **No new content this round** - rounds 27+ are all R28 mechanics remixed;
+  the next fresh idea (a mechanic that is neither scatter, steal nor calm)
+  is the biggest fun lever left.
