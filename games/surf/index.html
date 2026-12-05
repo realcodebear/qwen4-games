@@ -93,6 +93,16 @@
   #warn.hi{background:linear-gradient(180deg,rgba(255,214,214,.97),rgba(255,168,168,.95));color:#a01919;
     animation:warnblink .42s steps(2,end) infinite}
   @keyframes warnblink{50%{filter:brightness(1.16)}}
+  /* R19 FACE PRESSURE METER: a strip of the wave face with the blocked band painted on it and a
+     dot for where you are. It answers "which half is blocked, and am I in it" in one glance. */
+  #warnBand{display:none;width:120px;height:9px;border-radius:5px;position:relative;
+    background:linear-gradient(90deg,rgba(10,70,95,.30),rgba(10,70,95,.12));
+    box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7)}
+  #warnBand.on{display:block}
+  #warnBand i{position:absolute;top:0;bottom:0;border-radius:5px;
+    background:repeating-linear-gradient(115deg,#fff 0 5px,#7fd8f5 5px 10px);opacity:.95}
+  #warnBand b{position:absolute;top:-4px;width:5px;height:17px;border-radius:3px;background:#ff6a3d;
+    box-shadow:0 0 0 2px rgba(255,255,255,.9);margin-left:-2.5px}
 
   #tr{position:absolute;right:16px;top:14px;padding:7px 14px 9px;text-align:right;min-width:158px}
   #timeRow{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
@@ -147,6 +157,18 @@
     text-shadow:0 0 3px #06202e,0 2px 0 #06202e,0 -1px 0 #06202e,1px 1px 0 #06202e,-1px 1px 0 #06202e;max-width:230px}
   #trick.ready #trickDeg{color:#b6ffd8;text-shadow:0 4px 0 #06543a,0 0 30px rgba(120,255,200,.95)}
   #trick.ready #trickSub{color:#8affd0}
+  /* R19 LANDING CALL. Bailing used to be a coin flip with no warning: the only cue that you were
+     about to eat it was a small green glow on a side panel. Now a big centred call appears in the
+     last five metres of the drop — red while you are crooked, green the instant you can land. */
+  #landIt{position:absolute;left:50%;top:63%;transform:translateX(-50%) scale(.9);opacity:0;
+    text-align:center;transition:opacity .1s,transform .1s;pointer-events:none}
+  #landIt.on{opacity:1;transform:translateX(-50%) scale(1)}
+  #landBar{width:210px;height:11px;border-radius:6px;margin:0 auto 7px;overflow:hidden;
+    background:rgba(6,40,58,.55);box-shadow:inset 0 0 0 2px rgba(255,255,255,.75),0 4px 14px rgba(0,30,50,.4)}
+  #landBar i{display:block;height:100%;width:10%;background:#ff5d5d;transition:width .06s linear,background .06s}
+  #landTxt{font-size:15px;font-weight:900;letter-spacing:.22em;color:#fff;text-transform:uppercase;
+    text-shadow:0 3px 0 rgba(6,44,64,.85),0 0 18px rgba(0,0,0,.4)}
+  #landIt.ok #landTxt{color:#b6ffd8}
 
   #banner{position:absolute;left:50%;top:17%;transform:translateX(-50%);text-align:center;opacity:0;
     padding:6px 20px 8px;border-radius:14px;background:rgba(4,38,56,.42);backdrop-filter:blur(2px);
@@ -329,7 +351,7 @@
         <div class="chip" id="ripChip"><span class="k">IN THE RIP</span><span id="ripN">CARVE UP &#9650;</span><i id="ripBar"></i></div>
       </div>
     </div>
-    <div id="warn"><span class="wicon">!</span><span id="warnTxt">ROCK</span></div>
+    <div id="warn"><span class="wicon">!</span><span id="warnTxt">ROCK</span><span id="warnBand"><i></i><b></b></span></div>
     <div id="goal" class="cream">
       <div id="goalTop"><div id="goalName">Turtle Cove</div><div id="goalDist">0 / 900 m</div></div>
       <div id="goalBar"><div id="goalFill"></div><i id="secTicks"></i></div>
@@ -349,6 +371,7 @@
       </div>
     </div>
     <div id="trick"><div id="trickDeg">0&deg;</div><div id="trickSub"></div></div>
+    <div id="landIt"><div id="landBar"><i></i></div><div id="landTxt">STRAIGHTEN</div></div>
     <div id="banner"><div class="b1"></div><div class="b2"></div></div>
     <div id="pops"></div>
     <div id="hint"></div>
@@ -2201,7 +2224,11 @@ const pearlHaloG = (() => { const c = document.createElement('canvas'); c.width 
    no line through it. You have exactly two answers — carve out of its band, or launch clean over
    it. High surges (fp .44-1.0) force you down, low surges (fp 0-.52) force you up, and the
    telegraph says which. Miss the read and the foam eats the run. */
-const SURGE_RISE = 0.50;   // wall height above the face, as a fraction of the live wave height
+/* R19: the rise was 0.50 of the wave height — on Whiteout Alley that is 8.8 m, and the tallest
+   jump in the game peaks at 6.6 m, so "SPACE over it" was a LIE printed on the telegraph chip.
+   0.34 stands the wall at a height a full launch really clears, and the clear test in checkHits
+   now reads "are you in the air" instead of a number nobody could reach. */
+const SURGE_RISE = 0.34;   // wall height above the face, as a fraction of the live wave height
 const surgeTex = (() => {
   const w = 128, h = 128, c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d'), R = mulberry(31);
@@ -2219,9 +2246,12 @@ const surgeTex = (() => {
   lg.addColorStop(0, 'rgba(46,110,138,0.80)'); lg.addColorStop(0.42, 'rgba(120,182,204,0.10)');
   lg.addColorStop(1, 'rgba(255,255,255,0)');
   x.fillStyle = lg; x.fillRect(0, 0, w, h);
+  /* R19: this mask was painted for a sheet whose v axis meant "height above the face", so it cut
+     everything above v=0.20 — which is 80% of the new wall. The mass is solid up to three
+     quarters of the way up and only the spill at the crest dissolves into spray. */
   x.globalCompositeOperation = 'destination-in';
   const mg = x.createLinearGradient(0, 0, 0, h);
-  mg.addColorStop(0, 'rgba(0,0,0,0)'); mg.addColorStop(0.20, 'rgba(0,0,0,1)');
+  mg.addColorStop(0, 'rgba(0,0,0,0.10)'); mg.addColorStop(0.16, 'rgba(0,0,0,1)');
   mg.addColorStop(1, 'rgba(0,0,0,1)');
   x.fillStyle = mg; x.fillRect(0, 0, w, h);
   x.globalCompositeOperation = 'source-over';
@@ -2239,22 +2269,38 @@ const surgeBackMat = new THREE.MeshBasicMaterial({
 });
 /* unit-face geometry: x is the real face coordinate, y is faceY divided by the wave height, so
    one scale.y = live wave height puts the wall exactly on the water and stands it SURGE_RISE tall */
+/* R19 REBUILD. The old sheet lay ON the face and rose 0.5 H right above the crest, so it hid
+   inside the lip whitewater and projected to a white smudge. A close-out has to stand OFF the
+   face — out to sea, between the camera and the wall — and curl over at the top, the way a real
+   closing section throws its lip. Now it only spans its danger band (with rounded ends), leans
+   out 3 m as it rises, and carries a bank of soft puffs along the crest. */
+const SURGE_Z0 = -0.95, SURGE_Z1 = 0.30;   // the mass is 11 m deep along the line — a roller, not a card
 function surgeGeo(fp0, fp1, seed) {
-  const NF = 24, NZ = 8, pos = [], uvs = [], idx = [], R = mulberry(seed), jit = [];
-  for (let i = 0; i <= NF; i++) jit.push((R() - 0.5) * 0.30);
+  const NF = 26, NZ = 8, pos = [], uvs = [], idx = [], R = mulberry(seed), jit = [];
+  for (let i = 0; i <= NF; i++) jit.push((R() - 0.5) * 0.26);
   for (let j = 0; j <= NZ; j++) {
     const v = j / NZ;
     for (let i = 0; i <= NF; i++) {
-      // the sheet ALWAYS spans the whole face — a wall you can see from trough to lip — and only
-      // the part inside its danger band stands tall. (Math.pow of a negative base was NaN.)
-      const u = i / NF, fp = u * 1.02;
-      const w = clamp((fp - (fp0 - 0.10)) / 0.12, 0, 1) * clamp(((fp1 + 0.10) - fp) / 0.12, 0, 1);
-      const hgt = SURGE_RISE * (0.09 + 0.91 * w);
-      // the mass leans out to sea as it rises and rolls over at the crest
-      const z = Math.sin(v * Math.PI * 0.92) * 0.44 - v * 0.20;
-      const y = Math.pow(Math.max(0, fp), 2.15) + v * hgt * (1 + jit[i]);
-      pos.push(faceX(fp) + Math.sin(v * Math.PI) * 0.35, y, z);
-      uvs.push(u * 3.2, v);
+      const u = i / NF, fp = clamp(u * 1.02, 0, 1);
+      /* the mass always spans the WHOLE face — trough to lip — so it reads as a wall crossing
+         the wave. Only the danger band stands tall; outside it there is a 2 m skirt of churn so
+         you can see where the wall starts and stops instead of it popping out of the water. */
+      const bw = clamp((fp - (fp0 - 0.06)) / 0.14, 0, 1) * clamp(((fp1 + 0.06) - fp) / 0.14, 0, 1);
+      const hgt = SURGE_RISE * (0.34 + 0.66 * bw) * (1 + jit[i] * 0.45);
+      const fy = Math.pow(fp, 2.15);
+      let y, z;
+      if (v < 0.62) {
+        // the FRONT FACE: a flat curtain standing at a constant z, head-on to the camera
+        const s = v / 0.62;
+        y = fy + s * hgt; z = SURGE_Z0;
+      } else {
+        // the top rolls back over the mass and spills down its back
+        const s = (v - 0.62) / 0.38;
+        y = fy + hgt * (1 - 0.42 * s * s); z = lerp(SURGE_Z0, SURGE_Z1, s);
+      }
+      const x = faceX(fp) + 0.55 + (v < 0.62 ? v * 0.5 : 0.31 + (v - 0.62) * 0.4);
+      pos.push(x, y, z);
+      uvs.push(u * 3.0, v);
     }
   }
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NF; i++) {
@@ -2269,6 +2315,85 @@ function surgeGeo(fp0, fp1, seed) {
 }
 const surgeGeoHi = surgeGeo(0.36, 1.02, 41);
 const surgeGeoLo = surgeGeo(-0.02, 0.60, 77);
+/* R19: a bank of soft puffs riding the crest. Boxes read as boxes and a flat sheet reads as a
+   smudge — a cloud of round foam sprites is the one thing that reads as tonnage from every
+   angle, and it costs one draw call. Same unit-face coordinates as the sheet, so it stretches
+   with the live wave for free. */
+function surgePuffGeo(fp0, fp1, seed) {
+  const N = 230, p = new Float32Array(N * 3), R = mulberry(seed);
+  for (let i = 0; i < N; i++) {
+    const fp = clamp(R() * 1.02, 0, 1);
+    const bw = clamp((fp - (fp0 - 0.06)) / 0.14, 0, 1) * clamp(((fp1 + 0.06) - fp) / 0.14, 0, 1);
+    const hgt = SURGE_RISE * (0.34 + 0.66 * bw);
+    // half the cloud hugs the crest, half fills the front face so the mass has body
+    const crest = R() < 0.55;
+    const s = crest ? 0.86 + R() * 0.26 : R();
+    p[i * 3] = faceX(fp) + 0.55 + (crest ? 0.6 : s * 0.5) + (R() - 0.5) * 1.4;
+    p[i * 3 + 1] = Math.pow(fp, 2.15) + Math.min(1.05, s) * hgt + (R() - 0.5) * 0.14;
+    p[i * 3 + 2] = SURGE_Z0 + (crest ? R() * 1.1 : R() * 0.4);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  return g;
+}
+const surgePuffHi = surgePuffGeo(0.36, 1.02, 61);
+const surgePuffLo = surgePuffGeo(-0.02, 0.60, 83);
+const surgePuffMat = new THREE.PointsMaterial({
+  map: ripPuffTex, size: 2.5, sizeAttenuation: true, transparent: true, opacity: 0.92,
+  depthWrite: false, color: 0xffffff,
+});
+/* R19: the DANGER BAND — a striped glow painted on the water across exactly the part of the
+   face the wall owns. The wall itself is edge-on half the time; the band is lying on the face,
+   so from any angle you can see WHICH half is blocked before it arrives. */
+const surgeBandTex = (() => {
+  const w = 256, h = 32, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d');
+  x.fillStyle = 'rgba(120,220,255,0.30)'; x.fillRect(0, 0, w, h);
+  x.strokeStyle = 'rgba(255,255,255,0.95)'; x.lineWidth = 9;
+  for (let i = -h; i < w + h; i += 34) { x.beginPath(); x.moveTo(i, h); x.lineTo(i + h, 0); x.stroke(); }
+  const g = x.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,0.85)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.globalCompositeOperation = 'destination-in'; x.fillStyle = g; x.fillRect(0, 0, w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+})();
+const surgeBandMat = new THREE.MeshBasicMaterial({
+  map: surgeBandTex, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  blending: THREE.AdditiveBlending, color: 0x9fe8ff, opacity: 0.85,
+});
+function surgeBandGeo() {
+  const pos = [], uvs = [], idx = [];
+  const NF = 2, NZ = 1;
+  for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NF; i++) {
+    pos.push(0, 0, j - 0.5); uvs.push(i / NF * 3.0, j);
+  }
+  idx.push(0, 2, 1, 1, 2, 3);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(idx);
+  return g;
+}
+const surgeBandG = surgeBandGeo();
+/* the band is rebuilt per surge type: it has to lie ON the face curve between fp0 and fp1 */
+function bandFaceGeo(fp0, fp1) {
+  const N = 16, pos = [], uvs = [], idx = [];
+  for (let j = 0; j <= 1; j++) for (let i = 0; i <= N; i++) {
+    const fp = clamp(lerp(fp0, fp1, i / N), 0, 1);
+    pos.push(faceX(fp) + 0.55, Math.pow(fp, 2.15) + 0.10, j - 0.5);
+    uvs.push(i / N * 3.2, j);
+  }
+  for (let i = 0; i < N; i++) { const a = i, b = i + 1, c = i + N + 1, d = i + N + 2; idx.push(a, c, b, b, c, d); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(idx);
+  return g;
+}
+const bandGeoHi = bandFaceGeo(0.36, 1.02);
+const bandGeoLo = bandFaceGeo(-0.02, 0.60);
 
 const POOL_N = { rock: 8, surfer: 6, jelly: 8, shark: 2, log: 5, shell: 26, gate: 14, dolphin: 9, kelp: 8, rip: 6, pearl: 3, surgeH: 2, surgeL: 2 };
 const pools = {};
@@ -2353,16 +2478,25 @@ function buildPools() {
         // nominal height: the pool is built before the game state exists, and both the spawn and
         // the per-frame update re-scale the sheets to the live wave height anyway
         const H = 15;
+        const hi = k === 'surgeH';
         const g = new THREE.Group();
-        const geo = k === 'surgeH' ? surgeGeoHi : surgeGeoLo;
-        const back = new THREE.Mesh(geo, surgeBackMat); back.scale.set(1, H, 9); back.position.z = -2.6; g.add(back);
+        const geo = hi ? surgeGeoHi : surgeGeoLo;
+        /* the old dark back sheet poked above the crest as a hard-edged rectangle in the sky.
+           The puff bank gives the mass its depth now, so the second layer is gone. */
+        const back = new THREE.Mesh(geo, surgeBackMat); back.visible = false; back.scale.set(1, H, 9); g.add(back);
         const sheet = new THREE.Mesh(geo, surgeMat); sheet.scale.set(1, H, 9); g.add(sheet);
+        // the crest puff bank and the danger band ride in the same group so they stretch with it
+        const puff = new THREE.Points(hi ? surgePuffHi : surgePuffLo, surgePuffMat);
+        puff.frustumCulled = false; puff.scale.set(1, H, 9); g.add(puff);
+        const band = new THREE.Mesh(hi ? bandGeoHi : bandGeoLo, surgeBandMat.clone());
+        band.scale.set(1, H, 9); g.add(band);
         const halo = new THREE.Sprite(new THREE.SpriteMaterial({
           map: glowTexture('rgba(236,252,255,0.40)', 'rgba(120,200,225,0.11)'),
           blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.38,
         }));
-        halo.scale.set(30, 13, 1); halo.position.set(faceX(0.5), H * 0.4, 0); g.add(halo);
+        halo.scale.set(30, 9, 1); halo.position.set(faceX(0.5), H * 0.30, 2); g.add(halo);
         g.userData.sheet = sheet; g.userData.back = back; g.userData.halo = halo;
+        g.userData.puff = puff; g.userData.band = band;
         m = g;
       } else if (k === 'pearl') {
         const g = new THREE.Group();
@@ -2469,7 +2603,8 @@ function resetRun() {
   G.fp = 0.68; G.fpV = 0; G.spd = G.lv.baseSpeed * 0.75; G.air = false; G.y = waveY(0.68); G.vy = 0;
   G.spin = G.spinV = G.flip = G.flipV = 0; G.grab = 0;
   G.tube = 0; G.tubeSec = null; G.wipe = 0; G.inv = 1.2; G.done = false;
-  G.timeScale = 1; G.shake = 0; G.hitStop = 0; G.wallFp = 0; G.slowT = 0;
+  G.timeScale = 1; G.shake = 0; G.hitStop = 0; G.wallFp = 0; G.slowT = 0; G.slowCd = 0;
+  G.bailed = false; G.charge = 0;
   G.tubeHold = 0; G.clipCd = 0; G.flash = 0; G.spaceLatch = false;
   G.setMul = 1; G.envMul = 1; G.setFlag = false; G.setT = 0; G.setCd = 20; G.mul = 1;
   G.sections = buildSections(); G.secI = 0; G.secBonus = 0;
@@ -2691,13 +2826,14 @@ function placeOnFace(o, fp, lift) {
 }
 /* THE CLOSE-OUT spawn. It is not placed on the face like every other hazard: it is a wall that
    spans a band of the face, so it carries its band and is scaled to the live wave every frame. */
-function spawnSurge() {
-  const hi = Math.random() < 0.5;
+function spawnSurge(forceHi) {
+  const hi = forceHi === undefined ? Math.random() < 0.5 : !!forceHi;
   const o = grab(hi ? 'surgeH' : 'surgeL'); if (!o) return null;
   o.band = hi ? [0.36, 1.02] : [-0.02, 0.60];
   o.x = 0; o.fp = undefined; o.lift = 0; o.r = 6;
   o.z = SPAWN_Z + rnd(-10, 10); o.y = -0.15;
   o.on = true; o.nm = false; o.ph = Math.random() * TAU;
+  o.cov = 0; o.covLate = 0; o.read = 0;
   o.mesh.visible = true;
   o.mesh.position.set(0, -0.15, o.z);
   o.mesh.children[0].scale.y = o.mesh.children[1].scale.y = waveHAt(o.z);
@@ -3025,8 +3161,10 @@ function wipeOut(reason) {
   /* R15: the banner sits at 17 % of the screen and the splash is at the rider — between them
      the loss was easy to read as a hiccup. A big red pop lands in the pop column with the
      reason AND the number of wipeouts left, and the lives strip flashes. */
-  popText(G.lives > 0 ? 'WIPEOUT · ' + G.lives + ' BOARD' + (G.lives > 1 ? 'S' : '') + ' LEFT'
-    : 'WIPEOUT · OUT OF BOARDS', '#ffd0c4', 3);
+  /* R19: the banner already shouts WIPEOUT at the top of the screen, so the pop column only
+     carries the number that matters — how many boards are left. */
+  popText(G.lives > 0 ? G.lives + ' BOARD' + (G.lives > 1 ? 'S' : '') + ' LEFT'
+    : 'LAST BOARD GONE', '#ffd0c4', 3);
   const lp = $('lives');
   if (lp) { lp.style.transition = 'none'; lp.style.filter = 'brightness(2.2) saturate(0.2)';
     setTimeout(() => { lp.style.transition = ''; lp.style.filter = ''; }, 420); }
@@ -3092,7 +3230,30 @@ function land() {
   burst(px, py, 0, 30, 1.4, 0xffffff, 0.4, 0.9, 4.5);
   sprayArc(px, py, 0, -1, -1, 8, G.spd * 0.3);
   showTrick(false);
-  if (attempted && !clean) { shakeIt(0.7); wipeOut('you landed crooked'); return; }
+  const elL = $('landIt'); if (elL) elL.classList.remove('on');
+  /* R19: landing used to be all-or-nothing — 55° out and you lost a board. Now there is a middle
+     tier: a SKETCHY landing costs the combo and your speed and buys you one more chance, and only
+     a genuinely wild landing (or a second sketchy one in a row) takes the board. That turns the
+     aerial from a coin flip into a risk ladder you can feel yourself climbing. */
+  if (attempted && !clean) {
+    const wild = spinErr > 1.75 || flipErr > 1.75 || Math.abs(G.spinV) > 10.5 || Math.abs(G.flipV) > 10.5;
+    if (!wild && !G.bailed) {
+      G.bailed = true;
+      G.combo = 1; G.comboT = 0; G.spd *= 0.62;
+      G.fever = Math.max(0, G.fever - 22);
+      G.air = false; G.spin = G.flip = 0; G.spinV = G.flipV = 0;
+      burst(px, py, 0, 26, 1.3, 0xffffff, 0.42, 0.8, 5);
+      sprayArc(px, py, 0, -1, -1, 10, G.spd * 0.4);
+      shakeIt(0.85); flashIt(0.16); G.hitStop = Math.max(G.hitStop, 0.06);
+      popText('SKETCHY LANDING · combo gone', '#ffd08a');
+      banner('SKETCHY', 'you kept it up — straighten the next one or it is a board');
+      sfx.thud(); sfx.bell(200);
+      updateChips();
+      return;
+    }
+    shakeIt(0.7); wipeOut('you landed crooked'); return;
+  }
+  G.bailed = false;
   const tr = trickName();
   G.air = false; G.spin = G.flip = 0; G.spinV = G.flipV = 0; G.grab = 0;
   shakeIt(0.2 + Math.min(0.45, Math.abs(G.vy) * 0.025));
@@ -3170,6 +3331,20 @@ function updateTrickHud() {
   if (t.flips) bits.push(t.flips + (t.flips > 1 ? 'x ' : '') + (G.flip > 0 ? 'FRONT' : 'BACK') + 'FLIP');
   if (t.grabbed) bits.push('GRAB');
   elTrickSub.textContent = ok ? 'RELEASE - LAND IT' : (bits.join('   ') || 'SPIN - FLIP - HOLD SPACE TO GRAB');
+  /* ---- the landing call: how straight are you, and how much runway is left ---- */
+  const el = $('landIt');
+  if (!el) return;
+  const h = G.y - waveY(G.fp);
+  const on = G.air && h < 6.0 && G.vy < 1.5;
+  el.classList.toggle('on', on);
+  if (!on) return;
+  const align = clamp(1 - Math.max(nearHalf(G.spin), nearHalf(G.flip)) / 1.0, 0, 1);
+  const calm = clamp(1 - Math.max(Math.abs(G.spinV), Math.abs(G.flipV)) / 9, 0, 1);
+  const good = align > 0.72 && calm > 0.45;
+  el.classList.toggle('ok', good);
+  el.firstChild.firstChild.style.width = Math.round(clamp(align * 0.6 + calm * 0.4, 0, 1) * 100) + '%';
+  el.firstChild.firstChild.style.background = good ? '#4de8a0' : '#ff5d5d';
+  el.lastChild.textContent = good ? 'LAND IT' : (G.bailed ? 'STRAIGHTEN OR BAIL' : 'STRAIGHTEN');
 }
 
 function updatePlayer(dt) {
@@ -3465,11 +3640,19 @@ function checkHits(dt0) {
      or fly over it. Both answers pay, and the pay is the reason to keep launching. ---- */
   for (const k of ['surgeH', 'surgeL']) {
     for (const o of pools[k]) {
-      if (!o.on || Math.abs(o.z) > 3.6) continue;
+      if (!o.on || Math.abs(o.z) > 10) continue;
       const a = o.band[0], b = o.band[1];
       const inBand = G.fp > a - 0.05 && G.fp < b + 0.05;
-      const rise = waveHAt(0) * (G.envMul || 1) * SURGE_RISE;
-      const clear = (py - waveY(G.fp)) > rise + 0.7;
+      // "last second" = you were still in the band 10 m out and only got clear as it landed
+      if (o.z > 3.6) { if (inBand && !G.air && o.z < 9) o.covLate = 1; continue; }
+      // R19: remember whether the wall actually OWNED the half of the face you were riding.
+      // Without this, "SHAVED IT" paid out for standing in the clear half while a wall went by.
+      if (inBand && !G.air) o.cov = 1;
+      /* R19: the old clear test wanted (py - face) > 0.5*waveH + 0.7 = 9.5 m on Whiteout Alley,
+         and the highest jump in the game peaks at 6.6 m — so the chip's "or SPACE" was a lie and
+         every close-out was a carve-or-die. Airborne now clears it, which is the skill: launch
+         early enough and you are over the top when it arrives. */
+      const clear = G.air || (py - waveY(G.fp)) > 3.0;
       if (inBand && !clear) {
         o.on = false; o.mesh.visible = false;
         bigSplash(px, waveY(G.fp), 0);
@@ -3480,10 +3663,14 @@ function checkHits(dt0) {
       if (!o.nm && Math.abs(o.z) < 2.8) {
         o.nm = true;
         const air = G.air || clear;
-        const pts = Math.round((air ? 420 : 260) * G.combo * G.mul);
+        /* R19: you only bank the dodge if the wall really was on top of you. Carving out at the
+           last moment pays the most; sitting in the clear half pays nothing at all. */
+        if (!o.cov) { popText('WALL MISSED — no pay', '#cfe4ee'); continue; }
+        const late = o.covLate ? 1.5 : 1;
+        const pts = Math.round((air ? 420 : 260) * late * G.combo * G.mul);
         G.score += pts; G.surges = (G.surges || 0) + 1;
         addFever(26); G.nearMisses++;
-        popText((air ? 'AIR DODGE +' : 'SHAVED IT +') + pts, '#9ef7ff');
+        popText((air ? 'AIR DODGE +' : o.covLate ? 'LAST-SECOND CARVE +' : 'SHAVED IT +') + pts, '#9ef7ff');
         burst(px, G.y + 0.5, 0, 22, 1.4, 0xf2fdff, 0.5, 0.8, 5);
         shakeIt(0.2); flashIt(0.08); sfx.whoosh(1); sfx.ping();
         G.hitStop = Math.max(G.hitStop, 0.04);
@@ -3662,12 +3849,19 @@ function animateWorldObjs(t, dt) {
         const h = waveHAt(o.z) * (G.envMul || 1);
         const sh = m.userData.sheet, bk = m.userData.back;
         sh.scale.y = h * (1 + Math.sin(t * 3.4 + o.ph) * 0.05);
-        bk.scale.y = sh.scale.y * 1.06;
+        bk.scale.y = sh.scale.y * 1.10;
         bk.position.y = -h * 0.012;
+        m.userData.puff.scale.y = sh.scale.y * 1.02;
+        m.userData.puff.material.opacity = 0.55 + 0.40 * (1 - smooth(20, 150, o.z));
+        m.userData.band.scale.y = h;
+        // the band pulses faster as the wall closes in — it is the "read me" cue
+        surgeBandTex.offset.x = -t * (o.z < 60 ? 1.1 : 0.45);
+        m.userData.band.material.opacity = (0.45 + 0.45 * Math.abs(Math.sin(t * (o.z < 60 ? 5.5 : 2.4) + o.ph)))
+          * clamp((o.z + 14) / 30, 0, 1) * clamp((190 - o.z) / 60, 0, 1);
         surgeTex.offset.y = -t * 0.55;
         surgeTex.offset.x = Math.sin(t * 0.6 + o.ph) * 0.05;
-        m.userData.halo.position.y = h * 0.42;
-        m.userData.halo.material.opacity = 0.26 + 0.24 * (1 - smooth(20, 140, o.z));
+        m.userData.halo.position.y = h * 0.26;
+        m.userData.halo.material.opacity = 0.22 + 0.22 * (1 - smooth(20, 140, o.z));
         if (o.z > -14 && o.z < 120) {
           const [a, b] = o.band, n = o.z < 45 ? 3 : 1;
           for (let q = 0; q < n; q++) {
@@ -4117,11 +4311,12 @@ function refreshHUD() {
       : 'points x' + G.mul.toFixed(1) + (cur2 ? '  ·  ' + cur2.name.toLowerCase() : '');
   elFeverTxt.style.color = hot ? '#ffd166' : '#ffcf8a';
   updateLives();
-  updateWarn();
+  updateWarn(hudReal || 0.07);
 }
+let hudReal = 0.07;
 // ---- hazard telegraph: the nearest thing in front of you, and which way to move ----
 let warnKey = '';
-function updateWarn() {
+function updateWarn(real) {
   let best = null;
   if (G.state === 'play' && G.wipe <= 0) {
     /* R16: the telegraph used to sit on screen from 90 m out, so a "ROCK 83 M" chip lived at the
@@ -4158,6 +4353,35 @@ function updateWarn() {
       }
     }
   }
+  /* R19 FACE BAND METER. Only the close-out gets it: it is the one hazard whose answer is a
+     POSITION on the face rather than a direction, and a chip that says "GO LOW" makes you guess
+     how low. The strip shows the blocked band and your dot, live. */
+  const wb = $('warnBand');
+  if (wb) {
+    let band = null;
+    if (G.state === 'play') for (const k of ['surgeH', 'surgeL']) for (const o of pools[k])
+      if (o.on && o.z > 2 && o.z < 110 && (!band || o.z < band.z)) band = { z: o.z, a: o.band[0], b: o.band[1] };
+    wb.classList.toggle('on', !!band);
+    if (band) {
+      wb.firstChild.style.left = (clamp(band.a, 0, 1) * 100).toFixed(0) + '%';
+      wb.firstChild.style.width = (clamp(band.b - band.a, 0.04, 1) * 100).toFixed(0) + '%';
+      wb.lastChild.style.left = (clamp(G.fp, 0, 1) * 100).toFixed(0) + '%';
+      wb.lastChild.style.background = (G.fp > band.a - 0.04 && G.fp < band.b + 0.04) ? '#ff3b30' : '#39d98a';
+    }
+  }
+  /* R19 READ WINDOW: 34 m out, the world slows for half a second so you can read the band and
+     pick your line. It is the difference between a wall and a rock with a big hitbox. */
+  if (G.state === 'play' && G.wipe <= 0 && G.slowCd <= 0) {
+    for (const k of ['surgeH', 'surgeL']) for (const o of pools[k]) {
+      if (o.on && !o.read && o.z < 34 && o.z > 6) {
+        o.read = 1; G.slowCd = 6; G.timeScale = 0.45; G.slowT = 0.55;
+        flashIt(0.10); sfx.sting('set');
+        banner('READ THE FACE', 'carve out of the stripes — or SPACE over the top');
+        break;
+      }
+    }
+  }
+  if (G.slowCd > 0) G.slowCd -= real;
   if (!best) { if (warnKey) { warnKey = ''; elWarn.classList.remove('on', 'hi'); } return; }
   const d = Math.round(best.z);
   let move = '';
@@ -4320,12 +4544,21 @@ function endRun(win, reason) {
   /* a wipeout should always tell you exactly how far away the beach was — the "one more try"
      line. Objectives you were short of are named, not just the distance. */
   if (!win && !en && L.len) {
-    const bits = [];
-    if (sc < L.goals.score) bits.push(Math.max(1, Math.round((L.goals.score - sc) / Math.max(1, L.goals.score) * 100)) + '% short on score');
-    if (G.tricks < L.goals.tricks) bits.push((L.goals.tricks - G.tricks) + ' tricks short');
-    if (G.tubes < L.goals.tubes) bits.push((L.goals.tubes - G.tubes) + ' tubes short');
-    bits.push('made it ' + Math.round(G.dist / L.len * 100) + '% of the way');
-    elCause.textContent = reason + '  ·  ' + bits.join(' · ');
+    /* R19: this used to print every failure at once — "98% short on score · 5 tricks short · 4
+       tubes short · made it 3% of the way" — which reads as a slap, not a next step. Now ONE gap
+       is named (the one that cost the most), plus the distance covered, plus your best. */
+    const gaps = [];
+    const add = (f, txt) => gaps.push({ f, txt });
+    // the score gap is weighted: dying on the first wave and being "5 tricks short" is a
+    // meaningless headline, the target is the thing that actually decides the run
+    if (sc < L.goals.score) add((1 - sc / L.goals.score) * 1.5, (L.goals.score - sc).toLocaleString() + ' points short of the target');
+    if (G.tricks < L.goals.tricks) add(1 - G.tricks / L.goals.tricks, (L.goals.tricks - G.tricks) + ' more tricks to land');
+    if (G.tubes < L.goals.tubes) add(1 - G.tubes / L.goals.tubes, (L.goals.tubes - G.tubes) + ' more barrels to ride');
+    if (L.goals.gates && G.gates < L.goals.gates) add(1 - G.gates / L.goals.gates, (L.goals.gates - G.gates) + ' more gates to thread');
+    gaps.sort((a, b) => b.f - a.f);
+    const head = gaps.length ? gaps[0].txt : 'the beach was yours — keep stacking';
+    const best = save.best[G.level] > 0 ? '  ·  best ' + save.best[G.level].toLocaleString() : '';
+    elCause.textContent = reason + '  ·  ' + head + '  ·  ' + Math.round(G.dist / L.len * 100) + '% of the beach' + best;
   }
   elStars.innerHTML = '';
   for (let i = 0; i < 3; i++) {
@@ -4578,6 +4811,7 @@ function frame(now) {
   hudT += real;
   if (hudT > 0.07) {
     hudT = 0; if (G.state === 'play') {
+      hudReal = real;
       refreshHUD();
       let near = null;
       for (const b of barrels) if (!b.done && b.z > 6 && b.z < 130 && (!near || b.z < near.z)) near = b;
@@ -4658,7 +4892,21 @@ window.__S = {
   get st() { return { state: G.state, dist: G.dist, score: G.score, lives: G.lives, sec: G.secI, fp: G.fp, spd: G.spd }; },
   jump(d) { G.dist = d; }, addScore(v) { G.score += v; }, end(win) { endRun(win !== false, 'test'); },
   start(i) { startRun(i | 0); },
-  surge(hi, z) { spawnSurge(); const o = pools[hi ? 'surgeH' : 'surgeL'].find(q => q.on); if (o) o.z = z === undefined ? 70 : z; },
+  surge(hi, z) {
+    for (const k of ['surgeH', 'surgeL']) for (const q of pools[k]) if (q.on) { q.on = false; q.mesh.visible = false; }
+    const o = spawnSurge(hi); if (o) { o.z = z === undefined ? 70 : z; o.mesh.position.z = o.z; }
+    return o ? o.band.join('') : 'none';
+  },
+  surgeInfo() {
+    const out = [];
+    for (const k of ['surgeH', 'surgeL']) for (const o of pools[k]) {
+      if (!o.on) continue;
+      const m = o.mesh, v = new THREE.Vector3();
+      m.getWorldPosition(v); v.project(camera);
+      out.push({ k, z: +o.z.toFixed(1), vis: m.visible, pos: [+m.position.x.toFixed(1), +m.position.y.toFixed(1), +m.position.z.toFixed(1)], h: +(o.z && waveHAt(o.z)).toFixed(1), sx: m.scale.x, sy: m.scale.y, band: o.band, screen: [Math.round((v.x * 0.5 + 0.5) * 100), Math.round((-v.y * 0.5 + 0.5) * 100)] });
+    }
+    return JSON.stringify(out);
+  },
   nanScan() {
     const bad = [];
     scene.traverse(o => {
