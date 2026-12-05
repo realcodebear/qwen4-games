@@ -16,91 +16,108 @@
   orange danger ring, rain retuned, last-15 s tension audio.
 - **R10 - full playthrough polish**: 13 levels verified error-free, sward grass
   (15 k clumps), soft ground decals for the pen floor, contact blobs under every
-  animal, countable stars, round-name minimap label, lantern moved off the PEN
-  sign, time-of-day rain, tighter fleece, bull onboarding toasts.
+  animal, countable stars, round-name minimap label, tighter fleece, bull
+  onboarding toasts.
+- **R11 - bugs / camera / feel**: ground detail moved into the FRAGMENT SHADER
+  (trail, ruts, mud, per-pixel sward - the banded "striped rug" is gone), chase
+  camera raised to 9.9/13.9 m with a `camClear()` boom walk so it no longer
+  drives through fences and trunks, the pale dashed reticle replaced by a tight
+  warm arc + gold facing chevron, WOOF! shrunk to 46 % with a fast fade, sprint
+  feedback doubled, prize ewe re-marked with a gold rosette instead of a blue
+  slab, grass tuft colour lift toned down.
 
-## Round 11 (this round) - focus: bugs, controls, camera and game feel
-Shot log: title, brief, first seconds, sprint, bark, mid-herd (5/6), level 8,
-level 13 (night), wolf round (dusk), level select, win card, all 13 levels in
-one pass. Zero console errors throughout; 57-60 fps in headless Chrome.
+## Round 12 (this round) - focus: art direction (lighting, materials, colour, composition, HUD)
+Shot log: title, brief, first seconds, run + sprint, bark, night level (x2),
+level select, mid-herd day. Zero console errors in every pass.
 
-### The 10 worst problems at the start of the round
-1. **The trodden trail was a striped rug.** R10 softened the trail edge, but the
-   dirt band, the mud and the speckle were all baked per VERTEX on a 1.8 m mesh,
-   so a 3 m gradient was sampled at 1.8 m spacing. The path rendered as hard
-   diagonal bands with stair-stepped edges - the ugliest thing in the frame.
-2. **The chase camera sat too low and too close.** At 8.3 m up / 12.8 m back the
-   dog's own back took a third of the screen and the flock was behind it.
-3. **The camera drove through geometry.** Fence posts, pen rails and tree trunks
-   regularly ended up across the middle of the screen, worst at the gate.
-4. **The player reticle was a 2.5 m pale dashed disc** - it read as a bald patch
-   of grass and told you nothing about which way the dog was facing.
-5. **"WOOF!" was a metre-tall sprite parked on the dog**, blanking out the middle
-   of the screen and the flock you were watching with it, every 1.5 s.
-6. **Sprinting had almost no feedback** - the speed wash was so faint it might as
-   not exist, and the dust puff was one small box.
-7. **The dog disappeared in a heap of sheep** (and at night it was the BRIGHTEST
-   cream object on the field, i.e. a sheep).
-8. **The prize ewe wore a flat blue slab** on its back and two blue plates on its
-   face. From the chase camera it read as a rendering bug, not a prize.
-9. **The meadow grass still read as scattered dark scraps** - the tuft colour lift
-   was too strong against the ground, so 75 k instances looked like litter.
-10. **The last sheep of a round is a 60 s chase** - it runs at max speed into a
-    far corner and the round stops being fun (seen in the autoplay log: 5/6 at
-    30 s, then a minute of chasing one ewe at (-30, 30)).
+### The 10 worst problems at the start of the round (all visual)
+1. **The dog read as an office chair.** From the only view the player ever gets
+   (behind, above) the back was: two fat cream hip slabs + a red stack of three
+   slabs + a 0.44 m white tail brush = a seat, a red cushion and a chair back.
+   The player character was the most furniture-like object in the game.
+2. **Trees grew in the middle of the working ground.** 17 trunks scattered over
+   the whole 76 x 76 m paddock, so the dog spent rounds weaving around canopies
+   where the flock should be, and a foreground tree ate a quarter of the frame.
+3. **Only three tree silhouettes**, all the same "broccoli", same trunk tone -
+   the field was a repeating pattern, not a landscape.
+4. **The grass read as scattered litter.** A blade is a VERTICAL quad, so under
+   a high sun it rendered ~40 % darker than the ground it stood on; 75 k
+   instances of that is a field of dark green scraps.
+5. **Lighting was flat matte clay.** Sun 3.2 + hemi 0.80 + fill 0.34 put every
+   surface within a few percent of the same value: no shape, no depth, shadows
+   barely visible.
+6. **The trodden trail was a sand smudge** - a wide tan blob with a soft organic
+   but *large* footprint in the middle of the field.
+7. **The sky was an empty blue gradient.** Clouds sat at 62-108 m and 190-450 m
+   out, i.e. above the top edge of a chase camera's view; the horizon band and
+   the flat mountain silhouettes were all that was up there.
+8. **The HUD panels were cold green glass over a green field** - the same hue as
+   the meadow, so they read as smudges and matched nothing else in the game
+   (the menus are warm parchment).
+9. **Night was a lime-green soup.** (Regression found mid-round after fix 4:
+   the new constant blade self-lift does not know what time it is, so the field
+   glowed bright green under a night sky.)
+10. **Sheep out-shone the lantern at night** (wool emissive 0.46) - the flock
+    was the brightest thing on the field, brighter than the gate beacon.
 
 ### What changed
-- **Ground detail moved into the fragment shader** (`groundMat()` /
-  `groundU`, injected into `MeshLambertMaterial` via `onBeforeCompile`). Only the
-  low-frequency macro palette stays in the vertex colours; the trail distance,
-  the edge wobble, the ruts, the mud pools and a two-octave per-pixel sward
-  texture are all evaluated per pixel from the world position. `syncGroundUniforms()`
-  feeds the 7-point trail polyline and up to 8 mud pools as uniforms on every
-  level build. This is the single biggest change of the round: the banded rug is
-  gone, the path has a soft organic edge and a hint of wheel ruts, and the field
-  has real surface texture at every distance.
-- **Chase camera rebuilt**: 9.9 m up / 13.9 m back (was 8.3 / 12.8), so you look
-  over the dog at the flock. New `camClear()` walks the boom from the dog towards
-  the eye point in 10 steps and keeps the furthest point that is not inside a
-  fence, a pen rail, a race wall, a tree trunk or below the terrain - the camera
-  now pulls in instead of pushing through.
-- **Player marker replaced**: a tight 2.05 m warm arc plus a **gold chevron on the
-  ground behind the dog pointing where it faces** (placed behind so the body never
-  hides it), which flares on every bark.
-- **WOOF! shrunk to 46 % and given a fast fade** (0.5 s life, 2.4x fade rate),
-  lifted to 3.3 m and pushed just ahead of the dog instead of on top of it.
-- **Sprint feedback**: the edge speed wash roughly doubled, sprint dust doubled
-  (2 puffs, 3.4 m/s) on top of the existing grass kick-up and FOV pull.
-- **Dog readability**: coat scale 1.16 -> 1.26; the night emissive lift dropped
-  from 0.52 to 0.17 (it was making the player the brightest sheep on the field)
-  and the **red bandana now carries the night glow** (3.6x) with a cool rim on
-  the dark fur.
-- **Prize ewe re-marked**: the blue slab is gone. It now wears a gold rosette on
-  a stalk, a gold shoulder band and a spinning star bobbing above it - obvious
-  from 25 m and it looks like a prize.
-- **Grass tufts toned down**: colour lift 0.30 -> 0.22 toward the tuft palette,
-  lightness +0.045 -> +0.02, so the sward is a texture instead of litter.
+- **Dog rebuilt for the back view.** Bright markings moved OFF the backline onto
+  the flanks (tan haunch + flank panels) and the low legs (short white sock over
+  a small dark paw); the back is now one continuous dark mass with a raised
+  spine ridge; the body is narrower and longer. The bandana is a thin kerchief -
+  a throat knot plus two flat wings flaring over the shoulders - instead of a
+  red slab stack. The tail is a slim tapering brush, dark at the root, cream
+  only on the last third, carried higher so it silhouettes against the ground.
+  Coat lifted from 0x3a2f26 to a warmer 0x4c3a2b so the player is a dark ANIMAL,
+  not a black blob. Skull blaze narrowed to a slim strip.
+- **Trees moved out of the working ground.** Big trees are now only in a 13 m
+  band just inside the fence (`edge < FENCE - 13` rejects the middle) and at
+  least 16 m from the flock/dog spawns; the middle of the field gets 11 low
+  bramble bushes and young firs that frame the shot without blocking a run.
+  Occluder radius and fade are per-species (a bush no longer blanks the camera).
+- **Two new species**: a slim conical fir (7 stacked tapering blobs) and a low
+  bramble/hedge, so the paddock edge has three shapes and the middle two.
+- **Grass self-lift, time-of-day aware.** `grassMats` collects every sward
+  material; `GRASS_EM` gives each tod a lift value (noon 0x39682a ... night
+  0x0e1a12) and `applyTod` re-applies it. The litter look is gone and the field
+  is a sward at every hour without glowing at midnight.
+- **Lighting contrast**: sun 3.2 -> 3.9, hemi 0.80 -> 0.62, fill 0.34 -> 0.26
+  (noon and morning). Tree and animal shadows now read on the ground and the
+  lit/shaded sides of a canopy separate.
+- **Trail softened**: dirt strength 0.72 -> 0.52 and the falloff widened from
+  4.6 m to 6.2 m, so it is a worn path instead of a sand patch.
+- **Clouds**: every third cloud is now a low distant bank (300-430 m out, 22-36 m
+  high, 55 % scale) so something sits on the horizon line; the tall ones stay.
+- **HUD recoloured** to a dark warm barn-timber glass with a gold hairline edge
+  (`--glass`, `--edge`), which separates from every hue in the world and matches
+  the parchment menus.
+- **Night rebalanced**: wool emissive 0.46 -> 0.24 (dusk 0.17 -> 0.13) so the
+  flock is readable but no longer self-lit; the grass lift drops to 0x0e1a12.
 
-### Still weak (honest list for round 12)
-- **The last-sheep stall is NOT fixed.** Problem 10 above is listed but untouched:
-  a fleeing ewe still sprints at full speed into a corner for a minute. The fix
-  needs the fatigue term to actually bite (it recovers too fast) plus a rule that
-  makes the last 2 sheep gate-hungry while they are still *being chased*, not just
-  while they are quiet. This is the biggest gameplay problem left.
-- **The camera boom still lets a charging bull or a tree canopy fill the frame**
-  when it is *behind* the dog rather than between dog and camera; `camClear` only
-  tests the boom, not what is in front of the eye.
-- **Difficulty is still only "more hazards".** No level changes the *rule*: no
-  closing gate, no moving target, no order-of-entry requirement.
-- **Night is still murky.** The dog no longer looks like a sheep, but the ground,
-  the pen and the hazards are all within a few percent of each other in value.
-  It needs a per-tod warm/cool ground multiply and a stronger lantern pool.
-- **The `herd` test bot still cannot finish a round** (it stalls the same way the
-  player does), so there is still no autoplay signal for levels 5-13.
+### Still weak (honest list for round 13)
+- **The dog still is not great.** It is no longer furniture, but from 20 m it is
+  a dark shape with two pale patches and the tail is hard to read. It needs one
+  more pass: a bigger, higher, more vertical tail brush and a warmer tan saddle
+  so the silhouette has a bright anchor.
+- **Sheep are still one silhouette family** - a cluster of the same spheres. No
+  heavy-fleece vs shorn, no size range beyond the lamb, and the faces are never
+  visible from the chase camera. This is now the least interesting object in the
+  frame.
+- **The last-sheep stall is STILL not fixed** (carried from R11, untouched twice
+  now): a fleeing ewe sprints at full speed into a far corner for a minute.
+  Biggest gameplay problem in the game.
+- **The `herd` test bot still cannot finish a round**, so there is no autoplay
+  signal for levels 5-13.
+- **Sky is only half fixed.** Low cloud banks exist now but the mountain bands
+  are still flat single-colour silhouettes with a hard edge, and there is no sun
+  glow or horizon haze band at eye level.
+- **The camera boom still lets a canopy or a charging bull fill the frame** when
+  it is behind the dog rather than between dog and eye (`camClear` only tests
+  the boom).
+- **Difficulty is still only "more hazards"** - no level changes the rule.
 - **No music.** The bed is birds + wind + an occasional baa.
-- **Sheep are one silhouette family** (no heavy-fleece vs shorn, no size range
-  beyond the lamb).
-- **Trees are placed inside the working paddock**, so the dog spends rounds
-  weaving around trunks in the middle of the field where the flock should be.
-- **The sprint edge wash also fogs the sky**, which looks like haze rather than
-  speed at high FOV.
+- **Fences and props are still 1-tone brown boxes**: no post shadows, no
+  weathering, no two-tone rails; hay bales are plain tan cubes.
+- **The ground texture tiles at 110x** (~2.7 m per tile), so its blotches alias
+  into a fine noise at distance; it wants a lower repeat plus a second, larger
+  octave.
