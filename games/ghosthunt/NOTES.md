@@ -20,69 +20,68 @@ bounties, star-gated RELOADS, 3 hearts, 1-3 stars per floor, best scores saved. 
   first wisp placed dead ahead, floating-text columns, lose panel rebuilt.
 - **R7** art direction — one palette per floor (`THEME` + `applyTheme`), real wood/wall/ceiling/
   stone/rug textures, glass aura killed, floor light pool + camera bounce, brass UI language.
-- **R8** the readability round — every part of the head fades with the robe; species MIRROR
-  (echoes) and SWORN (chained pair); floor 9 THE CHAPEL; spirit sense made visible.
+- **R8** the readability round — every part of the head fades with the robe; species MIRROR (echoes)
+  and SWORN (chained pair); floor 9 THE CHAPEL; spirit sense made visible.
 - **R9** depth + variety — big bright eyes, per-floor **CURSES** with score multipliers, species
   **EMBER** (lit fuse, detonates in your face), 16 wall sconces, softer damage, star-land win
   panel, star-gated **RELOADS**, pars retuned, bestiary/how-to updated.
+- **R10** full-playthrough polish — the robe geometry rebuilt (figure profile, wide shoulder step,
+  sleeves on every species, `gl_FrontFacing` hood), two eyes instead of one, torch exposure cut,
+  wallpaper lattice, props pushed into the middle distance, menu deco wisps no longer leak into
+  real floors, curse banner, vigil wave 1 nerfed, spirit sense made blazing, burst whites tamed.
 
-## Round 10 — FULL PLAYTHROUGH POLISH (this round)
-Played start -> FLOORS -> floor 1 -> capture/combo -> curse banner -> win -> NEXT FLOOR -> floor 6
--> vigil wave 1 -> lose -> TRY AGAIN, and read every PNG. **The 10 worst problems and the fixes:**
+## Round 11 — BUGS, CONTROLS, CAMERA, GAME FEEL (this round)
+Played start -> FLOORS -> floor 1 -> walk -> lock-on -> snap -> spirit sense -> pause -> win, and
+read every PNG. **The 10 worst problems and the fixes:**
 
-1. **THE WISPS WERE BLUE JELLYFISH.** This was still the single worst thing in the game: the old
-   lathe was a smooth teardrop (fat hem, needle neck) whipped by a .13 lateral wobble, so at every
-   hunting distance you got a translucent blob with dangling strands and one amber eye-blob.
-   **Rewritten from the geometry up**: a real figure profile (dissolving hem -> waist -> chest ->
-   wide SHOULDER STEP at 1.44 -> short neck), a taller pointed cowl, wobble cut to a third, hem
-   rips made wide and few, hem alpha fading to mist instead of a hard edge, sleeves on EVERY
-   species, and a new HOOD shader that lights the outside and kills the inside
-   (`gl_FrontFacing`), so the head is a hood again. Biggest visual win in the game's life.
-2. **ONE EYE, NOT TWO.** The .26 additive eye sprites overlapped into a single amber oval.
-   Eyes are now further apart, smaller, more slanted, with .17 glows — the face reads as two eyes.
-3. **THE TORCH ERASED THE ROOM.** 340 cd blew every surface within 3 m to flat orange, and the
-   floor colour + exposure made the bottom half of every frame a glowing plain. Torch 340 -> 235,
-   bounce 14 -> 11, exposure 1.22 -> 1.14, floorboards a stop darker, floor pool brighter.
-4. **THE WALLPAPER WAS A ROW OF KEYHOLES.** The damask motif is now a proper half-drop lattice
-   with a quatrefoil rosette and tendrils, drawn on the tile grid so it seams cleanly.
-5. **THE FRAME WAS HALF EMPTY FLOOR.** Furniture kept 12 m clear of the spawn, so every opening
-   frame was a plain of boards. Now 7 props with the first pair at 13 m and the rest at 8 m, plus
-   10 chairs/crates, three of them 6.5 m out — there is always something in the middle distance.
-6. **THE MENU DECOR WISPS HAUNTED THE REAL FLOORS.** They were added straight to the scene and
-   never removed, so every floor had 7 extra, uncapturable, unkillable ghosts wandering it (this
-   was live in R9 and is why floor 6 looked crowded). They now live in a `decoGroup` that
-   `startLevel()` destroys, and they animate + face the orbiting camera while the menu is up.
-7. **THE CURSE WAS A 10px CHIP NOBODY READ.** It now gets a full banner ("THIS FLOOR IS PLAYED
-   UNDER / CURSE · THE DRAUGHT / the wisps move 30% faster · score x1.15") after the title card,
-   with a low sting. Suppressed on floor 1, which has no curse, and it no longer doubles the
-   multiplier when the curse note already prints one.
-8. **THE VIGIL KILLED YOU IN 12 SECONDS.** Wave 1 was three fast hunters. Now wave 1 is TWO slow
-   wisps, an 8 s grace window and 5 s invulnerability, and wisp speed ramps 0.58 -> 1.0 over the
-   first five waves (`waveSpd`). Verified: 20 s standing still, three hearts intact.
-9. **SPIRIT SENSE DID NOTHING VISIBLE.** A sweep now puts a blazing pulsing halo and white eyes on
-   every real wisp (halo forced up, aura 3.1-4.2 m), and the eyes are repainted with the species
-   colour the moment it fades so nothing stays white forever.
-10. **THE EMBER AND THE CAPTURE BLASTS WHITEED OUT THE SCREEN.** The ember under THE FUSE IS LIT
-    reached you in 4 s from across a 56 m room (a tax, not a mechanic) — the fuse now has a 7 s
-    floor. Both bursts (capture core 22 -> 14 tight, ember 118 -> 70 slower) no longer paint the
-    whole frame with stars.
-
-Also: the start screen was a 9-line wall of text over a black backdrop — cut to 4 lines, the
-overlay lightened so the mansion shows behind it, and the bestiary keeps the species detail.
+1. **THE BOTTOM 45% OF EVERY FRAME WAS BARE FLOORBOARDS.** The single most "unfinished" thing in
+   the game. Fixed three ways: a long **runner rug** from the spawn into the middle of the hall, a
+   **mat under your own feet**, and a third side runner (mirrored on odd floors); `EYE` 1.70 -> 1.60
+   so the near floor compresses; default pitch +.035 so the lens opens a hair above the horizon.
+   The opening frame is now a corridor of carpet leading to the first wisp instead of a brown plain.
+2. **THE RUG WAS A LANDING PAD.** Five concentric circles stretched over a 9 m plane read as a
+   sci-fi target. `rugTex` now draws a diamond medallion, corner vine scrolls and a fine woven
+   lattice instead — it reads as a parlour carpet at every distance.
+3. **YOU LOST A HEART IN THE FIRST FIVE SECONDS ON FLOOR 1.** A tutorial that punishes you for
+   walking. Floor 1 now gets 8 s of no-aggro grace and 5 s of invulnerability (3.2 s elsewhere).
+4. **THE WISP WAS A TRAFFIC CONE.** R10's profile was still a near-straight taper from hem to
+   shoulder, so at 10-25 m it was a triangle with eyes. The profile is now an **hourglass** (narrow
+   .23 hem, .20 waist, a hard step out to .46 at the shoulders), plus a new **SHOULDER MANTLE**
+   lathe (a cloak thrown over the shoulders, max r .51) and a **glowing hem trim** ring that pins
+   the bottom edge. It reads as a hooded figure across the whole room now — biggest art win since R10.
+5. **THE HOOD WAS A WITCH'S HAT.** The cowl peaked at y .64 with a needle point. Rounded and lowered
+   to .575 with a wider crown, so it reads as a cowl from the front.
+6. **FIRING HAD NO WEIGHT.** A snap was a sound, a white rectangle and 0.28 of shake. It now also
+   **kicks the camera** (recoil: pitch up + a hair of drop, settling in ~180 ms) and throws a real
+   point light down the barrel from 1.1 m in front of the lens, so the room flashes with the shot.
+7. **MOVEMENT WAS SILENT AND SLIPPERY.** Acceleration 13 -> 20 (braking 9 -> 15) so a tap of W
+   moves you the same frame. **Footsteps** are now driven off the actual speed: a filtered noise
+   thud + a low body tone per step, faster when sprinting, plus a small dust kick under the boot
+   every third step.
+8. **THE RETICLE WAS FOUR FLOATING CYAN SQUARES.** 13 px corner boxes with 2 px borders read as
+   four little boxes, not a viewfinder. Arms are 20 px, the box is tighter, and a faint ring ties
+   the four corners together (it lights cyan on lock).
+9. **THE LOCK BRACKET WRAPPED HALF THE GHOST.** `boxH` used a .52 factor and a 300 px cap, so a
+   200 px wisp at 6 m sat in a 100 px box and the marker looked like decoration. Factor .92, cap 460.
+10. **BOUNTY CHIPS AND THE HINT WERE UNREADABLE / PERMANENT.** Chips were 10 px #9d8f78 on a dark
+    room: now 11.5 px warm ink on a heavier plate with a text shadow. "AIM AT A WISP AND CLICK"
+    used to sit over the flash bar forever; it now fades itself out after 11 s.
+Also: the floor light pool (a big orange blob under the camera) cut from .20 to .115, and the
+ceiling emissive from .52 to .26 — together these kill the "glowing gym floor" and the orange
+neon-looking rim along the top of every wall.
 
 ## Verified this round
-Zero console errors on load, on `#all`, and through the whole loop: menu -> floors -> floor 1 ->
-click-snap (combo x2, bounty ticks gold, polaroid strip fills) -> win panel -> NEXT FLOOR -> floor
-6 -> vigil wave 1 -> lose -> TRY AGAIN restarts cleanly. 60 fps reported in every state.
+Zero console errors on load, on `#all`, and through menu -> floors -> floor 1 -> walk -> lock-on ->
+snap (combo, +100, polaroid, flash light) -> spirit sense -> pause -> resume -> the Vigil.
 
 ## Still weak (start the next round here)
-- **The wraith is still a smooth cone from 15-25 m.** The hood + eyes read now, but the robe has no
-  surface detail at a distance — it needs a brighter fold/trim pattern or a shoulder cape so the
-  silhouette is unmistakable across a big room, not just up close.
-- **The lower third of the frame is still dark and empty** on the big floors. Props helped, but the
-  floor itself needs a near-player pattern (boards, a runner rug, dust) or a lower default pitch.
-- **The hood reads slightly like a witch's hat** at close range — the peak is too tall/pointy.
-- **RELOADS are still mechanical only.** No lens tint, HUD skin or wisp-photo frame unlock.
-- **The Vigil HUD pip row** renders as one long grey bar in wave 1 (6 pips for a 2-wisp wave).
+- **A blown-out white rectangle in the middle of the Vigil / cellar floor** (the hearth or a light
+  shaft plane is fully clipped to white at 10-15 m). Visible in `shots/ghosthunt-10-02-vigil.png`.
+- **The runner rug's medallion is stretched** by the 4.2 x 11 plane into long chevrons; each rug
+  needs its own texture repeat (or a border-only tiling runner) so the pattern stays square.
+- **The wisp hem trim is a hard bright bar** — it should fade at the sides and sit lower.
+- **No floor clutter within 3-6 m** other than rugs: no papers, debris, a toppled chair. The
+  mid-distance is still furniture-only and the furniture is boxy.
+- **RELOADS are still mechanical only** (no lens tint / HUD skin / photo-frame unlock).
 - **Nobody has listened to the music**; it is verified to run, not to be good.
-- Chandelier bloom is still hot at close range on floors 1 and 6; the floorboards still tile.
+- Floorboards still tile visibly on the big floors; chandelier bloom is still hot up close.
