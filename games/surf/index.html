@@ -186,8 +186,11 @@
      important pops of a run ("STOMPED +1566") printed over the surfer they were celebrating.
      It now lives in the empty left-centre of the frame, clear of the rider, the trick readout
      and the top panels. */
-  #pops{position:absolute;left:27%;top:46%;width:0;height:0;display:flex;flex-direction:column-reverse;
-    align-items:center;gap:5px;pointer-events:none}
+  /* R20: three payouts can land on the same frame (trick + chain + stomp) and the stack grew
+     upward from a fixed anchor, so "STOMPED +900" ended up printed straight through the trick
+     name. The stack now hangs from a fixed ceiling and grows DOWN, with room for three lines. */
+  #pops{position:absolute;left:26%;top:48%;width:0;height:0;display:flex;flex-direction:column-reverse;
+    align-items:center;gap:13px;pointer-events:none}
   /* R17: the pops were grey rounded rectangles — they read as debug tooltips floating over the
      sea. A scoring game should shout in gold: no box, a hard dark stroke, a warm glow and a
      tilt so each pop feels thrown rather than printed. */
@@ -550,6 +553,16 @@ const LEVELS = [
     goals: { score: 0, tricks: 0, tubes: 0 }, star3: 55000,
   },
 ];
+/* R20 SCORE TARGET RE-TUNE. The targets were set by hand on round 1 and never measured against
+   the real flow rate: an autoplay run of beach 2 finished on 31,673 against a 7,500 target, so
+   every beach was a 3-star formality and the target bar sat at 100 % inside ten seconds. The
+   payouts have been cut back (see smul/emul) AND the targets are now scaled to what a full ride
+   actually pays — measured: ~14 k for a clean autoplay run on the early beaches. */
+const TARGET_SCALE = 1.5, STAR3_SCALE = 2.15;
+for (const L of LEVELS) {
+  if (L.goals && L.goals.score) L.goals.score = Math.round(L.goals.score * TARGET_SCALE / 100) * 100;
+  if (L.star3) L.star3 = Math.round(L.star3 * STAR3_SCALE / 100) * 100;
+}
 const ENDLESS_I = LEVELS.findIndex(L => L.mode === 'endless');
 
 const SAVE_KEY = 'surfRushSave1';
@@ -2550,6 +2563,13 @@ const PEARL_TIME = 10;
 /* ---- FEVER: the style meter. Close calls, big tricks and tubes fill it;
    at full you go FEVER for 9 s and every point is doubled on top of everything. ---- */
 const FEVER_TIME = 9;
+/* R20 SCORE ECONOMY. The multipliers stack (set x2 · fever x2 · section x1.4 · pearl x3 = 12x)
+   and EVERY payout used the raw stack, so a single tube ride at combo x6 paid 6,480 points per
+   SECOND and an autoplay run finished on 31,673 against a 7,500 target — the score bar filled in
+   eight seconds and the beach was a formality. Time-based payouts are now capped at x5 (the
+   jackpot still feels huge, it just cannot run away); event payouts use a softer curve. */
+const smul = () => Math.min(G.mul, 5);
+const emul = () => 1 + (Math.min(G.mul, 12) - 1) * 0.22;
 function addFever(v) {
   if (G.state !== 'play' || G.done) return;
   if (G.feverT > 0) { G.feverT = Math.min(FEVER_TIME, G.feverT + v * 0.02); return; }
@@ -2563,7 +2583,7 @@ function addFever(v) {
 }
 function nearMiss(o, k) {
   o.nm = true; G.nearMisses++;
-  const pts = Math.round((90 + G.spd * 4) * G.combo * G.mul);
+  const pts = Math.round((50 + G.spd * 1.5) * G.combo * emul());
   G.score += pts; addFever(15);
   popText('CLOSE CALL +' + pts, '#ffd166');
   const px = surferX();
@@ -2778,7 +2798,7 @@ function checkSection() {
   s.got = cur - s.base;
   if (s.got >= s.need) {
     s.doneObj = true; G.secBonus++;
-    const pts = Math.round(1100 * G.mul);
+    const pts = Math.round(650 * Math.min(G.mul, 3));
     G.score += pts;
     addFever(46); flashIt(0.22); shakeIt(0.3); G.hitStop = 0.05;
     sparkle(surferX(), G.y + 1.1, 0); burst(surferX(), G.y + 0.6, 0, 26, 1.5, 0xffd166, 0.5, 0.9, 4);
@@ -2910,8 +2930,8 @@ function spawnOne(kind) {
     o.mesh.visible = true; o.on = true; o.nm = false;
     o.hold = 0; o.esc = 0; o.ph = Math.random() * TAU;
   } else if (kind === 'pearl') {
-    const fp = clamp(G.fp + rnd(-0.16, 0.16), 0.2, 0.92);
-    o.z = SPAWN_Z + rnd(-4, 4); o.fp = fp; o.lift = 1.25;
+    const fp = clamp(G.fp + rnd(-0.16, 0.16), 0.2, 0.84);
+    o.z = SPAWN_Z + rnd(-4, 4); o.fp = fp; o.lift = 1.25 * (1 - 0.7 * fp * fp);
     o.x = faceX(fp); o.y = waveYAt(fp, o.z) + o.lift;
     o.on = true; o.nm = false; o.r = 1.2; o.drift = 0; o.ph = Math.random() * TAU;
     o.mesh.scale.setScalar(1.15);
@@ -2935,7 +2955,7 @@ function updateRips(dt) {
       // out of the band
       if (ripHold > 0.75) {
         G.ripsEscaped = (G.ripsEscaped || 0) + 1;
-        const pts = Math.round(700 * G.combo * G.mul);
+        const pts = Math.round(700 * G.combo * emul());
         G.score += pts;
         popText('ESCAPED THE RIP  +' + pts, '#bff4ff');
         sfx.chime(1); sfx.sting('ripout'); addFever(14); flashIt(0.12);
@@ -2976,7 +2996,7 @@ function grabPearl(o) {
   G.pearlsGot = (G.pearlsGot || 0) + 1;
   G.pearlT = PEARL_TIME;
   G.fever = 100; if (G.feverT <= 0) { G.feverT = FEVER_TIME; sfx.fever(true); }
-  const pts = Math.round(900 * G.mul);
+  const pts = Math.round(900 * Math.min(G.mul, 4));
   G.score += pts;
   o.on = false; o.mesh.visible = false;
   burst(o.x, o.y, o.z, 40, 1.3, 0xffd6f4, 0.6, 1.1, 6);
@@ -2997,9 +3017,9 @@ function spawnGateRun() {
   gatesLeft -= n;
   for (let i = 0; i < n; i++) {
     const o = grab('gate'); if (!o) { gatesLeft += n - i; return; }
-    const fp = clamp(fp0 + dir * Math.sin(i * 1.15) * 0.34, 0.14, 0.94);
+    const fp = clamp(fp0 + dir * Math.sin(i * 1.15) * 0.34, 0.14, 0.88);
     o.z = SPAWN_Z + 20 + i * 26;
-    o.fp = fp; o.lift = 2.35; o.x = faceX(fp); o.y = waveYAt(fp, o.z) + o.lift;
+    o.fp = fp; o.lift = 2.35 * (1 - 0.55 * fp); o.x = faceX(fp); o.y = waveYAt(fp, o.z) + o.lift;
     o.on = true; o.r = 2.2; o.ph = Math.random() * TAU; o.done = false; o.miss = false;
     o.mesh.visible = true; o.mesh.position.set(o.x, o.y, o.z);
     o.mesh.userData.ring.material = gateMat;
@@ -3021,8 +3041,14 @@ function spawnShellRun(zBase) {
     const o = grab('shell'); if (!o) { shellsLeft += n - i; return; }
     wob += rnd(0.7, 1.5);
     const scatter = Math.sin(wob) * 0.17 + rnd(-0.06, 0.06);
-    const fp = clamp(fp0 + dir * (i - n / 2) * 0.13 + scatter, 0.12, 0.97);
-    o.z = z0 + i * rnd(7.4, 10.6); o.fp = fp; o.lift = 0.85 + Math.sin(i * 0.9) * 0.3 + rnd(0, 0.5);
+    /* R20: shells were allowed to sit at fp 0.97 with a flat +1.6 m of Y lift. Near the lip the
+       face is almost vertical, so "up the face" and "up in Y" are the same direction and every
+       high shell hung in the SKY above the crest instead of on the water. The lift now shrinks
+       with fp and the top of the range is pulled down, so the whole run reads as a drift of
+       shells lying on the face. */
+    const fp = clamp(fp0 + dir * (i - n / 2) * 0.13 + scatter, 0.12, 0.84);
+    o.z = z0 + i * rnd(7.4, 10.6); o.fp = fp;
+    o.lift = (0.85 + Math.sin(i * 0.9) * 0.3 + rnd(0, 0.5)) * (1 - 0.75 * fp * fp);
     o.x = faceX(fp); o.y = waveYAt(fp, o.z) + o.lift;
     o.on = true; o.r = 1.25; o.ph = Math.random() * TAU;
     o.mesh.visible = true; o.mesh.position.set(o.x, o.y, o.z);
@@ -3125,7 +3151,9 @@ function flashIt(a) { G.flash = Math.max(G.flash, a); }
 
 /* ======================= 12. player ======================= */
 function popScore(txt, col) { popText(txt, col); }
-function wipeOut(reason) {
+function wipeOut(reasonRaw) {
+  // debug hooks pass 'debug'/'test' — never let an internal token reach the banner
+  const reason = (reasonRaw === 'debug' || reasonRaw === 'test' || !reasonRaw) ? 'you ate the wave' : reasonRaw;
   if (G.wipe > 0 || G.inv > 0 || G.done) return;
   G.wipe = 2.3; G.lives--; G.combo = 1; G.comboT = 0;
   G.air = false; G.tube = 0; G.tubeSec = null; G.timeScale = 0.42; G.slowT = 0.75;
@@ -3259,7 +3287,7 @@ function land() {
   shakeIt(0.2 + Math.min(0.45, Math.abs(G.vy) * 0.025));
   sfx.splash(0.45);
   if (tr) {
-    const pts = Math.round(tr.p * G.combo * G.mul);
+    const pts = Math.round(tr.p * 0.8 * G.combo * emul());
     G.score += pts; G.tricks++;
     G.combo = Math.min(6, G.combo + 1); G.comboT = 3.4;
     popText(tr.n + '  +' + pts, '#ffe08a');
@@ -3272,7 +3300,7 @@ function land() {
     // ---- TRICK CHAIN: land another one inside the window and the run pays extra ----
     if (G.chainT > 0) {
       G.chain++;
-      const cp = Math.round(260 * G.chain * G.combo * G.mul);
+      const cp = Math.round(150 * G.chain * G.combo * emul());
       G.score += cp; G.chainBest = Math.max(G.chainBest, G.chain);
       popText('CHAIN x' + G.chain + '  +' + cp, '#ffb0e0');
       banner('TRICK CHAIN x' + G.chain, 'keep the air going');
@@ -3287,7 +3315,7 @@ function land() {
   const height = Math.max(0, py - waveY(G.fp));
   if (straight && (attempted || height > 1.6) && G.fp > 0.55) {
     G.stomps++;
-    const pts = Math.round((180 + height * 90) * G.combo * G.mul);
+    const pts = Math.round((120 + height * 60) * G.combo * emul());
     G.score += pts;
     G.combo = Math.min(6, G.combo + 1); G.comboT = 3.4;
     popText('STOMPED  +' + pts, '#8affc4');
@@ -3308,7 +3336,7 @@ function exitTube(bonus) {
   G.tube = 0; G.tubeSec = null; G.timeScale = 1;
   sfx.duck(false);
   if (bonus) {
-    const pts = Math.round((360 + G.tubeHold * 190) * G.combo * G.mul);
+    const pts = Math.round((240 + G.tubeHold * 70) * G.combo * emul());
     G.score += pts; G.combo = Math.min(6, G.combo + 1); G.comboT = 3.6;
     popText('BARRELLED!  +' + pts, '#8affd8');
     banner('BARRELLED', '+' + pts + ' points');
@@ -3505,14 +3533,14 @@ function updatePlayer(dt) {
     const high = clamp((G.fp - 0.34) / 0.56, 0, 1);
     const swing = clamp(Math.abs(G.fpV) * 1.15, 0, 1);
     // combo lifts the trickle gently; the big multipliers are for events, not for sitting on the wave
-    G.score += (3 + 13 * high + 25 * swing) * dt * (1 + 0.22 * (G.combo - 1)) * G.mul;
+    G.score += (1 + 4 * high + 9 * swing) * dt * (1 + 0.18 * (G.combo - 1)) * smul();
     G.topSpeed = Math.max(G.topSpeed, G.spd);
     if (G.combo > G.bestCombo) G.bestCombo = G.combo;
   }
   if (G.tube > 0) {
     G.tubeHold += dt;
     G.fp = lerp(G.fp, 0.80, dt * 3);
-    G.score += 90 * dt * G.combo * G.mul;
+    G.score += 26 * dt * Math.min(G.combo, 3) * smul();
     if (!sec || (!G.auto && !kS() && G.tubeHold > 0.5) || Math.abs(sec.z) > sec.len * 0.85) exitTube(true);
     if (Math.random() < 0.6) sprayArc(surferX(), G.y, -1, -1, -1, 2, 3);
   } else if (sec && !G.air && G.fp > 0.7 && (G.auto ? G.fp > 0.8 : kS())) {
@@ -3569,7 +3597,7 @@ function tangle(o) {
 function threadGate(o) {
   o.done = true; gateTotal++; G.gates = (G.gates || 0) + 1;
   gateStreak++; if (gateStreak > gateBest) gateBest = gateStreak;
-  const pts = Math.round((170 + 90 * Math.min(6, gateStreak)) * G.combo * G.mul);
+  const pts = Math.round((170 + 90 * Math.min(6, gateStreak)) * G.combo * emul());
   G.score += pts;
   o.mesh.userData.ring.material = gateMatDone;
   o.mesh.userData.halo.material.color.setHex(0xffd166);
@@ -3592,7 +3620,7 @@ function breakGate(o) {
 /* ---- DOLPHINS: hit one in the air for huge points, or let it launch you ---- */
 function dolphinHit(o, air) {
   o.used = true; G.dolphins = (G.dolphins || 0) + 1;
-  const pts = Math.round((air ? 700 : 240) * G.combo * G.mul);
+  const pts = Math.round((air ? 700 : 240) * G.combo * emul());
   G.score += pts;
   addFever(air ? 30 : 14);
   const py = Math.max(o.y, waveYAt(o.fp, o.z) + 1);
@@ -3667,7 +3695,7 @@ function checkHits(dt0) {
            last moment pays the most; sitting in the clear half pays nothing at all. */
         if (!o.cov) { popText('WALL MISSED — no pay', '#cfe4ee'); continue; }
         const late = o.covLate ? 1.5 : 1;
-        const pts = Math.round((air ? 420 : 260) * late * G.combo * G.mul);
+        const pts = Math.round((air ? 420 : 260) * late * G.combo * emul());
         G.score += pts; G.surges = (G.surges || 0) + 1;
         addFever(26); G.nearMisses++;
         popText((air ? 'AIR DODGE +' : o.covLate ? 'LAST-SECOND CARVE +' : 'SHAVED IT +') + pts, '#9ef7ff');
@@ -3691,7 +3719,7 @@ function checkHits(dt0) {
     if (d2 < 3.4) {
       o.on = false; o.mesh.visible = false;
       G.shellsGot++;
-      const pts = Math.round(60 * G.combo * G.mul);
+      const pts = Math.round(60 * G.combo * emul());
       G.score += pts;
       G.combo = Math.min(6, G.combo + 1); G.comboT = 3.2;
       sparkle(o.x, o.y, o.z);
@@ -4197,8 +4225,10 @@ function popText(txt, col, tier) {
      same number read two different ways on the same frame. */
   d.textContent = String(txt).replace(/(^|[^A-Za-z0-9x.])(\d{4,})(?!\d)/g, (m, p, n) => p + (+n).toLocaleString('en-US'));
   d.style.color = col || (t === 3 ? '#ffd0c4' : t === 2 ? '#fff6d2' : '#ffe9a8');
-  elPops.insertBefore(d, elPops.firstChild);
-  while (elPops.children.length > 5) elPops.lastChild.remove();
+  /* R20: newest on top so a stomp landing on the same frame as the trick never collides with
+     the trick's own number, and only 4 lines are kept on screen. */
+  elPops.appendChild(d);
+  while (elPops.children.length > 4) elPops.firstChild.remove();
   setTimeout(() => d.remove(), 1200);
 }
 /* a soft red wash behind the score panel: the combo quietly expired, no floating text */
