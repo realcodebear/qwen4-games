@@ -194,10 +194,10 @@
 
   /* toasts used to stack under the minimap, where they covered the map label and
      the level chip. The left column under the round-up panel is always empty. */
-  #toasts{position:absolute;left:18px;top:162px;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+  #toasts{position:absolute;left:18px;top:198px;max-width:44vw;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
   .toast{font-size:13px;font-weight:900;letter-spacing:.6px;padding:6px 13px;border-radius:11px;
     color:#fff;border:1px solid var(--edge);background:var(--glass);
-    box-shadow:0 6px 16px rgba(0,0,0,.3);animation:tin .3s cubic-bezier(.2,1.6,.4,1);white-space:nowrap}
+    box-shadow:0 6px 16px rgba(0,0,0,.3);animation:tin .3s cubic-bezier(.2,1.6,.4,1);white-space:normal;line-height:1.35}
   .toast b{color:var(--gold)}
   .toast.bad{border-color:rgba(255,110,90,.7);background:linear-gradient(180deg,rgba(96,22,16,.7),rgba(58,12,10,.72))}
   .toast.good{border-color:rgba(150,240,140,.7)}
@@ -353,9 +353,14 @@ const TOD = {
   // which made the Grand Final look like a bright day under a night sky. It is
   // properly dark now, but the moonlight is strongly blue and the dog, the
   // lantern and the gate beacon carry enough light to keep it playable.
-  night: { top: 0x050b22, hor: 0x16234a, sun: 0x9fbaff, sunI: 0.62, dir: [40, 58, -30],
-          hemiS: 0x46579e, hemiG: 0x1d2a17, hemiI: 0.52, fill: 0x5f79c4, fillI: 0.26,
-          fog: 0x141f42, fogN: 120, fogF: 400, exp: 1.24, sunCol: 0xd8e6ff, cloud: 0x2b3559,
+  /* R15: the night pass was so dark that the paddock read as a black hole with
+     floating white bricks in it - you could not see the fence, the mud, the bull
+     or the ground you were running on. Moonlight is still cold and the sky is
+     still night, but the ambient bounce is lifted ~50% so every hazard keeps its
+     silhouette. Playability first: a round you cannot see is not a hard round. */
+  night: { top: 0x080f2a, hor: 0x1d2d58, sun: 0xb6c8ff, sunI: 0.92, dir: [40, 58, -30],
+          hemiS: 0x5c6fb8, hemiG: 0x2e3d24, hemiI: 0.86, fill: 0x7a92d8, fillI: 0.46,
+          fog: 0x18254c, fogN: 145, fogF: 430, exp: 1.30, sunCol: 0xd8e6ff, cloud: 0x36426c,
           cloudEm: 0x141d38, cloudEmI: 0.5,
           lantern: 5.0, skyMul: 0.5 },
 };
@@ -1332,7 +1337,7 @@ function groundMat() {
         /* trodden trail: wobbly edge, no banding, crisp enough to read as a path */
         float td = gTrail(wp) + (gF(wp * 0.16 + vec2(-3.0, 9.0)) - 0.5) * 2.6
                  + (gN(wp * 1.7) - 0.5) * 0.9;
-        float dirt = smoothstep(0.0, 1.0, clamp(1.0 - td / 4.4, 0.0, 1.0)) * 0.70 * uDetail;
+        float dirt = smoothstep(0.0, 1.0, clamp(1.0 - td / 6.0, 0.0, 1.0)) * 0.42 * uDetail;
         /* ruts and wheel marks along the middle of the path */
         float rut = smoothstep(0.55, 1.0, gN(wp * 0.9 + 11.0)) * dirt * 0.28;
         diffuseColor.rgb = mix(diffuseColor.rgb, uDirt, dirt);
@@ -1837,7 +1842,12 @@ function buildDistantFarm() {
   for (let i = 0; i < 260; i++) {
     const t = i / 259, a = -0.5 + t * 3.0, r = 56 + Math.sin(t * 5) * 6;
     const x = Math.cos(a) * r, z = Math.sin(a) * r - 10;
+    /* R15: the arc is shifted -10 in z, which swung a stretch of it straight
+       THROUGH the paddock: a 10 m wide brown band of 3.4 m boxes lying across
+       the meadow, right where the camera sits. The track is scenery - it has to
+       stay clear of the fence line, full stop. */
     if (inField(x, z, 1)) continue;
+    if (Math.abs(x) < FENCE + 8 || Math.abs(z) < FENCE + 8) continue;
     track.push({ x, y: terrainH(x, z) + 0.04, z, sx: 3.4, sy: 0.12, sz: 3.6, ry: a, color: pick([0xbb9a68, 0xc7a771, 0xb08f5e]) });
   }
   makeInstanced(track, false, true);
@@ -2239,7 +2249,7 @@ function buildMud() {
 const WHITE = 0xf6f2e6, BLACK = 0x1a1d28;
 /* the fence is 1.95 m, so an animal model built around a 2.3 m body reads as a
    fridge. Everything living is scaled to a believable height against it. */
-const DOG_S = 1.26, ANIMAL_S = 0.88;
+const DOG_S = 1.42, ANIMAL_S = 0.88;
 /* A border collie: BLACK body with white socks, chest, blaze and tail tip.
    A dark dog on a green field reads instantly from the chase camera - the old
    all-white dog turned into a grey slab with no silhouette. Faces +Z. */
@@ -2255,8 +2265,8 @@ function buildDog() {
   /* R14: the old charcoal-in-charcoal coat was a black blob at dusk and night
      and a dark smudge by day. The coat is now a warm mid-chocolate with a much
      lighter soot, so the collie reads against both the grass and the dark. */
-  const INK = new THREE.MeshLambertMaterial({ color: 0x7a5636 });
-  const SOOT = new THREE.MeshLambertMaterial({ color: 0x52381f });
+  const INK = new THREE.MeshLambertMaterial({ color: 0x94663c });
+  const SOOT = new THREE.MeshLambertMaterial({ color: 0x66452a });
   const SNOUT = new THREE.MeshLambertMaterial({ color: 0xe8e1cf });
   const CREAM = new THREE.MeshLambertMaterial({ color: 0xfbf7ec });
   dogMats.cream = CREAM; dogMats.ink = INK; dogMats.soot = SOOT;
@@ -2355,9 +2365,13 @@ function buildDog() {
      bald patch of grass under the dog and gave no information. This is a tight
      warm arc plus a gold chevron pointing where the dog is FACING - the one thing
      the player needs to know while driving a flock. */
-  const ringM = new THREE.Mesh(new THREE.PlaneGeometry(2.05, 2.05),
-    new THREE.MeshBasicMaterial({ map: dashRingTex(), color: 0xffd98a, transparent: true,
-      opacity: 0.30, depthWrite: false, blending: THREE.AdditiveBlending }));
+  /* R15: the player's own animal was still the hardest thing on the field to
+     find - a small dark blob in a heap of white sheep, seen from 14 m back and
+     10 m up. The ground marker is now a real, bright collar of light under the
+     dog: it is the thing your eye actually locks onto while herding. */
+  const ringM = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 2.9),
+    new THREE.MeshBasicMaterial({ map: dashRingTex(), color: 0xffd070, transparent: true,
+      opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
   ringM.material.__own = true;
   ringM.rotation.x = -Math.PI / 2;
   ringM.position.y = 0.07;
@@ -3186,7 +3200,10 @@ function chHtml(i, extra) {
   const m = save.ch[i] || 0;
   return '<div class="statRow">' + CH_NAMES.map((nm, k) => {
     const on = (m >> k) & 1;
-    return '<span style="opacity:' + (on ? 1 : 0.42) + ';' + (on ? 'color:#4d7a2e;font-weight:800' : '') + '">'
+    /* R15: unearned challenges were 42% opacity tan on a cream card - invisible.
+       They are the reward list; they have to be readable before you earn them. */
+    return '<span style="opacity:' + (on ? 1 : 0.78) + ';color:' + (on ? '#3f7326' : '#7d6742')
+      + ';font-weight:' + (on ? 800 : 600) + ';padding:3px 9px;border-radius:9px;background:rgba(180,140,60,.10)">'
       + (on ? '&#10003; ' : '&#9675; ') + nm + '</span>';
   }).join('') + '</div>';
 }
@@ -3265,7 +3282,7 @@ function toast(text, cls) {
   elToasts.appendChild(d);
   setTimeout(() => { d.style.transition = 'opacity .4s ease, transform .4s ease'; d.style.opacity = '0'; d.style.transform = 'translateX(20px)'; }, 1500);
   setTimeout(() => d.remove(), 2000);
-  while (elToasts.children.length > 4) elToasts.firstChild.remove();
+  while (elToasts.children.length > 3) elToasts.firstChild.remove();
 }
 function warn(text, ms, cool) {
   elWarn.textContent = text;
@@ -3816,7 +3833,7 @@ function updateDog(dt, t) {
   const flap = moving ? Math.sin(D.phase) * 0.28 * run : Math.sin(t * 2.2) * 0.06;
   u.eL.rotation.x = -0.14 + flap; u.eR.rotation.x = -0.14 - flap;
   u.ring.rotation.z += dt * 0.5;
-  u.ring.material.opacity = (0.30 + Math.sin(t * 3) * 0.05 + (D.stun > 0 ? 0.3 : 0)) * (over ? 0.3 : 1);
+  u.ring.material.opacity = (0.52 + Math.sin(t * 3) * 0.09 + (D.stun > 0 ? 0.3 : 0)) * (over ? 0.3 : 1);
   u.ring.material.color.set(D.stun > 0 ? 0xff8a6a : 0xffd98a);
   // the facing chevron flares on a bark and dims when the dog is calm
   u.chev.material.opacity = (0.50 + D.barkFx * 0.4 + Math.sin(t * 4) * 0.08) * (over ? 0.25 : 1);
@@ -3887,6 +3904,11 @@ function updateDog(dt, t) {
     }
     const sv = (D.spd * 0.85).toFixed(2);
     if (elSpeed.style.opacity !== sv) elSpeed.style.opacity = sv;
+  }
+  if (FREECAM.on && screen === 'play') {
+    camera.position.set(FREECAM.p[0], FREECAM.p[1], FREECAM.p[2]);
+    camera.lookAt(FREECAM.t[0], FREECAM.t[1], FREECAM.t[2]);
+    camera.fov = 42; camera.updateProjectionMatrix();
   }
   sun.target.position.set(D.x, 0, D.z);
   sun.position.set(D.x + SUN_DIR.x * 90, SUN_DIR.y * 90, D.z + SUN_DIR.z * 90);
@@ -3986,7 +4008,7 @@ function updateSheep(dt, t) {
         ring(s.x, s.y + 0.15, s.z, 0xffe07a, 0.6, 5);
         bits.spawn(s.x, s.y + 0.8, s.z, { n: 8, spread: 2, up: 1.6, size: 0.16, color: [0xfffdf3, 0xf0e2c0], life: 0.8, grav: 6 });
         tone(700, 0, 0.14, 'square', 0.05, 950);
-        warn('<b>A sheep is bolting</b> &mdash; close in and BARK to settle it', 2000, 6);
+        warn('A sheep is bolting - close in and BARK to settle it', 2000, 6);
       }
     }
   }
@@ -5197,6 +5219,21 @@ window.__dbg = () => ({
 });
 window.__game = { THREE, scene, camera, sheep, rams, crows, wolves, bulls, fleeces, magpies, D, penSheep, winLevel, failLevel,
   startLevel, showSelect, showMenu, showBrief, LEVELS, dog, save, get screen() { return screen; } };
+/* dev helpers (no-colon call signatures so the screenshot harness can reach them) */
+window.__ray = (nx, ny) => {
+  const rc = new THREE.Raycaster();
+  rc.setFromCamera(new THREE.Vector2(nx, ny), camera);
+  return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => ({
+    t: i.object.type, g: i.object.geometry && i.object.geometry.type,
+    d: +i.distance.toFixed(1),
+    c: i.object.material && i.object.material.color ? i.object.material.color.getHexString() : null,
+    m: i.object.name || (i.object.parent && i.object.parent.name) || '',
+    p: [+i.point.x.toFixed(1), +i.point.y.toFixed(1), +i.point.z.toFixed(1)],
+  }));
+};
+window.__look = (px, py, pz, tx, ty, tz) => { FREECAM.on = true; FREECAM.p = [px, py, pz]; FREECAM.t = [tx, ty, tz]; };
+window.__free = on => { FREECAM.on = !!on; };
+const FREECAM = { on: false, p: [0, 6, 12], t: [0, 1, 0] };
 </script>
 </body>
 </html>
