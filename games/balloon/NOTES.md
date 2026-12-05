@@ -1,12 +1,12 @@
 # EMBER WINDS — side-on balloon gauntlet
 
 Hold SPACE (or mouse / finger) = burner, S = vent ballast, R = restart, M = mute, ESC/P = pause.
-**TWENTY-THREE** paper-cut canyons PLUS an endless mode, **THE DRIFT** — a stream of short
-**LEGS** (~620 m) that each pay a clear bonus. Fly the stone, ride the thermals, scoop embers,
-thread the golden gates, dodge windmills / fire vents / wisps / crows / kiln fireballs / dust devils
-/ cinder rain / THE BACKDRAFT / THE ARC / THE CRUSH / THE CINDER HOUND / THE MAW, grab the caged
-lanterns, and light the beacon. **Three BOUNTIES per canyon** = the stars, a letter rank (D→S, shown
-LIVE in the HUD), a best score per canyon, 6 balloon skins, endless best-distance record.
+**TWENTY-THREE** paper-cut canyons PLUS an endless mode, **THE DRIFT** — short **LEGS** (~620 m)
+that each pay a clear bonus. Fly the stone, ride the thermals, scoop embers, thread the golden
+gates, dodge windmills / fire vents / wisps / crows / kiln fireballs / dust devils / cinder rain /
+THE BACKDRAFT / THE ARC / THE CRUSH / THE CINDER HOUND / THE MAW, grab the caged lanterns, and
+light the beacon. **Three BOUNTIES per canyon** = the stars, a letter rank (D→S, live in the HUD),
+a best score per canyon, 6 balloon skins, endless best-distance record.
 `#all` unlocks everything, `#lvN` jumps to a canyon, `#autoN` runs the dev autopilot.
 `window.__eb` exposes startLevel / P / course / scene / world / st / AUTO.
 Test line: `node shot.mjs games/balloon/index.html 3 "eval:[window.__eb.startLevel(0,false)]" wait:2500`
@@ -28,88 +28,89 @@ Test line: `node shot.mjs games/balloon/index.html 3 "eval:[window.__eb.startLev
   PULL UP demoted, scoring re-balanced, tutorial dies on first burn, level select rebuilt.
 - **R22 — art direction**: real `scene.fog`, bare snags, floor ripples, a near boulder field, the
   burner rewritten as an fbm fire shader, a fresnel rim, one instrument dock.
-- **R23 — two new predators**: THE CINDER HOUND (perch -> AIM -> CHARGE -> SPENT) and THE MAW (a
-  gravity well with an inward particle stream and ON-THE-EDGE score), canyons 21-23, eight new beats.
-- **R24 — FUN AND DEPTH**: the live RANK ladder chip, drift legs cut 1150 -> 620 m, leg clears now
-  pay a bonus + a heart every third leg, per-theme `STONE_BASE` rock, the MAW hum + edge bleed.
-- **R25 — the world stops being one colour**: `groundTexture` rebuilt from the theme's own ground/
-  grass, near-valley falloff 0.44 -> 0.62 in the theme's own hill colour, the HOUND given a silhouette
-  (halo moved behind, hot trailing wing edge), the MAW turned into paper-cut black with an occluding
-  membrane, a ribbed `lanternTexture`, a toast QUEUE (max 3, bad news jumps it), a labelled CHAIN dock,
-  141 lines of dead legacy layouts deleted.
+- **R23 — two new predators**: THE CINDER HOUND and THE MAW, canyons 21-23, eight new beats.
+- **R24 — FUN AND DEPTH**: the live RANK ladder chip, drift legs cut to 620 m, leg-clear bonuses,
+  per-theme `STONE_BASE` rock, the MAW hum.
+- **R25 — the world stops being one colour**: `groundTexture` from the theme, the HOUND given a
+  silhouette, the MAW turned into paper-cut black, a toast QUEUE, a labelled CHAIN dock.
+- **R26 — the core verb was invisible**: the burner rebuilt at the geometry level (it had been an
+  8-px hairline hidden inside the basket), a fire-light pool on the floor, the envelope glows from
+  inside while burning, the CHAIN dock stopped lying, the toast became a real plaque, the level
+  select says "start here" once.
 
 ---
 
-## Round 26 (this round) — THE CORE VERB WAS INVISIBLE: bugs, HUD lies and the burner
+## Round 27 (this round) — ART DIRECTION: the frame had no light, no depth and one hue
 
-### The 10 worst problems found this round (from 13 screenshots)
-1. **THE BURNER — THE ONE KEY THAT IS THE WHOLE GAME — RENDERED AS AN 8-PIXEL WHITE HAIRLINE.**
-   Measured, not guessed: the plume cone ran from y -4.47 to -0.97 in balloon space, but the opaque
-   basket occupies -3.85..-2.99 and the envelope starts at -2.22, so the only visible fire was the
-   0.13-unit TIP poking out BELOW the basket. Twenty-two rounds of "make the burner bigger" were all
-   tuning a mesh the balloon itself was eating. Holding SPACE produced no flame at all.
-2. **THE CHAIN DOCK WAS LYING.** `elCombo.firstElementChild` is the LABEL, so the multiplier was
-   written over the word CHAIN (a tiny "x5" above the bar) while the big number underneath stayed
-   frozen at "x2" for the entire run. The R25 label fix and the value were the same element.
-3. **THE ENVELOPE NEVER REACTED TO THE BURNER.** The biggest surface the player owns was completely
-   dead while burning; nothing but that hairline told you the burner was working.
-4. **THE TOAST WAS THE LEAST READABLE THING ON SCREEN.** "THREE BOUNTIES · BANK THEM ALL FOR 3 STARS"
-   rendered as dim grey type on a 52%-opacity plate directly over lit cloud — the mission statement
-   was the one message you could not read.
-5. **SCORE POPS STILL COLLIDED INTO ONE SMUDGE** ("+3 x54 x4"): the clash box was 13% x 6.5% and the
-   field allowed three live pops, so a three-ember flurry printed as overlapping text on the balloon.
-6. **THE BALLOON HAD NO THROAT.** Basket rim at -2.99, skirt bottom at -2.73: a 0.26-unit gap, so the
-   cables were invisible and there was nowhere for fire to live. The model read as a ball on a stick.
-7. **`BASKET_DROP` WAS WRONG BY 0.56 UNITS** — the collision plane sat above the drawn basket, so the
-   wicker sank into the valley floor before the game said you had hit it.
-8. **"NOT FLOWN YET — START HERE" WAS PRINTED ON ALL TWENTY-THREE CARDS**, because every unplayed card
-   is "not flown yet". Three rounds of notes had asked for this and it was a one-line bug.
-9. **THE FLOATING "AMBER COLUMN" SLABS STILL HANG IN THE SKY** in the drift (R25's #1 complaint) —
-   pale, flat-topped, disconnected from the ground, the brightest object in the frame.
-10. **THE GOLDEN GATES STILL HAVE NO DEPTH CUE** and no visible "you threaded it" beat: the balloon
-    passes in front of a flat ring and the counter ticks a second later with nothing to look at.
+### The 10 worst problems I saw (from 13 screenshots)
+1. **THE BACKGROUND MESA LAYERS WERE PALE CARDBOARD BOXES.** Four rows of flat-topped cream
+   rectangles with no strata, no shading and hard edges — the brightest object in the frame in every
+   single shot, and the direct cause of R25's "amber columns" complaint. Proven, not guessed: hiding
+   `world.children[3..6]` makes the same canyon genuinely beautiful; hiding only `[5,6]` leaves the
+   boxes. Three causes: albedo at 0.62 of the stone tint lit straight down the +z facet by a 1.15
+   cool fill, a stone map at repeat 3x5 stretching into 15-metre blobs, and fog starting at 44 units
+   with a 0.72-lightness desaturated pink so every facet took 25-48% straight white.
+2. **THE LIGHT HAD NO SOURCE.** There was a sun in the code all along — but at `y = ceiling*0.58 ≈ 15`,
+   i.e. BELOW every ridge in the game, on the OPPOSITE side of the frame from the directional light,
+   with `renderOrder -20`. It has never been visible once in twenty-six rounds.
+3. **THE GRADE MADE EVERY PIXEL THE SAME HUE.** "Warm the highlights, cool the shadows" was a 4% blue
+   nudge, so after twenty-six rounds the whole game was terracotta: rock, ground, sky, clouds, HUD.
+4. **THERE WAS NO FOREGROUND.** Every frame was sky / rock / balloon / rock / an empty dark band.
+   Nothing was ever in front of the flight lane, so the shot had no depth stack and no scale cue.
+5. **THE CHECKPOINT LANTERN WAS A BARE LIGHT BULB ON A STICK** — `color:0xffffff` plus a 1.35 emissive
+   clipped the ribbed paper straight to white. It read as a lollipop and was the second-brightest
+   thing in the frame.
+6. **THE DEAD SNAGS WERE PALE BROWN WIRES.** They stood at the rock's own value, so against a lit
+   sunset sky they had no silhouette at all and read as scribbles.
+7. **THE BOUNTY PANEL WAS THE LEAST READABLE PLATE ON SCREEN** — a 46%-opacity grey-brown smudge with
+   `#a8836d` counters. It is the second-most important thing in the HUD.
+8. **MEADOW DAWN AND DUSK — the first canyon a player ever sees and the whole Drift — were the two
+   muddiest palettes in the game**: near-black violet hills against a desaturated mauve sky.
+9. **THE SUN WAS TWICE-BOOKED.** Once the new sun existed the old buried one was still in the world,
+   so any future fix would have produced two suns.
+10. **THE TOP OF THE FRAME WAS A DIRTY SMEAR.** The cirrus band is additive white-ish puffs at 0.24
+    over a dark zenith, which is why every screenshot has a pale stain across the upper third.
 
 ### What changed
-- **THE BURNER IS FIXED AT THE GEOMETRY LEVEL.** (a) The three fire cones now render at renderOrder 8
-  with the depth buffer kept, so they draw AFTER the balloon but the wicker stays a solid silhouette
-  in front of them; only the soft halo floats free of depth. (b) Re-proportioned — wider (main cone
-  r 0.78 -> 1.06, sheath 1.52), shorter, rooted at the burner box instead of floating in the
-  envelope. (c) The basket moved down 0.8 units, the cables lengthened to match and `BASKET_DROP`
-  went 4.25 -> 5.15, so there is a real open throat for the fire AND the collision plane now matches
-  the drawn basket. Verified on screenshot: the burner is now an orange plume with a white core, a
-  rising ember stream and a warm wash on the rock — the loudest thing on screen, as it should be.
-- **A FIRE-LIGHT POOL ON THE FLOOR.** New additive `firePool` quad under the balloon, scaled by the
-  height above the valley: the closer the ground, the hotter the rock under you. Free altitude
-  information that is not a HUD number.
-- **THE ENVELOPE NOW GLOWS FROM INSIDE.** The gore print is reused as `emissiveMap` and the emissive
-  ramps with thrust, so the fabric warms while you burn. Kept deliberately low (0.06 + lift*0.24) —
-  anything more washes the gore print out to pale yellow through the grade pass. The invulnerability
-  blink rides on top of it.
-- **THE CHAIN DOCK IS HONEST.** The label keeps the word CHAIN, the multiplier drives `#combvn` and
-  pops 1.5x on every increment.
-- **THE TOAST IS A REAL PLAQUE** — 88% opaque plate, brighter border, inner warm bounce, good/bad
-  variants pushed to 92%. Every message is now readable over cloud.
-- **POPS CAN NO LONGER PILE UP** — two live maximum, clash box widened to 19% x 8.5% with a 9.5% lift.
-- **THE LEVEL SELECT SAYS ONE THING ONCE** — only the next unflown canyon carries the call to action;
-  the rest show their tip or their lock reason.
+- **THE CARDBOARD BOXES ARE DEAD.** Fog pushed out to `104 → 330` with a darker, more saturated valley
+  dust (`l` capped 0.52 instead of 0.72), the stone map on the buttes lifted to repeat 7x11, and the
+  four layer albedos re-ramped as a proper aerial-perspective value stack (skirt 0.19 → near 0.21 →
+  mid 0.30 → far 0.34, each hazed toward the fog instead of bleached by it). The canyon now reads as
+  dark warm rock in front, hazed rock behind — verified by screenshot against the old frame.
+- **A REAL SUN.** `buildSun()` builds a radial-gradient disc, a 165-unit atmospheric bloom, a horizon
+  smear and five crepuscular shafts, all additive, `fog:false`, occluded by the mesas by depth, and
+  hung off `userData.sunLock` so it tracks the camera. Placed at `(-62, 66, -250)` — above the far
+  crests, on the same side as the light rig. The old buried sun is deleted.
+- **SPLIT TONING IN THE GRADE PASS.** Amber-gold highlights, real TEAL shadows (`vec3(0.72,0.94,1.06)`
+  plus a lift), saturation 1.18 → 1.34, a filmic black-point crush. Warm light on cold stone instead
+  of one sepia wash.
+- **A FOREGROUND PLANE.** 46 near-black eroded butte crowns plus a low scrub ridge at `z = +15`,
+  scrolling at `px 1.22` — faster than the world. They only occupy the bottom edge of the frame; the
+  corridor is untouched. First time in twenty-seven rounds anything has been in front of the balloon.
+- **THE LANTERN IS AMBER PAPER** (`color:0xffb877`, emissive 0.72) so the ribs and cage bands read.
+- **THE SNAGS ARE SILHOUETTES** (albedo x0.52).
+- **THE BOUNTY PLATE** got an ember accent spine, a solid gradient plate, 12.5px cream type and amber
+  counters.
+- **DAWN AND DUSK LIFTED a full value** with a real cool-warm split (indigo zenith → rose break →
+  amber horizon) and matching brighter hills / fog / sun / exposure.
 
 ### Still weak — start the next round here
-- **THE BASKET IS STILL SWALLOWED BY ITS OWN GLOW.** The halo and the fire pool sit exactly where the
-  wicker is, so at 2.5 s you cannot see the basket at all. Either drop the halo another 0.05 or move
-  the burner assembly forward in z so the basket keeps a lit rim. This is the last thing between the
-  balloon and looking right.
-- **THE ENVELOPE GLOW TINTS THE GORES PALE YELLOW-GREEN** at high thrust through the shoulder +
-  saturation stage of the grade pass. It wants a red-only emissive ramp or a hue-preserving limiter.
-- **THE DRIFT'S AMBER COLUMNS ARE STILL BROKEN GEOMETRY** (owed since R25, unfixed): pale slabs with
-  hard flat tops hanging in the sky, disconnected from the ground. Ugliest thing in the game.
-- **THE GOLDEN GATES ARE STILL FLAT CIRCLES** with no plane, no inner wall and no thread beat.
-- **CROWS ARE STILL UNREADABLE SMUDGES** against dark rock.
-- **THE FIRST DRIFT LEG STILL COSTS A HEART** inside the first 10 s, and canyon 1 also loses a heart
-  by 9 s of doing nothing — the grace window is 5 s and the assist does not cover the tutorial floor.
+- **THE SUN STILL DIES IN THE CLOUDY CANYONS.** It is clearly visible in warm/amber/dusk (verified on
+  THERMALS) but MEADOW DAWN's cirrus deck is dense enough to wash it to a smear behind the balloon.
+  The cloud band needs its own opacity/value ramp per theme, or the deck needs to sit higher.
+- **THE TOP THIRD IS STILL A PALE SMEAR.** Problem #10 above is only half fixed — the cirrus is still
+  additive puffs at 0.24 with no value ramp, so it reads as a stain rather than as cloud.
+- **THE FRAME IS STILL DARKER THAN IT WANTS TO BE.** The mesa ramp fixed the cardboard but overcorrected
+  in the violet themes: canyon 1 is now moodier than it is warm. A per-theme brightness on the mesa
+  ramp (not a global one) is the next lever.
+- **THE FOREGROUND BAND IS A SINGLE HARD-WIRED HEIGHT.** It works at `camY ≈ 8` and I only tuned it for
+  one camera height; at the top of a climb it may pop into frame. Needs a `camY`-linked y offset.
+- **THE GOLDEN GATES ARE STILL FLAT CIRCLES** (owed since R25): no plane, no inner wall, no thread beat.
+- **CROWS ARE STILL UNREADABLE SMUDGES** against dark rock, and the HOUND still only charges head-on.
 - **THE MAW HAS STILL NEVER BEEN SEEN IN A SCREENSHOT** (canyon 22 has not been flown since R24).
-- **THE ENDLESS CARD ON LEVEL SELECT IS STILL A FULL-HEIGHT EMPTY PANEL** and there is still no scroll
-  affordance for 23 cards; skins are still a text counter, not swatches.
-- **STILL OWED FROM R22**: a sky with a sun disc and soft cloud decks, mid-distance stone detail, and
-  the backdraft's flat leading edge.
-- **THE HOUND STILL ONLY EVER CHARGES HEAD-ON.** A diagonal or two-pass charge would make the dodge a
-  decision instead of a reflex.
+- **THE ENDLESS CARD ON LEVEL SELECT IS STILL A FULL-HEIGHT EMPTY PANEL**, there is still no scroll
+  affordance for 23 cards, and skins are still a text counter, not swatches.
+- **THE EMBERS ARE STILL HARD-EDGED YELLOW DIAMONDS** with a soft halo behind them — they want a real
+  glow core and a little squash, not a billboarded quad.
+- **STILL OWED FROM R22**: mid-distance stone detail on the near layers (the 7x11 map helped, the
+  skirt is still facet-flat), and the backdraft's flat leading edge.
