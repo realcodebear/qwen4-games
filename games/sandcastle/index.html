@@ -267,7 +267,11 @@ button.small{font-size:16px;padding:8px 24px;margin:0 6px}
 /* R14: 17 beaches — the board has to shrink or the title and the Back button
    fall off the screen. Cards are tighter and the whole overlay scrolls. */
 #levels{overflow-y:auto;justify-content:flex-start;padding-top:16px;padding-bottom:14px}
-#lvgrid{display:grid;grid-template-columns:repeat(5,132px);gap:5px;margin-bottom:7px;justify-content:center}
+/* R24: the board was a 5-across, 5-deep wall of cards that ran off the bottom of a
+   720p screen — the shop, the endless card and the Back button all sat below the
+   fold. 21 beaches divide exactly into 7 columns x 3 rows, which is both shorter
+   and wider than the frame, so the whole board + shop + modes fits on one screen. */
+#lvgrid{display:grid;grid-template-columns:repeat(7,minmax(0,150px));gap:6px;margin-bottom:8px;justify-content:center;width:min(1100px,96vw)}
 #levels h2{font-size:23px;margin-bottom:2px}
 #starbar{font-size:13px;margin-bottom:5px}
 .lv{background:linear-gradient(#fffaee,#fbe9c8);border-radius:11px;padding:3px 5px 3px;text-align:center;cursor:pointer;
@@ -300,6 +304,15 @@ button.small{font-size:16px;padding:8px 24px;margin:0 6px}
 #endlesscard.locked{filter:grayscale(.85) brightness(.8);cursor:default;animation:none;box-shadow:0 5px 0 rgba(60,60,80,.35)}
 @keyframes ecpulse{0%,100%{box-shadow:0 5px 0 rgba(120,40,140,.45),0 14px 26px rgba(0,40,60,.4)}
  50%{box-shadow:0 5px 0 rgba(120,40,140,.45),0 14px 34px rgba(255,140,230,.75)}}
+/* R24 STORM SURGE — a replay modifier that lives next to Endless on the board. */
+.erow{display:flex;gap:10px;align-items:stretch}
+#surgecard{display:flex;align-items:center;gap:12px;padding:5px 18px 5px 12px;cursor:pointer;
+ background:linear-gradient(100deg,#5b6a86 0%,#3b4a66 55%,#232f47 100%);border-radius:18px;
+ border:2px solid rgba(255,255,255,.55);box-shadow:0 5px 0 rgba(20,30,50,.5),0 12px 24px rgba(0,30,60,.4)}
+#surgecard:hover{transform:translateY(-3px)}
+#surgecard.on{background:linear-gradient(100deg,#ffd94e 0%,#ff8a3c 55%,#e0452c 100%);
+ border-color:rgba(255,255,255,.95);animation:ecpulse 1.5s ease-in-out infinite}
+#surgecard .eclabel{text-shadow:0 3px 0 rgba(60,20,10,.6)}
 .ecico{font-size:30px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,30,60,.45))}
 .eclabel{font-size:21px;font-weight:bold;color:#fff;letter-spacing:2px;text-shadow:0 3px 0 rgba(110,30,120,.6)}
 .ecmeta{font-size:12px;font-weight:bold;color:#ffe9ff;text-shadow:0 1px 3px rgba(80,20,90,.6)}
@@ -511,11 +524,17 @@ button.small{font-size:16px;padding:8px 24px;margin:0 6px}
     <div id="shoprow"></div>
   </div>
   <div id="endlessbox">
-    <div id="endlesscard">
-      <div class="ecico">&#127754;</div>
-      <div><div class="eclabel">ENDLESS TIDE</div><div class="ecmeta" id="endlessmeta">no run yet</div></div>
+    <div class="erow">
+      <div id="endlesscard">
+        <div class="ecico">&#127754;</div>
+        <div><div class="eclabel">ENDLESS TIDE</div><div class="ecmeta" id="endlessmeta">no run yet</div></div>
+      </div>
+      <div id="surgecard">
+        <div class="ecico">&#9889;</div>
+        <div><div class="eclabel">STORM SURGE</div><div class="ecmeta" id="surgemeta">off</div></div>
+      </div>
     </div>
-    <div class="ecdesc">Bonus mode &mdash; the tide never stops and every wave is stronger. How deep can you go?</div>
+    <div class="ecdesc">ENDLESS: the tide never stops. <b>SURGE</b>: any beach, one bad hit from ruin &mdash; foes +50% HP, double castle damage, <b>x2 score</b>.</div>
   </div>
   <button class="small" id="btnback">Back</button>
 </div>
@@ -1640,19 +1659,35 @@ function buildBurrows(angles){
     // not the hole, is the object.
     const mound = new THREE.Mesh(moundGeo, new THREE.MeshStandardMaterial({color:0xe7c68e, roughness:.95, envMapIntensity:.1}));
     mound.scale.set(1.62,.66,1.62); mound.position.y=-.10; mound.castShadow=mound.receiveShadow=true; g.add(mound);
-    // a funnel down into the dark so the hole has depth
-    const funnel = new THREE.Mesh(CYL(.56,.18,.9,20,1,true),
-      new THREE.MeshStandardMaterial({color:0x2a1a09, roughness:1, side:THREE.DoubleSide}));
-    funnel.position.y=.30; g.add(funnel);
-    const hole = new THREE.Mesh(CIR(.52,22), holeMat);
-    hole.rotation.x=-Math.PI/2; hole.position.y=.55; g.add(hole);
-    const innerRim = new THREE.Mesh(TOR(.55,.11,7,22),
-      new THREE.MeshStandardMaterial({color:0x7a5124, roughness:.95}));
-    innerRim.rotation.x=-Math.PI/2; innerRim.position.y=.55; g.add(innerRim);
+    // R24 THE HOLE IS NO LONGER A BLACK DISC. Every earlier version capped the
+    // shaft with a flat, unlit radial-gradient quad pointing straight up: at a 31
+    // degree camera that is an ellipse of pure #000 with a hot brown rim — the
+    // highest-contrast shape on the beach and it read as a punched-out hole in the
+    // render. The shaft is now a real cone of lit sand wall that narrows away from
+    // the camera, with a small dark floor deep inside it and a shaded lip overhanging
+    // the front, so the eye reads depth instead of a void.
+    const wallMat=new THREE.MeshStandardMaterial({color:0x9a6a33, roughness:1, side:THREE.DoubleSide,
+      envMapIntensity:.08});
+    const funnel = new THREE.Mesh(CYL(.60,.30,1.05,20,1,true), wallMat);
+    funnel.position.y=.02; g.add(funnel);
+    // the deep floor: small, warm and SHADOWED (standard material, not basic) so it
+    // sits at the bottom of the cone instead of floating as a black sticker
+    const floor = new THREE.Mesh(CIR(.34,16),
+      new THREE.MeshStandardMaterial({color:0x241606, roughness:1, envMapIntensity:0}));
+    floor.rotation.x=-Math.PI/2; floor.position.y=-.48; g.add(floor);
+    // a shaded inner lip that overhangs the near side of the shaft
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(.62,.16,6,20,Math.PI*1.25),
+      new THREE.MeshStandardMaterial({color:0x8a5c2a, roughness:1, envMapIntensity:.05}));
+    lip.rotation.x=-Math.PI/2; lip.rotation.z=Math.PI*.15; lip.position.y=.5;
+    lip.castShadow=true; g.add(lip);
     // crumbled lip of the dug-up sand, warm and dark, not a pale ring
-    const holeRim = new THREE.Mesh(TOR(.86,.22,8,24),
-      new THREE.MeshStandardMaterial({color:0xd8a860, roughness:.95, envMapIntensity:.1}));
-    holeRim.rotation.x=-Math.PI/2; holeRim.position.y=.38; holeRim.castShadow=true; g.add(holeRim);
+    const holeRim = new THREE.Mesh(TOR(.9,.2,8,24),
+      new THREE.MeshStandardMaterial({color:0xd0a05a, roughness:.95, envMapIntensity:.1}));
+    holeRim.rotation.x=-Math.PI/2; holeRim.position.y=.4; holeRim.castShadow=true; g.add(holeRim);
+    // damp shade under the mound so the burrow is grounded on the sand
+    const shade = new THREE.Mesh(CIR(1.9,20),
+      new THREE.MeshBasicMaterial({color:0x6b4a20, transparent:true, opacity:.16, depthWrite:false}));
+    shade.rotation.x=-Math.PI/2; shade.position.y=.02; g.add(shade);
     // a pale blown-sand collar just outside the lip, so the mound blends into the
     // beach instead of sitting on it as a dark ring
     const collar = new THREE.Mesh(RING(1.05,1.72,26),
@@ -1873,10 +1908,29 @@ function layoutBuildSpots(){
   // R19: only three pads for a 25-unit-wide beach meant the player never saw a pad
   // near where they wanted to build. Now a full ring of 8 pads is laid out between
   // the burrow line and the castle, and any of them can be used.
-  const spots=[]; const N=8;
-  for(let i=0;i<N;i++){
-    const a=(i/N)*Math.PI*2 + .39;
-    spots.push([Math.cos(a)*7.9,Math.sin(a)*7.9]);
+  // R24: one ring of eight pads left most of the beach empty and made every layout
+  // the same eight squares. There is now a second, OUTER ring hugging the burrow
+  // mouths, so the oldest idea in tower defence — wall the spawn — is a real option
+  // and the outer sand is used. Spots that would sit on a burrow, off the island or
+  // on a palm are simply not laid out.
+  const spots=[];
+  const RINGS=[[8,.39],[11,.39+Math.PI/10]];
+  for(const [rr,off] of RINGS){
+    const N=rr<9?8:10;
+    for(let i=0;i<N;i++){
+      const a=(i/N)*Math.PI*2 + off;
+      const x=Math.cos(a)*rr, z=Math.sin(a)*rr;
+      if(Math.hypot(x,z)>BUILD_MAX-.6) continue;
+      if(Math.hypot(x,z)<BUILD_MIN+.4) continue;
+      let bad=false;
+      for(const b of burrows) if(Math.hypot(x-b.x,z-b.z)<2.7) bad=true;
+      if(!bad&&rr>9) for(let pi=0;pi<PALMS.length;pi++){
+        const pa=PALMS[pi][0], pr=coastR(pa)-2.5-(pi%2)*.7;
+        if(Math.hypot(x-Math.cos(pa)*pr,z-Math.sin(pa)*pr)<2.2) bad=true;
+      }
+      if(bad) continue;
+      spots.push([x,z]);
+    }
   }
   for(const [x,z] of spots){
     const g2=new THREE.Group();
@@ -2567,8 +2621,9 @@ function checkObjectives(){
 function objPoints(){ let p=0; for(const o of OBJ) if(o.ok()) p+=o.pts; return p; }
 // kills and integrity dominate; banking shells is only a small extra, and the
 // "no tower lost" bonus needs a real defence to have lost anything
-function levelScore(){ return killed*22 + Math.round(castleHP)*10 + Math.floor(spent*.35) +
-  Math.floor(shells*.25) + objPoints(); }
+function levelScore(){ const s=killed*22 + Math.round(castleHP)*10 + Math.floor(spent*.35) +
+  Math.floor(shells*.25) + objPoints();
+  return surge&&!endless ? Math.round(s*SURGE.score) : s; }
 function showCombo(n){
   const el=$('combo'); if(!el) return;
   el.textContent='STREAK x'+n; el.classList.add('show');
@@ -2576,7 +2631,15 @@ function showCombo(n){
   setTimeout(()=>{ el.style.transform='scale(1)'; },110);
 }
 const SAVE_KEY='sandcastle.save.v2';
-let save={stars:LEVELS.map(()=>0), best:LEVELS.map(()=>0), gold:LEVELS.map(()=>0), runs:0};
+let save={stars:LEVELS.map(()=>0), best:LEVELS.map(()=>0), gold:LEVELS.map(()=>0), runs:0, surge:LEVELS.map(()=>0)};
+// ---- R24 STORM SURGE: a replay modifier, not a new beach ---------------------
+// Twenty-three rounds of content and the only reason to replay a cleared beach was
+// a star hunt. SURGE turns any beach into a scored run: the castle is made of wet
+// sand (double damage), the pack is 50% tougher and 10% faster, and every point is
+// worth double. It is one flag with its own best score per beach, so an old beach
+// becomes a leaderboard instead of a museum.
+let surge=false;
+const SURGE={hp:1.5, spd:1.1, dmg:2.1, score:2, pay:1.3};
 try{ const s=JSON.parse(localStorage.getItem(SAVE_KEY));
   // R14: pad instead of throwing the save away — new beaches must never cost a
   // player their old stars.
@@ -2584,6 +2647,7 @@ try{ const s=JSON.parse(localStorage.getItem(SAVE_KEY));
     save.stars=LEVELS.map((_,k)=>s.stars[k]|0);
     save.best =LEVELS.map((_,k)=>(s.best&&s.best[k]|0)||0);
     save.gold =LEVELS.map((_,k)=>(s.gold&&s.gold[k]|0)||0);
+    save.surge=LEVELS.map((_,k)=>(s.surge&&s.surge[k]|0)||0);
     save.runs=s.runs|0;
   } }catch(e){}
 const UNLOCK_ALL = location.hash.includes('all');
@@ -3134,8 +3198,12 @@ function makeGullMesh(){
 
 // ============ BUILDING MESHES ============
 const BSCALE=1.3;
-const SAND_BLD=new THREE.MeshStandardMaterial({color:0xf2d79c, roughness:.88});
-const SAND_DK =new THREE.MeshStandardMaterial({color:0xcfa367, roughness:.9});
+// R24: every tower stood on a pedestal of 0xf2d79c — BRIGHTER than the beach it sat
+// on, so the eye caught eight pale coins instead of eight towers. The base is now
+// damp, packed sand that is a step darker than the dry beach, with a darker contact
+// ring under it (see makeBuilding) so the tower is planted in the sand.
+const SAND_BLD=new THREE.MeshStandardMaterial({color:0xc79c60, roughness:.94});
+const SAND_DK =new THREE.MeshStandardMaterial({color:0xa8834c, roughness:.92});
 const BLUE    =new THREE.MeshStandardMaterial({color:0x3f8cff, roughness:.32, metalness:.25});
 const YELL    =new THREE.MeshStandardMaterial({color:0xffd94e, roughness:.4});
 function stripeTex(){
@@ -3626,7 +3694,7 @@ function spawnEnemy(kind,bi,hpMul,at){
     scene.add(aura);
   }
   const e={kind,def,mesh,hp:def.hp*(hpMul||1),maxHp:def.hp*(hpMul||1),x,z,y:y0,aura,
-    spd:def.spd*(0.92+Math.random()*.18), atkT:.4, flash:0, dead:false, deadT:0,
+    spd:def.spd*(0.92+Math.random()*.18)*(surge&&!endless?SURGE.spd:1), atkT:.4, flash:0, dead:false, deadT:0,
     shadow, bar:null, mark:null, phase:Math.random()*6.28, wob:0, slow:0, pop:.35, scale:s,
     burrowed:def.tunnel?1.7:0, wake:0, snare:0, burn:0, healT:.6, pulse:0, hpMul:hpMul||1,
     stun:0, critPop:0, sh:0, shMax:0, wardT:1.2,
@@ -3674,7 +3742,11 @@ function planFor(i){
 function startWave(i){
   waveIdx=i; waveActive=true; phase='wave'; spawnQ=[];
   // every wave of a beach is a little stronger than the last (was flat until R09)
-  waveHpMul=endless?endlessHp(i):(1+i*.075);
+  // R24: the in-beach ramp used to be a flat +7.5% per wave, which made a 6-wave
+  // beach feel like the same fight six times. It now curves: the first two waves
+  // teach, wave 3 kicks in, and the last two are genuinely harder. Surge adds a
+  // flat 50% on top of every wave of the run.
+  waveHpMul=(endless?endlessHp(i):(1+i*.075+i*i*.016))*(surge&&!endless?SURGE.hp:1);
   spawnQ=planFor(i).q.map(q=>({...q,warned:false,done:false}));
   wavePlan=null;
   waveTimer=0;
@@ -3886,7 +3958,7 @@ function damageEnemy(e,dmg,src){
     // R14: the streak is a real multiplier now (up to +90% shells), so a fast
     // clean sweep is worth chasing instead of being a decorative number.
     const mult=1+Math.min(.9,(combo-1)*.09);
-    const rw=Math.round(e.def.reward*mult*(1+.20*upLvl('greed'))); shells+=rw; updateHUD();
+    const rw=Math.round(e.def.reward*mult*(1+.20*upLvl('greed'))*(surge&&!endless?SURGE.pay:1)); shells+=rw; updateHUD();
     if(combo>=2) showCombo(combo);
     // R15: the milestone used to print "STREAK x10!" in the middle of the screen
     // while the STREAK chip was already sitting in the corner. Now the chip keeps
@@ -3948,6 +4020,7 @@ function damageBuilding(b,dmg){
 function damageCastle(dmg,ex,ez){
   if(P.tough) dmg*=1-P.tough;
   dmg*=1-.08*upLvl('wall');   // R19 permanent reef ramparts
+  if(surge&&!endless) dmg*=SURGE.dmg;   // R24: wet sand — every bite counts double
   dmg=Math.max(1,dmg);
   castleHP=Math.max(0,castleHP-dmg);
   if(castleHP<minHP) minHP=castleHP;
@@ -4913,6 +4986,11 @@ function placeSelected(){
   ghostFresh=false;
   shells-=cst; spent+=cst; towersBuilt++;
   const g=makeBuilding(selected);
+  // R24: a damp contact patch under every tower, so the base is planted in the sand
+  // instead of floating on a pale disc.
+  { const sh=new THREE.Mesh(CIR(1.75,22),new THREE.MeshBasicMaterial({color:0x6a4a22,
+      transparent:true, opacity:.2, depthWrite:false}));
+    sh.rotation.x=-Math.PI/2; sh.position.y=.015; g.add(sh); }
   g.position.set(x,terrainY(x,z),z);
   g.rotation.y=Math.atan2(-x,-z);
   g.scale.setScalar(.01);
@@ -5158,7 +5236,8 @@ function buildLevelGrid(){
       '<div class="meta">'+lv.waves.length+' waves'+(lv.new?' &middot; <b style="color:#d8641c">'+lv.new+'</b>':'')+'</div>'+
       (un?'<div class="st">'+starHTML(save.stars[i])+'</div>'+
           '<div class="meta">'+(save.best[i]?'best '+save.best[i].toLocaleString()+' pts':'no score yet')+
-          (save.gold[i]?' &nbsp;<span style="color:#d9a400">&#9679; GOLD</span>':'')+'</div>'
+          (save.gold[i]?' &nbsp;<span style="color:#d9a400">&#9679; GOLD</span>':'')+'</div>'+
+          (save.surge[i]?'<div class="meta" style="color:#c2450f;font-weight:bold">&#9889; surge '+save.surge[i].toLocaleString()+'</div>':'')
          :'<div class="st">'+starHTML(0)+'</div>'+
           '<div class="meta lockrow"><span class="lock"></span>win beach '+(i)+'</div>');
     if(lv.tag) d.innerHTML+='<div class="tag">'+lv.tag+'</div>';
@@ -5172,6 +5251,14 @@ function buildLevelGrid(){
   em.innerHTML=un
     ?(endlessBest.tide?('best &middot; tide <b>'+endlessBest.tide+'</b> &middot; '+endlessBest.score.toLocaleString()+' pts'):'fresh run &middot; every tower unlocked')
     :'<span class="lock"></span>win any beach to unlock';
+  // R24 storm surge toggle
+  const sc=$('surgecard'), sm=$('surgemeta');
+  if(sc&&sm){
+    sc.classList.toggle('on',surge);
+    const sb=save.surge.reduce((a,b)=>Math.max(a,b),0);
+    sm.innerHTML=surge?'<b>ON</b> &middot; x2 score'+(sb?' &middot; best '+sb.toLocaleString():'')
+                      :'off &middot; click to arm';
+  }
 }
 function show(id){ ['menu','levels','pause','end','draft'].forEach(o=>$(o).classList.toggle('hidden',o!==id)); $('hud').style.display=id==='none'?'block':'none'; }
 function showGame(){ ['menu','levels','pause','end','draft'].forEach(o=>$(o).classList.add('hidden')); $('hud').style.display='block'; }
@@ -5206,9 +5293,10 @@ function startLevel(i,isEndless){
   // fired, so beach 19 announced itself as a 3-wave beach for 14 whole seconds.
   setWaveChip(endless?'Tide 1':('Wave 1/'+lv.waves.length),false);
   selected=lv.av.includes('bucket')?'bucket':lv.av[0];
-  $('lvname').textContent=endless?'ENDLESS TIDE':((i+1)+'. '+lv.name);
-  $('lvname').style.background=endless?'linear-gradient(#ff9de0,#e46ac0)':'';
-  $('lvname').style.color=endless?'#fff':'';
+  $('lvname').textContent=(endless?'ENDLESS TIDE':((i+1)+'. '+lv.name))+(surge&&!endless?'  ⚡SURGE':'');
+  $('lvname').style.background=endless?'linear-gradient(#ff9de0,#e46ac0)'
+    :(surge&&!endless?'linear-gradient(#ffd94e,#e0452c)':'');
+  $('lvname').style.color=(endless||surge&&!endless)?'#fff':'';
   $('wavedots').style.display=endless?'none':'';
   waveHpMul=1;
   const tb=$('toasts'); if(tb) tb.innerHTML=''; toastQ.length=0;
@@ -5216,8 +5304,10 @@ function startLevel(i,isEndless){
   updateHUD(); showGame();
   camRig.intro=1; camRig.dist=30; camRig.el=EL_PLAY; camRig.focus.set(0,1.2,0); setLift(VIEW_LIFT);
   camRig.zoom=camRig.zoomT=1;
-  showMsg(lv.name.toUpperCase());
-  showSub('Build now &mdash; wave 1 in '+lv.build+'s'+(lv.hint?'<br>'+lv.hint:''));
+  showMsg((surge&&!endless?'⚡ STORM SURGE · ':'')+lv.name.toUpperCase());
+  showSub('Build now &mdash; wave 1 in '+lv.build+'s'+(lv.hint?'<br>'+lv.hint:'')+
+    (surge&&!endless?'<br><b style="color:#ffcf6a">SURGE: every bite does double damage &middot; foes +50% HP &middot; x2 score</b>':''));
+  if(surge&&!endless){ toast('&#9889; STORM SURGE &middot; score <b>x2</b>',true); flash(.4,.45); addShake(.5); }
   sfx.wave();
   // the hook: every burrow rumbles and spits sand the instant the beach loads, so
   // the first second already says "something is coming out of those holes"
@@ -5303,8 +5393,10 @@ function showEnd(won){
     if(stars>save.stars[levelIdx]){ save.stars[levelIdx]=stars; writeSave(); }
     if(sc>(save.best[levelIdx]||0)){ save.best[levelIdx]=sc; record=true; writeSave(); }
     if(perfect&&!save.gold[levelIdx]){ save.gold[levelIdx]=1; writeSave(); }
+    // R24: a surge clear is banked separately, so the board shows a ⚡ number
+    if(surge&&!endless&&sc>(save.surge[levelIdx]||0)){ save.surge[levelIdx]=sc; writeSave(); }
   }
-  $('endtitle').textContent=won?(levelIdx>=LEVELS.length-1?'THE BEACH IS SAFE!':'BEACH HELD!'):'THE CASTLE FELL...';
+  $('endtitle').textContent=(surge&&!endless?'⚡ ':'')+(won?(levelIdx>=LEVELS.length-1?'THE BEACH IS SAFE!':'BEACH HELD!'):'THE CASTLE FELL...');
   // R15: name the beach, show the medal it earned, and tease what is next
   {
     const lv=LEVELS[levelIdx], nx=LEVELS[levelIdx+1];
@@ -5320,7 +5412,8 @@ function showEnd(won){
     else hook='<span class="hookt">'+(killed+' crabs stopped')+' &middot; fell on wave '+
       Math.max(1,waveIdx+1)+' of '+lv.waves.length+' &middot; best '+
       (save.best[levelIdx]||0).toLocaleString()+' pts</span>';
-    $('endsub').innerHTML='BEACH '+(levelIdx+1)+' &middot; '+lv.name.toUpperCase()+medal;
+    $('endsub').innerHTML=(surge&&!endless?'<span class="medal" style="background:linear-gradient(#ffd94e,#e0452c);color:#4a1000">STORM SURGE</span> ':'')+
+      'BEACH '+(levelIdx+1)+' &middot; '+lv.name.toUpperCase()+medal;
     $('endhook').innerHTML=hook.replace(/^<br>/,'');
   }
   $('endstars').innerHTML=won?starHTML(stars):'';
@@ -5635,9 +5728,15 @@ $('powmend').addEventListener('click',()=>{ ac(); usePower('mend'); });
 $('btnskipp').addEventListener('click',()=>{ if(!draftOpen) return;
   shells+=60; updateHUD(); floatText('+60 shells',0,6,0,'#ffd94e',1.1); sfx.coin(); closeDraft(); });
 $('btnback').addEventListener('click',()=>{ show('menu'); });
+$('surgecard').addEventListener('click',()=>{
+  ac(); surge=!surge; sfx.tick();
+  if(endless) endless=false;
+  buildLevelGrid();
+});
 $('endlesscard').addEventListener('click',()=>{
   ac();
   if(!endlessUnlocked()){ sfx.nope(); return; }
+  surge=false;
   sfx.horn(); startLevel(0,true);
 });
 const restart=()=>{ ac(); endless?startLevel(0,true):startLevel(levelIdx); };
@@ -5654,7 +5753,7 @@ window.DBG={ start:startLevel, give:n=>{shells+=n;updateHUD();}, win:winLevel, l
   buy:id=>{ const u=UP.find(u=>u.id===id); return u?buyUp(u):null; },
   ups:()=>({pearls:save.pearls,up:JSON.parse(JSON.stringify(save.up))}),
   spawn:(k,i)=>spawnEnemy(k,i), skip:()=>{countT=0;},
-  draft:()=>openDraft(), power:k=>usePower(k), zoom:v=>{camRig.zoomT=clamp(v,ZOOM_MIN,ZOOM_MAX);},
+  draft:()=>openDraft(), pick:i=>pickDraft(i), power:k=>usePower(k), zoom:v=>{camRig.zoomT=clamp(v,ZOOM_MIN,ZOOM_MAX);},
   ring:(x,z,m,d,c)=>ring(x,z,m,d,c), rings:()=>ringPool.map(r=>[+r.t.toFixed(2),r.dur,r.max,r.mesh.visible,+r.mesh.position.y.toFixed(2),+r.mesh.material.opacity.toFixed(2)]),
   place:(t,x,z)=>{ selected=t; groundPt.set(x,0,z); mouseOnGround=true; placeSelected(); selected=null; updateHUD(); },
   why:(x,z)=>({r:Math.hypot(x,z).toFixed(2), ok:placementValid(x,z)}),
@@ -5664,6 +5763,8 @@ window.DBG={ start:startLevel, give:n=>{shells+=n;updateHUD();}, win:winLevel, l
   setel:e=>{ camRig.el=e; },
   surf:(k,v)=>{ if(k==='i')SURF.inner.visible=v; else if(k==='o')SURF.outer.visible=v;
     else if(k==='sea')sea.visible=v; },
+  spots:()=>spotGroup.children.map(g=>[+g.position.x.toFixed(1),+g.position.z.toFixed(1)]),
+  surge:(v)=>{ surge=!!v; buildLevelGrid(); return surge; },
   towers:()=>buildings.map(b=>({t:b.type,cd:+b.cd.toFixed(2),r:+tStats(b).range.toFixed(1),p:[+b.pos.x.toFixed(1),+b.pos.z.toFixed(1)]})),
   paths:()=>({count:pathMesh.count,vis:pathMesh.visible,op:pathMat.opacity,
     m0:[...pathMesh.instanceMatrix.array.slice(12,16)].map(v=>+v.toFixed(2))}),
