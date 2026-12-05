@@ -79,6 +79,10 @@
   #keyChip .ic{background:radial-gradient(circle at 34% 30%,#ffe9b0,#b98428);box-shadow:0 0 8px rgba(255,200,90,.8)}
   #keyChip b{color:#ffdc9a}
   #comboChip{border-color:rgba(255,150,90,.5)}
+  /* round 13: the paddle key. It lights while an arm is in the air. */
+  #flipChip{border-color:rgba(255,214,130,.55);color:#ffd98f}
+  #flipChip.live{background:rgba(255,190,90,.3);box-shadow:0 0 14px rgba(255,190,90,.55);transform:translateY(-1px)}
+  #flipChip b{color:#ffdc9a}
   /* round 10: while the violet glass has your hands you cannot miss it */
   #mirChip{border-color:rgba(190,140,255,.6);background:rgba(96,48,180,.35);animation:mirPulse .5s infinite alternate}
   #mirChip .ic{background:radial-gradient(circle at 34% 30%,#f2e6ff,#8a4ce0);box-shadow:0 0 9px rgba(170,110,255,.9)}
@@ -371,6 +375,7 @@
     <div class="chip" id="wayChip"><span class="ic"></span><u>way</u><b>0/0</b></div>
     <div class="chip" id="keyChip"><span class="ic"></span><u>keys</u><b>0/0</b></div>
     <div class="chip" id="chkChip"><span class="ic"></span><u>pins</u><b>0/0</b></div>
+    <div class="chip" id="flipChip"><u>flip</u><b>space</b></div>
     <div class="chip" id="comboChip"><u>combo</u><b>x1</b></div>
     <div class="chip" id="mirChip"><span class="ic"></span><b>mirror</b></div>
   </div>
@@ -518,6 +523,12 @@ const cellZ = cz => (cz + 0.5) * CELL - HALF;
    needGems: true — the cup stays sealed until every gem on the board is taken
    swell: {ax,az,period,rate,phase} the deck rolls under you: this much extra
           tilt (radians) is added to the player's own, on a slow clock. Round 12.
+   flippers:[{x,z,len,a0,a1,up,down}] a spring-loaded brass paddle on a hinge.
+            SPACE (or F, or a tap) snaps it from a0 up to a1 in `up` seconds and
+            lets it fall back over `down`. Angles are in the XZ plane, radians,
+            0 = +x, PI/2 = +z (toward the camera). The marble is thrown by the
+            arm's SURFACE speed, so a hit near the tip is a shot and a hit near
+            the post is a nudge. Round 13.
    coils:  [{x,z,power,r,mode,period,phase}] a magnet coil set into the plate.
             mode "pull" (default) drags the marble toward the coil, "push" shoves
             it away; r is the reach in cells. With a `period` the coil is only
@@ -1224,6 +1235,73 @@ const LEVELS = [
     gems: [[1, 1], [11, 11], [6, 6]],
     checks: [[6, 5]],
     bumpers: [[6, 10]],
+  },
+  { // 51 — round 13: the flippers -----------------------------------------
+    name: "The Pinball Deck", tag: "spring paddles over the drain", mech: "flippers",
+    hint: "SPACE slams the paddles — a marble on a tip is a shot, a marble on the post is a nudge",
+    /* Round 13's new mechanic, taught on purpose. The bottom of the board is a
+       pinball apron: two spring paddles in a V over a row of drain holes, and
+       nothing else. Everything above is an ordinary wooden maze, so the board is
+       two games in one — thread the shelves, then play the paddle. The cup sits
+       in a walled chamber at the top with ONE one-cell chute into it, so the
+       paddle shot is the way home and a slow tilt-roll up the chute is the
+       gamble. The checkpoint pin in the apron is the mercy: a drain is a reset
+       of your line, not of the board. */
+    start: [1, 7], goal: [6, 2], stars: [34, 60], pal: "warm",
+    walls: [[0, 4, 6, 1], [7, 4, 6, 1], [3, 1, 1, 3], [9, 1, 1, 3], [1, 6, 4, 1], [8, 6, 4, 1]],
+    holes: [[5, 5], [7, 5], [3, 11], [4, 11], [6, 11], [8, 11], [2, 8], [10, 8]],
+    flippers: [
+      { x: 4, z: 10, len: 2.3, a0: 0.52, a1: -0.5 },
+      { x: 8, z: 10, len: 2.3, a0: 2.62, a1: 3.64 },
+    ],
+    bumpers: [[1, 10], [11, 10]],
+    checks: [[6, 7]],
+  },
+  { // 52 — round 13: flippers on a deck that will not hold still ----------
+    name: "Rolling Table", tag: "paddles on a drifting deck", mech: "flippers · rolling deck · sealed cup",
+    hint: "the deck drifts under the paddles — take both gems in the apron, then shoot the cup",
+    /* Harder than 51 by construction, not by speed. The same apron and the same
+       two paddles, but the deck now rolls on the round-12 swell, so the marble
+       slides off the paddle face between shots and the drain lane is two cells
+       deep instead of one. Both gems sit in the apron where the drift is
+       strongest, the cup stays sealed until they are yours, and the chamber
+       above is reached through the same one-cell chute — only now you have to
+       beat the clock AND the deck to use it. */
+    start: [1, 7], goal: [6, 2], stars: [52, 92], pal: "cool", needGems: true,
+    swell: { ax: 0.07, az: 0.03, period: 3.1 },
+    walls: [[0, 4, 6, 1], [7, 4, 6, 1], [3, 1, 1, 3], [9, 1, 1, 3], [1, 6, 4, 1], [8, 6, 4, 1], [5, 8, 3, 1]],
+    holes: [[5, 5], [7, 5], [2, 11], [3, 11], [5, 11], [6, 11], [7, 11], [9, 11], [4, 7], [8, 7]],
+    flippers: [
+      { x: 4, z: 10, len: 2.3, a0: 0.52, a1: -0.5, up: 0.085 },
+      { x: 8, z: 10, len: 2.3, a0: 2.62, a1: 3.64, up: 0.085 },
+    ],
+    gems: [[1, 8], [11, 8]],
+    bumpers: [[6, 9]],
+    checks: [[6, 7]],
+  },
+  { // 53 — round 13: the whole cabinet -----------------------------------
+    name: "The Whole Cabinet", tag: "jaws, glass and paddles", mech: "flippers · pincer jaws · mirror glass · sealed cup",
+    hint: "the jaws bite the middle lane, the glass beyond reverses your hands — three gems seal the cup",
+    /* The round-13 finale. Everything the round built, on one board: the jawed
+       doors of board 47 split the board in two, the middle band is paved with
+       mirror glass so your hands are reversed exactly where the paddles are, and
+       the cup is sealed behind three gems — two in the upper half and one in the
+       drain lane under the paddles, which is the one gem you can only ever take
+       by NOT flicking it away. */
+    start: [1, 7], goal: [6, 2], stars: [66, 110], pal: "void", needGems: true,
+    walls: [[0, 4, 6, 1], [7, 4, 6, 1], [3, 1, 1, 3], [9, 1, 1, 3], [1, 6, 4, 1], [8, 6, 4, 1], [0, 8, 2, 1], [11, 8, 2, 1]],
+    vices: [
+      { x: 6.5, z: 8, dir: "x", open: 2.2, close: 0.95, w: 1.0, h: 1.25, speed: 1.35, phase: 0.4 },
+    ],
+    zones: [{ x: 5, z: 7, w: 3, h: 1, type: "mirror" }],
+    holes: [[5, 5], [7, 5], [2, 11], [4, 11], [6, 11], [8, 11], [10, 11], [2, 9], [10, 9]],
+    flippers: [
+      { x: 4, z: 10, len: 2.3, a0: 0.52, a1: -0.5, up: 0.08, down: 0.3 },
+      { x: 8, z: 10, len: 2.3, a0: 2.62, a1: 3.64, up: 0.08, down: 0.3 },
+    ],
+    gems: [[2, 5], [10, 5], [6, 9]],
+    bumpers: [[1, 9], [11, 9]],
+    checks: [[1, 10]],
   },
 ];
 /* --------------------------------------------------------------- renderer */
@@ -2519,6 +2597,7 @@ let launchList = [];
 let mortarList = [];
 let coilList = [];
 let sweepList = [];
+let flipList = [];
 let gustList = [];
 let goalAt = { x: 0, z: 0 }, startAts = [], balls = [];
 let goalMesh = null, goalHalo = null, goalBeam = null, goalCupMat = null, goalShaft = null;
@@ -2823,6 +2902,7 @@ function buildLevel(idx) {
   keyList = []; shutList = []; orbit = null; tileList = [];
   beltList = []; wardenList = []; wreckList = []; checkList = [];
   sweepList = [];
+  flipList = [];
   gustList = [];
   launchList = [];
   mortarList = [];
@@ -3466,6 +3546,60 @@ function buildLevel(idx) {
     }
     levelGroup.add(g);
     paddleList.push({ cx, cz, len: pd.len, omega: pd.speed, ang: Math.random() * 6, mesh: g });
+  }
+
+  /* ---- ROUND 13: THE FLIPPERS. A spring-loaded brass paddle on a hinge. It
+     rests at a0, and SPACE snaps it up to a1 in ~0.09 s and lets it fall back
+     over ~0.26 s. Collision is a capsule along the arm, so the marble is thrown
+     by the SURFACE SPEED of the arm at the point it touches: flick near the tip
+     and you launch, flick near the hinge and you nudge. That is the whole
+     mechanic — where on the flipper the marble lands is your shot. ---- */
+  const flipArmMat = new THREE.MeshPhysicalMaterial({
+    color: "#c8963f", metalness: 0.9, roughness: 0.3, envMapIntensity: 1.1,
+    clearcoat: 0.4, clearcoatRoughness: 0.25,
+  });
+  const flipRubMat = new THREE.MeshPhysicalMaterial({
+    color: "#8e2f22", roughness: 0.72, metalness: 0.05, clearcoat: 0.3, envMapIntensity: 0.3,
+  });
+  for (const fp of L.flippers || []) {
+    const px = cellX(fp.x), pz = cellZ(fp.z);
+    const len = (fp.len || 2.4) * CELL * 0.5;      /* half length, in world units */
+    const rad = fp.rad || 0.17;
+    /* the post + a coil spring under it: it has to read as something with a
+       spring in it before the player ever presses anything */
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.24, 0.9, 18), MAT.brassDark);
+    post.position.set(px, 0.42, pz); post.castShadow = true;
+    levelGroup.add(post);
+    for (let i = 0; i < 5; i++) {
+      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.2 - i * 0.012, 0.026, 6, 18), MAT.steel);
+      coil.rotation.x = Math.PI / 2;
+      coil.position.set(px, 0.06 + i * 0.075, pz);
+      levelGroup.add(coil);
+    }
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), MAT.brass);
+    cap.position.set(px, 0.9, pz); levelGroup.add(cap);
+    const g = new THREE.Group();
+    g.position.set(px, 0, pz);
+    /* the paddle itself: a tapered brass blade with a rubber striking face */
+    const blade = new THREE.Mesh(new RoundedBoxGeometry(len * 2, 0.3, rad * 2.5, 2, 0.07), flipArmMat);
+    blade.position.set(len * 0.5 - 0.06, 0.42, 0); blade.castShadow = true;
+    g.add(blade);
+    const face = new THREE.Mesh(new RoundedBoxGeometry(len * 1.9, 0.2, rad * 2.9, 2, 0.08), flipRubMat);
+    face.position.set(len * 0.5 - 0.06, 0.56, 0); face.castShadow = true;
+    g.add(face);
+    const tipBall = new THREE.Mesh(new THREE.SphereGeometry(rad * 1.35, 16, 12), MAT.brass);
+    tipBall.position.set(len - 0.02, 0.44, 0); tipBall.castShadow = true;
+    g.add(tipBall);
+    const heel = new THREE.Mesh(new THREE.CylinderGeometry(rad * 1.5, rad * 1.5, 0.34, 16), MAT.brass);
+    heel.position.set(-0.02, 0.42, 0);
+    g.add(heel);
+    levelGroup.add(g);
+    flipList.push({
+      mesh: g, px, pz, len, rad, a0: fp.a0, a1: fp.a1,
+      up: fp.up || 0.09, down: fp.down || 0.26,
+      a: fp.a0, prev: fp.a0, omega: 0, phase: 0, tt: 0, kick: 0, lamp: 0,
+      restA: fp.a0, upA: fp.a1,
+    });
   }
 
   /* ---- turning bridges over pits ---- */
@@ -4608,6 +4742,41 @@ function circlePaddle(b, pd) {
   }
 }
 
+/* Round 13 — the flipper. A capsule from the hinge to the tip. The marble is
+   pushed out along the shortest normal and then bounced off the arm's own
+   SURFACE velocity at that point, so hitting near the tip (large radius from the
+   hinge) throws it much harder than hitting near the post. A raised flipper has
+   an angular speed of ~12 rad/s, which is what makes the flick a shot. */
+function circleFlipper(b, fp) {
+  const c = Math.cos(fp.a), s = Math.sin(fp.a);
+  const t = clamp(((b.x - fp.px) * c + (b.z - fp.pz) * s) / fp.len, 0, 1);
+  const qx = fp.px + c * fp.len * t, qz = fp.pz + s * fp.len * t;
+  const dx = b.x - qx, dz = b.z - qz, rr = MR + fp.rad, d2 = dx * dx + dz * dz;
+  if (d2 > rr * rr) return;
+  let d = Math.sqrt(d2), nx, nz;
+  if (d > 1e-5) { nx = dx / d; nz = dz / d; }
+  else { nx = -s; nz = c; d = 0.0001; }
+  b.x = qx + nx * (rr + 0.004); b.z = qz + nz * (rr + 0.004);
+  const rx = qx - fp.px, rz = qz - fp.pz;
+  const svx = -fp.omega * rz, svz = fp.omega * rx;
+  const rvx = b.vx - svx, rvz = b.vz - svz;
+  const vn = rvx * nx + rvz * nz;
+  if (vn < 0) {
+    const e = 0.42;
+    b.vx -= (1 + e) * vn * nx; b.vz -= (1 + e) * vn * nz;
+  }
+  const sp = Math.hypot(b.vx, b.vz);
+  if (Math.abs(fp.omega) > 2.2 && sp > 3 && flipCool <= 0) {
+    flipCool = 0.1;
+    SFX.clank(); SFX.click(1.6);
+    burst(b.x, 0.34, b.z, 0xffd07a, 9);
+    spawnDust(b.x, 0.14, b.z, b.vx * 0.25, b.vz * 0.25, 3, 0.6);
+    addShake(0.1); rattleDesk(0.4);
+    fp.lamp = 1;
+    floatText(b.x, b.z, sp > 11 ? "SMACK" : "FLICK", "#ffd07a");
+  }
+}
+
 function circleWarden(b, wd) {
   const dx = b.x - wd.x, dz = b.z - wd.z, rr = MR + 0.52, d2 = dx * dx + dz * dz;
   if (d2 > rr * rr || d2 < 1e-8) return;
@@ -4677,7 +4846,7 @@ function zoneAt(x, z) {
     if (x > zn.x0 && x < zn.x1 && z > zn.z0 && z < zn.z1) return zn;
   return null;
 }
-let clickCool = 0, rubberCool = 0, coilTone = 0;
+let clickCool = 0, rubberCool = 0, coilTone = 0, flipCool = 0;
 
 function stepBall(b, dt) {
   if (b.state !== "roll") return;
@@ -4849,6 +5018,7 @@ function stepBall(b, dt) {
     for (const g of gateList) circleGate(b, g);
     for (const bp of bumperList) circleBumper(b, bp);
     for (const pd of paddleList) circlePaddle(b, pd);
+    for (const fp of flipList) circleFlipper(b, fp);
     for (const wd of wardenList) circleWarden(b, wd);
     for (const wr of wreckList) circleWrecker(b, wr);
   }
@@ -5076,6 +5246,29 @@ function updateKinematics(dt, now) {
       } else if (!shut && s < 0.6) mv.wasShut = false;
     }
   }
+  /* flippers: a spring. SPACE snaps the arm up fast, the return is slower and
+     heavier. omega is the arm's angular speed and it is what throws the marble. */
+  const flipWant = !!(keys.Space || keys.KeyF) && mode === "play";
+  for (const fp of flipList) {
+    fp.prev = fp.a;
+    if (fp.phase === 0 && flipWant) { fp.phase = 1; fp.tt = 0; SFX.clank(); }
+    if (fp.phase === 1) {
+      fp.tt += dt;
+      const k = Math.min(1, fp.tt / fp.up);
+      fp.a = lerp(fp.restA, fp.upA, k * k * (3 - 2 * k));
+      if (k >= 1) { fp.phase = 2; fp.tt = 0; fp.kick = 1; }
+    } else if (fp.phase === 2) {
+      fp.tt += dt;
+      const k = Math.min(1, fp.tt / fp.down);
+      fp.a = lerp(fp.upA, fp.restA, k * k);
+      if (k >= 1) { fp.phase = 0; fp.tt = 0; }
+    }
+    fp.omega = (fp.a - fp.prev) / Math.max(dt, 1e-4);
+    fp.mesh.rotation.y = -fp.a;
+    fp.kick = Math.max(0, fp.kick - dt * 3.2);
+    fp.lamp = Math.max(0, Math.abs(fp.omega) / 14);
+  }
+
   for (const pd of paddleList) { pd.ang += pd.omega * dt; pd.mesh.rotation.y = -pd.ang; }
   for (const sp of spinList) { sp.ang += sp.omega * dt; sp.mesh.rotation.y = -sp.ang; }
 
@@ -6111,6 +6304,7 @@ const elHud = $("hud"), elTimer = $("timerBox"), elTime = $("time"), elGoalTxt =
   elTiltBox = $("tiltBox"), elProg = $("prog"), elGemChip = $("gemChip"), elWayChip = $("wayChip"),
   elCombo = $("comboChip"), elKeyChip = $("keyChip"), elFlash = $("flash"), elChk = $("chkChip"),
   elSpeedBox = $("speedBox"), elSpeedNum = $("speedNum"), elInstr = $("instr"), elMir = $("mirChip"),
+  elFlip = $("flipChip"),
   elSpeedArc = $("speedArc"), elSpeedNeedle = $("speedNeedle"), elObj = $("objLine"),
   elScoreLine = $("scoreLine"), elRank = $("rankBadge"), elPause = $("pause"), elPauseHow = $("pauseHow"),
   elMedals = $("medalRow"), elScoreRow = $("scoreRow");
@@ -6284,6 +6478,15 @@ function drawThumb(cv, L) {
     g.beginPath(); g.moveTo(cx(m.x + 0.5), cy(m.z + 0.5)); g.lineTo(cx(m.ax + 0.5), cy(m.az + 0.5)); g.stroke();
     g.fillStyle = "#d8b45e";
     g.fillRect(cx(m.x + 0.5) - u * 0.3, cy(m.z + 0.5) - u * 0.3, u * 0.6, u * 0.6);
+  }
+  if (L.flippers) for (const f of L.flippers) {
+    /* a hinge dot and the arm at its rest angle, drawn where the 3D arm sits */
+    const px = cx(f.x + 0.5), pz = cy(f.z + 0.5), L2 = (f.len || 2.6) * u * 0.5;
+    g.strokeStyle = "#ffcf7a"; g.lineWidth = Math.max(2, u * 0.3); g.lineCap = "round";
+    g.beginPath(); g.moveTo(px, pz);
+    g.lineTo(px + Math.cos(f.a0) * L2, pz + Math.sin(f.a0) * L2); g.stroke();
+    g.fillStyle = "#8e2f22";
+    g.beginPath(); g.arc(px, pz, u * 0.2, 0, 7); g.fill();
   }
   if (L.vices) for (const v of L.vices) {
     /* two arrows facing each other across the lane, and the screw line */
@@ -6611,7 +6814,11 @@ function buildMenu() {
       "<div class=\"t\">" + L.name + "</div>" +
       "<div class=\"s\">" + starHTML(starsFor(i)) + "</div>" +
       "<div class=\"md\">" + md.map(m => "<i class=\"" + (m ? "on" : "") + "\"></i>").join("") + "</div>" +
-      "<div class=\"b\">" + (L.timeLimit ? L.timeLimit + "s · " : "") + fmt(rec ? rec.t : null) + gemTxt + "</div>";
+      /* round 13: this line used to run "55s · --.--" together, which at card
+         size read as the nonsense string "555". The clock limit is its own
+         labelled token now, and the best time is always --.-- until it is set. */
+      "<div class=\"b\">" + (L.timeLimit ? "<em>" + L.timeLimit + "s cap</em>" : "") +
+      "<span>" + fmt(rec ? rec.t : null) + "</span>" + gemTxt + "</div>";
     b.appendChild(info);
     b.insertAdjacentHTML("beforeend", "<div class=\"num\">" + String(i + 1).padStart(2, "0") + "</div>");
     if ((L.checks || []).length) b.insertAdjacentHTML("beforeend", "<div class=\"cp\">&#9679;&thinsp;" + L.checks.length + "</div>");
@@ -6639,6 +6846,7 @@ function objectiveText(i) {
   if ((L.plungers || []).length) parts.push("dodge the <b>plungers</b>");
   if ((L.mortars || []).length) parts.push("ride the <b>mortars</b> to cross what you cannot walk");
   if ((L.vices || []).length) parts.push("slip past the <b>clamping jaws</b>");
+  if ((L.flippers || []).length) parts.push("<b>SPACE</b> slams the spring paddles");
   if ((L.coils || []).length) parts.push("use the <b>magnet coils</b> to bend your line");
   if ((L.zones || []).some(z => z.type === "mirror")) parts.push("cross the <b>violet glass</b> knowing your hands reverse");
   if (L.needGems) parts.unshift("take <b>every gem</b> to unseal the cup");
@@ -6670,6 +6878,12 @@ function updateHud() {
     elKeyChip.classList.add("on");
     elKeyChip.querySelector("b").textContent = keysGot + "/" + keyList.length;
   } else elKeyChip.classList.remove("on");
+  if (flipList.length > 0) {
+    elFlip.classList.add("on");
+    const live = flipList.some(f => f.phase !== 0);
+    elFlip.classList.toggle("live", live);
+    elFlip.querySelector("b").textContent = live ? "!" : "space";
+  } else elFlip.classList.remove("on");
   const n = starsAt(timer, levelIndex);
   elGoalStars.innerHTML = starHTML(n);
   const b = best[levelIndex];
@@ -6865,6 +7079,9 @@ const cv = renderer.domElement;
 cv.addEventListener("pointerdown", e => {
   SFX.init();
   if (mode !== "play") return;
+  /* round 13: on a board with paddles, a tap is the paddle key (a drag still
+     tilts — the flip fires on the way down, the tilt on the way across) */
+  if (flipList.length) { keys.Space = true; ptrFlip = true; }
   dragging = true;
   dragBase = { x: e.clientX, y: e.clientY, tx: tiltT.x, tz: tiltT.z };
   cv.setPointerCapture(e.pointerId);
@@ -6874,8 +7091,9 @@ cv.addEventListener("pointermove", e => {
   tiltT.z = clamp(dragBase.tz + (e.clientX - dragBase.x) * 0.0015, -MAX_TILT, MAX_TILT);
   tiltT.x = clamp(dragBase.tx + (e.clientY - dragBase.y) * 0.0015, -MAX_TILT, MAX_TILT);
 });
-addEventListener("pointerup", () => { dragging = false; });
-addEventListener("pointercancel", () => { dragging = false; });
+let ptrFlip = false;
+addEventListener("pointerup", () => { dragging = false; if (ptrFlip) { keys.Space = false; ptrFlip = false; } });
+addEventListener("pointercancel", () => { dragging = false; if (ptrFlip) { keys.Space = false; ptrFlip = false; } });
 
 /* ================================================================== camera */
 /* Round 6: the fit used to leave ~12px of margin, which read as "the tray is
@@ -6978,6 +7196,7 @@ function animate() {
   updateTilt(dt);
   clickCool -= dt;
   rubberCool -= dt;
+  flipCool -= dt;
 
   if (hitStopT > 0) { hitStopT -= dt; }
   const pdt = hitStopT > 0 ? dt * 0.05 : dt;
