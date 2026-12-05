@@ -4,99 +4,87 @@
 Golden-hour scrapyard, one-button magnet crane. Drive the gantry (WASD), SPACE is the ONLY button:
 drop the magnet, it latches onto scrap, the winch hauls automatically, SPACE again releases the load
 onto the glowing green truck bed (or the orange hazmat skip). 16 shifts + endless, 1-3 medals by
-par time and two bonus contracts per shift. Round 9 added precision drops, magnet paints and a
-camera that can never lose the load.
+par time and two bonus contracts per shift.
 
 ## Older rounds (summary)
-* **R1** — real gantry crane, one-button SPACE loop, ground reticle, chain-combo bonus time, 8 levels,
-  pause, best-kg save, level grid with stars.
-* **R2** — bloom + graded finish pass, shader sky baked to PMREM IBL, open lattice girder, operator
-  cab, rebuilt truck, 512 px dirt, wear/rust on all scrap.
-* **R3** — content: 12 shifts each adding one idea; HAZMAT bottles + orange skip pad, fragile CRTs,
-  prize brass, bulldozer patrols, telegraphed wind gusts, Endless Night.
-* **R4** — yard tightened to 32 x 25 m, weight ladder, two authored bonus contracts per shift, medal
-  rule, chain multiplier, held-load tag, off-screen pad arrows, Web Audio music.
-* **R5** — girder fade shader, camera as an operator's eye, reticle aim readout, landing brackets,
-  live contract progress.
-* **R6** — killed the girder slash and its phantom shadow band, rebuilt camera framing + truck,
-  matched the bay decal to the bed, fixed the unreachable 3rd star, added `DBG.auto`.
-* **R7** — full art-direction pass: palette re-grade (cool shadows / warm key), cone rings replaced
-  by instanced ridgelines, real plate girder, bed rim shader, hologram reticle, rebuilt magnet and
-  beacon, wider scrap palette, HUD steel plates.
-* **R8** — coil heat mechanic (overheat = brownout), 4 new late shifts, magnet-skin CSS, contact
-  shadows / oil decals / rut paths on the dirt, endless waves.
+* **R1** — real gantry crane, one-button SPACE loop, ground reticle, pause, best-kg save, level grid.
+* **R2** — bloom + graded finish, sky baked to PMREM IBL, lattice girder, operator cab, truck rebuild.
+* **R3** — 12 shifts each adding one idea; HAZMAT + orange skip, fragile CRTs, prize brass, bulldozer
+  patrols, telegraphed wind gusts, Endless Night.
+* **R4** — yard tightened, weight ladder, two authored bonus contracts per shift, medal rule, chain
+  multiplier, held-load tag, off-screen pad arrows, Web Audio music.
+* **R5** — girder fade shader, camera as an operator's eye, reticle aim readout, live contracts.
+* **R6** — killed the girder slash + phantom shadow, rebuilt camera framing, fixed 3rd star, DBG.auto.
+* **R7** — art direction: palette re-grade, plate girder, bed rim shader, hologram reticle, HUD plates.
+* **R8** — coil heat mechanic, 4 new late shifts, magnet skins, contact shadows / oil decals / ruts.
+* **R9** — precision bullseye drops, magnet paints, auto-framing camera, curve rebuilt from measured
+  bot rates, medal rating, HUD declutter, cinematic end shot.
 
-## Round 9 (this round) — FOCUS: fun and depth
+## Round 10 (this round) — FOCUS: full playthrough polish
 
-### The 10 worst problems (screenshots + a full bot playthrough of shift 1)
-1. **Delivered scrap was invisible.** Every load was added at `y=1.7` — *below* the deck plate at
-   `2.065` — so the truck never looked loaded at all. The progress bar was the only feedback that
-   the whole game is about. This is the single worst thing in the build.
-2. **The camera lost the load.** At any stow height the drum pushed the carried scrap off the top of
-   the frame; you were hauling 300 kg you could not see. Fixed-distance offsets also framed empty
-   dirt half the time.
-3. **The difficulty curve did not exist.** A bot three-starred shift 1 with **118 s left on a 95 s
-   clock** — the chain bonus (+3+n s on a 14 s window) refilled more time than a shift cost, so the
-   timer went *up*. Every level after it was soft for the same reason.
-4. **The end panel lied.** "★ 118 s to spare (need 16%)" — a percentage of a clock that had grown.
-   No rating, no best, no sense of how well you did.
-5. **The shift board overflowed the screen**: title clipped at the top, BACK button at the very
-   bottom edge, 4x5 grid of tall tiles.
-6. **No rewards.** Medals only unlocked the next level. The skin CSS existed from R8 but nothing
-   used it — there was nothing to earn and nothing to show off.
-7. **No skill in the delivery.** Anywhere over the bed paid the same, so the last metre of every
-   trip was a formality. Nothing rewarded a good operator.
-8. **Pop-ups printed on top of each other** ("ON TARGET +15%" straight through "+268 kg x2.12").
-9. **The clock never punished you** — no countdown audio, no escalation, and the bottom of the
-   screen was five competing widgets (bar / coil / care / toast / full-width hint line).
-10. **260 bright white dust points** rained over the whole yard and read as snow, not hot dust.
+### The 10 worst problems (screenshots + a bot playthrough of shifts 1, 3, plus win/lose/pause)
+1. **The bed load was invisible again.** R9's "3x3 grid of coloured bricks" was 0.35 units in a
+   6.2 x 9.6 m bed — the truck still looked empty at 60%. The prototype group is authored at scale
+   1.45 and the drop code overwrote that scale, so every delivered kilo was a third of its size.
+2. **The bed was a black pit.** The drop sides block the key light, so even when something landed in
+   there it was pure shadow. Nothing in the game's main feedback loop was lit.
+3. **The camera fitted the delivery pad.** The moment you picked anything up the rig pulled back to
+   ~40 m to keep the bay in frame, so the load you were hauling shrank to a speck and the shot read
+   as a map. The old .74 elevation also looked straight down: a flat diorama, no crane, no horizon.
+4. **Half-cut targets got no arrow.** `edgeArrow` only fired when the *centre* of the bay left the
+   screen, so a bed half off the right edge gave you no help at all.
+5. **The end cinematic swung the lens through the cab.** R9's orbit ended the shift inside a red
+   wall with the loaded bed in shadow, and the win panel sat dead centre on top of it anyway.
+6. **The truck froze at the win.** `truckLeaving` only advanced inside the play branch, so the
+   "pulls away" beat stopped dead the instant the panel appeared.
+7. **The grade was mud.** Vignette .20 + desaturate + a hard S-curve crushed every shadow to one
+   brown-grey; the yard had no light in it and the scrap had no metal in it.
+8. **The cable was a black stick** diagonally across the frame — a thin dark cylinder at metalness
+   .6 has nothing to reflect from that angle, and it was the single loudest line in every shot.
+9. **Panels were mouse-only.** A one-button game that makes you hunt for the mouse on the end screen
+   is not a one-button game; SPACE/ENTER on the shift board did nothing either.
+10. **No debug visibility into the bed**, which is how problems 1 and 2 survived a whole round.
 
 ### Fixed
-- **The bed fills.** Delivered loads now land in a 3x3 grid, layer by layer, sized by kg, squashed
-  and stretched as they land, cleared when the truck pulls away. Hazmat bottles stack in the skip.
-  You can *see* the shift being loaded.
-- **Camera rewritten as an auto-framing rig.** It collects the must-see points (drum, hanging load,
-  the ground you are aiming at, the delivery bay while carrying, and half-way up the cable) and
-  binary-searches the closest distance at which all of them fit inside a safe screen box. The load
-  can no longer leave the frame at any cable length or yard position, and the shot tightens on a
-  heavy carry and opens up when the yard is empty.
-- **Curve rebuilt from measurements.** Chain no longer buys time (it buys the kg multiplier + a
-  bigger show) and quarter milestones buy +40 kg instead of +1.5 s, so the clock only ever counts
-  DOWN. I then measured the bot's real hauling rate per shift — ~40 kg/s on shift 1 (110 kg drums)
-  up to ~168 kg/s on shift 14 (520 kg steel coils) — and rebuilt all 16 targets from
-  `rate x clock x 0.65…0.80`. Shift 1 is now 1900 kg on a 74 s clock and the bot wins it with 26 s
-  left (par 22) instead of +118; shift 10 measured 131 kg/s and shift 14 168 kg/s.
-- **Medal rule + rating.** Par = 30% of the shift clock, left in the bank. Panel now prints
-  FAST SHIFT with the real seconds, a **RATING S/A/B/C** from speed + bullseyes, bullseye count,
-  best chain and NEW BEST.
-- **Precision drops (new skill).** A gold bullseye ring is painted at the centre of every bay.
-  Dead centre = **+30% kg, +1.5 s, confetti, hit-stop, chime**; on target = +15%. The prompt tells
-  you live ("★ BULLSEYE! +30%"), the ring flares as you enter it, and a new contract
-  (THREE BULLSEYE DROPS) pays a medal on three shifts.
-- **Rewards.** Five magnet paints (Yard Orange → Foreman Gold → Hazmat Red → Coolant Teal →
-  Midnight) unlocked at 0/6/15/27/39 medals, chosen on the shift board and applied to the real
-  magnet material. Shift board re-laid out 6x3 so it fits, scrolls if not, and shows best kg.
-- **HUD decluttered**: control legend moved to a small dim corner block, pop-ups auto-stack, and a
-  Web Audio clock tick starts in the last ten seconds on top of the existing red vignette.
-- **Cinematic end shot**: on win/lose the camera leaves the play rig and orbits the loaded truck as
-  it pulls away, instead of ending up inside the tailgate.
-- Camera elevation raised to 48° after a screenshot showed the bridge girder (which rides directly
-  above the magnet) laying a brown beam straight across the middle of every frame.
-- Delivered lumps use the real scrap colour (they were cream bread loaves), ambient dust cut to 150
-  warm low-hanging motes. Zero console errors; `DBG.auto` still plays a shift end to end.
+- **The bed now fills with real scrap.** Every delivery drops a scaled clone of the very object you
+  hauled (drum, door, engine, coil, CRT…) into a 3x4x2 slot grid inside the deck, tinted and
+  tumbled at random, sized from its kg, and *measured with a Box3 so it sits ON the deck* instead of
+  guessing. Slots recycle past 16 so late shifts stay a heap, not a spill. Materials are disposed on
+  recycle and on restart.
+- **The bay is lit.** A warm work-lamp hangs over the truck bed and swells with the load
+  (16 → 42 intensity); the deck plate went from 0x2a2622 to 0x4e483e. You can now watch the pile
+  build, which is the whole point of the game.
+- **Camera: tight on the load, not on the map.** The pad is out of the fit set — it is now a soft
+  26% pull on the focus plus the arrow. Elevation dropped .74 → .60 for a three-quarter view where
+  the crane and truck have silhouettes again, the safe box widened, and the distance clamp is
+  11-21 m instead of 15.5-44. A heavy carry gets a tighter shot than an empty magnet.
+- **Arrows test the footprint.** All four corners of the bay are projected; a half-cut bay raises
+  the arrow now.
+- **Win/lose shot rewritten** as a fixed three-quarter push-in that *rides along with the truck* as
+  it leaves (the truck keeps rolling and throwing exhaust dust during the panel), and the panel moved
+  to the right third so the loaded truck stays in shot. Verified on a win and on a loss.
+- **Every screen is keyboard-drivable**: SPACE/ENTER advances (menu → shift, end → retry or next,
+  shift board → play), R restarts from anywhere, N takes NEXT, ESC walks back out.
+- **Grade lifted out of the mud**: vignette .20 → .15, desaturate removed, a value S-curve added,
+  shadows kept cool but no longer crushed; sun 3.2 → 3.9, hemi 1.25 → 1.55.
+- **Cable** is light wire rope now (0xcfc6b6, metalness .25, no shadow).
+- `DBG.stack()` reports every delivered item's scale, position and world height — the tool that
+  would have caught problem 1 in R9.
 
-## Still weak (honest, for round 10)
-- **The curve is calibrated to a bot, not to a human.** I have no human playtest. Shift 1: the bot
-  finishes with 26 s spare, so a player 60% of its speed barely makes it — that may be too brutal for
-  a tutorial shift, or exactly right. Mid-ladder rates (shifts 2-9, 11-13) are **interpolated, not
-  measured**; a couple of them are certainly off by ±30%. Measure those and retune.
-- **The yard is still procedurally scattered.** Six random mounds per shift; no authored layouts, no
-  reason to learn a yard. Two or three hand-placed layouts per shift would add real mastery.
-- **The girder still crosses the frame** on close shots and reads as a brown beam rather than steel
-  when the camera is under it.
-- **No hit-stop / slow-mo on the final load**, and the win has no truck-pulls-away beat beyond the
-  camera move — the celebration is mostly confetti + a panel.
-- **Music is still one 4-bar loop**; it does not react to the clock, the chain or the heat.
-- **Touch / gamepad**: still keyboard only.
-- **The finish pass is still doing a lot of the art direction**, and there are no contact shadows
-  under the carried load, so heavy scrap floats a little.
+## Still weak (honest, for round 11)
+- **The bullseye ring lies.** The gold ring is a circle of radius 1.32 but the real sweet spot is a
+  rectangle of half-extents .87 x 1.34. The bot still scores 0 bullseyes in 11 runs, so the headline
+  precision mechanic is effectively dead content. Match the ring to the zone (or make the zone an
+  ellipse) and make it reachable.
+- **The camera is still a top-down-ish crane cam.** The three-quarter drop helped, but with a 12 m
+  cable the drum is 6 m above the aim point and the rig still has to stand far back. A slight
+  camera roll / dolly-in on the carry would sell the weight more than any shader.
+- **The yard is still procedurally scattered** — six random mounds, no authored layouts, nothing to
+  learn. Two or three hand-placed heaps per shift would add real mastery.
+- **Delivered clones read as flat cards** when the type is a door or a panel (thin plate, small
+  tumble). Bias the rotation so plates lie at an angle instead of standing in a slot.
+- **Curve is still calibrated to a bot, not a human**, and shifts 2-9, 11-13 are interpolated rates.
+- **The bottom of the screen still stacks five widgets** (bar / prompt / coil / care / hint) and the
+  briefing toast lands mid-screen. Merge them into one cluster.
+- **No hit-stop or slow-mo on the final load**, and the music still does not react to the clock.
+- **No touch / gamepad.** Keyboard only.

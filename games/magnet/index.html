@@ -52,6 +52,10 @@ html,body{margin:0;padding:0;overflow:hidden;background:#120a06;font-family:'Tre
 #combo{position:fixed;top:96px;left:50%;transform:translateX(-50%);font-size:24px;font-weight:bold;color:#8fffb0;
  letter-spacing:2px;text-shadow:0 2px 0 #123f22,0 4px 14px #000;display:none;z-index:5;pointer-events:none}
 .windArrow{display:inline-block;transition:transform .3s;color:var(--amber)}
+/* round 10: the win panel used to sit dead centre, on top of the beauty shot of the loaded truck.
+   It now parks on the right so the truck it is talking about stays visible. */
+#endScr .panel{align-self:flex-end;margin-right:6vw}
+@media (max-width:900px){#endScr .panel{align-self:center;margin-right:0}}
 .scr{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;
  background:radial-gradient(ellipse at 50% 40%,rgba(70,32,10,.25),rgba(8,4,2,.85));z-index:10;backdrop-filter:blur(2px)}
 .panel{position:relative;background:linear-gradient(180deg,rgba(56,31,15,.96),rgba(22,12,6,.97));
@@ -383,9 +387,9 @@ function skyMat(){
  tex.dispose();pm.dispose();}
 
 // three-point rig with real colour separation: warm low key, cold sky dome, blue rim from behind
-const hemi=new THREE.HemisphereLight(0x86aee0,0x5c4a3c,1.25);scene.add(hemi);
-const amb=new THREE.AmbientLight(0x55688c,.45);scene.add(amb);
-const sun=new THREE.DirectionalLight(0xffd2a0,3.2);
+const hemi=new THREE.HemisphereLight(0x9dc4f0,0x6d5844,1.55);scene.add(hemi);
+const amb=new THREE.AmbientLight(0x60769c,.5);scene.add(amb);
+const sun=new THREE.DirectionalLight(0xffd2a0,3.9);
 sun.position.copy(SUN_DIR).multiplyScalar(70);sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
 const sc=sun.shadow.camera;sc.left=-52;sc.right=52;sc.top=44;sc.bottom=-44;sc.near=5;sc.far=170;
@@ -420,16 +424,21 @@ const finish=new ShaderPass({
   c=mix(c,c*cool,sh*.52);
   c+=vec3(.005,.016,.040)*sh;                      // and lift a little blue into them
   c=mix(c,c*vec3(1.10,1.00,.86),hi*.52);           // warm the highlights
-  c=mix(vec3(l),c,1.10);                           // some hue variety, but not a candy filter
-  c*=1.0-smoothstep(.26,1.12,r2)*.20;              // vignette
+  c=mix(vec3(l),c,1.16);                           // some hue variety, but not a candy filter
+  c*=1.0-smoothstep(.30,1.20,r2)*.15;              // vignette (was crushing the corners to mud)
   c+=vec3(1.0,.85,.55)*uFlash*.35;              // impact flash
   // last-seconds panic: a pulsing red rim closing in from the edges
   float lowA=uLow*(.55+.45*sin(uT*9.0));
   c=mix(c,vec3(.75,.08,.03),smoothstep(.10,.62,r2)*lowA*.75);
-  c+=(h21(vUv*vec2(1024.,768.)+fract(uT))-.5)*.022;  // grain
-  c=mix(c,vec3(dot(c,vec3(.33))),-.06);                 // desaturate the very darkest tones
-  c=mix(c,vec3(.028,.030,.045),1.-smoothstep(.0,.10,l)); // blacks lift into blue, never pure black
-  c=(c-.5)*1.20+.5;                                       // contrast back
+  c+=(h21(vUv*vec2(1024.,768.)+fract(uT))-.5)*.020;  // grain
+  // ROUND 10: the old grade crushed everything into one brown-grey mush — the yard read as a
+  // muddy plane with no light in it. Lift the shadows out of the mud, keep a touch of colour in
+  // them, and give the mid-tones the contrast that makes scrap read as metal.
+  c=mix(c,vec3(dot(c,vec3(.33))),.02);
+  c=mix(c,c*vec3(1.06,1.00,.94)+.012,1.-smoothstep(.0,.34,l));
+  c=mix(c,vec3(.035,.040,.058),1.-smoothstep(.0,.09,l)); // blacks lift into blue, never pure black
+  c=(c-.5)*1.28+.5;                                       // contrast back
+  c=mix(c,vec3(smoothstep(.02,.86,dot(c,vec3(.299,.587,.114)))),.10); // gentle S-curve on value
   gl_FragColor=vec4(c,1.);}`});
 composer.addPass(finish);
 addEventListener('resize',()=>{composer.setSize(innerWidth,innerHeight);bloom.setSize(innerWidth,innerHeight);});
@@ -747,7 +756,10 @@ function ropeTexture(){
  const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;return t;}
 const cableGeo=new THREE.CylinderGeometry(.07,.07,1,7);cableGeo.translate(0,-.5,0);
 const cableTex=ropeTexture();cableTex.repeat.set(1,26);
-const cable=new THREE.Mesh(cableGeo,new THREE.MeshStandardMaterial({map:cableTex,color:0x8a8078,roughness:.55,metalness:.6}));
+// ROUND 10: the cable rendered as a black stick across the frame — a thin dark cylinder with high
+// metalness has nothing to reflect at that angle. Lighter wire rope, lower metalness, no shadow.
+const cable=new THREE.Mesh(cableGeo,new THREE.MeshStandardMaterial({map:cableTex,color:0xcfc6b6,roughness:.62,metalness:.25}));
+cable.castShadow=false;
 scene.add(cable);
 const magnet=new THREE.Group();scene.add(magnet);
 // A circular lifting electromagnet: cast-iron drum, safety-orange painted band, machined steel
@@ -858,6 +870,11 @@ const bedGlow=new THREE.Mesh(new THREE.PlaneGeometry(bedW.w,bedW.d),
     float a=(border*mix(1.,dash,corner)+halo+scan*.5)*uOp;
     gl_FragColor=vec4(vec3(.36,1.,.60)*a*1.5,a);}`}) );
 bedGlow.rotation.x=-Math.PI/2;bedGlow.position.set(truckBed.x,truckBed.y+.05,truckBed.z);scene.add(bedGlow);
+// ROUND 10 — the bed was a dark pit: the drop sides block the key light, so every kilo you haul
+// landed in shadow and the truck looked empty no matter what the HUD said. A warm work-lamp over
+// the bay now lights the pile as it builds, and it swells with the load.
+const bedLamp=new THREE.PointLight(0xffd7a0,26,20,1.6);
+bedLamp.position.set(truckBed.x,7.2,truckBed.z);scene.add(bedLamp);
 // tall beacon column over the bed: a soft volumetric shaft that fades with height and at the silhouette edge
 const beamUniforms={uT:{value:0}};
 const beacon=new THREE.Mesh(new THREE.CylinderGeometry(2.2,4.2,17,28,1,true),
@@ -1026,7 +1043,7 @@ const truck=new THREE.Group();scene.add(truck);
  for(let i=0;i<7;i++){rr.position.set(truckBed.x,2.06,-bedW.d/2+.9+i*(bedW.d-1.8)/6);rr.updateMatrix();ribs.setMatrixAt(i,rr.matrix);}
  truck.add(ribs);
  const deck=new THREE.Mesh(new THREE.PlaneGeometry(bedW.w-.15,bedW.d-.15),
-  new THREE.MeshStandardMaterial({color:0x2a2622,roughness:.95,metalness:.25}));
+  new THREE.MeshStandardMaterial({color:0x4e483e,roughness:.92,metalness:.22}));
  deck.rotation.x=-Math.PI/2;deck.position.set(truckBed.x,2.065,0);deck.receiveShadow=true;truck.add(deck);
  // painted teal-green drop sides — the truck keeps its identity without being a green mat
  const wallM=new THREE.MeshStandardMaterial({color:0x253b2c,roughness:.80,metalness:.28,envMapIntensity:.5});
@@ -1171,6 +1188,17 @@ function buildScrap(type){
  g.scale.setScalar(1.45);  // read clearly from 20 m away
  return g;}
 for(const t of SCRAP_TYPES)scrapMeshes[t.id]=buildScrap(t);
+// ROUND 10: 30 delivery slots laid out inside the truck bed (3 across x 5 long x 2 high). The
+// delivered clone is centred on its slot so a full bed reads as a packed heap, never as floating
+// bricks. Slots are jittered per item at drop time.
+function bedSlots(){
+ if(truck.userData.slots)return truck.userData.slots;
+ const out=[];
+ for(let L=0;L<2;L++)for(let r=0;r<4;r++)for(let c=0;c<2;c++)
+  out.push([(c-.5)*3.1+(L?.34:-.34), 2.4, (r-1.5)*2.3+(L?.28:-.28)]);
+ truck.userData.slots=out;return out;}
+function disposeMini(g){g.traverse(o=>{if(o.isMesh&&o.material&&o.material.dispose)o.material.dispose();});}
+const _bb=new THREE.Box3();
 let scrap=[];
 const heapGroup=new THREE.Group();scene.add(heapGroup);
 const moundGeo=new THREE.IcosahedronGeometry(1,1);
@@ -1328,12 +1356,20 @@ function updateLoadTag(){
  tagEl.style.left=((v3.x*.5+.5)*innerWidth)+'px';
  tagEl.style.top=((-v3.y*.5+.5)*innerHeight)+'px';
 }
-function edgeArrow(el,x,y,z){
+function edgeArrow(el,x,y,z,hw,hd){
  if(state!=='play'){el.style.display='none';return;}
  v3.set(x,y,z).project(camera);
  const sx=(v3.x*.5+.5)*innerWidth,sy=(-v3.y*.5+.5)*innerHeight,behind=v3.z>1;
- const m=76,cx=innerWidth/2,cy=innerHeight/2;
- if(!behind&&sx>m&&sx<innerWidth-m&&sy>m&&sy<innerHeight-m){el.style.display='none';return;}
+ const m=96,cx=innerWidth/2,cy=innerHeight/2;
+ // ROUND 10: a half-cut bay is just as bad as an off-screen one — the player cannot aim at a
+ // target whose far half is behind the edge of the frame. Test all four corners of the footprint.
+ let off=behind;
+ if(!off&&hw){
+  for(const q of [[-hw,-hd],[hw,-hd],[-hw,hd],[hw,hd]]){
+   v3.set(x+q[0],y,z+q[1]).project(camera);
+   const px=(v3.x*.5+.5)*innerWidth,py=(-v3.y*.5+.5)*innerHeight;
+   if(v3.z>1||px<m||px>innerWidth-m||py>m||py>innerHeight-m){off=true;break;}}}
+ if(!off){el.style.display='none';return;}
  let dx=sx-cx,dy=sy-cy;
  if(behind){dx=-dx;dy=-dy;}
  if(Math.abs(dx)<.01&&Math.abs(dy)<.01)dy=1;
@@ -1348,10 +1384,10 @@ function edgeArrow(el,x,y,z){
 }
 function updateArrows(){
  if(state!=='play'||truckLeaving){arrowEls.truck.style.display='none';}
- else edgeArrow(arrowEls.truck,truckBed.x+truck.position.x,3.4,truckBed.z);
+ else edgeArrow(arrowEls.truck,truckBed.x+truck.position.x,3.4,truckBed.z,bedW.w/2,bedW.d/2);
  // the skip arrow only exists on shifts that actually have a hazmat skip
  if(state!=='play'||!PADS[1].on)arrowEls.haz.style.display='none';
- else edgeArrow(arrowEls.haz,hazPad.x,3.4,hazPad.z);
+ else edgeArrow(arrowEls.haz,hazPad.x,3.4,hazPad.z,3,3);
 }
 
 // ---------- audio ----------
@@ -1488,7 +1524,7 @@ function startLevel(i,isEndless){
  ST.haz=ST.hazStart=hazLeft;
  G.bx=(YARD.x0+YARD.x1)/2;G.bz=0;G.vx=G.vz=0;resetMagnet();
  truck.position.x=0;
- for(const s of truck.userData.stack)truck.remove(s);truck.userData.stack=[];
+ for(const s of truck.userData.stack){truck.remove(s);disposeMini(s);}truck.userData.stack=[];
  for(const s of skip.userData.stack)skip.remove(s);skip.userData.stack=[];
  truckLeaving=false;leaveT=0;
  bedGlow.visible=beacon.visible=true;chev.forEach(c=>c.visible=true);
@@ -1728,7 +1764,8 @@ function confetti(){
 
 const screens={menu:'menu',select:'select',end:'endScr',pause:'pauseScr'};
 function showScreen(name){
- for(const k in screens)document.getElementById(screens[k]).style.display=(k===name)?'flex':'none';}
+ for(const k in screens)document.getElementById(screens[k]).style.display=(k===name)?'flex':'none';
+ if(name==='menu'||name==='select')state=name;}
 function buildLevelGrid(){
  const g=document.getElementById('lvGrid');g.innerHTML='';
  const tot=totalMedals();
@@ -1774,18 +1811,28 @@ document.getElementById('btnPMenu').onclick=()=>{state='menu';buildLevelGrid();s
 
 const keys={};
 const LENDROP=11.9,LENUP=5.7; // stow / carry cable lengths — a lower stow puts the load in frame
+// ROUND 10: every screen is drivable from the keyboard — a one-button game that forces you to hunt
+// for the mouse with the other hand is not a one-button game.
 addEventListener('keydown',e=>{
  audio();
  if(e.code==='Space'||e.code==='Enter'){e.preventDefault();
   if(state==='play'){if(!e.repeat)toggleMagnet();}
-  else if(state==='win'||state==='lose')startLevel(level);
+  else if(state==='win'||state==='lose'){
+   const nx=state==='win'&&level<LEVELS.length-1&&!endless;
+   startLevel(nx?level+1:level);}
   else if(state==='pause')resume();
   else if(state==='menu')document.getElementById('btnPlay').click();
+  else if(state==='select')document.getElementById('btnPlay').click();
   return;}
- if(e.code==='KeyR'&&(state==='play'||state==='pause')){startLevel(level);return;}
+ if(e.code==='KeyR'&&(state==='play'||state==='pause'||state==='win'||state==='lose')){startLevel(level);return;}
+ if(e.code==='KeyN'&&(state==='win'||state==='lose')){startLevel(Math.min(level+1,LEVELS.length-1));return;}
  if(e.code==='KeyM'){audio();setMute(!musicOn);return;}
  if(e.code==='KeyP'||e.code==='Escape'){
-  if(state==='play')pause();else if(state==='pause')resume();return;}
+  if(state==='play')pause();
+  else if(state==='pause')resume();
+  else if(state==='win'||state==='lose'){buildLevelGrid();showScreen('select');}
+  else if(state==='select')showScreen('menu');
+  return;}
  keys[e.code]=true;});
 addEventListener('keyup',e=>keys[e.code]=false);
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;if(state==='play')pause();});
@@ -2073,21 +2120,31 @@ function deliver(s,pad){
   mini.position.set(((n%3)-1)*1.35,.62+Math.floor(n/3)*.55,((Math.floor(n/3)%3)-1)*1.35);
   mini.scale.setScalar(.62);mini.rotation.set(0,Math.random()*3,0);skip.add(mini);skip.userData.stack.push(mini);
  }else{
-  // ROUND 9: the load now visibly piles up in the bed. It used to be spawned at y=1.7 — BELOW the
-  // deck plate at 2.065 — so every delivered kilo was hidden inside the chassis and the only
-  // feedback was the HUD bar. Now: a 3x3 grid that fills layer by layer and clears as the truck leaves.
+  // ROUND 10: the bed load is now REAL SCRAP, not flat coloured bricks. Every delivery drops a
+  // scaled clone of the very object you hauled (drum, door, engine, coil...) into a 3x5x2 slot grid
+  // inside the deck, tinted and tumbled at random, so the pile builds up into an honest heap of
+  // scrap and the shift is legible from the cab without reading the HUD bar.
+  const slots=bedSlots();
   const n=truck.userData.stack.length;
-  const col=n%3,row=Math.floor(n/3)%3,layer=Math.floor(n/9);
-  const w=1.55+Math.random()*.5,h=.62+Math.random()*.3,d=1.15+Math.random()*.4;
-  const k=Math.min(1.5,.72+kg/420);
-  const mini=new THREE.Mesh(SCAP_BOX,new THREE.MeshStandardMaterial(
-   {color:new THREE.Color(s.type.col).multiplyScalar(.72+Math.random()*.4),roughness:.72,metalness:.35}));
-  mini.scale.set(w*k,h*k,d*k);
-  mini.position.set(truckBed.x+(col-1)*1.75+(Math.random()-.5)*.25,
-   2.32+h*k*.5+layer*.62, (row-1)*2.55+(Math.random()-.5)*.3);
-  mini.rotation.set(0,(Math.random()-.5)*.5,(Math.random()-.5)*.12);
+  let idx=n%slots.length;
+  if(n>=slots.length){const old=truck.userData.stack[idx];if(old){truck.remove(old);disposeMini(old);}}
+  const sl=slots[idx];
+  const mini=scrapMeshes[s.type.id].clone(true);
+  mini.traverse(o=>{if(o.isMesh&&o.material&&o.material.color){
+   o.material=o.material.clone();
+   o.material.color.multiplyScalar(1.10+Math.random()*.55);
+   o.material.roughness=Math.min(1,o.material.roughness+.12);}});
+  // NOTE: the prototype group is authored at scale 1.45, so `k` here is a multiplier on that.
+  const k=.62+Math.min(.28,kg/2000);
+  mini.scale.setScalar(k);
+  mini.position.set(truckBed.x+sl[0]+(Math.random()-.5)*.30, sl[1], sl[2]+(Math.random()-.5)*.30);
+  mini.rotation.set((Math.random()-.5)*.26,Math.random()*6.28,(Math.random()-.5)*.30);
+  truck.add(mini);truck.updateMatrixWorld(true);
+  // sit it ON the deck: measure the real bounding box instead of guessing from the type
+  _bb.setFromObject(mini);
+  mini.position.y+=(idx<8?2.075:2.92)-_bb.min.y;
   mini.userData.pop=1;mini.userData.s0=mini.scale.clone();
-  truck.add(mini);truck.userData.stack.push(mini);
+  truck.userData.stack.push(mini);
  }
  // quarter-load milestones: a small reward moment on the way to the target
  if(!endless&&!milestone&&delivered>=target){milestone=4;}
@@ -2103,7 +2160,7 @@ function deliver(s,pad){
   flashAmt=Math.max(flashAmt,.5);ringWave(truckBed.x,truckBed.y+.2,truckBed.z,0xffd24a,12);}
  if(!endless&&delivered>=target){
   sndHorn();truckLeaving=true;leaveT=0;
-  setTimeout(()=>{if(state==='play')endLevel(true);},1100);}
+  setTimeout(()=>{if(state==='play')endLevel(true);},1900);}
  updateHUD();}
 
 // ---------- camera ----------
@@ -2114,9 +2171,9 @@ function deliver(s,pad){
 // hauling scrap you could not see; now that can not happen at any cable length or yard position.
 const camPos=new THREE.Vector3(-30,18,26),camTgt=new THREE.Vector3(0,2,0);
 const camFocus=new THREE.Vector3(0,2,0);
-// Higher than it looks like it wants to be: the bridge girder rides directly above the magnet, so a
-// shallow camera looks straight up through it and the shot becomes a brown beam across the middle.
-const CAM_DIR=new THREE.Vector3(-.52,.74,.46).normalize();  // focus -> camera, fixed azimuth
+// ROUND 10: lower and closer than R9. The old .74 elevation looked straight down, which flattened
+// the crane into a diorama and forced the rig so far back that a 500 kg load was 12 px wide.
+const CAM_DIR=new THREE.Vector3(-.56,.60,.56).normalize();  // focus -> camera, fixed azimuth
 const _fit=new THREE.Vector3(),_pts=[],_fp=new THREE.Vector3();
 for(let i=0;i<5;i++)_pts.push(new THREE.Vector3());
 let camDist=22,camInit=false;
@@ -2127,7 +2184,7 @@ function fitScore(d,fx,fy,fz,n){
  let m=0;
  for(let i=0;i<n;i++){const p=_pts[i];_fit.copy(p).project(camera);
   // the content is biased slightly ABOVE centre so the magnet never sits under the bottom HUD
-  m=Math.max(m,Math.abs(_fit.x)/.80,Math.abs(_fit.y+.20)/.62);}
+  m=Math.max(m,Math.abs(_fit.x)/.92,Math.abs(_fit.y+.14)/.80);}
  return m;}
 let cineT=0;
 function updateCamera(dt){
@@ -2145,20 +2202,26 @@ function updateCamera(dt){
   shake=Math.max(0,shake-dt*1.4);return;}
  cineT=0;
  // ---- collect the points that must stay on screen -------------------------------
+ // ROUND 10: the delivery pad is NO LONGER fitted. Fitting it meant the rig pulled back to 40 m the
+ // moment you picked anything up, so the load you were hauling shrank to a speck and the shot read
+ // as a map. The pad is now a soft 26% pull on the focus plus the off-screen arrow, which keeps the
+ // camera tight on the magnet and the load — the only two things you actually steer.
  let n=0;
  const addP=(x,y,z)=>{if(n<5)_pts[n++].set(x,y,z);};
  const loadY=Math.max(.8,G.magY-2.4);
- addP(G.magX,G.magY+1.5,G.magZ);          // the drum itself
- if(G.held)addP(G.magX,loadY-1.0,G.magZ); // and the load hanging underneath
+ addP(G.magX,G.magY+1.4,G.magZ);          // the drum itself
+ if(G.held)addP(G.magX,loadY-1.1,G.magZ); // and the load hanging underneath
  addP(G.magX,.35,G.magZ);                 // the ground the magnet is aiming at
  const pad=G.held?(G.held.type.haz&&PADS[1].on?PADS[1]:PADS[0]):null;
- if(pad)addP(pad.x,pad.y+1.6,pad.z);      // ...and where it has to go
  addP((G.magX+G.bx)/2,(G.magY+ANCHOR_Y)/2,(G.magZ+G.bz)/2);  // half-way up the cable, so it never
                                                              // simply runs off the top of the frame
+ addP(G.magX,G.magY+1.4,G.magZ);
  // ---- focus: the centre of that set, eased -------------------------------------
  let fx=0,fy=0,fz=0;for(let i=0;i<n;i++){fx+=_pts[i].x;fy+=_pts[i].y;fz+=_pts[i].z;}
  fx/=n;fy/=n;fz/=n;
- fy=THREE.MathUtils.clamp(fy,2.2,9.0);
+ if(pad){const k=THREE.MathUtils.clamp(1-Math.hypot(pad.x-fx,pad.z-fz)/34,0,1)*.26;
+  fx+=(pad.x-fx)*k;fz+=(pad.z-fz)*k;}
+ fy=THREE.MathUtils.clamp(fy,2.4,9.0);
  // a little lead in the direction of travel so fast driving does not run out of frame
  const k=Math.min(1,7*dt);
  if(!camInit){camFocus.set(fx,fy,fz);camInit=true;}
@@ -2166,9 +2229,10 @@ function updateCamera(dt){
  camFocus.z+=(fz+G.vz*.10-camFocus.z)*k;
  camFocus.y+=(fy-camFocus.y)*Math.min(1,4*dt);
  // ---- solve the distance that fits everything ----------------------------------
- let lo=15,hi=46;
+ let lo=11,hi=40;
  for(let i=0;i<8;i++){const d=(lo+hi)/2;if(fitScore(d,camFocus.x,camFocus.y,camFocus.z,n)>1)lo=d;else hi=d;}
- hi=THREE.MathUtils.clamp(hi,15.5,44);
+ // a heavy load gets a tighter, lower shot; an empty magnet opens up a little so you can plan
+ hi=THREE.MathUtils.clamp(hi*(G.held?.90:1.02),11,21);
  camDist+=(hi-camDist)*Math.min(1,2.6*dt);
  // keep the lens out of the dirt and inside the yard fence
  const want=_fp.set(camFocus.x+CAM_DIR.x*camDist,Math.max(6.5,camFocus.y+CAM_DIR.y*camDist),
@@ -2250,6 +2314,7 @@ function loop(now){
     if(Math.random()<.55)spawnP(dz.x+(Math.random()-.5)*3,.5,dz.z-dz.dir*2,
      (Math.random()-.5)*2,.8+Math.random(),(Math.random()-.5)*2,.5,.42,.34,.9,.9,-.4,.96);
     if(Math.abs(dz.z-G.bz)<5&&Math.abs(dz.x-G.bx)<9&&Math.random()<dt*1.2)sndHorn2();}
+   bedLamp.intensity=16+Math.min(26,delivered/Math.max(1,target)*30)+Math.sin(now*.005)*2;
    bedUniforms.uT.value=now*.001;
    bedUniforms.uOp.value=.20+Math.sin(now*.005)*.06;
    // delivered lumps squash and stretch as they land in the bed (round 9)
@@ -2333,15 +2398,23 @@ function loop(now){
    if(p.y<1.4)spawnP(p.x,.25,p.z,(Math.random()-.5)*1.5,.7,(Math.random()-.5)*1.5,.72,.58,.42,.7,.55,0,.96);}
   updateParticles(dt);updateRings(dt);
  }else if(state==='win'||state==='lose'){
-  // end of shift: a slow beauty orbit around the loaded truck, no gameplay HUD left in frame
+  // end of shift: a slow beauty push-in on the loaded truck, no gameplay HUD left in frame
+  cineT+=dt;
   const t=now*.00009+.6;
   tagEl.style.display='none';
   arrowEls.truck.style.display=arrowEls.haz.style.display='none';
   document.getElementById('gust').style.display='none';
   reticle.visible=blob.visible=false;
-  // beauty shot: far enough back that the whole truck AND the crane are in frame, never inside geometry
-  camera.position.set(TRUCK_X-3+Math.cos(t)*18,11.4+Math.sin(t*.7)*1.6,Math.sin(t)*18);
-  camera.lookAt(TRUCK_X-4,3.4,0);
+  truck.position.x+=dt*5.5;   // the truck keeps rolling out of the yard while we watch it
+  for(const w of truck.userData.wheels)w.rotation.x-=dt*9;
+  if(Math.random()<.5)spawnP(TRUCK_X-4+truck.position.x,1.1,(Math.random()-.5)*2,.4,1.1,(Math.random()-.5),.36,.36,.36,.9,1.1,-.4,.98);
+  // ROUND 10 beauty shot: the old orbit swung the lens straight through the cab and ended the
+  // shift inside a red wall. Now it is a slow push-in on a fixed three-quarter angle, framed so the
+  // loaded bed sits in the LEFT third (the panel is on the right) and the gantry is behind it.
+  const cx=truck.position.x+TRUCK_X;           // world x of the bed — the rig rides along with it
+  const push=Math.min(1,cineT*.30);
+  camera.position.set(cx-14+push*3.4,9.4-push*1.6+Math.sin(t*.7)*.45,16.5-push*2.6);
+  camera.lookAt(cx-1.0,2.9,-.4);
   magnet.userData.ring.material.emissive.setHex(0x000000);
   magnet.userData.coneU.uOp.value=0;magnet.userData.disc.material.opacity=0;
   magnet.userData.focal.intensity=0;
@@ -2422,6 +2495,8 @@ window.DBG={
    pad:padUnder()?padUnder().kind:'-',len:+G.len.toFixed(2),gr:G.grounded,
    gantry:[+G.bx.toFixed(1),+G.bz.toFixed(1)],d:+Math.hypot(G.magX-G.bx,G.magY-ANCHOR_Y,G.magZ-G.bz).toFixed(2),
    near:scrap.length?Math.min(...scrap.filter(s=>!s.held&&!s.delivered).map(s=>Math.hypot(s.mesh.position.x-G.magX,s.mesh.position.z-G.magZ))).toFixed(1):'x'}),
+ stack:()=>truck.userData.stack.length+' | '+truck.userData.stack.map(m=>{const b=new THREE.Box3().setFromObject(m);
+   return m.scale.x.toFixed(2)+'@'+m.position.toArray().map(v=>v.toFixed(1))+' h'+(b.max.y-b.min.y).toFixed(2)+' y'+b.min.y.toFixed(1)+'-'+b.max.y.toFixed(1);}).join(' ; '),
  grab:()=>{let b=null,bd=1e9;for(const s of scrap){if(s.held||s.delivered)continue;
    const d=Math.hypot(s.mesh.position.x-G.magX,s.mesh.position.z-G.magZ);
    if(d<bd){bd=d;b=s;}}
