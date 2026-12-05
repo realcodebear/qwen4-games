@@ -250,7 +250,8 @@ html,body{margin:0;padding:0;overflow:hidden;background:#0b1020;font-family:'Ari
 <div id="startScr" class="screen">
  <h1>KAIJU!</h1>
  <h2 style="font-size:22px;color:#8fd0ff">Toy City Rampage</h2>
- <p>You are a 40-metre monster loose in a toy metropolis.<br><b>WASD</b> to lumber, <b>SHIFT</b> to <b>RUSH</b> through a city block, <b>SPACE</b> to leap and <b>SPACE</b> again mid-air to <b>SLAM</b>.<br>Wrecking builds <b>ATOMIC CHARGE</b> — hold <b>F</b> to burn a line of blocks, <b>Q</b> to <b>ROAR</b> the army apart.<br>Flatten the target before the clock dies, and clear the <b>BONUS GOALS</b> on the left for $1500 and a perfect rating.<br>Every wreck fills the <b>RAMPAGE</b> meter — when it is full press <b>E</b> for <b>KAIJU FURY</b>: double trample, free breath, half damage.<br>The army rolls in <b>THREE WAVES</b> per city, so there is always more coming. Thirteen cities, three skies, gunships, <b>hunter drones</b> and a war mech.</p>
+ <p>You are a 40-metre monster loose in a toy metropolis.<br><b>WASD</b> to lumber, <b>SHIFT</b> to <b>RUSH</b> through a city block, <b>SPACE</b> to leap and <b>SPACE</b> again mid-air to <b>SLAM</b>.<br>Wrecking builds <b>ATOMIC CHARGE</b> — hold <b>F</b> to burn a line of blocks, <b>Q</b> to <b>ROAR</b> the army apart.<br>Flatten the target before the clock dies, and clear the <b>BONUS GOALS</b> on the left for $1500 and a perfect rating.<br>Every wreck fills the <b>RAMPAGE</b> meter — when it is full press <b>E</b> for <b>KAIJU FURY</b>: double trample, free breath, half damage.<br>The army rolls in <b>THREE WAVES</b> per city, and the streets are full of <b>civilians</b> — panic them for goals, bowl them over for cash.<br>
+Hunt the <b>WAR BLIMPS</b> in the sky (leap into one for a <b>SKY SLAM</b>) and never stand in a red <b>BARRAGE ZONE</b>. Sixteen cities, three skies, drones and a war mech.</p>
  <button class="btn" id="playBtn">START RAMPAGE</button>
  <div class="optRow" id="optStart"></div>
 </div>
@@ -302,7 +303,7 @@ const lerp=(a,b,t)=>a+(b-a)*t;
 const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
 
 // ---------- save ----------
-const NL=13;
+const NL=16;
 const save={stars:new Array(NL).fill(0),best:new Array(NL).fill(0),unlocked:1,skin:0,opt:{snd:1,bloom:1,shake:1,diff:1}};
 try{const s=JSON.parse(localStorage.getItem('kaiju_save2'));if(s){
  save.stars=new Array(NL).fill(0);save.best=new Array(NL).fill(0);
@@ -351,6 +352,13 @@ const LEVELS=[  // sky: 0 sunny, 1 dusk, 2 night
   blurb:'Swarm of hunter drones',obj:[{t:'drone',n:4},{t:'chain',n:10}]},
  {name:'Final Rampage',    target:0.24,time:145,tanks:2,jets:1,helis:1,silos:2,drones:2,mech:1,hpMul:1.8,sky:1,
   blurb:'BOSS + drone escort',obj:[{t:'mech',n:1},{t:'drone',n:2}]},
+ // --- R13: three new cities — the crowd, the blimp and the barrage all get their stage ---
+ {name:'Panic Boulevard',  target:0.15,time:100,tanks:1,jets:0,helis:1,silos:0,mech:0,hpMul:1.25,sky:0,
+  crowd:1.6,blurb:'A packed market day',obj:[{t:'panic',n:45},{t:'car',n:10}]},
+ {name:'Blimp Hunt',       target:0.20,time:115,tanks:2,jets:1,helis:1,silos:1,drones:2,blimps:2,mech:0,hpMul:1.7,
+  sky:1,barrage:22,blurb:'War blimps + barrage',obj:[{t:'blimp',n:1},{t:'drone',n:2}]},
+ {name:'Blackout Finale',  target:0.26,time:155,tanks:3,jets:2,helis:2,silos:2,drones:3,blimps:1,mech:1,hpMul:2.1,
+  sky:2,barrage:17,crowd:1.3,blurb:'EVERYTHING AT ONCE',obj:[{t:'mech',n:1},{t:'blimp',n:1},{t:'panic',n:40}]},
 ];
 const OBJ_LABEL={
  silo:['WRECK THE ARTILLERY SILOS','SILLO'],
@@ -360,6 +368,8 @@ const OBJ_LABEL={
  mech:['BRING DOWN THE WAR MECH','MECH'],
  car:['FLATTEN TRAFFIC','CARS'],
  chain:['BUILD A DESTRUCTION CHAIN','CHAIN'],
+ panic:['SCATTER THE CIVILIANS INTO PANIC','CIVILIANS'],
+ blimp:['BRING DOWN THE WAR BLIMPS','BLIMP'],
 };
 
 // ---------- audio ----------
@@ -1245,6 +1255,113 @@ function updateCar(c){
  carTop.setMatrixAt(i,_cm);
 }
 
+// ---------- R13 NEW CONTENT: THE CIVILIANS ----------
+// A toy city with nobody in it is a diorama. 110-170 instanced citizens walk the
+// avenues; the second the kaiju is in view they scream and sprint down the street.
+// That is both the read on "you are the monster" and a brand new bonus goal:
+// SCATTER THE CROWD (panic N citizens) — and every one you bowl over pays out.
+const CIV_N=170;
+const civBody=new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.55,1.15,3,7),
+ new THREE.MeshStandardMaterial({roughness:0.9}),CIV_N);
+const civHead=new THREE.InstancedMesh(new THREE.SphereGeometry(0.52,8,7),
+ new THREE.MeshStandardMaterial({roughness:0.75}),CIV_N);
+civBody.castShadow=true;civBody.frustumCulled=civHead.frustumCulled=false;
+scene.add(civBody);scene.add(civHead);
+const CIV_SHIRT=[0xe85a5a,0x4a8de8,0xf2c94c,0xf3f3f3,0x59b96a,0xb06ee0,0x37485e,0xff8f4d,0x35c8c0,0xe87ab0];
+const CIV_SKIN=[0xf0c9a0,0xdcae80,0xb07c52,0x7d5637];
+let civs=[],civCount=110,civPanicked=0,civScreamT=0,civPopT=0;
+function resetCiv(c,anywhere){
+ c.horiz=Math.random()<0.5;
+ c.lane=roadLines[(Math.random()*roadLines.length)|0]+(Math.random()<0.5?-1:1)*rand(4.8,7.4);
+ c.pos=anywhere?rand(-CITY+6,CITY-6):(Math.random()<0.5?-CITY+6:CITY-6);
+ c.dir=Math.random()<0.5?1:-1;
+ c.spd=rand(2.0,3.4);c.base=c.spd;
+ c.state='walk';c.yaw=0;c.ph=rand(0,6.28);c.down=0;c.counted=false;c.spin=0;c.turnT=0;
+}
+const CIV_OFF=new THREE.Matrix4();
+CIV_OFF.compose(V3(0,-200,0),new THREE.Quaternion(),V3(0.01,0.01,0.01));
+for(let i=0;i<CIV_N;i++){civBody.setMatrixAt(i,CIV_OFF);civHead.setMatrixAt(i,CIV_OFF);}
+function spawnCivilians(){
+ civs=[];civPanicked=0;
+ const L=LEVELS[clamp(S.lv,0,LEVELS.length-1)];
+ civCount=clamp(Math.round(110+((L.crowd||1)-1)*150),60,CIV_N);
+ const col=new THREE.Color();
+ for(let i=0;i<CIV_N;i++){
+  if(i<civCount){const c={i};resetCiv(c,true);civs.push(c);
+   civBody.setColorAt(i,col.setHex(CIV_SHIRT[(Math.random()*CIV_SHIRT.length)|0]));
+   civHead.setColorAt(i,col.setHex(CIV_SKIN[(Math.random()*CIV_SKIN.length)|0]));
+  }else{civBody.setMatrixAt(i,CIV_OFF);civHead.setMatrixAt(i,CIV_OFF);}
+ }
+ civBody.instanceMatrix.needsUpdate=true;civHead.instanceMatrix.needsUpdate=true;
+ if(civBody.instanceColor)civBody.instanceColor.needsUpdate=true;
+ if(civHead.instanceColor)civHead.instanceColor.needsUpdate=true;
+}
+const _vm=new THREE.Matrix4(),_vq=new THREE.Quaternion(),_ve=new THREE.Euler(),_vs=V3();
+function updateCivilians(dt,t,spd){
+ if(!civs.length)return;
+ let dirty=false;
+ if(civScreamT>0)civScreamT-=dt;
+ if(civPopT>0)civPopT-=dt;
+ for(const c of civs){
+  const cx=c.horiz?c.pos:c.lane,cz=c.horiz?c.lane:c.pos;
+  const d=Math.hypot(cx-P.x,cz-P.z);
+  let bob=0,tilt=0,roll=0,y=1.15,hy=2.62;
+  if(c.down>0){                                    // bowled over: tumble, then get up and run
+   c.down-=dt;c.spin+=dt*13;
+   const along=(c.horiz?c.pos:c.pos)>P.x?1:-1;
+   c.pos+=along*dt*9;
+   if(c.pos>CITY-4||c.pos<-CITY+4)resetCiv(c,false);
+   tilt=1.35;roll=Math.sin(c.spin)*0.5;y=0.62;hy=0.95;
+   if(Math.random()<dt*7)dustSys.spawn(cx,0.5,cz,rand(-2,2),rand(1,3),rand(-2,2),0.6,2.2,0.8,0.76,0.7,0,0);
+   if(c.down<=0){const keep=c.counted;resetCiv(c,false);c.counted=keep;c.state='panic';}
+   dirty=true;continue;
+  }
+  if(c.state==='walk'&&d<36&&!P.dead&&!S.won){
+   c.state='panic';
+   if(!c.counted){c.counted=true;civPanicked++;objProg('panic',1);addRage(0.5);
+    if(civPanicked===12||civPanicked===30||civPanicked===60)showMsg('THE CITY IS IN A PANIC!',1200);
+   }
+  }
+  if(c.state==='panic'){
+   c.turnT-=dt;
+   if(c.turnT<=0){c.turnT=0.45;
+    const away=c.horiz?(P.x-c.pos):(P.z-c.pos);
+    if(Math.abs(away)>4)c.dir=away>0?1:-1;}
+   c.spd=lerp(c.spd,9.5,Math.min(1,dt*4));
+   c.pos+=c.spd*c.dir*dt;
+   c.ph+=dt*15;c.yaw=lerpAngle(c.yaw,c.horiz?(c.dir>0?Math.PI/2:-Math.PI/2):(c.dir>0?0:Math.PI),Math.min(1,dt*10));
+   bob=Math.abs(Math.sin(c.ph))*0.55;tilt=0.34;
+   if(c.pos>CITY-3){c.pos=CITY-3;c.dir=-1;}
+   if(c.pos<-CITY+3){c.pos=-CITY+3;c.dir=1;}
+   if(civScreamT<=0&&d<70){civScreamT=0.6;sfx.panic();}
+  }else{
+   c.spd=lerp(c.spd,c.base,Math.min(1,dt*2));
+   c.pos+=c.spd*c.dir*dt;
+   c.ph+=dt*6;c.yaw=lerpAngle(c.yaw,c.horiz?(c.dir>0?Math.PI/2:-Math.PI/2):(c.dir>0?0:Math.PI),Math.min(1,dt*6));
+   bob=Math.sin(c.ph)*0.1;
+   if(c.pos>CITY-3)c.dir=-1;if(c.pos<-CITY+3)c.dir=1;
+   if(d>95&&c.counted&&Math.random()<dt*0.3){c.counted=false;c.state='walk';}
+  }
+  // ---- bowl them over ----
+  if(P.grounded&&spd>7&&d<6.4&&P.y<4){
+   c.down=2.4;c.spin=rand(-1,1);
+   addRage(0.9);S.combo++;S.comboT=3.2;objProg('chain',S.combo);
+   if(civPopT<=0){civPopT=0.22;addMoney(45,cx,3,cz,'SCATTERED');}
+   dustBurst(cx,0.6,cz,3,4,0.8,0.76,0.7);
+   sparkSys.spawn(cx,1.6,cz,rand(-4,4),rand(3,7),rand(-4,4),0.5,1.6,2.2,1.9,0.6,6,0);
+   dirty=true;continue;
+  }
+  y+=bob;hy+=bob;
+  _ve.set(tilt,c.yaw,roll);_vq.setFromEuler(_ve);
+  _vm.compose(_bP.set(cx,y,cz),_vq,_vs.set(1,1,1));
+  civBody.setMatrixAt(c.i,_vm);
+  _vm.compose(_bP.set(cx+Math.sin(c.yaw)*0.12,hy,cz+Math.cos(c.yaw)*0.12),_vq,_vs.set(1,1,1));
+  civHead.setMatrixAt(c.i,_vm);
+  dirty=true;
+ }
+ if(dirty){civBody.instanceMatrix.needsUpdate=true;civHead.instanceMatrix.needsUpdate=true;}
+}
+
 // ---------- ground threat markers (pooled) ----------
 const markGeo=new THREE.RingGeometry(0.72,1,28).rotateX(-Math.PI/2);
 let markRR=0;
@@ -1425,6 +1542,15 @@ function fireBreath(dt){
   hits++;hitDist=Math.min(hitDist,along);s2.hp-=dt*300;
   if(Math.random()<dt*30)sparkBurst(s2.x,4,s2.z,3,0x9ff0ff);
   if(s2.hp<=0)killSilo(s2);}
+ for(const b of blimps){if(b.dead)continue;
+  const dx=b.x-mouth.x,dz=b.z-mouth.z,along=dx*_bd.x+dz*_bd.z;
+  if(along<2||along>len)continue;
+  if(Math.abs(dx*_bd.z-dz*_bd.x)>13)continue;
+  const by2=mouth.y-3.2*(along/len);
+  if(Math.abs(b.y-by2)>16)continue;
+  hits++;hitDist=Math.min(hitDist,along);b.hp-=dt*200;b.wob=1;b.flash=0.2;
+  if(Math.random()<dt*34)sparkBurst(b.x+rand(-4,4),b.y+rand(-3,3),b.z+rand(-4,4),3,0xffcc66);
+  if(b.hp<=0)killBlimp(b);}
  for(const d of drones){if(d.dead)continue;
   const dx=d.x-mouth.x,dz=d.z-mouth.z,along=dx*_bd.x+dz*_bd.z;
   if(along<2||along>len||Math.abs(dx*_bd.z-dz*_bd.x)>5)continue;
@@ -1486,6 +1612,9 @@ function doRoar(){
  for(const h of helis){if(h.dead)continue;
   if(Math.hypot(h.g.position.x-P.x,h.g.position.z-P.z)<44){h.hp-=55;h.wob=1.6;h.y=Math.min(40,h.y+6);
    if(h.hp<=0)killHeli(h);}}
+ for(const b of blimps){if(b.dead)continue;
+  if(Math.hypot(b.x-P.x,b.z-P.z)<70){b.hp-=70;b.wob=1.9;b.cool=Math.max(b.cool,1.4);
+   sparkBurst(b.x,b.y-5,b.z,10,0xffcc66);if(b.hp<=0)killBlimp(b);}}
  for(const d of drones){if(d.dead)continue;
   if(Math.hypot(d.x-P.x,d.z-P.z)<46){d.hp-=60;d.wob=1.8;d.cool=Math.max(d.cool,1.6);d.flash=0.2;
    sparkBurst(d.x,d.y,d.z,8,0x9fe8ff);if(d.hp<=0)killDrone(d);}}
@@ -1813,6 +1942,199 @@ function dropBomb(x,z){
  projectiles.push({m,decal:mk,vx:0,vz:0,vy:-2,type:'bomb',life:9,trail:0});
 }
 
+// ---------- R13 NEW ENEMY: THE WAR BLIMP ----------
+// Everything else in the sky is small and fast. The blimp is the opposite: a 30 m
+// zeppelin that crawls over the rooftops dropping CLUSTER BOMBS, so it is a moving
+// objective you have to hunt with the breath — or head-butt out of the sky by leaping.
+const blimps=[];
+function makeBlimpMesh(){
+ const g=new THREE.Group();
+ // R13: the envelope was pale grey and vanished into the sky. It is now a dark olive
+ // gunmetal with red bands so the silhouette reads against any of the three skies.
+ const skin=new THREE.MeshStandardMaterial({color:0x4c5460,roughness:0.42,metalness:0.35,
+  emissive:new THREE.Color(0x121820),emissiveIntensity:1});
+ const trim=new THREE.MeshStandardMaterial({color:0xd23a2c,roughness:0.4,metalness:0.2});
+ const dark=new THREE.MeshStandardMaterial({color:0x272d38,roughness:0.6,metalness:0.45});
+ const env=new THREE.Mesh(new THREE.SphereGeometry(5.6,18,14),skin);
+ env.scale.set(1,1,2.7);env.castShadow=true;g.add(env);
+ for(const zz of[-7,2,10]){const band=new THREE.Mesh(new THREE.TorusGeometry(5.5,0.42,6,22),trim);
+  band.position.z=zz;band.scale.set(1,1,1);g.add(band);}
+ const nose=new THREE.Mesh(new THREE.ConeGeometry(2.6,5.5,14),trim);
+ nose.rotation.x=Math.PI/2;nose.position.z=15.6;g.add(nose);
+ for(let k=0;k<4;k++){const fin=new THREE.Mesh(new THREE.BoxGeometry(0.35,3.0,3.4),trim);
+  fin.position.set(0,0,-13.2);fin.rotation.z=k*Math.PI/2+Math.PI/4;g.add(fin);}
+ const gon=new THREE.Mesh(new RoundedBoxGeometry(3.2,2.2,7.4,2,0.5),dark);
+ gon.position.y=-5.6;gon.castShadow=true;g.add(gon);
+ const win=new THREE.Mesh(new THREE.BoxGeometry(3.34,0.7,5.6),new THREE.MeshBasicMaterial({color:0xffd98a}));
+ win.position.y=-5.4;g.add(win);
+ const props=[];
+ for(const s of[-1,1]){
+  const pod=new THREE.Mesh(new THREE.CylinderGeometry(1.0,1.0,3.2,10),dark);
+  pod.rotation.x=Math.PI/2;pod.position.set(s*4.6,-3.2,-1.5);g.add(pod);
+  const pr=new THREE.Group();pr.position.set(s*4.6,-3.2,0.4);g.add(pr);
+  for(let k=0;k<3;k++){const bl=new THREE.Mesh(new THREE.BoxGeometry(0.35,2.6,0.12),dark);
+   bl.rotation.z=k*Math.PI/3;pr.add(bl);}
+  props.push(pr);
+ }
+ const bay=new THREE.Mesh(new THREE.SphereGeometry(1.5,12,10),new THREE.MeshBasicMaterial({color:0xff5522,
+  transparent:true,opacity:0.0,blending:THREE.AdditiveBlending,depthWrite:false}));
+ bay.position.y=-6.4;g.add(bay);
+ // a tight searchlight pool on the street instead of a huge fog wedge
+ const lamp=new THREE.Mesh(new THREE.CircleGeometry(7,20).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffe8b0,
+  transparent:true,opacity:0.16,blending:THREE.AdditiveBlending,depthWrite:false}));
+ lamp.position.set(0,-23.6,3);g.add(lamp);
+ const beacon=new THREE.Mesh(new THREE.SphereGeometry(0.6,8,6),new THREE.MeshBasicMaterial({color:0xff2222}));
+ beacon.position.set(0,5.2,0);g.add(beacon);
+ return{g,props,bay,lamp,beacon,env};
+}
+function spawnBlimps(n){
+ for(let i=0;i<n;i++){
+  const m=makeBlimpMesh();
+  const a=rand(0,6.28),rr=rand(70,105);
+  m.g.position.set(P.x+Math.cos(a)*rr,26,P.z+Math.sin(a)*rr);
+  scene.add(m.g);
+  const mul=LEVELS[clamp(S.lv,0,LEVELS.length-1)].hpMul||1;
+  blimps.push(Object.assign(m,{x:m.g.position.x,z:m.g.position.z,y:24,ang:a,r:rand(34,48),yaw:a+Math.PI/2,
+   hp:430*mul,maxHp:430*mul,dead:false,deadT:0,vy:0,spin:0,cool:rand(3,7),punchCd:0,wob:0,flash:0,drop:0}));
+ }
+}
+function killBlimp(b){
+ if(b.dead)return;
+ b.dead=true;b.deadT=3.2;b.vy=1.5;addRage(22);
+ const p=b.g.position;
+ debris(p.x,p.y,p.z,26,0xc8352e,16,12);
+ sparkBurst(p.x,p.y,p.z,40,0xffbb44);
+ sfx.boom();sfx.crash();addShake(0.9);hitStop(0.09);flash(0.22,120);
+ popup(p.x,p.y+6,p.z,'BLIMP DOWN!',null,true);
+ addMoney(1200,p.x,p.y,p.z,null,true);
+ b.lamp.visible=false;b.beacon.visible=false;
+ S.kills++;objProg('blimp',1);bumpCombo();
+ BREATH.charge=Math.min(100,BREATH.charge+18);
+}
+function updateBlimps(dt,t){
+ for(let i=blimps.length-1;i>=0;i--){const b=blimps[i];
+  for(const pr of b.props)pr.rotation.z+=dt*(b.dead?4:26);
+  if(b.dead){
+   b.deadT-=dt;b.vy-=13*dt;b.y=Math.max(1.4,b.y+b.vy*dt);
+   b.spin+=dt*1.6;b.g.rotation.z=Math.sin(b.spin)*0.7;b.g.rotation.x+=dt*0.35;
+   b.g.position.set(b.x+Math.sin(b.spin*1.4)*10,b.y,b.z+Math.cos(b.spin*1.1)*8);
+   if(Math.random()<dt*40)dustSys.spawn(b.x,b.y+rand(-2,4),b.z,0,1.5,0,rand(1.2,2.4),rand(3,6),0.2,0.18,0.16,0,2.2);
+   if(Math.random()<dt*26)sparkSys.spawn(b.x+rand(-4,4),b.y,b.z+rand(-4,4),0,-2,0,0.3,rand(1.6,3),2.4,1.0,0.3,0,0);
+   if(b.y<=2&&!b.crashed){b.crashed=true;
+    sparkBurst(b.x,3,b.z,44,0xffcc55);dustBurst(b.x,2,b.z,44,17,0.6,0.55,0.5);
+    shockwave(b.x,b.z,26,0xffaa44,1.8);addScorch(b.x,b.z,11);addRubble(b.x,b.z,10,10,0x9aa3b4);
+    for(const bl of BUILDINGS){if(!bl.alive)continue;if(Math.hypot(bl.x-b.x,bl.z-b.z)<18)damageBuilding(bl,60);}
+    sfx.crash();addShake(1.1);
+   }
+   if(b.deadT<-1.5){scene.remove(b.g);blimps.splice(i,1);}
+   continue;
+  }
+  // crawl a slow circuit around the kaiju, always overhead
+  const pd=Math.hypot(b.x-P.x,b.z-P.z);
+  b.r=lerp(b.r,clamp(pd,30,50),Math.min(1,dt*0.5));
+  b.ang+=dt*0.21;
+  const nx=P.x+Math.cos(b.ang)*b.r,nz=P.z+Math.sin(b.ang)*b.r;
+  const dx=nx-b.x,dz=nz-b.z;
+  b.x=lerp(b.x,nx,Math.min(1,dt*0.9));b.z=lerp(b.z,nz,Math.min(1,dt*0.9));
+  b.y=lerp(b.y,24+Math.sin(t*0.7+b.ang)*2.2,Math.min(1,dt*0.8));
+  if(b.wob>0)b.wob-=dt*2;
+  b.g.position.set(b.x+(b.wob>0?Math.sin(t*30)*b.wob*0.6:0),b.y,b.z);
+  b.yaw=lerpAngle(b.yaw,Math.atan2(dx,dz),Math.min(1,dt*1.4));
+  b.g.rotation.y=b.yaw;
+  b.g.rotation.z=Math.sin(t*0.6)*0.06+(b.wob>0?Math.sin(t*22)*b.wob*0.1:0);
+  b.beacon.material.color.setHex(Math.sin(t*4)>0?0xff2222:0x551111);
+  b.lamp.material.opacity=0.07+0.04*Math.sin(t*2.2);
+  // ---- cluster bomb run ----
+  b.cool-=dt;
+  b.bay.material.opacity=Math.max(0,Math.min(1,(1.6-Math.abs(b.cool-0.8))*0.7));
+  if(b.cool<=0&&pd<92&&!P.dead&&!S.won){
+   b.cool=rand(6.5,9.5);
+   const lead=0.8;
+   const bx=P.x+P.vx*lead+rand(-6,6),bz=P.z+P.vz*lead+rand(-6,6);
+   dropCluster(b.x,b.y-7,b.z,bx,bz);
+   addMark(bx,bz,10,0xff5522,2.6);sfx.missile();
+   sparkBurst(b.x,b.y-6,b.z,5,0xffaa55);
+  }
+  // ---- SKY SLAM: leap into the envelope ----
+  b.punchCd-=dt;
+  if(!P.grounded&&P.y>7&&b.punchCd<=0&&Math.hypot(P.x-b.x,P.z-b.z)<12&&Math.abs(P.y+12-b.y)<11){
+   b.punchCd=1.8;b.hp-=150;b.wob=1.6;b.r=Math.min(90,b.r+16);
+   P.vy=Math.min(P.vy,6);
+   sparkBurst(b.x,b.y-3,b.z,24,0xffcc66);dustBurst(b.x,b.y-4,b.z,16,10,0.7,0.66,0.6);
+   shockwave(b.x,b.z,14,0xffdd88,2.4);
+   popup(b.x,b.y-4,b.z,'SKY SLAM!',null,true);
+   sfx.crash();addShake(0.7);hitStop(0.06);damagePlayer(5);
+   addRage(6);
+   if(b.hp<=0)killBlimp(b);
+  }
+ }
+}
+// a bomb released from the blimp that opens into three bomblets on the way down
+function dropCluster(x,y,z,tx,tz){
+ const m=new THREE.Mesh(new THREE.CapsuleGeometry(0.8,2.4,4,8),
+  new THREE.MeshStandardMaterial({color:0x4a5260,roughness:0.5,metalness:0.4,emissive:0x331100,emissiveIntensity:0.6}));
+ m.position.set(x,y,z);m.castShadow=true;scene.add(m);
+ const g=26,T=2.5;
+ projectiles.push({m,vx:(tx-x)/T,vz:(tz-z)/T,vy:(0-y+0.5*g*T*T)/T,type:'cluster',life:6,trail:0,g});
+}
+function popBombAt(x,y,z,vx,vz){
+ const m=new THREE.Mesh(bombGeo,new THREE.MeshStandardMaterial({color:0x33373f,roughness:0.5}));
+ m.position.set(x,y,z);scene.add(m);
+ projectiles.push({m,vx:vx,vz:vz,vy:-6,type:'bomblet',life:5,trail:0});
+}
+
+// ---------- R13 NEW MECHANIC: OFF-MAP ARTILLERY BARRAGE ----------
+// Levels with `barrage:N` mark a grid square every N seconds: a red zone paints the
+// street, a klaxon sounds for 3.4 s, then five shells fall in it. Standing still is
+// death, so the rampage keeps moving instead of camping one corner.
+const zones=[];
+for(let i=0;i<3;i++){
+ const g=new THREE.Group();
+ const ring=new THREE.Mesh(new THREE.RingGeometry(0.88,1,44).rotateX(-Math.PI/2),
+  new THREE.MeshBasicMaterial({color:0xff4422,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+ const disc=new THREE.Mesh(new THREE.CircleGeometry(0.88,36).rotateX(-Math.PI/2),
+  new THREE.MeshBasicMaterial({color:0xff5522,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false}));
+ g.add(ring);g.add(disc);g.position.y=0.22;g.visible=false;scene.add(g);zones.push({g,ring,disc,used:false});
+}
+let barrages=[],barrageT=0;
+function incomingShell(tx,tz){
+ const m=new THREE.Mesh(new THREE.CapsuleGeometry(0.62,2.4,4,8),
+  new THREE.MeshStandardMaterial({color:0xffb070,roughness:0.4,metalness:0.5,emissive:0xff5a1e,emissiveIntensity:0.9}));
+ const a=rand(0,6.28),from=V3(tx+Math.cos(a)*80,120,tz+Math.sin(a)*80);
+ m.position.copy(from);scene.add(m);
+ const g=34,T=2.3;
+ projectiles.push({m,vx:(tx-from.x)/T,vz:(tz-from.z)/T,vy:(0-from.y+0.5*g*T*T)/T,type:'ballistic',life:6,trail:0,g});
+}
+function updateBarrage(dt){
+ const L=LEVELS[clamp(S.lv,0,LEVELS.length-1)];
+ if(!L.barrage||P.dead||S.won)return;
+ barrageT-=dt;
+ if(barrageT<=0&&barrages.length<2){
+  barrageT=L.barrage;
+  const z=zones.find(v=>!v.used);
+  if(z){
+   z.used=true;z.g.visible=true;
+   barrages.push({x:clamp(P.x+P.vx*1.5+rand(-30,30),-CITY+10,CITY-10),
+    z:clamp(P.z+P.vz*1.5+rand(-30,30),-CITY+10,CITY-10),r:15,t:3.4,t0:3.4,zn:z,n:5});
+   sfx.alarm();showMsg('BARRAGE INCOMING — MOVE!',1000);addShake(0.15);
+  }
+ }
+ for(let i=barrages.length-1;i>=0;i--){const b=barrages[i];b.t-=dt;
+  const k=1-b.t/b.t0;
+  b.zn.g.position.set(b.x,0.22,b.z);
+  b.zn.g.scale.setScalar(b.r*(0.55+0.45*k));
+  const pulse=0.35+0.45*Math.abs(Math.sin(b.t*11));
+  b.zn.ring.material.opacity=pulse;b.zn.disc.material.opacity=0.10+0.14*k;
+  if(Math.random()<dt*24)sparkSys.spawn(b.x+rand(-b.r,b.r)*0.8,0.6,b.z+rand(-b.r,b.r)*0.8,0,rand(2,6),0,0.5,rand(1,2),2.4,0.7,0.3,0,0);
+  if(b.t<=0){
+   for(let k2=0;k2<b.n;k2++)incomingShell(b.x+rand(-b.r*0.8,b.r*0.8),b.z+rand(-b.r*0.8,b.r*0.8));
+   sfx.missile();sfx.crash();
+   b.zn.g.visible=false;b.zn.used=false;b.zn.ring.material.opacity=0;b.zn.disc.material.opacity=0;
+   barrages.splice(i,1);
+  }
+ }
+}
+
 // ---------- combat / destruction ----------
 let shakeAmt=0,crackSfxT=0,grindSfxT=0;
 function addShake(a){if(!save.opt.shake)a*=0.15;shakeAmt=Math.min(2.4,shakeAmt+a);}
@@ -1868,17 +2190,18 @@ function updateRageHUD(){
 let WAVE_PLAN=[];
 function buildWavePlan(L){
  WAVE_PLAN=[];
- const keys=['tanks','helis','jets','silos','drones'],per={};
+ const keys=['tanks','helis','jets','silos','drones','blimps'],per={};
  for(const k of keys){const n=L[k]||0,a=Math.ceil(n*0.5),b=Math.ceil(n*0.3);per[k]=[a,b,Math.max(0,n-a-b)];}
  for(let w=0;w<3;w++){
-  const e={tanks:per.tanks[w],helis:per.helis[w],jets:per.jets[w],silos:per.silos[w],drones:per.drones[w]};
-  if(e.tanks+e.helis+e.jets+e.silos+e.drones>0)WAVE_PLAN.push(e);
+  const e={tanks:per.tanks[w],helis:per.helis[w],jets:per.jets[w],silos:per.silos[w],drones:per.drones[w],blimps:per.blimps[w]};
+  if(e.tanks+e.helis+e.jets+e.silos+e.drones+e.blimps>0)WAVE_PLAN.push(e);
  }
 }
 function spawnWave(w){
  const e=WAVE_PLAN[w];if(!e)return;
  S.wave=w+1;
  spawnTanks(e.tanks);spawnHelis(e.helis);spawnJets(e.jets);spawnSilos(e.silos);spawnDrones(e.drones);
+ if(e.blimps)spawnBlimps(e.blimps);
  if(w>0){
   showMsg('WAVE '+(w+1)+' — REINFORCEMENTS INBOUND',1700);sfx.wave();
   const a=$('alertChip');a.textContent='REINFORCEMENT WAVE '+S.wave+'/'+WAVE_PLAN.length;a.style.opacity=1;
@@ -2272,6 +2595,11 @@ function clearEntities(){
  for(const m of marks)killMark(m);
  for(const s of silos){scene.remove(s.g);killMark(s.mk);}
  for(const d of drones)scene.remove(d.g);
+ for(const b of blimps){scene.remove(b.g);b.lamp.visible=false;}
+ blimps.length=0;
+ for(const z of zones){z.used=false;z.g.visible=false;z.g.scale.setScalar(1);
+  z.ring.material.opacity=0;z.disc.material.opacity=0;}
+ barrages.length=0;barrageT=8;
  drones.length=0;droneGate=6.5;   // a grace window at the start of every level
  silos=[];
  if(mech){scene.remove(mech.g);mech=null;}
@@ -2296,7 +2624,8 @@ function startLevel(n){
  kaiju.position.set(0,0,0);kaiju.rotation.set(0,P.yaw,0);kaiju.scale.setScalar(KJS);
  P.stam=100;P.dashT=0;P.dashCd=0;$('speed').style.opacity=0;
  initObjectives(L);
- spawnCars();spawnWave(0);
+ spawnCars();spawnCivilians();spawnWave(0);
+ barrageT=L.barrage?Math.max(9,L.barrage*0.55):1e9;
  if(L.mech)setTimeout(()=>{if(S.lv===n&&S.mode==='play')spawnMech();},9000);
  applySky(L.sky||0);
  camYaw=P.yaw;camTargetYaw=P.yaw;camS.orbit=P.yaw+Math.PI;camS.dist=CAMD;camS.lift=0;
@@ -2417,7 +2746,8 @@ function buildSelScreen(){
   let st='';for(let k=0;k<3;k++)st+=k<save.stars[i]?'★':'<span class="off">★</span>';
   const army=[];if(L.tanks)army.push(L.tanks+'×tank');if(L.silos)army.push(L.silos+'×silo');
   if(L.jets)army.push(L.jets+'×jet');if(L.helis)army.push(L.helis+'×heli');
-  if(L.drones)army.push(L.drones+'×drone');if(L.mech)army.push('BOSS');
+  if(L.drones)army.push(L.drones+'×drone');if(L.blimps)army.push(L.blimps+'×blimp');
+  if(L.crowd>1)army.push('CROWD');if(L.barrage)army.push('BARRAGE');if(L.mech)army.push('BOSS');
   const goals=(L.obj||[]).map(o=>(OBJ_LABEL[o.t]?OBJ_LABEL[o.t][1]:'?')+(o.n>1?' ×'+o.n:'')).join(' + ');
   d.innerHTML='<div class="n">'+(isUnlocked(i)?'':'🔒 ')+(i+1)+'. '+L.name+'</div><div class="st">'+st+'</div>'
    +'<div class="meta"><span class="bl">'+L.blurb+'</span><br>flatten <b>'+Math.round(L.target*100)+'%</b> in '+L.time+'s'
@@ -2450,8 +2780,35 @@ let camYaw=0,camPos=V3(0,26,40);
 const _f=V3(),_r=V3(),_md=V3(),_cp=V3();
 let gt=0,camTargetYaw=0;
 const _mv=V3();
+let AUTO=0,autoT=0,autoBr=0,autoTarget=[0,0];
+function autoDrive(){   // test autopilot (window.DBG.auto) — walks the rampaging line
+ autoT-=dt0;
+ if(autoT<=0){autoT=0.25;
+  let tx=0,tz=0,best=1e9;
+  const add=(x,z,w)=>{const d=Math.hypot(x-P.x,z-P.z)-(w||0);if(d<best){best=d;tx=x;tz=z;}};
+  for(const s of silos)if(!s.dead)add(s.x,s.z,40);
+  for(const b of blimps)if(!b.dead)add(b.x,b.z,30);
+  for(const tk of tanks)if(!tk.dead)add(tk.x,tk.z,20);
+  for(const h of helis)if(!h.dead)add(h.g.position.x,h.g.position.z,10);
+  if(mech&&!mech.dead)add(mech.x,mech.z,0);
+  if(best>1e8)for(const b of BUILDINGS)if(b.alive&&b.h>12)add(b.x,b.z,0);
+  autoTarget=[tx,tz];
+ }
+ if(!autoTarget)return;
+ const dx=autoTarget[0]-P.x,dz=autoTarget[1]-P.z,dl=Math.hypot(dx,dz)||1;
+ const nx=dx/dl,nz=dz/dl;
+ const fx=Math.sin(camYaw),fz=Math.cos(camYaw),rx=Math.cos(camYaw),rz=-Math.sin(camYaw);
+ const iz=nx*fx+nz*fz,ix2=nx*rx+nz*rz;
+ keys.KeyW=iz>0.3;keys.KeyS=iz<-0.3;keys.KeyD=ix2>0.3;keys.KeyA=ix2<-0.3;
+ keys.ShiftLeft=dl>55&&P.stam>60;
+ if(BREATH.charge>55&&dl<70&&autoBr<=0&&!BREATH.on){toggleBreath();autoBr=2.4;}
+ if(autoBr>0){autoBr-=dt0;if(autoBr<0.6){endBreath();autoBr=-6;}}
+ if(P.grounded&&Math.random()<0.02){keys.Space=true;stompAction();setTimeout(()=>keys.Space=false,120);}
+}
+let dt0=0.016;
 function update(dt){
- gt+=dt;const t=gt;
+ gt+=dt;const t=gt;dt0=dt;
+ if(AUTO)autoDrive();
  // ----- input (camera relative) -----
  let ix=0,iz=0;
  if(keys.KeyW||keys.ArrowUp)iz+=1;if(keys.KeyS||keys.ArrowDown)iz-=1;
@@ -2753,13 +3110,21 @@ function update(dt){
  }
  // ----- shells + bombs -----
  for(let i=projectiles.length-1;i>=0;i--){const p=projectiles[i];p.life-=dt;
-  p.vy-=(p.type==='bomb'?44:(p.type==='ballistic'?(p.g||22):5))*dt;
+  p.vy-=(p.type==='bomb'||p.type==='bomblet'?44:(p.type==='ballistic'?(p.g||22):5))*dt;
   p.m.position.x+=p.vx*dt;p.m.position.y+=p.vy*dt;p.m.position.z+=p.vz*dt;
   if(p.type==='ballistic'){p.m.lookAt(p.m.position.x+p.vx,p.m.position.y+p.vy,p.m.position.z+p.vz);p.m.rotateX(Math.PI/2);
    if(Math.random()<dt*40)dustSys.spawn(p.m.position.x,p.m.position.y,p.m.position.z,0,0.3,0,0.6,2.0,0.8,0.74,0.7,0,1.4);}
   p.trail-=dt;
   if(p.trail<=0){p.trail=0.03;const q=p.m.position;
    dustSys.spawn(q.x,q.y,q.z,0,0.4,0,0.5,p.type==='bomb'?2.2:1.4,0.7,0.68,0.66,0,1);}
+  // R13: cluster bomblets open in the air over the target and scatter
+  if(p.type==='cluster'&&!p.split&&p.m.position.y<19){
+   p.split=true;
+   sparkBurst(p.m.position.x,p.m.position.y,p.m.position.z,14,0xffaa55);sfx.missile();
+   for(let k=0;k<3;k++){const a=rand(0,6.28),sp=rand(3,8);
+    popBombAt(p.m.position.x,p.m.position.y,p.m.position.z,Math.cos(a)*sp,Math.sin(a)*sp);}
+   scene.remove(p.m);projectiles.splice(i,1);continue;
+  }
   const hitGround=p.m.position.y<=0.6;
   const hitPlayer=Math.hypot(p.m.position.x-P.x,p.m.position.z-P.z)<5&&Math.abs(p.m.position.y-(P.y+7))<10;
   if(hitGround||hitPlayer||p.life<=0){
@@ -2843,6 +3208,10 @@ function update(dt){
   else fireBreath(dt);
   if(P.dead)endBreath();
  }
+ // ----- R13: crowd, blimps, off-map barrage -----
+ updateCivilians(dt,t,spdNow);
+ updateBlimps(dt,t);
+ updateBarrage(dt);
  // ----- threat markers -----
  updateDrones(dt,t);
  updateMarks(dt);
@@ -3209,6 +3578,14 @@ window.DBG={S,P,LEVELS,BUILDINGS,
  beacon:()=>[miniGoal.x|0,miniGoal.z|0,beacon.visible,+Math.hypot(miniGoal.x-P.x,miniGoal.z-P.z).toFixed(0)],
  br:()=>({on:BREATH.on,c:Math.round(BREATH.charge),kf:!!keys.KeyF,vis:beamGrp.visible,s:beamGlow.scale.toArray().map(n=>Math.round(n))}),
  mech:()=>mech?{x:mech.x,z:mech.z,hp:Math.round(mech.hp),dead:mech.dead}:'none',
+ auto:(on)=>{AUTO=on?1:0;if(!on){keys.KeyW=keys.KeyS=keys.KeyA=keys.KeyD=keys.ShiftLeft=false;endBreath();}return AUTO;},
+ civ:()=>({n:civs.length,count:civCount,panic:civPanicked,
+  down:civs.filter(c=>c.down>0).length}),
+ blimp:()=>blimps.map(b=>({x:Math.round(b.x),z:Math.round(b.z),y:Math.round(b.y),hp:Math.round(b.hp),dead:b.dead})),
+ blimpWarp:()=>{if(blimps[0]){const b=blimps[0];b.x=P.x+40;b.z=P.z+26;b.ang=Math.atan2(b.z-P.z,b.x-P.x);return 'ok';}return 'none';},
+ barrageNow:()=>{barrageT=0.01;return 'ok';},
+ heli2:()=>({n:helis.length,drones:drones.length,tanks:tanks.length,proj:projectiles.length}),
+ fps:()=>Math.round(fpsAvg),
  silos:()=>silos.map(s=>({x:s.x,z:s.z,hp:Math.round(s.hp),dead:s.dead})),
  tankWarp:()=>{const t=tanks[0];if(t){t.x=P.x+34;t.z=P.z+22;t.mode='drive';return 'ok';}return 'none';},
  jetNow:()=>{for(const j of jets)if(j.state==='wait'){j.cool=0.01;return 'ok';}return 'busy';},

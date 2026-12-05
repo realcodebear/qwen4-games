@@ -3,8 +3,9 @@
 ## Pitch
 40 m toy-scale monster in a sunny / dusk / night tilt-shift toy metropolis. WASD lumber, **SHIFT** RUSH,
 SPACE leap (hold = higher), SPACE again = SLAM, hold **F** = ATOMIC BREATH, **Q** = ROAR, **E** = FURY.
-Flatten X% of the city before the clock dies **and clear the level's BONUS GOALS**. 13 levels, 3 skies,
-4 skins, 3 difficulty settings, stars + best scores in localStorage, `#all` unlocks everything,
+Flatten X% of the city before the clock dies **and clear the level's BONUS GOALS**. 16 levels, 3 skies,
+a panicking civilian crowd, war blimps, off-map barrage zones, 4 skins, 3 difficulty settings,
+stars + best scores in localStorage, `#all` unlocks everything,
 `#lv7` boots straight into level 7.
 
 ## Rounds 1-9 (kept, summarised)
@@ -34,74 +35,78 @@ Flatten X% of the city before the clock dies **and clear the level's BONUS GOALS
 ## Round 12 (this round) — ART DIRECTION PASS
 Reviewed with 11 shot.mjs passes: start screen, level select, L1 walk (3 angles), L7 Neon Night (2 runs),
 plus menu diorama. Focus was purely visual: lighting, materials, colour, composition, effects, HUD.
+- **R12** ART DIRECTION PASS: camera re-graded to a street-level chase (CAMH 15.5 / CAMD 46, FOV 60, lift
+  scored down), `lensPart` corridor widened so the city parts instead of the camera climbing, feet weight
+  0.85 in the LOS score, aerial-perspective fog inside the city, facade tile rebuilt with piers/slab bands/
+  recessed glass, ground darkened so buildings sit on top of the frame, kaiju skull + jaw + brow rebuilt,
+  dorsal ridge turned into standing fins, tail thinned, night windows given an emissive inset.
+
+## Round 13 (this round) — NEW CONTENT: a living city
+Focus was real content, not polish: new population, new enemy, new mechanic, three new cities.
+Reviewed with shot.mjs: start, level select (16 cities), L1 walk, L14 Panic Boulevard (autopilot),
+L15 Blimp Hunt (barrage + blimp), L16 Blackout Finale (run to the result card).
 
 ### The 10 worst things I saw (before the fixes)
-1. **The game had no sky and no horizon.** Every gameplay frame was 100% city + ground: the lens sat at
-   CAMH 24 over CAMD 52 and then climbed further with lift tiers up to +26 m, so it was a 35-45° top-down
-   view of rooftops. Nothing looked like a movie; it looked like a level editor.
-2. **Facades were flat coloured cardboard.** The wall tile was pale plaster with a small pale window, so a
-   40 m tower at chase distance was one saturated rectangle with a faint stripe. No value structure at all.
-3. **The streets were the brightest thing on screen.** Tan block pads (0xcfc7b4) + pale plaza + light
-   asphalt meant the ground out-lit the buildings and the monster sank into the composition.
-4. **The kaiju had no readable head.** A small round skull sitting on a thick neck merged into the shoulder
-   humps; from behind it was a green potato with two ear cones.
-5. **The dorsal ridge read as a purple zipper.** Cones were laid almost flat (rotation.x −1.4) and thin, so
-   from the chase camera they were a purple seam down the spine, not a monster ridge.
-6. **The tail was a fat segmented worm** (base radius 1.72, big joint balls) — as wide as the hips in
-   silhouette and it dragged along the ground.
-7. **The camera kept climbing to bird's-eye on every dense level.** `lensPart` only sank towers in a narrow
-   27 m / +5 m corridor, so any slightly-off tower forced the "climb out of the canyon" tiers.
-8. **Nearby rooftops sliced across the monster's shins.** The LOS solver weighted the feet 0.22, so a low
-   roof in the foreground was accepted and the kaiju looked like it was standing in a sandbank.
-9. **Night windows blew out.** The emissive tile used the full glass bay, so Neon Night was a wall of solid
-   yellow cheese with no piers, no slab bands, no reading of a building.
-10. **No atmosphere/depth cue.** Fog started at 240 m (outside the city), so distant blocks sat as hard
-    saturated shapes right up to the hill line; there was no aerial perspective anywhere.
+1. **The streets were completely dead.** Four rounds of notes asked for civilians and there were none:
+   the only living things were 44 cars that respawned instantly. The city was a set, not a place.
+2. **Nothing in the sky was worth hunting.** Heli/drone/jet are 2-4 m specks; there was no big target
+   you could see from across the map and go after, so the air felt like nuisance noise.
+3. **Camping was a valid strategy.** Nothing forced the monster to move: you could stand in one corner,
+   let the army come to you and farm the same three blocks for the whole 90 s.
+4. **The level list plateaued after 12.** Levels 9-13 were permutations of the same six unit types; no
+   level introduced an idea that the previous ones did not have.
+5. **Every bonus goal was a kill count or a flatten count.** No goal was about the *city as a society*,
+   so the toy-metropolis fantasy never paid out.
+6. **Money and RAMPAGE only came from buildings and kills.** No crowd economy, no reward for playing
+   with the things you are supposed to be protecting/terrifying.
+7. **The only fail pressure was HP and the clock.** Mid-level there were no tension spikes at all.
+8. **New content had no read anywhere.** Anything added needs a level-select line, a goal label, a
+   popup and a test hook, otherwise the player (and I) cannot see it exist.
+9. **The blimp first draft was invisible** — pale grey envelope against a dusk sky, a 26 m fog-wedge
+   searchlight and four big fins; it read as a smudge, not an enemy.
+10. **No way to test any of it.** DBG had no probes for crowd/blimp/barrage and no autopilot, so every
+   check had to be driven by hand with key holds.
 
 ### What changed
-- **Camera re-graded to a street-level chase**: CAMH 24→15.5, CAMD 52→46, look point y 13.5→11.0 and less
-  height-coupled, FOV 57→60, lift tiers cut (0/3/6 and 1.5/4/8/12 and 8/13/19) and lift is now scored at
-  −210 with a +420 bonus for staying at lift 0. Result: sky, horizon, hills and clouds are in frame and the
-  towers tower instead of lying down.
-- **`lensPart` corridor widened** (27→38 m reach, +5→+8 m perpendicular, sinks anything up to lens+18 m) and
-  the sink rate raised to 13/s, so the city parts *instead of* the camera climbing.
-- **Feet now weigh 0.85** (was 0.22) and the chest 0.7 (was 0.55) in the LOS score: no rooftop cuts the
-  monster's legs any more.
-- **Aerial perspective**: fog near/far tightened to 120/470 (day), 95/420 (dusk), 70/300 (night) — the far
-  city now washes into the sky instead of ending in a hard edge.
-- **Facade tile rebuilt with value structure**: pale vertical pier columns at both tile edges with a shadow
-  reveal, brighter slab band with a dark underside, wider recessed glass bay with a deeper blue/violet glass
-  gradient, head glint, stronger sill shadow, denser plaster grain. Emissive twin re-aligned to the new bay.
-- **Ground re-balanced darker**: asphalt base #6a6f7a→#43474f with tar patches and worn wheel ruts, block
-  pads tan→cool concrete (0xa9a596), parks and plaza rings desaturated. Buildings and monster now sit on
-  top of the frame value-wise instead of being swallowed by it.
-- **Kaiju silhouette rebuilt**: skull +15% with a longer, deeper snout, an under-jaw line, a heavier brow,
-  bigger eyes with a bright specular pip, nostrils; neck raised and pushed forward (y 8.5→9.1, z 1.1→1.7)
-  and thickened so the head clears the shoulders and juts ahead of them; arms +20% and moved outboard.
-- **Dorsal ridge is now a fin ridge**: 9 flattened (scale.z 0.42) triangular cones standing up at −0.5 rad
-  instead of lying flat, tallest at the shoulders, plus matching fins on the first four tail joints.
-- **Tail thinned and lengthened** (base radius 1.72→1.38, tip 0.28→0.20, segments longer) — it reads as a
-  tail again instead of a second creature.
-- **Night emissive inset** inside the glass bay so Neon Night keeps piers and slab bands; the city stops
-  blowing out to a yellow block.
+- **CIVILIANS (new system).** 110 citizens (170 on crowd levels) as two InstancedMeshes (body capsule +
+  head sphere, per-instance shirt/skin colour) walking the sidewalks of every level, including all 13
+  old cities. They panic within 36 m of the kaiju (scream sfx, sprint down the avenue at 9.5 m/s, arms-up
+  lean, hop cycle), de-panic and calm down when you move 95 m away, and get **bowled over** by a fast
+  trample: tumble, dust, +$45 SCATTERED, +RAMPAGE, +chain. They also keep moving on the menu diorama.
+- **NEW BONUS GOAL `panic`** — SCATTER THE CIVILIANS INTO PANIC (n citizens), wired into the objective
+  list, level-select goals and result card; "THE CITY IS IN A PANIC!" milestone messages at 12/30/60.
+- **WAR BLIMP (new enemy).** 30 m zeppelin (dark gunmetal envelope, red bands, nose cone, four fins,
+  gondola with lit windows, two spinning props, bomb-bay glow, blinking beacon, street searchlight pool).
+  It crawls a slow circuit 30-50 m out at 24 m altitude and drops **CLUSTER BOMBS** that split into three
+  bomblets at 19 m. 430×hpMul HP; killed by ATOMIC BREATH (fat 13 m hit band) or ROAR, and it can be
+  **SKY SLAMMED** by leaping into the envelope (150 dmg, knock-back, popup, 5 self-damage). Death is a
+  spinning, smoking wreck that crashes into the city for a 26 m blast that topples buildings.
+- **OFF-MAP BARRAGE (new mechanic).** Levels with `barrage:N` paint a pulsing red zone on the street
+  every N seconds, sound a klaxon and a MOVE! banner for 3.4 s, then drop five arcing shells into it.
+  Pooled zone rings, pooled tracer shells with trails, scorch + craters on impact.
+- **THREE NEW CITIES (13 → 16):** 14 **Panic Boulevard** (crowd 1.6, panic + traffic goals),
+  15 **Blimp Hunt** (2 blimps, 2 drones, barrage 22 s, dusk), 16 **Blackout Finale** (mech + blimp +
+  3 drones + 2 silos + barrage 17 s + crowd, night, three goals). Waves, level select meta
+  (`×blimp`, `CROWD`, `BARRAGE`), NL, unlock chain and `#all` all extended; old levels untouched.
+- **Test hooks:** `DBG.auto(on)` autopilot (picks the nearest silo/blimp/tank/heli/mech/building,
+  dashes, breathes, leaps), `DBG.civ()`, `DBG.blimp()`, `DBG.blimpWarp()`, `DBG.barrageNow()`,
+  `DBG.heli2()`, `DBG.fps()`. Start screen copy rewritten to teach the crowd, blimp and barrage.
 
-Verified: start → select → L1 (walk, three angles) and L7 Neon Night (two runs). **Zero console errors**
-in every pass.
+Verified: start → select (16 cities) → L1 → L14 (autopilot, 20/45 civilians panicked, breath, $3k) →
+L15 (barrage zone + blimp visible, no errors) → L16 (full run to the result card, all 3 goals listed).
+**Zero console errors** in every pass.
 
-## Still weak (round 13 starts here)
-- **The camera still climbs on the densest levels** (L7 spawn is still a high three-quarter shot). The
-  solver is a discrete 12-angle search re-rolled every 0.22 s; it needs a continuous/hysterised orbit and a
-  proper "no roof in the bottom third" constraint.
-- **The palette is still candy-chaos**: 14 saturated building colours at full chroma next to each other.
-  It needs a curated 3-family palette (warm sand / cool slate / accent) with per-sky remapping so the
-  monster is always the most saturated thing on screen.
-- **The minimap is confetti** — every building is a bright dot, so it reads as noise, not a city. Needs
-  footprints with height shading, road grid, and a goal ring.
-- **The streets are still dead**: no pedestrians, cars respawn instantly, plazas empty. Instanced fleeing
-  civilians + a crowd bonus is still the loudest missing piece.
-- **Rooftops are bare** (2 AC boxes + a cap). Water tanks, roof doors, parapets and helipads would sell the
-  toy-city read now that the camera is low enough to see them.
-- **Shopfronts are still flat boxes** (no door, no signage, no lit interior at night).
-- **No touch or gamepad support**; no combo that links goals together; waves are still "more of the same".
-- **The beacon column is a plain additive cylinder** — it should be a shaft with a scrolling gradient and a
-  ground glyph, and it must not be drawn through a canyon.
+## Still weak (round 14 starts here)
+- **The crowd is visually dumb**: a capsule and a ball. No arms, no legs, no shadows variety, and they
+  run in a single file down the avenue. A 2-segment rig (torso + swinging legs) with 3-4 body types
+  would sell it, plus a "cower in a plaza" behaviour instead of only running.
+- **The blimp has one answer**: breath or a leap. There is no ground-based way to hurt it, so on a level
+  with no charge it is a stopwatch. Give it a weak point (engine pod) or let tank shells reach it.
+- **Barrage zones are a plain ring** — no hatched fill, no countdown number, no shadow of incoming
+  shells, and they can spawn under the camera where you cannot see them.
+- **No new MODE yet.** An ENDLESS RAMPAGE (escalating waves, score attack, best score in localStorage,
+  unlocked by stars) is still the biggest missing piece of content.
+- **Rooftops are still bare** and shopfronts are still flat boxes (R12 carry-over).
+- **Camera still climbs** on the densest levels; the discrete 12-angle search needs hysteresis.
+- **Palette is still candy-chaos** and the **minimap is still confetti** (R12 carry-over).
+- **No touch or gamepad support**; no combo that links goals together.
