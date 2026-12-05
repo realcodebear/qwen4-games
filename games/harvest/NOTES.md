@@ -25,87 +25,100 @@
 - R22 art direction pass: chaff slivers, sunset split warm/cool, barn pitched roof,
   HUD re-skinned as barn wood, menus re-skinned.
 - R23 content: SUPPLY CRATES, BLITZ score-attack, HEXAGON field, fields 22-26.
-- R24 THE STORM: moving rain cell that LODGES the crop (tipped, wet khaki, 45% fill),
-  telegraphed on HUD + minimap, grip loss + wind shove, slanted rain, bolt + thunder.
+- R24 THE STORM: moving rain cell that LODGES the crop, telegraphed on HUD + minimap,
+  grip loss + wind shove, slanted rain, bolt + thunder.
 - R25 perf + polish: windrow rebuild (1.16 M -> 150 k tris/frame), pale stubble,
   adaptive resolution, `window.__dbg()`.
-- R26 bugs/feel: the first 2 s of frozen input removed, chase rig rebuilt around the
-  header, overview became a tactical drone, beacon rebuilt, night made playable,
-  REAL pause (Esc), honest "can the crop still pay the tonnage?" readout, controls
-  documented.
+- R26 bugs/feel: frozen first 2 s removed, chase rig rebuilt around the header, overview
+  became a tactical drone, beacon rebuilt, night made playable, REAL pause (Esc).
+- R27 art direction: sky rewritten (real blue at the play angle), horizon RIDGE GEOMETRY
+  replaces the paper cones, crop regraded #5 (floor no longer the picture), sunset crop
+  un-browned, clouds given volume, HUD type up.
 
-## Round 27 (this round) - focus: visual quality and art direction
-Played ~22 PNGs: menu, the first seconds of level 1, follow / overview / cinematic,
-mid-cut, day / sunset / night, level 16 and 29 cards, pause.
+## Round 28 (this round) - focus: NEW CONTENT (hogs, the grain truck, 5 new fields)
+Played 13 PNGs: menu, the first seconds of level 1, follow / cinematic, level 30 menu
+card, level 30 driven to the ring road and loaded at the truck, level 31 in the follow
+and the drone view, level 33 with a full sounder, and the horn mid-blast.
 
-### The 10 worst problems (all seen in the screenshots)
-1. **The sky had no blue anywhere.** The gameplay camera only sees the lowest ~12
-   degrees of the dome, and the gradient (pow 0.40) plus THREE wide haze bands put
-   the entire play sky in the milky horizon colour. Every day frame was a grey-white
-   sheet over a gold field - the classic flat, un-art-directed look.
-2. **The mountains were flat paper triangles.** Two rings of instanced 7-sided cones,
-   one colour each, hard polygon edges, no atmosphere. The most obviously placeholder
-   thing in every frame.
-3. **The field read as a mustard carpet.** The 3.4-unit canopy floor quad was a bright
-   gold sheet under every cell, so the visible surface was mostly floor and the painted
-   blades were dark silhouettes stuck on top of it. No depth, no shading in the crop.
-4. **Sunset turned the wheat to brown mud.** The crop's own emissive at golden hour was
-   0x2e1a02 - almost black - so under the warm tint the whole plot went khaki-brown.
-5. **Clouds were paper cut-outs.** One flat white emissive material for every puff, so
-   a cumulus had no lit crown and no shaded belly.
-6. **HUD type was too small to read at 720p** (11.5 px rows, 8.5 px labels) and the
-   primary objective did not read as the hero of the panel.
-7. **The haze band at the horizon was bleached white** in daylight, which cut the field
-   off from the sky with a hard grey seam.
-8. **Distant scenery had no aerial perspective** - the fog range (420-1250) meant the
-   ridges and farmland were barely fogged, so depth cues came from nothing.
-9. **The night sky and the horizon were the same flat blue** as day, just darker.
-10. **The crop's base-to-tip vertex ramp started at 0.66**, so 90% of the visible plant
-    surface was in shadow and the canopy mass read dark.
+### The 10 worst problems (seen in the screenshots or found while playing)
+1. **Nothing new since R24.** 29 fields, six mechanics, and every field from 22 to 29 was
+   a reshuffle of crates + weeds + storm. The brief for this round was content and the
+   valley had run dry.
+2. **One way to bank grain.** Every level was the same barn shuttle: cut, drive to the
+   north gate, pour, drive back. No decision, no risk, no read on the map.
+3. **No ground enemy.** Crows fly, locusts fly, tumbleweeds roll, the rival drives. There
+   was nothing alive on the plot that reacted to the player.
+4. **The chase camera was on top of the machine.** 14.4 units back / 12 up put the
+   combine across a third of a 720p frame and hid the crop it was about to cut - the
+   single most-watched thing in the game (open since R26).
+5. **The minimap was frozen.** `mapDraw()` only ran while a storm was live, so crows,
+   the rival, the sheaves and every pickup sat as ghosts on it for the whole run.
+6. **Arrow keys broke the menu.** Down in the level grid selected a field and then
+   instantly launched field 1, so the grid could only ever be played with a mouse.
+7. **HUD rows overflow the panel.** Long label + long value ran straight off the right
+   edge of the 200 px barn-wood card.
+8. **The level tagline could not count.** The words array stopped at THIRTY, so field 34
+   printed the number "34" in the middle of "THIRTY-FOUR FIELDS".
+9. **Hogs read as brown loaves.** At first pass they were a single flat brown instanced
+   box-shape at 1.4 scale, lost in 2.4 m of wheat, invisible from the cab.
+10. **Golden sheaves still read as pale clay blobs** (open since R22, visible bottom
+    right of every gameplay frame) and the pasture beyond the fence is still flat felt.
 
 ### What changed
-- **SKY REWRITTEN.** Steeper gradient (blue arrives by ~8 degrees up), a second deeper
-  zenith band, ONE tight warm dust band hugging the horizon instead of three wide ones,
-  a stronger sun-side wash, and real two-octave cirrus veils in the upper sky. Day
-  horizon desaturated (0xa9d6f2) and the fog pulled in to 300-1050 so distance now
-  actually hazes.
-- **THE HORIZON IS NEW GEOMETRY.** Two continuous RIDGE SILHOUETTES (240/220 segments
-  swept around the farm, layered |sin| peaks, 480 triangles each) drawn with an unlit
-  vertex-coloured material: hazy at the foot, rocky at the crest, `fog:false` and
-  re-tinted per sky by `applyRidgeTint()`. Day = blue-grey range + green foothills,
-  sunset = warm violet, night = near-black blue. The cones are gone. (They must stay
-  inside the 700-unit sky dome or the dome paints over them.)
-- **CROP REGRADE #5 - the floor stopped being the picture.** The understory quad is a
-  2.3-unit shaded amber (L 0.315, no bright gold), the card ramp starts at 0.84 instead
-  of 0.66, and the instance colour is a step brighter and more saturated. Gaps now go
-  into shadow, blades stay gold, and the canopy has depth in both the chase and the
-  drone view (checked both).
-- **SUNSET CROP FIXED.** Emissive 0x2e1a02 -> 0x5a3408 (night 0x120c02 -> 0x1e1606,
-  day 0x0a0600 -> 0x120c02). The plot stays gold at golden hour.
-- **CLOUDS GIVE VOLUME.** Three tones by puff height - lit crown, mid body, cool shaded
-  belly - all three re-tinted by the sky.
-- **HUD LEGIBILITY.** Row type 11.5 -> 12.5 px, labels 8.5 -> 9.5 px and lighter, so the
-  goal, tank and timer read at a glance on a 720p frame.
+- **WILD HOGS - a new enemy and a new control.** A sounder of up to 16 feral hogs
+  wallows through the plot and ROOTS UP the crop (a rooted cell is destroyed, not
+  harvested, capped at 3.5% of the plot so it stings but can never make a level
+  impossible). They back off from a combine at 15 m, and every 8-18 s one of them
+  panics and CHARGES at 18 u/s - dodge it or eat `HOGGED! -5 s`, a combo break,
+  hit-stop and a screen flash. The answer is the **air horn (H)**: a two-tone
+  sawtooth blast, an expanding light ring over the whole plot, dust kicked off
+  every hog, and score for every animal inside 45 m. Six-second cooldown, shown
+  live in the HUD. Two-tone geometry (bristle body, pink snout and ears baked into
+  the vertex colours), 2.05 scale, and every hog carries a slow trail of turned-soil
+  dust so it can be found in the crop and in the drone view.
+- **THE GRAIN TRUCK - a new way to bank grain.** A rig runs a fixed circuit on the
+  dirt ring road outside the fence and STOPS at four points for 14-16 s (blinking
+  beacon, tailgate drops, amber pad ring + light column - the same visual language
+  as the barn pad). Hold E alongside it and the auger swings out over the trailer,
+  the heap grows, and the load is banked at **1.35x the barn rate plus +6 s of
+  daylight**. Miss the window and it drives on. It starts parked at the stop in
+  front of the barn gate so the player meets it on frame one. New HUD row
+  (distance + countdown + progress bar), amber square on the minimap that blinks
+  while it is waiting, dust off the exhaust, and a toast the first time it stops.
+- **Five new fields (30-34)** on the existing difficulty curve: **Road Crew** (the
+  truck), **Sounder** (7 hogs), **Market Day** (hogs + truck in the cross),
+  **Hog Wild** (11 hogs + tumbleweeds + the rival), **The Long Haul** (the finale:
+  hogs, rival, locusts, crates, storm and the night truck).
+- **Three new contracts**: horn N hogs, take a road load, lose fewer than the hog
+  allowance to the sounder (ticks live and dies when the plot is ruined).
+- **BUG FIXES**: the minimap now redraws every HUD tick instead of only during a
+  storm; the arrow keys no longer launch field 1 out of the level grid; the count
+  words run to FORTY; HUD rows are short strings and cannot overflow the panel.
+- **CAMERA**: the chase rig is pulled back and up (18.6 back / 14.6 up, look-at
+  thrown to 9.5) so the swath, the pests and the headland are all in frame.
+- **Test aid**: `#all` still unlocks everything; `#lv30` opens the menu on field 30
+  and `#lv30go` jumps straight in.
 
 ### Verified
-Zero console errors on every run: fresh load with no `#all` (start -> drive -> steer ->
-cinematic -> Esc pause), `#all`, level 1 driven and cut, day / sunset / night, overview,
-the level-select grid, level 16 and 29. 60 fps (51-62 in the night + cinematic shots).
+Zero console errors on every run: fresh load with no `#all`, `#all`, level 1 driven
+and cut in follow and cinematic, level 30 driven to the ring road and LOADED at the
+truck (4.8 t banked, tank emptied, score paid), level 31 in the follow rig and the
+drone view with the horn firing, level 33 with the full sounder, and the 34-field
+level-select grid. 60 fps in every shot.
 
 ### Still weak (start the next round here)
-- **The canopy is still noisy at close range.** The painted blade texture has a hard
-  alpha edge and no mipmaps, so up close the cards look like scattered hairs; a second,
-  lower "inner" card layer or a softer alphaTest would fix it.
-- **The cut swath still barely reads from the cab.** The windrow is pale straw on pale
-  stubble on gold; the difference is ~8% in value. A darker tilled strip UNDER the
-  windrow would make every pass legible.
-- **The header still does not read while cutting** (open since R26): the reel is level
-  with a 2.4-tall canopy. Needs CARD_H down or the header up.
-- **The neighbour pasture is still flat felt green** with a razor-sharp seam to the
-  headland; it needs texture variation and a soft transition strip.
-- **Grain particles are still small opaque boxes** and read as confetti up close.
+- **The hogs are still boxy** and share one instanced mesh, so they all face and
+  gallop in lockstep-ish; a leg animation or a second instanced mesh for the heads
+  would sell them. They also never leave the plot, which is a little unfair.
+- **The truck's model is plain** - a cream box trailer. It needs a tarp, mud guards
+  and a cab interior, and the load stream should arc from the auger, not the pipe.
+- **Auto drive ignores the truck, the hogs and the storm** (open since R24) - the
+  demo mode is now the weakest part of the game because it cannot use the new loop.
+- **Golden sheaves still read as pale clay blobs** and the neighbour pasture is
+  still flat felt green with a razor-sharp seam to the headland.
+- **The canopy is still noisy up close** (hard alpha edge, no mipmaps) and the cut
+  swath still barely reads from the cab against pale stubble.
 - **Draw calls 600-800**; merging the static world (fence, bales, trees, hedges) is
   still the big perf win nobody has taken.
-- **Auto drive still ignores crates, blitz and the storm** (open since R24).
-- **The bolt is a straight-ish white pole** with no ground light (open since R24).
-- **Balance is still unplaytested by a human**, and sound has never been heard (headless).
+- **Balance is still unplaytested by a human**, and sound has never been heard
+  (headless). The +6 s road credit and the 3.5% hog allowance are guesses.

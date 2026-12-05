@@ -338,6 +338,11 @@
     <div class="row" id="swarmRow" style="display:none"><span>Locusts</span><b id="swarmTxt" style="color:#ffcf3a">clear</b></div>
     <div class="row" id="weedRow" style="display:none"><span>Tumbleweeds</span><b id="weedTxt" style="color:#ffcf3a">0</b></div>
     <div class="row" id="crateRow" style="display:none"><span>Supply crates</span><b id="crateTxt" style="color:#4fd8ff">0 left</b></div>
+    <div class="row" id="hogRow" style="display:none"><span>Wild hogs</span><b id="hogTxt" style="color:#ff9f7a">0</b></div>
+    <div id="truckWrap" style="display:none">
+      <div class="row" style="margin-bottom:1px"><span id="truckLbl" style="white-space:nowrap">TRUCK</span><b id="truckTxt" style="color:#ffc45a;white-space:nowrap;font-size:11.5px">en route</b></div>
+      <div class="bar sm"><i id="truckFill" style="background:linear-gradient(90deg,#ffe6a0,#ff9f2a);width:0%"></i></div>
+    </div>
     <div id="stormWrap" style="display:none">
       <div class="row" style="margin-bottom:1px"><span id="stormLbl">STORM</span><b id="stormTxt" style="color:#9fd8ff;white-space:nowrap">inbound</b></div>
       <div class="bar sm"><i id="stormFill" style="background:linear-gradient(90deg,#dff2ff,#4a86c8);width:0%"></i></div>
@@ -401,7 +406,8 @@
         <span><kbd>W</kbd><kbd>S</kbd> drive</span>
         <span><kbd>A</kbd><kbd>D</kbd> steer</span>
         <span><kbd>Space</kbd> brake</span>
-        <span><kbd>E</kbd> unload at the barn</span>
+        <span><kbd>E</kbd> unload at the barn / truck</span>
+        <span><kbd>H</kbd> air horn</span>
         <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> camera</span>
         <span><kbd>T</kbd> sky</span>
         <span><kbd>wheel</kbd> zoom</span>
@@ -556,7 +562,24 @@ const LEVELS = [
     sheaves: 6, crows: 10, third: 0.8, weed: 5, crate: 6, storm: 1 },
   { n: 'Tempest', d: 'The last field: night, a rival, tumbleweeds and the storm of the season', sky: 'night',
     shape: ['hex', 122], fill: 0.54, tank: 1000, diff: 1.34, rocks: 18, bales: 4, mud: 5,
-    sheaves: 7, crows: 12, third: 0.85, weed: 6, rival: 1, swarm: 2, crate: 8, storm: 1 }
+    sheaves: 7, crows: 12, third: 0.85, weed: 6, rival: 1, swarm: 2, crate: 8, storm: 1 },
+  /* ---- R28: WILD HOGS (the air horn) and THE GRAIN TRUCK (road loads) ---- */
+  { n: 'Road Crew', d: 'A grain truck runs the ring road - catch its stop for a road load', sky: 'day',
+    shape: ['circle', 64], fill: 0.46, tank: 700, diff: 1.42, rocks: 10, bales: 3, mud: 3,
+    sheaves: 5, crows: 4, third: 0.8, truck: 1, truckWait: 16 },
+  { n: 'Sounder', d: 'Feral hogs are rooting up the plot - sound the horn (H)', sky: 'day',
+    shape: ['rect', 100, 100], fill: 0.48, tank: 760, diff: 1.46, rocks: 10, bales: 3, mud: 3,
+    sheaves: 5, crows: 4, third: 0.8, hog: 7 },
+  { n: 'Market Day', d: 'Hogs in the crop and a truck waiting on the ring road', sky: 'sunset',
+    shape: ['cross', 118, 34], fill: 0.58, tank: 820, diff: 1.9, rocks: 14, bales: 3, mud: 4,
+    sheaves: 6, crows: 8, third: 0.85, hog: 8, truck: 1, truckWait: 15 },
+  { n: 'Hog Wild', d: 'A big sounder, tumbleweeds and a rival - honk or lose the yield', sky: 'day',
+    shape: ['hex', 120], fill: 0.54, tank: 880, diff: 1.4, rocks: 16, bales: 4, mud: 5,
+    sheaves: 6, crows: 8, third: 0.85, hog: 11, weed: 6, rival: 1 },
+  { n: 'The Long Haul', d: 'The last field: hogs, a rival, a storm and the night truck', sky: 'night',
+    shape: ['full'], fill: 0.58, tank: 1050, diff: 1.32, rocks: 20, bales: 4, mud: 6,
+    sheaves: 8, crows: 12, third: 0.85, hog: 10, rival: 1, swarm: 2, crate: 7,
+    truck: 1, truckWait: 15, storm: 1 }
 ];
 /* how many grid cells a shape covers (used to size the goal + the clock) */
 function countShape(sh) {
@@ -3228,6 +3251,459 @@ function locustStep(dt) {
   locRing.material.opacity = (feed ? 0.5 : 0.3) + 0.22 * Math.sin(clockT * 8);
 }
 
+/* ============================== R28: WILD HOGS ============================== */
+/* A sounder of feral hogs is the first GROUND threat in a valley where every
+   other pest flies (crows, locusts) or rolls (tumbleweeds).  They wallow
+   through the standing crop and root it up - a rooted cell pays nothing - they
+   will not get out of the way of a combine that is bearing down on them, and
+   every so often one of them panics and CHARGES.  The answer is the air horn
+   (H), which every combine has and which has never been used for anything else.
+   Honk it and the sounder bolts; ignore it and the yield walks off the field. */
+const HOG_MAX = 16;
+let hogMesh, hogRing, hogRingT = 0, hogRespawnT = 6;
+const hogList = [];
+let hogRuined = 0, hogScattered = 0, hornCd = 0;
+{
+  const g = mergeBoxes([
+    [1.05, 0.92, 1.80, 0, 0.86, -0.05],      /* body */
+    [0.72, 0.68, 0.68, 0, 0.90, 0.96],       /* head */
+    [0.36, 0.30, 0.34, 0, 0.74, 1.34],       /* snout */
+    [0.18, 0.36, 0.12, 0.29, 1.28, 0.84],    /* ears */
+    [0.18, 0.36, 0.12, -0.29, 1.28, 0.84],
+    [0.22, 0.54, 0.22, 0.38, 0.27, 0.62],    /* legs */
+    [0.22, 0.54, 0.22, -0.38, 0.27, 0.62],
+    [0.22, 0.54, 0.22, 0.38, 0.27, -0.66],
+    [0.22, 0.54, 0.22, -0.38, 0.27, -0.66],
+    [0.12, 0.12, 0.44, 0, 1.20, -1.02]       /* tail */
+  ]);
+  /* two tones baked into the vertex colours: bristle body, pink snout and
+     ears.  A single flat brown blob read as a loaf of bread in the wheat. */
+  {
+    const pos = g.attributes.position.array, col = g.attributes.color.array;
+    for (let i = 0; i < pos.length; i += 3) {
+      const front = pos[i + 2] > 1.15, up = pos[i + 1] > 1.05;
+      const pink = front || up;
+      col[i] *= pink ? 1.0 : 1.0;
+      col[i + 1] *= pink ? 0.62 : 1.0;
+      col[i + 2] *= pink ? 0.60 : 1.0;
+    }
+    g.attributes.color.needsUpdate = true;
+  }
+  hogMesh = new THREE.InstancedMesh(g,
+    M(0x8e6248, { shininess: 6, emissive: 0x1c1008, vertexColors: true }), HOG_MAX);
+  hogMesh.castShadow = true;
+  hogMesh.frustumCulled = false;
+  hogMesh.count = 0;
+  world.add(hogMesh);
+  /* the horn wave: one expanding ring, pooled once, never allocated at runtime */
+  const rg = new THREE.RingGeometry(1, 1.3, 40);
+  rg.rotateX(-Math.PI / 2);
+  hogRing = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({
+    color: 0xfff0b0, transparent: true, opacity: 0, side: THREE.DoubleSide,
+    depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  hogRing.position.y = 1.4;
+  hogRing.visible = false;
+  hogRing.renderOrder = 4;
+  world.add(hogRing);
+}
+function hogCount() { return lv().hog | 0; }
+function hogAllowance() { return Math.max(12, Math.round(needTotal * 0.035)); }
+function spawnHog() {
+  const c = freeCell(30);
+  if (c < 0) return false;
+  hogList.push({ x: wx[c], z: wz[c], dir: rnd(0, 6.28), st: 0, t: rnd(0.4, 1.6),
+    rootT: rnd(1.5, 3.5), chargeT: rnd(6, 16), hitCd: 0, ph: rnd(0, 6.28), dustT: 0 });
+  return true;
+}
+function hogReset(n) {
+  hogList.length = 0;
+  hogRuined = 0; hogScattered = 0; hornCd = 0; hogRingT = 0; hogRespawnT = 6;
+  hogRing.visible = false;
+  hogMesh.count = 0;
+  for (let i = 0; i < n; i++) if (!spawnHog()) break;
+}
+/* the nearest cell of standing crop within a short walk - a cheap random search */
+function hogTargetCell(h) {
+  let best = -1, bd = 1e9;
+  for (let t = 0; t < 26; t++) {
+    const a = rnd(0, 6.28), r = rnd(3, 26);
+    const i = Math.round((h.z + Math.sin(a) * r + HALF) / S) * N +
+      Math.round((h.x + Math.cos(a) * r + HALF) / S);
+    if (i < 0 || i >= COUNT) continue;
+    if (!inField[i] || blocked[i] || isCut[i]) continue;
+    const d = Math.hypot(wx[i] - h.x, wz[i] - h.z);
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+/* a rooted cell: the crop is destroyed, not harvested, and it leaves a scar of
+   turned soil so the player can see where the sounder has been */
+function hogRoot(h) {
+  if (hogRuined >= hogAllowance()) { h.rootT = rnd(3, 5); return; }
+  const c = hogTargetCell(h);
+  if (c < 0) { h.rootT = rnd(3, 5); return; }
+  hogRuined++;
+  isCut[c] = 1;
+  setWheat(c);
+  stalkMesh.setColorAt(c, COL_CUT);
+  headMesh.setColorAt(c, COL_CUT);
+  stubMesh.setColorAt(c, COL_CUT);
+  stalkMesh.instanceMatrix.needsUpdate = headMesh.instanceMatrix.needsUpdate =
+    stubMesh.instanceMatrix.needsUpdate = windMesh.instanceMatrix.needsUpdate = floorMesh.instanceMatrix.needsUpdate = true;
+  stalkMesh.instanceColor.needsUpdate = headMesh.instanceColor.needsUpdate =
+    stubMesh.instanceColor.needsUpdate = true;
+  mapCell(c);
+  h.rootT = rnd(2.2, 4.2);
+  for (let i = 0; i < 6; i++) {
+    strawPool.spawn(wx[c] + rnd(-1, 1), GROUND_Y + rnd(0.4, 1.4), wz[c] + rnd(-1, 1),
+      rnd(-5, 5), rnd(3, 8), rnd(-5, 5), rnd(0.5, 0.9), rnd(0.5, 0.9),
+      i % 2 ? 0x6b4f2a : 0xd9b45c, 20);
+  }
+  for (let i = 0; i < 3; i++) {
+    puffPool.spawn(wx[c] + rnd(-1, 1), GROUND_Y + rnd(0.3, 1), wz[c] + rnd(-1, 1),
+      rnd(-2, 2), rnd(1, 2.6), rnd(-2, 2), rnd(0.9, 1.5), rnd(0.4, 0.7), 0x8a6a3c, -0.4);
+  }
+  if (Math.random() < 0.4) popup('ROOTED', wx[c], 2.6, wz[c], 'bad');
+  audio.chop();
+}
+function hogFlee(h, dur) {
+  h.st = 1; h.t = dur;
+  h.dir = Math.atan2(h.x - harv.position.x, h.z - harv.position.z) + rnd(-0.5, 0.5);
+}
+/* the air horn: the whole sounder within 45 m bolts, and it pays */
+function honkHorn() {
+  if (!state.started || state.finished || state.over || state.intro > 0) return;
+  if (hornCd > 0) { toast('Horn is recharging', 700); return; }
+  hornCd = 6;
+  hogRingT = 0.001;
+  hogRing.position.set(harv.position.x, 1.2, harv.position.z);
+  hogRing.visible = true;
+  let n = 0;
+  for (const h of hogList) {
+    const d = Math.hypot(h.x - harv.position.x, h.z - harv.position.z);
+    if (d > 45) continue;
+    n++;
+    hogFlee(h, rnd(2.8, 4.4));
+    h.chargeT = rnd(11, 20);
+    for (let i = 0; i < 5; i++) {
+      puffPool.spawn(h.x + rnd(-1, 1), GROUND_Y + rnd(0.3, 1.2), h.z + rnd(-1, 1),
+        rnd(-4, 4), rnd(1.4, 3.4), rnd(-4, 4), rnd(0.8, 1.4), rnd(0.4, 0.7), 0xb59a6a, -0.4);
+    }
+  }
+  audio.tone(311, 0, 0.42, 'sawtooth', 0.15);
+  audio.tone(415, 0.03, 0.46, 'sawtooth', 0.12);
+  audio.burst(600, 1.2, 0.1, 0.3, 0.4);
+  shake = Math.max(shake, 0.22);
+  if (n) {
+    ctHit('hog', n);
+    hogScattered += n;
+    const pts = 140 * n * state.mult;
+    state.score += pts;
+    popup('+' + pts + '  HORN  ·  ' + n + ' HOGS', harv.position.x, 5.4, harv.position.z, 'good');
+  } else {
+    popup('NOBODY NEARBY', harv.position.x, 5.4, harv.position.z, 'bad');
+    toast('No hogs within 45 m - the horn was wasted', 1500);
+  }
+}
+/* running one over: it flips, the header clogs, you lose seconds */
+function hogHit(h) {
+  state.left = Math.max(0, state.left - 5);
+  state.score = Math.max(0, state.score - 300);
+  breakCombo();
+  hogFlee(h, 3.2);
+  h.chargeT = rnd(14, 22);
+  shake = Math.max(shake, 0.8);
+  hitStop = Math.max(hitStop, 0.11);
+  audio.thud(0.09);
+  audio.alarm();
+  popup('HOGGED!  -5 s', harv.position.x, 5.2, harv.position.z, 'bad');
+  flashScreen();
+  for (let i = 0; i < 22; i++) {
+    const a = rnd(0, 6.28);
+    strawPool.spawn(h.x, GROUND_Y + rnd(0.4, 1.6), h.z,
+      Math.cos(a) * rnd(4, 13), rnd(6, 15), Math.sin(a) * rnd(4, 13),
+      rnd(0.6, 1.1), rnd(0.6, 1.1), i % 3 ? 0x7a5140 : 0xd9b45c, 22);
+  }
+  for (let i = 0; i < 8; i++) {
+    puffPool.spawn(h.x + rnd(-1, 1), GROUND_Y + rnd(0.4, 1.4), h.z + rnd(-1, 1),
+      rnd(-5, 5), rnd(2, 5), rnd(-5, 5), rnd(1.1, 1.9), rnd(0.5, 0.9), 0x8a6a3c, -0.4);
+  }
+}
+const _hv = new THREE.Vector3(), _hq = new THREE.Quaternion(), _he = new THREE.Euler(),
+  _hs = new THREE.Vector3(), _hm = new THREE.Matrix4();
+function hogStep(dt) {
+  const want = hogCount();
+  hornCd = Math.max(0, hornCd - dt);
+  if (hogRingT > 0) {
+    hogRingT += dt;
+    const k = hogRingT / 0.85;
+    hogRing.scale.setScalar(1 + k * 46);
+    hogRing.material.opacity = Math.max(0, 0.5 * (1 - k));
+    if (k >= 1) { hogRingT = 0; hogRing.visible = false; }
+  }
+  if (!want) { hogMesh.count = 0; return; }
+  const active = state.started && !state.finished && !state.over && state.intro <= 0;
+  let n = 0;
+  for (const h of hogList) {
+    const dx = harv.position.x - h.x, dz = harv.position.z - h.z;
+    const d = Math.hypot(dx, dz) || 0.001;
+    let spd = 0;
+    h.hitCd = Math.max(0, h.hitCd - dt);
+    if (!active) { spd = 0; }
+    else if (h.st === 2) {                                  /* charging */
+      h.t -= dt; spd = 18;
+      if (h.t <= 0) { h.st = 0; h.chargeT = rnd(9, 18); }
+      if (d < 4.8 && h.hitCd <= 0) { h.hitCd = 2.5; hogHit(h); }
+    } else if (h.st === 1) {                                /* bolting */
+      h.t -= dt; spd = 9.5;
+      if (h.t <= 0) { h.st = 0; h.chargeT = rnd(8, 16); }
+    } else {                                                /* wallowing */
+      h.chargeT -= dt;
+      h.rootT -= dt;
+      if (d < 15) { hogFlee(h, 2.0); }
+      else if (h.chargeT <= 0 && d < 56) {
+        h.st = 2; h.t = 1.7; h.hitCd = 0;
+        h.dir = Math.atan2(dx, dz);
+        audio.tone(150, 0, 0.2, 'sawtooth', 0.1);
+        popup('CHARGE!', h.x, 3.0, h.z, 'bad');
+      } else {
+        if (h.rootT <= 0) hogRoot(h);
+        if (h.t <= 0) {
+          h.t = rnd(1.1, 2.4);
+          const c = hogTargetCell(h);
+          if (c >= 0) h.dir = Math.atan2(wx[c] - h.x, wz[c] - h.z);
+        }
+        spd = 2.6;
+      }
+    }
+    h.x = clamp(h.x + Math.sin(h.dir) * spd * dt, -FENCE + 4, FENCE - 4);
+    h.z = clamp(h.z + Math.cos(h.dir) * spd * dt, -FENCE + 4, FENCE - 4);
+    /* R28: a hog wallowing in 2.4 m of wheat is otherwise invisible from the
+       cab, so every one of them carries a slow trail of turned-soil dust.  It
+       is also how you find them in the overview. */
+    h.dustT -= dt;
+    if (h.dustT <= 0) {
+      h.dustT = spd > 6 ? 0.12 : 0.55;
+      puffPool.spawn(h.x - Math.sin(h.dir) * 1.8, GROUND_Y + 0.4, h.z - Math.cos(h.dir) * 1.8,
+        rnd(-1.5, 1.5), rnd(0.8, spd > 6 ? 2.4 : 1.5), rnd(-1.5, 1.5),
+        rnd(0.8, 1.4), rnd(0.35, spd > 6 ? 0.6 : 0.8), 0xa98b5c, -0.3);
+    }
+    const gallop = Math.sin(clockT * (spd > 6 ? 15 : 4) + h.ph) * (spd > 6 ? 0.1 : 0.035);
+    _hq.setFromEuler(_he.set(gallop * 0.5, h.dir, gallop * (h.st === 2 ? 0.5 : 1)));
+    _hm.compose(_hv.set(h.x, GROUND_Y + Math.abs(gallop) * 1.6, h.z), _hq, _hs.setScalar(2.05));
+    hogMesh.setMatrixAt(n, _hm);
+    n++;
+  }
+  hogMesh.count = n;
+  hogMesh.instanceMatrix.needsUpdate = true;
+  /* the sounder keeps coming back while there is crop left to ruin */
+  hogRespawnT -= dt;
+  if (hogRespawnT <= 0) {
+    hogRespawnT = rnd(7, 12);
+    if (n < want && hogRuined < hogAllowance()) spawnHog();
+  }
+}
+
+/* ============================== R28: THE GRAIN TRUCK ============================== */
+/* A brand-new way to bank grain.  A rig runs a circuit on the dirt ring road
+   outside the fence and stops at four points to take your load - then it is
+   gone and drives on.  Catching it means leaving the field through whichever
+   gate is nearest, but a road load is worth 35% more than a barn load, pays
+   ROAD CREDIT seconds back into the clock, and saves the trip to the yard.
+   Miss it and you are back to the barn. */
+const TRUCK_PATH = [[75, -75], [75, 0], [75, 75], [0, 75], [-75, 75], [-75, 0], [-75, -75], [0, -75]];
+const TRUCK_STOPS = [1, 3, 5, 7];
+const truck = { on: false, x: 75, z: -75, yaw: 0, wp: 1, st: 'drive', t: 0,
+  amt: 0, loads: 0, heap: 0, pourT: 0, told: false };
+let truckG, truckHeap, truckGate, truckBeacon, truckBeam, truckPad;
+{
+  truckG = new THREE.Group();
+  const matCab = M(0x1f8f9c, { shininess: 46, specular: 0x556060, emissive: 0x06242a });
+  const matTrailer = M(0xe9e2cc, { shininess: 10, emissive: 0x1c1a12 });
+  const matFrame = M(0x2c3238);
+  box(2.7, 0.55, 11.4, matFrame, 0, 1.1, -1.4, truckG);
+  box(2.6, 2.3, 2.8, matCab, 0, 2.5, 3.4, truckG);          /* cab */
+  box(2.3, 1.0, 0.2, matGlass, 0, 3.0, 4.72, truckG, true);
+  box(2.5, 1.35, 1.5, matCab, 0, 1.95, 5.3, truckG);        /* hood */
+  box(2.7, 0.5, 0.3, M(0xf6e8a8, { emissive: 0x4a4020 }), 0, 1.5, 6.0, truckG);
+  box(3.1, 0.55, 6.6, matTrailer, 0, 1.65, -2.6, truckG);   /* trailer deck */
+  box(0.22, 1.5, 6.6, matTrailer, 1.5, 2.6, -2.6, truckG);
+  box(0.22, 1.5, 6.6, matTrailer, -1.5, 2.6, -2.6, truckG);
+  box(3.1, 1.5, 0.22, matTrailer, 0, 2.6, -5.85, truckG);
+  truckHeap = box(2.7, 1, 6.2, M(0xe8bb3e, { emissive: 0x3a2a04 }), 0, 2.0, -2.6, truckG);
+  truckHeap.scale.y = 0.02;
+  truckGate = box(3.1, 0.18, 1.5, M(0x3c4a52, { emissive: 0x0c1216 }), 0, 1.55, -6.6, truckG);
+  for (const z of [4.6, -1.0, -2.4, -4.4]) for (const x of [1.45, -1.45]) {
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.6, 12), matTire);
+    w.rotation.z = Math.PI / 2;
+    w.position.set(x, 0.85, z);
+    w.castShadow = true;
+    truckG.add(w);
+  }
+  truckBeacon = box(0.5, 0.34, 0.5, M(0xffb02e, { emissive: 0x6a3a00 }), 0, 3.85, 3.4, truckG);
+  truckG.visible = false;
+  world.add(truckG);
+  /* the pickup pad: a ring on the road and a light column - the same visual
+     language as the barn pad, so "load here" is instantly readable */
+  const pg = new THREE.RingGeometry(7.2, 9.4, 40);
+  pg.rotateX(-Math.PI / 2);
+  truckPad = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({
+    color: 0xffb02e, transparent: true, opacity: 0, side: THREE.DoubleSide,
+    depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  truckPad.position.y = 0.12;
+  truckPad.visible = false;
+  truckPad.renderOrder = 3;
+  world.add(truckPad);
+  truckBeam = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 3.6, 26, 12, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: 0xffc45a, transparent: true, opacity: 0, side: THREE.DoubleSide,
+      depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  truckBeam.position.y = 13;
+  truckBeam.visible = false;
+  truckBeam.renderOrder = 3;
+  world.add(truckBeam);
+}
+function truckReset(on) {
+  truck.on = !!on;
+  /* it starts parked at the stop in front of the barn gate, so the player sees
+     the rig and the pad on the very first frame instead of an empty road */
+  truck.x = TRUCK_PATH[7][0]; truck.z = TRUCK_PATH[7][1];
+  truck.wp = 0; truck.st = 'wait'; truck.t = (LEVELS[state.lv].truckWait || 14) * 0.75;
+  truck.amt = 0; truck.loads = 0; truck.heap = 0; truck.told = false;
+  truckG.visible = false; truckPad.visible = false; truckBeam.visible = false;
+  truckHeap.scale.y = 0.02;
+}
+const bedV = new THREE.Vector3(), tipT = new THREE.Vector3();
+function truckBed(target) {
+  const s = Math.sin(truck.yaw), c = Math.cos(truck.yaw), lz = -2.6;
+  return target.set(truck.x + lz * s, 3.4, truck.z + lz * c);
+}
+function finishTruckLoad() {
+  const amt = truck.amt;
+  truck.amt = 0;
+  truck.heap = 0;
+  if (amt <= 0.01) return;
+  const t = amt * TPC;
+  state.delivered += t;
+  state.tonnes += t;
+  state.loads++;
+  truck.loads++;
+  const pts = Math.round(t * 120 * 1.35);
+  state.score += pts;
+  ctHit('truck');
+  if (state.left >= lv().time * 0.58) ctHit('load');
+  state.left += 6;
+  banner('+' + t.toFixed(1) + ' t', 'ROAD LOAD  ·  +' + pts + '  ·  +6 s');
+  audio.chime();
+  audio.pickup();
+  shake = Math.max(shake, 0.5);
+  hitStop = Math.max(hitStop, 0.06);
+  truckBed(bedV);
+  for (let i = 0; i < 26; i++) {
+    const a = rnd(0, 6.28);
+    grainPool.spawn(bedV.x, bedV.y + rnd(0, 1.2), bedV.z,
+      Math.cos(a) * rnd(3, 9), rnd(7, 15), Math.sin(a) * rnd(3, 9),
+      rnd(1.4, 2.2), rnd(0.9, 1.5), 0xffe07a, 24);
+  }
+  for (let i = 0; i < 16; i++) {
+    strawPool.spawn(bedV.x + rnd(-2, 2), bedV.y + rnd(0, 1.5), bedV.z + rnd(-2, 2),
+      rnd(-6, 6), rnd(2, 8), rnd(-6, 6), rnd(0.8, 1.4), rnd(0.6, 1.1), 0xffe08a, 20);
+  }
+  toast('Road load banked  ·  +6 s of daylight', 1900);
+  if (state.delivered >= lv().target && !state.finished) endGame('win');
+}
+function truckStep(dt) {
+  if (!truck.on) return;
+  const active = state.started && !state.finished && !state.over && state.intro <= 0;
+  /* ---- run the circuit ---- */
+  if (truck.st === 'drive') {
+    const p = TRUCK_PATH[truck.wp];
+    const dx = p[0] - truck.x, dz = p[1] - truck.z;
+    const d = Math.hypot(dx, dz);
+    truck.yaw = lerpAngle(truck.yaw, Math.atan2(dx, dz), 1 - Math.exp(-3.2 * dt));
+    if (d < 1.4) {
+      if (TRUCK_STOPS.indexOf(truck.wp) >= 0) {
+        truck.st = 'wait';
+        truck.t = lv().truckWait || 14;
+        if (active && !truck.told) {
+          truck.told = true;
+          toast('GRAIN TRUCK stopping - pull alongside and hold E', 2600);
+        }
+      } else truck.wp = (truck.wp + 1) % TRUCK_PATH.length;
+    } else {
+      const spd = Math.min(16, 3 + d * 0.9);
+      truck.x += Math.sin(truck.yaw) * spd * dt;
+      truck.z += Math.cos(truck.yaw) * spd * dt;
+      if (Math.random() < dt * 9) {
+        puffPool.spawn(truck.x - Math.sin(truck.yaw) * 6, 0.5, truck.z - Math.cos(truck.yaw) * 6,
+          rnd(-1.5, 1.5), rnd(0.6, 1.6), rnd(-1.5, 1.5), rnd(0.9, 1.6), rnd(0.4, 0.8), 0xb9a57c, -0.4);
+      }
+    }
+  } else {
+    truck.t -= dt;
+    if (truck.t <= 0) {
+      truck.st = 'drive';
+      truck.wp = (truck.wp + 1) % TRUCK_PATH.length;
+      finishTruckLoad();
+    }
+  }
+  truckG.position.set(truck.x, 0, truck.z);
+  truckG.rotation.y = truck.yaw;
+  truckG.visible = true;
+  const waiting = truck.st === 'wait' && active;
+  const pulse = 0.5 + 0.5 * Math.sin(clockT * 4.2);
+  truckBeacon.material.emissive.setRGB(waiting ? 0.35 + pulse * 0.65 : 0.06,
+    waiting ? 0.18 + pulse * 0.3 : 0.03, 0);
+  truckGate.rotation.x = damp(truckGate.rotation.x, waiting ? 1.15 : 0, 5, dt);
+  const hs = damp(truckHeap.scale.y, 0.02 + clamp(truck.heap, 0, 1) * 0.9, 3, dt);
+  truckHeap.scale.y = hs;
+  truckHeap.position.y = 1.5 + hs * 0.5;   /* keep the heap sitting on the deck */
+  truckPad.visible = waiting;
+  truckBeam.visible = waiting;
+  if (waiting) {
+    truckPad.position.set(truck.x, 0.12, truck.z);
+    truckBeam.position.set(truck.x, 13, truck.z);
+    truckPad.material.opacity = 0.22 + 0.22 * pulse;
+    truckBeam.material.opacity = 0.09 + 0.07 * pulse;
+    truckBeam.rotation.y = -clockT * 0.9;
+  }
+  /* ---- take the load ---- */
+  const d = Math.hypot(harv.position.x - truck.x, harv.position.z - truck.z);
+  const canLoad = waiting && d < 18 && state.tank > 0.4 && !unloading &&
+    Math.abs(state.speed) < 9 && !!keys.KeyE;
+  if (canLoad) {
+    const rate = state.tankCap / 1.7;
+    const put = Math.min(state.tank, rate * dt);
+    state.tank -= put;
+    truck.amt += put;
+    truck.heap = clamp(truck.heap + put / Math.max(1, state.tankCap) * 1.6, 0, 1);
+    pipeTip.getWorldPosition(tipT);
+    truckBed(bedV);
+    const T = clamp(tipT.distanceTo(bedV) / 22, 0.45, 1.5);
+    for (let s = 0; s < 20; s++) {
+      const f = rnd(0, 0.5);
+      const sx = tipT.x + (bedV.x - tipT.x) * f, sy = tipT.y + (bedV.y - tipT.y) * f,
+        sz = tipT.z + (bedV.z - tipT.z) * f;
+      grainPool.spawn(sx + rnd(-0.3, 0.3), sy + rnd(-0.3, 0.3), sz + rnd(-0.3, 0.3),
+        (bedV.x - tipT.x) / T + rnd(-1.2, 1.2),
+        (bedV.y - tipT.y) / T + 0.5 * 26 * T,
+        (bedV.z - tipT.z) / T + rnd(-1.2, 1.2),
+        rnd(1.5, 2.6), T * 1.1 + rnd(0.05, 0.25),
+        Math.random() < 0.45 ? 0xffe686 : 0xffd44e, 26);
+    }
+    truck.pourT -= dt;
+    if (truck.pourT <= 0) {
+      truck.pourT = 0.18;
+      audio.pour();
+      puffPool.spawn(bedV.x + rnd(-1.5, 1.5), bedV.y, bedV.z + rnd(-1.5, 1.5),
+        rnd(-2, 2), rnd(1, 2.4), rnd(-2, 2), rnd(1.3, 2.2), rnd(0.5, 0.9), 0xf2d894, -0.7);
+    }
+    if (state.tank <= 0.05) finishTruckLoad();
+  } else if (truck.amt > 0) {
+    finishTruckLoad();
+  }
+}
+
 /* ============================== combine harvester ============================== */
 /* R20: the combine was the darkest object in a bright golden frame.  Two fixes:
    (a) every body panel carries a low emissive of its own hue, so it can never
@@ -4235,6 +4711,8 @@ const ui = {
   swarmRow: $('swarmRow'), swarmTxt: $('swarmTxt'),
   weedRow: $('weedRow'), weedTxt: $('weedTxt'),
   crateRow: $('crateRow'), crateTxt: $('crateTxt'),
+  hogRow: $('hogRow'), hogTxt: $('hogTxt'),
+  truckWrap: $('truckWrap'), truckTxt: $('truckTxt'), truckFill: $('truckFill'), truckLbl: $('truckLbl'),
   stormWrap: $('stormWrap'), stormTxt: $('stormTxt'), stormFill: $('stormFill'), stormLbl: $('stormLbl'),
   rainVig: $('rainVig'),
   pwWrap: $('pwWrap'), pwLbl: $('pwLbl'), pwT: $('pwT'), pwFill: $('pwFill'),
@@ -4295,7 +4773,14 @@ const CONTRACTS = [
   /* R24: the storm contract is a live "keep it under" - it breaks the moment the
      cell has flattened too much of the plot, so it rewards beating the rain */
   { id: 'lodged', label: L => 'Lodge less than ' + (L.cells > 1800 ? 12 : 9) + '% of the plot',
-    need: () => 1, pts: 1400, avail: L => !!L.storm }
+    need: () => 1, pts: 1400, avail: L => !!L.storm },
+  /* R28: the two new systems each carry a contract of their own */
+  { id: 'hog', label: L => 'Sound the horn on ' + Math.min(8, L.hog | 0) + ' hogs',
+    need: L => Math.min(8, L.hog | 0), pts: 1200, avail: L => (L.hog | 0) > 0 },
+  { id: 'truck', label: L => 'Take ' + (L.truckWait > 15 ? 2 : 1) + ' road load' + (L.truckWait > 15 ? 's' : '') + ' from the truck',
+    need: L => (L.truckWait > 15 ? 2 : 1), pts: 1500, avail: L => !!L.truck },
+  { id: 'hogclean', label: () => 'Lose fewer than 40 cells to the hogs',
+    need: () => 1, pts: 1300, avail: L => (L.hog | 0) > 0 }
 ];
 function pickContracts(L) {
   const pool = CONTRACTS.filter(c => c.avail(L));
@@ -4514,6 +4999,31 @@ function mapDraw() {
       mctx.fill();
     }
   }
+  /* R28: the sounder (rust dots) and the grain truck (an amber square, bigger
+     and blinking when it is stopped for a load) */
+  if (hogList.length) {
+    mctx.fillStyle = '#c9744a';
+    for (const h of hogList) {
+      mctx.beginPath();
+      mctx.arc(mp(h.x), mp(h.z), 2.1, 0, 7);
+      mctx.fill();
+    }
+  }
+  if (truck.on) {
+    const tx = mp(truck.x), ty = mp(truck.z);
+    const bl = truck.st === 'wait' ? (0.55 + 0.45 * Math.sin(clockT * 6)) : 0.75;
+    mctx.fillStyle = 'rgba(255,176,46,' + bl.toFixed(2) + ')';
+    mctx.fillRect(tx - 3.4, ty - 3.4, 6.8, 6.8);
+    mctx.strokeStyle = 'rgba(60,32,0,.9)';
+    mctx.lineWidth = 1;
+    mctx.strokeRect(tx - 3.4, ty - 3.4, 6.8, 6.8);
+    if (truck.st === 'wait') {
+      mctx.beginPath();
+      mctx.arc(tx, ty, 6 + Math.sin(clockT * 6) * 1.4, 0, 7);
+      mctx.strokeStyle = 'rgba(255,214,110,.85)';
+      mctx.stroke();
+    }
+  }
   if (riv.on) {
     const rx = mp(riv.x), ry = mp(riv.z);
     mctx.fillStyle = '#5aa0ff';
@@ -4593,6 +5103,8 @@ function beginGame(withAuto) {
   /* R18: name the new threat for the level, once the intro banner has cleared */
   if (L.rival) setTimeout(() => { if (state.started) toast('RIVAL FARM is hauling to the same barn - beat it', 2200); }, 5200);
   if (L.weed) setTimeout(() => { if (state.started) toast(L.weed + ' TUMBLEWEEDS ON THE PLOT - swerve or smash them', 2200); }, 6200);
+  if (L.hog) setTimeout(() => { if (state.started) toast(L.hog + ' WILD HOGS IN THE CROP - sound the horn with H', 2400); }, 4200);
+  if (L.truck) setTimeout(() => { if (state.started) toast('GRAIN TRUCK on the ring road - catch its stop for a road load', 2600); }, 5200);
   audio.chime();
 }
 
@@ -4675,7 +5187,9 @@ function openMenu() {
     'NINE', 'TEN', 'ELEVEN', 'TWELVE', 'THIRTEEN', 'FOURTEEN', 'FIFTEEN', 'SIXTEEN',
     'SEVENTEEN', 'EIGHTEEN', 'NINETEEN', 'TWENTY', 'TWENTY-ONE', 'TWENTY-TWO',
     'TWENTY-THREE', 'TWENTY-FOUR', 'TWENTY-FIVE', 'TWENTY-SIX', 'TWENTY-SEVEN',
-    'TWENTY-EIGHT', 'TWENTY-NINE', 'THIRTY'];
+    'TWENTY-EIGHT', 'TWENTY-NINE', 'THIRTY', 'THIRTY-ONE', 'THIRTY-TWO',
+    'THIRTY-THREE', 'THIRTY-FOUR', 'THIRTY-FIVE', 'THIRTY-SIX', 'THIRTY-SEVEN',
+    'THIRTY-EIGHT', 'THIRTY-NINE', 'FORTY'];
   const tn = words[LEVELS.length] || LEVELS.length;
   $('tagLine').innerHTML = tn + ' FIELDS &middot; TWO CONTRACTS EACH &middot; BEAT THE SUN';
   selLv = Math.min(selLv, LEVELS.length - 1);
@@ -4703,6 +5217,7 @@ addEventListener('keydown', (e) => {
   if (!keys[e.code]) {
     const menuOpen = !ui.start.classList.contains('hide');
     if (e.code === 'KeyE') tryUnload();
+    if (e.code === 'KeyH') honkHorn();
     if (e.code === 'Digit1') setCam('follow');
     if (e.code === 'Digit2') setCam('over');
     if (e.code === 'Digit3') setCam('cine');
@@ -4720,7 +5235,11 @@ addEventListener('keydown', (e) => {
     }
   }
   keys[e.code] = true;
-  if (!state.started && !ui.done._open &&
+  /* R28: the arrows navigate the level grid, so they must NOT also start the
+     run - before this, pressing Down in the menu selected a field and then
+     instantly launched field 1. */
+  const navKey = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].indexOf(e.code) >= 0;
+  if (!state.started && !ui.done._open && !navKey &&
       (e.code === 'Enter' || e.code === 'Space' || 'KeyW KeyS ArrowUp ArrowDown'.indexOf(e.code) >= 0)) {
     if (!ui.start.classList.contains('hide')) beginGame(false);
   }
@@ -4900,7 +5419,11 @@ let cineAngle = 0, camFov = 58, camZoom = 1;
    machine that does anything - hidden behind the body.  It is now low, close
    and looking further down the swath, so the reel, the cut line and the chaff
    are the subject of every frame. */
-const CAM_Y = 12.0, CAM_D = 14.4, CAM_A = 6.5, CAM_X = 15.6;
+/* R28: the chase rig sat 14.4 units behind and 12 up, which at 720p put the
+   machine across a third of the frame and hid the crop it was about to cut.
+   The whole rig is pulled back and up and the look-at point is thrown further
+   ahead, so the player can read the swath, the pests and the headland. */
+const CAM_Y = 14.6, CAM_D = 18.6, CAM_A = 9.5, CAM_X = 16.4;
 /* polar follow state (R17): azimuth around the machine, distance and height */
 let camAz = Math.PI, camDist = CAM_D, camHt = CAM_Y, camInit = false;
 const wantPos = new THREE.Vector3(), wantLook = new THREE.Vector3();
@@ -5433,7 +5956,19 @@ function breakCombo() {
 function tryUnload() {
   if (unloading || !state.started || state.finished || state.over) return;
   if (state.tank < state.tankCap * 0.06) { toast('Tank is empty'); return; }
-  if (harv.position.distanceTo(UNLOAD) > 17) { toast('Drive up to the barn'); return; }
+  /* R28: the barn always wins when you are standing on its pad; the grain
+     truck is the alternative when the yard is too far away. */
+  if (harv.position.distanceTo(UNLOAD) > 17) {
+    if (truck.on && truck.st === 'wait' &&
+        Math.hypot(harv.position.x - truck.x, harv.position.z - truck.z) < 20) {
+      toast('Hold E alongside the truck to hand over the load', 1800);
+    } else if (truck.on) {
+      toast('No barn here - catch the grain truck or drive to the barn');
+    } else {
+      toast('Drive up to the barn');
+    }
+    return;
+  }
   unloadAmt = state.tank;
   unloading = true;
   toast('Unloading grain', 1200);
@@ -6106,6 +6641,38 @@ function updateHUD() {
     ui.weedTxt.textContent = near ? near + ' nearby' : weedList.length + ' on the plot';
     ui.weedTxt.style.color = near > 1 ? '#ff8f6b' : '#ffcf3a';
   }
+  /* R28: the sounder - how many are out there, how much crop they have taken,
+     and whether the horn is ready */
+  const hasHog = hogCount() > 0;
+  ui.hogRow.style.display = hasHog ? '' : 'none';
+  if (hasHog) {
+    let near = 0;
+    for (const h of hogList) {
+      if (Math.hypot(h.x - harv.position.x, h.z - harv.position.z) < 26) near++;
+    }
+    ui.hogTxt.textContent = hornCd > 0
+      ? near + ' near  ·  horn ' + hornCd.toFixed(0) + 's'
+      : near ? near + ' nearby  ·  H to honk' : hogList.length + ' on the plot';
+    ui.hogTxt.style.color = near > 2 ? '#ff8f6b' : hogRuined > hogAllowance() * 0.6 ? '#ffcf3a' : '#e8b48a';
+  }
+  /* R28: the grain truck - distance, whether it is stopped, and its clock */
+  ui.truckWrap.style.display = truck.on ? '' : 'none';
+  if (truck.on) {
+    const td = Math.round(Math.hypot(truck.x - harv.position.x, truck.z - harv.position.z));
+    /* short strings only: the panel is 200 px wide and a long label + a long
+       value used to run straight off the right edge */
+    if (truck.st === 'wait') {
+      ui.truckLbl.textContent = 'TRUCK ' + td + ' m';
+      ui.truckTxt.textContent = td < 18 ? 'HOLD E' : 'LEAVES ' + Math.ceil(truck.t) + 's';
+      ui.truckTxt.style.color = td < 18 ? '#b6f07e' : '#ffc45a';
+      ui.truckFill.style.width = (clamp(truck.t / (L.truckWait || 14), 0, 1) * 100).toFixed(0) + '%';
+    } else {
+      ui.truckLbl.textContent = 'TRUCK';
+      ui.truckTxt.textContent = 'en route ' + td + ' m';
+      ui.truckTxt.style.color = '#c8bda0';
+      ui.truckFill.style.width = '0%';
+    }
+  }
   /* R23: crates left on the plot, and the active power-up with its clock */
   const hasCrate = (L.crate | 0) > 0;
   ui.crateRow.style.display = hasCrate ? '' : 'none';
@@ -6194,6 +6761,19 @@ function updateHUD() {
     ui.m3.textContent = (cutOk ? '✓ ' : '★ ') + Math.round(L.third * 100) + '% CUT';
   }
 
+  /* R28: the hog contract ticks live too - it dies once the sounder has
+     rooted up more than the allowance */
+  if (state.started && !state.finished && hogCount()) {
+    for (const c of state.contracts) {
+      if (c.def.id !== 'hogclean' || c.done || c.dead) continue;
+      c.have = Math.max(0, hogAllowance() - hogRuined);
+      if (hogRuined >= hogAllowance()) {
+        c.dead = true;
+        audio.fail();
+        toast('THE HOGS HAVE RUINED THE PLOT', 1800);
+      }
+    }
+  }
   /* R24: the storm contract ticks live - it is safe while the plot is clean and
      it dies the instant the cell has flattened more than the limit */
   if (storm.on && state.started && !state.finished) {
@@ -6561,6 +7141,8 @@ function startLevel(i) {
   state.contracts = pickContracts(L);
   crowsReset(L.crows | 0);
   weedsReset(L.weed | 0);
+  hogReset(L.hog | 0);
+  truckReset(!!L.truck);
   rivalReset(L.rival ? L.target : 0);
   unloading = false; pipeSwing = 0; pipeYaw = pipeRest; pipePitch = 0;
   pipeGroup.rotation.set(0, pipeRest, 0);
@@ -6584,6 +7166,13 @@ function startLevel(i) {
 /* ============================== boot & loop ============================== */
 applySkin(clamp(save.skin | 0, 0, SKINS.length - 1));
 selLv = firstPlayable();
+/* test aid: #lv17 opens the level-select card on field 17 (with #all it is
+   unlocked); #lv17go jumps straight into it */
+{
+  const m = /lv(\d+)(go)?/.exec(location.hash || '');
+  if (m) selLv = clamp(+m[1] - 1, 0, LEVELS.length - 1);
+  window.__selLv = (n) => { selLv = clamp(n | 0, 0, LEVELS.length - 1); startLevel(selLv); renderMenu(); };
+}
 startLevel(selLv);
 openMenu();
 
@@ -6719,6 +7308,8 @@ function tick() {
   rivStep(sdt);
   crateStep(sdt);
   stormStep(sdt);
+  hogStep(sdt);
+  truckStep(sdt);
   if (state.turbo > 0) state.turbo = Math.max(0, state.turbo - sdt);
   if (state.magnet > 0) state.magnet = Math.max(0, state.magnet - sdt);
   sheafStep();
@@ -6741,8 +7332,10 @@ function tick() {
   hudT += dt;
   if (hudT > 0.08) {
     hudT = 0; updateHUD();
-    /* R24: the storm moves, so the minimap has to be redrawn while it is live */
-    if (storm.on && state.started) mapDraw();
+    /* R28: the minimap used to be redrawn ONLY while a storm was live, so the
+       crows, the rival, the sheaves and the new truck all sat frozen on it.
+       It is a 110 px blit; redraw it every tick. */
+    if (state.started) mapDraw();
   }
   fps = fps * 0.93 + (1 / Math.max(dt, 0.0001)) * 0.07;
   fpsT += dt;
