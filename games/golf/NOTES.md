@@ -1,120 +1,104 @@
 # golf — NOTES
 
-## Iteration 32 (R28 — NEW CONTENT: two new systems + four new holes)
+## Iteration 33 (R29 — the picture was lying: contrast, legibility, UI)
 
-Brief: add real content; everything old keeps working. Played it with 20+ frames (menu, hole 1 tee
-and a real drag putt, holes 9/13/21, all four new holes, a scripted jump probe on hole 23, the
-level grid at 25 holes, a sweep of holes 0/5/9/13/17/19/24 for errors).
+Brief this round: fun and depth. Time ran out before any new mode could be built, so this round
+spent its budget on the thing every screenshot proved was wrong first: **the game was washing
+itself out**. Every late hole was a milky white soup, the gates were invisible as targets, and a
+quarter of the level-select grid was clipped. Fixing those is worth more than one more hazard.
+Played with 17 frames: menu, tee-off, a real drag putt on hole 1, holes 9/12/19/20/21/22/23/24/25,
+the sink celebration, SHARD RUSH, level select, scorecard, and a scripted sweep that loads all 25
+holes (`sweep` eval, all 25 built with zero errors).
 
-### The 10 worst problems at the start of this round
-1. **No new content since R23.** 21 holes, every mechanic already shipped; a round felt like a
-   re-run of the same twelve ideas.
-2. **Every hazard pushes in a FIXED direction** (vent, gust, rail, door). Nothing curves a line,
-   so the optimal shot is always a straight one.
-3. **Nothing in the air is a target.** Jumps are blind: the arc beads tell you where to land but
-   there is nothing to hit on the way.
-4. **Hole 23 (first draft) was unsolvable**: a ramp + a boost pad fired the ball 10-20 m into
-   space every time. Found by probing `__M.probe()` six times per shot, not by looking.
-5. **A boost that only guarantees a minimum speed does nothing to a fast ball** — the first gate
-   implementation (`add = max(0, power - cur)`) was invisible at 0.8 power.
-6. **A wall in the middle of a ramp** (my far-end wall on hole 23) bounced a 9 m/s ball backwards
-   and 3 m into the air. The collider list is not cosmetic.
-7. **Level select broke at 25 holes**: 7x3 tiles is exactly 21, so holes 22-25 sat under the
-   scroll fade looking like a rendering fault.
-8. **New hazards bloomed into white blobs** at the play camera (ring emissive 1.15 + additive
-   membrane + halo): LESSONS says keep emissive ~1.0 and it still took two passes.
-9. **The map legend and minimap knew nothing about the new systems** — a hazard the map cannot
-   draw is a hazard the player cannot plan.
-10. **Nothing in the UI mentioned the new mechanics** (menu chip still said WINDMILLS/LOOPS/RAILS).
+### The 10 worst problems I could see at the start of this round
+1. **Bloom fired on the turf, not on the neon.** Threshold 1.12 is *below* the luminance of
+   sunlit mint, so every hole bloomed: fairways went pastel-white, hazard edges dissolved, and on
+   hole 25 the cup vanished entirely.
+2. **Exposure 1.17 on a 3.7 sun + 1.18 fill clipped the whole value range.** Shadows had no shape,
+   the sand and turf were the same value, and "pastel" had turned into "bleached".
+3. **Hole 25 (the finale) read as a bug**: two white discs, no visible pin, no readable lane.
+4. **Solar gates were invisible as targets.** A ring seen from the play camera is a circle lying on
+   the green; nothing said "roll THROUGH here" or "it throws you that way".
+5. **Level select clipped its own content**: 25 holes is four rows of seven and the fourth row sat
+   under the scroll fade, so holes 22-25 looked like a rendering fault.
+6. **Framing after a short putt wastes the frame**: bottom third is empty tee apron, ball in the
+   lower-left, ~30 % of the picture is bare regolith (holes 1, 21, 25).
+7. **Hole 23's far catch wall** is still a purple slab that hides the pin at a low pitch.
+8. **No third mode.** SHARD RUSH is the only alternative to ROUND; the RINGS idea is still unshipped.
+9. **Gates and spin decks are still absent from holes 1-21**, so a lazy player never meets them
+   before hole 22.
+10. **No replay system beyond per-hole bests**: no daily seed, no modifiers, no fail state other
+    than the stroke cap, no run-level stakes.
 
 ### What changed
-- **SPIN DECK (new hazard).** `spinDisc(x,y,z,r,spin)` — a bolted turntable with a rotating
-  spoke rotor, hub, three direction arrows and a swirl wash. Grounded balls inside it get a
-  TANGENTIAL throw (`spin*3.1*(0.35+0.65k)`) plus a small inward pull, capped at 13 m/s so it can
-  never become a centrifuge. The rotor speeds up while the ball is on it. It is the first hazard
-  that makes a straight shot the WRONG shot.
-- **SOLAR GATE (new mechanic).** `boostGate(x,y,z,yaw,r,power)` — a ring of light with fins, flow
-  arrows and a membrane. Crossing its plane ADDS its power on top of the arrival speed (cap
-  16.5), with a flash, a chime that rises per hit, sparks, fov kick and shake; in SHARD RUSH it
-  pays 150 pts. The cooldown lives on the BALL (`b.gateCd`), never on the gate, so an aim-preview
-  pass cannot eat the real shot's boost — and the preview runs the same code, so the dotted arc
-  already bends through a gate.
-- **FOUR NEW HOLES (course is now 25 holes, par 103):**
-  - **22 SPIN CYCLONE** (par 4) — two counter-rotating decks across the lane; the middle is the
-    worst place to be.
-  - **23 SOLAR GATES** (par 4) — teaches the ring: two ground gates feed speed into a ramp, and a
-    third gate hangs IN THE AIR over a crevasse. A 0.55-power putt threads it and sinks.
-  - **24 TWIN CYCLONES** (par 5) — big opposing decks, a rift, a boulder, a pod, a gate and a
-    launch pad to a side green.
-  - **25 THE LAST ORBIT** (par 6) — door, twin decks, a gust lane, a ramp with a gate over the
-    rift, a lift, a boulder, a pod: the whole toolkit.
-- **The map learns the new systems (9).** Minimap glyphs for both (a swirl arrow ring, a bar
-  across the lane), legend entries, and two new aim-path briefings ("◎ SOLAR GATE — IT THROWS YOU
-  ON", "◉ SPIN DECK — IT WILL CURL YOUR LINE").
-- **Level select fits 25 holes (7).** Tiles compacted (padding, type scale, 1-line tips) so four
-  rows of seven sit above the gear strip.
-- **Tuned (8).** Gate ring 1.15→0.85 emissive, membrane 0.15→0.09, halo 3.6r→2.9r at 0.11; deck
-  hub 1.15→0.8, wash 0.18→0.11, rim 1.2→0.9. The menu chip now reads SPIN DECKS · SOLAR GATES.
+- **Bloom retuned as a system (1).** Threshold 1.12 → 1.62, radius 0.60 → 0.52, base strength
+  0.28 → 0.22 (boost peak 0.50 → 0.48). Bloom now only fires on genuinely emissive things —
+  gates, shards, pylons, the sink — and the course keeps its value structure. Verified on holes 1,
+  21, 23, 24, 25: the spin decks now read as a brown deck and a cyan deck instead of two white
+  blobs, and the pin on 25 is visible from the tee.
+- **Exposure 1.17 → 1.05 (2).** The turf is green again, sand is warmer than turf, cast shadows
+  have an edge. No re-lighting was needed; the rig was fine, the lens was not.
+- **Solar gates got a GROUND CORRIDOR (4).** New `gateCorrTex` (edge rails + throat + forward
+  chevron) painted under every gate, in the gate's own colour, pulsing gently. It is added inside
+  `boostGate` at `-y`, so it lands on whatever platform is below the ring — air gates over a rift
+  now mark the landing lane too. The line you must hit is drawn on the green.
+- **Level select fits 25 holes for real (5).** Locked-tile tips clamped to one line (they were the
+  only vertical slack) plus tighter line-height: four rows of seven sit clear of the gear strip in
+  a 720 px window, nothing under a fade.
+- **Framing floor investigated and REVERTED (6).** 8.0 → 9.6 m was tried and shot: the extra
+  distance shrank the ball (the one thing you must read) and did not remove the near apron. The
+  comment in `framingDist` now records the attempt so R30 does not repeat it. The real fix is
+  per-hole camera angles + dressing the near wedge, not a global distance.
 
-### Still weak (honest — the next round starts here)
-1. **Gate physics is still not tuned as a system.** A gate-fed ball clears a 17 m lane easily, so
-   holes 23/25 needed a raised FAR WALL (h 1.5) as a catch. That wall hides the pin at a low
-   camera pitch and reads as a purple slab. The right fix is a shorter ramp + a lower gate power,
-   and a real long-jump hole built around measured ranges, not around a catch wall.
-2. **Spin decks have no ceiling on how much they help.** Riding one is usually faster than
-   avoiding one, so they are a shortcut rather than a hazard. Needs a "the swirl costs you the
-   line" case (e.g. a deck in front of the cup).
-3. **Nobody has played a full 25-hole round.** Every sink test still uses scripted `__M.fire`.
-4. **The 25-40 % empty regolith framing problem is unchanged** (R27 item 1) and holes 22-25 inherit
-   it; the new decks fill the middle of the lane but not the near wedge.
-5. **The floating greens / upper platforms are still appliances** (R27 item 2) — hole 24's side
-   green is the same box with a lid.
-6. **The Earth is still a pale washed ball** (R27 item 3).
-7. **No third mode.** SHARD RUSH is the only alternative; a hoops/skill-shot mode was scoped and
-   cut for time — the gate system is most of the machinery for it.
-8. **Gate and deck are not yet used by any of the first 21 holes**, so a player who unlocks
-   lazily may never see them before hole 22.
-9. **No daily seed, no modifiers, no fail state beyond the stroke cap** (unchanged from R27).
-10. **Scorecard and end panels are still plain tables** (R27 item 10).
+### Still weak (honest — R30 starts here)
+1. **Nothing new was added to the game this round.** Zero new holes, mechanics or modes; the value
+   was repair, not content. R30 should ship ONE of: the RINGS skill-shot mode (the gate system is
+   80 % of the machinery), a daily/seeded modifier run, or three new holes.
+2. **The empty near wedge is still there** (old problem, now measured, not fixed). Holes 1, 21, 25
+   all put 25-35 % of the frame in bare regolith and the rest in empty tee turf. Needs per-hole
+   camera pitch/angle tuning plus scenery in the near wedge, not a camera constant.
+3. **Hole 23's catch wall** still hides the pin. The honest fix is a shorter ramp + a lower gate
+   power, then a measured long-jump hole built from real ranges.
+4. **Gates/spin decks still unused before hole 22.** Two or three of holes 15-21 should teach them.
+5. **No fail state, no stakes.** ROUND mode cannot be lost except by the stroke cap; there is no
+   reason to feel tension on a hole.
+6. **The HUD is a wall of eight chips** and the goal is stated twice ("SINK IN 5" panel + TARGET
+   PAR chip). It should collapse to one objective line plus a compact stat strip.
+7. **The Earth is still a pale washed ball** (open since R27) and the ball itself is small and
+   low-contrast against pale turf at the play camera.
+8. **Nobody has played a full 25-hole round.** Every sink test still uses scripted `__M.sink`.
+9. **Scorecard and end panels are still plain tables** (open since R27).
+10. **No sound pass this round** — nothing regressed, but the putt/sink/hazard cues were not
+    re-checked against the new picture.
+
+## Iteration 32 (R28 — new content: spin decks, solar gates, holes 22-25)
+`spinDisc` (tangential throw, first hazard that makes a straight shot the wrong shot), `boostGate`
+(additive speed with a per-BALL cooldown so the aim preview cannot eat the real shot), four new
+holes to 25 (par 103), map glyphs + legend for both, level grid compacted to fit. Its honest list
+(gate tuning, decks as shortcuts, no full round, empty framing, appliance greens, washed Earth, no
+third mode, gates unused early, no modifiers, plain tables) is what R29 attacked — legibility first.
 
 ## Iteration 31 (R27 — art direction: value, materials, ground, effects)
-The plain stopped being a mottled lavender sheet (the dark maria/annulus ovals are gone; relief now
-comes from geometry), the value ladder was fixed (turf #4fb98d, regolith 0xc3bfd6, boulders
-0x5f5b78), bunkers became bowls with a berm, dust became soft gaussian billboards instead of hard
-white boxes, the sink became a 6.6 m hero shot with a confetti fountain out of the cup, the
-hole-intro toast became a goal line, pylons became lamps, the skyline got three aerial-perspective
-bands and the menu footer became legible. Its honest list (empty framing, appliance greens, washed
-Earth, flat mid-ground, no new content, plain tables) is what R28 attacked — content only.
+Value ladder fixed (turf/regolith/boulders separated), bunkers became bowls, dust became soft
+billboards, the sink became a 6.6 m hero shot, pylons became lamps, aerial-perspective bands.
 
 ## Iteration 30 (R26 — bugs, controls, camera, game feel)
-Fixed the near-black paper-scrap rocks, anchored the Earth out from under the menu scrim, made
-SELECT HOLE 7x3, made every modal close every other one, added speed streaks driven by real ball
-speed, gave the bunkers a berm, shrank the turn ring.
+Anchored rocks, SELECT HOLE 7x3, one modal at a time, speed streaks from real ball speed, bunker
+berms, smaller turn ring.
 
 ## Iteration 29 (R25 — full playthrough polish)
-Daylight pass on regolith/boulders/hull, hemi fill, fog and exposure; a full 21-row scorecard in
-two columns; a pin-following camera ceiling; stretched trail beads and roll dust; BEST/MEDAL chips;
-grey locked gear.
-
-## Iteration 28 (R24 — light, HUD, camera, juice, scorecard)
-Exposure/fill lift, a full scorecard, menu chips 11 → 7.
-
-## Iteration 27 (R23 — new content)
-MAG RAILS, CRACKER BOULDERS, holes 19-21 (SHATTER POINT, MAG RAIL, SMASH AND RUN), the 7th ball
-QUASAR CORE, map glyphs and legend entries.
+Daylight pass, 21-row scorecard in two columns, pin-following camera ceiling, stretched trail
+beads, BEST/MEDAL chips, grey locked gear.
 
 ## History (earlier rounds, summarised)
-- **R22** — art direction: mid-ground band, pylons are lamps, messages docked left.
-- **R21** — ball livery, turn ring, cup beacon. **R20** — regolith void, sink celebration, one
-  modal at a time. **R19** — live hole map, hazard briefing, visible gust lanes.
+- **R24** — light, HUD, camera, juice, full scorecard. **R23** — mag rails, cracker boulders,
+  holes 19-21, QUASAR CORE.
+- **R22** — art direction. **R21** — ball livery, turn ring, cup beacon. **R20** — regolith void,
+  sink celebration, one modal at a time. **R19** — live hole map, hazard briefing, gust lanes.
 - **R18** — crumble bridges, holes 16-18. **R17** — Earth relit, regolith rebuilt, power gauge.
 - **R16** — bugs, camera, first ten seconds. **R15** — analytic framing, lane yaw, level select.
 - **R14** — moon points, hot streak, ranks, reactive sound. **R12** — lighting/art pass.
-- **R11** — camera around the ball, world relit. **R10** — ghost comet, end-card loop, scorecard.
-- **R09** — camera, hazard legibility, rush depth, rift geometry.
-- **R08** — SHARD RUSH mode, jet vent, rogue pod drifter, rifts, holes 10-12.
-- **R07** — grade pass, faceted crystals, light masts. **R06** — controls, first ten seconds.
-- **R05** — compact HUD, contact disc, shards as a mulligan, gear perks.
-- **R04** — collectible goal, unlocks, ball skins, horizon rocks, sink beam.
-- **R01-R03** — first build: nine holes, level select, moon theme, windmill/loop/mover, audio,
-  particles, bloom, hit-stop, IBL, confetti.
+- **R11** — camera around the ball. **R10** — ghost comet, end-card loop, scorecard.
+- **R09** — camera, hazard legibility, rush depth. **R08** — SHARD RUSH, jet vent, pods, rifts.
+- **R07** — grade pass, crystals, light masts. **R06** — controls. **R05** — HUD, shards as a
+  mulligan, gear perks. **R04** — collectibles, unlocks, skins. **R01-R03** — first build.
