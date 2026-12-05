@@ -173,8 +173,10 @@
   .kv{display:flex;justify-content:center;gap:26px;font-size:15px;color:#ffd9ad;margin-top:6px;flex-wrap:wrap}
   .kv b{color:#fff2d6}
   .title2{font-size:clamp(26px,4.6vw,40px);letter-spacing:.1em;text-align:center}
-  .ft{position:fixed;z-index:12;pointer-events:none;font-weight:bold;font-size:22px;letter-spacing:.03em;
-    text-shadow:0 3px 14px rgba(0,0,0,.6);transform:translate(-50%,-50%);animation:ftrise 1s ease-out forwards}
+  .ft{position:fixed;z-index:12;pointer-events:none;font-weight:800;font-size:24px;letter-spacing:.04em;
+    -webkit-text-stroke:3px rgba(28,10,26,.85);paint-order:stroke fill;
+    text-shadow:0 2px 0 rgba(28,10,26,.9), 0 4px 16px rgba(0,0,0,.75);
+    transform:translate(-50%,-50%);animation:ftrise 1s ease-out forwards}
   @keyframes ftrise{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}
     18%{opacity:1;transform:translate(-50%,-70%) scale(1.15)}
     100%{opacity:0;transform:translate(-50%,-190%) scale(1)}}
@@ -944,7 +946,11 @@ function haloRingTexture(){
   x.clearRect(0,0,256,256);
   for(let i=0;i<256;i++){
     const r = i/256*128;
-    const a = Math.exp(-Math.pow((r-100)/11,2))*0.9 + Math.exp(-Math.pow((r-100)/34,2))*0.20;
+    // round 11: the wide soft band used to fill the middle of the ring, so once
+    // bloom touched it a golden gate became a solid glowing BALL. Tight core +
+    // a narrow skirt, nothing inside the hole.
+    const a = Math.exp(-Math.pow((r-100)/8,2))*0.95 + Math.exp(-Math.pow((r-100)/19,2))*0.26
+            + (r>118 ? 0 : Math.exp(-Math.pow((r-100)/40,2))*0.05);
     x.strokeStyle = 'rgba(255,214,120,'+a.toFixed(3)+')';
     x.lineWidth = 2; x.beginPath(); x.arc(128,128,r,0,7); x.stroke();
   }
@@ -1719,11 +1725,16 @@ function buildWorld(idx, ext){
     // near layer: low dark shoulders that cross the bottom of the corridor and give
     // the balloon something to silhouette against without eating the sky
     const nightK = course.theme==='night' ? 2.3 : 1;
-    const nearCol = stoneTint(T).multiplyScalar(0.30*nightK).lerp(coolC, 0.20);
-    mkMesas(52, -24, 0.86, 7, 19, 5, 15, nearCol, idx*31+11);
+    // round 11: the near shoulder layer used to stand at z=-24 with crests up to
+    // y=19 — inside the flight lane and the same size on screen as the lethal
+    // stone. Players could not tell background rock from deadly rock, which is
+    // the single biggest source of "I did not see that" deaths. It is pushed back
+    // and DOWN, hazed cooler, so everything in the lane is unmistakably the stone.
+    const nearCol = stoneTint(T).multiplyScalar(0.26*nightK).lerp(coolC, 0.40);
+    mkMesas(52, -46, 0.86, 4.5, 12.5, 6, 17, nearCol, idx*31+11);
     // and a third, very near, dark skirt so the ground never meets the sky in a line
-    const skirtCol = stoneTint(T).multiplyScalar(0.17*nightK).lerp(coolC, 0.26);
-    mkMesas(30, -14, 0.93, 2.5, 7.5, 6, 17, skirtCol, idx*37+19);
+    const skirtCol = stoneTint(T).multiplyScalar(0.15*nightK).lerp(coolC, 0.42);
+    mkMesas(30, -26, 0.93, 2.0, 6.0, 6, 17, skirtCol, idx*37+19);
   }
 
   /* ---- ground ---- */
@@ -2003,20 +2014,24 @@ function buildWorld(idx, ext){
     // wears an ink outline. Value and hue separate them, so at speed your eye
     // always knows which silhouette is solid.
     const isNight = course.theme==='night';
-    const stoneCol = stoneTint(T).multiplyScalar(isNight?0.95:0.74).lerp(new THREE.Color('#e8a463'), 0.22);
+    // round 11: the old mix pushed the lethal stone toward #e8a463, which under the
+    // sun turned every lit face into a flat neon-orange card. The stone stays the
+    // BRIGHTEST thing in frame (the readability rule) but in a pale bone-sandstone
+    // hue, so it separates from the maroon canyon by VALUE and stays rock, not plastic.
+    const stoneCol = stoneTint(T).multiplyScalar(isNight?0.92:0.80).lerp(new THREE.Color('#f0dcc0'), 0.46);
     const mat = new THREE.MeshStandardMaterial({map:TEX.stone, color:stoneCol, roughness:0.98, metalness:0.0,
-      flatShading:true, emissive:stoneCol.clone().multiplyScalar(isNight?0.30:0.16)});
+      flatShading:true, emissive:stoneCol.clone().multiplyScalar(isNight?0.26:0.13)});
     const im = new THREE.Mesh(geo, mat);
     im.castShadow = true; im.receiveShadow = true;
     world.add(im);
-    world.add(outlineOf(geo, isNight?0.13:0.11));
+    world.add(outlineOf(geo, isNight?0.20:0.17));
     course.stoneMesh = im;
   }
   if(course.circles.length){
     const geo = new THREE.IcosahedronGeometry(1,1);
-    const bCol = stoneTint(T).multiplyScalar(course.theme==='night'?0.92:0.80).lerp(new THREE.Color('#e8a463'), 0.24);
+    const bCol = stoneTint(T).multiplyScalar(course.theme==='night'?0.90:0.84).lerp(new THREE.Color('#f0dcc0'), 0.44);
     const mat = new THREE.MeshStandardMaterial({map:TEX.stone, color:bCol, roughness:0.95, flatShading:true,
-      emissive:bCol.clone().multiplyScalar(0.14)});
+      emissive:bCol.clone().multiplyScalar(0.12)});
     const im = new THREE.InstancedMesh(geo, mat, course.circles.length);
     im.castShadow = true; im.receiveShadow = true;
     const oim = new THREE.InstancedMesh(geo, outlineMaterial(0.055), course.circles.length);
@@ -2129,8 +2144,12 @@ function buildWorld(idx, ext){
       g.computeVertexNormals();
       return g;
     })();
-    const bMat = new THREE.MeshStandardMaterial({color:0x8a5a3a, roughness:0.92, flatShading:true,
-      emissive:new THREE.Color(0x2a1408)});
+    // round 11: the sail used to be the same warm wood orange as the stone, so the
+    // single most lethal object in the game read as a plank of furniture. Blades are
+    // now a near-black ink silhouette with a hot gold leading edge — the only dark
+    // moving shape in a warm frame, so the sweep is unmistakable at any distance.
+    const bMat = new THREE.MeshStandardMaterial({color:0x2a1a26, roughness:0.85, metalness:0.1, flatShading:true,
+      emissive:new THREE.Color(0x120810)});
     const NB = course.rotors.reduce((a,r)=>a+r.bl, 0);
     const blades = new THREE.InstancedMesh(bladeGeo, bMat, NB);
     blades.castShadow = true; blades.frustumCulled = false;
@@ -2151,8 +2170,8 @@ function buildWorld(idx, ext){
     world.add(blades); world.add(course.bladeOutline); world.add(hubs);
     course.bladeMesh = blades;
     // glowing tip lamps: the danger line of the sweep, always visible
-    const tipGeo = new THREE.SphereGeometry(0.30, 8, 6);
-    const tips = new THREE.InstancedMesh(tipGeo, new THREE.MeshBasicMaterial({color:0xffd257}), NB);
+    const tipGeo = new THREE.SphereGeometry(0.46, 8, 6);
+    const tips = new THREE.InstancedMesh(tipGeo, new THREE.MeshBasicMaterial({color:0xffe08a}), NB);
     tips.frustumCulled = false; world.add(tips); course.tipMesh = tips;
   }
 
@@ -2486,13 +2505,18 @@ function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
 
 /* ---------- floating text (DOM, animated by CSS) ---------- */
 const _v = new THREE.Vector3();
+// round 11: the score pop used to land exactly on the balloon (the loudest,
+// busiest thing in frame) and was unreadable. It now floats out to the side and
+// up, and never drifts under the HUD chips or the bottom bars.
 function floatText(str, wx, wy, color){
   _v.set(wx,wy,0).project(camera);
   if(_v.z>1) return;
+  let sx = (_v.x*0.5+0.5)*100, sy = (-_v.y*0.5+0.5)*100;
+  sx = clamp(sx + 9.5, 10, 90); sy = clamp(sy - 5.0, 17, 74);
   const d = document.createElement('div');
   d.className='ft'; d.textContent=str; d.style.color = color||'#ffd257';
-  d.style.left = ((_v.x*0.5+0.5)*100)+'%';
-  d.style.top  = ((-_v.y*0.5+0.5)*100)+'%';
+  d.style.left = sx+'%';
+  d.style.top  = sy+'%';
   document.body.appendChild(d);
   setTimeout(()=>d.remove(), 1000);
 }
@@ -2688,6 +2712,10 @@ function showEnd(won, s){
   $('endtitle').style.color = won ? '#ffe0a0' : '#ff9b8a';
   const st = $('endstars').children;
   for(let i=0;i<3;i++){ st[i].className = ''; }
+  // round 11: three grey stars on a LOSS panel read as "you nearly had it".
+  // A loss shows the distance you got instead — one honest number, one retry.
+  $('endstars').style.display = won ? 'block' : 'none';
+  $('endstars').style.margin = won ? '' : '0 0 6px';
   for(let i=0;i<3;i++){
     if(!won || i>=s) continue;
     setTimeout(()=>{ st[i].className = 'on'; AU.star(i); }, 420 + i*300);
@@ -2706,7 +2734,8 @@ function showEnd(won, s){
     : '<span>You ran out of hearts at <b>'+Math.round(P.x/course.len*100)+'%</b> of the canyon.</span>'+
       (P.lastHit ? '<span style="color:#ff9b8a">LAST HIT: <b style="color:#ffb0a0">'+P.lastHit+'</b></span>' : '')+
       '<span>EMBERS <b>'+P.emb+'/'+course.need+'</b></span>'+
-      '<span>SCORE <b>'+(P.score||0)+'</b></span><span>BEST SCORE <b>'+hi+'</b></span>';
+      '<span>SCORE <b>'+(P.score||0)+'</b></span>'+
+      (hi ? '<span>BEST <b>'+hi+'</b></span>' : '<span style="color:#a8948c">FIRST ATTEMPT</span>');
   const total = totalStars();
   const nextSkin = SKINS.find(sk=>sk.need>total);
   $('endnote').innerHTML = won
@@ -2726,6 +2755,7 @@ function showDriftEnd(won, s){
   $('endtitle').textContent = won ? 'THE HORIZON' : 'THE DRIFT ENDS';
   $('endtitle').style.color = won ? '#ffe0a0' : '#ff9b8a';
   const st = $('endstars').children;
+  $('endstars').style.display = 'block';
   for(let i=0;i<3;i++){ st[i].className='';
     if(i<s) setTimeout(()=>{ st[i].className='on'; AU.star(i); }, 400+i*280); }
   const rk = rankFor(P.score||0);
@@ -3085,6 +3115,25 @@ function update(dt){
   const manual = playing && !P.popping &&
     !!(keys.Space||keys.ArrowUp||keys.KeyW||keys.KeyZ||ptr||(AUTO.on&&AUTO.want));
   const venting = playing && !P.popping && !!(keys.KeyS||keys.ArrowDown);
+  /* ---- round 11: EDGE FEEL. A burner that only ramps in over 80 ms reads as
+     lag the instant you press it. The press itself now throws a small, immediate
+     impulse (plus a spark and a puff) so the control is felt on the same frame,
+     and the ramp on top of it just carries the momentum. ---- */
+  if(playing && !P.popping && !AUTO.on){
+    if(manual && !P.wasBurn){
+      P.vy += 3.4;
+      AU.tone(190, 0.10, 'triangle', 0.07, 340);
+      burst(pAdd, P.x, P.y-2.6, 0, 7, {cols:['#ffd257','#ff8a3c'], spd:5, size:0.42, life:0.34,
+        dir:-Math.PI*0.5, spread:1.5, drag:2.2, rad:0.7});
+      addShake(0.07);
+    }
+    if(venting && !P.wasVent){
+      P.vy -= 2.4;
+      AU.tone(120, 0.12, 'sine', 0.06, 70);
+      burst(pSoft, P.x, P.y+2.2, 0, 6, {cols:['#e8dcc8','#c8b8a0'], spd:3.4, size:0.7, life:0.4, drag:2.0, rad:0.9});
+    }
+    P.wasBurn = manual; P.wasVent = venting;
+  }
   // any real input takes the controls out of the auto-lift assist
   if(P.auto>0 && manual) P.auto = 0;
   const assisted = P.auto > 0 && playing && !P.popping;
@@ -3470,7 +3519,7 @@ function hazardTick(dt, t, live){
       const pl = 1 + Math.sin(t*2.3+h.ph)*0.05 + (h.taken?0:0.03*Math.sin(t*6));
       _pv2.set(h.x, h.y, 0); _sc.setScalar(h.r*pl); _qq.identity(); _m4.compose(_pv2,_qq,_sc);
       c.hoopMesh.setMatrixAt(i,_m4);
-      _pv2.set(h.x, h.y, -0.4); _sc.setScalar(h.r*2.3); _m4.compose(_pv2,_qq,_sc);
+      _pv2.set(h.x, h.y, -0.4); _sc.setScalar(h.r*1.75); _m4.compose(_pv2,_qq,_sc);
       c.hoopGlow.setMatrixAt(i,_m4);
       if(live && !h.done && P.x > h.x - 0.6){
         h.done = true;
@@ -3666,11 +3715,15 @@ function updateCamera(dt, c){
   const need = (c.ceiling + 4.6) / (2*Math.tan(camFov*Math.PI/360));
   const wantDist = clamp(need * clamp(1.55/Math.max(0.5,camera.aspect), 1, 1.5), need*0.90, need*1.24);
   camDist += (wantDist - camDist)*Math.min(1, dt*2.4);
-  const wantX = P.x + 8.4 + clamp(P.vy*0.10, -1.8, 2.2);
+  // round 11: less lead (the balloon was pushed to a third of the frame with a
+  // wall of empty rock in front of it) and a vertical lead so you always see the
+  // space you are about to climb INTO, not the space you just left.
+  const wantX = P.x + 6.2 + clamp(P.vy*0.09, -1.6, 2.0);
   // ride with the balloon and keep the FLIGHT LANE centred, but never let the
   // camera sink low enough that the flat valley floor takes the bottom third of
   // the frame — the lane, not the ground, is what the player has to read.
-  const wantY = clamp(P.y*0.80 + c.ceiling*0.11, groundY(P.x)+8.0, c.ceiling*0.62);
+  const wantY = clamp(P.y*0.80 + c.ceiling*0.11 + clamp(P.vy*0.22, -2.4, 3.0),
+                      groundY(P.x)+8.0, c.ceiling*0.62);
   const k = Math.min(1, dt*3.8);
   camX += (wantX - camX)*k; camY += (wantY - camY)*k;
   if(shake>0) shake = Math.max(0, shake - dt*2.9);
