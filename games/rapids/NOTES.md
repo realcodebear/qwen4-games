@@ -14,20 +14,22 @@ everything, #tt forces time trial on (test aid).
 
 ## Structure
 - games/rapids/index.html — one file, three r187 import map, postprocessing addons, no other libs.
-- River = generated ribbon(); aEdge drives the water shader. Water = custom ShaderMaterial
-  (waves + analytic normals, depth ramp, 3 fbm layers, bank foam, rapids sections, glitter, fog)
-  plus instanced whitewater patches; wakeMesh (TEX.wake) is the speed cue behind the raft.
-- Banks: 13-point profile x canyon factor CL (wet shore -> scree -> cliff -> talus -> plateau),
-  strata vertex colours, instanced noise-displaced rock chunks bedded into the face, boulder belt,
-  trees/conifers/bushes/reeds/pebbles, two ridge layers.
-- Post: RenderPass -> UnrealBloom -> grade (S-curve, split tone, vignette, boost streaks,
-  rim-only damage tint, grain) -> OutputPass.
+- River = generated ribbon(); aEdge drives the water shader. Water = custom ShaderMaterial: waves +
+  analytic normals, **thalweg depth ramp (dark centre / bright shallow edges)**, 3 fbm layers, bank
+  foam, rapids sections, **fake env reflection (sky above / canyon wall below, fresnel)**, sun path +
+  glitter, near-field micro detail, fog. Plus instanced whitewater patches; wakeMesh is the speed cue.
+- Banks: 13-point profile x canyon factor CL, strata vertex colours (3 frequencies: base / pale
+  sandstone seam / dark crevice), instanced noise-displaced rock chunks bedded into the face, boulder
+  belt, trees (merged 4-tier conifer + lobed broadleaf), shrub clusters, reeds, pebbles, 2 ridge layers.
+- **One sun vector** (`_sd`, low and downstream) drives the directional light, the sky disc and the
+  water glitter, so the canyon is backlit and a light path runs down the middle of the river.
+- Post: RenderPass -> UnrealBloom -> grade (S-curve, split tone, vignette, boost streaks, rim damage,
+  grain) -> OutputPass.
 - Score: addScore() x G.mult; bumpRun()/setMult(); hurt()/missGate() reset it.
 - Music: musUpdate() 8th-note groove, tempo follows boost + gauntlet distance. M mutes.
-- window.DBG getters are test triggers; URL self-test #all&t=l0@0,g1@2200,flip@900.
-  window.RAP exposes state. #tt turns time trial on.
+- window.DBG getters are test triggers; URL self-test #all&t=l0@0,g1@2200,flip@900[&fps].
 
-## Rounds 1-10 (condensed)
+## Rounds 1-11 (condensed)
 1. Feel/bugs: menu on boot, stroke rhythm, foam collars, progress bar, GET READY->GO, slow-mo.
 2. Art overhaul: water shader, real whitewater, bank profile, sky, bloom+grade, themed HUD.
 3. Content: 3 rivers, drifting logs, kicker waves + star arcs, crates, whirlpool capsize.
@@ -38,63 +40,57 @@ everything, #tt forces time trial on (test aid).
 8. Damage flash retune, camera-vs-gate pull, crew rebuild, pop-up clamping, signature cards,
    TIME TRIAL ghost, slipstream lanes, cross-currents, time gems, spike reefs, rivers 12-14.
 9. Kept the file working; the weak list carried over.
-10. Cliff chunks replaced axis-aligned planks with noise-displaced rocks; camera clamped under gate
-    banners; wake opacity raised; pop-ups staggered; DOM confetti on win; autumn trees.
+10. Cliff chunks became noise-displaced rocks; camera clamped under gate banners; wake opacity raised;
+    pop-ups staggered; DOM confetti on win; autumn trees.
+11. Water plane narrowed + shore noise floored (blue polygon gone); thalweg pull so an idle raft stops
+    grinding the bank; camera stays on the raft on bends; kicker became a curved hump; boulders
+    noise-displaced and bedded; strokes got a real splash + FOV kick + hull squash; wake opacity floor
+    raised; star pop-ups merged; menu CTA + level highlight; shadow-side fill light; storm rain retuned.
 
-## Round 11 (this round) — bugs, controls, camera, game feel
-Ten problems found by shooting menu -> play -> gate -> kicker -> idle -> capsize -> night/storm ->
-gauntlet -> win -> lose, then fixing all ten and re-shooting.
-1. **A flat blue polygon covered the left bank in the Gauntlet.** The bank's shoreline noise had a
-   +/-3.2 m amplitude, so near the waterline the shore sank *under* the water plane (which ran out to
-   HW+9) and the water showed through the cliff. -> water ribbon narrowed to HW+4.2 and the noise is
-   damped (x0.22) with a hard y floor of 0.14 for anything below y=3.2.
-2. **An idle raft ground along a bank for seconds.** Nothing pulled it back, so on a bend the raft
-   pinned to the shore, the camera lost it and a cross-current could never be escaped. -> the flow
-   now has a thalweg: P.vx += sign(cx-P.x)*min(1,|d|/6)*2.8*dt, so the current pulls you back to the
-   fast line down the middle.
-3. **The camera threw the raft to the edge of the frame on bends** (worst during a capsize — the hull
-   sat half on the beach). -> the look-at blended 38% of the river centre 26-40 m AHEAD; it is now
-   16% of a point 19-25 m ahead, so the lens stays on the raft and still shows the bend.
-4. **The kicker wave was a pale cardboard rectangle** standing in the river (straight wedge + a white
-   box lip + a cylinder crest). -> GEO.ramp is now a curved hump: a 12x10 grid, profile t^1.45 and a
-   cosine side taper so the width dies at both ends; the crest is a 24-piece InstancedMesh of foam
-   puffs and both flanks get foam aprons. Texture top pulled off pure white, body tinted 0x4a92b4.
-5. **Rocks were pale 20-face potatoes** floating in the channel (colour 0xcdc8bd on an icosahedron,
-   sitting *on* the water). -> noise-displaced 80-face boulder, flattened bed, darker palette
-   (0xa79d8e day), sunk to y=0.10, plus a dark waterline collar decal and a wider foam ring.
-6. **Every stroke felt weightless.** The splash appeared at a fixed offset from the hull, not where
-   the blade is, and nothing else reacted. -> the splash is placed in the raft's own yaw frame, gets
-   a ring + droplets + an upward plume, a clean stroke kicks the camera FOV (G.kick 0.5), squashes
-   the hull (P.squash, scale y -11%) and adds a little shake + a splash noise.
-7. **The wake vanished in daylight** (white foam on bright water, opacity floor 0.10) so the river
-   read as a flat plane at low speed. -> opacity floor 0.34 with a 0.8 cap, tighter scale, plus a
-   permanent bow-spray particle so there is always motion at the nose.
-8. **Three "STAR +360" pop-ups printed on top of each other** on a kicker arc, and a landing printed
-   "AIR +714" *and* "BIG AIR!" at once. -> star pickups merge into one running tally ("2 STARS +720",
-   font grows), and a landing uses either the float or the big pop, never both.
-9. **The menu was 14 identical grey cards with no way in** and the hint strip sat on top of the
-   progress read-out. -> a huge pulsing PADDLE CTA naming the river it will start, the next level is
-   highlighted in the grid (5 columns now), and the hint strip moved to the bottom above the pads
-   with a new on-screen HOP button for touch.
-10. **The shadow-side bank went black at dawn/sunset and the storm was mud.** -> a cool sky-side fill
-    light from -x at 0.75 for low sun (+0.22 ambient), +0.24 ambient everywhere, storm/night fog
-    pushed out to 110-430 m with brighter sun and hemi. Storm rain is now short, thin, additive and
-    slanted (it used to be long opaque grey slashes that read as scratches on the lens) and lightning
-    now flashes the fill light with a delayed thunder crack.
+## Round 12 (this round) — art direction pass
+Shot menu -> L1 play -> gate -> kicker -> idle -> capsize -> dawn/noon/night/storm/sunset -> gauntlet ->
+win -> lose, reviewed all 20 PNGs. The ten worst problems and the fixes:
+1. **The water was a flat plastic blue sheet with no reflection.** -> the shader now reflects a fake
+   environment: sky where the normal points up, dark canyon wall where it points sideways/down,
+   fresnel-weighted, tinted toward the water colour, plus a reflected sun streak.
+2. **The depth ramp was inverted** — deep navy against the banks, pale cyan in the middle. -> flipped:
+   dark thalweg down the centre, bright shallow shelves at the edges, and a mild saturation lift.
+3. **Three different sun directions** (light behind the camera, sky disc ahead-right, water glitter
+   behind-left) so nothing agreed about where the light came from. -> one `_sd` vector, low and
+   straight downstream, drives light + sky disc + water path. The canyon is now backlit with rim-lit
+   cliff tops and a glitter path down the river.
+4. **The banks rendered as chocolate / molten orange.** -> new designed canyon palette per weather
+   (cool slate + warm sandstone, desaturated), three strata frequencies, and the palette is stored
+   BRIGHT because the material multiplies it by TEX.ground (~0.70) — that squaring is why everything
+   read dark. Sunset/dawn palettes desaturated so warm light tints the rock instead of replacing it.
+5. **Vegetation was pure-green lollipops.** -> one instance is now a whole plant: a merged 4-tier
+   conifer and a 5-lobe noise shrub; broadleaf canopies are 2-4 lobes. Foliage palette darkened and
+   cooled, autumn instances are a warm multiplier.
+6. **Decor was bolted to the undisplaced profile** (trees on cliff faces / floating). -> `bankY(ad,z)`
+   now solves the displaced surface and `plantable()` rejects any offset whose local slope is > 0.62,
+   redrawing up to six times; boulders use the same solver.
+7. **instanceColor squared the darkening** (colour x colour) so rocks and shrubs were half brightness.
+   -> variation now seeds white.
+8. **The gate was a wire-thin arch with bead buoys** — no weight at 40 m. -> fatter mast + additive
+   glow shell, thicker poles, bigger striped buoy, lit cap sprite and a foam skirt on the water.
+9. **The HUD had debug-ish bits**: a wide "SOUND" pill in the score column, an unlabelled pink heart
+   row, a flat grey progress slab. -> sound is a round icon toggle, hull is a labelled chip, the
+   progress bar is an inset track with a glowing gradient fill and a travelling sheen.
+10. **The shadow side of the canyon went black** once the sun moved downstream. -> sky-side fill
+    raised to 1.75 (night 1.55) and ambient lifted; the night palette lightened so the walls read as
+    moonlit rock rather than cut-outs.
 
-## Still weak (honest, for round 12)
-- **Decor is still bolted to the cliff face.** Conifers and bushes are placed from the *undisplaced*
-  profile, so some trees sit on a vertical wall or float in front of an outcrop (rivers 4 and 13).
-  Placement should solve the displaced surface like the ledge chunks do.
-- **The dawn/sunset bank is over-saturated** — the rock palette plus the warm sun turns the right wall
-  into a solid orange mass. Needs a desaturated palette and more strata variation.
-- **The water has no reflection** of the canyon and the near-field band under the camera is flat.
+## Still weak (honest, for round 13)
+- **The cliff chunks still read as separate angular slabs** rather than part of the face — they need
+  to share the wall's vertex colour and get a contact-shadow decal at their base.
+- **A faint white streaky decal appears over the far bank in some frames** (seen top-right on rivers
+  4 and 1). Not yet traced — probably a mis-scaled foam/rapids apron.
+- **The sky has no visible clouds** at dawn/day (the fbm band is too subtle) and no cloud shadow.
 - **The crew are still toy figures** — arms stroke and the hull squashes, but bodies do not lean in.
-- **Balance is unverified**: nobody has played 14 rivers start to finish; par times are still a guess
-  (time*0.72). The new thalweg pull may make the early rivers too easy.
+- **The raft is still a plastic donut**: no fabric texture, no wet sheen, no waterline dirt.
+- **Balance is unverified**: nobody has played 14 rivers start to finish; par times are a guess.
 - **The Gauntlet is still one long up-front build** (~0.3 s hitch) rather than chunk streaming.
-- **No gamepad support.**
-- **Ghost trails**: the ghost is a bare hull with no wake or splash, and the HUD does not say what it
-  beat.
-- Lightning only affects the fill light, not the sky or a bolt mesh — it reads as a brightness bump.
-- Dead code: MAT.cliff, MAT.rampEdge, TEX.lantern/GEO.lantern.
+- **No gamepad support**; no touch gesture for leaning.
+- **Ghost trails**: bare hull, no wake or splash, and the HUD does not say what it beat.
+- Lightning only affects the fill light, not the sky or a bolt mesh. Dead code: MAT.cliff,
+  MAT.rampEdge, TEX.lantern/GEO.lantern.
