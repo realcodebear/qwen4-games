@@ -2,16 +2,16 @@
 
 ## Pitch
 Beach tower defense on a small 3D island. 11 foe kinds (crab, hermit, gull, shellback, sandworm,
-tide jelly, reef medic, king crab, **acid spitter**, **broodmother**, **sandhopper**) attack your
-castle; you place sand walls, bucket cannons, beachball mortars, shade parasols, sun ray lenses and
-crab traps. Fixed self-framing orbit camera, **17 beaches** + an **Endless Tide** bonus mode,
-5 bonus goals per beach, 3-card tide gift draft, 2 tide powers.
+tide jelly, reef medic, king crab, acid spitter, broodmother, sandhopper) attack your castle; you
+place sand walls, bucket cannons, beachball mortars, shade parasols, sun ray lenses and crab traps.
+Fixed self-framing orbit camera, **17 beaches** + an **Endless Tide** bonus mode, 5 bonus goals per
+beach, 3-card tide gift draft, 2 tide powers.
 - Debug hashes: `#all`, `#lvlN`, `#win`, `#lose`, `#cast`, `#dbg`; `window.DBG`
   (start, give, place, spawn, skip, win, lose, state, towers, foes, beam, sx, setel, surf, draft,
-  power, ring, rings, zoom, proj, why).
+  power, ring, rings, zoom, proj, why, fitdbg).
 
 ## Rounds before R14 (summary)
-- **R00-R02** game built: 6 towers, wall-blocking AI, predictive lobs, pooled particles/chunks/rings/
+- **R00-R02** built: 6 towers, wall-blocking AI, predictive lobs, pooled particles/chunks/rings/
   floats/HP bars, Web Audio sfx, menus, stars, burrow telegraphs, shake, hit-stop; camera rig,
   ghost footprint, art direction (shader ocean, sand + bump, PMREM env, ACES, sky dome).
 - **R03-R06** content + camera: shellback, sandworm, sun ray, crab trap, beaches 9-12, unlock curve,
@@ -22,71 +22,77 @@ crab traps. Fixed self-framing orbit camera, **17 beaches** + an **Endless Tide*
   refit, damage numbers, castle damage state; enemy models rebuilt into real crabs/worms/jellies.
 - **R11** bug + feel: shared geometry cache, lifted rings, combat feedback, two-tone crabs, tighter
   separation, lighting contrast, build-spot pulses, SVG draft icons.
-- **R12** ART DIRECTION: ocean shader rewritten (depth ramp, one foam primitive, fixed hash), surf
-  ribbons riding the real coastline, islets/clouds deleted, lighting contrast pass, HUD legibility.
-- **R13** three new foe models + AI (spitter goo, broodmother, sandhopper) — **but they were never
-  put in any wave**, which is what R14 had to fix first.
+- **R12** ART DIRECTION: ocean shader rewritten, surf ribbons on the real coastline, islets/clouds
+  deleted, lighting contrast pass, HUD legibility.
+- **R13** three new foe models + AI (spitter goo, broodmother, sandhopper).
+- **R14** FUN AND DEPTH: camera pitch 37→31°, all three dead foes put in waves, beaches 16/17,
+  5 bonus objectives with live HUD chips, king boss bar, streak as a shell multiplier, wave-clear
+  punctuation, HUD de-collision, level board rescaled, save loader pads instead of discarding.
 
-## Round 14 (this round) — FUN AND DEPTH
-### The 10 worst things at the start of the round (26 screenshots reviewed)
-1. **Half of every frame was empty ocean.** The island projected at 1.66:1 inside a 1.78:1 frame,
-   so the vertical fit always bound first and the camera could never come closer: the beach filled
-   ~55% of the width and every crab was a 20 px red speck.
-2. **Three enemy kinds were dead content.** `spitter`, `brood` and `hopper` had meshes, AI (goo
-   lobbing) and stats, but appeared in **zero** waves and zero endless pools. Late beaches were the
-   same crab/hermit/gull + king mix as beach 2.
-3. **The difficulty curve was flat in the middle.** Beaches 6, 7, 8, 11 and 12 introduced nothing
-   new; only 9/10/13/14/15 did.
-4. **No goals besides "survive N waves".** A cleared beach had nothing left to chase — no bonus
-   objectives, no reason for a second run.
-5. **HUD collision:** the INCOMING chip (top-left) sat exactly on top of the mission chips, and
-   "4 enemies left" + "5 crabs" were on screen at the same time.
-6. **The king had no health readout** other than a small world-space bar; the boss fight had no
-   tension.
-7. **The streak counter was decorative** (+1 shell per combo step, invisible in the shell total).
-8. **Clearing a wave had no punctuation** — the last enemy died with the same feedback as any other.
-9. **The level-select board did not fit 17 beaches** (title clipped off the top, Back off the
-   bottom) and **the save loader threw the whole save away** if the level count changed.
-10. **The end card was unstyled soup**: the goal rows inherited `#endbonus span` (yellow pills), and
-    IRON SAND ticked green on a run where the player had built nothing.
+## Round 15 (this round) — FULL PLAYTHROUGH POLISH
+### The 10 worst things at the start of the round (18 screenshots: menu, levels, build, 4 fights,
+### draft, win, lose, pause, beach 5 and beach 13)
+1. **The frame was 40% empty ocean.** The camera fitted a *guessed ellipse* (14.6 x 12.6/9.4) with
+   a far-shore limit at NDC y=.56 and a near limit at -.60. Measured with `DBG.fitdbg()` the beach
+   only ever spanned NDC x ±.57 (790 px of 1280) while the vertical box was the binding constraint
+   — i.e. R14's "the width binds now" was simply not true. Every foe and tower was smaller than it
+   needed to be.
+2. **Objective rewards were 3-D world text thrown over the castle** ("IRON SAND +250", "+30% shells")
+   landing straight across the beach-name banner and the wave hint as huge half-transparent letters.
+   Unreadable and it looked like a bug.
+3. **The streak was announced twice at once**: the "STREAK x5" chip in the corner and a giant
+   "STREAK x5!" banner in the middle, saying the same thing.
+4. **A lost beach still ticked "BARELY SCRATCHED"** — `minHP` was only updated inside
+   `damageCastle`, so the forced/late-loss path awarded a goal on a 0% castle.
+5. **The end card never said which beach you held.** "BEACH HELD!" with no name, no medal state, no
+   "what is next", no best score on a loss. It was an anonymous cream rectangle.
+6. **The lose card repeated itself** ("BEACH 2 · TWIN DUNES" over "BEACH 2 of 17") and awarded the
+   same 5 goal rows as a win with nothing earned.
+7. **The GOLD SANDBOX badge was printed twice** on the win card (medal-style pill and a bonus pill).
+8. **The near shore ran under the build cards** while the far shore and both side corners were empty
+   water — the framing gave the UI room it did not need and the gameplay room it did.
+9. **Foes read as small red specks** in the old framing; at beach 13 the jellies were nearly
+   invisible against pale sand (only fixed indirectly, by the camera change, see "still weak").
+10. **Draw calls ~500 with four enemies on screen** and no visible reason: the scene was never
+    re-audited after R14 added two beaches, the goal chips and the boss bar.
 
 ### What changed
-- **Camera pitch 37° → 31° (`EL_PLAY=.545`)**, fit limits loosened (x .995 / y .56), fit ellipse
-  widened to 14.6 x 12.6/9.4. The width constraint now binds: the island fills the frame and every
-  foe, tower and shadow reads ~1.7x bigger. This is the single biggest change of the round.
-- **All three unused foes are live.** Retuned beaches 6 (hopper floods), 7 (acid spitters), 8
-  (broodmothers + floods), 11 (spitters/broods/hoppers), 12; endless pool gains hopper (t5),
-  spitter (t8), brood (t10). Names/colours added to `FOENM`/`FOECOL` so wave descriptions work.
-- **Broodmother death now spawns 4 hatchlings** at her position (`spawnEnemy(...,{x,z})`), with a
-  shell burst, ring, "THE SHELL BURSTS" sting — killing one in your gun line is a real mistake.
-- **Two new beaches**: 16 Acid Tide (spitter siege) and 17 Brood Bloom (7 waves, hive + everything).
-  Save loader pads instead of discarding old progress.
-- **Bonus goal system** (`OBJ`, 5 goals: GOLD RUN / IRON SAND / BARELY SCRATCHED / EARLY BIRD /
-  CRAB CRACKER). Three tick live as HUD chips (green + chime + float text when earned), all five
-  pay score through `levelScore()`, and the end card lists every goal with tick or points left.
-  Tracks `minHP` and `bestCombo` to drive them.
-- **King boss bar** at the top under the castle HP bar, updated every frame (also during build).
-- **Streak is a multiplier**: shells x(1 + .09 per combo step, cap +90%), with milestone stings at
-  5/10/15/20/30.
-- **Wave-clear punctuation**: hit-stop .22s, shake, zoom punch, flash, two-tone boom and a wide ring
-  on the last kill of every wave.
-- **HUD/layout**: INCOMING moved to the top-right, gold chip no longer repeats "100% · 100%",
-  level-select board rescaled to fit 17 cards + the Endless card + Back on one screen.
-- Title text updated (11 foes, 17 beaches, bonus goals).
+- **Camera fit rewritten around the real coastline.** `fitDistance()` now projects 40 points sampled
+  from `coastR(a)-1.15` (the sand you can actually play on) into an explicit screen box
+  (`FIT_SIDE .955 / FIT_TOP .56 / FIT_BOT -.80`, chosen against the 52 px view lift and the build
+  bar), and the shadowed `const lo` bug inside the binary search is gone (16 iterations). The beach
+  now spans ~69% of the width instead of 56%, the bottom surf crops under the cards instead of
+  wasting a fifth of the frame, and every crab reads ~1.25x bigger. Verified with `DBG.fitdbg()`
+  (extents now [-.61,.56] x [-.80,.56], i.e. the box binds on all four sides).
+- **New HUD toast column** (`#toasts`, glass pills under the mission strip, pooled to 3, auto-fade,
+  `updateToasts(dt)` in the main loop, cleared on level start). Objective completions and streak
+  milestones now print there: "✓ IRON SAND +250", "STREAK x10 · shells +90%". No more world text
+  across the banner, and the streak chip keeps the count while the toast says what it is worth.
+- **End card identity**: new `#endsub` + `#endhook` lines. Win = "BEACH 5 · THE KING ARRIVES
+  [GOLD SANDBOX]" + "NEXT · 6 STORM FRONT — unlocks Sun Ray Lens"; loss = "BEACH 2 · TWIN DUNES
+  [FAILED]" + "N crabs stopped · reached wave N of 17 beaches · best N pts". Endless gets its own
+  sub-line with the record medal. Duplicate gold pill removed. (Watch out: `.lock` is already the
+  padlock-icon class — the hook uses `.hookt`.)
+- **Objectives can no longer be won on a loss**: `loseLevel()` zeroes `minHP`.
+- Verified with 18 headless shots across menu → level select → build → 4 beaches of combat →
+  draft → pause → win → lose: **zero console errors**, 60 fps, 260-470 draw calls.
 
-### Still weak (honest list for round 15)
-- **Beach 16/17 and the endless late tides are untested for balance** — 24 hoppers at .35 gap on
-  beach 17 kills an undefended castle in seconds, which is probably right but is a guess. No
-  playtest data on spitter damage (26 to a tower every 2.6 s is brutal if you have no mortar).
-- **Draw calls are still ~1150** on a crowded beach (179 on beach 1). The foe-merge promise from
-  R11/R12 is still unkept; instancing or merging each foe into one geometry is the big win left.
-- **No music changes with the fight** — the ambience bed is static; a wave should raise it.
-- **The end card is still a cream rectangle** on a dimmed scene; the win panel hides the island and
-  there is no art direction beyond the new goal list.
-- **Tower silhouettes are still similar blobs** (mortar vs sun ray vs bucket at a glance); only the
-  parasol and trap read instantly. Distinct hats/flags per tower would fix it.
-- **No in-run build variety guidance**: the gift draft offers 12 perks but nothing tells the player
-  what their build is becoming.
-- **Hoppers are visually mushy** — a flood of 20 yellow specks reads as noise, not as a swarm.
-- Objectives are global (same 3 chips everywhere); per-beach objectives (e.g. "kill the king under
-  30 s", "no leaks past the wall line") would give each beach its own identity.
+### Still weak (honest list for round 16)
+- **The end card is still a big cream rectangle** and the end camera parks the island in the bottom
+  sliver. It should be a side panel over the island with the celebration visible, not a curtain.
+- **The start screen is a wall of eight lines of text** with the key row floating over the island;
+  the hierarchy is bad and the PLAY button is small. Nothing changed this round (ran out of time).
+- **Draw calls are still ~400-500** with a handful of enemies. Nothing was instanced or merged this
+  round; the foe merge promise from R11/R12 is still unkept and it is the biggest perf win left.
+- **Jellies and hoppers are still low-contrast** on pale sand. The camera help is not a fix: they
+  need a darker shell/rim colour or a ground contact shadow.
+- **Foes clump**: at beach 13 six crabs stacked on one spot. The separation force is too weak under
+  pressure from a wall.
+- **No wave-start telegraph**: the burrows only rumble at level load. During the last 3 s of the
+  build countdown nothing tells you *which* hole the wave is coming from.
+- **Tower silhouettes are still similar** (mortar vs sun ray vs bucket at a glance); no hats/flags.
+- **No music changes with the fight**; the ambience bed is static.
+- **Objectives are global** (the same 3 chips on every beach); per-beach objectives would give each
+  beach an identity.
+- **The ghost footprint/range ring draws at a stale position** before the mouse has ever touched the
+  sand (an orange arc on the build screen).

@@ -79,6 +79,20 @@ canvas{display:block}
  box-shadow:0 1px 3px rgba(0,0,0,.45),inset 0 -2px 3px rgba(0,0,0,.25)}
 /* white text straight onto pale sand was unreadable — the hint now sits on a dark
    glass pill with a bright key line, the same treatment as the mission chips */
+/* R15: objective and streak rewards used to be world-space 3-D text thrown above
+   the castle, which landed right across the beach-name banner and the wave hint
+   as huge half-transparent letters. They are HUD toasts now: a column under the
+   mission strip, same glass style as the chips. */
+#toasts{position:absolute;top:224px;left:14px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.toast{background:linear-gradient(#125f45,#0c4a37);border:1.5px solid #7dffb4;border-radius:14px;
+ padding:6px 14px;color:#d8ffe9;font-size:13px;font-weight:900;letter-spacing:.6px;
+ box-shadow:0 4px 14px rgba(0,40,30,.4),0 0 18px rgba(90,255,170,.28);
+ text-shadow:0 1px 3px rgba(0,40,30,.8);opacity:0;transform:translateX(-18px) scale(.9);
+ transition:opacity .22s,transform .22s;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(0) scale(1)}
+.toast.gold{background:linear-gradient(#7a5310,#5a3a06);border-color:#ffd94e;color:#fff3c8;
+ box-shadow:0 4px 14px rgba(60,40,0,.4),0 0 18px rgba(255,200,60,.3)}
+.toast b{color:#fff}
 #hint{position:absolute;bottom:222px;left:50%;transform:translateX(-50%);color:#eafcff;font-size:14px;font-weight:bold;
   background:rgba(6,52,78,.66);border:1.5px solid rgba(255,255,255,.38);border-radius:16px;padding:7px 18px;
   backdrop-filter:blur(2px);box-shadow:0 4px 14px rgba(0,30,50,.35);
@@ -202,7 +216,16 @@ button.small{font-size:17px;padding:11px 26px;margin:0 6px}
 #endcard{background:linear-gradient(#fffaee,#f7e2bb);border-radius:24px;padding:14px 40px 16px;margin-bottom:14px;
   border:3px solid rgba(255,255,255,.9);outline:3px solid rgba(197,142,66,.35);outline-offset:-7px;
   box-shadow:0 6px 0 rgba(150,96,32,.3),0 18px 34px rgba(0,40,60,.4);text-align:center;max-width:640px}
-#endcard h2{color:#0a6382;text-shadow:0 3px 0 rgba(255,255,255,.8);margin-bottom:8px;font-size:38px}
+#endcard h2{color:#0a6382;text-shadow:0 3px 0 rgba(255,255,255,.8);margin-bottom:2px;font-size:38px}
+/* R15: the end card never said WHICH beach you had just held, and never told you
+   what the next one gives you. The sub-line is the beach identity + the hook. */
+#endsub{font-size:12.5px;font-weight:900;letter-spacing:1.6px;color:#b0782a;margin-bottom:2px;text-transform:uppercase;
+  width:100%;text-align:center}
+#endhook{width:100%;text-align:center;font-size:12.5px;font-weight:800;letter-spacing:.6px;margin-bottom:8px;color:#0a6382}
+#endsub .medal{display:inline-block;background:linear-gradient(#ffd94e,#f0a92c);color:#6b3a00;border-radius:9px;
+  padding:2px 9px;margin-left:7px;letter-spacing:.8px;box-shadow:0 2px 0 rgba(150,96,32,.35)}
+#endsub .medal.g{background:linear-gradient(#fff3b0,#ffcf3c);color:#7a4a00}
+#endhook .hookt{color:#0a6382;opacity:.9}
 #endcard #endtext{color:#4a6b78;text-shadow:0 1px 0 #fff}
 #endstars{font-size:44px;letter-spacing:6px;margin-bottom:4px}
 #endstars .on{color:#ffd94e;text-shadow:0 3px 0 #e06a2b,0 10px 18px rgba(0,40,60,.5)}
@@ -298,6 +321,7 @@ button.small{font-size:17px;padding:11px 26px;margin:0 6px}
   </div>
   <div id="msg"></div>
   <div id="sub"></div>
+  <div id="toasts"></div>
   <div id="hint">Pick a card below, then click the sand to build</div>
   <div id="incoming"></div>
   <div id="waveinfo"><span id="wctext">Wave in 8</span><button class="small" id="btncall">Call now</button></div>
@@ -362,6 +386,8 @@ button.small{font-size:17px;padding:11px 26px;margin:0 6px}
 <div class="overlay hidden" id="end">
   <div id="endcard">
   <h2 id="endtitle">WAVE CLEARED!</h2>
+  <div id="endsub"></div>
+  <div id="endhook"></div>
   <div id="endstars"></div>
   <div id="endbonus"></div>
   <div id="endbest"></div>
@@ -2039,7 +2065,7 @@ function checkObjectives(){
   for(const o of OBJ){
     const now=o.ok()&&!o.dead();
     if(now&&!objWas[o.id]){ objWas[o.id]=1; updateHUD();
-      floatText(o.n+'! +'+o.pts,0,7.4,0,'#8dffc0',1.15);
+      toast('&#10003; '+o.n+' <b>+'+o.pts+'</b>');
       ring(0,0,7,.7,0x8dffc0); sfx.star(2); flash(.16,.3); addShake(.1);
     } else if(!now&&objWas[o.id]===1&&o.dead()){ objWas[o.id]=2; updateHUD(); }
   }
@@ -2936,10 +2962,13 @@ function damageEnemy(e,dmg,src){
     const mult=1+Math.min(.9,(combo-1)*.09);
     const rw=Math.round(e.def.reward*mult); shells+=rw; updateHUD();
     if(combo>=2) showCombo(combo);
+    // R15: the milestone used to print "STREAK x10!" in the middle of the screen
+    // while the STREAK chip was already sitting in the corner. Now the chip keeps
+    // the count and the toast says what the streak is WORTH.
     if(combo===5||combo===10||combo===15||combo===20||combo===30){
-      showMsg('STREAK x'+combo+'!'); flash(.2,.3); addShake(.16);
+      flash(.2,.3); addShake(.16);
+      toast('STREAK x'+combo+' &middot; shells <b>+'+Math.round((mult-1)*100)+'%</b>',true);
       tone(700+combo*40,.16,'triangle',.09,240); sfx.star(1);
-      floatText('+'+Math.round(mult*100-100)+'% shells',0,6.8,0,'#ffd94e',1.05);
     }
     floatText('+'+rw,e.x,(airOf(e)?e.y+1.4:1.8),e.z,'#ffe28a');
     if(combo>=3) tone(600+combo*90,.1,'triangle',.07);
@@ -3718,6 +3747,24 @@ function updateFoesChip(){
   el.classList.add('show');
   if(n!==lastFoes){ lastFoes=n; }
 }
+// R15: HUD toast — the reward readout for objectives and streak milestones.
+let toastQ=[];
+function toast(html,gold){
+  const box=$('toasts'); if(!box) return;
+  const d=document.createElement('div');
+  d.className='toast'+(gold?' gold':''); d.innerHTML=html;
+  box.appendChild(d);
+  requestAnimationFrame(()=>d.classList.add('show'));
+  toastQ.push({d,t:0});
+  while(toastQ.length>3){ const o=toastQ.shift(); o.d.remove(); }
+}
+function updateToasts(dt){
+  for(let i=toastQ.length-1;i>=0;i--){
+    const o=toastQ[i]; o.t+=dt;
+    if(o.t>2.6){ o.d.classList.remove('show');
+      if(o.t>3.0){ o.d.remove(); toastQ.splice(i,1); } }
+  }
+}
 let msgT=null, subT=null;
 function flash(a,dur){
   const f=$('flash'); f.style.transition='none'; f.style.opacity=String(a);
@@ -3799,6 +3846,7 @@ function startLevel(i,isEndless){
   $('lvname').style.color=endless?'#fff':'';
   $('wavedots').style.display=endless?'none':'';
   waveHpMul=1;
+  const tb=$('toasts'); if(tb) tb.innerHTML=''; toastQ.length=0;
   $('btnspeed').textContent='1x'; $('btnspeed').classList.remove('on');
   updateHUD(); showGame();
   camRig.intro=1; camRig.dist=30; camRig.el=EL_PLAY; camRig.focus.set(0,1.2,0); setLift(VIEW_LIFT);
@@ -3821,7 +3869,7 @@ function winLevel(){ if(gameOver) return;
   closeDraft(); gameOver=true; endDelay=1.5; phase='done'; sfx.win(); }
 function loseLevel(){
   if(gameOver) return;
-  castleHP=0; updateHUD();
+  castleHP=0; minHP=0; updateHUD();   // a lost beach never ticks "never below 70%"
   closeDraft();
   $('vignette').classList.remove('crit');
   gameOver=true; endDelay=1.8; sfx.lose();
@@ -3850,6 +3898,8 @@ function showEnd(won){
     if(tide>endlessBest.tide){ endlessBest.tide=tide; endlessBest.score=sc; saveEndlessBest(); }
     else if(sc>endlessBest.score&&tide>=endlessBest.tide){ endlessBest.score=sc; saveEndlessBest(); }
     $('endtitle').textContent='THE TIDE WON...';
+    $('endsub').innerHTML='ENDLESS TIDE &middot; reached tide <b>'+(waveIdx+1)+'</b>'+
+      (record?'<span class="medal g">NEW RECORD</span>':'<span class="medal">best '+endlessBest.tide+'</span>');
     $('endstars').innerHTML='';
     $('endstats').innerHTML=
       '<div>SCORE<b>'+sc.toLocaleString()+'</b></div>'+
@@ -3876,6 +3926,24 @@ function showEnd(won){
     if(perfect&&!save.gold[levelIdx]){ save.gold[levelIdx]=1; writeSave(); }
   }
   $('endtitle').textContent=won?(levelIdx>=LEVELS.length-1?'THE BEACH IS SAFE!':'BEACH HELD!'):'THE CASTLE FELL...';
+  // R15: name the beach, show the medal it earned, and tease what is next
+  {
+    const lv=LEVELS[levelIdx], nx=LEVELS[levelIdx+1];
+    const medal=won?(perfect?'<span class="medal g">GOLD SANDBOX</span>':
+      (stars===3?'<span class="medal">3 STAR</span>':(stars===2?'<span class="medal">2 STAR</span>':'<span class="medal">CLEARED</span>')))
+      :'<span class="medal" style="background:linear-gradient(#ffb0a0,#e0674c);color:#4a1000">FAILED</span>';
+    let hook='';
+    if(won&&nx){
+      const nu=nx.av.filter(t=>!lv.av.includes(t));
+      hook='<span class="hookt">NEXT &middot; '+(levelIdx+2)+' '+nx.name.toUpperCase()+
+        (nu.length?' &mdash; unlocks '+nu.map(t=>TYPES[t].name).join(' + '):'')+'</span>';
+    } else if(won) hook='<span class="hookt">Every beach held. The Endless Tide is yours.</span>';
+    else hook='<span class="hookt">'+(killed+' crabs stopped')+' &middot; reached wave '+
+      Math.max(1,waveIdx+1)+' of '+LEVELS.length+' beaches &middot; best '+
+      (save.best[levelIdx]||0).toLocaleString()+' pts</span>';
+    $('endsub').innerHTML='BEACH '+(levelIdx+1)+' &middot; '+lv.name.toUpperCase()+medal;
+    $('endhook').innerHTML=hook.replace(/^<br>/,'');
+  }
   $('endstars').innerHTML=won?starHTML(stars):'';
   $('endstats').innerHTML=
     '<div>SCORE<b>'+sc.toLocaleString()+'</b></div>'+
@@ -3894,7 +3962,7 @@ function showEnd(won){
   }
   const bonus=perkList.map(p=>p.n);
   if(won&&towersLost===0&&towersBuilt>=4) bonus.push('NO TOWER LOST +150');
-  if(perfect) bonus.push('GOLD SANDBOX &#9679;');
+  // the gold badge is already a medal pill on the sub-line — no second pill
   if(earlyCalls) bonus.push('EARLY CALLS x'+earlyCalls);
   $('endbonus').innerHTML=ob+bonus.map(b=>'<span>'+b+'</span>').join('');
   $('endbest').innerHTML = won ? (record?'<b class="rec">NEW BEST SCORE!</b>':('best '+(save.best[levelIdx]||0).toLocaleString()+' pts'+
@@ -3926,17 +3994,22 @@ function camPos(dist,el,target,out){
           target.z+Math.cos(camRig.az)*Math.cos(el)*dist);
   return out;
 }
+// R15: the frame is a rectangle with UI on it. These are the NDC boxes the
+// island is fitted into — left/right edges, the top strip under the castle bar
+// and the bottom edge above the build cards. Fitting the REAL coastline into
+// this box (R14 fitted a guessed ellipse, which is why the beach only ever
+// filled 61% of the width and the rest was empty ocean) is what fills the frame.
+const FIT_SIDE=.955, FIT_TOP=.56, FIT_BOT=-.80;
 function fitDistance(){
-  let lo=12, hi=90;
-  for(let it=0;it<14;it++){
+  let lo=11, hi=95;
+  for(let it=0;it<16;it++){
     const mid=(lo+hi)*.5;
     camPos(mid,camRig.el,camRig.focus,_cp);
     camera.position.copy(_cp); camera.lookAt(camRig.focus); camera.updateMatrixWorld();
     let ok=true;
     for(let i=0;i<fitN;i++){
       _v.copy(fitPts[i]).project(camera);
-      const lo=fitLim[i]!==undefined?fitLim[i]:-.90;
-      if(_v.z>1||Math.abs(_v.x)>.995||_v.y>.56||_v.y<lo){ ok=false; break; }
+      if(_v.z>1||_v.x>FIT_SIDE||_v.x<-FIT_SIDE||_v.y>FIT_TOP||_v.y<fitLim[i]){ ok=false; break; }
     }
     if(ok) hi=mid; else lo=mid;
   }
@@ -3951,17 +4024,14 @@ function updateCamera(dt){
   // frame, but the far shore may crop under the top HUD and the near shore under
   // the build bar. Fitting the full circle is what pushed the camera so far back
   // that the island floated tiny in a sea of nothing.
-  for(let i=0;i<36;i++){
-    const a=i/36*6.283, sa=Math.sin(a);
-    const rz = sa>0 ? 12.6 : 9.4;
-    fitPts[fitN++].set(Math.cos(a)*14.6,.1,sa*rz);
-    // R13: the NEAR shore used to be allowed down to NDC y=-0.88, which put the
-    // bottom fifth of the island — and every foe walking up the south beach —
-    // underneath the build bar. The near rim now has to clear the HUD.
-    fitLim[fitN-1] = (i>0&&i<18) ? -.60 : -.90;
+  for(let i=0;i<40;i++){
+    const a=i/40*6.283;
+    const r=coastR(a)-1.15;           // the sand you can play on; the surf may crop
+    fitPts[fitN++].set(Math.cos(a)*r,.1,Math.sin(a)*r);
+    fitLim[fitN-1]=FIT_BOT;
   }
   fitPts[fitN++].set(camRig.focus.x,camRig.focus.y+5.6,camRig.focus.z);
-  fitLim[fitN-1]=-.90;
+  fitLim[fitN-1]=FIT_BOT;
   // focus drifts gently toward the action (kept small so the island never slides)
   let n=0,sx=0,sz=0;
   for(const e of enemies){ if(e.dead) continue; n++; sx+=e.x; sz+=e.z; }
@@ -4250,7 +4320,7 @@ function loop(now){
   }
   ambUpdate(dt, state==='play' ? Math.min(1,.25+enemies.length*.06) : .3);
   updateParticles(dt); updateChunks(dt); updateRings(dt); updateDecals(dt);
-  updateMarkers(dt); updateFloats(dt); updateBars();
+  updateMarkers(dt); updateFloats(dt); updateBars(); updateToasts(dt);
   renderer.render(scene,camera);
 }
 show('menu');
