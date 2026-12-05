@@ -115,6 +115,20 @@ button:active{transform:translateY(2px);box-shadow:0 2px 0 #7a3c10}
  background:linear-gradient(180deg,rgba(112,34,6,.97),rgba(52,14,4,.98));border:1px solid rgba(255,150,60,.9);
  box-shadow:0 8px 26px rgba(0,0,0,.6),0 0 24px rgba(255,110,30,.45);animation:gpulse .35s infinite alternate}
 @keyframes gpulse{from{opacity:.82}to{opacity:1}}
+/* round 13: the shunter warning — same family as the gust banner but rail-red, and higher so it
+   never collides with a gust banner or the briefing card */
+#railWarn{position:fixed;top:58px;left:50%;transform:translateX(-50%);z-index:7;pointer-events:none;display:none}
+#railWarn span{display:inline-block;padding:7px 22px;font-weight:bold;letter-spacing:2px;font-size:13.5px;color:#fff2e8;
+ background:linear-gradient(180deg,rgba(126,16,16,.97),rgba(52,8,8,.98));border:1px solid rgba(255,90,70,.95);
+ box-shadow:0 8px 26px rgba(0,0,0,.6),0 0 26px rgba(255,60,40,.5);animation:gpulse .28s infinite alternate}
+/* round 13: the rival crew race bar */
+#rivBar{position:relative;margin-top:6px}
+#rivBar .rt{display:flex;justify-content:space-between;gap:8px;font-size:9px;letter-spacing:1.2px;color:#d8b0e8;margin-bottom:3px}
+#rivBar .rt span{flex:1;white-space:nowrap}
+#rivBar .rt span:last-child{text-align:right;color:#f0b0ff}
+#rivBar .ro{height:9px;background:#160d14;border:1px solid rgba(200,140,220,.4);border-radius:2px;overflow:hidden;display:flex}
+#rivBar .ryou{height:100%;background:linear-gradient(90deg,#7aff9a,#37c96a)}
+#rivBar .riv{height:100%;background:linear-gradient(90deg,#c07ae8,#8a3ad0)}
 /* round-4: bonus contracts, held-load tag, off-screen pad arrows */
 #contracts{position:fixed;top:124px;left:14px;z-index:5;display:none;pointer-events:none;width:252px}
 .ctr{position:relative;background:linear-gradient(180deg,rgba(30,18,10,.88),rgba(14,8,4,.9));
@@ -175,6 +189,7 @@ button:active{transform:translateY(2px);box-shadow:0 2px 0 #7a3c10}
 </div>
 <div id="toast"></div>
 <div id="gust"><span>⚠ WIND GUST INCOMING — hold your swing steady</span></div>
+<div id="railWarn"><span>⚠ SHUNTER INCOMING — CLEAR THE TRACK</span></div>
 <div id="timerBox"><div class="plate"><div id="timerNum">90</div><div id="timerLab">SECONDS LEFT</div></div></div>
 <div id="combo"></div>
 <div id="barWrap"><div id="barLab"><span id="barTxt">TRUCK 0 / 800 kg</span><span id="barBest"></span></div><div id="barOut"><div id="barIn"></div></div></div>
@@ -228,8 +243,8 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 const KEY='magnetSave1';
 let save={stars:[],best:[],endless:0};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.stars)save=Object.assign(save,s);}catch(e){}
-while(save.stars.length<16)save.stars.push(0);
-while(save.best.length<16)save.best.push(0);
+while(save.stars.length<20)save.stars.push(0);
+while(save.best.length<20)save.best.push(0);
 save.skin=save.skin||0;
 save.endless=save.endless||0;
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save));}catch(e){}};
@@ -266,6 +281,11 @@ const LEVELS=[
  {name:'Iron Rain',    target:15000, time:116, wind:3.2, boxes:12, scrap:46, heavy:5, beams:6, gust:1, gold:2, ctr:['big','chain']},
  {name:'Smelter Rush', target:15600, time:118, wind:4.0, boxes:13, scrap:48, heavy:5, beams:5, heat:1, gust:1, dozer:2, haz:3, ctr:['coil','loads']},
  {name:'Last Shift',   target:18000, time:130, wind:4.6, boxes:14, scrap:52, heavy:5, beams:8, heat:1, gust:1, dozer:2, haz:4, fragile:3, gold:3, ctr:['coil','big']},
+ // ---- round 13: four new shifts, each one built around a NEW threat ----
+ {name:'Track Worker', target:15200, time:112, wind:3.0, boxes:12, scrap:46, heavy:5, train:1, dozer:1, gold:2, ctr:['clear','chain']},
+ {name:'Rival Crew',   target:16400, time:118, wind:3.4, boxes:13, scrap:48, heavy:5, rival:1, gust:1, fragile:2, ctr:['race','loads']},
+ {name:'Night Shunter',target:17800, time:122, wind:4.2, boxes:13, scrap:50, heavy:5, train:1, heat:1, beams:6, haz:3, ctr:['clear','coil']},
+ {name:'Deadlock',     target:20000, time:136, wind:4.6, boxes:14, scrap:54, heavy:5, train:1, rival:1, dozer:2, fragile:3, gold:3, ctr:['race','clear']},
 ];
 // ---------- bonus contracts: two per shift, each worth a star ----------
 // `p` returns the live progress string so the chip shows "3/6", never just a promise
@@ -280,6 +300,10 @@ const CTR={
  sniper:{lab:'THREE BULLSEYE DROPS',            f:s=>s.bull>=3,     short:'3 BULLSEYE', p:s=>Math.min(3,s.bull||0)+'/3'},
  coil  :{lab:'NO COIL BURNOUTS',                hold:1, f:s=>s.burns===0&&s.loads>=4,
                                        short:'COOL COIL', p:s=>s.burns?s.burns+' BURN':'0 BURN'},
+ clear :{lab:'NEVER CAUGHT BY THE SHUNTER',     hold:1, f:s=>(s.trainHits||0)===0,
+                                       short:'CLEAR LINE', p:s=>'HITS '+(s.trainHits||0)},
+ race  :{lab:'OUT-HAUL THE GRUBBER',            hold:1, f:s=>s.delivered>s.rivalKg,
+                                       short:'BEAT RIVAL', p:s=>'V '+(s.delivered|0)+' / R '+(s.rivalKg|0)},
 };
 LEVELS[0].ctr=['loads','nodrop'];
 LEVELS[1].ctr=['chain','nodrop'];
@@ -688,8 +712,10 @@ function fadeMat(base,near,far,along){
 const girderSteelM=new THREE.MeshStandardMaterial({color:0x6a4a33,roughness:.74,metalness:.5,envMapIntensity:.7});
 // ROUND 12: the girder was still a solid slab through the middle of the shot. It now fades out
 // twice as fast away from the trolley, so the crane reads where you are working and vanishes else.
-const girderM=fadeMat(girderSteelM,1.5,4.6,[1.0,2.5]);
-const girderHazM=fadeMat(hazM,1.5,4.6,[1.0,2.5]);
+// ROUND 13: the plate girder was still a rust slab straight through the frame whenever the camera
+// parked under it at the delivery bay. It now dissolves twice as far out from the trolley.
+const girderM=fadeMat(girderSteelM,1.5,9.5,[1.0,2.5]);
+const girderHazM=fadeMat(hazM,1.5,9.5,[1.0,2.5]);
 const RAILX=[YARD.x0-3.5,TRUCK_X+3.5];
 { // runway rails along Z + support legs at both ends
  const railG=new THREE.BoxGeometry(.7,.45,46);
@@ -1090,6 +1116,274 @@ function addDozers(n){
   g.position.set(lane[0],0,lane[1]>0?-15:15);scene.add(g);
   dozers.push({g,x:lane[0],z:lane[1]>0?-15:15,dir:lane[1],spd:4.2+i*.9,lamp:g.userData.lamp,light:g.userData.light,cd:0});}}
 function clearDozers(){for(const d of dozers)scene.remove(d.g);dozers.length=0;}
+
+// ================= ROUND 13 — NEW CONTENT =================
+// ---------- 1. THE THROUGH ROAD + THE SHUNTER: a freight train that runs the yard ----------
+// The gantry has to cross this track on almost every trip, so the train is a timing obstacle you
+// have to read: horn + flashing crossing lamps 2.6 s before it arrives, then a 26 m consist that
+// smashes anything under it. It also shoves loose scrap out of the lane, so the piles move.
+const TRACK_X=-4.5, TRAIN_SPD=19;
+let gnow=0;   // seconds since load — the round-13 systems need a clock outside the rAF callback
+const trainU={g:null,lamps:[],light:null,smoke:0};
+{ // the rails themselves: permanent scenery, so the lane is learnable before the first horn
+ const railG=new THREE.BoxGeometry(.22,.28,120);
+ for(const sx of [-1.0,1.0]){const r=new THREE.Mesh(railG,railMat);
+  r.position.set(TRACK_X+sx,.16,0);r.receiveShadow=true;scene.add(r);}
+ const sl=new THREE.InstancedMesh(new THREE.BoxGeometry(3.4,.16,.55),
+  new THREE.MeshStandardMaterial({color:0x3a2a1c,roughness:.95}),110);
+ const d=new THREE.Object3D();
+ for(let i=0;i<110;i++){d.position.set(TRACK_X,.07,-58+i*1.05);d.updateMatrix();sl.setMatrixAt(i,d.matrix);}
+ sl.receiveShadow=true;scene.add(sl);
+ // gravel ballast bed
+ const bal=new THREE.Mesh(new THREE.BoxGeometry(5.0,.14,120),
+  new THREE.MeshStandardMaterial({color:0x6b5b4a,roughness:1}));
+ bal.position.set(TRACK_X,.03,0);bal.receiveShadow=true;scene.add(bal);
+ // crossing signals at both ends of the working area
+ for(const zz of [-15.5,15.5]){
+  const post=new THREE.Mesh(new THREE.BoxGeometry(.24,4.2,.24),steelDarkM);
+  post.position.set(TRACK_X+3.0,2.1,zz);scene.add(post);
+  const head=new THREE.Mesh(new THREE.BoxGeometry(1.5,.7,.4),steelDarkM);
+  head.position.set(TRACK_X+3.0,4.0,zz);scene.add(head);
+  for(const sx of [-.42,.42]){
+   const lamp=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),
+    new THREE.MeshStandardMaterial({color:0x501010,emissive:0x000000,roughness:.3}));
+   lamp.position.set(TRACK_X+3.0+sx,4.0,zz+.24);scene.add(lamp);trainU.lamps.push(lamp);}
+ }
+ const cl=new THREE.PointLight(0xff3020,0,16,2);cl.position.set(TRACK_X+3.0,4,0);scene.add(cl);
+ trainU.light=cl;
+}
+function buildTrain(){
+ const g=new THREE.Group();
+ const locoM=new THREE.MeshStandardMaterial({color:0x2f4a3a,roughness:.5,metalness:.6,envMapIntensity:1.1});
+ const trimM=new THREE.MeshStandardMaterial({color:0xc8402a,roughness:.5,metalness:.5});
+ const darkM=new THREE.MeshStandardMaterial({color:0x1c1c1e,roughness:.8,metalness:.5});
+ const body=new THREE.Mesh(new RoundedBoxGeometry(3.2,2.9,9.0,2,.2),locoM);
+ body.position.y=2.5;body.castShadow=true;g.add(body);
+ const nose=new THREE.Mesh(new RoundedBoxGeometry(3.0,1.9,2.2,2,.2),locoM);
+ nose.position.set(0,3.6,3.2);nose.castShadow=true;g.add(nose);
+ const glass=new THREE.Mesh(new THREE.BoxGeometry(2.7,1.0,1.9),
+  new THREE.MeshStandardMaterial({color:0x9fd8ee,roughness:.08,metalness:.6,envMapIntensity:1.5}));
+ glass.position.set(0,4.0,3.3);g.add(glass);
+ const stack=new THREE.Mesh(new THREE.CylinderGeometry(.34,.42,1.1,10),darkM);
+ stack.position.set(0,4.4,1.0);g.add(stack);
+ g.userData.stackPos=new THREE.Vector3(0,5.0,1.0);
+ for(const sx of [-1.55,1.55]){const st=new THREE.Mesh(new THREE.BoxGeometry(.3,1.5,8.6),trimM);
+  st.position.set(sx,1.9,0);g.add(st);}
+ for(const sz of [-3,-1,1,3])for(const sx of [-1.5,1.5]){
+  const w=new THREE.Mesh(new THREE.CylinderGeometry(.62,.62,.34,12),darkM);
+  w.rotation.z=Math.PI/2;w.position.set(sx,.7,sz);w.castShadow=true;g.add(w);}
+ // headlight + a red buffer lamp on the rear
+ const hl=new THREE.Mesh(new THREE.SphereGeometry(.3,10,8),
+  new THREE.MeshStandardMaterial({color:0xfff0c8,emissive:0xffd890,emissiveIntensity:2.6,roughness:.2}));
+ hl.position.set(0,2.4,4.6);g.add(hl);
+ const buf=new THREE.Mesh(new THREE.SphereGeometry(.24,8,6),
+  new THREE.MeshStandardMaterial({color:0xff2a18,emissive:0xff3020,emissiveIntensity:2.2,roughness:.3}));
+ buf.position.set(0,3.4,-4.6);g.add(buf);
+ const units=[{o:g,len:9.0,off:0}];
+ // three open hoppers behind it, heaped with scrap
+ for(let i=0;i<3;i++){
+  const w=new THREE.Group();
+  const bed=new THREE.Mesh(new RoundedBoxGeometry(3.0,2.2,7.0,2,.14),
+   new THREE.MeshStandardMaterial({color:i%2?0x6a3f2a:0x53565c,roughness:.72,metalness:.55}));
+  bed.position.y=1.9;bed.castShadow=true;w.add(bed);
+  const rim=new THREE.Mesh(new THREE.BoxGeometry(3.2,.22,7.2),trimM);rim.position.y=3.05;w.add(rim);
+  for(let k=0;k<7;k++){const lump=new THREE.Mesh(SCAP_BOX,
+    new THREE.MeshStandardMaterial({color:[0x7a5a3a,0x8a6a48,0x5c5a56,0x9a5a34][(i+k)%4],roughness:.8,metalness:.5}));
+   lump.scale.set(.7+Math.random()*.7,.5+Math.random()*.7,.8+Math.random()*.8);
+   lump.position.set((Math.random()-.5)*1.9,3.1,(Math.random()-.5)*5.2);
+   lump.rotation.set(Math.random(),Math.random()*3,Math.random());lump.castShadow=true;w.add(lump);}
+  for(const sx of [-1.4,1.4])for(const sz of [-2.2,0,2.2]){
+   const wh=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.3,10),darkM);
+   wh.rotation.z=Math.PI/2;wh.position.set(sx,.6,sz);w.add(wh);}
+  const off=6.4+i*7.4;
+  w.position.z=-off;g.add(w);units.push({o:w,len:7.0,off:off});}
+ g.userData.units=units;
+ scene.add(g);g.visible=false;
+ return g;}
+const train={on:false,state:'idle',t:0,z:0,dir:1,cd:99,hitCd:0,cdMax:20};
+function resetTrain(n){
+ train.on=!!n;train.state='idle';train.t=0;train.hitCd=0;train.cd=7+Math.random()*4;
+ if(!trainU.g)trainU.g=buildTrain();
+ trainU.g.visible=false;}
+function trainWorldZ(off){return train.z-train.dir*off;}
+function inTrainLane(x,pad){return Math.abs(x-TRACK_X)<(pad||3.1);}
+function trainHit(){
+ // a direct hit: the load is torn off the magnet, the chain dies and the clock costs 3 s
+ if(train.hitCd>0)return;
+ train.hitCd=2.2;
+ shake=1.0;hitStop=.07;flashAmt=Math.max(flashAmt,.5);
+ sndBump();sndHorn();
+ burst(TRACK_X,G.magY*.5+1.2,G.magZ,40,[1,.75,.3],11,.5,.6,7);
+ burst(TRACK_X,1.2,G.magZ,26,[.5,.45,.4],7,1.5,1.4,1.2);
+ ringWave(TRACK_X,.2,G.magZ,0xff5a30,10);
+ timeLeft-=3;
+ floatText('SHUNTER!  -3 s',G.magX,G.magY+2,G.magZ,'#ff6a44');
+ ST.trainHits=(ST.trainHits||0)+1;
+ if(G.chain){G.chain=0;G.chainT=0;document.getElementById('combo').style.display='none';}
+ if(G.held)releaseHeld(true);}
+function stepTrain(dt){
+ const el=document.getElementById('railWarn');
+ for(const l of trainU.lamps)l.material.emissive.setHex(0);
+ trainU.light.intensity=0;
+ if(!train.on){if(el)el.style.display='none';return;}
+ train.hitCd=Math.max(0,train.hitCd-dt);
+ const g=trainU.g;
+ if(train.state==='idle'){
+  train.cd-=dt;
+  if(train.cd<=0){train.state='warn';train.t=2.6;train.dir=Math.random()<.5?1:-1;
+   train.z=-train.dir*52;sndHorn();sndHorn2();
+   if(el){el.style.display='block';el.firstElementChild.textContent='⚠  SHUNTER INCOMING — CLEAR THE TRACK';}}
+  return;}
+ if(train.state==='warn'){
+  train.t-=dt;
+  const blink=Math.sin(gnow*.02)>0;
+  if(blink)for(const l of trainU.lamps)l.material.emissive.setHex(0xff2a10),l.material.emissiveIntensity=3.2;
+  trainU.light.intensity=blink?2.6:0;
+  if(el)el.firstElementChild.textContent='⚠  SHUNTER INCOMING — CLEAR THE TRACK  '+train.t.toFixed(1);
+  if(train.t<=0){train.state='run';if(el)el.style.display='none';}
+  return;}
+ // running
+ train.z+=train.dir*TRAIN_SPD*dt;
+ g.visible=true;g.position.set(TRACK_X,0,train.z);g.rotation.y=train.dir>0?0:Math.PI;
+ // smoke from the stack + dust off the rails
+ if(Math.random()<.6)spawnP(TRACK_X,5.0,train.z+train.dir*1.0,(Math.random()-.5)*1.2,1.6+Math.random()*1.4,(Math.random()-.5)*1.2,
+   .34,.31,.29,1.5,1.6,.4,.95);
+ if(Math.random()<.5)spawnP(TRACK_X+(Math.random()-.5)*4,.3,train.z-train.dir*3,
+  (Math.random()-.5)*3,1.0+Math.random(),(Math.random()-.5)*3,.62,.52,.4,1.1,1.0,-.2,.94);
+ // it shoves loose scrap out of the lane and rattles the cab
+ const near=Math.abs(train.z-G.bz)<26;
+ if(near){shake=Math.min(.45,shake+dt*.5);
+  if(Math.random()<dt*3.2)sndBump();}
+ for(const s of scrap){if(s.held||s.delivered)continue;
+  const p=s.mesh.position;
+  if(!inTrainLane(p.x,2.4))continue;
+  for(const u of g.userData.units){
+   if(Math.abs(p.z-trainWorldZ(u.off))<u.len/2+1.0){
+    p.z+=train.dir*10*dt;p.x+=(Math.random()-.5)*.4;
+    if(!s.falling){s.falling=true;s.vy=2.4+Math.random()*2;s.vx=(Math.random()-.5)*3;s.vz=train.dir*(3+Math.random()*5);}
+    burst(p.x,.6,p.z,6,[.6,.5,.38],4,.4,.5,4);
+    break;}}}
+ // and it smashes the magnet
+ if(G.magY<5.2&&inTrainLane(G.magX)){
+  for(const u of g.userData.units)
+   if(Math.abs(G.magZ-trainWorldZ(u.off))<u.len/2+1.3){trainHit();break;}}
+ if((train.dir>0&&train.z>58)||(train.dir<0&&train.z<-58)){
+  g.visible=false;train.state='idle';train.cd=train.cdMax*(.75+Math.random()*.5);
+  if(el)el.style.display='none';}}
+
+// ---------- 2. THE GRUBBER: a rival crew on the far bay, racing you for the same scrap ----------
+const RIV_Z=-25.5,RIV_X0=-16,RIV_X1=2,RIV_BEAM_Y=8.2;
+const riv={on:false,kg:0,state:'seek',t:0,x:-7,cable:2.4,target:null,load:null,cd:0,skipX:-7};
+const rivU={g:null,trol:null,cable:null,mag:null,load:null,lamps:[]};
+function buildRival(){
+ const g=new THREE.Group();
+ const M=new THREE.MeshStandardMaterial({color:0x7a4a86,roughness:.5,metalness:.55,envMapIntensity:1.1});
+ const D=new THREE.MeshStandardMaterial({color:0x24242a,roughness:.75,metalness:.5});
+ for(const sx of [RIV_X0,RIV_X1]){
+  for(const sz of [-1.4,1.4]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.7,RIV_BEAM_Y,.7),D);
+   leg.position.set(sx,RIV_BEAM_Y/2,sz);leg.castShadow=true;g.add(leg);}
+  const br=new THREE.Mesh(new THREE.BoxGeometry(.4,.4,4.2),D);
+  br.position.set(sx,RIV_BEAM_Y-2.4,0);br.rotation.x=Math.PI/4;g.add(br);}
+ const beam=new THREE.Mesh(new THREE.BoxGeometry(RIV_X1-RIV_X0+2.5,1.0,1.5),M);
+ beam.position.set((RIV_X0+RIV_X1)/2,RIV_BEAM_Y+.5,0);beam.castShadow=true;g.add(beam);
+ const walk=new THREE.Mesh(new THREE.BoxGeometry(RIV_X1-RIV_X0+2.5,.12,1.0),hazM);
+ walk.position.set((RIV_X0+RIV_X1)/2,RIV_BEAM_Y+1.05,0);g.add(walk);
+ // the rival's own scrap hopper behind the beam
+ const hop=new THREE.Mesh(new THREE.BoxGeometry(7,2.2,4.4),
+  new THREE.MeshStandardMaterial({color:0x53414f,roughness:.7,metalness:.5}));
+ hop.position.set(-7,1.1,-5.0);hop.castShadow=true;g.add(hop);
+ const hopIn=new THREE.Mesh(new THREE.BoxGeometry(6.4,.2,3.8),
+  new THREE.MeshStandardMaterial({color:0x2a1e26,roughness:1}));
+ hopIn.position.set(-7,2.15,-5.0);g.add(hopIn);
+ for(const sx of [-10.4,-3.6]){const st=new THREE.Mesh(new THREE.BoxGeometry(.3,1.9,4.4),M);
+  st.position.set(sx,1.6,-5.0);g.add(st);}
+ const trol=new THREE.Group();g.add(trol);
+ const tb=new THREE.Mesh(new RoundedBoxGeometry(1.6,.7,1.8,2,.14),D);trol.add(tb);
+ const cab=new THREE.Mesh(new RoundedBoxGeometry(1.3,1.1,1.2,2,.12),M);
+ cab.position.set(0,-.85,-1.5);trol.add(cab);
+ const lamp=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),
+  new THREE.MeshStandardMaterial({color:0x9a4aff,emissive:0x8a2aff,emissiveIntensity:2.2,roughness:.3}));
+ lamp.position.set(0,-.3,-1.5);trol.add(lamp);rivU.lamps.push(lamp);
+ const cable=new THREE.Mesh(cableGeo,new THREE.MeshStandardMaterial({color:0xbfb6a6,roughness:.6,metalness:.3}));
+ cable.scale.y=2.4;trol.add(cable);
+ const mag=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.25,.55,14),
+  new THREE.MeshStandardMaterial({color:0x8a5a96,roughness:.35,metalness:.8,envMapIntensity:1.4}));
+ mag.position.y=-.3;trol.add(mag);
+ const mring=new THREE.Mesh(new THREE.TorusGeometry(1.16,.1,8,20),
+  new THREE.MeshStandardMaterial({color:0xb070d0,emissive:0x9a3aff,emissiveIntensity:1.6,roughness:.4}));
+ mring.rotation.x=Math.PI/2;mring.position.y=-.42;trol.add(mring);
+ const load=new THREE.Mesh(SCAP_BOX,new THREE.MeshStandardMaterial({color:0x8a7a66,roughness:.75,metalness:.5}));
+ load.visible=false;trol.add(load);
+ scene.add(g);
+ rivU.g=g;rivU.trol=trol;rivU.cable=cable;rivU.mag=mag;rivU.load=load;
+ return g;}
+function resetRival(n){
+ riv.on=!!n;riv.kg=0;riv.state='seek';riv.t=0;riv.x=-7;riv.cable=2.4;riv.target=null;
+ if(!rivU.g)buildRival();
+ rivU.load.visible=false;
+ rivU.g.visible=!!n;}
+function rivPickTarget(){
+ let best=null,bd=1e9;
+ for(const s of scrap){if(s.held||s.delivered||s.falling)continue;
+  if(s.type.haz||s.type.fragile)continue;         // the rival crew only wants plain ferrous scrap
+  const d=Math.abs(s.mesh.position.x-riv.x)+Math.abs(s.mesh.position.z-RIV_Z)*2;
+  if(d<bd){bd=d;best=s;}}
+ riv.target=best;}
+function stepRival(dt){
+ if(!riv.on)return;
+ const t=rivU.trol,mg=rivU.mag,cb=rivU.cable,ld=rivU.load;
+ const bl=Math.sin(gnow*.012)>.2;
+ for(const l of rivU.lamps)l.material.emissiveIntensity=bl?3.0:.7;
+ const moveTo=(tx,sp)=>{const d=tx-riv.x;const m=Math.min(Math.abs(d),sp*dt);riv.x+=Math.sign(d)*m;};
+ if(riv.state==='seek'){
+  rivPickTarget();
+  if(!riv.target){riv.state='idle';riv.t=1.5;return;}
+  riv.state='over';
+ }else if(riv.state==='over'){
+  moveTo(riv.target.mesh.position.x,8.5);
+  riv.cable+=(LENDROP-2.2-riv.cable)*Math.min(1,2.4*dt);
+  if(Math.abs(riv.x-riv.target.mesh.position.x)<.5&&riv.cable>LENDROP-3.0){riv.state='grab';riv.t=.35;}
+ }else if(riv.state==='grab'){
+  riv.t-=dt;
+  const p=riv.target.mesh.position;
+  if(Math.random()<.5)spawnP(p.x,p.y+.6,p.z,(Math.random()-.5)*2,1.2,(Math.random()-.5)*2,.75,.45,.9,.3,.5,0,1);
+  if(riv.t<=0){
+   // it steals the piece off the yard for good
+   // the race bar is a pacing device, not a physics sim: the rival hauls a steady 140-270 kg a
+   // load so a competent player (50-70 kg/s) can always see themselves ahead of it
+   riv.loadKg=140+Math.random()*130;
+   riv.target.delivered=true;scene.remove(riv.target.mesh);riv.target=null;
+   ld.visible=true;ld.scale.set(1.6,1.1,1.6);
+   riv.state='up';sndHorn2();}
+ }else if(riv.state==='up'){
+  riv.cable+=(LENUP-riv.cable)*Math.min(1,3*dt);
+  if(riv.cable<LENUP+.4){riv.state='toDump';}
+ }else if(riv.state==='toDump'){
+  moveTo(-7,10);
+  if(Math.abs(riv.x+7)<.6){riv.state='dump';riv.t=.6;}
+ }else if(riv.state==='dump'){
+  riv.cable+=(4.2-riv.cable)*Math.min(1,3*dt);
+  riv.t-=dt;
+  if(riv.t<=0){
+   riv.kg+=riv.loadKg||180;ld.visible=false;
+   burst(-7,2.6,RIV_Z-5,14,[.8,.5,1],5,.4,.5,4);
+   ringWave(-7,2.3,RIV_Z-5,0xb060ff,4);
+   sndDrop();
+   riv.state='idle';riv.t=2.8+Math.random()*1.8;
+   updateRivalHUD();}
+ }else if(riv.state==='idle'){
+  riv.t-=dt;riv.cable+=(LENUP-riv.cable)*Math.min(1,3*dt);
+  if(riv.t<=0)riv.state='seek';}
+ // drive the rig
+ t.position.set(riv.x,RIV_BEAM_Y+1.3,0);
+ cb.scale.y=riv.cable;cb.position.y=-.4;
+ mg.position.y=-.4-riv.cable;
+ ld.position.y=-1.1-riv.cable;
+ rivU.g.position.set(0,0,RIV_Z);
+ // it works: a plume of dust under the magnet while it is down in the pile
+ if(riv.state==='over'&&Math.random()<.4){
+  spawnP(riv.x+(Math.random()-.5)*2,.4,RIV_Z+(Math.random()-.5)*2,0,.8,0,.6,.5,.4,.7,.7,0,.95);}}
+function rivalLead(){return riv.on?riv.kg-delivered:0;}
 
 const truck=new THREE.Group();scene.add(truck);
 {const paint=new THREE.MeshStandardMaterial({color:0x2b3340,roughness:.44,metalness:.72,envMapIntensity:1.25});
@@ -1588,7 +1882,11 @@ function startLevel(i,isEndless){
  level=i;endless=!!isEndless;const L=LV();
  timeLeft=L.time;target=L.target;delivered=0;score=0;wave=1;wind=L.wind;windPhase=0;
  hazLeft=hazDone=0;care=1;gustWarn=0;gustMul=1;gustNext=L.gust?9+Math.random()*6:1e9;gustT=0;
- ST={loads:0,drops:0,maxChain:0,gold:0,big:0,bigMax:0,crt:0,haz:0,hazStart:0,burns:0,bull:0};playT=0;milestone=1;
+ ST={loads:0,drops:0,maxChain:0,gold:0,big:0,bigMax:0,crt:0,haz:0,hazStart:0,burns:0,bull:0,trainHits:0,rivalKg:0,delivered:0};playT=0;milestone=1;
+ resetTrain(L.train||0);
+ resetRival(L.rival||0);
+ if(L.train)train.cdMax=15;else train.cdMax=99;
+ const rw=document.getElementById('railWarn');if(rw)rw.style.display='none';
  heat=0;burnT=0;
  ctrList=(L.ctr||[]).map(id=>({id,done:false,el:null}));
  for(const c of containers)scene.remove(c.mesh);containers.length=0;
@@ -1640,6 +1938,8 @@ function levelBrief(L){
  if(L.dozer)bits.push('a bulldozer is working the yard');
  if(L.heat)bits.push('THE COIL COOKS — lift early, it browns out');
  if(L.beams)bits.push('rolled steel coils = 520 kg superloads');
+ if(L.train)bits.push('THE SHUNTER runs the track — watch the crossing lamps');
+ if(L.rival)bits.push('the GRUBBER crew is hauling the far bay — out-load them');
  return bits.join(' • ');}
 // big centred toast at the start of a shift
 let toastT=0;
@@ -1691,6 +1991,7 @@ function updateHUD(){
   document.getElementById('careIn').style.width=(care*100).toFixed(0)+'%';
   document.getElementById('careIn').style.background=care<.35?'linear-gradient(90deg,#ff6a44,#ffc07a)':'linear-gradient(90deg,#7ad9ff,#d8f6ff)';}
  else cv.style.display='none';
+ if(riv.on){ST.rivalKg=riv.kg;ST.delivered=delivered;updateRivalHUD();}
  updateContracts();
  const pad=G.held?padUnder():null;
  if(G.held){
@@ -1724,8 +2025,29 @@ function buildContracts(){
   const d=document.createElement('div');d.className='ctr';
   d.innerHTML='<span class="cl">'+CTR[c.id].lab+'</span><span class="bx">☆</span><span class="pg"></span>';
   c.el=d;c.pg=d.querySelector('.pg');box.appendChild(d);}
+ if(LV().rival)buildRivalChip();
  refreshContracts();
 }
+// round 13: the rival crew needs a permanent readout — you have to be able to see the race
+function buildRivalChip(){
+ const box=document.getElementById('contracts');
+ const d=document.createElement('div');d.className='ctr';d.id='rivChip';
+ d.style.borderLeftColor='#b06ae0';
+ d.innerHTML='<div style="font-size:9.5px;letter-spacing:2.2px;color:#d9a8f0;margin-bottom:3px">RIVAL CREW — THE GRUBBER</div>'+
+  '<div id="rivBar"><div class="rt"><span id="rivYou">YOU 0 kg</span><span id="rivThem">GRUBBER 0 kg</span></div>'+
+  '<div class="ro"><div class="ryou" id="rivYouBar" style="width:50%"></div><div class="riv" id="rivThBar" style="width:50%"></div></div></div>';
+ box.appendChild(d);}
+function updateRivalHUD(){
+ if(!riv.on)return;
+ ST.rivalKg=riv.kg;ST.delivered=delivered;
+ const e1=document.getElementById('rivYou'),e2=document.getElementById('rivThem');
+ if(!e1)return;
+ const tot=Math.max(1,delivered+riv.kg);
+ e1.textContent='YOU '+Math.round(delivered)+' kg';
+ e2.textContent='GRUBBER '+Math.round(riv.kg)+' kg';
+ document.getElementById('rivYouBar').style.width=(delivered/tot*100).toFixed(1)+'%';
+ document.getElementById('rivThBar').style.width=(riv.kg/tot*100).toFixed(1)+'%';
+ e1.style.color=delivered>=riv.kg?'#7aff9a':'#e8c0ff';}
 function refreshContracts(){
  for(const c of ctrList){
   if(!c.el)continue;
@@ -1773,12 +2095,15 @@ function endLevel(won){
  document.getElementById('combo').style.display='none';
  document.getElementById('contracts').style.display='none';
  document.getElementById('gust').style.display='none';
+ {const rw=document.getElementById('railWarn');if(rw)rw.style.display='none';}
  tagEl.style.display='none';
  arrowEls.truck.style.display=arrowEls.haz.style.display='none';
  document.getElementById('care').style.display='none';
+ document.getElementById('coil').style.display='none';
  document.getElementById('pauseScr').style.display='none';
  for(const k in keys)keys[k]=false;
  if(humGain)humGain.gain.value=0;
+ ST.delivered=delivered;ST.rivalKg=riv.kg;
  const pct=Math.floor(delivered/Math.max(1,target)*100);
  // ROUND 9: "time to spare" used to be measured against the starting clock and could come out over
  // 100% because chains handed time back. It is now measured against a fixed PAR time per shift.
@@ -1956,7 +2281,7 @@ function shatterItem(it){
  floatText('CRT SHATTERED — 0 kg',p.x,p.y+1.8,p.z,'#9fe0ff');
  care=1;updateHUD();}
 function pause(){state='pause';hideToast();for(const k in keys)keys[k]=false;
- document.getElementById('pauseInfo').innerHTML=LEVELS[level].name+' — '+delivered+' / '+target+' kg loaded<br>'+
+ document.getElementById('pauseInfo').innerHTML=LV().name.toUpperCase()+' — '+delivered+' / '+target+' kg loaded<br>'+
   (ctrList.length?ctrList.map(c=>(CTR[c.id].f(ST)?'★ ':'☆ ')+CTR[c.id].lab).join('<br>'):'');
  document.getElementById('pauseScr').style.display='flex';}
 function resume(){state='play';document.getElementById('pauseScr').style.display='none';}
@@ -2284,6 +2609,9 @@ const DIR_LOAD =new THREE.Vector3(-.66,.46,.66).normalize();
 const CAM_DIR_EMPTY=new THREE.Vector3(-.63,.40,.66).normalize();
 const CAM_DIR_LOAD =new THREE.Vector3(-.67,.33,.68).normalize();
 const CAM_D_EMPTY=21.0,CAM_D_LOAD=19.0,CAM_PAD_PULL=.34;
+// the bay angle: higher, further round to the open +Z side, so the girder is behind the lens
+const CAM_DIR_BAY=new THREE.Vector3(-.30,.60,.74).normalize();
+const _cdir=new THREE.Vector3();
 const camDir=DIR_EMPTY.clone();
 const _fit=new THREE.Vector3(),_pts=[],_fp=new THREE.Vector3();
 for(let i=0;i<6;i++)_pts.push(new THREE.Vector3());
@@ -2324,10 +2652,16 @@ function updateCamera(dt){
  // the way toward the delivery bay, and adds a lean into the drive. Same composition, every time.
  // ============================================================================
  {
-  const dir=G.held?CAM_DIR_LOAD:CAM_DIR_EMPTY;
+  // ROUND 13 — the last 10 m of the yard (the delivery bay) used to be shot from INSIDE the
+  // gantry: the camera sat at -X, so as the load reached the truck the plate girder, the legs and
+  // the cab filled the frame and hid the very thing you were aiming at. The rig now swings round
+  // to a higher three-quarter angle over the open side of the yard the closer the hook gets to the
+  // bay, and pulls back with it, so the bed is always the subject.
+  const bayT=THREE.MathUtils.clamp((G.bx-5)/13,0,1);
+  const dir=(_cdir.copy(G.held?CAM_DIR_LOAD:CAM_DIR_EMPTY).lerp(CAM_DIR_BAY,bayT*.85)).normalize();
   // distance breathes with the cable: the further the hook drops, the further back you sit
   const drop=THREE.MathUtils.clamp((ANCHOR_Y-G.magY)/12,0,1);
-  let dist=(G.held?CAM_D_LOAD:CAM_D_EMPTY)+drop*2.6;
+  let dist=(G.held?CAM_D_LOAD:CAM_D_EMPTY)+drop*2.6+bayT*4.5;
   // a heavy coil gets a tighter shot — mass reads as closeness
   if(G.held)dist*=1-Math.min(.13,G.held.kg/4200);
   // aim: the hook carries most of the frame, the bay pulls the rest so you can always see the target
@@ -2458,6 +2792,7 @@ let last=performance.now();
 function loop(now){
  requestAnimationFrame(loop);
  let dt=Math.min(.033,(now-last)/1000);last=now;
+ gnow=now*.001;
  if(toastT>0){const el=document.getElementById('toast');toastT-=dt;
   if(toastT<=0.9)el.style.opacity=Math.max(0,toastT/0.9).toFixed(2);
   if(toastT<=0)el.style.display='none';}
@@ -2475,6 +2810,7 @@ function loop(now){
   if(slow!==1)dt*=slow;
   if(hitStop<=0){
    const sub=3;for(let i=0;i<sub;i++)stepPhysics(dt/sub);
+   stepTrain(dt);stepRival(dt);
    timeLeft-=dt;playT+=dt;
    {const ts=Math.ceil(timeLeft);            // countdown ticks in the last 10 s
     if(ts<=10&&ts!==lastTick){lastTick=ts;if(ts>0)sndTick(ts);}}
