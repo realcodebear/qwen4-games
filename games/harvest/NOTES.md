@@ -23,102 +23,91 @@
   block, banner + chime + payout on the win panel, best count per field on the card.
 - R20 layout + rig: start screen rebuilt to fit 720p, chase rig lowered 4x closer,
   hero light + per-panel emissive on the combine, crop AO ramp lifted, 60 fps restored.
-- R21 THE CROP REBUILD: crossed vertical cards with a painted 34-blade canvas texture
-  (replaced ~216-triangle box tufts - 20x cheaper and it finally read as wheat).
-  Fixed the black half (forceUpNormal), the distant black speckle (no mipmaps),
-  the plywood fringe, the floorboard windrow, the near-black stubble.  HUD compacted,
-  right-hand buttons collapsed into one card, level names no longer clipped.
+- R21 THE CROP REBUILD: crossed vertical cards with a painted 34-blade canvas texture.
+  Fixed the black half, the distant speckle, the plywood fringe, the windrow, the
+  near-black stubble.  HUD compacted, level names no longer clipped.
+- R22 art direction pass: chaff rebuilt as tumbling hair-thin slivers, sunset split into
+  warm light / cool shadow, the barn got a real pitched roof, the HUD was re-skinned as
+  warm barn wood, mountains got baked gradients + snow caps, hero lighting on the combine
+  rear, three crop colour drifts, pasture patches, tamed sheaves, deeper sky, menus
+  re-skinned, night headlights toned down.
 
-## Round 22 (this round) - focus: visual quality and art direction
-Played: menu -> level 1 -> drive/cut/turn -> follow, overview, cinematic -> day,
-sunset, night.  14 PNGs read as a harsh reviewer.
+## Round 23 (this round) - focus: NEW CONTENT
+Played 22 PNGs: menu (21 and 26 fields), level 22 driven, every crate kind collected,
+turbo driving, blitz HUD, blitz win panel, blitz level card, night level 24, sunset
+finale 26, level 1 win panel, all five new levels booted and driven.
 
 ### The 10 worst problems found
-1. **Chaff read as litter.**  Straw was a `0.86 x 0.15 x 0.15` box scaled up to
-   ~1.1: a fat dark-brown matchstick.  Dozens littered the field in follow view
-   and were pure black rectangles at night.  The single ugliest thing on screen.
-2. **Sunset was ONE hue.**  `tint:[1.02,.86,.70]` multiplied every material and the
-   ambient was warm pink too, so gold crop, green pasture and brown mud all
-   collapsed to orange.  Flagged in R21, never fixed.
-3. **The barn was a low-resolution sprite.**  The gable was six stacked slabs -
-   a literal 6-step staircase in a pale grey-blue roof that blew out to white.
-   The game's main landmark looked like torn paper.
-4. **The HUD panel was a black debug box.**  Near-black green card, dim grey
-   labels (`#8fa882`, `#9fb392`), unstyled-looking checkboxes.  Flagged R21 and R22.
-5. **Mountains were flat grey cardboard** - five-sided cones, one flat colour,
-   hard silhouettes pasted on the sky.
-6. **The combine's rear was a black lump.**  The chase camera only ever sees the
-   back, and every rear panel was `matGreenDark`/`matDark`.  The hero object had
-   no readable silhouette.
-7. **The crop was a uniform yellow mat.**  Every cell sat in a narrow colour band,
-   so from the chase camera the plot had no patches, no drifts, no depth.
-8. **The pasture was acid-green felt** - `#6ea63f` tiled with nothing to break it.
-9. **Golden sheaves were glowing orange lamps.**  Flat `0xffc21e` + hot emissive
-   + a 0.6-opacity additive halo quad, so they read as chess pieces with lamps.
-10. **The day sky was a pale grey wash** and the start card was a flat green slab
-    that clashed with everything else in the game.
+1. **No new content since R18.**  21 fields, the same four hazards (crows, locusts,
+   weeds, rival) and one goal shape (deliver tonnes).  Nothing to discover.
+2. **Flying crows were aeroplanes.**  `abs(flap) * 3.2 * CROW_S` scaled the wing mesh -
+   whose natural length is 1.15 - up to x13, so a scared crow crossed the sky as a
+   15-metre black glider.  It was in every screenshot of every round and nobody saw it.
+3. **The HUD still advertised a grain hopper on a mode that has none** (found while
+   building the blitz: "GRAIN TANK 1.9 / 60.0 t" over a field you never unload at).
+4. **The win panel showed "0 LOADS / 0.0 t GRAIN"** on the score-attack mode.
+5. **Crates (first pass) were invisible**: a 1.5 m box sitting at soil level inside a
+   1.9 m canopy, dark brown, no colour code.  It read as a dirt lump.
+6. **The level grid was hard-coded to 7 columns for 21 fields** - adding fields would
+   have pushed the card past 720p.
+7. **The tagline word list stopped at TWENTY-TWO**, so 26 fields would print "26".
+8. **The contract list had nothing to do with the new content**, so a new mechanic could
+   never appear as a side goal.
+9. **The star rules were delivery-only**, so any non-delivery mode could only ever win
+   two stars.
+10. **The menu card still said "finish with Ns to spare"** for a mode where the clock
+    is the whole game.
 
 ### What changed
-- **Chaff rebuilt.**  Straw is now a `0.075 x 0.075 x 1.5` hair-thin sliver that
-  tumbles on all three axes, brighter gold, self-lit so it never goes black;
-  spawn speeds/sizes/lifetimes retuned so it arcs out of the header instead of
-  littering.  The pool went 820 -> 900 for the same cost.
-- **Sunset split into warm light / cool shadow.**  Tint eased to `[1,.93,.85]`
-  and the hemisphere light flipped to a cold blue-violet (`0x6d7fc4` / ground
-  `0x3d4a52`).  Overview at sunset now reads as gold crop, dark pasture and
-  blue-violet peaks instead of one orange wash.
-- **The barn got a real pitched roof**: two sloped slabs, eave fascia, barge
-  boards following the slope, a ridge cap, and a dark warm slate roof material.
-  It now reads as a barn from follow, overview and cinematic.
-- **HUD re-skinned as warm barn wood**: `rgba(78,60,30,.62) -> rgba(28,22,12,.80)`
-  with a gold top rail; labels, rows, medal chips, contract boxes and the
-  minimap frame all lifted to cream/gold.  Contracts read as a goal list, not
-  a settings dialog.
-- **Mountains**: 7-sided cones with a baked vertical gradient (hazy foot -> rock
-  -> a small snow cap) in vertex colours, plus the same treatment on the nearer
-  hills.  Tone was walked back after the first pass blew them out white.
-- **Hero lighting**: a second cool `heroKick` light draws an edge along the
-  roofline and header; the rear panels, rear platform, mudguards, chaff spreader
-  and tailings deflector were recoloured off the near-black materials, and the
-  green paint itself was deepened so it no longer blows out under the hero light.
-- **Crop colour**: a third, much wider drift (`g3`) now swings hue *and*
-  lightness across the plot, so there are real pale-gold and deep-amber patches.
-- **Pasture**: drier base green plus sixteen large soft radial patches (mown
-  strips, dry drifts, hollows) baked into the tile.
-- **Sheaves**: pale straw body, low emissive, halo ring 0.5 -> 0.20 and the
-  crossed glow quads 0.6 -> 0.28.  They are wheat bundles that catch the light.
-- **Sky**: taller blue falloff and tighter haze bands so the dome has volume
-  instead of being one pale band.
-- **Grade**: saturation 1.10 -> 1.22, contrast 1.06 -> 1.09, warm highlight up.
-- **Menus**: card and level tiles re-skinned to the same warm wood language,
-  twenty "locked" captions replaced by the padlock alone, overlay dim warmed
-  from green-black to amber-brown (fixes the R21 "muddy brown win panel").
-- Fence recoloured from near-white plastic to weathered cream.
-- **Night headlights tamed.**  Found on the last pass: the point lamp (95) +
-  additive ground patch (0.55) + 0.72 bloom fused into one blown white flare
-  whenever cinematic put the camera near the header.  Lamp 95 -> 48, patch
-  0.55 -> 0.34, cone 0.26 -> 0.18, night bloom 0.72 -> 0.52.
+- **NEW MECHANIC: SUPPLY CRATES.**  Wooden part crates scattered through the plot at
+  header height (so the canopy cannot swallow them), each with a coloured gem, a glow
+  column and a ground ring.  Three kinds, cycled by placement:
+  *TURBO* (cyan) - 1.6x acceleration and a 1.5x top speed for 9 s, blue-white exhaust
+  flare, extra cut shake; *MAGNET* (violet) - every remaining sheaf is dragged to the
+  machine for 14 s with a violet trail; *SPARE GRAIN* (gold) - 30% of the hopper
+  capacity plus 700 x chain points, with a grain burst.  Pickup: 30 straw shards in the
+  crate colour, dust, popup, banner, toast, chime, shake, hit-stop.  Pool-free: 4
+  InstancedMeshes, one per part, counts rewritten each frame.
+- **NEW MODE: BLITZ.**  A short clock, no barn, pure score attack.  The HUD swaps the
+  hopper row out for a "BLITZ - SCORE ATTACK" goal bar that tracks the score against
+  two medal thresholds derived from the size of the plot, the clock is relabelled
+  BLITZ CLOCK, the medal chips name the two scores and the cut %, the win panel reports
+  the score / crates / top chain instead of loads and tonnes, and the record line is
+  the blitz best score.  Stars: survive = 1, score = 2, cut % = 3.
+- **NEW FIELD SHAPE: HEXAGON** (three edge tests against the three normals; flat top
+  and bottom, points left and right).  Used by two new fields; the minimap and the
+  dirt bed follow it for free.
+- **FIVE NEW FIELDS, 22-26:** Supply Drop (hex + 8 crates, introduces the mechanic),
+  Blitz Furrow (80 s blitz), Night Drop (night, weeds, 7 crates), Blitz Cross
+  (95 s blitz on the cross), Harvest Finale (hex, rival + weeds + locusts + 9 crates).
+  26 fields, 78 stars.
+- **Crow wings fixed** - flight flap now folds between 0.5 and 1.3 of the natural span.
+- **Contracts extended to the new content**: "Collect N supply crates", "Use 3 turbo
+  kits", "Score N in the blitz"; the old first-load contract is suppressed on blitz
+  fields.  The blitz contract is scored off the live number in the HUD.
+- **Menu**: the grid reflows to 4 rows of 7 without touching the card height, the
+  tagline reads TWENTY-SIX, the level card explains BLITZ fields (score + cut, no barn
+  runs) and lists crate counts, and the star line names the score medal.
 
 ### Verified
-Zero console errors on every run: menu, level 1 driven and cut, follow /
-overview / cinematic, day / sunset / night, menu re-open.  60 fps in follow and
-cinematic, 45-58 in overview.
+Zero console errors on every run: fresh load, `#all`, all five new levels booted and
+driven, all three crate kinds collected (crate count 8 -> 7, tank +246 cells, TURBO
+bar in the HUD), blitz HUD, blitz win panel, level 1 normal win panel, night and sunset
+fields.  60 fps in follow on every new field.
 
 ### Still weak (start the next round here)
-- **The crop is still the weakest surface.**  From follow it is a continuous
-  canopy but it is uniform - the painted blade texture repeats identically on
-  every cell and the drill rows do not read at the chase angle.  Two extra
-  blade textures chosen per cell, or a per-cell UV offset, is the fix.
-- **The windrow still reads as a stack of dark slabs** in cinematic; it needs
-  to be a soft golden ridge, not nested boxes.
-- **No plot-edge cue.**  Drive onto the headland and the crop leaves the frame
-  with no warning.  Still open since R21.
-- **Trees and hedgerows are cheap low-poly cones/blobs**; they are the last
-  obviously-placeholder thing in the frame.
-- **The contact shadow blob is barely visible** now that the scene is brighter;
-  the combine still sits slightly light on the crop.
-- **Auto drive still ignores contracts**, so a demo run never shows the R19 layer.
-- **Balance is still unplaytested by a human**; contract points, star thresholds
-  and the rival rate are all guesses.  Sound has never been heard (headless).
-- Crop cards have **no mipmaps**, so there is some shimmer at the horizon in
-  overview.
+- **The crop is still the weakest surface** (open since R21): one painted blade texture
+  repeated on every cell, drill rows invisible at the chase angle.  Two extra blade
+  textures chosen per cell, or a per-cell UV offset, is the fix.
+- **Auto drive ignores crates and blitz**, so a demo run never shows the R23 layer and
+  the blitz auto-run just sits at the start of a row until the clock dies.
+- **Crates float.**  They are readable but they hover above the canopy on purpose; a
+  small straw pedestal or a sunk-in shadow would sell them better.
+- **The windrow still reads as dark slabs** in cinematic; the plot edge still has no
+  warning cue; trees and hedgerows are still cheap low-poly blobs.
+- **Balance is unplaytested by a human.**  The blitz thresholds (20 pts/cell for two
+  stars, 1.45x for three) are a guess from one scripted run - a real player may find
+  24,800 trivial or impossible.  Turbo at 1.5x top speed may be too strong on a big
+  field.  Sound has never been heard (headless).
+- **No weather yet.**  A moving storm cell (rain, flattened crop, reduced grip) is the
+  obvious next hazard and the one thing the field still lacks.
