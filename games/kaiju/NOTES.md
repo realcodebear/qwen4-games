@@ -7,9 +7,9 @@ Flatten X% of the city before the clock dies **and clear the level's BONUS GOALS
 4 skins, 3 difficulty settings, stars + best scores in localStorage, `#all` unlocks everything,
 `#lv7` boots straight into level 7.
 
-## Rounds 1-8 (kept, summarised)
+## Rounds 1-9 (kept, summarised)
 - **R1** camera solver, camera-relative WASD, variable jump, slam, monster rig, trample + topple + rubble,
-  leading enemy shots + global fire gate, HUD chips + minimap + threat arrows, pause.
+  leading enemy shots, HUD chips + minimap + threat arrows, pause.
 - **R2** art direction: per-instance facade UV patch, podiums, roof caps, AC units, contact shadows,
   sky shader, asphalt + crosswalks, procedural hide, desaturated debris.
 - **R3** ATOMIC BREATH, ROAR, artillery silos with ballistic shells, MECHA-GORILLA boss, night sky,
@@ -22,78 +22,84 @@ Flatten X% of the city before the clock dies **and clear the level's BONUS GOALS
   objective arrows for MECH/SILO.
 - **R7** film grade pass (split tone, vignette, grain, per-sky), city BOWL, menu diorama, sphere-swept
   tail, coloured minimap, `#endCard` result card, paved spawn plaza.
-- **R8** HUNTER DRONES (new enemy, level 12/13 + alert escalation), levels 12-13, mech phase-2 OVERDRIVE,
-  per-building facade variation + shopfronts, popup system rebuilt (cap 10, clamped below the HUD band),
-  score rebalance, compact level-select typescale.
+- **R8** HUNTER DRONES, levels 12-13, mech phase-2 OVERDRIVE, per-building facade variation + shopfronts,
+  popup system rebuilt, score rebalance, compact level-select typescale.
+- **R9** RAMPAGE meter + KAIJU FURY, three-wave armyrollout, difficulty setting, camera re-grade
+  (CAMH 12.5→19), canyon escape tiers, audio motifs, drone minimap blips, popup clipping fixed.
 
-## Round 9 (this round) — FUN, DEPTH, JUICE
-Reviewed with 15 shot.mjs passes: start, level select, L1/L2/L5/L9/L12/L13, walk/rush, beam, roar,
-slam, fury, waves, pause, win panel, fail panel.
+## Round 10 — what happened
+(kept the game working; this round's notes were folded into round 11 — no separate record.)
+
+## Round 11 (this round) — BUGS, CONTROLS, CAMERA, GAME FEEL
+Reviewed with 20+ shot.mjs passes: start, level select, L1/L2/L5/L7/L9/L13, walk, rush, leap,
+slam, breath (day + dusk), roar, fury, pause, win card, fail card, plus DBG.cam()/probe() traces.
 
 ### The 10 worst things found
-1. **The camera sat BELOW the monster's head** (CAMH 12.5 vs a 38 m kaiju). Every shot was the back of
-   the head filling the middle of the screen with the city hidden — you could not read the street ahead.
-2. **No payoff for destroying things.** Wrecking gave money and charge but no escalating state; the loop
-   was "press keys, watch numbers" with no climax and nothing to build towards inside a level.
-3. **The whole army spawned in the first second.** Level 13 dumped mech + drones + silos + jets on the
-   spawn plaza immediately; the first 20 s was unsurvivable and every later level started flat.
-4. **Zero audio identity.** One ambience bed + generic beeps: no fury moment, no wave siren, no drone
-   motif, no bolt sound — every event sounded like the last one.
-5. **No difficulty setting.** A new player and a veteran got the same 95 s clock and the same damage.
-6. **Drones had no minimap blip** — the newest enemy was invisible on the map and at night read as a
-   dark disc, so the objective "SHOOT DOWN THE HUNTER DRONES" could not be hunted.
-7. **Wide popups clipped off the left edge** ("DRONE DOWN!" was cut in half at x=0). The clamp used a
-   fixed 110 px margin regardless of the popup's real width.
-8. **The end card had 4 stat tiles in a flex row** that wrapped 4+1 as soon as a 5th was added.
-9. **Stale UI text**: "Press 1-9 to jump straight in" with 13 levels; the start screen never mentioned
-   the two mechanics that were actually the most fun.
-10. **No camera escape from street canyons.** When every candidate was walled in the solver shoved the
-    lens into the gap at 15 m with the monster half-hidden behind a tower face.
+1. **The camera framed the monster's own back.** The look point was only 5 m ahead of the chest, so
+   40 m of back-and-tail sat in the middle of the screen and the block you were walking into was
+   hidden behind the head. Every screenshot was "green wall in the centre".
+2. **The kaiju had no head.** The head sat on the shoulder humps, so from the chase camera (95% of
+   play time) the silhouette was a green lump with a worm tail. No neck at all.
+3. **The tail was as wide as the hips** (r 2.05 at the base) — it read as a second creature.
+4. **TRAMPLE RUSH looked like walking.** The shockwave and dust all fired in the first 0.42 s and
+   nothing persisted: no wake, no trail, no FOV punch. The signature mobility move had no identity.
+5. **ATOMIC BREATH was a toothpick.** A 1.3 m core cylinder 60 m away is ~3 px wide, it ended in
+   nothing (no impact flare, no scorch, no embers, no rumble), so the marquee attack looked like a
+   laser pointer smear.
+6. **FURY was invisible.** The meter emptied, a banner said KAIJU FURY and the monster looked
+   *exactly* the same. Nothing on screen told you the 11 s was running.
+7. **The SLAM left no mark** — no crater, no thrown slabs, no grit wall; the heaviest action in the
+   game was the least visible one.
+8. **Threat / objective arrows landed on top of the HUD** — DRONE and SILO labels were drawn behind
+   the bottom hint bar and the RAMPAGE arrow ran off the right edge with half its text cut.
+9. **Nothing in the world said where to rampage.** The minimap showed the dense district, the world
+   showed nothing, so the first 10 s was "walk around until something breaks".
+10. **On the tight levels a single tower swallowed the monster** (L13 opening: screen was rooftops,
+   kaiju invisible) and the lens could end up hugging a wall face, which filled a third of frame.
 
 ### What changed
-- **NEW SYSTEM — RAMPAGE meter and KAIJU FURY (E).** Every wreck, car, tank, heli, drone, silo and the
-  mech fills a gold meter (combo-scaled, slowly decays when idle). At 100% press **E**: 11 s of FURY —
-  the monster swells and pulses, trample damage x2.4, breath is free, damage taken x0.4, speed +32%,
-  gold screen tint, "KAIJU FURY!" banner, shockwave + spark column, hit-stop, flash, roar chord.
-  Furies used are counted on the win card. This is the round's core hook: the meter turns "walk around
-  smashing" into "build to a burst, then spend it".
-- **NEW SYSTEM — THREE-WAVE ARMYROLLOUT.** Every level's tanks/helis/jets/silos/drones are now split
-  50/30/20 across waves at 0%, 45% and 76% of the clock. Wave 2 and 3 announce themselves
-  ("WAVE 2 — REINFORCEMENTS INBOUND"), fire the new siren, flash the screen and re-label the alert
-  chip. Level 13 now opens with half the army and no instant mech (it lands at 9 s), so the opening is
-  survivable, and the back half of every level escalates instead of going quiet.
-- **Difficulty option** (SOUND / DIFFICULTY / BLOOM / SHAKE on the start and pause screens):
-  CASUAL (1.3x clock, 0.6x damage), KAIJU (default), NIGHTMARE (0.8x clock, 1.45x damage, slower rage).
-  Saved in localStorage; clock, damage and rage gain all read from it.
-- **Camera re-graded for readability**: CAMH 12.5 -> 19, CAMD 35 -> 41, so the lens looks DOWN over the
-  shoulders at the block instead of up the monster's back. Verified on levels 1/2/5/12 — the city, the
-  goal ring and incoming threats are all readable now, and the monster still reads as huge.
-- **Camera canyon escape**: a third fallback tier climbs the lens to +22/+30/+40 m at full distance when
-  every ground-level candidate is still blocked, instead of jamming into the gap.
-- **Audio identity**: new `fury`, `rageFull`, `wave`, `drone` (lock-on chirp), `bolt` and `star3`
-  motifs; drone lock-on and every drone bolt now have their own sound.
-- **Drone minimap blips** (cyan, white ring while a burst is charging) so the hunt is playable.
-- **Popup clipping fixed** — each pop-up measures its own width once and clamps inside the viewport.
-- **End card** stat grid is now an auto-fit grid (5 tiles lay out cleanly); FURIES UNLEASHED added.
-- **UI text fixed**: level-select no longer says "Press 1-9"; start screen documents RAMPAGE/FURY and
-  the wave system; the in-game hint bar lists E.
+- **Camera re-framed**: look point now LEADS the run (`5 + speed*0.68`, +6 while dashing) and sits
+  higher (CAMH 19→24, CAMD 41→52, look y 13.5), so the monster drops into the lower third and the
+  street ahead is readable. FOV base 59→57 with a +8 dash kick.
+- **NEW — the city parts for the kaiju in play** (`lensPart`): any standing tower that slides between
+  the lens and the monster sinks out of the way and rises again, the same trick the menu diorama
+  already used. The monster can no longer be hidden by a building.
+- **Camera wall-hug fix**: the safety net now shoves the lens out sideways as well as up, so it
+  never sits 2 m from a facade. Climb-out tiers cut from +22/30/40 m to +12/18/26 m (no more
+  bird's-eye rooftops on L13 now that occlusion is solved properly).
+- **Kaiju silhouette rebuilt**: real neck column (head lifted ~2 m clear of the shoulders), tapered
+  tail (base radius 2.05→1.72, longer segments), tighter shoulder humps, breath mouth moved to the
+  new jaw. It finally reads as a monster from behind.
+- **ATOMIC BREATH re-built**: beam radius ~3x (core 2.6 / sheath 4.4), brighter sheath, a real impact
+  flare that grows when it connects, continuous ember + steam at the impact point, scorch decals and
+  shockwave rings dropped at the hit, and a continuous low rumble while it burns.
+- **KAIJU FURY now has an identity**: molten emissive body + spines, a pulsing heat aura shell, a
+  gold point light, an expanding scorch ring rolling out across the street every 0.34 s, heat rings
+  of dust and embers, and a 0.55 s slow-mo on activation. Cleared on the result card.
+- **TRAMPLE RUSH has a wake**: a rolling trail of shockwave rings + grit bursts + thrown sparks
+  behind the heels for the whole dash, plus the FOV kick.
+- **SLAM lands like a bomb**: crater scorch, a third shockwave ring, a 14-puff grit wall and 8 thrown
+  slabs radiating from the impact, on top of the existing shake/hit-stop.
+- **RAMPAGE BEACON**: a pulsing gold column + ground ring marks the district worth flattening (the
+  minimap's target), plus a `RAMPAGE` off-screen arrow so the goal is findable from any angle.
+- **Arrow keep-out zones**: arrows are pushed out of the hint bar, vitals card, top chips and
+  minimap, then clamped inside the viewport so labels can never be cut.
+- **Dusk re-graded**: stronger, cooler fill + hemi and lower exposure so the monster and the
+  buildings separate instead of washing into one orange mass.
 
-Verified: start -> select -> L1/L2/L5/L9/L12/L13, walk, rush, breath, roar, slam, fury, wave 2 spawn,
-pause with difficulty, win card, fail card. **Zero console errors** in every pass.
+Verified: start → select → L1/L2/L5/L7/L9/L13, walk, dash, leap, slam, breath (day + dusk), roar,
+fury, pause, win card, fail card. **Zero console errors** in every pass.
 
-## Still weak (round 10 starts here)
-- **The streets are still dead.** No pedestrians, cars respawn instantly, big empty plazas. This is the
-  loudest remaining "unfinished" tell — instanced fleeing civilians would fix it.
-- **Dusk is monochrome.** Level 5-6/9/13 are an orange wash; bloom on the windows blows the highlights
-  out and the palette loses its separation. Needs a per-sky bloom threshold / exposure re-grade.
-- **FURY is currently a stat stick.** It should also change the feel: bigger stomp radius, a visible
-  aura mesh, faster roar cooldown, and a short slow-mo on activation.
-- **Objective arrows can land under the vitals card** (the SILO arrow was drawn behind KAIJU HP).
-- **No pedestrians / no crowd bonus**, so "flatten the city" has no civilian stakes.
-- **Waves are uniform.** A wave could bring a *new* idea instead of more of the same (a drone flight,
-  a mech-lite walker, a bridge-collapse hazard).
-- **No combo that links goals together**, no goal-rush timer, no procedural goals.
-- **The grade is global** — `uFlash` is still unwired, so a slam flash and a night street get the same
-  treatment.
+## Still weak (round 12 starts here)
+- **The streets are still dead**: no pedestrians, cars respawn instantly, plazas are empty. Instanced
+  fleeing civilians + a crowd bonus is still the loudest missing piece.
+- **The dusk/night grade is better but still monochrome**; the beam at dusk blows out to white and
+  the neon level needs its own bloom threshold.
+- **The camera still climbs on the densest levels** — occlusion is solved, but the LOS solver's
+  discrete angle search makes the orbit jump when it re-rolls every 0.22 s.
 - **No touch or gamepad support.**
-- **Shopfronts are still flat boxes**: no door, no signage.
+- **Waves are still "more of the same"** — no new idea per wave.
+- **Shopfronts are still flat boxes** (no door, no signage); roofs are bare.
+- **No combo that links goals together**, no goal-rush timer, no procedural goals.
+- **The beacon can point at a district 90 m away** through a canyon; it needs line-of-sight or a
+  closer fallback.

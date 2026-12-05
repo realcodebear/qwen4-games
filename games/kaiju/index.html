@@ -451,7 +451,7 @@ const SKY_DAY={top:0x125fc4,mid:0x3fa6e8,hor:0xcfeeff,fog:0xa9d8f2,sun:0xfff1cf,
   disc:0xffffff,discS:1.0,gnd:0x67a646,road:0xf2f2f2,hemiSky:0xbfe0ff,warm:0,
   sat:1.18,con:1.06,vig:0.30,warmT:0xfff6ea,coolT:0xf4f7ff,lift:0.02};
 const SKY_DUSK={top:0x241a66,mid:0xc4437a,hor:0xff8f42,fog:0xd97a52,sun:0xff9c46,sunDir:[0.74,0.17,0.42],glow:1.8,
-  hemi:0.80,ground:0x50583a,hill:0x3c4a38,fill:0x6a63d8,fillI:0.72,expo:1.30,
+  hemi:1.02,ground:0x50583a,hill:0x3c4a38,fill:0x8a86f0,fillI:1.05,expo:1.22,
   disc:0xffdca0,discS:1.2,gnd:0x566b3c,road:0xe8d8dc,hemiSky:0xff9f7a,warm:0.35,
   sat:1.24,con:1.07,vig:0.38,warmT:0xffe0c0,coolT:0xc8bcf0,lift:0.02};
 const SKY_NIGHT={top:0x02040f,mid:0x0a1330,hor:0x24325e,fog:0x141c3a,sun:0xaec8ff,sunDir:[-0.42,0.62,-0.30],glow:1.3,
@@ -1064,10 +1064,13 @@ function buildKaiju(skinIdx){
  while(kaiju.children.length)kaiju.remove(kaiju.children[0]);
  kj.legs=[];kj.arms=[];kj.tail=[];kj.plates=[];
  const sk=SKINS[clamp(skinIdx|0,0,SKINS.length-1)];
+ kj.spikeMats=[];
  const mBody=new THREE.MeshStandardMaterial({color:sk.body,map:SKIN_TEX,roughness:0.62});
  const mBelly=new THREE.MeshStandardMaterial({color:sk.belly,map:SKIN_TEX,roughness:0.7});
  const mSpike=new THREE.MeshStandardMaterial({color:sk.spike,roughness:0.28,metalness:0.2,
   emissive:new THREE.Color(sk.spike),emissiveIntensity:0.22});
+ mSpike.userData.baseEi=0.22;kj.spikeMats.push(mSpike);
+ kj.glowMats=[mBody,mBelly];mBody.userData.baseEi=0;mBelly.userData.baseEi=0;
  const mWhite=new THREE.MeshStandardMaterial({color:0xfdfdff,roughness:0.25});
  const mDark=new THREE.MeshStandardMaterial({color:0x15152c,roughness:0.15});
  const mGlow=new THREE.MeshBasicMaterial({color:sk.eye});
@@ -1076,10 +1079,14 @@ function buildKaiju(skinIdx){
  const torso=new THREE.Group();torso.position.y=6.4;kaiju.add(torso);kj.torso=torso;
  put(RB(8.6,7.8,9.6,2.4),mBody,0,3.5,0,torso);
  put(RB(6.0,6.4,2.4,1.0),mBelly,0,2.7,4.3,torso);
- for(const s of[-1,1])put(RB(2.6,3.4,4.4,1.1),mBody,s*4.4,4.6,0.2,torso);   // shoulder humps
+ for(const s of[-1,1])put(RB(2.8,3.2,4.2,1.1),mBody,s*4.5,4.9,-0.5,torso);  // shoulder humps
  // --- head on a neck ---
- const neck=new THREE.Group();neck.position.set(0,6.8,1.0);torso.add(neck);kj.neck=neck;
- put(RB(4.2,3.4,4.4,1.4),mBody,0,1.0,0,neck);
+ // R11: a visible NECK COLUMN. The head used to sit right on the shoulder humps, so from the
+ // chase camera (the view you see 95% of the time) the monster had no head at all — just a
+ // green lump. Lifting it clear of the shoulders gives the silhouette a readable read.
+ const neck=new THREE.Group();neck.position.set(0,8.5,1.1);torso.add(neck);kj.neck=neck;
+ put(new THREE.CylinderGeometry(2.5,3.3,3.4,12),mBody,0,-1.4,-0.2,neck);
+ put(RB(4.4,3.4,4.4,1.4),mBody,0,1.0,0,neck);
  const head=new THREE.Group();head.position.set(0,3.2,0.5);neck.add(head);kj.head=head;
  put(RB(6.2,4.6,5.8,1.7),mBody,0,0.4,0.4,head);
  put(RB(4.6,2.8,3.6,1.0),mBody,0,-0.5,3.6,head);                            // snout
@@ -1100,7 +1107,7 @@ function buildKaiju(skinIdx){
  // --- tail: a sphere-swept taper. Every joint carries a ball of EXACTLY the radius the
  //     next cone starts at, so the silhouette is one unbroken curve — no stacked rings. ---
  let parent=torso;
- const TR=[2.05,1.68,1.32,1.0,0.66,0.34],TL=[3.0,2.7,2.4,2.1,1.8];
+ const TR=[1.72,1.42,1.14,0.86,0.56,0.28],TL=[3.2,2.9,2.5,2.2,1.9];
  for(let k=0;k<5;k++){
   const g=new THREE.Group();
   if(k===0)g.position.set(0,2.5,-4.0);else g.position.set(0,0,-TL[k-1]*0.94);
@@ -1132,9 +1139,21 @@ function buildKaiju(skinIdx){
   for(let c=0;c<3;c++)put(new THREE.ConeGeometry(0.36,1.4,5),mWhite,-0.6+c*0.6,-3.5,0.7,fore).rotation.x=2.1;
   arm.userData.fore=fore;kj.arms.push(arm);
  }
+ kaiju.add(furyAura);kaiju.add(furyLight);          // FURY aura travels with the monster (and the skins)
  kaiju.scale.setScalar(KJS);
 }
 const KJS=0.95;
+// R11: FURY used to be a stat stick — the monster looked identical while the meter ran down.
+// Now it carries a pulsing heat aura, a gold ground light and glowing spines for the 11 s.
+const furyAura=new THREE.Mesh(new THREE.SphereGeometry(1,18,14),
+ new THREE.MeshBasicMaterial({map:softTexture(2.4),color:0xffa437,transparent:true,opacity:0.5,
+  blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
+furyAura.scale.set(15,23,15);furyAura.position.y=10;furyAura.visible=false;furyAura.castShadow=false;
+const furyLight=new THREE.PointLight(0xffa030,0,80,2);furyLight.position.set(0,11,0);
+// a scorching ring of light rolling out across the street — readable from the chase camera
+const furyRing=new THREE.Mesh(new THREE.TorusGeometry(1,0.075,8,48).rotateX(Math.PI/2),
+ new THREE.MeshBasicMaterial({color:0xffb040,transparent:true,opacity:0.8,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
+furyRing.visible=false;scene.add(furyRing);
 buildKaiju(save.skin);
 
 // player state
@@ -1294,7 +1313,14 @@ function dashStep(dt){
   const cx=c.horiz?c.pos:c.lane,cz=c.horiz?c.lane:c.pos;
   if(Math.hypot(cx-P.x,cz-P.z)<11)squashCar(c);}
  if(mech&&!mech.dead&&Math.hypot(mech.x-P.x,mech.z-P.z)<13)damageMech(dt*120);
- // ground streak + dust
+ // ground streak + dust: a rolling wake of grit and rings behind the heels, so the rush
+ // reads as a CHARGE and not as a slightly faster walk
+ P.trailT=(P.trailT||0)-dt;
+ if(P.trailT<=0){P.trailT=0.045;
+  shockwave(P.x-P.dashDir.x*4,P.z-P.dashDir.z*4,rand(4,7),0xfff0c8,4.2);
+  dustBurst(P.x-P.dashDir.x*5,1.2,P.z-P.dashDir.z*5,4,9,0.66,0.6,0.52);
+  for(let i=0;i<2;i++)sparkSys.spawn(P.x+rand(-4,4),rand(0.3,2.4),P.z+rand(-4,4),
+   -P.dashDir.x*rand(6,16),rand(1,5),-P.dashDir.z*rand(6,16),0.35,rand(2,3.5),1.6,1.3,0.8,7,0);}
  dustSys.spawn(P.x+rand(-3,3),rand(0.4,2.5),P.z+rand(-3,3),rand(-2,2),rand(1.5,4),rand(-2,2),
   0.5,rand(3,6),0.84,0.79,0.7,2,1.4);
  if(Math.random()<dt*26)sparkSys.spawn(P.x+rand(-4,4),rand(0.4,2),P.z+rand(-4,4),
@@ -1317,7 +1343,7 @@ const beamTip=new THREE.Mesh(new THREE.SphereGeometry(1,12,10),
  new THREE.MeshBasicMaterial({color:0xd8fbff,transparent:true,opacity:0.9,blending:THREE.AdditiveBlending,depthWrite:false}));
 beamGrp.add(beamTip);
 const BREATH={on:false,charge:0,roarCd:0,aim:new THREE.Vector3(0,0,1),hitT:0,side:1.45,warm:0};
-function breathMouth(out){out.set(P.x+Math.sin(P.yaw)*6.2,P.y+14.6,P.z+Math.cos(P.yaw)*6.2);return out;}
+function breathMouth(out){out.set(P.x+Math.sin(P.yaw)*7.4,P.y+16.4,P.z+Math.cos(P.yaw)*7.4);return out;}
 const _bm=V3(),_bd=V3();
 function fireBreath(dt){
  const mouth=breathMouth(_bm);
@@ -1327,19 +1353,23 @@ function fireBreath(dt){
  let hits=0,hitDist=999;
  beamGrp.visible=true;
  const wob=0.92+Math.sin(mt*40)*0.08;
- const r0=1.5*wob,r1=2.15*wob;                 // a narrow lance, not a screen-filling wedge
+ // R11: the beam was a 1.3 m stick 60 m away — a few pixels wide, so the signature attack
+ // read as a smear. Real widths now: fat sheath, hot core, and a flare at the impact.
+ const r0=2.6*wob,r1=4.4*wob;
  // place the beam between mouth and the far point
  const ex=mouth.x+_bd.x*len,ez=mouth.z+_bd.z*len,ey=mouth.y-3.2;    // nearly flat: reaches blocks AND low flyers
  beamGrp.position.set((mouth.x+ex)/2,(mouth.y+ey)/2,(mouth.z+ez)/2);
  beamGrp.lookAt(ex,ey,ez);
- beamCore.scale.set(r0*0.42,len,r0*0.42);            // hot narrow core
+ beamCore.scale.set(r0*0.55,len,r0*0.55);            // hot narrow core
  beamGlow.scale.set(r1,len,r1);                      // softer sheath around it
- beamGlow.material.opacity=0.20+Math.sin(mt*33)*0.06;
+ beamGlow.material.opacity=0.34+Math.sin(mt*33)*0.08;
  const impLen=Math.min(len,hits?hitDist:86);
- beamTip.position.set(0,0,-len*0.5+impLen);beamTip.scale.setScalar(r1*1.5+Math.sin(mt*25)*0.6);
- muzzle.position.set(0,0,-len*0.5);muzzle.scale.setScalar(r0*0.95+Math.sin(mt*31)*0.4);
+ beamTip.position.set(0,0,-len*0.5+impLen);
+ beamTip.scale.setScalar(r1*(hits?2.5:1.5)+Math.sin(mt*25)*0.9);
+ beamTip.material.opacity=hits?1:0.5;
+ muzzle.position.set(0,0,-len*0.5);muzzle.scale.setScalar(r0*1.5+Math.sin(mt*31)*0.6);
  beamLight.position.set(mouth.x+_bd.x*impLen*0.55,mouth.y-2,mouth.z+_bd.z*impLen*0.55);
- beamLight.intensity=22+Math.sin(mt*30)*6;
+ beamLight.intensity=48+Math.sin(mt*30)*12;
  if(S.furyT<=0)BREATH.charge=Math.max(0,BREATH.charge-26*dt);
  // damage everything in the line
  for(const b of BUILDINGS){
@@ -1386,12 +1416,20 @@ function fireBreath(dt){
   if(along<2&&along>-8)along=2;
   if(along>0&&along<len&&Math.abs(dx*_bd.z-dz*_bd.x)<7){hits++;hitDist=Math.min(hitDist,along);damageMech(dt*280);}}
  const impactLen=Math.min(len,hits?hitDist:86);
- // beam sparks along the impact point + scorch
- if(Math.random()<dt*40){
-  const ix=mouth.x+_bd.x*Math.min(impactLen,60),iz=mouth.z+_bd.z*Math.min(impactLen,60);
-  sparkSys.spawn(ix+rand(-3,3),rand(1,10),iz+rand(-3,3),rand(-6,6),rand(2,8),rand(-6,6),0.4,rand(2,4),0.7,1.4,1.7,4,0);}
+ // R11: the beam used to end in nothing. Now the impact point throws embers, a steam column,
+ // a scorch decal and a heat flash, so you can SEE what you are burning.
+ BREATH.impT=(BREATH.impT||0)-dt;
+ const ix=mouth.x+_bd.x*impactLen,iz=mouth.z+_bd.z*impactLen;
+ if(Math.random()<dt*70){
+  sparkSys.spawn(ix+rand(-3,3),rand(1,9),iz+rand(-3,3),rand(-9,9),rand(3,11),rand(-9,9),0.4,rand(2,4),0.7,1.5,1.9,4,0);}
+ if(Math.random()<dt*26){
+  dustSys.spawn(ix+rand(-3,3),rand(1,5),iz+rand(-3,3),rand(-2,2),rand(3,7),rand(-2,2),rand(1.0,1.8),rand(3,6),0.92,0.9,0.86,0,2);}
+ if(hits&&BREATH.impT<=0){BREATH.impT=0.45;addScorch(ix,iz,rand(6,9));
+  shockwave(ix,iz,7,0xbdf6ff,3.6);
+  for(let k=0;k<5;k++)debris(ix+rand(-3,3),rand(1,4),iz+rand(-3,3),1,0x8a8f99,7,1);}
  BREATH.hitT-=dt;
- if(hits&&BREATH.hitT<=0){BREATH.hitT=0.24;addShake(0.16);sfx.beam();}
+ addShake(dt*(hits?2.2:0.9));                     // a continuous rumble while the beam burns
+ if(hits&&BREATH.hitT<=0){BREATH.hitT=0.24;sfx.beam();}
 }
 function endBreath(){
  if(!BREATH.on)return;
@@ -1775,6 +1813,10 @@ function addRage(v){
 function startFury(){
  if(S.mode!=='play'||S.rage<100||S.furyT>0||S.won||P.dead)return;
  S.furyT=11;S.rage=0;S.furyN++;
+ S.slowmo=Math.max(S.slowmo,0.55);                 // a beat of slow-mo so the burst lands
+ if(furyAura){furyAura.visible=true;}
+ for(const m of kj.spikeMats)m.emissiveIntensity=2.4;
+ for(const m of kj.glowMats){m.emissive.setHex(0xff6a12);m.emissiveIntensity=0.55;}
  sfx.fury();flash(0.46,200);addShake(1.3);hitStop(0.10);
  $('furyTint').style.opacity=1;$('furyTag').classList.add('on');$('rageBar').classList.add('fury');
  shockwave(P.x,P.z,28,0xffd24a,1.5);shockwave(P.x,P.z,17,0xffffff,2.8);
@@ -1787,6 +1829,11 @@ function startFury(){
 function endFury(){
  S.furyT=0;$('furyTint').style.opacity=0;$('furyTag').classList.remove('on');
  $('rageBar').classList.remove('fury');
+ if(furyAura)furyAura.visible=false;
+ if(furyRing)furyRing.visible=false;
+ if(furyLight)furyLight.intensity=0;
+ for(const m of kj.spikeMats)m.emissiveIntensity=m.userData.baseEi;
+ for(const m of kj.glowMats)m.emissiveIntensity=m.userData.baseEi;
 }
 let lastRage=-1,lastRageFull=false;
 function updateRageHUD(){
@@ -1927,6 +1974,15 @@ function stompAction(){
 function stompImpact(){
  const R=24;
  shockwave(P.x,P.z,20,0xffcf60,1.5);shockwave(P.x,P.z,12,0xffffff,2.6);
+ // R11: the landing left no mark. A crater scorch, a ring of thrown slabs and a grit wall
+ // make the SLAM the heaviest single action in the game.
+ addScorch(P.x,P.z,rand(15,19));
+ shockwave(P.x,P.z,30,0xffb060,2.2);
+ for(let i=0;i<14;i++){const a=rand(0,6.28),r=rand(6,17);
+  dustSys.spawn(P.x+Math.cos(a)*r,0.8,P.z+Math.sin(a)*r,Math.cos(a)*rand(6,14),rand(2,6),Math.sin(a)*rand(6,14),
+   rand(0.7,1.2),rand(4,8),0.62,0.57,0.5,1,1.2);}
+ for(let i=0;i<8;i++){const a=rand(0,6.28),r=rand(4,12);
+  debris(P.x+Math.cos(a)*r,1,P.z+Math.sin(a)*r,2,0x8b8577,rand(6,14),rand(6,14));}
  dustBurst(P.x,1,P.z,46,17,0.60,0.55,0.48);
  sparkBurst(P.x,1.5,P.z,16,0xffd48a);
  addShake(1.05);hitStop(0.075);sfx.slam();flash(0.16,70);
@@ -2046,6 +2102,25 @@ function findGoalBlock(){
  }
  miniGoal.x=bx;miniGoal.z=bz;
 }
+// R11: RAMPAGE BEACON. The minimap told you where the dense blocks were, but nothing in the
+// WORLD did — the first ten seconds were "walk around until something breaks". A pulsing gold
+// column now marks the block worth flattening, and it re-targets itself as you clear a district.
+const beacon=new THREE.Group();beacon.visible=false;scene.add(beacon);
+const bRing=new THREE.Mesh(new THREE.TorusGeometry(1,0.055,8,44).rotateX(Math.PI/2),
+ new THREE.MeshBasicMaterial({color:0xffd94a,transparent:true,opacity:0.9,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
+const bCol=new THREE.Mesh(new THREE.CylinderGeometry(2.6,3.6,30,18,1,true),
+ new THREE.MeshBasicMaterial({color:0xffcf4a,transparent:true,opacity:0.14,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));
+bCol.position.y=15;beacon.add(bRing);beacon.add(bCol);
+function updateBeacon(dt,t){
+ if(S.mode!=='play'||S.won||P.dead){beacon.visible=false;return;}
+ const d=Math.hypot(miniGoal.x-P.x,miniGoal.z-P.z);
+ if(d<20){beacon.visible=false;return;}
+ beacon.visible=true;beacon.position.set(miniGoal.x,0.4,miniGoal.z);
+ const k=1+Math.sin(t*3.4)*0.09;
+ bRing.scale.setScalar(15*k);bRing.material.opacity=0.55+Math.sin(t*3.4)*0.25;
+ bCol.material.opacity=0.10+Math.sin(t*3.4+1)*0.05;
+ bCol.rotation.y=t*0.5;
+}
 const MINI_R=105;                       // metres shown either side of the kaiju
 function drawMini(){
  const g=miniCtx,W=176,k=W/(MINI_R*2);
@@ -2113,6 +2188,8 @@ function updateArrows(){
  for(const p of projectiles)if(p.type==='bomb')threats.push([p.m.position.x,p.m.position.z,'#ff4d4d','']);
  for(const m of missiles)threats.push([m.m.position.x,m.m.position.z,'#ff8a3d','']);
  if(S.mode==='play'&&!S.won){
+  // R11: where to flatten NEXT is the single most important piece of information in the game
+  if(Math.hypot(miniGoal.x-P.x,miniGoal.z-P.z)>28)threats.push([miniGoal.x,miniGoal.z,'#ffd94a','RAMPAGE']);
   if(mech&&!mech.dead)threats.push([mech.x,mech.z,'#ffd94a','MECH']);
   let bestS=null,bd=1e9;
   for(const s of silos){if(s.dead)continue;const d=(s.x-P.x)**2+(s.z-P.z)**2;if(d<bd){bd=d;bestS=s;}}
@@ -2135,8 +2212,20 @@ function updateArrows(){
   const cx=innerWidth/2,cy=innerHeight/2;
   const dx=x-cx,dy=y-cy;
   const sc=Math.min(Math.abs((cx-m)/dx||1e6),Math.abs((cy-m)/dy||1e6));
+  let ax=cx+dx*sc,ay=cy+dy*sc;
+  // R11: keep the arrows out of the HUD furniture. They used to be drawn on top of the
+  // hint bar (bottom centre) and under the vitals card, which made them unreadable.
+  const keepOut=(px,py)=>{
+   if(py>innerHeight-62&&Math.abs(px-cx)<430)return true;         // hint bar
+   if(px<340&&py>innerHeight-260)return true;                     // vitals card
+   if(py<130&&Math.abs(px-cx)<340)return true;                    // goal / time chips
+   if(px>innerWidth-210&&py>innerHeight-210)return true;          // minimap
+   return false;};
+  let guard=0;
+  while(keepOut(ax,ay)&&guard++<24){ax=cx+(ax-cx)*0.9;ay=cy+(ay-cy)*0.9;}
+  ax=clamp(ax,74,innerWidth-74);ay=clamp(ay,74,innerHeight-96);
   a.style.display='block';
-  a.style.left=(cx+dx*sc)+'px';a.style.top=(cy+dy*sc)+'px';
+  a.style.left=ax+'px';a.style.top=ay+'px';
   const ang=Math.atan2(dy,dx);
   const col=threats[i][2];
   a.style.borderLeft='10px solid transparent';a.style.borderRight='10px solid transparent';
@@ -2212,6 +2301,7 @@ function togglePause(){
 function endLevel(win){
  if(S.mode!=='play')return;
  S.mode='end';S.paused=false;
+ endFury();                       // the hero pose on the result card must not stay molten
  $('msg').style.opacity=0;
  $('hud').style.display='none';$('pauseScr').style.display='none';$('endScr').style.display='flex';
  $('endCard').className=win?'':'fail';
@@ -2744,6 +2834,13 @@ function update(dt){
   S.furyT-=dt;S.rage=Math.max(0,S.furyT/11*100);
   if(Math.random()<dt*26)sparkSys.spawn(P.x+rand(-6,6),rand(0.5,14),P.z+rand(-6,6),rand(-2,2),rand(2,6),rand(-2,2),
    rand(0.35,0.7),rand(1.6,3.2),2.0,1.3,0.4,-4,0);
+  // R11: heat rings rolling out of the feet every few frames — the ground itself is angry
+  S.furyRingT=(S.furyRingT||0)-dt;
+  if(S.furyRingT<=0){S.furyRingT=0.34;
+   shockwave(P.x,P.z,rand(9,13),0xffb040,3.4);
+   for(let i=0;i<3;i++){const a=rand(0,6.28);
+    dustSys.spawn(P.x+Math.cos(a)*rand(4,9),0.6,P.z+Math.sin(a)*rand(4,9),Math.cos(a)*4,rand(2,5),Math.sin(a)*4,
+     rand(0.6,1.0),rand(3,5),1.0,0.72,0.36,-3,0);}}
   if(S.furyT<=0){endFury();showMsg('FURY OVER',900);}
  }else if(S.rage>0&&S.rage<100){S.rage=Math.max(0,S.rage-dt*0.55);}
  updateRageHUD();
@@ -2757,6 +2854,7 @@ function update(dt){
  if(Math.floor(t*6)!==Math.floor((t-dt)*6))updateHUD();
  updateHUDcheap();
  miniT-=dt;if(miniT<=0){miniT=0.08;findGoalBlock();drawMini();}
+ updateBeacon(dt,t);
  if(P.dead||S.won)hideArrows();
  else{arrowT-=dt;if(arrowT<=0){arrowT=0.05;updateArrows();}}
 }
@@ -2809,6 +2907,16 @@ function animateKaiju(dt,t,spd,moving){
   g.rotation.y=Math.sin(t*2.3-i*0.75)*(0.09+sn*0.11)+P.lean*0.5;
   g.rotation.x=Math.sin(t*1.6-i*0.5)*0.05+(air?-0.08:0.02)+P.crouch*0.06;
  }
+ // R11: the aura breathes with the monster and throws light on the street around it
+ if(furyAura.visible){
+  const k=0.9+Math.sin(t*13)*0.1+Math.min(1,S.furyT*0.2)*0.08;
+  furyAura.scale.set(15*k,23*(1+Math.sin(t*13)*0.03),15*k);
+  furyAura.material.opacity=0.62+Math.sin(t*19)*0.14;
+  if(furyRing){furyRing.visible=true;furyRing.position.set(P.x,0.5,P.z);
+   const rk=1+((t*1.6)%1)*0.55;furyRing.scale.setScalar(11*rk);
+   furyRing.material.opacity=0.85*(1-((t*1.6)%1));}
+  furyLight.intensity=55+Math.sin(t*21)*18;
+ }
  const sq=1-P.squash*0.34,st=1+(1-sq)*0.42;
  const fu=S.furyT>0?1.1+Math.sin(t*17)*0.025:1;      // FURY: the monster swells up
  kaiju.scale.set(KJS*st*fu,KJS*sq*(slam?1.1:1)*fu,KJS*st*fu);
@@ -2821,7 +2929,7 @@ const CAND=[0,0.42,-0.42,0.85,-0.85,1.35,-1.35,2.0,-2.0,2.8,-2.8,Math.PI];
 const BCAND=new Float64Array(6),BOFF=[0,0.34,-0.34,0.72,-0.72,1.1];
 const nearB=[];
 const mechBox={x:0,z:0,w:15,d:15,h:25,sh:1,alive:true};
-const CAMH=19,CAMD=41;
+const CAMH=24,CAMD=52;
 const camP={a:0,d:35,l:0,hits:0};let camPickT=0;
 // is the straight line a->b free of buildings? (sampled; buildings are axis-ish boxes)
 function ptInBox(px,py,pz,b,pad){
@@ -2890,6 +2998,28 @@ function setSun(){
  fill.position.set(P.x-_sunOff.x*0.7,90,P.z-_sunOff.z*0.7);
  skyDome.position.set(camera.position.x,0,camera.position.z);
 }
+// R11: THE CITY PARTS FOR THE KAIJU, IN PLAY TOO. The menu diorama already sank any tower that
+// blocked the hero shot; in play the same thing happened only on menus, so on the tight levels a
+// single tower could swallow the monster and the whole screen became rooftops. Any building that
+// slides between the lens and the monster now sinks smoothly out of the way.
+function lensPart(dt){
+ let dirty=false;
+ const dx=_look.x-camera.position.x,dz=_look.z-camera.position.z,dl=Math.hypot(dx,dz)||1;
+ for(let i=0;i<nearB.length;i++){const b=nearB[i];
+  if(!b.alive||b.anim>0)continue;
+  const vx=b.x-camera.position.x,vz=b.z-camera.position.z,vd=Math.hypot(vx,vz)||1;
+  const along=(vx*dx+vz*dz)/dl;
+  let hide=false;
+  if(along>1&&along<dl&&vd<27&&camera.position.y<b.h+10){
+   const perp=Math.abs((vx*dz-vz*dx)/dl);
+   if(perp<Math.max(b.w,b.d)*0.5+5)hide=true;}
+  const tgt=hide?0.001:1,cur=b.shLens===undefined?1:b.shLens;
+  if(Math.abs(cur-tgt)>0.004){b.shLens=lerp(cur,tgt,Math.min(1,dt*(hide?10:4.5)));
+   if(Math.abs(b.shLens-tgt)<0.02)b.shLens=tgt;
+   b.sh=b.shLens;writeBuilding(b);dirty=true;}
+ }
+ if(dirty)for(const m of[bMesh,rMesh,podMesh,acMesh,aoMesh,aMesh])if(m)m.instanceMatrix.needsUpdate=true;
+}
 function updateCamera(dt){
  if(S.mode!=='play'){
   // hero shot: low three-quarter, the monster huge in frame, the skyline behind it, and
@@ -2917,8 +3047,11 @@ function updateCamera(dt){
  if(spd>3)camTargetYaw=Math.atan2(P.vx,P.vz);
  camYaw=lerpAngle(camYaw,camTargetYaw,Math.min(1,dt*2.6));
  const f=_f.set(Math.sin(camYaw),0,Math.cos(camYaw));
- // frame point: chest of the kaiju, nudged forward along the run direction
- let lx=P.x+f.x*5,lz=P.z+f.z*5,ly=P.y*0.6+11.5;
+ // R11: frame point AHEAD of the kaiju, scaled with speed. Looking at the monster's own chest
+ // put 40 m of back-and-tail in the middle of the screen and hid the block you were walking
+ // into; leading the lens pushes the monster into the lower third and shows the street ahead.
+ const lead=5+clamp(spd,0,26)*0.68+(P.dashT>0?6:0);
+ let lx=P.x+f.x*lead,lz=P.z+f.z*lead,ly=P.y*0.6+13.5;
  let baseA=camYaw+Math.PI;
  if(BREATH.on){camYaw=P.yaw;camTargetYaw=P.yaw;baseA=P.yaw+Math.PI;   // behind, then swung broadside by BREATH.side
   lx+=Math.sin(P.yaw)*7;lz+=Math.cos(P.yaw)*7;ly-=1.0;}
@@ -2973,7 +3106,7 @@ function updateCamera(dt){
  if(bestHead)
   for(const ci of[0,1,nOff-1])
    for(const dm of[1,0.82])
-    for(const lf of[22,30,40])tryCam(offs[ci],0,3,wantD*dm,lf);
+    for(const lf of[12,18,26])tryCam(offs[ci],0,3,wantD*dm,lf);
  camP.a=bestA;camP.d=bestD;camP.l=bestLift;camP.hits=bestHead;
  }
  const bestA=camP.a,bestD=camP.d,bestLift=camP.l;
@@ -2984,16 +3117,24 @@ function updateCamera(dt){
  _want.set(lx+hx*camS.dist,ly+CAMH+camS.lift,lz+hz*camS.dist);
  // if smoothing would drag the camera through a wall, snap instead of sliding
  const snap=segClear(nearB,lx,ly,lz,_want.x,_want.y,_want.z)?Math.min(1,dt*9):Math.min(1,dt*26);
- // hard safety net: never leave the camera inside a building
+ // hard safety net: never leave the camera inside a building, and never let it HUG a wall
+ // face (a tower 3 m from the lens used to fill a third of the frame on the tight levels)
  const fixY=v=>{for(const b of nearB){
-   if(Math.abs(v.x-b.x)<b.w/2+2.5&&Math.abs(v.z-b.z)<b.d/2+2.5&&v.y<b.h*b.sh+6)v.y=b.h*b.sh+7;}return v;};
+   const hw=b.w/2+2.5,hd=b.d/2+2.5,top=b.h*b.sh+6;
+   const dx=v.x-b.x,dz=v.z-b.z;
+   if(Math.abs(dx)<hw&&Math.abs(dz)<hd&&v.y<top){v.y=b.h*b.sh+7;continue;}
+   // just outside the box but still grazing it: shove the lens out along the shortest axis
+   const px=hw-Math.abs(dx),pz=hd-Math.abs(dz);
+   if(px>0&&pz>0&&v.y<top+8){if(px<pz)v.x=b.x+Math.sign(dx||1)*hw;else v.z=b.z+Math.sign(dz||1)*hd;}
+ }};
  fixY(_want);
  camPos.lerp(_want,snap);
  fixY(camPos);
+ lensPart(dt);
  _look.set(lx,ly,lz);
  camera.position.copy(camPos);
  stars.position.set(camera.position.x,0,camera.position.z);
- const wantFov=59+(P.slamming?5:0)+(spd>16?3:0)+(S.won?6:0);
+ const wantFov=57+(P.slamming?5:0)+(spd>16?3:0)+(P.dashT>0?8:0)+(S.furyT>0?2:0)+(S.won?6:0);
  camS.fov=lerp(camS.fov,wantFov,Math.min(1,dt*6));
  if(Math.abs(camera.fov-camS.fov)>0.01){camera.fov=camS.fov;camera.updateProjectionMatrix();}
  camera.lookAt(_look);
@@ -3039,6 +3180,7 @@ window.DBG={S,P,LEVELS,BUILDINGS,
  cam:()=>({yaw:+P.yaw.toFixed(2),camYaw:+camYaw.toFixed(2),orb:+camS.orbit.toFixed(2),side:+BREATH.side.toFixed(2),
   cam:[+camera.position.x.toFixed(0),+camera.position.y.toFixed(0),+camera.position.z.toFixed(0)],d:+camS.dist.toFixed(1),l:+camS.lift.toFixed(1)}),
  stomp2:()=>tryDash(),
+ beacon:()=>[miniGoal.x|0,miniGoal.z|0,beacon.visible,+Math.hypot(miniGoal.x-P.x,miniGoal.z-P.z).toFixed(0)],
  br:()=>({on:BREATH.on,c:Math.round(BREATH.charge),kf:!!keys.KeyF,vis:beamGrp.visible,s:beamGlow.scale.toArray().map(n=>Math.round(n))}),
  mech:()=>mech?{x:mech.x,z:mech.z,hp:Math.round(mech.hp),dead:mech.dead}:'none',
  silos:()=>silos.map(s=>({x:s.x,z:s.z,hp:Math.round(s.hp),dead:s.dead})),
