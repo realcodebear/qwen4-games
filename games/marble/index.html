@@ -69,6 +69,9 @@
   .chip.on{display:inline-flex}
   .chip .ic{width:9px;height:9px;border-radius:50%}
   .chip b{font-family:ui-monospace,monospace;font-size:11.5px;font-variant-numeric:tabular-nums}
+  /* Round 12: every chip is named now. A row of coloured dots that appear and
+     disappear in no fixed order was the most debug-looking thing in the HUD. */
+  .chip u{font-style:normal;text-decoration:none;font-size:8px;letter-spacing:1.5px;opacity:.5}
   #gemChip .ic{background:radial-gradient(circle at 34% 30%,#e8fbff,#37b7e0);box-shadow:0 0 8px rgba(90,220,255,.8)}
   #gemChip b{color:#9be9ff}
   #wayChip .ic{background:radial-gradient(circle at 34% 30%,#fff3c8,#e0a218);box-shadow:0 0 8px rgba(255,190,80,.8);border-radius:2px;transform:rotate(45deg)}
@@ -364,11 +367,11 @@
   <div id="time">0.00</div>
   <div id="goalRow"><div id="goalTxt"></div><div id="goalStars"></div></div>
   <div id="extraRow">
-    <div class="chip" id="gemChip"><span class="ic"></span><b>0/0</b></div>
-    <div class="chip" id="wayChip"><span class="ic"></span><b>0/0</b></div>
-    <div class="chip" id="keyChip"><span class="ic"></span><b>0/0</b></div>
-    <div class="chip" id="chkChip"><span class="ic"></span><b>0/0</b></div>
-    <div class="chip" id="comboChip"><b>x1</b></div>
+    <div class="chip" id="gemChip"><span class="ic"></span><u>gems</u><b>0/0</b></div>
+    <div class="chip" id="wayChip"><span class="ic"></span><u>way</u><b>0/0</b></div>
+    <div class="chip" id="keyChip"><span class="ic"></span><u>keys</u><b>0/0</b></div>
+    <div class="chip" id="chkChip"><span class="ic"></span><u>pins</u><b>0/0</b></div>
+    <div class="chip" id="comboChip"><u>combo</u><b>x1</b></div>
     <div class="chip" id="mirChip"><span class="ic"></span><b>mirror</b></div>
   </div>
   <div id="dropRow">drops 0</div>
@@ -474,6 +477,7 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -512,6 +516,8 @@ const cellZ = cz => (cz + 0.5) * CELL - HALF;
             blast of air down its lane for a third of every period — the same
             lane is safe, then a shove, then safe again
    needGems: true — the cup stays sealed until every gem on the board is taken
+   swell: {ax,az,period,rate,phase} the deck rolls under you: this much extra
+          tilt (radians) is added to the player's own, on a slow clock. Round 12.
    coils:  [{x,z,power,r,mode,period,phase}] a magnet coil set into the plate.
             mode "pull" (default) drags the marble toward the coil, "push" shoves
             it away; r is the reach in cells. With a `period` the coil is only
@@ -526,13 +532,19 @@ const cellZ = cz => (cz + 0.5) * CELL - HALF;
    The old palettes stained the walls slate blue or olive, which made every
    board look like a different (and incoherent) toy. Mood now comes from the
    light colours, the sky and the props, never from dyeing the wood a new hue. */
+/* Round 12: the whole plate used to sit inside one narrow band of brown — the
+   bench, the tray, the plate and the shelves were all within ~15% of the same
+   value, so nothing separated and the frame read as flat orange mush. The
+   palettes are split into three clear values now: a DARK bench, a LIGHT maple
+   plate, and a MID honey shelf that is a step darker than the plate so the
+   brass coping is the brightest thing on the board. */
 const PAL = {
-  warm: { sky: "#120c08", board: "#7a4a22", wall: "#bb8f50", desk: "#1e1409", key: "#ffdcae", rim: "#6fa8ff" },
-  cool: { sky: "#0a1118", board: "#6d5330", wall: "#b39468", desk: "#191817", key: "#e2e8f4", rim: "#57d8ff" },
-  moss: { sky: "#0d1109", board: "#6a5730", wall: "#bfa266", desk: "#1a1810", key: "#f6e6b0", rim: "#8ce0a8" },
-  rust: { sky: "#170c07", board: "#764324", wall: "#c37d47", desk: "#1c1107", key: "#ffc79a", rim: "#ff8a5c" },
-  void: { sky: "#0a0a14", board: "#66492c", wall: "#ab8a63", desk: "#16141e", key: "#dcd8ea", rim: "#9a8cff" },
-  ink:  { sky: "#050608", board: "#5b482c", wall: "#9f855b", desk: "#12100e", key: "#ffe0b0", rim: "#7f92ff" },
+  warm: { sky: "#0d0906", board: "#8d5a29", wall: "#a3763c", desk: "#150e07", key: "#ffdcae", rim: "#7cb0ff" },
+  cool: { sky: "#070d13", board: "#816640", wall: "#9c8058", desk: "#111214", key: "#e6ecf8", rim: "#4fd6ff" },
+  moss: { sky: "#0a0e07", board: "#7b6639", wall: "#a68c52", desk: "#12100a", key: "#f8e9b8", rim: "#79dd9c" },
+  rust: { sky: "#120904", board: "#87502a", wall: "#ab6d3c", desk: "#140c05", key: "#ffc79a", rim: "#ff8a5c" },
+  void: { sky: "#07070f", board: "#765635", wall: "#96795a", desk: "#100e17", key: "#dcd8ea", rim: "#9a8cff" },
+  ink:  { sky: "#040507", board: "#6a5535", wall: "#8d744e", desk: "#0e0c0a", key: "#ffe0b0", rim: "#7f92ff" },
 };
 const LEVELS = [
   { // 1 ---------------------------------------------------------------
@@ -1175,6 +1187,44 @@ const LEVELS = [
     gems: [[1, 1], [11, 1], [1, 11], [11, 11]],
     checks: [[6, 5], [6, 7]],
   },
+  { // 49 — round 12: the deck itself moves ---------------------------------
+    name: "The Long Swell", tag: "the bench is a raft", mech: "rolling deck",
+    hint: "the whole deck rocks on a swell — the bubble in the console shows it before the marble does",
+    /* Round 12's new mechanic. Nothing on this board is a machine: the boards
+       are ordinary shelves and holes, but the PLATE will not hold still. A slow
+       side-to-side swell is added to your own tilt, so every line you draw is
+       drawn on a moving surface and the two gems sit at the far ends of the
+       middle band, where the drift has the whole width to throw you into a
+       hole. It is harder than board 48 without being faster. */
+    start: [1, 1], goal: [11, 11], stars: [40, 70], pal: "cool",
+    swell: { ax: 0.078, az: 0.026, period: 3.6 },
+    walls: [[3, 4, 7, 1], [3, 8, 7, 1]],
+    holes: [[6, 2], [4, 6], [6, 6], [8, 6], [6, 10]],
+    gems: [[10, 6], [2, 6]],
+    bumpers: [[11, 3]],
+  },
+  { // 50 — round 12: the swell, the jaws and the mud ----------------------
+    name: "The Storm Deck", tag: "a rolling deck, a biting vise", mech: "rolling deck · pincer jaws · sealed cup",
+    hint: "the deck rolls in two axes at once and the mud will not fight the drift for you — take all three gems",
+    /* Harder than 49 by construction. The same two jawed doors as 47/48, but
+       now the deck itself rolls in BOTH axes on two different rates, so there
+       is no steady state to lean on; the middle band is paved with mud, which
+       kills the speed you need to cross a jawed doorway; and the cup stays
+       sealed until the three gems — two corners and the middle of the mud —
+       are yours. The checkpoint pin in the middle band is the only mercy. */
+    start: [1, 11], goal: [11, 1], stars: [58, 98], pal: "void", needGems: true,
+    swell: { ax: 0.062, az: 0.058, period: 2.9, rate: 1.4, phase: 0.8 },
+    walls: [[0, 4, 4, 1], [9, 4, 4, 1], [0, 8, 4, 1], [9, 8, 4, 1]],
+    vices: [
+      { x: 6.5, z: 4, dir: "x", open: 1.9, close: 0.8, w: 1.0, h: 1.25, speed: 1.45, phase: 0.4 },
+      { x: 6.5, z: 8, dir: "x", open: 1.9, close: 0.9, w: 1.0, h: 1.25, speed: 1.2, phase: 2.2 },
+    ],
+    zones: [{ x: 4, z: 6, w: 5, h: 1, type: "mud" }],
+    holes: [[3, 2], [9, 2], [3, 10], [9, 10], [2, 6], [10, 6]],
+    gems: [[1, 1], [11, 11], [6, 6]],
+    checks: [[6, 5]],
+    bumpers: [[6, 10]],
+  },
 ];
 /* --------------------------------------------------------------- renderer */
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -1208,14 +1258,14 @@ let camDist = 26;
 
 /* ------------------------------------------------------------------ lights */
 const LIGHTS = {
-  key: new THREE.DirectionalLight("#ffdcae", 2.45),
-  rim: new THREE.DirectionalLight("#8fbcff", 0.95),
-  hemi: new THREE.HemisphereLight("#bcd6ff", "#241608", 0.24),
+  key: new THREE.DirectionalLight("#ffdcae", 2.95),
+  rim: new THREE.DirectionalLight("#8fbcff", 1.15),
+  hemi: new THREE.HemisphereLight("#a8c4ee", "#140c05", 0.15),
   /* Round 6: the key light throws the board's own shadow straight down onto the
      front of the tray, so the near face — a fifth of the frame — was pure black
      and read as a hole in the desk. This is a shadowless fill from the camera
      side: it only lifts those faces, it casts nothing. */
-  fill: new THREE.DirectionalLight("#ffc07a", 0.4),
+  fill: new THREE.DirectionalLight("#ffc07a", 0.26),
 };
 LIGHTS.key.position.set(-11.5, 16.5, -7.5);
 LIGHTS.key.castShadow = true;
@@ -1994,13 +2044,15 @@ const texWarpB = makeWarpTex("rgba(255,150,240,0.95)", "rgba(150,60,255,0.5)");
 const texPlate = texBoard.clone();
 const texPlateR = WD.board.rough.clone();
 texPlate.needsUpdate = true; texPlateR.needsUpdate = true;
-texPlate.repeat.set(0.17, 0.17);
-texPlateR.repeat.set(0.17, 0.17);
+/* Round 12: at 0.17 the plank scale was so large that the plate read as a sheet
+   of smooth plastic — you could see no grain at all at gameplay distance. */
+texPlate.repeat.set(0.24, 0.24);
+texPlateR.repeat.set(0.24, 0.24);
 for (const w of [WD.wall, WD.frame, WD.desk]) { w.map.repeat.set(1.4, 1.4); w.rough.repeat.set(1.4, 1.4); }
 /* =============================================================== materials */
 const MAT = {
   board: new THREE.MeshPhysicalMaterial({
-    map: texPlate, bumpMap: texPlate, bumpScale: 0.16, roughnessMap: texPlateR, color: "#7a4a1e",
+    map: texPlate, bumpMap: texPlate, bumpScale: 0.3, roughnessMap: texPlateR, color: "#7a4a1e",
     /* round 5: a tight clearcoat lobe on the plate turned into a blown white
        patch the moment the board tilted into the lamp. Wider, weaker lobe. */
     roughness: 1, metalness: 0, clearcoat: 0.22, clearcoatRoughness: 0.46, envMapIntensity: 0.42,
@@ -2012,7 +2064,12 @@ const MAT = {
   }),
   /* the coping is a real brass edge, not a dark slab: it is the highlight that
      draws the maze for you */
-  cap: new THREE.MeshStandardMaterial({ color: "#d3a860", metalness: 1, roughness: 0.24, envMapIntensity: 1.25 }),
+  /* Round 12: at metalness 1 / roughness 0.24 the coping was a MIRROR, and a
+     mirror strip 0.36 wide seen at a grazing angle reflects the dark room, not
+     the lamp — so every wall (including the four border walls, where it runs
+     right round the plate) carried a dull OLIVE line that read as a rendering
+     artifact rather than brass. Brushed, warmer, less mirror. */
+  cap: new THREE.MeshStandardMaterial({ color: "#c99a52", metalness: 0.72, roughness: 0.44, envMapIntensity: 0.7 }),
   frame: new THREE.MeshPhysicalMaterial({
     map: texFrame, bumpMap: texFrame, bumpScale: 0.2, roughnessMap: WD.frame.rough, color: "#472c14",
     roughness: 1, metalness: 0, clearcoat: 0.4, envMapIntensity: 0.42,
@@ -2127,15 +2184,24 @@ scene.add(ROOM);
        debug overlay drawn round the board */
     const vg = g.createRadialGradient(S / 2, S / 2, S * 0.16, S / 2, S / 2, S * 0.52);
     vg.addColorStop(0, "rgba(0,0,0,0)");
-    vg.addColorStop(0.62, "rgba(0,0,0,0.22)");
-    vg.addColorStop(1, "rgba(0,0,0,0.72)");
+    vg.addColorStop(0.62, "rgba(0,0,0,0.34)");
+    vg.addColorStop(1, "rgba(0,0,0,0.86)");
     g.fillStyle = vg; g.fillRect(0, 0, S, S);
+    /* Round 12: a saddle-stitched border. The pad used to be a plain brown
+       rectangle with no edge, which is what made the bench read as an empty
+       gradient; the stitch line says "this is a thing that was made". */
+    g.strokeStyle = "rgba(20,12,6,0.55)"; g.lineWidth = 5;
+    g.strokeRect(S * 0.055, S * 0.055, S * 0.89, S * 0.89);
+    g.setLineDash([13, 11]);
+    g.strokeStyle = "rgba(214,182,132,0.34)"; g.lineWidth = 2.4;
+    g.strokeRect(S * 0.075, S * 0.075, S * 0.85, S * 0.85);
+    g.setLineDash([]);
     const t = toTex(c);
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
     return t;
   })();
   const pad = new THREE.Mesh(planeWithHole(30, HOLE_HALF), new THREE.MeshStandardMaterial({
-    map: padTex, color: "#b9a894", roughness: 0.82, metalness: 0, envMapIntensity: 0.08,
+    map: padTex, color: "#6e5c48", roughness: 0.82, metalness: 0, envMapIntensity: 0.08,
   }));
   pad.position.y = -2.04;
   pad.receiveShadow = true;
@@ -2286,8 +2352,15 @@ scene.add(tray);
   /* brass inlay line running round the inside lip */
   const inlayGeo = new THREE.BoxGeometry(0.055, 0.05, TRAY_OUT * 2 - 0.4);
   const inlayGeo2 = new THREE.BoxGeometry(TRAY_OUT * 2 - 0.4, 0.05, 0.055);
+  /* Round 12: this was brassDark at metalness 1, and a full-metal strip 5 cm
+     wide reflecting the cool rim light against a warm scene came out OLIVE —
+     a green line running round all four rails that read as a rendering
+     artifact. It is a dark inlaid line now: no metal lobe to tint. */
+  const inlayMat = new THREE.MeshStandardMaterial({
+    color: "#4d3616", metalness: 0.25, roughness: 0.62, envMapIntensity: 0.25,
+  });
   for (let i = 0; i < 4; i++) {
-    const m = new THREE.Mesh(i < 2 ? inlayGeo : inlayGeo2, MAT.brassDark);
+    const m = new THREE.Mesh(i < 2 ? inlayGeo : inlayGeo2, inlayMat);
     const o = TRAY_IN + 0.13;
     if (i === 0) m.position.set(-o, TRAY_TOP - 0.02, 0);
     if (i === 1) m.position.set(o, TRAY_TOP - 0.02, 0);
@@ -2356,8 +2429,13 @@ scene.add(tray);
       map: texFrame, color: "#5a4229", roughness: 0.86, metalness: 0.02, side: THREE.BackSide,
       emissive: new THREE.Color("#241a10"), emissiveIntensity: 1,
     });
+    /* Round 12: its top used to sit at TRAY_TOP, i.e. 0.46 ABOVE the plate, so
+       a sliver of it showed between the plate edge and the rounded inner lip of
+       every rail — a dull olive line running round all four sides that read as
+       a rendering artifact. The gap it exists to hide opens BELOW the plate, so
+       the box only has to reach the plate surface. */
     const liner = new THREE.Mesh(new THREE.BoxGeometry(TRAY_IN * 2, 3.4, TRAY_IN * 2), linerMat);
-    liner.position.y = TRAY_TOP - 1.7;
+    liner.position.y = -1.7;
     liner.receiveShadow = true;
     tray.add(liner);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(TRAY_IN * 2, TRAY_IN * 2), new THREE.MeshStandardMaterial({
@@ -2514,54 +2592,76 @@ function makeZoneTex(zn, holes) {
   const x0 = zn.x * CELL - HALF, z0 = zn.z * CELL - HALF;
 
   if (zn.type === "ice") {
-    /* A sheet of real ice: an opaque-enough blue body, white frost clouds,
-       specular streaks, hairline cracks and a thick frozen lip. The old version
-       was a 10%-alpha wash and read as "slightly brighter wood". */
-    const grd = g.createLinearGradient(0, 0, W * 0.4, H);
-    grd.addColorStop(0, "rgba(84,152,214,0.72)");
-    grd.addColorStop(0.5, "rgba(44,104,168,0.66)");
-    grd.addColorStop(1, "rgba(74,142,204,0.7)");
+    /* Round 12: the sheet used to be a bright cyan sticker — a hard white
+       frame, scribbly white cracks and a flat pale-blue body pasted on top of
+       the plate, which was the single most "placeholder" surface in the game.
+       It is deep pond ice now: dark teal glass with the plate's own grain
+       faintly showing through, frost blooming from the corners, a handful of
+       long low-contrast cracks and a *feathered* edge instead of a white box. */
+    const grd = g.createLinearGradient(0, 0, W * 0.5, H);
+    grd.addColorStop(0, "rgba(30,72,96,0.80)");
+    grd.addColorStop(0.45, "rgba(18,50,72,0.84)");
+    grd.addColorStop(1, "rgba(38,86,108,0.78)");
     g.fillStyle = grd; g.fillRect(0, 0, W, H);
-    for (let i = 0; i < 26; i++) {                       /* cloudy patches */
-      const px = R() * W, py = R() * H, r = 16 + R() * 70;
+    /* the wood under the ice: a few soft warm bands so it is not a dead colour */
+    for (let i = 0; i < 7; i++) {
+      const y = R() * H;
+      g.fillStyle = "rgba(120,84,44," + (0.05 + R() * 0.07) + ")";
+      g.fillRect(0, y, W, 6 + R() * 20);
+    }
+    for (let i = 0; i < 20; i++) {                       /* deep pockets */
+      const px = R() * W, py = R() * H, r = 24 + R() * 62;
       const q = g.createRadialGradient(px, py, 1, px, py, r);
-      q.addColorStop(0, "rgba(232,246,255," + (0.1 + R() * 0.22) + ")");
-      q.addColorStop(1, "rgba(232,246,255,0)");
+      q.addColorStop(0, "rgba(6,22,36,0.34)");
+      q.addColorStop(1, "rgba(6,22,36,0)");
       g.fillStyle = q; g.beginPath(); g.arc(px, py, r, 0, 7); g.fill();
     }
-    for (let i = 0; i < 14; i++) {                       /* frozen-under pockets */
-      const px = R() * W, py = R() * H, r = 20 + R() * 50;
+    for (let i = 0; i < 16; i++) {                       /* frost bloom */
+      const px = R() * W, py = R() * H, r = 14 + R() * 44;
       const q = g.createRadialGradient(px, py, 1, px, py, r);
-      q.addColorStop(0, "rgba(24,64,104,0.3)");
-      q.addColorStop(1, "rgba(24,64,104,0)");
+      q.addColorStop(0, "rgba(196,226,240," + (0.06 + R() * 0.12) + ")");
+      q.addColorStop(1, "rgba(196,226,240,0)");
       g.fillStyle = q; g.beginPath(); g.arc(px, py, r, 0, 7); g.fill();
     }
     g.lineCap = "round";                                  /* specular streaks */
-    for (let i = 0; i < 22; i++) {
-      const px = R() * W, py = R() * H, len = 40 + R() * 170;
-      g.strokeStyle = "rgba(255,255,255," + (0.16 + R() * 0.34) + ")";
-      g.lineWidth = 1.5 + R() * 6;
+    for (let i = 0; i < 9; i++) {
+      const px = R() * W, py = R() * H, len = 60 + R() * 200;
+      const lg = g.createLinearGradient(px, py, px + len * 0.7, py - len * 0.42);
+      lg.addColorStop(0, "rgba(206,232,246,0)");
+      lg.addColorStop(0.5, "rgba(206,232,246," + (0.1 + R() * 0.14) + ")");
+      lg.addColorStop(1, "rgba(206,232,246,0)");
+      g.strokeStyle = lg;
+      g.lineWidth = 3 + R() * 9;
       g.beginPath(); g.moveTo(px, py);
       g.lineTo(px + len * 0.7, py - len * 0.42);
       g.stroke();
     }
-    for (let i = 0; i < 30; i++) {                        /* hairline cracks */
+    for (let i = 0; i < 16; i++) {                        /* cracks, few and long */
       let px = R() * W, py = R() * H, a = R() * 7;
-      g.strokeStyle = "rgba(238,250,255," + (0.35 + R() * 0.5) + ")";
-      g.lineWidth = 0.9 + R() * 2.2;
+      g.strokeStyle = "rgba(206,232,246," + (0.14 + R() * 0.2) + ")";
+      g.lineWidth = 0.8 + R() * 1.5;
       g.beginPath(); g.moveTo(px, py);
-      for (let k = 0; k < 6; k++) {
-        a += (R() - 0.5) * 1.2;
-        px += Math.cos(a) * (10 + R() * 30); py += Math.sin(a) * (10 + R() * 30);
+      for (let k = 0; k < 5; k++) {
+        a += (R() - 0.5) * 0.9;
+        px += Math.cos(a) * (16 + R() * 42); py += Math.sin(a) * (16 + R() * 42);
         g.lineTo(px, py);
       }
       g.stroke();
     }
-    /* a thick frozen lip: the edge of the sheet has to be unmistakable */
-    g.strokeStyle = "rgba(214,240,255,0.62)"; g.lineWidth = 7;
-    g.strokeRect(4, 4, W - 8, H - 8);
-    g.strokeStyle = "rgba(150,200,240,0.4)"; g.lineWidth = 3;
-    g.strokeRect(14, 14, W - 28, H - 28);
+    /* the lip: a cold inner glow that fades out, not a drawn white rectangle */
+    g.save();
+    g.globalCompositeOperation = "lighter";
+    const lipW = Math.min(W, H) * 0.16;
+    const edges = [[0, 0, lipW, 0], [W, 0, -lipW, 0], [0, 0, 0, lipW], [0, H, 0, -lipW]];
+    for (const e of edges) {
+      const lg = g.createLinearGradient(e[0], e[1], e[0] + e[2], e[1] + e[3]);
+      lg.addColorStop(0, "rgba(150,206,232,0.30)");
+      lg.addColorStop(1, "rgba(150,206,232,0)");
+      g.fillStyle = lg;
+      g.fillRect(Math.min(e[0], e[0] + e[2]), Math.min(e[1], e[1] + e[3]),
+        e[2] ? lipW : W, e[3] ? lipW : H);
+    }
+    g.restore();
   } else if (zn.type === "mud") {
     g.fillStyle = "#43331d"; g.fillRect(0, 0, W, H);
     for (let i = 0; i < 150; i++) {
@@ -2585,20 +2685,32 @@ function makeZoneTex(zn, holes) {
     /* Round 11: the pane used to be the most saturated thing on the plate and
        fought the cup for attention. It is smoked looking-glass now — the same
        idea, half the shout, with a warm brass lip so it belongs on this toy. */
+    /* Round 12: still too light. The pane was the brightest surface on the
+       plate — a white smear with a lavender wash. It is smoked obsidian glass
+       now: DARKER than the wood it is let into, with one thin lit horizon and a
+       brass frame, so it reads as a hole of cold glass rather than a light box. */
     const grd = g.createLinearGradient(0, 0, 0, H);
-    grd.addColorStop(0, "rgba(72,54,96,0.82)");
-    grd.addColorStop(0.46, "rgba(140,124,164,0.60)");
-    grd.addColorStop(0.54, "rgba(206,198,214,0.66)");
-    grd.addColorStop(1, "rgba(56,42,78,0.82)");
+    grd.addColorStop(0, "rgba(26,20,38,0.92)");
+    grd.addColorStop(0.44, "rgba(46,38,64,0.9)");
+    grd.addColorStop(0.52, "rgba(96,86,116,0.88)");
+    grd.addColorStop(1, "rgba(18,14,28,0.94)");
     g.fillStyle = grd; g.fillRect(0, 0, W, H);
-    for (let i = 0; i < 90; i++) {                        /* vertical smears */
+    for (let i = 0; i < 70; i++) {                        /* vertical smears */
       const px = R() * W, w = 2 + R() * 12;
-      g.fillStyle = "rgba(" + (R() < 0.5 ? "226,220,238," : "36,28,58,") + (0.05 + R() * 0.16) + ")";
+      g.fillStyle = "rgba(" + (R() < 0.42 ? "188,180,208," : "10,8,18,") + (0.03 + R() * 0.1) + ")";
       g.fillRect(px, 0, w, H);
     }
-    g.strokeStyle = "rgba(255,246,220,0.8)"; g.lineWidth = 4;   /* the horizon */
+    for (let i = 0; i < 5; i++) {                         /* reflected lamp streaks */
+      const px = R() * W, w = 10 + R() * 40;
+      const lg = g.createLinearGradient(px, 0, px + w, 0);
+      lg.addColorStop(0, "rgba(198,182,224,0)");
+      lg.addColorStop(0.5, "rgba(198,182,224," + (0.05 + R() * 0.07) + ")");
+      lg.addColorStop(1, "rgba(198,182,224,0)");
+      g.fillStyle = lg; g.fillRect(px, 0, w, H);
+    }
+    g.strokeStyle = "rgba(150,128,190,0.30)"; g.lineWidth = 13;  /* its glow */
     g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
-    g.strokeStyle = "rgba(176,152,214,0.4)"; g.lineWidth = 10;  /* its glow */
+    g.strokeStyle = "rgba(255,238,206,0.62)"; g.lineWidth = 2.6; /* the horizon */
     g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
     /* mirrored arrows: ⇄ along the pane, doubled about the horizon */
     for (let k = 0; k < 3; k++) {
@@ -2913,14 +3025,27 @@ function buildLevel(idx) {
   }
 
   /* ---- hole rims + shafts ---- */
-  const rimGeo = new THREE.RingGeometry(HOLE_R, HOLE_R + 0.13, 34);
+  const rimGeo = new THREE.RingGeometry(HOLE_R - 0.01, HOLE_R + 0.075, 34);
   const kerbGeo = new THREE.RingGeometry(HOLE_R + 0.13, HOLE_R + 0.31, 34);
   const HOLE_SHAFT = 1.6;
   const shaftGeo = new THREE.CylinderGeometry(HOLE_R * 0.99, HOLE_R * 0.72, HOLE_SHAFT, 28, 1, true);
   const capGeo2 = new THREE.CircleGeometry(HOLE_R * 0.74, 28);
   const holeCapMat = new THREE.MeshBasicMaterial({ color: "#000000", toneMapped: false });
+  /* Round 12: a hole was a flat black disc with a bright brass washer painted
+     round it, so it read as a printed dot rather than a hole in the plate. Each
+     one now sinks a soft pool of shadow into the surrounding wood, which is the
+     single cue that says "there is depth here". */
+  const holeShadeGeo = new THREE.PlaneGeometry(1.95, 1.95);
+  holeShadeGeo.rotateX(-Math.PI / 2);
+  const holeShadeMat = new THREE.MeshBasicMaterial({
+    color: "#000000", transparent: true, opacity: 0.42, alphaMap: texGlow, depthWrite: false,
+  });
   for (const h of L.holes || []) {
     const hx = cellX(h[0]), hz = cellZ(h[1]);
+    const shade = new THREE.Mesh(holeShadeGeo, holeShadeMat);
+    shade.position.set(hx, 0.005, hz);
+    shade.renderOrder = 1;
+    levelGroup.add(shade);
     const kerbM = new THREE.Mesh(kerbGeo, MAT.kerb);
     kerbM.rotation.x = -Math.PI / 2;
     kerbM.position.set(hx, 0.008, hz);
@@ -3593,33 +3718,67 @@ function buildLevel(idx) {
   }
 
   /* ---- gems ---- */
-  const gemGeo = new THREE.OctahedronGeometry(0.38);
-  gemGeo.scale(1, 1.45, 1);
+  /* Round 12: the gem was a single squashed octahedron seen from above, so all
+     you got was one flat cyan facet — it read as a paper diamond lying on the
+     plate. It is a cut stone now: an eight-sided crown, a table, and a deep
+     pavilion below, so from the camera's angle you see lit facets at three
+     different values and a bright table highlight. */
+  const gemGeo = (() => {
+    const parts = [];
+    const crown = new THREE.CylinderGeometry(0.19, 0.34, 0.17, 8, 1);
+    crown.translate(0, 0.245, 0);
+    parts.push(crown);
+    const pav = new THREE.ConeGeometry(0.34, 0.44, 8, 1);
+    pav.rotateX(Math.PI);
+    pav.translate(0, -0.05, 0);
+    parts.push(pav);
+    const girdle = new THREE.CylinderGeometry(0.345, 0.345, 0.05, 8, 1);
+    girdle.translate(0, 0.135, 0);
+    parts.push(girdle);
+    const merged = mergeGeometries(parts);
+    merged.computeVertexNormals();
+    return merged;
+  })();
   const gemMat = new THREE.MeshPhysicalMaterial({
-    color: "#39c8ee", emissive: "#0d6f96", emissiveIntensity: 0.55,
-    metalness: 0.3, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.03,
-    transparent: true, opacity: 0.9, envMapIntensity: 2.4,
+    color: "#49d6f6", emissive: "#0b5f88", emissiveIntensity: 0.42,
+    metalness: 0.15, roughness: 0.02, clearcoat: 1, clearcoatRoughness: 0.02,
+    transparent: true, opacity: 0.94, envMapIntensity: 3.0,
+    flatShading: true, iridescence: 0.5, iridescenceIOR: 1.6,
   });
   for (const gm of L.gems || []) {
     const gx = cellX(gm[0]), gz = cellZ(gm[1]);
     const g = new THREE.Group();
     g.position.set(gx, 0, gz);
     const crystal = new THREE.Mesh(gemGeo, gemMat);
-    crystal.position.y = 0.42; crystal.castShadow = true;
+    crystal.position.y = 0.46; crystal.castShadow = true;
     g.add(crystal);
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.4, 30), new THREE.MeshBasicMaterial({
       color: "#7fe4ff", transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false,
     }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02;
     g.add(ring);
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: texGlow, color: "#6fdcff", transparent: true, opacity: 0.45,
+    /* a contact shadow, so the stone sits in the world instead of floating */
+    const shade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
+      color: "#000000", transparent: true, opacity: 0.4, alphaMap: texAO,
+      depthWrite: false,
+    }));
+    shade.rotation.x = -Math.PI / 2; shade.position.y = 0.012; shade.scale.setScalar(0.78);
+    g.add(shade);
+    /* four-point star glint: the thing that says "gem" at any camera angle */
+    const star = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: texHard, color: "#dffaff", transparent: true, opacity: 0.9,
       blending: THREE.AdditiveBlending, depthWrite: false,
     }));
-    halo.scale.setScalar(1.05); halo.position.y = 0.42;
+    star.scale.setScalar(0.72); star.position.y = 0.5;
+    g.add(star);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: texGlow, color: "#6fdcff", transparent: true, opacity: 0.4,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    halo.scale.setScalar(1.15); halo.position.y = 0.46;
     g.add(halo);
     levelGroup.add(g);
-    gemList.push({ x: gx, z: gz, mesh: g, crystal, ring, halo, taken: false, t: Math.random() * 6 });
+    gemList.push({ x: gx, z: gz, mesh: g, crystal, ring, halo, star, taken: false, t: Math.random() * 6 });
   }
 
   /* ---- ordered waypoints ---- */
@@ -4313,6 +4472,13 @@ const tilt = { x: 0, z: 0 }, tiltT = { x: 0, z: 0 };
    live in — and the whole skill of the new boards is knowing which hand you are
    using before you commit to a line. */
 let mirrorT = 0;
+/* Round 12 — THE SWELL. A new mechanic: the deck is not on a flat bench, it is
+   a raft on water. A per-level `swell:{ax,az,period,phase}` adds its own slow
+   oscillating tilt ON TOP of the player's, so the board never sits still and the
+   marble drifts unless you keep correcting. It is added to tiltT, so the spirit
+   level in the console wobbles with it — the instrument tells you what the deck
+   is doing before the marble does. */
+let swellT = 0;
 const keys = Object.create(null);
 let dragging = false, dragBase = { x: 0, y: 0, tx: 0, tz: 0 };
 let mirShown = false;
@@ -4326,6 +4492,13 @@ function updateTilt(dt) {
     tiltT.x = (dn ? MAX_TILT : 0) + (up ? -MAX_TILT : 0);
     tiltT.z = (lf ? MAX_TILT : 0) + (rt ? -MAX_TILT : 0);
   } else if (mode !== "play" && !dragging) { tiltT.x = 0; tiltT.z = 0; }
+  const sw = LEVELS[levelIndex] && LEVELS[levelIndex].swell;
+  if (sw && mode === "play") {
+    swellT += dt;
+    const w = Math.PI * 2 / (sw.period || 4);
+    tiltT.x += (sw.ax || 0) * Math.sin(swellT * w + (sw.phase || 0));
+    tiltT.z += (sw.az || 0) * Math.sin(swellT * w * (sw.rate || 1) + (sw.phase || 0) + 1.9);
+  }
   const k = 1 - Math.exp(-34 * dt);
   if (mirrorT > 0) mirrorT -= dt;
   const inv = mirrorT > 0 ? -1 : 1;
@@ -5233,8 +5406,14 @@ function updateKinematics(dt, now) {
     if (gm.taken) continue;
     gm.t += dt;
     gm.crystal.rotation.y += dt * 1.9;
-    gm.crystal.position.y = 0.4 + Math.sin(gm.t * 2.4) * 0.09;
-    gm.halo.material.opacity = 0.2 + 0.14 * Math.sin(gm.t * 3.1);
+    gm.crystal.position.y = 0.44 + Math.sin(gm.t * 2.4) * 0.09;
+    /* the glint fires twice per turn, as the table facet catches the lamp */
+    const tw = Math.max(0, Math.sin(gm.t * 3.8));
+    gm.star.material.opacity = 0.15 + tw * tw * 0.85;
+    gm.star.scale.setScalar(0.42 + tw * tw * 0.62);
+    gm.star.position.y = gm.crystal.position.y + 0.06;
+    gm.star.material.rotation = gm.t * 0.6;
+    gm.halo.material.opacity = 0.18 + 0.13 * Math.sin(gm.t * 3.1);
     gm.ring.scale.setScalar(1 + 0.1 * Math.sin(gm.t * 3.1));
     gm.ring.material.opacity = 0.3 + 0.2 * Math.sin(gm.t * 3.1);
   }
