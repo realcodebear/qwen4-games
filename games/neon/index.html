@@ -149,7 +149,9 @@
     text-align:center;z-index:8;pointer-events:auto}
   #start{background:linear-gradient(180deg,rgba(3,0,10,.72) 0%,rgba(3,0,10,.20) 34%,rgba(3,0,10,.30) 62%,rgba(3,0,10,.80) 100%);
     justify-content:flex-start;padding-top:2.2vh}
-  #startPanel{width:min(700px,95vw);padding:16px 26px 16px;position:relative;
+  /* R6: the menu panel ran to the bottom of the screen and the attract car
+     was completely hidden behind it. Compacted so the road shows underneath. */
+  #startPanel{width:min(700px,95vw);padding:10px 22px 10px;position:relative;
     background:linear-gradient(170deg,rgba(26,3,62,.96),rgba(5,0,18,.94) 55%,rgba(36,4,64,.94));
     box-shadow:0 26px 80px rgba(0,0,0,.65),inset 0 0 0 1px rgba(255,46,154,.40),
       inset 0 0 70px rgba(140,10,190,.16);
@@ -162,7 +164,7 @@
     text-shadow:0 0 3px #fff,0 0 14px #ff2ea6,0 0 40px #ff2ea6,0 0 90px #a800ff}
   #title span{color:#e6feff;text-shadow:0 0 3px #fff,0 0 14px #35f0ff,0 0 40px #14d6ff,0 0 90px #0090ff}
   #sub{font-size:10px;letter-spacing:.56em;color:#ff8ad2;margin:6px 0 12px;text-shadow:0 0 12px rgba(255,46,166,.9)}
-  #grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:10px}
+  #grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:7px}
   /* the two non-sector modes sit on their own row so the grid never has an
      orphan cell hanging off the end */
   .cell.mode{grid-column:span 2;background:linear-gradient(165deg,rgba(48,4,64,.78),rgba(6,1,22,.72));
@@ -179,7 +181,7 @@
   .sk i{width:12px;height:12px;display:block;box-shadow:0 0 10px currentColor;
     clip-path:polygon(50% 0,100% 38%,82% 100%,18% 100%,0 38%)}
   .sk small{font-size:8px;opacity:.7;letter-spacing:.1em}
-  .cell{position:relative;cursor:pointer;padding:8px 10px 7px;text-align:left;
+  .cell{position:relative;cursor:pointer;padding:5px 9px 5px;text-align:left;
     background:linear-gradient(165deg,rgba(20,4,52,.78),rgba(6,1,22,.72));
     box-shadow:inset 0 0 0 1px rgba(130,80,220,.34);
     clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%);
@@ -392,19 +394,18 @@ scene.fog = new THREE.Fog(FOGC, 130, 420);
 const camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, 0.4, 3000);
 camera.position.set(0, 4, 9);
 
-scene.add(new THREE.HemisphereLight(0x6f7bff, 0x140033, 0.55));
-/* the car is violet metal with cyan trim. A hot magenta key light turned the
-   whole hull pink and erased that, so the key is violet and the magenta is a
-   low kick from the side only. */
-const keyLight = new THREE.DirectionalLight(0xb478ff, 1.15); keyLight.position.set(-7, 10, 5); scene.add(keyLight);
-const rimLight = new THREE.DirectionalLight(0x6ef0ff, 1.35); rimLight.position.set(9, 6, -9); scene.add(rimLight);
-/* the camera looks at the back of the car, so the "key" light has to come
-   from behind it or the hull is a black slab for the whole run */
-const backLight = new THREE.DirectionalLight(0xbfe0ff, 1.0); backLight.position.set(3, 7, 13); scene.add(backLight);
-const fillLight = new THREE.DirectionalLight(0x8ad8ff, 0.55); fillLight.position.set(-4, 2, 10); scene.add(fillLight);
-/* low magenta kicker from the left: keeps the pink accent without washing
-   the whole hull magenta */
-const kickLight = new THREE.DirectionalLight(0xff4fa0, 0.13); kickLight.position.set(-9, 2, 5); scene.add(kickLight);
+/* R6: five evenly-bright lights + a bright hemisphere made every surface the
+   same mid-grey, which is why the car never read as a shape no matter how the
+   materials were tuned. The rig is now a hard 3-point setup with real
+   falloff: violet key, cyan rim, a small white top kick, almost no fill. */
+scene.add(new THREE.HemisphereLight(0x5a63ff, 0x12002c, 0.30));
+const keyLight = new THREE.DirectionalLight(0xa45cff, 2.05); keyLight.position.set(-7, 6, 6); scene.add(keyLight);
+const rimLight = new THREE.DirectionalLight(0x5cf0ff, 1.75); rimLight.position.set(9, 4, -9); scene.add(rimLight);
+/* the camera looks at the back of the car, so it needs SOME light from
+   behind, but at full strength it flattened the whole hull to grey */
+const backLight = new THREE.DirectionalLight(0xbfe0ff, 0.42); backLight.position.set(3, 8, 13); scene.add(backLight);
+const fillLight = new THREE.DirectionalLight(0x8ad8ff, 0.16); fillLight.position.set(-4, 2, 10); scene.add(fillLight);
+const kickLight = new THREE.DirectionalLight(0xff4fa0, 0.55); kickLight.position.set(-9, 2, 5); scene.add(kickLight);
 
 /* env map: violet sky + hot magenta horizon. Gives the car's metal
    something to reflect so its facets actually read as a shape. */
@@ -1253,17 +1254,21 @@ const carBody = new THREE.Group();
 car.add(carBody);
 scene.add(car);
 
+/* R6: metalness 0.62 against a pink/orange env map turned the whole car
+   brown, and every hull triangle got an EdgesGeometry line, so the car read
+   as a cardboard box in a wireframe cage. Low metalness + saturated base
+   colour + a tight back-face rim instead of a wireframe. */
 const hullMat = new THREE.MeshStandardMaterial({
-  color: 0x191b46, metalness: 0.62, roughness: 0.38, envMap: ENV, envMapIntensity: 1.05,
-  emissive: 0x0d1030, emissiveIntensity: 0.55,
+  color: 0x2b2a86, metalness: 0.22, roughness: 0.28, envMap: ENV, envMapIntensity: 0.55,
+  emissive: 0x160f4e, emissiveIntensity: 0.75,
   flatShading: true, side: THREE.DoubleSide
 });
 const darkMat = new THREE.MeshStandardMaterial({
-  color: 0x0a0518, metalness: 0.85, roughness: 0.34, envMap: ENV, envMapIntensity: 1.1, flatShading: true
+  color: 0x07040f, metalness: 0.30, roughness: 0.52, envMap: ENV, envMapIntensity: 0.25, flatShading: true
 });
 const glassMat = new THREE.MeshStandardMaterial({
-  color: 0x04091a, metalness: 0.55, roughness: 0.16, envMap: ENV, envMapIntensity: 0.45,
-  emissive: 0x061a2c, emissiveIntensity: 0.30,
+  color: 0x08183a, metalness: 0.20, roughness: 0.12, envMap: ENV, envMapIntensity: 0.7,
+  emissive: 0x1d6fa8, emissiveIntensity: 0.85,
   flatShading: true, side: THREE.DoubleSide
 });
 /* every accent strip on the car registers here so a livery can recolour the
@@ -1299,19 +1304,50 @@ const hullGeo = loft([
   { z: 2.52, w: 0.58, d: 0.19 }
 ], hullRing);
 carBody.add(new THREE.Mesh(hullGeo, hullMat));
-/* the outline: this is what makes the shape readable at 200 km/h */
-const carEdge = new THREE.LineSegments(new THREE.EdgesGeometry(hullGeo, 26),
-  new THREE.LineBasicMaterial({ color: 0xaef8ff, fog: false, transparent: true, opacity: 0.95 }));
+/* R6: EdgesGeometry(hull, 26deg) put a line on EVERY quad boundary of the
+   loft, which is why the car looked like a wireframe crate. Instead we draw
+   only the four long design lines of the body (shoulder + deck edge each
+   side) by hand: they read as panel gaps and give the shape a silhouette
+   without a cage. */
+const carEdge = (() => {
+  const secs = [
+    { z: -2.62, w: 0.34, d: 0.17 }, { z: -2.08, w: 0.64, d: 0.28 },
+    { z: -1.36, w: 0.85, d: 0.38 }, { z: -0.30, w: 0.94, d: 0.43 },
+    { z: 0.72, w: 0.92, d: 0.41 }, { z: 1.56, w: 0.84, d: 0.35 },
+    { z: 2.16, w: 0.73, d: 0.27 }, { z: 2.52, w: 0.58, d: 0.19 }
+  ];
+  const P = [];
+  for (const sx of [-1, 1]) {
+    for (const [kw, ky] of [[0.97, 0.14], [0.50, null]]) {
+      for (let i = 0; i < secs.length - 1; i++) {
+        const a = secs[i], b = secs[i + 1];
+        P.push(sx * a.w * kw, ky === null ? a.d : ky, a.z);
+        P.push(sx * b.w * kw, ky === null ? b.d : ky, b.z);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  return new THREE.LineSegments(g, new THREE.LineBasicMaterial({
+    color: 0xaef8ff, fog: false, transparent: true, opacity: 0.55
+  }));
+})();
 carBody.add(carEdge);
-/* R5: a 1 px edge line is invisible at this size, so the hull also gets a
-   solid back-face shell 4% larger. That draws a hard cyan rim around the
-   whole silhouette, which is the single thing that makes a small car read. */
+/* a tight back-face shell: only a couple of pixels of cyan rim around the
+   silhouette, which is what makes a small car read against a dark road */
 const carOutline = new THREE.Mesh(hullGeo, new THREE.MeshBasicMaterial({
-  color: 0x6ff2ff, fog: false, side: THREE.BackSide, transparent: true, opacity: 0.5,
+  color: 0x6ff2ff, fog: false, side: THREE.BackSide, transparent: true, opacity: 0.85,
   depthWrite: false
 }));
-carOutline.scale.set(1.028, 1.09, 1.012);
+carOutline.scale.set(1.020, 1.045, 1.008);
 carBody.add(carOutline);
+/* a darker shell one step further out so the rim has a hard outer edge and
+   does not bleed into the road */
+const carRim = new THREE.Mesh(hullGeo, new THREE.MeshBasicMaterial({
+  color: 0x120a2e, fog: false, side: THREE.BackSide, depthWrite: true
+}));
+carRim.scale.set(1.055, 1.12, 1.022);
+carBody.add(carRim);
 
 /* ---- canopy: dark glass sitting in the deck, edged in cyan ---- */
 /* The canopy used to sit 0.50 up on a 0.56 deck with a hard break, so it read
@@ -1325,9 +1361,26 @@ const canopyGeo = loft([
 ], s => [[-s.w, 0], [-s.w * 0.9, s.ht * 0.5], [-s.w * 0.5, s.ht], [s.w * 0.5, s.ht], [s.w * 0.9, s.ht * 0.5], [s.w, 0]]);
 canopyGeo.translate(0, 0.34, 0);
 carBody.add(new THREE.Mesh(canopyGeo, glassMat));
-const canopyEdge = new THREE.LineSegments(new THREE.EdgesGeometry(canopyGeo, 24),
-  new THREE.LineBasicMaterial({ color: 0x9ff8ff, fog: false, transparent: true, opacity: 0.85 }));
+/* R6: EdgesGeometry over the canopy put a wireframe dome over the cockpit.
+   A single windscreen frame line + a bright inner glow reads as glass. */
+const canopyEdge = (() => {
+  const P = [];
+  const pts = [[-0.31, 0, -0.48], [-0.28, 0.11, -1.10], [-0.20, 0.20, -1.44],
+  [0.20, 0.20, -1.44], [0.28, 0.11, -1.10], [0.31, 0, -0.48], [-0.31, 0, -0.48]];
+  for (let i = 0; i < pts.length - 1; i++) P.push(...pts[i], ...pts[i + 1]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  return new THREE.LineSegments(g, new THREE.LineBasicMaterial({
+    color: 0x9ff8ff, fog: false, transparent: true, opacity: 0.7
+  }));
+})();
+canopyEdge.position.y = 0.34;
 carBody.add(canopyEdge);
+/* cockpit glow: the canopy was a black lump, now it has a lit interior */
+{
+  const cg = glowQuad(0.52, 1.05, 0x63e8ff, 0.5);
+  cg.rotation.x = -Math.PI / 2; cg.position.set(0, 0.40, -0.72); carBody.add(cg);
+}
 /* a cyan ridge light down the top of the canopy: without it the cockpit is
    just a dark lump and the roof reads as a shapeless oval */
 {
@@ -1353,6 +1406,19 @@ for (const sx of [-1, 1]) {
   deck.position.set(0, 0.40, 1.66); deck.rotation.x = -0.07; carBody.add(deck);
   const intake = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.03, 0.08), neonMat(0x49d8ff, 0.5));
   intake.position.set(0, 0.44, 1.34); carBody.add(intake);
+  /* R6: the tail was a featureless wall. A centre spine that steps UP out of
+     the deck plus two short vertical fins gives the rear three-quarter view a
+     real break, and it is what the camera looks at for the whole run. */
+  const spine = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.20, 1.30), hullMat);
+  spine.position.set(0, 0.50, 1.72); spine.rotation.x = -0.06; carBody.add(spine);
+  const spineTop = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.025, 1.10), neonMat(0x9ff6ff, 0.75));
+  spineTop.position.set(0, 0.61, 1.72); carBody.add(spineTop);
+  for (const sx of [-1, 1]) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.26, 0.52), hullMat);
+    fin.position.set(sx * 0.50, 0.50, 2.10); fin.rotation.x = -0.20; carBody.add(fin);
+    const finL = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.022, 0.46), neonMat(0xff4fa8, 0.9));
+    finL.position.set(sx * 0.50, 0.635, 2.08); carBody.add(finL);
+  }
 }
 
 /* ---- tail: one wide low light bar, rectangular exhausts, finned diffuser.
@@ -1405,14 +1471,16 @@ for (const sx of [-1, 1]) {
   carBody.add(halo); pads.push(halo);
 }
 const flames = [];
-const coneGeo = new THREE.ConeGeometry(0.14, 0.9, 10, 1, true);
-coneGeo.rotateX(-Math.PI / 2); coneGeo.translate(0, 0, -0.45);
+/* R6: rotateX(-90) pointed the exhaust cones FORWARD, into the car, so the
+   two visible triangles under the tail were cone bases seen from inside. */
+const coneGeo = new THREE.ConeGeometry(0.15, 1.0, 12, 1, true);
+coneGeo.rotateX(Math.PI / 2); coneGeo.translate(0, 0, 0.5);
 for (const sx of [-1, 1]) {
   const cone = new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({
     color: 0x54c4ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending,
     depthWrite: false, fog: false, side: THREE.DoubleSide
   }));
-  cone.position.set(sx * 0.26, -0.14, 2.46);
+  cone.position.set(sx * 0.26, -0.10, 2.44);
   carBody.add(cone); flames.push(cone);
 }
 const plume = glowQuad(1.1, 0.42, 0x6fe4ff, 0.32);
@@ -1451,60 +1519,71 @@ scene.add(boomLight);
    frame and cropped its nose. 8.8 / 3.55 keeps the car at about a fifth of
    the frame height, shows its shoulder line, and buys ~15 extra metres of
    readable road ahead. */
-const CAM_Z = 9.3;
+const CAM_Z = 10.1;
+/* R6: the engine trails were a single triangle strip and were broken twice
+   over: the near-end fade cut away every point that had drifted toward the
+   lens (so the trail never drew at all), and once that was fixed the strip
+   tore into a sawtooth because it stitches every vertex to the next. It is
+   now an InstancedMesh of soft additive quads lying on the tarmac - no
+   topology to tear - and each segment can widen and fade on its own, which
+   is what a dissipating light trail should do. */
+const trailQuad = new THREE.PlaneGeometry(1, 1);
+trailQuad.rotateX(-Math.PI / 2);
+const _tq = new THREE.Quaternion(), _tv2 = new THREE.Vector3(), _ts2 = new THREE.Vector3(), _tm2 = new THREE.Matrix4();
+const _tc = new THREE.Color();
 class Trail {
-  constructor(n, width, color) {
-    this.n = n; this.width = width; this.p = [];
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 2 * 3), 3));
-    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 2 * 3), 3));
-    const idx = [];
-    for (let i = 0; i < n - 1; i++) {
-      const a = i * 2, b = i * 2 + 1;
-      idx.push(a, b, b + 1, a, b + 1, a + 2);
-    }
-    g.setIndex(idx);
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({
-      vertexColors: true, transparent: true, blending: THREE.AdditiveBlending,
-      depthWrite: false, side: THREE.DoubleSide, fog: false
-    }));
-    m.frustumCulled = false;
-    this.mesh = m; this.geo = g;
-    scene.add(m);
+  constructor(n, width, color, len) {
+    this.n = n; this.width = width; this.len = len; this.p = [];
     this.col = new THREE.Color(color);
+    const m = new THREE.InstancedMesh(trailQuad, new THREE.MeshBasicMaterial({
+      map: GLOW, transparent: true, blending: THREE.AdditiveBlending,
+      depthWrite: false, fog: false, side: THREE.DoubleSide
+    }), n);
+    m.frustumCulled = false;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+    m.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    m.count = n;
+    this.mesh = m;
+    scene.add(m);
   }
-  push(x, y, z) { this.p.unshift({ x, y, z }); if (this.p.length > this.n) this.p.length = this.n; }
+  /* R6: the ribbon froze the Y it was emitted at. The road rises and falls,
+     so a point 8 m behind the car sat above or below the tarmac and the strip
+     was chopped into a sawtooth. Points now carry a height above the road and
+     re-project onto the surface every frame. */
+  push(x, dy, z) { this.p.unshift({ x, y: 0, dy, z }); if (this.p.length > this.n) this.p.length = this.n; }
   advance(dz) { for (const q of this.p) q.z += dz; }
   build() {
-    const P = this.geo.attributes.position.array, Cc = this.geo.attributes.color.array;
     const n = this.p.length;
+    const zEnd = CAM_Z - 1.4;
     for (let i = 0; i < this.n; i++) {
-      const q = this.p[Math.min(i, n - 1)] || { x: 0, y: 0, z: 0 };
-      const t = i / this.n;
-      /* The camera sits ~9 units behind the car, so any ribbon that reaches
-         the lens projects into giant screen-filling triangles. Fade it out
-         well before it gets there and collapse what is left. */
-      const zCut = CAM_Z - 5.9;
-      const cut = q.z > zCut ? 0 : clamp((zCut - q.z) / 2.4, 0, 1);
-      const w = this.width * (0.35 + 0.65 * (1 - t)) * cut;
-      const fade = Math.pow(1 - t, 1.2) * cut * (n < 3 ? 0 : 1.15);
-      const o = i * 6;
-      const zz = cut > 0 ? q.z : zCut;
-      /* the ribbon lies FLAT: a vertical ribbon edge-on at 200 km/h read as
-         two pink whiskers sticking out of the car's flanks */
-      P[o] = q.x - w; P[o + 1] = q.y; P[o + 2] = zz;
-      P[o + 3] = q.x + w; P[o + 4] = q.y; P[o + 5] = zz;
-      for (let k = 0; k < 2; k++) {
-        Cc[o + k * 3] = this.col.r * fade; Cc[o + k * 3 + 1] = this.col.g * fade; Cc[o + k * 3 + 2] = this.col.b * fade;
+      const q = this.p[i];
+      if (!q || n < 2 || q.z >= zEnd) {
+        _tm2.compose(_tv2.set(0, -9999, 0), _tq, _ts2.set(0.0001, 0.0001, 0.0001));
+        this.mesh.setMatrixAt(i, _tm2);
+        this.mesh.instanceColor.setXYZ(i, 0, 0, 0);
+        continue;
       }
+      const behind = Math.max(0, q.z - TRAIL_Z0);
+      const f = Math.pow(clamp(1 - behind / this.len, 0, 1), 0.8)
+        * clamp((zEnd - q.z) / 1.2, 0, 1);
+      const nxt = this.p[i + 1];
+      const seg = nxt ? clamp(nxt.z - q.z, 0.4, 3.0) : 1.0;
+      const w = this.width * (0.7 + behind * 0.32);
+      const y = surfaceY(G.travel - q.z, q.x) + q.dy;
+      _tm2.compose(_tv2.set(q.x, y, q.z + seg * 0.4), _tq, _ts2.set(w * 2, 1, seg * 1.8));
+      this.mesh.setMatrixAt(i, _tm2);
+      _tc.copy(this.col).multiplyScalar(f * 1.5);
+      this.mesh.instanceColor.setXYZ(i, _tc.r, _tc.g, _tc.b);
     }
-    this.geo.attributes.position.needsUpdate = true;
-    this.geo.attributes.color.needsUpdate = true;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.instanceColor.needsUpdate = true;
   }
 }
-const TRAIL_N = 18;
-const trailL = new Trail(TRAIL_N, 0.17, 0xff2e9a);
-const trailR = new Trail(TRAIL_N, 0.17, 0x59f4ff);
+const TRAIL_Z0 = 2.55;
+const TRAIL_N = 20;
+const trailL = new Trail(TRAIL_N, 0.16, 0xff2e9a, 6.4);
+const trailR = new Trail(TRAIL_N, 0.16, 0x59f4ff, 6.4);
 
 /* ------------------------------------------------------- liveries / skins */
 const SK = { cur: null, i: 0 };
@@ -2790,8 +2869,26 @@ function spawnPattern() {
     let r = Math.random();
     for (const k of mix) { if ((r -= 0.34) <= 0) { pick = k; break; } }
     if (!pick || (!HAZ_KIND[pick] && needHazard)) pick = 'gate';
-    if (HAZ_KIND[pick]) teach(pick);
-    (PATTERNS[pick] || pGate)();
+    if (HAZ_KIND[pick]) {
+      teach(pick);
+      (PATTERNS[pick] || pGate)();
+      /* R6: hazard patterns only rewarded a lane you happened to be near, and
+         a straight run through sector 1 collected 3 of the 8 orbs the goal
+         asks for. Every hazard now always leaves a grabbable line of orbs
+         somewhere reachable. */
+      const bl = new Set();
+      for (const e of ents) {
+        if (!HAZ_KIND[e.kind]) continue;
+        const ds = e.s - G.nextSpawn;
+        if (ds > -6 && ds < 12) {
+          const w = e.kind === 'gate' || e.kind === 'pulse' ? e.lanes || 3 : 1;
+          const base = Math.round(e.laneF) - Math.floor((w - 1) / 2);
+          for (let l = 0; l < w; l++) bl.add(base + l);
+        }
+      }
+      const fl = freeLaneExcept(bl);
+      if (fl >= 0) spawnOrbLine(G.nextSpawn + 16, fl, 4, 4.6);
+    } else (PATTERNS[pick] || pGate)();
   }
   /* time attack is paced by the clock, not by the finish line */
   const gapScale = S.ta ? 0.86 : 1;
@@ -3068,7 +3165,7 @@ applySkin(SAVE.skin);
 
 /* ============================================================ main loop */
 const clock = new THREE.Clock();
-let camX = 0, camY = 4, fov = 66, elapsed = 0;
+let camX = 0, camY = 4, fov = 66, elapsed = 0, exhaustT = 0;
 const _tv = new THREE.Vector3(), _pv = new THREE.Vector3();
 
 function frame() {
@@ -3098,7 +3195,7 @@ function frame() {
     G.timeScale = damp(G.timeScale, G.teachT > 1.7 ? 0.55 : 1, 6, dt);
     /* the menu pulls back and drifts sideways so the hero car is seen in
        three-quarter view instead of straight down the barrel */
-    G.camZ = damp(G.camZ, CAM_Z + (G.boosting ? 1.1 : 0) + (G.state === 'menu' ? 3.6 : 0), 3, dt);
+    G.camZ = damp(G.camZ, CAM_Z + (G.boosting ? 2.0 : 0) + (G.state === 'menu' ? 2.0 : 0), 4.5, dt);
   }
   const sdt = dt * G.timeScale;
   const playing = G.state === 'play';
@@ -3107,8 +3204,11 @@ function frame() {
   /* ---- speed / distance ---- */
   if (live) {
     const prog = Math.min(1, G.travel / Math.max(G.goal, 1));
-    const base = G.state === 'menu' ? 34 : 37 + S.base * 26 + prog * 9;
-    const target = base + (G.boosting ? 38 : 0);
+    /* R6: sector 1 opened at 116 km/h with nowhere to grow, so the first
+       twenty seconds had no sense of acceleration. Start slow and let the
+       sector + progress + boost all climb. */
+    const base = G.state === 'menu' ? 30 : 28 + S.base * 20 + prog * 15;
+    const target = base + (G.boosting ? 42 : 0);
     G.speed = damp(G.speed, target, G.boosting ? 3.4 : 1.0, dt);
   } else if (G.state !== 'pause') {
     G.speed = damp(G.speed, 0, 2.2, dt);
@@ -3159,7 +3259,7 @@ function frame() {
   if (G.boosting) {
     if (!odOn) G.boost = Math.max(0, G.boost - dt * 0.28);
     if (!wasBoost) {
-      AU.fx('boost'); G.shake = Math.max(G.shake, 0.3);
+      AU.fx('boost'); G.shake = Math.max(G.shake, 0.5); G.hitStop = 0.05;
       spawnRing(car.position.x, surfaceY(G.travel, G.x) + 0.1, 1.4, 0x5ef2ff, 0.9, 14, 5, 0.4);
       emit(_pv.set(car.position.x, car.position.y, 2.6), 16,
         { color: 0x5ef2ff, speed: 7, up: 1.5, size: 0.4, life: 0.5, grav: 2, back: 6 });
@@ -3170,7 +3270,7 @@ function frame() {
 
   /* ---- lane / vertical ---- */
   const px = G.x;
-  G.x = damp(G.x, laneX(G.laneTo), 12.5, dt);
+  G.x = damp(G.x, laneX(G.laneTo), 16.5, dt);
   G.laneVel = (G.x - px) / Math.max(dt, 1e-4);
 
   if (playing) {
@@ -3205,8 +3305,8 @@ function frame() {
   carBody.rotation.z = damp(carBody.rotation.z, clamp(-G.laneVel * 0.042, -0.24, 0.24) - bank * 0.9, 12, dt);
   carBody.rotation.y = damp(carBody.rotation.y, roadYaw + clamp(-G.laneVel * 0.011, -0.16, 0.16), 12, dt);
   carBody.rotation.x = damp(carBody.rotation.x, clamp(G.vy * 0.02, -0.22, 0.22), 8, dt);
-  const flameS = (0.4 + (G.boosting ? 1.6 : 0) + Math.min(0.55, G.speed / 200)) * (0.9 + Math.random() * 0.2);
-  for (const f of flames) { f.scale.set(1, 1, flameS); f.material.opacity = 0.24 + (G.boosting ? 0.36 : 0.05); }
+  const flameS = (0.45 + (G.boosting ? 1.9 : 0) + Math.min(0.6, G.speed / 180)) * (0.9 + Math.random() * 0.2);
+  for (const f of flames) { f.scale.set(1, 1, flameS); f.material.opacity = 0.34 + (G.boosting ? 0.42 : 0.08); }
   plume.material.opacity = 0.30 + 0.06 * Math.sin(elapsed * 22) + (G.boosting ? 0.5 : 0) + Math.min(0.18, G.speed / 420);
   plume.scale.set(1, 1 + (G.boosting ? 0.4 : 0), 1);
   underglow.material.opacity = 0.32 + 0.08 * Math.sin(elapsed * 6) + (G.boosting ? 0.24 : 0);
@@ -3253,16 +3353,35 @@ function frame() {
   /* ---- trails ---- */
   if (car.visible && G.state !== 'dying' && G.state !== 'over') {
     trailL.advance(dz); trailR.advance(dz);
-    const wy = car.position.y - 0.26;
-    const sx = Math.cos(carBody.rotation.y) * 0.30, sz = -Math.sin(carBody.rotation.y) * 0.30;
-    trailL.push(car.position.x - sx, wy, 2.50 + sz);
-    trailR.push(car.position.x + sx, wy, 2.50 + sz);
+    const wy = car.position.y - 0.30;
+    const sx = Math.cos(carBody.rotation.y) * 0.28, sz = -Math.sin(carBody.rotation.y) * 0.28;
+    trailL.push(car.position.x - sx, wy - surfaceY(G.travel - TRAIL_Z0, car.position.x), TRAIL_Z0 + sz);
+    trailR.push(car.position.x + sx, wy - surfaceY(G.travel - TRAIL_Z0, car.position.x), TRAIL_Z0 + sz);
     trailL.build(); trailR.build();
+    /* R6: continuous exhaust wisps. A ribbon alone is thin at speed, so the
+       plume also throws small additive motes that stream back past you. */
+    exhaustT -= dt;
+    if (exhaustT <= 0) {
+      exhaustT = G.boosting ? 0.016 : 0.05;
+      const n = G.boosting ? 4 : 1;
+      for (let i = 0; i < n; i++) {
+        const side = i % 2 ? 1 : -1;
+        _pv.set(car.position.x + side * sx + (Math.random() - 0.5) * 0.16,
+          wy + 0.10 + (Math.random() - 0.5) * 0.10, TRAIL_Z0);
+        emit(_pv, 1, {
+          color: side > 0 ? SK.cur.tr : SK.cur.tl,
+          speed: G.boosting ? 9 : 4, up: 0.5, size: G.boosting ? 0.34 : 0.24,
+          life: G.boosting ? 0.55 : 0.36, grav: -0.6, drag: 0.4, back: G.boosting ? 16 : 7
+        });
+      }
+    }
   }
 
   /* ---- speed streaks ---- */
-  const slTarget = G.boosting ? 0.62 : clamp((G.speed - 66) / 90, 0, 0.16);
-  speedLines.material.opacity = damp(speedLines.material.opacity, slTarget, 7, dt);
+  /* R6: the streaks only appeared above 66 m/s, which the game never reaches
+     without boosting, so a boost had almost no visual payload. */
+  const slTarget = G.boosting ? 0.95 : clamp((G.speed - 44) / 46, 0, 0.30);
+  speedLines.material.opacity = damp(speedLines.material.opacity, slTarget, 11, dt);
   if (speedLines.material.opacity > 0.01) {
     const ay = surfaceY(cs, 0), ax = camera.position.x;
     for (let i = 0; i < SLINES; i++) {
@@ -3575,9 +3694,14 @@ function frame() {
   const carX = roadX(cs) + G.x;
   /* follow the car but keep a little road-relative drift, and keep the
      look-ahead modest so the car never swings off the edge of the frame */
-  camX = damp(camX, roadX(cs) + G.x * 0.85, 9, dt);
-  camY = damp(camY, surfaceY(cs, G.x) + 3.05 + G.jumpY * 0.42 + G.camDip, 8, dt);
-  camY = Math.max(camY, surfaceY(cs, G.x) + 1.2);
+  /* R6: the camera lagged 9/s behind a car that moves 15/s, so every lane
+     change felt like the car sliding under a static lens. The lens now
+     commits to the lane change (with a small counter-swipe) and drops lower
+     and further back, which puts the car higher in frame and kills the dead
+     third of empty tarmac at the bottom. */
+  camX = damp(camX, roadX(cs) + G.x * 0.94, 13, dt);
+  camY = damp(camY, surfaceY(cs, G.x) + 2.72 + G.jumpY * 0.46 + G.camDip, 10, dt);
+  camY = Math.max(camY, surfaceY(cs, G.x) + 1.15);
   const sh = G.shake * G.shake;
   G.shake = Math.max(0, G.shake - dt * 1.9);
   const camPull = (G.state === 'over' || G.state === 'dying') ? 1.0 : 0;
@@ -3586,11 +3710,11 @@ function frame() {
     camY + (Math.random() - 0.5) * sh * 2.2 + camPull * 0.6,
     G.camZ
   );
-  _tv.set(camX + roadDX(cs) * 26, surfaceY(cs + 34, 0) + 1.55 + G.jumpY * 0.16, -52);
+  _tv.set(camX * 0.35 + roadX(cs) * 0.65 + roadDX(cs) * 26, surfaceY(cs + 34, 0) + 0.95 + G.jumpY * 0.16, -52);
   camera.lookAt(_tv);
-  camera.rotation.z += clamp(-G.laneVel * 0.004, -0.042, 0.042) - bank * 0.35 + (Math.random() - 0.5) * sh * 0.05;
-  const targetFov = (G.state === 'menu' ? 60 : 66) + (G.boosting ? 16 : 0) + Math.min(6, (G.speed - 40) * 0.08);
-  fov = damp(fov, targetFov, 5, dt);
+  camera.rotation.z += clamp(-G.laneVel * 0.0075, -0.07, 0.07) - bank * 0.35 + (Math.random() - 0.5) * sh * 0.05;
+  const targetFov = (G.state === 'menu' ? 60 : 68) + (G.boosting ? 24 : 0) + Math.min(7, (G.speed - 40) * 0.09);
+  fov = damp(fov, targetFov, G.boosting ? 9 : 5, dt);
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
 
   /* ---- post fx ---- */

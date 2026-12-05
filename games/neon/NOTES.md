@@ -1,125 +1,141 @@
 # Neon Drift - iteration notes
 
-## Round 5 - full playthrough polish (start screen -> win/lose -> restart)
+## Round 6 - bugs, controls, camera and game feel
 
-Focus was making the whole loop look and read like a finished game. Old rounds
-summarised at the bottom.
+Focus was "it must feel responsive and satisfying in the first 10 seconds".
+Two whole systems were rewritten (the car's shading rig and the engine
+trails). Old rounds compressed at the bottom.
 
-### The 10 worst problems found (from 20+ screenshots)
+### The 10 worst problems found (from 14 screenshots)
 
-1. **The car's geometry was inside-out.** `loft()` emitted inverted triangle
-   winding, so every vertex normal pointed INTO the hull. With
-   `side: DoubleSide` the symptom was hidden but the shading was backwards -
-   which is why four rounds of light re-balancing never fixed "the car is a
-   muddy pink lump". This was the root cause of the #1 complaint.
-2. **The camera was too low and too close.** At CAM_Z 7.1 / eye 2.66 the car
-   filled the bottom third and was cropped, and you could not read a hazard
-   until it was ~0.6 s away.
-3. **The barrier gate was a wooden construction sawhorse.** Brown base
-   material (0x2a1204), warm hazard stripes, two yellow balls on posts. The
-   least neon object in a neon game, and the thing that killed every test run.
-4. **The light trails rendered as two big glowing wedges** under the car -
-   flat ribbons whose near end sat 6 m from the lens, projected ~120 px wide.
-5. **The skyline out-shouted the road.** Window lights at full brightness on
-   both sides from horizon to top of frame; hazards did not pop.
-6. **The lamp "light cone"** was a 4.2 x 5.6 additive sprite beside the road -
-   a dull grey smudge on the lens in almost every shot.
-7. **Sector 1 killed you in four seconds.** First barrier at 132 m, no orb run
-   before it, 21% chance of a two-lane gate. A tutorial that ends before it
-   teaches.
-8. **Orbs blew out to white blobs.** Emissive 2.3 + a 1.7 m halo + bloom meant
-   a line of six read as one smear and you could not tell which lane it was in.
-9. **The lane indicator was a flat blue carpet** down the middle of the road -
-   a hard-edged rectangle that read as a rendering artifact.
-10. **The crash was a white flash, not an explosion.** Flash ball + fireball +
-    a 90-intensity point light whited out the frame; the shards faded in 0.7 s
-    and the car was simply gone 1.25 s later.
+1. **The engine trails had never rendered once.** The ribbon faded everything
+   in front of `CAM_Z - 5.9`, but points are emitted at z=+2.5 and drift
+   TOWARD the lens, so 100% of the ribbon was cut away every frame. The single
+   most-branded effect in the brief ("light trails behind it") was absent.
+2. **Fixing #1 exposed a second bug: the trail tore into a sawtooth.** A
+   triangle strip stitches every vertex to the next; the road rises and falls
+   while the frozen-Y ribbon did not, so it chopped through the tarmac.
+3. **The car was a grey-brown loaf inside a cyan wireframe cage.**
+   `EdgesGeometry(hull, 26deg)` put a line on every quad boundary of the loft,
+   and metalness 0.62 against a pink/orange env map turned the panels brown.
+   Five rounds of light rebalancing had never touched either cause.
+4. **The lighting rig was five evenly-bright directional lights plus a bright
+   hemisphere.** Every surface came out the same mid-grey, so the car had no
+   value structure at all - this is the real reason it read as a blob.
+5. **The exhaust cones pointed FORWARD, into the car.** `rotateX(-PI/2)` on a
+   cone puts the apex at -z. What you saw under the tail were cone bases seen
+   from the inside: two stray cyan triangles floating behind the car.
+6. **The camera lagged the car.** Lens damp 9/s against a car that moves 16/s
+   meant every lane change was the car sliding under a static lens. The dead
+   bottom third of the frame was empty tarmac.
+7. **Boost had almost no payload.** Speed streaks only appeared above 66 m/s,
+   which the game never reaches without boosting; FOV +16 and cam pull +1.1
+   were barely perceptible.
+8. **Sector 1 opened at 116 km/h** with nowhere to grow, so the first twenty
+   seconds had no sense of acceleration at all.
+9. **Orb economy was still broken.** A straight run through sector 1 collected
+   0-3 of the 8 the goal asks for; star 2 was unreachable.
+10. **The menu panel ran to the bottom of the screen**, so the attract car was
+    completely hidden behind it - a hero asset doing nothing.
 
 ### What changed
 
-**Car + materials (fixes 1, 2, 4)**
-* `loft()` now measures the signed volume of its own index buffer and flips
-  the winding if it is negative, then recomputes normals. Hull and canopy both
-  shade correctly now. This is the single biggest visual change of the round.
-* Hull rebuilt: lower, longer, 9 sections tapering to a narrow tail, and the
-  cross-section ring re-shaped so the **shoulder line sits low** and the deck
-  pulls in above it. The deck lip, endplates, flank glow strips, exhaust
-  housings and diffuser fins are deleted - each one either stuck out past the
-  silhouette or glowed. The tail is now one graphic: dark recessed panel,
-  single full-width cyan bar, two magenta corner blades.
-* Hull material cooled (metalness 0.9 -> 0.62, envMapIntensity 2.1 -> 1.05,
-  base 0x1b1c48); canopy de-mirrored. Hemisphere light 0.85 violet -> 0.55
-  blue, magenta kick 0.24 -> 0.13. The car is violet metal with cyan trim
-  instead of pink.
-* Added a **back-face cyan shell** 3% larger than the hull. It only works
-  because of the winding fix; it draws a hard rim that makes a small car read.
-* Camera: CAM_Z 7.1 -> 9.3, eye 2.66 -> 3.05, look-at 26 m further out and
-  0.75 lower. The car is ~1/5 of the frame and the road reads a second earlier.
-* Trails: width 0.30 -> 0.17, near cut pulled in to CAM_Z-5.9, emitted 0.26
-  lower so they lie on the tarmac behind the tail.
+**Trails rewritten (1, 2, 5)**
+* `Trail` is no longer a strip. It is an `InstancedMesh` of 20 soft additive
+  quads lying on the tarmac, one per history point, each with its own width,
+  length, height and fade. No topology to tear. Segments re-project onto
+  `surfaceY()` every frame so they follow the rise and fall of the road.
+* Points now carry a height *above* the road instead of a world Y.
+* Points that drift past the lens are parked off-screen rather than folded
+  onto a degenerate vertex.
+* Continuous exhaust motes stream back past you (`emit` every 16-50 ms, more
+  and faster while boosting), which is what sells the speed.
+* Exhaust cones rebuilt pointing backwards and made 2.4x brighter.
 
-**Hazards and readability (3, 5, 6, 8, 9)**
-* Gate rebuilt as a **neon energy fence**: near-black pylons with octahedron
-  caps, a glowing top rail, a scrolling striped **energy field** shader across
-  the lanes, and the JUMP hologram printed on the object itself.
-* Skyline: window brightness x0.55, crest 0.55 -> 0.30, fog pulled in
-  (near 170 -> 110, far 760 -> 520). Road and hazards are now the loudest
-  things on screen.
-* Lamp cone 4.2x5.6 @ 0.24 -> 2.4x3.0 @ 0.16; pole material darkened.
-* Orbs: emissive 2.3 -> 1.25, halo 1.7 -> 1.15 @ 0.30, ground pool brighter.
-* The lane carpet is replaced by a **lane tracker**: two bright edge lines plus
-  chevrons running forward, faded with distance.
+**Car and lighting (3, 4)**
+* Hull metalness 0.62 -> 0.22, roughness 0.28, base 0x191b46 -> 0x2b2a86,
+  emissive raised. Dark panels de-metalled (they were reflecting the orange
+  sun and reading as rust).
+* Light rig is now a hard 3-point setup: violet key 2.05, cyan rim 1.75,
+  magenta kick 0.55, back 0.42, fill 0.16, hemisphere 0.30. Real value
+  structure for the first time.
+* `EdgesGeometry` deleted. Replaced by four hand-built longitudinal design
+  lines (shoulder + deck edge each side) at 0.55 opacity, plus a tight
+  back-face rim shell and a dark outer shell so the silhouette has a hard edge.
+* Canopy wireframe dome replaced by one windscreen frame line and a lit
+  interior glow.
+* Tail got a real deck break: a centre spine stepping up out of the deck with
+  a cyan top line, and two short vertical fins with magenta edge lights.
 
-**Pacing, feedback, death (7, 10)**
-* Sector 1 first spawn 132 -> 235 m, single-lane gates only, and half of the
-  first 700 m is orb patterns. Full sector-1 clear verified in one run.
-* Crash: flash/fireball cut to ~40% of their old size and opacity, boom light
-  90 -> 42, shards 40% bigger and alive for 1.7 s instead of 0.7 s, death
-  panel delayed 1.25 -> 1.75 s so the slow-motion actually lands.
-* HUD contrast: chips brighter (border 0.38 -> 0.62 alpha, larger type),
-  `.lbl` at full opacity. The score/orb readouts were near-invisible before.
-* Every sector cell in the menu now carries a one-line tag.
+**Camera, controls, feel (6, 7, 8)**
+* CAM_Z 9.3 -> 10.1, eye 3.05 -> 2.72, look-at dropped 1.55 -> 0.95 and now
+  half-locked to the road centre. The car sits higher in frame, the dead
+  bottom third is gone, and the road reads earlier.
+* Lens lateral damp 9 -> 13 and lane damp 12.5 -> 16.5; camera roll on lane
+  change doubled. Lane changes now commit with the car.
+* Boost: FOV +16 -> +24 with a faster approach, cam pull 1.1 -> 2.0, speed
+  streaks start at 44 m/s and peak at 0.95, hit-stop 0.05 and shake 0.5 on
+  engagement, +42 km/h instead of +38.
+* Speed curve: `28 + base*20 + prog*15`. Sector 1 opens at ~87 km/h and has
+  somewhere to go.
+
+**Loop (9, 10)**
+* Every hazard pattern now always leaves a line of 4 orbs in a reachable free
+  lane (blocked lanes are computed from what was just placed). Sector 1 is
+  clearable.
+* Menu panel compacted (padding, cell padding, grid gap) - the attract car
+  and its trails are now visible underneath it.
 
 ### Verified
-Zero console errors in every run. Menu with tags, launch, lane change, jump +
-landing, boost at 239 km/h with speed lines, mid-sector, sector-1 win panel
-(Sector Cleared / 1 star / New Record / Next Sector), crash + Wiped Out panel,
-retry. Full sector-1 clear reached in a single unattended run.
+Zero console errors in every run. Menu (compact, car visible), launch, lane
+change left and right, jump, boost at 158 km/h with streaks and FOV, mid
+sector, NEW THREAT banner, crash -> Wiped Out panel with score/dist/best,
+retry.
 
 ### Still weak - start here next round
 
-* **The car still reads as a smooth loaf from directly behind.** The winding
-  fix and the rim shell helped enormously, but the tail is a wide rounded wall
-  and the canopy is nearly invisible at speed. It wants a visible rear deck
-  break and a brighter cockpit.
-* **Nothing was playtested beyond sector 1 this round.** Traffic, drones and
-  phase walls only got a visual check; the gate rebuild changed their neighbour
-  hues and nobody has confirmed sectors 7-8 still read.
-* **The gate field is still stripey.** It reads as neon now, but the diagonal
-  HAZ texture makes it slightly wooden up close. A vertical scanline field
-  would be cleaner.
-* **The menu backdrop got darker** when the skyline was dimmed; the attract car
-  is half-hidden behind the panel.
-* **Orb economy is thin**: a straight run through sector 1 collects 3 of 8.
-  Star 2 may be too far for a casual player.
-* **No quality guard** for weak GPUs (bloom + grade are still a fixed cost).
+* **The car still does not read as a car.** Lighting and the cage are fixed
+  and it is much better, but from the chase camera it is still a rounded
+  grey-violet lump: the nose is invisible, the spine/fins are too small to
+  register, and the canopy is a dark smear. It wants a hard-edged wedge
+  silhouette (sharp nose, defined haunches) rather than another loft tweak,
+  and probably a real material break: dark body, bright top plane.
+* **The trail is a row of soft blobs, not a streak.** It works and it follows
+  the road now, but the quads overlap into a beaded ribbon. Next: overlap the
+  segments more (seg * 3) with less width, or swap to a single stretched
+  quad with a gradient.
+* **Nothing was playtested past sector 1 this round.** Traffic, drones and
+  phase walls only got a visual check, and the new light rig dims the
+  skyline - sectors 7-8 need a look.
+* **Hazard readability is still the weak point of the road.** The lane
+  tracker and the lane dashes are louder than the barriers. The gate at 190 m
+  is a small pink smudge.
+* **The ground beside the road is still a dull grey plane** with a faint grid.
 * **Sound is unchanged** and is still the thinnest part of the game.
+* **No touch controls** and no quality guard for weak GPUs.
 
 ---
 
 ## Older rounds (compressed)
 
-**Round 3 - new content.** Added rival traffic (overtake for bonus), hunter
-drones (lock your lane, paint it red, fire - leave it), phase walls (3 lanes
-toggle deadly magenta / free cyan shortcut), shield and overdrive pickups,
-sectors 07 Crossfire and 08 Blackout, and a Time Attack mode (42 s clock, orbs
-add time, graded on distance). Rebuilt the car around the rear three-quarter
-view, deleted the wing that read as a letter M, flattened the trails.
+**Round 5 - full playthrough polish.** Fixed inverted winding in `loft()`
+(the root cause of "muddy pink car" for four rounds), rebuilt the hull and the
+tail, replaced the barrier gate with a neon energy fence, dimmed the skyline
+and the lamp cones, cut the orb halo, replaced the lane carpet with a lane
+tracker, softened the crash, pushed sector 1's first hazard from 132 m to
+235 m, brightened the HUD.
 
-**Round 2.** Per-sector music moods, chain/near-miss scoring, level select with
-stars and unlocks, four unlockable liveries, `#all` unlock hash. Noted that
-sound was thin and that invisible death (neon voids) had to be fixed with a
-bright repeated visual language.
+**Round 4.** Chain/near-miss scoring with a x6 multiplier, flawless-run
+bonus, distance milestones every 500 m, sector tags, personal-best tick on
+the goal bar.
+
+**Round 3 - new content.** Rival traffic (overtake for bonus), hunter drones
+(lock your lane, paint it red, fire), phase walls (deadly magenta / free cyan
+shortcut), shield and overdrive pickups, sectors 07 Crossfire and 08
+Blackout, and a Time Attack mode (42 s clock, orbs add time).
+
+**Round 2.** Per-sector music moods, level select with stars and unlocks,
+four unlockable liveries, `#all` unlock hash.
 
 **Round 1.** Core: 5-lane endless highway, lane/jump/boost, gates + sliding
 pods + road voids, energy orbs, bloom + grade post FX, Web Audio synth bass,
