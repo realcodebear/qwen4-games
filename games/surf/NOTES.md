@@ -7,9 +7,10 @@ thread RIBBON GATES, ride DOLPHINS out of the trough, skim hazards for CLOSE CAL
 FEVER, ride SET WAVE windows for x2, fight out of RIP CURRENTS and grab the rare PEARL.
 **13 beaches + an endless Score Attack**, 1-3 stars, boards + wetsuits unlock, PRO mode,
 localStorage saves. `?all` / `#all` unlocks everything; `?lvl7` preselects, `?play` starts,
-`?auto` autoplays (the shot tool can only pass a query string — the fragment never arrives).
+`?auto` autoplays, `?win` opens the results panel, `?bail` forces a wipeout (shot.mjs can only
+pass a query string — the fragment never arrives).
 
-## Rounds 1-14 (summary)
+## Rounds 1-15 (summary)
 - **R1** killed the dead attract mode, rebuilt the chase rig, sets and lulls, fixed the dead Space
   launch, re-based scoring, magnetised shells, bigger wipeout, HUD rework.
 - **R2-R6** art direction (ripple normals, form shading, low side sun, procedural sand); camera
@@ -26,67 +27,79 @@ localStorage saves. `?all` / `#all` unlocks everything; `?lvl7` preselects, `?pl
 - **R14** pop column (reverse-flow stack, 3 tiers), combo fuse bar, JUDGE GRADE S/A/B/C/D +
   coaching line + unlock callout, fail panel that names the gap, rated level grid, rip churn
   rebuilt as camera-facing puffs, rip re-balanced, sound on every structural beat.
+- **R15** wipeout cam re-rig (aimed at the rider by name), splash rescaled, pop column moved off
+  the rider, aerial cam tightened, hazards lightened, HUD hidden behind the verdict, one number
+  format, win titles.
 
-## Round 15 (this round) — FULL PLAYTHROUGH POLISH
+## Round 16 (this round) — THE CAMERA WAS THE GAME
+I flew the page with `window.__surf.cam(side,h,dist,ahead,lookX,lookY,fov)` and shot twelve
+variants before touching the file. The answer was unambiguous.
+
 ### The 10 worst problems in the frames at the start of the round
-1. **The wipeout camera lost the rider completely.** Two thirds of a wipeout was a blank wall of
-   teal — the look target was a point ahead on the wave while the tumbling body sat 6 m behind it.
-2. **The wipeout splash was an opaque wall of 1.15 m sprites** at 3 m from the lens. Even when the
-   body was in frame it was swallowed.
-3. **The pop column sat dead centre at 52 %** — exactly on the rider, so "STOMPED +1,566" printed
-   over the surfer it was celebrating.
-4. **A wipeout had no text where your eyes were.** Only a banner at 17 % and no mention of how
-   many boards were left; the lives strip did not react.
-5. **The HUD stayed on screen behind the results panel with a DIFFERENT score on it** (the `.hide`
-   class never won because `startRun` sets an inline opacity).
-6. **The aerial rig put the rider 60 px tall in the top third** — the trick you set up was unreadable.
-7. **Rocks rendered almost black** (0x4d5a66 + dark emissive) so a hazard 80 m away was a speck of
-   dirt while the HUD was already shouting "ROCK 81 M". The foam collar was static and invisible.
-8. **Numbers were formatted two ways on one frame**: the score panel said "8,785", the pops said
-   "+5351".
-9. **The wake was a flat white road** laid on the water (fully opaque rails).
-10. **"Wave Logged"** was the 2-star win title — it read like a form being filed.
+1. **The wave did not look like a wave.** The rig was yawed HARD across the swell
+   (`lookX -14.5`, lens 5.3 m outboard), so a wave that runs parallel to travel was always seen
+   edge on: a flat teal sheet over two thirds of the frame with a thin white line for a lip.
+   No silhouette, no curl, no speed. Ten rounds of "I can't tell I'm surfing" were this.
+2. **The rider was small and lost** — ~70 px in the lower-right quadrant with the beach nowhere.
+3. **Carving did not read.** Pressing D changed almost nothing on screen; the horizon never moved.
+4. **The aerial put the rider in the top third** against blank sky with the wave out of shot.
+5. **Lip mist was a curtain of 40 px white soap bubbles** across the frame whenever you rode high.
+6. **Shells were 6 px yellow blobs** in a perfectly straight ramp up the face — a queue of lemons.
+7. **Chromatic aberration at 0.004** put a magenta fringe on every small bright object at the
+   frame edge; the shells on the right looked outlined in pink.
+8. **The upper face was a hole.** `lipShadow` knocked 80 % of the light out of the part of the
+   wave nearest the lens: on the big beaches the right half of the frame was near-black teal.
+9. **"SECTION CLEAR +1,100" printed twice at once** — banner at the top and pop in the column.
+10. **The hazard ticker lived on screen from 90 m out**, so "ROCK 83 M" sat at the bottom of the
+    frame for most of the ride and stopped meaning anything. The first frame of a run also flew
+    in from wherever the menu camera had been.
 
 ### What I changed
-- **WIPEOUT RE-RIG (camera + look target).** The rig is now 9.2 m back / 3.6 m up / 2.6 m outboard,
-  and in a wipeout the look target is aimed at the RIDER BY NAME (`camLook` is driven to
-  `px, py+0.55, -1.2` instead of a point on the wave). The lens is also held 2.6 m over the water
-  instead of 1.15 m, so it can never end up in the chop.
-- **WIPEOUT SPLASH RESCALED.** bigSplash and the 26 droplets are 30-45 % smaller and shorter lived,
-  so the mess reads as a mess and the body stays visible inside it.
-- **WIPEOUT FEEDBACK.** A red `.pop.bad` in the pop column — "WIPEOUT · 2 BOARDS LEFT" / "OUT OF
-  BOARDS" — and the lives strip flashes white for 0.4 s.
-- **POP COLUMN MOVED** to 27 % / 46 % (the empty left-centre of the frame). Clear of the rider, the
-  trick readout and the top panels.
-- **AERIAL CAM TIGHTENED** (8.2 m / fov 70 → 6.1 m / fov 64, side 5.2 → 3.9): the rider now fills a
-  fifth of the frame height and the beach still sits under them.
-- **HAZARDS READ.** `hazMat` is lighter and warmer (0x7d8794, emissive 0x2a3540) and the rock's
-  foam collar is 35 % larger and pulses outward twice a second. Rocks are now legible at 60 m.
-- **HUD HIDDEN BEHIND THE VERDICT** — inline opacity fixed at all four call sites, so the panel is
-  the only number on screen. Menu return is clean too.
-- **NUMBER FORMATTING IS NOW ONE SYSTEM** — every pop groups thousands, matching the score panel.
-- **WAKE RIBBON SOFTENED** — the churn cuts through the rails and the ribbon is a step lighter.
-- **WIN TITLES**: Perfect Wave / Clean Set / Session Logged.
+- **CAMERA REBUILD — LOOK DOWN THE LINE.** Base rig is now `{side 2.6, h 4.6, dist 9.5,
+  ahead 24, lookX -8.5, fov 60}`: behind the board, 2.6 m outboard, looking 24 m up the line.
+  The wave now reads as a long wall peeling away to the right with the curl at the top, the
+  trough and open ocean on the left and sky above the crest. This is the single biggest change
+  to the game in fifteen rounds.
+- **THE LENS HEIGHT IS THE FACE METER.** Riding high climbs the rig (+2.3 m) and opens the view
+  over the lip onto the beach; dropping into the trough sinks it (-1.7 m) and looks up the face.
+  You can now read your line from the framing alone.
+- **CARVE BANK.** Camera roll 0.045 -> 0.115 rad and the rig swings 1.1 m outboard / 1.6 m of
+  look on a carve: turning now tips the whole horizon.
+- **AERIAL RE-RIG.** The lens sits just ABOVE the rider (`py + h*0.55`, was `py - 0.9`) and looks
+  slightly down: the trick is centred and the water you are falling back to fills the bottom.
+  Air physics also tightened — impulse 19 -> ~14 m/s, gravity 16.2 -> 21.0, so the air is ~1.5 s
+  instead of a floaty 2.4 s and the landing actually lands.
+- **WIPEOUT BEAT.** The body now ARCS 2.3 m up out of the water once over the first second
+  (`G.wipeHop`) and a ring of 26 foam particles explodes outward on the surface. The wipeout is
+  the most readable it has ever been: body, flying board, foam ring and the red pop all visible.
+- **MIST AND DROPLETS RESCALED.** lipMist 2 x 0.6 m discs -> 4 x 0.11-0.24 m blue-grey haze;
+  particle alpha 0.62 -> 0.52. No more soap bubbles on the lens.
+- **SHELLS.** 40 % bigger, paler/less metallic, and spawned SCATTERED (a wandering sine through
+  the face, jittered z gaps) instead of on a ramp — a drift of shells, not a queue.
+- **OCEAN.** lipShadow 0.80 -> 0.46 plus a translucent-jade band on the upper face, and the
+  whitewater shed down the face widened and strengthened (0.26 -> 0.40). The near wall now reads
+  as moving water instead of a dark hole.
+- **HUD NOISE CUT.** Section clear prints once (banner only); hazard telegraph now starts at
+  46 m instead of 90 m, so the chip is an instruction rather than a ticker; `startRun` hard-cuts
+  the camera into the new rig so frame one of a ride is already framed.
+- **Chroma 0.004 -> 0.0016** (magenta fringes gone).
 
 ### Verified with shot.mjs (zero console errors on every run)
-Menu, beach 1 at 2/4/5 s, pump + carve both ways, an aerial with the pop column beside it, a
-wipeout at 0.5 / 1.4 / 2.4 s, the win panel, Ride Again, a 75 s autopilot run to the fail panel.
+Menu, the first 3 s of a ride, pump + carve both ways, three camera candidates + high/low face
+positions, an aerial and its landing, a wipeout at 0.3 / 1.0 / 1.9 s, beach 5 and beach 11 looks,
+the results panel.
 
 ### Still weak — start the next round here (be honest)
-- **The wipeout is better but not good.** The rider is now in frame and the splash is scaled, but
-  the body is still a small dark shape inside foam; it needs a dedicated beat (camera holds, the
-  body arcs up out of the water once, a white foam ring) rather than more camera tweaking.
-- **The frame still changes very little over a ride.** Nothing in the WATER, the light or the sky
-  responds to the section envelope. This is still the single biggest win available.
-- **The left third of the frame is flat dark ocean** with a hard vertical seam where the wave face
-  begins, on every small-wave beach. It needs off-peak swell, foam patches or birds in that water.
-- **Composition is still face-heavy**: you often cannot see where the lip is until you are at it.
-  The curved reef line (lip x as a function of z) from R11 is still not done.
-- **The banner can still touch the rider's head during a high aerial** (banner at 17 %, rider at
-  25-30 %).
-- **Shells still spawn in a straight line** up the face, which reads as a queue of lemons rather
-  than shells scattered on the water.
-- **PRO mode is still only a multiplier + a star**, and pearls still have no telegraph before spawn.
-- **No daily / streak mode.** The grade gives a number to beat per beach but nothing links beaches.
-- **60 fps is assumed, not measured.** Nothing in the round profiled the frame; the rip puffs and
-  the particle pool are the two things to watch first.
+- **The open half of the frame is still dead.** The left third is flat dark water on every beach
+  except the ones with a big lull. Off-peak swell lines, foam patches or birds in that water is
+  still the biggest look win left.
+- **Rocks still read as grey concrete blocks** with a white ring under them, and one that spawns
+  close to the lens pokes into the bottom corner as a big grey slab.
+- **The beach is a flat yellow plane** — no wet-sand gradient, no shoreline foam where the wave
+  meets it, and the props are evenly scattered. It only became visible because the camera finally
+  shows it, so it now matters more.
+- **No daily / streak mode**, and PRO mode is still only a multiplier + a star.
+- **60 fps is assumed, not measured.** Nothing has profiled the frame; the rip puffs and the
+  particle pool are the two things to watch first.
+- **The score is still too easy to inflate**: combo x6 by 5 s and 2,000+ points before the first
+  trick. Targets and star thresholds have never been re-tuned against the new flow rate.

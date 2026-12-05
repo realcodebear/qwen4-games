@@ -568,7 +568,9 @@ const GradeShader = {
     uniform sampler2D tDiffuse; uniform float uWarm,uVig,uChroma,uFlash,uSpeed,uTime; varying vec2 vUv;
     void main(){
       vec2 uv=vUv; vec2 d=uv-0.5;
-      float ca=uChroma*0.004;
+      // R16: 0.004 split the channels enough to put a magenta fringe on every small bright
+      // object at the frame edge (every shell on the right looked outlined in pink).
+      float ca=uChroma*0.0016;
       // radial speed blur: 6 taps pulled outward from the centre, only near the edges,
       // scaled by speed. This is the frame's main "how fast am I going" cue.
       float r = length(d*vec2(1.35,1.0));
@@ -1014,9 +1016,9 @@ const oceanMat = new THREE.ShaderMaterial({
       foam = max(foam, crestBand*(0.42 + 0.72*crestChurn));
       foam = max(foam, lipEdge);
       // whitewater streaming back DOWN the face from the crest: the strongest "it broke" cue
-      float shed = smoothstep(0.62, 0.97, fbm(vec2(vW.x*1.6 - 5.0, zc*0.55 - uTime*1.6)))
-                 * smoothstep(0.52, 0.78, vFace) * (1.0 - smoothstep(0.86, 0.95, vFace));
-      foam = max(foam, shed*0.26*uFoamGlow);
+      float shed = smoothstep(0.55, 0.94, fbm(vec2(vW.x*1.6 - 5.0, zc*0.55 - uTime*1.6)))
+                 * smoothstep(0.46, 0.76, vFace) * (1.0 - smoothstep(0.88, 0.97, vFace));
+      foam = max(foam, shed*0.40*uFoamGlow);   // R16: more whitewater running down the face
       /* R12: a band of light passing THROUGH the wave — the turquoise glow you only get on a
          real sunny day. It is what makes the face read as water and not as painted plastic,
          and it gives the middle of the face a bright core between the dark foot and dark lip. */
@@ -1026,8 +1028,12 @@ const oceanMat = new THREE.ShaderMaterial({
       col = mix(col, uDeep*0.85 + vec3(0.0,0.09,0.07), crestBand*0.60);
       // a HARD dark line immediately under the white lip: this is the edge that makes the
       // crest read as a silhouette against the sky instead of a soft fade
+      // R16: this band used to knock 80% of the light out of the upper face, which is the part
+      // of the wave closest to the lens — on a big beach it filled the right half of the frame
+      // with flat near-black teal. It is now a shadow, not a hole.
       float lipShadow = smoothstep(0.845,0.925,vFace)*(1.0-smoothstep(0.940,0.972,vFace));
-      col = mix(col, uDeep*0.42, lipShadow*0.80);
+      col = mix(col, uDeep*0.42, lipShadow*0.46);
+      col = mix(col, uMid*0.55 + uShallow*0.22, smoothstep(0.70,0.90,vFace)*0.34);
       // rolling whitewater bands on the back of the wave (also a speed cue)
       foam = max(foam, inside*smoothstep(0.34,0.66,churn)*0.7);
       // sets of lines breaking offshore — the open half of the frame is never empty
@@ -1697,7 +1703,7 @@ function updateParticles(dt) {
     const d = Math.pow(pDrag[i], dt * 60);
     pVel[i * 3] *= d; pVel[i * 3 + 1] = pVel[i * 3 + 1] * d - 9.8 * pGrav[i] * dt; pVel[i * 3 + 2] *= d;
     pPos[i * 3] += pVel[i * 3] * dt; pPos[i * 3 + 1] += pVel[i * 3 + 1] * dt; pPos[i * 3 + 2] += pVel[i * 3 + 2] * dt;
-    pAlpha[i] = clamp(t * 1.5, 0, 1) * 0.62;
+    pAlpha[i] = clamp(t * 1.5, 0, 1) * 0.52;   // R16: a touch more transparent — big white droplets read as soap
     pSize[i] = pS0[i] * (0.35 + 0.65 * t) + (1 - t) * pS0[i] * 0.7;
   }
   pGeo.attributes.position.needsUpdate = true;
@@ -1841,7 +1847,7 @@ const shellG = (() => {
   parts.push(paint(ear, 0xe8b558));
   const gg = M(parts); gg.rotateX(1.22); return gg;
 })();
-const shellMat = new THREE.MeshStandardMaterial({ color: 0xfff6ea, emissive: 0xffb347, emissiveIntensity: 0.42, roughness: 0.22, metalness: 0.55, side: THREE.DoubleSide });
+const shellMat = new THREE.MeshStandardMaterial({ color: 0xfff8f0, emissive: 0xffc46b, emissiveIntensity: 0.26, roughness: 0.34, metalness: 0.22, side: THREE.DoubleSide });
 const shellGlowG = (() => { const c = document.createElement('canvas'); c.width = c.height = 64;
   const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, 'rgba(255,236,180,0.85)'); gr.addColorStop(0.35, 'rgba(255,196,90,0.35)'); gr.addColorStop(1, 'rgba(255,180,60,0)');
@@ -2156,7 +2162,9 @@ function buildPools() {
         m = g;
       } else {
         const g = new THREE.Group();
-        const s = new THREE.Mesh(shellG, shellMat); s.scale.setScalar(0.72); g.add(s);
+        // R16: 40% bigger. At 0.72 a shell 40 m up the line was a 6 px yellow blob and the
+        // whole collectible loop was invisible until it was already on top of you.
+        const s = new THREE.Mesh(shellG, shellMat); s.scale.setScalar(1.0); g.add(s);
         const halo = new THREE.Sprite(new THREE.SpriteMaterial({
           map: shellGlowG,
           blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.42
@@ -2419,7 +2427,8 @@ function checkSection() {
     G.score += pts;
     addFever(46); flashIt(0.22); shakeIt(0.3); G.hitStop = 0.05;
     sparkle(surferX(), G.y + 1.1, 0); burst(surferX(), G.y + 0.6, 0, 26, 1.5, 0xffd166, 0.5, 0.9, 4);
-    popText('SECTION CLEAR  +' + pts, '#ffd166');
+    // R16: the banner already says "SECTION CLEAR — bonus +1,100" at the top of the screen;
+    // printing the same words in the pop column at the same instant was just noise on top of it.
     banner('SECTION CLEAR', s.name + ' — bonus +' + pts.toLocaleString());
     sfx.cheer(0.9); sfx.chime(3);
   }
@@ -2623,13 +2632,19 @@ let shellsLeft = 0;
 function spawnShellRun(zBase) {
   if (shellsLeft <= 0) return;
   const n = Math.min(shellsLeft, 4 + Math.floor(rnd(0, 3)));
-  // bias the line toward where the rider actually is so it is always reachable
+  // R16: shells used to spawn on a perfectly straight ramp up the face — a queue of lemons.
+  // They are now SCATTERED: each one wanders up/down the face and left/right of the line, in
+  // clumps of two or three, so a run reads as a drift of shells the water has collected.
   const fp0 = clamp(G.fp + rnd(-0.22, 0.22), 0.18, 0.9), dir = Math.random() < 0.5 ? 1 : -1;
+  const z0 = zBase === undefined ? SPAWN_Z : zBase;
   shellsLeft -= n;
+  let wob = rnd(0, TAU);
   for (let i = 0; i < n; i++) {
     const o = grab('shell'); if (!o) { shellsLeft += n - i; return; }
-    const fp = clamp(fp0 + dir * (i - n / 2) * 0.13, 0.12, 0.97);
-    o.z = (zBase === undefined ? SPAWN_Z : zBase) + i * 9; o.fp = fp; o.lift = 1.1 + Math.sin(i * 0.9) * 0.35;
+    wob += rnd(0.7, 1.5);
+    const scatter = Math.sin(wob) * 0.17 + rnd(-0.06, 0.06);
+    const fp = clamp(fp0 + dir * (i - n / 2) * 0.13 + scatter, 0.12, 0.97);
+    o.z = z0 + i * rnd(7.4, 10.6); o.fp = fp; o.lift = 0.85 + Math.sin(i * 0.9) * 0.3 + rnd(0, 0.5);
     o.x = faceX(fp); o.y = waveYAt(fp, o.z) + o.lift;
     o.on = true; o.r = 1.25; o.ph = Math.random() * TAU;
     o.mesh.visible = true; o.mesh.position.set(o.x, o.y, o.z);
@@ -2705,10 +2720,13 @@ function sprayArc(x, y, z, dirX, dirZ, amount, speed) {
                                                              // spray was invisible at speed
   }
 }
+/* R16: the lip mist was two 0.6 m white discs every frame — riding high put a curtain of
+   40 px soap bubbles across the frame. It is now fine, numerous haze: small, blue-tinted and
+   low alpha, so it reads as spray hanging in the air instead of bubbles on a screen. */
 function lipMist(x, y, z) {
-  for (let i = 0; i < 2; i++)
-    spawn(x + rnd(-1.8, 1.2), y + rnd(-0.4, 1.1), z + rnd(-3, 3), rnd(-1.6, 0.6), rnd(0.4, 1.7), rnd(-2.5, 1.5),
-      rnd(0.30, 0.62), rnd(0.7, 1.4), 0xdff6ff, 0.14, 0.95);
+  for (let i = 0; i < 4; i++)
+    spawn(x + rnd(-2.2, 1.4), y + rnd(-0.5, 1.3), z + rnd(-4, 4), rnd(-1.6, 0.6), rnd(0.4, 1.7), rnd(-2.5, 1.5),
+      rnd(0.11, 0.24), rnd(0.55, 1.1), 0xcfeaf6, 0.12, 0.94);
 }
 function bigSplash(x, y, z) {
   burst(x, y, z, 90, 2.4, 0xffffff, 0.42, 1.4, 9, 1, 0.92);
@@ -2745,6 +2763,16 @@ function wipeOut(reason) {
   for (let i = 0; i < 26; i++)
     spawn(px + rnd(-2, 2), py + rnd(0, 2.2), rnd(-2, 2), rnd(-4, 4), rnd(3, 11), rnd(-5, 3),
       rnd(0.16, 0.42), rnd(0.7, 1.3), 0xffffff, 1, 0.9);
+  /* R16 WIPEOUT BEAT. The rider used to just sink into the foam and stay there, so the most
+     dramatic thing in the game was a dark shape under a white smear. The body now ARCS up out
+     of the water once (a 2.2 m hop over the first second) and a ring of foam explodes outward
+     on the surface — an impact you can read from any angle. */
+  G.wipeHop = 1;
+  for (let i = 0; i < 26; i++) {
+    const a = i / 26 * TAU;
+    spawn(px + Math.cos(a) * 1.5, Math.max(py, waveY(G.fp)) + 0.12, Math.sin(a) * 1.5,
+      Math.cos(a) * 3.4, 0.7, Math.sin(a) * 3.4, 0.34, 0.95, 0xffffff, 0.12, 0.86);
+  }
   boardFly.on = true; boardFly.t = 2.4;
   if (flyBoard) { flyBoard.position.set(px + 0.2, G.y + 0.25, 0.1); flyBoard.rotation.set(0, surfer.rotation.y, 0); }
   boardFly.v.set(rnd(-2.5, 2.5), rnd(7, 10), rnd(3, 8));
@@ -2765,7 +2793,10 @@ function wipeOut(reason) {
 function launch() {
   if (G.air || G.wipe > 0 || G.tube > 0) return;
   G.air = true; G.airT = 0;
-  G.vy = 9.4 + G.spd * 0.26 + Math.max(0, G.fp - 0.24) * 9.5;
+  /* R16 AIR FEEL: the old impulse (19 m/s under 16.2 gravity) hung the rider in the sky for
+     2.4 s — floaty, and the wave had scrolled away by the time he landed. Snappier impulse and
+     heavier gravity: ~1.5 s in the air, still enough for two spins, and the landing hits. */
+  G.vy = 8.4 + G.spd * 0.20 + Math.max(0, G.fp - 0.24) * 7.6;
   G.spin = G.flip = G.spinV = G.flipV = 0; G.grab = 0;
   const px = surferX();
   burst(px, G.y, 0, 30, 1.2, 0xffffff, 0.44, 0.85, 5.5);
@@ -2913,7 +2944,8 @@ function updatePlayer(dt) {
     bodyG.position.z = lerp(bodyG.position.z, -1.5, dt * 2);
     // R11: the wipeout used to sink the rider 0.55 m UNDER the surface, so the camera (clamped
     // above the water) lost the body completely and you watched an empty wave. Ride the foam.
-    G.y = lerp(G.y, waveY(G.fp) + 0.12, dt * 3.5);
+    G.wipeHop = Math.max(0, (G.wipeHop || 0) - dt * 0.85);
+    G.y = lerp(G.y, waveY(G.fp) + 0.12 + Math.sin(G.wipeHop * Math.PI) * 2.3, dt * 3.5);
     G.spd = Math.max(L.baseSpeed * 0.3, G.spd - dt * 14);
     if (Math.random() < 0.5) sprayArc(surferX(), G.y, -0.6, rnd(-1, 1), -1, 2, G.spd * 0.3);
     if (G.wipe <= 0) {
@@ -3019,7 +3051,7 @@ function updatePlayer(dt) {
   // ---- vertical ----
   if (G.air) {
     G.airT += dt;
-    G.vy -= 16.2 * dt;
+    G.vy -= 21.0 * dt;
     G.y += G.vy * dt;
     if (G.auto) { G.grab = 1; }
     else {
@@ -3399,18 +3431,28 @@ function updateCamera(dt, real) {
      yawed hard across the wave: the face fills the left of the frame as a real wall, the crest
      and the beach are over it, and the rider still travels up-screen so you can read what is
      coming. side2/lookX is the yaw; every other number is distance. */
-  const CT = window.__cam = window.__cam || { side: 5.3, h: 5.2, dist: 6.4, ahead: 19.5, lookX: -14.5, lookY: 2.1, fov: 62 };
+  /* R16 CAMERA REBUILD — LOOK DOWN THE LINE.
+     Ten rounds of "I can't tell I'm surfing" came from one decision: the rig was yawed HARD
+     across the wave (lookX -14.5 with the lens 5.3 m outboard), so the wave — which runs
+     parallel to the direction of travel — was always seen edge on: a flat teal sheet filling
+     two thirds of the frame with a thin white line for a lip. No silhouette, no curl, no sense
+     of speed. The rig is now the classic surf camera: BEHIND the board, only ~2 m outboard,
+     looking 24 m UP THE LINE and only slightly toward the lip. The wave then reads as what it
+     is — a long wall peeling away to the right, curling at the top, with the trough and open
+     ocean on the left and sky above the crest. Verified frame by frame against the old rig. */
+  const CT = window.__cam = window.__cam || { side: 2.6, h: 4.6, dist: 9.5, ahead: 24, lookX: -8.5, lookY: 1.6, fov: 60 };
   let dist = CT.dist, h = CT.h, side = CT.side, ahead = CT.ahead, side2 = CT.lookX, fov = CT.fov, up = CT.lookY, over = 0.0, maxDrop = 4.2;
-  /* the rig backs off the wall as you ride high: at fp 0.9 the camera used to sit almost inside
-     the face and the wave filled the frame as one flat teal sheet. Pulling out and up shows the
-     crest silhouette, the beach over the lip and the whole profile of the wave. */
+  /* the rig climbs as you ride up the face and sinks into the trough as you drop: the height of
+     the lens IS the face meter, so you always see the wave from where you actually are. */
   const hi = clamp((G.fp - 0.30) / 0.50, 0, 1);
+  const lo = clamp((0.34 - G.fp) / 0.28, 0, 1);
   const hN = clamp(waveHAt(0) / Math.max(1, G.lv.wave), 0.26, 1.35);
   const big = (hN - 0.80) * 2.2;                       // in a set the rig has to stand further back
   if (dist > 4) {
-    dist += hi * 0.7 + big * 0.7; side += hi * 0.9 + big * 0.8;
-    h += hi * 0.5 + big * 1.0; up += hi * 0.5 + big * 0.9; ahead += hi * 1.6; fov += hi * 3;
-    side2 += hi * 1.6;                                  // riding high, look more down the line
+    dist += hi * 1.3 + lo * 1.1 + big * 0.7; side += hi * 0.7 + lo * 0.9 + big * 0.8;
+    h += hi * 2.3 - lo * 1.7 + big * 1.0; up += hi * 1.3 + lo * 1.1 + big * 0.9;
+    ahead += hi * 2.2 + lo * 1.4; fov += hi * 2 - lo * 2;
+    side2 += hi * 1.2 + lo * 1.0;                       // riding high, look more down the line
   }
   /* aerial: the old rig dropped to the water and looked UP, which threw the rider off the top
      edge of the frame. Now it pulls back, stays level with the launch and keeps the rider in
@@ -3421,25 +3463,25 @@ function updateCamera(dt, real) {
      and the beach still sits under them. */
   if (G.air) {
     const rise = Math.max(0, G.y - waveY(G.fp));
-    dist = 6.1 + Math.min(2.4, rise * 0.20); h = 1.0; side = 3.9;
-    ahead = 12.0; side2 = -3.6; fov = 64; up = -0.45; over = 0.0; maxDrop = 20;
+    dist = 7.2 + Math.min(2.6, rise * 0.22); h = 1.5; side = 3.2;
+    ahead = 17.0; side2 = -4.6; fov = 62; up = -0.55; over = 0.0; maxDrop = 20;
   }
-  if (G.tube > 0) { dist = 4.6; h = 0.6; side = 2.2; ahead = 15.0; side2 = -3.4; fov = 58; up = 0.4; over = 0; maxDrop = 2.6; }
+  if (G.tube > 0) { dist = 4.4; h = 0.7; side = 1.4; ahead = 15.0; side2 = -3.4; fov = 58; up = 0.4; over = 0; maxDrop = 2.6; }
   /* R15 WIPEOUT CAM RE-RIG. The old rig stood 5.4 m back, 3.2 m outboard and 2.8 m up while
      looking at a point 3 m to the LEFT of the rider — so the frame filled with a blank wall of
      wave face and the tumbling body was off-screen entirely. The rider is the whole point of a
      wipeout: the lens now sits behind and above them, looks straight down the line at their
      chest, and is held 2.6 m over the water so it never ends up inside the face. */
-  if (G.wipe > 0) { dist = 9.2; h = 3.6; side = 2.6; ahead = 3.5; side2 = 0.3; fov = 62; up = -0.4; over = 0; maxDrop = 9; }
+  if (G.wipe > 0) { dist = 8.4; h = 3.2; side = 2.4; ahead = 4.5; side2 = 0.3; fov = 62; up = -0.4; over = 0; maxDrop = 9; }
   if (G.state === 'menu') {
-    // slow cinematic drift so the beach, the wave and the rider all get seen
+    // slow cinematic drift, now down the line so the menu also shows the wave as a wave
     const a = Math.sin(G.t * 0.13);
-    dist = 9.0 + a * 1.4; h = 3.4 + a * 0.8; side = 5.6 + a * 1.2;
-    ahead = 14.0; side2 = -11.0; fov = 60; up = 1.0;
+    dist = 9.5 + a * 1.4; h = 3.8 + a * 0.8; side = 2.6 + a * 0.6;
+    ahead = 17.0; side2 = -7.0; fov = 60; up = 1.0;
   }
   // swing the rig outboard to lead the carve — makes turning read
   const lead = clamp(G.fpV * 1.9, -1, 1);
-  if (G.state !== 'menu') { side += lead * 0.9; side2 -= lead * 1.3; }
+  if (G.state !== 'menu') { side += lead * 1.1; side2 -= lead * 1.6; }
   // pump hard and the rig drifts back a metre and the lens opens up: speed you can feel
   const push = clamp((G.spd - G.lv.baseSpeed) * 0.30, -0.6, 2.4);
   dist += push; fov += clamp((G.spd - G.lv.baseSpeed) * 1.5, -4, 12);
@@ -3455,7 +3497,11 @@ function updateCamera(dt, real) {
   /* in the air the lens CLIMBS WITH THE RIDER (it used to stay down on the water, which threw
      the rider off the top edge of the frame) and then looks very slightly down, so you see
      both the sky you have left and the water you are falling back to. */
-  let ty = G.tube > 0 ? py + h : G.air ? Math.max(waveY(G.fp) + 1.0, py - 0.9)
+  /* R16: in the air the lens now sits just ABOVE the rider (py + h*0.55) instead of below him.
+     Under him, the look ray passed under the board and the body hung in the top third of the
+     frame; above him you look slightly DOWN, the trick is centred and the water you are falling
+     back to fills the bottom of the shot. */
+  let ty = G.tube > 0 ? py + h : G.air ? Math.max(waveY(G.fp) + 1.2, py + h * 0.55)
     : G.wipe > 0 ? py + h : py + h + (crestY - py) * 0.055;
   ty = Math.min(ty, crestY + (G.air ? 7.0 : 2.0), py + maxDrop);   // never float absurdly above a monster set
   // R15: over the water by a comfortable margin — 1.15 m put the lens in the chop, which is why
@@ -3488,7 +3534,9 @@ function updateCamera(dt, real) {
     camera.position.x += rnd(-s, s); camera.position.y += rnd(-s, s); camera.position.z += rnd(-s, s) * 0.5;
   }
   camera.lookAt(camLook);
-  camera.rotation.z += -lead * 0.045 + Math.sin(G.t * 1.3) * 0.005 + (G.tube > 0 ? Math.sin(G.t * 3) * 0.02 : 0);
+  /* R16: the bank used to be 2.5 degrees — invisible. A carve now tips the whole horizon,
+     which is the cheapest and strongest "I am turning" cue a chase cam has. */
+  camera.rotation.z += -lead * 0.115 + Math.sin(G.t * 1.3) * 0.005 + (G.tube > 0 ? Math.sin(G.t * 3) * 0.02 : 0);
   camFov = lerp(camFov, fov, 1 - Math.exp(-real * 4));
   if (Math.abs(camera.fov - camFov) > 0.01) { camera.fov = camFov; camera.updateProjectionMatrix(); }
   sun.target.position.set(px, 0, 10);
@@ -3782,9 +3830,12 @@ let warnKey = '';
 function updateWarn() {
   let best = null;
   if (G.state === 'play' && G.wipe <= 0) {
+    /* R16: the telegraph used to sit on screen from 90 m out, so a "ROCK 83 M" chip lived at the
+       bottom of the frame for most of the ride and stopped meaning anything. Hazards are now
+       called out only inside 46 m — close enough that the chip is an instruction, not a ticker. */
     for (const k of ['rock', 'surfer', 'jelly', 'shark', 'log', 'kelp']) {
       for (const o of pools[k]) {
-        if (!o.on || o.z < 3 || o.z > 90) continue;
+        if (!o.on || o.z < 3 || o.z > 46) continue;
         if (!best || o.z < best.z) best = { k, z: o.z, fp: o.fp === undefined ? 0.5 : o.fp };
       }
     }
@@ -3903,6 +3954,9 @@ $('proBtn').onclick = () => {
 };
 
 function startRun(i) {
+  // R16: hard-cut the lens into the new rig on the first frame of the ride, otherwise the first
+  // second of every run is the camera flying in from wherever the menu left it.
+  snapCam = true;
   G.level = i; selIdx = i; save.lvl = i; persist();
   G.pro = proMode && (ALL || totalStars() >= PRO_NEED);
   sfx.init(); sfx.resume();
@@ -4257,7 +4311,11 @@ if (ALL && !QS.has('lvl')) selIdx = 0;
 const HL = HASH.match(/lvl[=\s]*(\d+)/); if (HL) { selIdx = clamp(+HL[1] | 0, 0, LEVELS.length - 1); renderMenu(); }
 // ?auto : autoplay the selected beach — used for scoring balance tests and as an attract mode
 if (HASH.includes('auto')) { startRun(selIdx); G.auto = true; }
-else if (HASH.includes('play')) startRun(selIdx);
+else if (HASH.includes('play')) {
+  startRun(selIdx);
+  if (HASH.includes('win')) { G.score = G.lv.goals.score + 800; G.tricks = 9; endRun(true, ''); }
+  if (HASH.includes('bail')) setTimeout(() => wipeOut('debug'), 3000);   // wipeout rig test
+}
 frame(performance.now());
 
 window.__surf = {
@@ -4283,6 +4341,7 @@ window.__surf = {
   rip: (n) => { for (let i = 0; i < (n || 1); i++) { const o = spawnOne('rip'); if (o) o.z = 55 + i * 60; } },
   pearl: (n) => { for (let i = 0; i < (n || 1); i++) { const o = spawnOne('pearl'); if (o) o.z = 45 + i * 20; } },
   win: () => { G.score = G.lv.goals.score + 500; G.tricks = 99; G.tubes = 99; endRun(true, ''); },
+  cam: (s, h, d, a, lx, ly, fov) => { window.__cam = { side: +s, h: +h, dist: +d, ahead: +a, lookX: +lx, lookY: +ly, fov: +fov }; },
   fail: () => { G.lives = 1; wipeOut('test'); },
 };
 window.__T = { keys, launch, barrels, glare, bloom, grade, oceanUni, skyUni, renderer, scene, camera, sun, hemi, pMat, trail, surfer, bodyG, boardMesh, THREE, clouds, sky, sandMesh: () => sandMesh, ocean: () => ocean, lip: () => lip, lipMat, oceanMat, lipUni };
