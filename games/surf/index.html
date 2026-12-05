@@ -215,8 +215,11 @@
   #landIt.ok #landBar i{box-shadow:0 0 14px rgba(90,255,180,.95)}
   #landIt.ok{box-shadow:inset 0 0 0 2px rgba(150,255,205,.8),0 8px 30px rgba(0,60,40,.5)}
 
+  /* R25: the plate was 42 % opaque, so a banner over the bright sky and the white lip washed out
+     to grey-on-white ("something glowing in the set" was unreadable). Darker plate + edge. */
   #banner{position:absolute;left:50%;top:17%;transform:translateX(-50%);text-align:center;opacity:0;
-    padding:6px 20px 8px;border-radius:14px;background:rgba(4,38,56,.42);backdrop-filter:blur(2px);
+    padding:7px 24px 9px;border-radius:14px;background:rgba(3,26,40,.80);
+    box-shadow:inset 0 0 0 1px rgba(180,240,255,.30),0 10px 30px rgba(0,16,26,.45);backdrop-filter:blur(3px);
     transition:opacity .22s,transform .45s cubic-bezier(.2,1.8,.4,1)}
   #banner.on{opacity:1;transform:translateX(-50%) scale(1)}
   #banner .b1{font-size:11px;letter-spacing:.42em;color:#eafcff;font-weight:800;text-transform:uppercase;
@@ -1089,6 +1092,25 @@ const oceanMat = new THREE.ShaderMaterial({
       float a=hash(i),b=hash(i+vec2(1.0,0.0)),c=hash(i+vec2(0.0,1.0)),d=hash(i+vec2(1.0,1.0));
       return mix(mix(a,b,f.x),mix(c,d,f.x),f.y); }
     float fbm(vec2 p){ float v=0.0,a=0.55; for(int i=0;i<3;i++){ v+=a*vnoise(p); p=p*2.07+11.3; a*=0.5; } return v; }
+    /* R25 PIXEL-FOOTPRINT FADE. Every high-frequency term in this shader is a function of world
+       XZ. At the grazing view angle of a chase cam, one noise cell can be SMALLER THAN A PIXEL:
+       it aliases, the tonemap paints the spike as a hard white comma with a coloured fringe, and
+       bloom smears it into the "confetti on the water" that has been chased for four rounds.
+       The correct fix is not to lower the frequency (that just moves the problem) — it is to
+       measure the cell size in pixels with fwidth and fade the term out as it approaches one
+       pixel per cell. Detail stays crisp up close and dissolves into smooth water far away. */
+    float pxFade(vec2 uv, float lo, float hi){
+      vec2 f = fwidth(uv);
+      return 1.0 - smoothstep(lo, hi, max(f.x, f.y));
+    }
+    /* R25 aliasing fade for a PHASE expression, e.g. sin(vW.x*15.0 - zc*0.6). fwidth(phase) is
+       the phase change across one pixel: above ~PI the term crosses a full cycle in a single
+       pixel and can only render as noise. This is the general cure for the "little coloured
+       commas on the water" — every high-frequency stripe is faded out at the exact distance
+       where it stops being resolvable, and the water smooths out instead of strobing. */
+    float aliasFade(float phase){
+      return 1.0 - smoothstep(0.55, 1.7, abs(fwidth(phase)));
+    }
     // fine chop running down the face: drives the ripple normals and the sun glitter
     float rip(vec2 p){
       return sin(p.x*2.7 + p.y*1.15)*0.42
@@ -1110,7 +1132,11 @@ const oceanMat = new THREE.ShaderMaterial({
       float eh = 0.085;
       float h0 = rip(dp), hx = rip(dp + vec2(eh,0.0)), hz = rip(dp + vec2(0.0,eh));
       vec3 Ng = N;
-      N = normalize(N + vec3(-(hx-h0), 0.0, -(hz-h0)) * (3.0*det + 2.2*det2));
+      /* R25: the ripple normals are the OTHER half of the confetti — a perturbed normal fires the
+         sun spike in isolated pixels. Fade the perturbation out with the pixel footprint so the
+         far water gets a smooth sheen and only the near water gets hard chop. */
+      float ripFade = pxFade(dp, 0.22, 0.85);
+      N = normalize(N + vec3(-(hx-h0), 0.0, -(hz-h0)) * (3.0*det + 2.2*det2) * ripFade);
       // ---- base water colour: pale surf at the sand, jade face, deep blue channel ----
       vec3 col = mix(uShallow*0.74, uMid*0.94, smoothstep(${(SHORE_X).toFixed(1)}, -13.0, vW.x));
       col = mix(col, uDeep*0.92, smoothstep(-2.0, 38.0, vW.x));
@@ -1145,7 +1171,8 @@ const oceanMat = new THREE.ShaderMaterial({
       // cross-line chop: short lumps running ACROSS the direction of travel. This is the
       // texture that makes the mid-field read as moving water instead of motion-blur ribbons.
       float cross = fbm(vec2(vW.x*0.9 + zc*0.55, zc*0.9 - vW.x*0.30 - uTime*1.9));
-      float cross2 = sin(vW.x*0.42 + zc*1.15 - uTime*3.1 + cross*5.0);
+      cross = 0.5 + (cross - 0.5)*aliasFade((zc*1.8 - vW.x*0.6)*2.5);
+      float cross2 = sin(vW.x*0.42 + zc*1.15 - uTime*3.1 + cross*5.0) * aliasFade(zc*1.15 + vW.x*0.42);
       float flow = smoothstep(0.40,0.74, f1*0.62 + f2*0.38);
       float onFace = smoothstep(0.004,0.06,vFace);
       // flowing lace lines down the face — the main speed cue
@@ -1162,23 +1189,31 @@ const oceanMat = new THREE.ShaderMaterial({
       col *= 1.0 + band*0.075*onFace*det;
       // fine grain: the surface never reads as smooth vinyl
       float fine = fbm(vec2(vW.x*4.2, zc*1.1) + vec2(uTime*0.15,-uTime*1.5));
+      fine = 0.5 + (fine-0.5)*aliasFade((vW.x*4.2 + zc*1.1)*3.0);
       col *= 0.955 + 0.09*fine;
       // near-field chop: STRETCHED along the flow (fine across, coarse along) so it reads as
       // running water and not as speckles of dirt on a sheet
-      float chop = fbm(vec2(vW.x*9.5, zc*1.5) + vec2(uTime*0.4,-uTime*3.4));
-      float chop2 = fbm(vec2(vW.x*17.0, zc*2.6) - vec2(0.0,uTime*4.6));
-      col *= 1.0 + (chop-0.5)*0.30*det2 + (chop2-0.5)*0.07*det2;
+      /* R25 NEAR FIELD, part 2. The old frequencies (9.5 and 17.0 cycles per metre ACROSS the
+         fall line) put a 6-10 cm cell on the water ten metres from the lens: it rendered as a
+         row of hard white commas with a purple smear, which is the single most "broken
+         renderer" thing in every frame. Fewer, wider, softer runners — still moving, still
+         readable as speed, no longer confetti. */
+      float chop = fbm(vec2(vW.x*3.6, zc*0.80) + vec2(uTime*0.4,-uTime*3.4));
+      float chop2 = fbm(vec2(vW.x*7.0, zc*1.30) - vec2(0.0,uTime*4.6));
+      chop  = 0.5 + (chop  - 0.5)*aliasFade((vW.x*3.6 + zc*0.80)*3.0);
+      chop2 = 0.5 + (chop2 - 0.5)*aliasFade((vW.x*7.0 + zc*1.30)*3.0);
+      col *= 1.0 + (chop-0.5)*0.26*det2 + (chop2-0.5)*0.06*det2;
       col = mix(col, uDeep*0.74, det2*0.40*(1.0-smoothstep(0.0,0.34,vFace)));
       // ---- R11 NEAR FIELD ---- at 20 m/s the eye needs something to track PAST the lens.
       // R12: the old version threw round white FLECKS over the face and it read as dust or
       // TV static. Real thrown water is STREAKED — long thin runners along the flow direction.
-      float streakF = fbm(vec2(vW.x*7.5 + 2.0, zc*1.15) - vec2(0.0, uTime*5.2));
+      float streakF = fbm(vec2(vW.x*3.1 + 2.0, zc*0.62) - vec2(0.0, uTime*5.2));
       /* R21: these near-field runners were a 1-px-wide high-contrast white line; through bloom
          and the chroma pass they aliased into little white SCRIBBLES scattered over the face —
          the single most "bug-looking" thing in every screenshot. Softer edge, lower contrast. */
-      float fleck = smoothstep(0.60, 0.90, streakF) * smoothstep(0.24, 0.72,
-                    sin(vW.x*3.1 + zc*0.55 + streakF*7.0)*0.5+0.5);
-      col = mix(col, vec3(0.90,0.97,1.0), fleck*0.11*det2*onFace);
+      float fleck = smoothstep(0.62, 0.96, streakF) * smoothstep(0.24, 0.72,
+                    sin(vW.x*1.5 + zc*0.30 + streakF*7.0)*0.5+0.5);
+      col = mix(col, vec3(0.90,0.97,1.0), fleck*0.10*det2*onFace*pxFade(streakF*0.0+vec2(vW.x*3.1, zc*0.62), 0.20, 0.7));
       float shed2 = smoothstep(0.50,0.78, fbm(vec2(vW.x*2.6 - 1.0, zc*0.95 - uTime*2.2)))
                   * smoothstep(0.08,0.40,vFace) * (1.0-smoothstep(0.74,0.94,vFace));
       col = mix(col, col*1.42 + vec3(0.02,0.10,0.11), shed2*0.40*det);
@@ -1328,8 +1363,8 @@ const oceanMat = new THREE.ShaderMaterial({
       col *= 1.0 + (upN - 0.5) * 0.95 * upf + (upN2 - 0.5) * 0.45 * upf;
       // waterfall stripes: thin sheets of water running down the face, hard-edged
       float fall = fbm(vec2(vW.x * 1.0, zc * 0.22 - uTime * 0.5));
-      float stA = sin(vW.x * 7.5 + fall * 9.0 + zc * 0.35);
-      float stB = sin(vW.x * 15.0 - fall * 6.0 - zc * 0.6);
+      float stA = sin(vW.x * 7.5 + fall * 9.0 + zc * 0.35) * aliasFade(vW.x*7.5 - zc*0.35);
+      float stB = sin(vW.x * 15.0 - fall * 6.0 - zc * 0.6) * aliasFade(vW.x*15.0 - zc*0.6);
       float stripe = smoothstep(-0.25, 0.45, stA) * 0.7 + smoothstep(0.1, 0.7, stB) * 0.3;
       col = mix(col, col * 0.50 + uDeep * 0.20, (1.0 - stripe) * 0.52 * upf * det);
       col = mix(col, col * 1.42 + vec3(0.02, 0.10, 0.10), stripe * 0.34 * upf * det);
@@ -1353,7 +1388,10 @@ const oceanMat = new THREE.ShaderMaterial({
          one blooms and smears into a thin white comma with a purple fringe. That was the
          "squiggle" all over the face. A 110-exponent spike is still a hard sun hit but it is
          wide enough to be a pixel or two, so it reads as glare instead of an artifact. */
-      float spec = pow(ndh, 110.0)*2.1 + pow(ndh, 34.0)*0.60 + pow(ndh, 8.0)*0.24;
+      /* R25: the exponent itself is a frequency. 110 on far water is a one-pixel spike; it now
+         relaxes to a broad 26 as the cell shrinks, so the sun road stays a road instead of
+         turning into scattered white commas. */
+      float spec = pow(ndh, mix(26.0, 110.0, det))*1.7 + pow(ndh, mix(18.0, 34.0, det))*0.60 + pow(ndh, 8.0)*0.24;
       float fres = pow(1.0-max(dot(N,V),0.0), 5.0);
       vec3 refl = mix(uSkyCol*0.62, uMid, 0.58);
       col = mix(col, refl, clamp(fres*0.26,0.0,0.14)*(1.0-foam));
@@ -1366,12 +1404,15 @@ const oceanMat = new THREE.ShaderMaterial({
          sun-sparkle noise dots: at a grazing view angle a 0.6 m noise cell is smaller than a
          pixel, it aliases, and the tonemap then paints it as a hard purple comma. The dots are
          now two metres across and much fainter — the water still glitters, the confetti is gone. */
-      float glitter = smoothstep(0.66,0.99, vnoise(vW.xz*0.62 + vec2(uTime*0.6,-uTime*0.9)));
+      vec2 gUv = vW.xz*0.62 + vec2(uTime*0.6,-uTime*0.9);
+      float glitter = smoothstep(0.66,0.99, vnoise(gUv)) * pxFade(gUv, 0.20, 0.62);
       /* R17: the sparkle must never be sub-pixel. Two high-frequency noise dots at a grazing
          angle alias into coloured moiré specks on the water (purple/green confetti next to the
          rider), so the frequencies are low and the whole term is gated by det^2. */
-      float spark   = smoothstep(0.74,1.00, vnoise(vW.xz*0.55 - vec2(uTime*0.6,-uTime*0.9)));
-      float spark2  = smoothstep(0.82,1.02, vnoise(vW.xz*0.95 + vec2(uTime*0.3,-uTime*0.45)));
+      vec2 sUv = vW.xz*0.55 - vec2(uTime*0.6,-uTime*0.9);
+      vec2 s2Uv = vW.xz*0.95 + vec2(uTime*0.3,-uTime*0.45);
+      float spark   = smoothstep(0.74,1.00, vnoise(sUv)) * pxFade(sUv, 0.18, 0.55);
+      float spark2  = smoothstep(0.82,1.02, vnoise(s2Uv)) * pxFade(s2Uv, 0.16, 0.48);
       float dd = det*det*det;
       col += vec3(1.0,0.95,0.82)*(spec*0.85 + glitter*pow(ndh,30.0)*0.34*det
              + spark*pow(ndh,60.0)*0.42*dd + spark2*pow(ndh,110.0)*0.26*dd)*(1.0-foam);
@@ -2166,9 +2207,13 @@ const islRingMat = new THREE.MeshBasicMaterial({ color: 0xbfe4f0, transparent: t
 const rockG = (() => { const g = new THREE.IcosahedronGeometry(1.5, 1); const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * (0.8 + (i % 3) * 0.2), p.getY(i) * 1.25, p.getZ(i) * (0.8 + (i % 2) * 0.3));
   g.computeVertexNormals();
-  const n = g.attributes.position.count, col = new Float32Array(n * 3), a = new THREE.Color(), top = new THREE.Color(0x7a7061);
+  /* R25: rocks were near-black basalt at the waterline, which at 40 m is a smudge of shadow on
+     bright turquoise — the hazard was only findable from the text warning. The waterline is
+     lifted to a mid slate and the crown stays sun-bleached, so the silhouette reads at distance
+     without turning into a grey plastic block. */
+  const n = g.attributes.position.count, col = new Float32Array(n * 3), a = new THREE.Color(), top = new THREE.Color(0x9c9384);
   for (let i = 0; i < n; i++) {
-    a.setHex(0x272c33).lerp(top, clamp((g.attributes.position.getY(i) + 1.1) / 2.8, 0, 1));
+    a.setHex(0x424b55).lerp(top, clamp((g.attributes.position.getY(i) + 1.1) / 2.8, 0, 1));
     col[i * 3] = a.r; col[i * 3 + 1] = a.g; col[i * 3 + 2] = a.b;
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -4902,7 +4947,14 @@ function refreshHUD() {
   if (pt) {
     const best = save.best[G.level] || 0;
     if (!end && L.len && G.dist > 45) {
-      const need = L.goals.score * (G.dist / L.len);
+      /* R25 PACE CURVE. The straight line said "you need target*distance/len right now", but a
+         ride does not pay like that: the first 10 % of the line holds a handful of shells and the
+         money is in the middle third (set waves, gates, barrels). Everyone — including autoplay —
+         read BEHIND in the opening seconds and the HUD shouted at a player who was playing fine.
+         The expectation is now the same shape as the payout curve (u^1.5), so the readout means
+         what it says from the first banner to the last. */
+      const u = clamp(G.dist / L.len, 0, 1);
+      const need = L.goals.score * Math.pow(u, 1.5);
       const r = need > 1 ? G.score / need : 1;
       if (best > 0 && G.score > best && !G.beatBest) {
         G.beatBest = true;
