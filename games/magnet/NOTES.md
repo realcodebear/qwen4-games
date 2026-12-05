@@ -3,82 +3,79 @@
 ## Pitch
 Golden-hour scrapyard, one-button magnet crane. Drive the gantry (WASD), SPACE is the ONLY button:
 drop the magnet, it latches onto scrap, the winch hauls automatically, SPACE again releases the load
-onto the glowing green truck bed. The pendulum is the character: heavy loads swing wide, slow you and
-give you a boost if you pump the swing. 12 shifts + an endless score mode, 1-3 stars by time left.
+onto the glowing green truck bed (or the orange hazmat skip). 12 shifts + endless, 1-3 medals by
+time left **and** two bonus contracts per shift.
 
-## Round 1 — bugs, controls, camera, game feel
-Camera follows the magnet at ~20 m; real gantry crane (rails along Z, lattice girder along X);
-one-button SPACE that always does something; ground reticle + landing dust + slam + chain-combo
-bonus time; obvious truck-bed goal; 8 levels retuned so level 1 is winnable; pause, final-load grace,
-best-kg per level, level grid with stars.
+## Older rounds (summary)
+* **R1** — real gantry crane, one-button SPACE loop, ground reticle, chain-combo bonus time, 8 levels,
+  pause, best-kg save, level grid with stars.
+* **R2** — art direction: bloom + graded finish pass, shader sky baked to PMREM IBL, rebalanced
+  lighting, open lattice girder, operator cab, rebuilt truck, 512 px dirt, wear/rust on all scrap.
+* **R3** — content: 12 shifts each adding one idea; HAZMAT bottles + the second (orange) skip pad,
+  fragile CRTs with an integrity meter, prize brass, bulldozer patrols, telegraphed wind gusts,
+  Endless Night mode, briefing toast, reframed camera, magnet point light.
 
-## Round 2 — art direction / visual quality
-Post-FX chain (bloom → output → custom finish: split-tone, vignette, chromatic aberration, grain,
-impact flash). Sky rewritten as a shader (gradient + sun disc + drifting cloud bands) and baked to an
-equirect PMREM for IBL. Lighting rebalanced (warm key + cool fill + rim + hemi). Palette discipline.
-Girder is an open lattice; crane heights derived from constants; operator cab with glass + beacon.
-Truck rebuilt (cab, chrome, lights, corrugated bed). 512 px dirt with ruts + oil decals. Wear/rust map
-on all scrap, mounds under heaps. Magnet ribbed with emissive coil. Industrial HUD plates. Dust motes,
-haze ridges, silos, portal cranes. Bug fixed: `wx/wz` vs `windX/windZ` made every windy level throw.
+## Round 4 (this round) — FOCUS: fun, depth, rewards, readability
 
-## Round 3 (this round) — NEW CONTENT
-10 worst problems seen in the screenshots at the start of this round:
-1. **No content variety**: shifts 1-8 were the same "grab heavy thing, drive right" loop; nothing new
-   after minute two, so there was no reason to keep playing.
-2. **One destination, one failure mode** — only the truck, and only the clock could beat you.
-3. **Scrap was unreadable**: all six types were similar silhouettes of similar size; a held load was
-   often invisible under the magnet, so you could not tell what you had or what it was worth.
-4. **The skip-free yard had no second objective** and no reason to visit the left half of the map.
-5. **No moving hazard**: the yard was a static diorama; nothing could ever chase you or hit you.
-6. **Wind was a constant**, never an event, so the "wind" levels had no drama or timing.
-7. **Camera framing**: the action sat in the top half, the bottom 25% was bare dirt, and at the left
-   end of the runway the camera slid outside the rails so a dark leg filled the frame.
-8. **The magnet was not the focal point** — dark red on dark dirt, small on screen, no light of its own.
-9. **Containers were near-black slabs** (rust texture too dark) that ate the yard and hid scrap.
-10. **No briefing**: you started a shift with no idea what it was about; the fail screen also lied
-    ("the truck left empty-handed" after 60/700 kg).
+### The 10 worst problems I could see (screenshots of menu, first seconds, drop, carry, truck,
+### hazmat level, bulldozer level, win panel, level select, endless)
+1. **The play area was enormous and the camera far away.** Yard 44 x 32 m, truck at x=24.5, camera
+   17 m out: a drum of scrap was 20 px, you could never see the heap and the truck at once, and the
+   loop was mostly dead driving.
+2. **Late levels had no colour variety.** The scrap pool only ever used the top 3 types
+   (white fridge / grey engine / brown axle), so shifts 6-12 were a field of pale bread-loaf boxes.
+3. **The camera sat at girder height**, so the lattice filled the frame edge-on and hid the magnet;
+   and a container could stand exactly between camera and load and block the view completely.
+4. **No goals beyond "fill the truck".** One number, one bar. No sub-objectives, no medals to chase,
+   nothing that made a second attempt interesting.
+5. **The star rule was pure time**, so contracts/skill were never rewarded and the end screen had
+   nothing to explain.
+6. **You could not tell what you were carrying.** A 30 kg can under a 3 m magnet is invisible; the
+   HUD chip in the corner was the only feedback.
+7. **Chains only bought seconds.** Nothing rewarded planning a good route through the yard.
+8. **Nothing told you where the truck or the skip was** when you were at the far end of the yard.
+9. **Silence.** One hum plus a few blips, forever; no music, no urgency, no mute.
+10. **The truck bed was a blown-out neon slab** (glow + chevrons + bloom) and every delivered load
+   punched a black shadow-hole into it; the whole scene was dark, low-contrast brown mush.
 
-Added / fixed:
-- **12 shifts instead of 8**, each adding one idea: 1 grab → containers → wind → gusts → prize brass →
-  fragile CRTs → hazmat → bulldozer → 9-12 combine them. Old levels 1-5 are untouched in feel.
-- **Three new scrap types with real rules**:
-  *HAZMAT gas bottle* (orange, white hazard band, green lamp, green fume particles) — only counts in the
-  new **hazmat skip**; on the truck it explodes: -8 s, big fire/shockwave, load lost. In the skip:
-  1.5x kg, +5 s, orange burst. HUD chip "HAZMAT SKIP 0/3 secured" tracks it and the end screen reports it.
-  *CRT television* (dark shell, glowing screen, knobs, aerial) — carries a **CRT INTEGRITY** meter;
-  swinging above ~4.6 m/s drains it (crack sounds, blue sparks) and at zero it shatters for 0 kg.
-  *Prize brass* (lumpy gold icosahedra + a glowing shard) — 300 kg, glints with gold sparkles on the
-  ground, confetti + fanfare + chain sound when delivered.
-- **Hazmat skip**: a new second receptacle at the left of the yard — open steel bin, hazard rim, junk
-  inside, trefoil sign on a post, rotating amber lamp, ground glow, frame and a pulsing light shaft.
-  Delivery logic generalised to a `PADS` array, so dropped (not just released) scrap also counts.
-- **Bulldozer patrol** (levels 10-12 and endless waves): tracked dozer with blade, glass cab, exhaust,
-  blinking beacon and headlights; drives a lane, turns at the ends, kicks up dust and beeps its horn
-  near you. Container and scrap spawn now keep its lanes (and the skip) clear. Touching the magnet
-  shoves it, rips the load off and costs a screen shake + hit-stop + sparks.
-- **Gusts**: on windy shifts the wind now *events* — 2 s telegraph ("⚠ WIND GUST INCOMING" banner +
-  horn), then a 3 s push up to 3.2x that can fling a careless load. The HUD arrow follows it.
-- **Endless Night Shift** mode (unlocked at 6 stars, also on its own menu button): 70 s start, every
-  load buys time, waves respawn the yard (+22 s and a fresh heap each wave), score = kg hauled, best
-  saved separately and shown on the menu/grid card.
-- **Briefing toast** at the start of every shift: shift name + a one-line list of that shift's ideas.
-- **HUD**: load chip now shows the type tag (HAZMAT / FRAGILE / PRIZE), the progress bar shows a
-  percentage, endless shows SCORE + WAVE, and a care meter appears for CRTs.
-- **Camera**: reframed (closer, lower, less bare foreground) and clamped so it can never leave the
-  runway; magnet now carries its own warm point light so it is always the focal point.
-- **Look**: containers brightened (they were black slabs), skip glow toned down, grab radius widened
-  3.6 → 4.2 m so latching feels magnetic rather than fiddly, fail screen reports the real percentage.
+### Fixed / added
+- **Tight yard + retuned curve**: yard is now 32 x 25 m, truck at x=18.6, rails and bulldozer lanes
+  and the hazmat skip moved in with it. Every level's target and clock were retuned for the shorter
+  trips (800 kg/95 s … 6700 kg/118 s) so the difficulty curve still climbs.
+- **Scrap pool now spans the whole weight ladder** (42% heavy, 32% mid, rest light) so a heap has
+  real colour and shape variety; the white fridge was darkened.
+- **Camera rebuilt**: higher, closer, and it now looks *over* the girder; it also walks itself back
+  towards the magnet if a container is between them. Never leaves the runway.
+- **BONUS CONTRACTS** — two per shift, authored per level (chain x4, clean run, all hazmat secured,
+  prize hauled, big load, six loads, CRT intact). Chips under the HUD tick green with a chime and a
+  confetti burst; "clean run" is only ever judged at the whistle.
+- **New medal rule**: ★ win, ★ finish with 16% of the clock left, ★ both contracts. The end panel
+  lists every reason as ★/✗ so you always know what the next star needs. Level cards show each
+  shift's contracts and a total "x / 36 medals" line; `save.ct` remembers them.
+- **Chain multiplier**: back-to-back loads now pay x1.16, x1.32 … on top of the bonus seconds, and
+  the float text shows the multiplier.
+- **Held-load tag** floats over the load (kg + FRAGILE/HAZMAT/PRIZE + where it goes).
+- **Off-screen arrows** for the truck (green) and the skip (orange), clamped inside a box that
+  clears the prompt bar.
+- **Audio**: scheduled Web Audio shift music (bass pulse + minor-pentatonic arpeggio, 4-bar
+  changes) through a master gain, plus a SOUND ON/OFF button and the M key.
+- **Juice**: pulsing red rim when the clock drops under 12 s; 25/50/75% load milestones give
+  +1.5 s, a ring, confetti and a chain note; endless waves now fire confetti, shake and a flash.
+- **Look**: exposure/sun/hemi up, vignette down, bed glow and chevrons toned right down, delivered
+  scrap brightened and no longer casts shadows into the bed, containers less bleached.
+- Aim assist widened (truck +2.0 m, skip +2.6 m) so the small skip target is fair.
 
-## Still weak (honest, for round 4)
-- **Hazmat aiming is still fiddly**: the skip is a 4.6 m square and a released bottle tumbles; there is
-  no reticle-assist or "snap if within 2 m" for the skip yet, and my scripted tests kept missing it.
-- The skip sits mid-yard at the left; a dedicated marked bay with painted floor markings would make it
-  read as a station instead of a bin in the dirt.
-- Bulldozers only collide with the magnet, not with scrap or the truck; they do not crush a load, they
-  just knock it off. No warning stripe on the ground showing their lane.
-- Fragile CRTs only punish fast *swinging*; dropping one from height is harmless. No "place gently" skill.
-- Gusts are telegraphed but their force is not visually readable (streaks do not get longer/denser).
-- Levels 6-12 differ mainly by numbers; no hand-authored layouts, so late shifts still feel random.
-- Endless has no leaderboard-ish structure (no wave rewards table, no milestone VFX beyond +22 s).
-- Still no touch/gamepad support; audio is untested by ear (headless).
-- Foreground (bottom ~20%) is still often bare dirt when the magnet is over an empty patch.
+## Still weak (honest, for round 5)
+- **The girder still cuts across the frame** when the magnet is under it; a fade-out of the girder
+  near the camera, or a camera that drops below it while carrying, would read better.
+- **Difficulty is still numeric.** Levels 6-12 differ by counts/weights; there are no hand-authored
+  heap layouts, no "this yard is shaped like X" moments, and the bulldozer lanes are the same two.
+- **No unlocks beyond levels.** Nothing to spend medals on: no magnet skins/upgrades (wider field,
+  faster winch, second magnet), no truck paints, no yard variants.
+- **Endless is still one number.** No wave table, no per-wave contract, no local top-5.
+- **Music is a 4-bar loop** with no intensity ramp; it does not react to the clock, the chain or the
+  wind, and it was never heard by ear (headless).
+- **Touch/gamepad still missing**, and the drop action still has no aiming skill (the magnet just
+  vacuums anything within 4.2 m).
+- Contract feedback is instant for most contracts, so the "clean run" chip (which shows …) is the
+  only one that feels vague; the HUD does not show live progress like "3/6 loads".
