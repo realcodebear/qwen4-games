@@ -88,7 +88,8 @@
     box-shadow:0 0 8px rgba(255,255,255,.8)}
   #faceDot{position:absolute;top:-4px;width:15px;height:15px;border-radius:50%;background:#fff;
     box-shadow:0 2px 6px rgba(0,40,60,.5),inset 0 0 0 3px #ff8a3d;transform:translateX(-50%);transition:left .06s linear}
-  #spdTxt{font-size:12px;font-weight:800;color:#eafcff;font-variant-numeric:tabular-nums}
+  #spdTxt{display:block;margin-top:5px;font-size:12px;font-weight:800;color:#eafcff;
+    font-variant-numeric:tabular-nums;text-align:right;letter-spacing:.04em}
 
   #goal{position:absolute;left:50%;top:14px;transform:translateX(-50%);width:min(440px,44vw);padding:6px 16px 9px;
     border-radius:14px}
@@ -397,7 +398,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.4, 3000);
 camera.position.set(4, 8, -12);
 
-const SUN_DIR = new THREE.Vector3(-0.82, 0.44, 0.20).normalize();
+const SUN_DIR = new THREE.Vector3(-0.72, 0.70, 0.22).normalize();
 const sun = new THREE.DirectionalLight(0xfff2d6, 2.5);
 sun.position.copy(SUN_DIR).multiplyScalar(120);
 sun.castShadow = true;
@@ -420,7 +421,7 @@ scene.add(rim);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.44, 0.62, 0.80);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.20, 0.55, 0.96);
 composer.addPass(bloom);
 const GradeShader = {
   uniforms: { tDiffuse: { value: null }, uWarm: { value: 0.5 }, uVig: { value: 0.9 }, uChroma: { value: 0 }, uFlash: { value: 0 } },
@@ -449,9 +450,9 @@ composer.addPass(new OutputPass());
 
 /* ======================= 3. sky, sun, clouds ======================= */
 const skyUni = {
-  uTop: { value: new THREE.Color(0x4fbfe8) },
-  uMid: { value: new THREE.Color(0xcdefff) },
-  uHor: { value: new THREE.Color(0xfff0cf) },
+  uTop: { value: new THREE.Color(0x1f8fd6) },
+  uMid: { value: new THREE.Color(0x9adcf5) },
+  uHor: { value: new THREE.Color(0xffeec4) },
   uSun: { value: SUN_DIR.clone() },
 };
 const sky = new THREE.Mesh(
@@ -559,9 +560,9 @@ const oceanUni = {
   uWallFp: { value: 0.0 },
   uBar: { value: [new THREE.Vector4(0, 0, 1, 0), new THREE.Vector4(0, 0, 1, 0), new THREE.Vector4(0, 0, 1, 0),
   new THREE.Vector4(0, 0, 1, 0), new THREE.Vector4(0, 0, 1, 0), new THREE.Vector4(0, 0, 1, 0)] },
-  uDeep: { value: new THREE.Color(0x0d7f9e) }, uMid: { value: new THREE.Color(0x1fc8c6) },
-  uShallow: { value: new THREE.Color(0x9ef0e2) }, uSkyCol: { value: new THREE.Color(0xbfe8ff) },
-  uFogCol: { value: new THREE.Color(0xa8dcef) }, uFogNear: { value: 220 }, uFogFar: { value: 1150 },
+  uDeep: { value: new THREE.Color(0x053f63) }, uMid: { value: new THREE.Color(0x0eb3c4) },
+  uShallow: { value: new THREE.Color(0x86e9d8) }, uSkyCol: { value: new THREE.Color(0x8fd2f2) },
+  uFogCol: { value: new THREE.Color(0x9ad2ea) }, uFogNear: { value: 300 }, uFogFar: { value: 1500 },
   uSun: { value: SUN_DIR.clone() },
 };
 const oceanMat = new THREE.ShaderMaterial({
@@ -634,16 +635,17 @@ const oceanMat = new THREE.ShaderMaterial({
       vec3 Ng = N;
       N = normalize(N + vec3(-(hx-h0), 0.0, -(hz-h0)) * (2.6*det));
       // ---- base water colour: pale surf at the sand, jade face, deep blue channel ----
-      vec3 col = mix(uShallow*0.92, uMid, smoothstep(${(SHORE_X).toFixed(1)}, -13.0, vW.x));
-      col = mix(col, uDeep, smoothstep(-2.0, 55.0, vW.x));
-      col = mix(col, uDeep*0.88, smoothstep(120.0, 520.0, vW.x));
-      col *= 0.72 + 0.36*smoothstep(0.02, 0.62, vFace);               // form: dark trough, lit wall
-      col = mix(col, uDeep*1.14, smoothstep(0.05,0.55,vFace)*0.34);   // deeper water on the face
-      col = mix(col, mix(uMid,uShallow,0.42), smoothstep(0.60,1.0,vFace)*0.34);
+      vec3 col = mix(uShallow*0.88, uMid, smoothstep(${(SHORE_X).toFixed(1)}, -13.0, vW.x));
+      col = mix(col, uDeep, smoothstep(-2.0, 46.0, vW.x));
+      col = mix(col, uDeep*0.80, smoothstep(110.0, 460.0, vW.x));
+      col *= 0.44 + 0.76*smoothstep(0.0, 0.70, vFace);                // form: dark trough, lit wall
+      col = mix(col, uDeep*1.30, smoothstep(0.05,0.60,vFace)*0.42);   // deeper water on the face
+      // thin water high on the wall absorbs: deep jade, never pale — the pale comes from foam only
+      col = mix(col, uMid*0.52 + uDeep*0.30, smoothstep(0.52,0.97,vFace)*0.58);
       // the wave throws a shadow of itself onto the face just under the crest
       col *= 1.0 - 0.30*smoothstep(0.60,0.88,vFace)*(1.0-smoothstep(0.90,1.0,vFace));  // thin water under the lip
       // ---- flow streaks: fixed in WAVE space, so they stream past the rider ----
-      float streak = fbm(vec2(vW.x*0.55, zc*0.028 - uTime*0.22));
+      float streak = fbm(vec2(vW.x*0.55, zc*0.062 - uTime*0.22));
       float grain  = fbm(vec2(vW.x*1.9, zc*0.11) + vec2(uTime*0.2,-uTime*0.7));
       float f1 = fbm(vec2(vW.x*0.42 + 1.7, zc*0.085));
       float f2 = fbm(vec2(vW.x*1.10 + 9.2, zc*0.23));
@@ -662,11 +664,20 @@ const oceanMat = new THREE.ShaderMaterial({
       // fine grain: the surface never reads as smooth vinyl
       float fine = fbm(vec2(vW.x*4.2, zc*1.1) + vec2(uTime*0.15,-uTime*1.5));
       col *= 0.955 + 0.09*fine;
+      // near-field chop: the water under the lens gets high frequency structure + a darker trough
+      float det2 = 1.0 - smoothstep(10.0, 95.0, vDist);
+      float chop = fbm(vec2(vW.x*9.5, zc*3.1) + vec2(uTime*0.4,-uTime*3.4));
+      float chop2 = fbm(vec2(vW.x*19.0, zc*6.4) - vec2(0.0,uTime*4.6));
+      col *= 1.0 + (chop-0.5)*0.40*det2 + (chop2-0.5)*0.22*det2;
+      col = mix(col, uDeep*0.66, det2*0.30*(1.0-smoothstep(0.0,0.30,vFace)));
       float crest  = smoothstep(0.86,1.05,vFace)*0.92;
+      // a SOLID band of white water along the top of the wall — the single strongest
+      // cue that this is a wave and not a pale ramp
+      float crestBand = smoothstep(0.80, 0.985, vFace);
       // patchy whitewater behind the lip, with open water showing through
       float churn = fbm(vec2(vW.x*0.62 + 4.0, zc*0.26));
       float backT = smoothstep(-14.2, -18.5, vW.x);
-      float inside = backT*smoothstep(0.28,0.60,churn)*1.15;
+      float inside = backT*smoothstep(0.30,0.62,churn)*0.88;
       float wallF  = (1.0 - smoothstep(uWallFp-0.055,uWallFp+0.012,vFace))*onFace;
       // a narrow band of surf rolling onto the sand, wobbling down the line
       float sl = ${(SHORE_X + 2.2).toFixed(1)} + sin(zc*0.045 + uTime*0.5)*1.5 + streak*1.4;
@@ -674,38 +685,46 @@ const oceanMat = new THREE.ShaderMaterial({
       float foam = crest*0.98 + inside + wallF*0.95 + shore;
       col *= 0.94;
       // the channel between the wave and the beach reads darker + shallower
-      col = mix(col, uShallow, smoothstep(-18.0, -25.0, vW.x)*0.5);
-      col = mix(col, uDeep*0.72, smoothstep(-15.0, -19.5, vW.x)*0.42);
+      col = mix(col, mix(uMid, uShallow, 0.28), smoothstep(-18.0, -25.0, vW.x)*0.34);
+      col = mix(col, uDeep*0.60, smoothstep(-15.0, -21.0, vW.x)*0.52);
       foam = foam*(0.40+1.15*streak) + grain*0.32 - 0.20;
-      foam = clamp(smoothstep(0.18,0.74,foam),0.0,1.0);
+      foam = clamp(smoothstep(0.26,0.82,foam),0.0,1.0);
       foam = max(foam, crest*0.6*smoothstep(0.3,0.9,streak));
       foam = max(foam, smoothstep(0.955,1.0,vFace));
+      // the lip survives the streak noise: a continuous white edge down the whole line
+      foam = max(foam, crestBand*(0.62 + 0.38*churn));
+      // thin translucent water just under the lip — darker jade so the white lip pops
+      col = mix(col, uDeep*0.85 + vec3(0.0,0.09,0.07), crestBand*0.60);
       // rolling whitewater bands on the back of the wave (also a speed cue)
       foam = max(foam, inside*smoothstep(0.34,0.66,churn)*0.7);
       // sets of lines breaking offshore — the open half of the frame is never empty
-      float far = smoothstep(6.0, 30.0, vW.x - ${(TROUGH_X).toFixed(1)});
+      float far = smoothstep(4.0, 20.0, vW.x - ${(TROUGH_X).toFixed(1)});
       float s1 = sin(vW.x*0.115 + zc*0.038 - uTime*0.6 + streak*7.0);
-      float wl = smoothstep(0.90,1.0,s1)*0.62;
-      wl *= far*smoothstep(0.40,0.86,streak+grain*0.35)*(1.0-smoothstep(150.0,520.0,vDist));
-      foam = max(foam, wl*0.7);
+      float s2 = sin(vW.x*0.058 + zc*0.019 - uTime*0.40 + streak*4.0);
+      float wl = smoothstep(0.84,1.0,s1)*0.90 + smoothstep(0.90,1.0,s2)*0.60;
+      wl *= far*smoothstep(0.28,0.78,streak+grain*0.35)*(1.0-smoothstep(240.0,760.0,vDist));
+      foam = max(foam, wl*0.90);
       col += vec3(0.02,0.05,0.05)*wl;
-      col *= 0.86 + 0.26*max(dot(N,L),0.0);
-      col *= mix(0.55, 1.0, smoothstep(-0.15, 0.45, Ng.y));
+      col *= 0.80 + 0.34*max(dot(N,L),0.0);
+      col *= mix(0.50, 1.0, smoothstep(-0.15, 0.45, Ng.y));
       vec3 H = normalize(L+V);
       float ndh = max(dot(N,H),0.0);
       float spec = pow(ndh, 240.0)*2.6 + pow(ndh,26.0)*0.15;
       float fres = pow(1.0-max(dot(N,V),0.0), 5.0);
-      vec3 refl = mix(uSkyCol, uMid, 0.34);
-      col = mix(col, refl, clamp(fres*0.44,0.0,0.30)*(1.0-foam));
+      vec3 refl = mix(uSkyCol*0.62, uMid, 0.58);
+      col = mix(col, refl, clamp(fres*0.26,0.0,0.14)*(1.0-foam));
       // the sun path: a living sheet of glitter on the water
       float glitter = smoothstep(0.50,0.93, vnoise(vW.xz*3.1 + vec2(uTime*1.5,-uTime*2.1)));
       col += vec3(1.0,0.95,0.82)*(spec + glitter*pow(ndh,20.0)*2.2*det)*(1.0-foam);
       // translucent glowing lip (light through the wave)
-      float sss = pow(max(dot(V,-L),0.0),2.6)*smoothstep(0.35,1.0,vFace);
-      col += mix(uMid,uShallow,0.72)*sss*0.50;
+      float sss = pow(max(dot(V,-L),0.0),3.4)*smoothstep(0.45,1.0,vFace);
+      col += mix(uMid,uShallow,0.55)*sss*0.26;
       col *= 1.0 - clamp(vBar,0.0,1.0)*0.24;
       float bub = fbm(vec2(vW.x*3.2, zc*0.85) + vec2(0.0,-uTime*0.3));
-      vec3 foamCol = mix(vec3(0.55,0.78,0.88), vec3(0.99,1.0,1.0), smoothstep(0.30,0.78,bub));
+      float bub2 = fbm(vec2(vW.x*0.85, zc*0.22) - vec2(0.0,uTime*0.18));
+      // foam is never flat white: deep blue-green in the hollows, bright on the crests
+      vec3 foamCol = mix(vec3(0.16,0.44,0.58), vec3(0.98,1.0,1.0),
+                         smoothstep(0.24,0.86, bub*0.55 + bub2*0.45));
       col = mix(col, foamCol, clamp(foam,0.0,1.0)*0.95);
       float fog = smoothstep(uFogNear,uFogFar,vDist);
       col = mix(col, uFogCol, fog);
@@ -792,7 +811,7 @@ function buildLip(H) {
   const pos = new Float32Array((LZ + 1) * LC * 3), aa = new Float32Array((LZ + 1) * LC), idx = [];
   for (let i = 0; i <= LZ; i++) {
     const s = i / LZ;
-    const zz = oceanZ(s * 0.115);                   // only the near field needs a lip
+    const zz = oceanZ(s * 0.072);                   // only the near field needs a lip
     const h = H * waveEnv(zz);
     // a fat half-circle of water thrown forward over the face: this is the curl
     const R = clamp(h * 0.185, 1.25, 3.0) * (0.58 + 0.42 * waveEnv(zz));
@@ -859,16 +878,16 @@ const lipMat = new THREE.ShaderMaterial({
       float lace = fbm(vec2(vW.x*2.6, vW.z*0.62 - uTime*1.9));
       float lace2 = fbm(vec2(vW.x*7.0, vW.z*1.7 - uTime*3.4));
       // solid water at the root of the curl, breaking into spray at the tip
-      float a = 0.22 + 0.20*smoothstep(0.0,0.35,vU);
-      a *= smoothstep(0.20,0.72,lace*0.7+lace2*0.3)*1.45;
-      a *= 1.0 - smoothstep(0.62,1.0,vU)*0.62;
-      a *= 1.0 - smoothstep(90.0, 260.0, vDist);
-      a *= 0.86;
+      float a = 0.62 + 0.34*smoothstep(0.0,0.28,vU);
+      a *= 0.42 + 0.72*smoothstep(0.08,0.58,lace*0.7+lace2*0.3);
+      a *= 1.0 - smoothstep(0.52,1.0,vU)*0.78;
+      a *= 1.0 - smoothstep(120.0, 320.0, vDist);
+      a = clamp(a, 0.0, 0.97);
       // fade the curl out right in front of the lens: otherwise the lip is a white sheet in your face
-      a *= smoothstep(2.5, 11.0, vDist);
+      a *= smoothstep(3.0, 13.0, vDist);
       // deep jade water in the body, churning white where it is thrown
-      vec3 col = mix(mix(uMid,uShallow,0.30), mix(uMid,uShallow,0.85), smoothstep(0.0,0.55,vU));
-      col = mix(col, vec3(0.99,1.0,1.0), smoothstep(0.42,0.95,lace2)*0.55 + smoothstep(0.55,1.0,vU)*0.42);
+      vec3 col = mix(mix(uMid*0.62,uDeep,0.42), mix(uMid,uShallow,0.72), smoothstep(0.0,0.62,vU));
+      col = mix(col, vec3(0.97,1.0,1.0), smoothstep(0.40,0.92,lace2)*0.60 + smoothstep(0.50,1.0,vU)*0.45);
       // the underside of the curl is shaded and glassy
       float under = smoothstep(0.15,-0.55,N.y);
       col = mix(col, mix(uMid,uDeep,0.45)*0.72, under*0.62);
@@ -2140,10 +2159,10 @@ function updateCamera(dt, real) {
   }
   const px = surferX(), py = G.y;
   // desired framing: chase cam down the line, wave wall on the right, open sea left
-  let dist = 7.6, h = 1.15, side = 2.6, ahead = 15.0, side2 = -4.6, fov = 60, up = 0.9, over = 1.0, maxDrop = 5.0;
+  let dist = 7.6, h = 0.95, side = 4.5, ahead = 23.0, side2 = -1.1, fov = 62, up = 0.35, over = 0.0, maxDrop = 4.6;
   // aerial: swing wide and low, look back up at the rider against the sky so height reads
-  if (G.air) { dist = 8.8; h = 0.5; side = 2.8; ahead = 6.0; side2 = -1.6; fov = 66; up = 2.4; over = 0.2; maxDrop = 12; }
-  if (G.tube > 0) { dist = 5.2; h = 1.05; side = 1.0; ahead = 17.0; side2 = -1.2; fov = 54; up = 0.85; }
+  if (G.air) { dist = 8.8; h = -0.6; side = 2.8; ahead = 8.0; side2 = -1.6; fov = 68; up = 1.9; over = 0.0; maxDrop = 12; }
+  if (G.tube > 0) { dist = 4.8; h = 0.7; side = 0.9; ahead = 20.0; side2 = -1.0; fov = 56; up = 0.5; over = 0; maxDrop = 3; }
   if (G.wipe > 0) { dist = 9.5; h = 2.4; side = 3.0; ahead = 5.0; side2 = -1.4; fov = 60; up = 2.4; over = 0; maxDrop = 8; }
   if (G.state === 'menu') {
     // slow cinematic drift so the beach, the wave and the rider all get seen
@@ -2158,9 +2177,10 @@ function updateCamera(dt, real) {
   const k = 1 - Math.exp(-real * (G.tube > 0 ? 9 : 6.0));
   const camFp0 = clamp(G.fp - 0.30, 0, 1);
   const crestY = waveY(1) - 0.3;
-  // ride just above the lip so you look down the face AND over it to the beach
-  let ty = G.tube > 0 ? py + h : G.air ? py + 1.5 : G.wipe > 0 ? py + 1.2 + h : Math.max(crestY + h * over, py + 0.9);
-  ty = Math.min(ty, crestY + (G.air ? 7.0 : 3.0), py + maxDrop);   // never float absurdly above a monster set
+  // ride a few metres above the rider: low enough that the crest towers on the right,
+  // high enough to see down the face and over the lip to the beach
+  let ty = G.tube > 0 ? py + h : G.air ? py + 1.5 : G.wipe > 0 ? py + 1.2 + h : py + 2.1 + (crestY - py) * 0.30;
+  ty = Math.min(ty, crestY + (G.air ? 7.0 : 3.4), py + maxDrop);   // never float absurdly above a monster set
   // never let the camera end up inside the curl: keep it clear of the lip's forward throw
   const tx = Math.max(px + side, LIP_X + 4.6), tz = -dist;
   camPos.x = lerp(camPos.x, tx, k); camPos.y = lerp(camPos.y, ty, k); camPos.z = lerp(camPos.z, tz, k);
@@ -2624,7 +2644,7 @@ function frame(now) {
   elHeat.style.opacity = (G.tube > 0 ? 0.85 : 0).toFixed(2);
   grade.uniforms.uChroma.value = G.tube > 0 ? 1 : (G.spd > G.lv.baseSpeed * 1.15 ? 0.5 : 0);
   grade.uniforms.uWarm.value = lerp(grade.uniforms.uWarm.value, G.lv.night ? -0.7 : G.level === 6 ? 1.2 : 0.5, real);
-  bloom.strength = lerp(bloom.strength, G.tube > 0 ? 0.44 : 0.26, real * 3);
+  bloom.strength = lerp(bloom.strength, G.tube > 0 ? 0.34 : 0.18, real * 3);
 
   hudT += real;
   if (hudT > 0.07) {
