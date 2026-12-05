@@ -2,7 +2,7 @@
 
 ## Pitch
 Dark foggy mansion, a brass spirit lamp in your hand and a viewfinder. Aim, CLICK, the wisp bursts
-into sparks and "+100" floats up. 11 floors, 13 wisp species + the house throwing furniture,
+into sparks and "+100" floats up. **12 floors, 14 wisp species** + the house throwing furniture,
 per-floor CURSES, an interactive SEANCE TABLE, an endless Vigil, combos, bounties, star-gated
 RELOADS, an S/A/B/C rank per floor, 3 hearts, 1-3 stars per floor, best scores saved. `#all`
 opens every floor.
@@ -26,82 +26,91 @@ opens every floor.
   gauntleted hand on the lamp, wisp hands, level-grid swatches.
 - **R19** PACING: batches of 6, progress in CAPTURES, one message lane, real thrown furniture,
   point-size clamp, wave rank for the Vigil.
-- **R20** the `.pol` CSS collision (white cards over the game for six rounds), the flattened moon
-  fill, a real VALUE pass on the wisp shader, blown-out furniture, the black gauntlet wedge, the
-  curse banner over the floor plaque, floor clutter darkened.
+- **R20** the `.pol` CSS collision, the flattened moon fill, a real VALUE pass on the wisp shader,
+  blown-out furniture, the black gauntlet wedge, the curse banner over the floor plaque.
+- **R21** responsive-first bug pass. Killed the "glowing balloon wisp": rim was 2.44x the rim
+  colour on a .34-alpha body. Dark-core pass, the never-range-clamped spirit-sense halo, plaid
+  cloth, bottle silhouette -> sleeves + cowl brim, the black lamp, the black middle-distance band.
+- **R22** ART DIRECTION. Point-blank dissolve, cloth drapery, sleeves outside the mantle, lamp
+  ramps lifted, moon key + emissive partitions, ceiling plaster, floor roughness, sepia polaroids,
+  the objective promoted, the four white "pearls" put on the robe shader.
 
-## Round 21 — bugs, controls, camera and game feel
-Responsive-first pass. Found the real cause of the "glowing balloon wisp" that 20 rounds had
-missed: the rim peaked at **2.44x** the rim colour on a body with a **.34 alpha floor** — brighter
-than the room and see-through in the middle. Dark-core pass (cloth x.58, `pow(f,3.2)` rim, alpha
-floor .58), aura shell .55 -> .22, score-float collision resolver, combo moved off the score
-lane, sense callout lane raised, lock bracket re-aimed to the middle of the silhouette, objective
-bar widened, capture bursts shrunk, menu condensed to four species.
+## Round 23 — NEW CONTENT (this round)
+Focus: real content, everything old keeps working. Played floor 1 and floor 12 with real input
+(menu, walk, aim, snap, capture, brood birth, bounty tick) and reviewed 8 PNGs.
 
-## Round 22 — ART DIRECTION (this round)
-Focus: nothing may look placeholder, flat or debug-like. Played with real input on floor 1
-(menu, walk, look, snap, sense, capture, floor grid) and reviewed eight PNGs as a harsh reviewer.
+### New content added
+1. **NEW SPECIES — BROOD (the broodmother).** `hp 2`, slow, `pts 420`, `scale 1.24`, magenta.
+   She barely moves, she SWELLS, and every 9 s she **births a SHARD** (max 4 alive). The sac and
+   its three eggs are the countdown: they light one at a time over the last 3.4 s and a pulse
+   ring grows at her hem, so the tell is readable from across the ward without a progress bar.
+   Two snaps stagger her (same armoured code path as the Warden).
+2. **NEW MECHANIC — BROOD HARVEST.** When she comes apart, **every shard she has seeded is
+   captured with her** at +220 each, with a green harvest burst and a gold float. That turns the
+   floor into a real decision: run her down first and bank the harvest, or let her fill the room
+   and chase a dozen small lights.
+3. **NEW BOUNTY TYPE — "SILENCE 2 BROODS n/2".** A fifth bonus bounty on any brood floor, on top
+   of the poltergeist one; +400 when completed.
+4. **NEW FLOOR 12 — THE ASYLUM.** 14 real wisps, par 3:30, 68 m, "unremembered". New palette:
+   rust iron, grey-green tile, sodium key, near-black brown fog — the only floor with no wood
+   tint and no green. Two broodmothers.
+5. **NEW CURSE — "THE HATCHING" (x2.2).** Broods birth twice as fast; the room floods with
+   shards, and every one is worth double when you pop a mother. Richest score in the game.
+6. **Vigil:** the brood enters the endless mix from wave 15, so the new species is reachable
+   without replaying floor 12. Menu bestiary + level grid + "NEW: BROOD" announcement are all
+   data-driven and picked it up automatically.
 
 ### The ten problems I could see, and what I did
-1. **A wisp at 1.4 m was a pale glass DOME over the entire lens with two cartoon headlights.**
-   R21 started the dissolve at 1.55 m — *inside* the figure, so a point-blank wisp was still 86%
-   opaque and 1.9 m tall at arm's length. The robe now fades `smoothstep(1.30, 3.05, dist)`, the
-   aura shell `1.5 -> 3.4`, the cowl got a `vDist` fade of its own, the eyes/eye-glow sprites and
-   the cowl brim fade out with `clamp((dist-1.55)/1.5)`. A wisp inside your personal space is now
-   a shove and a heartbeat, not a bedsheet. THEN IT CAME BACK AND I FOUND THE REAL CULPRIT: the
-   SPIRIT-SENSE halo — a 2.5-4 m additive sprite with `depthTest:false` — is never range-clamped,
-   so with Q up it painted a pale disc over half the frame at any distance. It is gated by
-   `clamp((dist-1.9)/1.9)` now, along with its scale.
-2. **The cloth rendered as a woven PLAID SWATCH.** `sin(vAng*9)` folds crossed with a
-   `sin(vY*20)` horizontal band = a grid, and with fresnel on top it looked like a checked shirt.
-   Folds are now 6 soft lobes at low contrast, the drape band is `.94 +- .06` at a third of the
-   frequency, and the vertical striations are half as deep. It reads as drapery, not fabric swatch.
-3. **THE SILHOUETTE WAS A BOTTLE.** The notes had said "fins, not sleeves" for three rounds and
-   nobody had added arms. There are now real hanging sleeves (a shared lathe: shoulder joint ->
-   tapered arm -> bell cuff) placed at **x +-0.485, i.e. OUTSIDE the 0.43-wide mantle** — the
-   first attempt was buried inside the cloak and changed nothing — plus a cowl BRIM (half-torus)
-   jutting over the face so the head has a shadow line instead of a smooth alien dome.
-4. **The lamp view-model was the darkest object in the game.** Every `shade()` ramp started at
-   `#05060a`-`#140e05`, so in a candlelit hall the thing you are holding was a black pipe. All
-   five ramps lifted a stop and a half; the blued steel is a dark BRONZE now (full blue read as
-   plumbing), and the .255 m coat sleeve that crossed the whole bottom-right corner is a .15 m cuff
-   that exits the frame.
-5. **THE MIDDLE OF EVERY HALL WAS A HARD BLACK BAND.** At moon-fill .46/.15 every partition,
-   pillar and chair back between the torch pool and the far wall rendered as a solid bar of
-   nothing, splitting the frame into lit floor / black stripe / dark ceiling. The key is .66/.26
-   and every partition carries a wall-tinted emissive, so the middle distance reads as
-   silhouettes with an edge.
-6. **The ceiling was a black plane and the top third of the frame was void.** Plaster emissive
-   .085 -> .19; the beams and the crown moulding now read against it.
-7. **The floor turned into a flat LAVENDER sheet** once the moon key came back up (exactly the
-   R20 failure mode). Boards are a stop darker and roughness .46 -> .62, so the cool light is a
-   sheen on wax instead of a purple carpet.
-8. **The captured polaroids were the brightest pixels in the frame** — two #e9e2d2 white ID cards
-   parked in the corner. Aged sepia with a brass edge, 52x66 -> 46x60.
-9. **The objective — the one thing you must always know — was smaller than the bounty list.**
-   12 px muted tan -> 14 px #f6e6bd, brighter border, more padding, a little more tracking.
-10. **Four white "pearls" floated around each wisp.** The R22 sleeve hands were first built as
-    bright basic spheres and read as floating beads at 15 m; they now use the robe shader.
+1. **TWO FLOATING WHITE PEARLS on every wisp.** R18 added "bone hands" as bright rim-coloured
+   spheres at x ±.50 — and R22 had already put cloth hands at the cuff, so every figure had FOUR
+   blobs, the two outer ones brighter than anything else in the room. The R18 pair is deleted;
+   the cloth hands are the only hands.
+2. **Every wisp had two blown-out amber HEADLIGHTS.** Additive eye sprites at scale .135 /
+   opacity .9 over a bloom threshold of .92 — at 5 m they were big soft discs, which is most of
+   why the house has read as "cartoon genie" for 22 rounds. Now .098 / .55: still two eyes at
+   20 m, no longer headlights at 5 m.
+3. **The brood's first birth ring was a 4 m pink annulus over the bottom half of the frame.**
+   `ringFx(..., flat:true)` at point-blank. It is a billboard hoop at the sac now, and the hem
+   pulse ring went from 1.5-4.1 m to .9-2.4 m at lower opacity.
+4. **The brood sac read as a glowing red ball.** Radius .44 -> .33, opacity .55 -> .42, emissive
+   cut, and the eggs shrunk to match — it is a swollen organ now, not a lantern.
+5. **The objective plate wrapped to two lines with four clauses on it** ("CAPTURE ALL 16 WISPS ·
+   NEW: BROOD · MIRRORS LIE · SWORN: ONE FLASH, BOTH"). The plate is 56vw, and when a floor
+   introduces a species only ONE hint survives — the species is the hint.
+6. **The brood hint lost the slot** to MIRRORS/SWORN, so the one mechanic a new player cannot
+   guess was never announced. It is `unshift`ed now.
+7. **Floor 12 at 16 wisps / par 3:45 was too long** for the 1-3 minute rule. Trimmed to 14
+   wisps / par 3:30 and one warden less.
+8. **A 3 m wisp filled the whole frame.** Brood scale 1.42 -> 1.24.
+9. **The floor-select swatch bar is still 4 px and invisible** — 12 floors now and you still
+   cannot tell their palettes apart from the grid. NOT FIXED (ran out of time).
+10. **Nothing in the ASYLUM looks like an asylum** — the geometry pass is shared by every floor,
+    so floor 12 is the foyer in a warmer tint. NOT FIXED (see below).
 
 ### Verified this round
-Zero console errors on: the menu, the floor grid with `#all`, and four real-input runs of floor 1
-(HUNT -> W -> drag-look -> snap -> capture -> bounty banner -> combo), plus a point-blank wisp.
+Zero console errors, 60 fps on: the menu, the floor grid with `#all` (12 tiles, correct
+targets/pars/curse lines), floor 1 (walk, aim, snap, capture, polaroid), and floor 12 (curse
+banner, 14-wisp objective, brood spawn, egg countdown, birth, shard, harvest, "SILENCE 2 BROODS
+0/2" bounty ticking).
 
 ## Still weak (start the next round here)
-- **THE ROOM IS STILL A STAGE IN A VOID.** The ceiling and the middle distance are better, but
-  the far 20 m is still unlit architecture and the hall has no foreground framing (no doorway,
-  arch, banister or hanging sheet you ever walk *under*). Biggest remaining environment weakness.
-- **THE HAND STILL READS AS AN OBJECT** — better lit, but it is still tubes on a stick with a
-  visible wrist joint; no fingers wrapping the grip.
-- **THE WISP IS BETTER BUT STILL NOT GREAT UP CLOSE.** At 4-8 m the sleeves read; at 2-3 m the
-  body is a soft blob because the whole figure is dissolving. It needs a closer-range LOD, not a
-  fade.
+- **THE WISP STILL READS AS A GENIE.** This is round 23 saying it again. At 2-8 m it is a smooth
+  translucent cone with a cone hat and two eye ovals. The hem has no rags, the shoulders have no
+  clavicle line, and the "hood" is a smooth dome over a smooth body. It needs a real silhouette
+  pass (tattered hem vertex displacement + a shoulder yoke + a closer-range LOD), not another
+  colour tweak. 22 rounds of notes have circled this.
+- **FLOOR 12 IS THE FOYER IN A WARMER TINT.** The Asylum has no tile, no iron bedframes, no
+  caged bulbs, no barred doors. `buildLevel` is one shared generator; per-floor set dressing is
+  the single biggest missing feature in the game.
+- **THE HAND STILL READS AS AN OBJECT** — tubes on a stick, visible wrist joint, no fingers.
 - **THE SEANCE TABLE HAS STILL NEVER BEEN SEEN IN PLAY** — no teleport hook to stand at it.
 - **SCREECH AND VEIL ARE STILL UNVERIFIED** visually (never saw a maw open or a veil fold).
-- **BLOWOUTS:** a flash-snap or a nearby chandelier still blooms to a white sun in the middle of
-  the frame; the bloom threshold needs to ride the exposure.
-- **FLOOR 11 IS STILL SATURATED SICK GREEN** and floors 5/11 share it.
-- **THE LEVEL-SELECT GRID IS A WALL OF TEXT** with an empty bottom half; the swatch bar is 4 px.
-- **NO NEW REWARD STRUCTURE** beyond three star-gated reloads; **AUDIO IS ALL STINGS** (the
-  procedural score has never been heard in a review); **THE DIFFICULTY CURVE IS STILL LINEAR IN
-  COUNT**; **THE POLTERGEIST THROW IS STILL HARD TO READ** in the dark.
+- **BLOWOUTS:** a flash-snap or a nearby chandelier still blooms to a white sun mid-frame.
+- **FLOAT TEXT IS 27 px AND CENTRED** — "STRUCK BY THE HOUSE" + "COMBO LOST · FLASH JAMMED"
+  stacked over the reticle covers the thing you are shooting at. It needs to shrink and offset.
+- **THE LEVEL-SELECT GRID IS A WALL OF TEXT** and the palette swatch is 4 px.
+- **AUDIO IS ALL STINGS** (the procedural score has never been heard in a review).
+- **THE BROOD HAS NOT BEEN PLAYED FOR REAL** — only via a debug spawn. Its AI (slow, `aggro 8`)
+  has never been tested against a real player at floor-12 pacing, and the shard harvest has not
+  been checked for score inflation (4 kids x 220 x 2.2 = ~1900 off one wisp).
+- **THE DIFFICULTY CURVE IS STILL LINEAR IN COUNT.**
