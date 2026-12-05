@@ -2,97 +2,82 @@
 
 R1 start screen, fences, collisions, mud, wheat rebuild, grain economy, barn
 guidance, minimap, day timer + ranks, driving feel, audio, camera re-tune.
-R2 (kept): full art pass - ACES + bloom, brighter wheat, stubble, steep 3/4
-chase cam + sight-line guard, new skies, mountains/clouds/trees/pond/windmill/
-yard props, glassmorphism HUD. R3/R4 (kept): campaign with shapes, stars,
-skins, localStorage, golden sheaves, chain multiplier, popups, per-level goals
-and clocks. R5 (kept): slim wheat stalks, plots enlarged, sky/fog matched,
-neighbouring farms + hedgerows. R6 (kept): camera rebuilt, wheat tuft v2, own
-stubble mesh, fog/horizon retune, steering authority. R7 (kept): material pass
-(MeshPhong + specular), light rig with a shadow box that rides the harvester,
-wheat tuft v3 with baked root-to-tip colour, GL-point dust pool (no more
-particle cubes), tilled soil texture, horizon pushed to haze, HUD tightened.
+R2 full art pass (ACES + bloom, brighter wheat, stubble, chase cam, skies,
+mountains/clouds/trees/pond/windmill, glassmorphism HUD). R3/R4 campaign with
+shapes, stars, skins, localStorage, golden sheaves, chain multiplier, popups,
+per-level goals and clocks. R5 slim stalks, bigger plots, sky/fog matched,
+neighbour farms + hedgerows. R6 camera rebuilt, tuft v2, own stubble mesh,
+steering authority. R7 material pass, riding shadow box, tuft v3, GL-point dust
+pool, tilled soil texture, HUD tightened. R8 crows (a moving hazard), night
+stage + headlights + fireflies, 4 new levels (14 total), level-start beat,
+wheat rebuilt as a canopy, darker stubble, crow HUD row + minimap dots.
 
-## Round 8 (this round) - focus: NEW CONTENT
-Playtested with 12 screenshots: menu, level select (14 fields), intro swoop,
-first seconds of driving, turning, level 5 (crows), night mode, sunset boulder
-field, overview.
+## Round 9 (this round) - focus: fun, depth, readability
+Playtested with 13 screenshots: menu, level select, intro swoop, first seconds
+of driving, turning, mid-level, overview, level 5 with the flock, sunset, night.
 
 ### The 10 worst problems at the start of the round
-1. **The campaign had no new ideas after level 4.** Rocks, bales, mud and
-   sheaves were the whole content list; levels 5-10 were the same four things
-   in a different shape.
-2. **Nothing in the world ever moved or reacted.** No enemy, no hazard that
-   looks back at you; the only "game" was a timer.
-3. **The wheat read as a field of small palm trees** - 9 tall thin stems with
-   5 long fronds per plant, gaps everywhere, so the canopy never closed and the
-   soil showed through.
-4. **Cut ground read as a scatter of white paper.** The stubble tufts were pale
-   (L 0.58-0.75), tall and thin, so the swath looked like litter, not cut stubble.
-5. **There was no level-start beat** - the machine just appeared and the clock
-   started while the camera was still flying in.
-6. **Only two skies** (day / sunset) although the combine already had headlights
-   and a beacon; night was the obvious missing stage.
-7. **The crows-free HUD had no way to show a threat** - only goal / tank / field
-   / clock rows.
-8. **The minimap could not show anything but static props**, so moving hazards
-   would have been invisible.
-9. **The combine had no sense of place at night** - no light cones, no lamp
-   pool on the crop.
-10. **`window.__h` debug hook and the leftover `dbg` counters were still shipped.**
+1. **A cut swath was a bare brown trench.** Nothing was left lying on the
+   ground, so two minutes of work looked like *less* wheat, not a harvest.
+2. **Golden sheaves rendered as tall white poles** stuck in the field. The
+   additive light pillar was opaque-looking and read as a bug, not a pickup.
+3. **The goal bar sat at 0% for the first half of every level.** Grain in the
+   tank was invisible on the goal meter, so the main objective gave no feedback
+   until you reached the barn 60 m away.
+4. **Crows were unreadable** - small black darts, no light on them, invisible
+   against dark cut soil.
+5. **"PECK!" popups were pale pink** with a weak outline: unreadable over gold.
+6. **The chase camera was too low and too tight**: you saw the back of a green
+   box and never the swath you were laying or the crop ahead.
+7. **Field-cut progress had no celebration** - only a thin HUD bar moved.
+8. **Night was murky**: the crop went olive and everything turned grey.
+9. **Loads were never shown**, so there was no sense of "that was my third
+   load" and no reward rhythm across a level.
+10. **The windrow/canopy had no tonal separation** - the wheat, the soil and
+    the cut ground were all within a few percent of lightness.
 
 ### What changed
-- **NEW: crows.** A flock (per-level `crows` count) lands on the standing crop.
-  A perched crow pecks a cell every few seconds; that cell is cut with **no
-  grain in the tank**, feathers fly and a "PECK!" popup shows. Drive the header
-  within 11 m and the whole flock explodes off in every direction - bonus score
-  (60 x mult each), feather + dust burst, chime, camera shake. The flock keeps
-  respawning while there is crop left, but its total damage is capped at 3% of
-  the plot (`peckAllowance`) so it can never make a level unwinnable. Crows are
-  two InstancedMeshes (body + a dihedral V built with `mergeGeometries`) so the
-  flap is a per-instance x-scale, and they are 1.6x scaled to read above the
-  canopy.
-- **NEW: night stage + headlights.** A third `looks.night` (deep blue sky, cool
-  moon sun, dark hemi, tight fog), a hashed star field in the sky shader behind
-  `uStars`, additive headlight cones parented to the cab, a soft lamp pool on
-  the crop, 130 blinking fireflies as one Points cloud, and a **Night** button
-  next to Day / Sunset.
-- **NEW: 4 levels, 14 total.** 5 Crow Panic, 9 Night Shift, 10 The Triangle
-  (new `tri` headland shape in `inShape`/`shapeBox`), 13 Midnight Master
-  (full field, night, 16 crows). Existing levels 4-14 now carry crows so the
-  mechanic is introduced before it is tested. Level select, stars, skins and
-  unlocks all scale to 42 stars automatically.
-- **NEW: level-start beat.** `state.intro` = 2 s: the camera swoops down from 62
-  units up into the chase rig (damp lambda 1.5), driving and auto-drive are
-  locked, the clock does not run, and the level name / goal / crow count are
-  toasted before a "GO!" chime.
-- **Wheat rebuilt as a canopy.** 11 short fat near-upright stems (was 9 tall
-  thin ones) + 7 wide low leaves, instance scale 2.5-3.15 (was 1.8-2.35) and a
-  shorter height range, so plants overlap into a continuous golden canopy
-  instead of scattered palms.
-- **Stubble rebuilt**: shorter, wider, darker straw plus a flat basal plate;
-  `COL_CUT` pushed from L 0.58-0.75 down to 0.36-0.51 so a cut swath reads as
-  cut ground.
-- **HUD**: a "Crows in crop" row (green / amber / red by pressure), a crow
-  warning in the hint bar, and dark red-ringed dots for perched crows on the
-  minimap.
+- **NEW: a windrow system.** Every cell the header cuts now leaves a low
+  faceted straw mound (one extra InstancedMesh, `windMesh`, icosahedron +
+  offset clump, ~40 tris/cell, no shadow pass). Consecutive passes join into a
+  continuous golden ridge, so the swath you have laid is instantly readable
+  from the chase camera and the plot visibly changes as you work. Crow pecks
+  leave the same ridge, so stolen crop is visible too. Deterministic per-cell
+  yaw/size so it looks hand-laid, not tiled. Colour pushed to a warmer, darker
+  gold (H .10-.12, L .29-.42) so it separates from both crop and soil.
+- **Sheaves rebuilt.** The 16-unit additive pillar is gone. A sheaf is now a
+  real bundle - 9 leaning stalks, a core, a red twine torus and a grain ear -
+  plus two crossed quads with a canvas radial-gradient halo (additive, no
+  depth write). It reads as a glowing pickup instead of a white post.
+- **Goal meter now always moves.** A hatched ghost segment
+  (`#goalGhost`) shows delivered + grain currently in the tank, over the solid
+  delivered fill, and the goal line appends the load count.
+- **Milestones.** 25 / 50 / 75 / 100% of the plot fires a big popup, a chime,
+  hit-stop, camera shake, a straw burst and a score bonus (400/900/1400/2500).
+- **Crows**: instance scale 1.6 -> 2.05, lighter wing material, and a new pale
+  belly InstancedMesh so the silhouette breaks against dark ground. `.pop.bad`
+  is now white with a heavy red outline.
+- **Camera**: CAM_Y 15.6 -> 17.4, CAM_D 21.5 -> 23.5, CAM_A 15 -> 19, look
+  height 3.8 -> 3.0. You now see the header, the swath and the standing crop.
+- **Night** lifted: sun 0.62 -> 0.85, hemi 0.5 -> 0.78 with a warmer ground
+  bounce, so the crop is gold and not olive under the headlights.
 
 ### Still weak (start the next round here)
-- **No second moving hazard.** Traffic on the dirt road (a rival tractor or a
-  hay truck) is the obvious next "enemy type"; crows are the only live thing.
-- **The triangle level's headland is hard to read** - the plot edge is a hard
-  shape boundary with no fence or hedge along it, so it looks like the wheat was
-  clipped with scissors.
-- **Crows are still small dark darts** at chase distance; they need a white
-  belly patch or a brighter wing edge to pop against dark cut soil, and the
-  scatter VFX could use a few more feathers.
-- **Night is playable but murky**: the crop goes olive and the boulders turn
-  into grey slabs. A cooler ambient plus a warm rim from the beacon would fix it.
-- **Boulders read as flat grey litter** from the chase cam - they need a darker
-  base, a mossy top and a shadow decal to sit in the ground.
-- **No windrow ridge** left along each pass; the stubble alone still undersells
-  the harvest.
-- **The combine is still a green box from behind** (cab, auger and grain tank do
-  not read at chase distance).
-- (`window.__h` and the debug hit counters were removed this round.)
-- Sound mix is still unverifiable headless.
+- **The core loop is still "drive in a straight line for two minutes".** There
+  is exactly one moving hazard (crows). A rival tractor on the dirt road, a
+  runaway hay trailer, or a wandering bull would add the missing variety.
+- **No reason to replay a finished field.** Best score/time is stored but there
+  is no medal chase, no daily challenge, no "beat your own run" ghost.
+- **The combine still reads as a green box from behind.** The cab, grain tank
+  and auger do not silhouette; a taller, narrower cab + a visible full tank
+  would fix it.
+- **Boulders are still flat grey litter** and the triangle headland still has
+  no fence or hedge along its cut edge.
+- **No windrow *ridge* on the headland turns** - the U-turns leave a gap in the
+  swath pattern that looks unfinished.
+- **The grass outside the fence is a flat untextured green** and the plot is a
+  small island in a lot of empty ground; neighbouring fields are far away.
+- **Sound mix is still unverifiable headless** (engine, chop, chime, alarm all
+  exist but nothing has been heard).
+- **Auto drive is still the only way to see the whole pattern**; there is no
+  "next row" guide line drawn on the crop for the player.

@@ -30,6 +30,11 @@
     box-shadow: inset 0 2px 4px rgba(0,0,0,.55) }
   .bar > i { display: block; height: 100%; width: 0%; border-radius: 6px; transition: width .16s linear;
     background-image: linear-gradient(180deg, rgba(255,255,255,.42), rgba(255,255,255,0) 46%) }
+  /* the hatched part of the goal bar is grain already cut but not yet delivered,
+     so the goal moves every second instead of sitting at 0% until the barn */
+  #goalGhost { position: absolute; left: 0; top: 0; height: 100%; width: 0%;
+    background-image: repeating-linear-gradient(45deg, rgba(255,232,150,.9) 0 4px, rgba(255,190,60,.30) 4px 9px);
+    transition: width .16s linear }
   #tankFill { background-color: #ff9800; background-image: linear-gradient(180deg, rgba(255,255,255,.42), rgba(255,255,255,0) 46%), linear-gradient(90deg, #ffd54f, #ff8f00) }
   #fieldFill { background-color: #00b894; background-image: linear-gradient(180deg, rgba(255,255,255,.42), rgba(255,255,255,0) 46%), linear-gradient(90deg, #9be15d, #00b894) }
   #dayFill { background-color: #ffb300; background-image: linear-gradient(180deg, rgba(255,255,255,.42), rgba(255,255,255,0) 46%), linear-gradient(90deg, #ffe082, #ff8f00) }
@@ -168,7 +173,9 @@
     transform: translate(-50%, 0) }
   .pop.big { font-size: 30px; color: #fff; text-shadow: 0 3px 0 #a8560a, 0 0 18px rgba(255,180,40,.9) }
   .pop.good { color: #9be15d; text-shadow: 0 2px 0 #2f5c1a, 0 3px 10px rgba(0,0,0,.6) }
-  .pop.bad { color: #ff8f6b; text-shadow: 0 2px 0 #6b1a0a }
+  .pop.bad { color: #fff; font-size: 24px;
+    text-shadow: 0 3px 0 #a02a10, 2px 0 0 #8a2209, -2px 0 0 #8a2209, 0 -2px 0 #8a2209,
+      0 5px 16px rgba(0,0,0,.85) }
   @keyframes popUp {
     0% { opacity: 0; transform: translate(-50%, 6px) scale(.7) }
     18% { opacity: 1; transform: translate(-50%, -6px) scale(1.12) }
@@ -191,7 +198,7 @@
     <div id="sub">LEVEL 1 &middot; FIRST FURROW</div>
     <div class="lbl">GOAL &middot; GRAIN DELIVERED</div>
     <div class="row"><span id="goalTxt">0.0 / 8.0 t</span><b id="goalPct">0%</b></div>
-    <div class="bar"><i id="goalFill" style="background-color:#ffcf3a;background-image:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,0) 46%),linear-gradient(90deg,#ffe082,#ff8f00)"></i></div>
+    <div class="bar" style="position:relative"><i id="goalGhost"></i><i id="goalFill" style="position:relative;background-color:#ffcf3a;background-image:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,0) 46%),linear-gradient(90deg,#ffe082,#ff8f00)"></i></div>
     <div class="lbl" style="margin-top:6px">GRAIN TANK</div>
     <div class="row"><span id="tankTxt">0.0 / 10.0 t</span><span id="tankPct">0%</span></div>
     <div class="bar"><i id="tankFill"></i></div>
@@ -1172,10 +1179,25 @@ const stubGeo = mergeBlades([
   [0.46, 0.06, 0.30, 0, 0.03, 0, 0.4, 0]
 ], [0.34, 0.24, 0.11], [0.78, 0.66, 0.38], [1, 1, 1]);
 
+/* the windrow: a low mound of cut straw left lying along every pass.  Without
+   it a cut swath is just a brown trench and the harvest reads as "nothing
+   here".  One flat instance per cell, so the mounds join into a continuous
+   golden ridge that follows the header. */
+const windGeo = (() => {
+  const a = new THREE.IcosahedronGeometry(1, 0);
+  a.scale(1, 0.34, 1.15); a.translate(0, 0.24, 0);
+  const b = new THREE.IcosahedronGeometry(0.62, 0);
+  b.scale(1.5, 0.4, 0.8); b.rotateY(0.7); b.translate(0.3, 0.16, -0.2);
+  return mergeGeometries([a, b]);
+})();
 const matHead = windMaterial({ emissive: 0x2a1a04, vertexColors: true });
 const stalkMesh = new THREE.InstancedMesh(stalkGeo, windMaterial({ vertexColors: true }), COUNT);
 const headMesh = new THREE.InstancedMesh(headGeo, matHead, COUNT);
 const stubMesh = new THREE.InstancedMesh(stubGeo, windMaterial({ vertexColors: true }), COUNT);
+const windMesh = new THREE.InstancedMesh(windGeo,
+  M(0xffffff, { shininess: 4, specular: 0x151007 }), COUNT);
+windMesh.castShadow = false; windMesh.receiveShadow = false;
+windMesh.frustumCulled = false;
 /* only the grain ears cast shadow: the stems are hidden inside the canopy and
    doubling the shadow pass for them cost 20 fps for nothing */
 stalkMesh.castShadow = false; headMesh.castShadow = true;
@@ -1183,11 +1205,12 @@ stalkMesh.castShadow = false; headMesh.castShadow = true;
    frames and the effect is invisible under a dense crop */
 stalkMesh.receiveShadow = headMesh.receiveShadow = stubMesh.receiveShadow = false;
 stalkMesh.frustumCulled = headMesh.frustumCulled = stubMesh.frustumCulled = false;
-world.add(stalkMesh, headMesh, stubMesh);
+world.add(stalkMesh, headMesh, stubMesh, windMesh);
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 const _v = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
 const COL_STALK = new THREE.Color(), COL_HEAD = new THREE.Color(), COL_CUT = new THREE.Color();
+const COL_WIND = new THREE.Color();
 
 function paintWheat(i) {
   const x = wx[i], z = wz[i];
@@ -1210,9 +1233,13 @@ function paintWheat(i) {
   const c1 = 0.5 + 0.5 * Math.sin(i * 2.399 + 0.7);
   const c2 = (Math.sin(i * 41.11) * 12345.6789) % 1;
   COL_CUT.setHSL(0.095 + c1 * 0.03, 0.6 + c1 * 0.25, 0.36 + c1 * 0.12 + (c2 < 0.4 ? -0.06 : 0.03));
+  /* windrow straw: warm pale gold, a touch brighter than the standing crop so
+     the swath reads instantly against the dark soil bed */
+  COL_WIND.setHSL(0.102 + c1 * 0.022, 0.72 + c1 * 0.2, 0.29 + c1 * 0.09 + (c2 < 0.4 ? -0.04 : 0.035));
   stalkMesh.setColorAt(i, COL_STALK);
   headMesh.setColorAt(i, COL_HEAD);
   stubMesh.setColorAt(i, COL_CUT);
+  windMesh.setColorAt(i, COL_WIND);
 }
 
 const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -1223,6 +1250,7 @@ function setWheat(i) {
     stalkMesh.setMatrixAt(i, _m);
     headMesh.setMatrixAt(i, _m);
     stubMesh.setMatrixAt(i, _m);
+    windMesh.setMatrixAt(i, _m);
     return;
   }
   const cut = isCut[i] === 1;
@@ -1237,6 +1265,16 @@ function setWheat(i) {
     stubMesh.setMatrixAt(i, _m);
     stalkMesh.setMatrixAt(i, ZERO_M);
     headMesh.setMatrixAt(i, ZERO_M);
+    /* the windrow mound: a deterministic yaw + size so the ridge looks hand
+       laid rather than tiled */
+    const wr = ((i * 2654435761) % 997) / 997;
+    _e.set(0, wr * 6.28, 0);
+    _q.setFromEuler(_e);
+    _v.set(wx[i] + (wr - 0.5) * 0.5, GROUND_Y - 0.02, wz[i] + ((i * 7 % 11) / 11 - 0.5) * 0.5);
+    const wsc = 1.22 + wr * 0.2;
+    _s.set(wsc, 0.6 + wr * 0.22, wsc);
+    _m.compose(_v, _q, _s);
+    windMesh.setMatrixAt(i, _m);
     return;
   }
   const sy = wh[i];
@@ -1247,6 +1285,7 @@ function setWheat(i) {
   _m.compose(_v, _q, _s);
   headMesh.setMatrixAt(i, _m);
   stubMesh.setMatrixAt(i, ZERO_M);
+  windMesh.setMatrixAt(i, ZERO_M);
 }
 
 /* deterministic rng so every level always looks the same */
@@ -1324,10 +1363,11 @@ function buildWheat(lv) {
   }
   stalkMesh.instanceMatrix.needsUpdate = true;
   headMesh.instanceMatrix.needsUpdate = true;
-  stubMesh.instanceMatrix.needsUpdate = true;
+  stubMesh.instanceMatrix.needsUpdate = windMesh.instanceMatrix.needsUpdate = true;
   stalkMesh.instanceColor.needsUpdate = true;
   headMesh.instanceColor.needsUpdate = true;
   stubMesh.instanceColor.needsUpdate = true;
+  if (windMesh.instanceColor) windMesh.instanceColor.needsUpdate = true;
   const bb = shapeBox(sh);
   bedMesh.scale.set(bb[0] * 2 / (N * S + 5), 1, bb[1] * 2 / (N * S + 5));
 }
@@ -1354,13 +1394,30 @@ let rockMesh, fbaleMesh, mudMesh, sheafMesh, sheafGlow, sheafBeam;
   mudMesh = new THREE.InstancedMesh(mg,
     M(0x5b4526, { transparent: true, opacity: 0.82, depthWrite: false }), 30);
   mudMesh.frustumCulled = false;
-  const sg = mergeBoxes([
-    [0.62, 1.7, 0.62, 0, 0.85, 0],
-    [1.05, 0.55, 1.05, 0, 1.35, 0],
-    [0.85, 0.45, 0.85, 0, 0.35, 0],
-    [1.5, 0.22, 0.3, 0, 0.95, 0]
-  ]);
-  sheafMesh = new THREE.InstancedMesh(sg, M(0xffc21e, { emissive: 0xa86a00 }), 24);
+  /* a bundle of standing stalks tied with a red twine: a cone of thin spikes,
+     not a stack of boxes, so it reads as a sheaf of wheat */
+  const sg = (() => {
+    const parts = [];
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * Math.PI * 2;
+      const g = new THREE.BoxGeometry(0.17, 2.5, 0.17);
+      g.translate(0, 1.2, 0);
+      g.rotateZ(Math.cos(a) * 0.30); g.rotateX(-Math.sin(a) * 0.30);
+      g.translate(Math.cos(a) * 0.24, 0.05, Math.sin(a) * 0.24);
+      parts.push(g);
+    }
+    const core = new THREE.CylinderGeometry(0.52, 0.66, 1.5, 9);
+    core.translate(0, 0.8, 0);
+    parts.push(core);
+    const band = new THREE.TorusGeometry(0.62, 0.14, 6, 12);
+    band.rotateX(Math.PI / 2); band.translate(0, 0.95, 0);
+    parts.push(band);
+    const ear = new THREE.SphereGeometry(0.42, 7, 5);
+    ear.scale(1, 1.7, 1); ear.translate(0, 2.35, 0);
+    parts.push(ear);
+    return mergeGeometries(parts);
+  })();
+  sheafMesh = new THREE.InstancedMesh(sg, M(0xffc21e, { emissive: 0x6a3d00 }), 24);
   sheafMesh.castShadow = true;
   sheafMesh.frustumCulled = false;
   const gg = new THREE.RingGeometry(1.7, 2.5, 22);
@@ -1370,20 +1427,27 @@ let rockMesh, fbaleMesh, mudMesh, sheafMesh, sheafGlow, sheafBeam;
     depthWrite: false, blending: THREE.AdditiveBlending
   }), 24);
   sheafGlow.frustumCulled = false;
-  /* a light pillar so a sheaf can be spotted over the wheat canopy */
-  const bg2 = new THREE.CylinderGeometry(0.35, 0.8, 16, 9, 6, true);
-  bg2.translate(0, 8, 0);
-  { /* fade the pillar out with height (additive black = invisible) */
-    const pos = bg2.attributes.position, col = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i++) {
-      const f = Math.pow(1 - clamp(pos.getY(i) / 16, 0, 1), 2.4) * 0.5;
-      col[i * 3] = f; col[i * 3 + 1] = f * 0.86; col[i * 3 + 2] = f * 0.42;
-    }
-    bg2.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  }
+  /* a soft halo so a sheaf can be spotted over the wheat canopy: two crossed
+     quads with a radial gradient.  (A solid light pillar read as a white post
+     stuck in the field, which is the opposite of what we want.) */
+  const glowTex = canvasTex(128, (g, s) => {
+    const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    gr.addColorStop(0, 'rgba(255,236,170,0.95)');
+    gr.addColorStop(0.32, 'rgba(255,196,70,0.42)');
+    gr.addColorStop(0.7, 'rgba(255,150,30,0.10)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, s, s);
+  });
+  glowTex.wrapS = glowTex.wrapT = THREE.ClampToEdgeWrapping;
+  const bg2 = (() => {
+    const q1 = new THREE.PlaneGeometry(7, 8);
+    q1.translate(0, 3.2, 0);
+    const q2 = q1.clone(); q2.rotateY(Math.PI / 2);
+    return mergeGeometries([q1, q2]);
+  })();
   sheafBeam = new THREE.InstancedMesh(bg2, new THREE.MeshBasicMaterial({
-    color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.5, side: THREE.DoubleSide,
-    depthWrite: false, blending: THREE.AdditiveBlending
+    map: glowTex, color: 0xffcf6a, transparent: true, opacity: 0.85,
+    depthWrite: false, blending: THREE.AdditiveBlending, fog: false
   }), 24);
   sheafBeam.frustumCulled = false;
   world.add(rockMesh, fbaleMesh, mudMesh, sheafMesh, sheafGlow, sheafBeam);
@@ -1509,7 +1573,7 @@ function inMud(x, z) {
    slowly rots away under your nose.  Drive the header through the flock and it
    explodes off in every direction - bonus points, feathers everywhere. */
 const crowList = [];
-let crowBody, crowWing;
+let crowBody, crowWing, crowBelly;
 let crowRespawn = 0, crowEaten = 0, crowScared = 0;
 {
   const bg = mergeBoxes([
@@ -1526,13 +1590,17 @@ let crowRespawn = 0, crowEaten = 0, crowScared = 0;
     const w2 = w1.clone(); w2.rotateY(Math.PI);
     return mergeGeometries([w1, w2]);
   })();
+  /* a pale belly patch: a crow is a black speck against dark cut soil unless
+     something bright breaks its silhouette */
+  const bl = mergeBoxes([[0.34, 0.14, 0.66, 0, -0.14, 0.02]]);
   crowBody = new THREE.InstancedMesh(bg, M(0x14171d, { shininess: 26, specular: 0x2a2f3a }), 24);
-  crowWing = new THREE.InstancedMesh(wg, M(0x232833, { shininess: 12 }), 24);
+  crowWing = new THREE.InstancedMesh(wg, M(0x2b313d, { shininess: 12 }), 24);
+  crowBelly = new THREE.InstancedMesh(bl, M(0xdfe6ef, { emissive: 0x2a3038 }), 24);
   crowBody.castShadow = crowWing.castShadow = true;
-  crowBody.frustumCulled = crowWing.frustumCulled = false;
-  world.add(crowBody, crowWing);
+  crowBody.frustumCulled = crowWing.frustumCulled = crowBelly.frustumCulled = false;
+  world.add(crowBody, crowWing, crowBelly);
 }
-const CROW_S = 1.6;                 // crows have to be big enough to see in the crop
+const CROW_S = 2.05;                // crows have to be big enough to see in the crop
 function freeCell(minDist, maxTries) {
   const hx = harv.position.x, hz = harv.position.z;
   for (let t = 0; t < (maxTries || 120); t++) {
@@ -1573,7 +1641,7 @@ function peckCell(cr) {
   headMesh.setColorAt(c, COL_CUT);
   stubMesh.setColorAt(c, COL_CUT);
   stalkMesh.instanceMatrix.needsUpdate = headMesh.instanceMatrix.needsUpdate =
-    stubMesh.instanceMatrix.needsUpdate = true;
+    stubMesh.instanceMatrix.needsUpdate = windMesh.instanceMatrix.needsUpdate = true;
   stalkMesh.instanceColor.needsUpdate = headMesh.instanceColor.needsUpdate =
     stubMesh.instanceColor.needsUpdate = true;
   mapCell(c);
@@ -1615,7 +1683,7 @@ function scareCrows(cr) {
 }
 function crowStep(dt) {
   const n = lv().crows | 0;
-  if (!n) { crowBody.count = crowWing.count = 0; return; }
+  if (!n) { crowBody.count = crowWing.count = crowBelly.count = 0; return; }
   let w = 0;
   for (let i = 0; i < crowList.length; i++) {
     const c = crowList[i];
@@ -1635,6 +1703,7 @@ function crowStep(dt) {
       _v.set(c.x, c.y + c.hop * 0.5, c.z);
       _q.setFromEuler(_e.set(0, c.ph + Math.sin(clockT * 0.7 + c.ph) * 0.5, 0));
       crowBody.setMatrixAt(w, _m.compose(_v, _q, _s.set(CROW_S, CROW_S, CROW_S)));
+      crowBelly.setMatrixAt(w, _m);
       _q.setFromEuler(_e.set(0, c.ph + Math.sin(clockT * 0.7 + c.ph) * 0.5, 0));
       crowWing.setMatrixAt(w, _m.compose(_v, _q, _s.set(flap * 3.4 * CROW_S, CROW_S, CROW_S)));
       w++;
@@ -1649,11 +1718,13 @@ function crowStep(dt) {
     _v.set(c.x, c.y, c.z);
     _q.setFromEuler(_e.set(-0.5, Math.atan2(c.vx, c.vz), 0));
     crowBody.setMatrixAt(w, _m.compose(_v, _q, _s.set(CROW_S * 1.2, CROW_S * 1.2, CROW_S * 1.2)));
+    crowBelly.setMatrixAt(w, _m);
     crowWing.setMatrixAt(w, _m.compose(_v, _q, _s.set(Math.max(0.2, Math.abs(flap)) * 3.2 * CROW_S, CROW_S, CROW_S)));
     w++;
   }
-  crowBody.count = crowWing.count = w;
-  crowBody.instanceMatrix.needsUpdate = crowWing.instanceMatrix.needsUpdate = true;
+  crowBody.count = crowWing.count = crowBelly.count = w;
+  crowBody.instanceMatrix.needsUpdate = crowWing.instanceMatrix.needsUpdate =
+    crowBelly.instanceMatrix.needsUpdate = true;
   /* the flock keeps coming back while there is crop left to eat */
   crowRespawn -= dt;
   if (crowRespawn <= 0) {
@@ -2189,6 +2260,7 @@ const ui = {
   doneTitle: $('doneTitle'), doneMsg: $('doneMsg'), sField: $('sField'), sTime: $('sTime'),
   sLoads: $('sLoads'), sTon: $('sTon'), bKeep: $('bKeep'), bAuto: $('bAuto'), sScore: $('sScore'),
   sub: $('sub'), goalTxt: $('goalTxt'), goalPct: $('goalPct'), goalFill: $('goalFill'),
+  goalGhost: $('goalGhost'),
   score: $('score'), comboWrap: $('comboWrap'), comboTxt: $('comboTxt'), comboFill: $('comboFill'),
   crowRow: $('crowRow'), crowTxt: $('crowTxt'),
   pops: $('pops'), lvGrid: $('lvGrid'), lvInfo: $('lvInfo'), skinRow: $('skinRow'), starBar: $('starBar'),
@@ -2201,8 +2273,15 @@ const state = {
   cut: 0, tank: 0, tankCap: 600, loads: 0, tonnes: 0, delivered: 0,
   left: 150, used: 0, score: 0, combo: 0, comboT: 0, mult: 1,
   lv: 0, started: false, finished: false, over: false,
-  speed: 0, heading: 0, steer: 0, thr: 0, mud: 0, warnT: 0, intro: 0
+  speed: 0, heading: 0, steer: 0, thr: 0, mud: 0, warnT: 0, intro: 0, _miles: []
 };
+/* field-cut milestones: each one pays a bonus and throws a celebration */
+const MILES = [
+  { f: 0.25, t: 'QUARTER FIELD!', b: 400 },
+  { f: 0.5, t: 'HALF AWAY!', b: 900 },
+  { f: 0.75, t: 'THREE QUARTERS!', b: 1400 },
+  { f: 0.999, t: 'FIELD STRIPPED!', b: 2500 }
+];
 let unloading = false, pipeSwing = 0, pipeYaw = Math.PI, pipePitch = 0;
 let shake = 0, lastBump = 0, hitStop = 0, timeScale = 1, cutShake = 0;
 let camMode = 'follow';
@@ -2490,7 +2569,7 @@ const looks = {
          sun: 0xff9646, si: 2.75, hs: 0xffb287, hg: 0x6e4529, hi: 0.72, em: 0xf2a077,
          pos: [-250, 74, -70], glow: 2.4, expo: 1.0 },
   night: { top: 0x050a1e, hor: 0x1d2b52, fog: 0x18244a, near: 130, far: 620,
-         sun: 0xa8c4ff, si: 0.62, hs: 0x3d5a9c, hg: 0x1e2a1c, hi: 0.5, em: 0x36436e,
+         sun: 0xbcd2ff, si: 0.85, hs: 0x5a78bd, hg: 0x35341f, hi: 0.78, em: 0x36436e,
          pos: [180, 120, 90], glow: 0.55, expo: 1.22 }
 };
 const SUN_OFF = new THREE.Vector3();
@@ -2555,7 +2634,7 @@ let cineAngle = 0, camFov = 58, camZoom = 1;
    high enough to see over the crop, and aimed far enough ahead that the sky
    and the horizon stay in shot (the old rig pitched 29 deg down, which put the
    horizon above the top of the screen - no sky at all). */
-const CAM_Y = 15.6, CAM_D = 21.5, CAM_A = 15, CAM_X = 5.5;
+const CAM_Y = 17.4, CAM_D = 23.5, CAM_A = 19, CAM_X = 5.0;
 const wantPos = new THREE.Vector3(), wantLook = new THREE.Vector3();
 
 const BLOCKERS = [
@@ -2601,7 +2680,7 @@ function updateCamera(dt) {
     const D = (CAM_D + Math.abs(state.speed) * 0.24) * camZoom;
     wantPos.set(harv.position.x - sn * D + cs * CAM_X, CAM_Y + Math.abs(state.speed) * 0.055,
       harv.position.z - cs * D - sn * CAM_X);
-    wantLook.set(harv.position.x + sn * CAM_A - cs * 1.2, 3.8, harv.position.z + cs * CAM_A + sn * 1.2);
+    wantLook.set(harv.position.x + sn * CAM_A - cs * 1.2, 3.0, harv.position.z + cs * CAM_A + sn * 1.2);
   } else if (camMode === 'over') {
     wantPos.set(0, 138, 142);
     wantLook.set(0, 0, -22);
@@ -2805,7 +2884,7 @@ function harvestStep(now) {
   }
   stalkMesh.instanceMatrix.needsUpdate = true;
   headMesh.instanceMatrix.needsUpdate = true;
-  stubMesh.instanceMatrix.needsUpdate = true;
+  stubMesh.instanceMatrix.needsUpdate = windMesh.instanceMatrix.needsUpdate = true;
   stalkMesh.instanceColor.needsUpdate = true;
   headMesh.instanceColor.needsUpdate = true;
   stubMesh.instanceColor.needsUpdate = true;
@@ -2830,6 +2909,25 @@ function harvestStep(now) {
      being cut, scaled by how fast we are eating it */
   cutShake = Math.min(1, cutShake + 0.16 + n * 0.05);
   state.cut += n;
+  /* field milestones: a chime, a popup and a burst so the plot visibly
+     progresses instead of only moving a thin HUD bar */
+  const frac = state.cut / Math.max(1, needTotal);
+  for (const ms of MILES) {
+    if (frac >= ms.f && state._miles.indexOf(ms.f) < 0) {
+      state._miles.push(ms.f);
+      popup(ms.t, px, 7.5, pz, 'big');
+      audio.chime();
+      shake = Math.max(shake, 0.3);
+      hitStop = Math.max(hitStop, 0.05);
+      state.score += ms.b;
+      for (let s = 0; s < 26; s++) {
+        const a = rnd(0, 6.28);
+        strawPool.spawn(px + Math.cos(a) * 5, GROUND_Y + rnd(1, 3), pz + Math.sin(a) * 5,
+          Math.cos(a) * rnd(4, 11), rnd(6, 14), Math.sin(a) * rnd(4, 11),
+          rnd(0.8, 1.5), rnd(0.8, 1.4), Math.random() < 0.5 ? 0xffe066 : 0xd9a238, 24);
+      }
+    }
+  }
   state.tank = Math.min(state.tankCap, state.tank + n);
   state.combo += n;
   state.comboT = 2.6;
@@ -3331,9 +3429,12 @@ function updateHUD() {
   ui.tankFill.style.background = tp > 0.92 ? '#ff5c3a' : '';
   ui.tankTxt.textContent = (state.tank * TPC).toFixed(1) + ' / ' + (state.tankCap * TPC).toFixed(1) + ' t';
   const gp = Math.min(100, Math.round(state.delivered / L.target * 100));
-  ui.goalTxt.textContent = state.delivered.toFixed(1) + ' / ' + L.target.toFixed(1) + ' t';
+  const gpAll = Math.min(100, Math.round((state.delivered + state.tank * TPC) / L.target * 100));
+  ui.goalTxt.textContent = state.delivered.toFixed(1) + ' / ' + L.target.toFixed(1) + ' t'
+    + (state.loads ? '  ·  ' + state.loads + ' load' + (state.loads > 1 ? 's' : '') : '');
   ui.goalPct.textContent = gp + '%';
   ui.goalFill.style.width = gp + '%';
+  ui.goalGhost.style.width = Math.max(gp, gpAll) + '%';
   ui.sub.innerHTML = 'LEVEL ' + (state.lv + 1) + ' &middot; ' + L.n.toUpperCase();
   /* crow pressure: only on levels that have a flock */
   let perched = 0;
@@ -3399,7 +3500,7 @@ function startLevel(i) {
   state.score = 0; state.combo = 0; state.comboT = 0; state.mult = 1;
   state.started = false; state.finished = false; state.over = false;
   state.speed = 0; state.heading = 0; state.steer = 0; state.thr = 0; state.mud = 0;
-  state._warned = false; state.intro = 0;
+  state._warned = false; state.intro = 0; state._miles.length = 0;
   /* start at the south edge of the plot, facing north into the wheat */
   const bb = shapeBox(L.shape);
   harv.position.set(0, GROUND_Y, Math.min(bb[1] - 3, HALF - 4));
@@ -3419,7 +3520,7 @@ function startLevel(i) {
   setSky(L.sky);
   stalkMesh.instanceMatrix.needsUpdate = true;
   headMesh.instanceMatrix.needsUpdate = true;
-  stubMesh.instanceMatrix.needsUpdate = true;
+  stubMesh.instanceMatrix.needsUpdate = windMesh.instanceMatrix.needsUpdate = true;
   mapDraw();
   updateHUD();
 }
