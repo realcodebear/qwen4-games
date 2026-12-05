@@ -124,6 +124,15 @@ h2{font-size:30px;margin:0 0 10px;color:#ffd9a0}
 #alert{position:absolute;top:104px;left:50%;transform:translateX(-50%);font-size:24px;font-weight:800;color:#ff6a4a;text-shadow:0 0 18px rgba(255,60,20,.6),0 2px 6px #000;letter-spacing:2px;opacity:0;transition:opacity .2s}
 #flash{position:fixed;inset:0;pointer-events:none;z-index:12;opacity:0;background:radial-gradient(ellipse at 50% 50%,rgba(255,80,30,0) 40%,rgba(255,60,20,.55) 100%)}
 #danger{position:fixed;inset:0;pointer-events:none;z-index:11;opacity:0;background:radial-gradient(ellipse at 50% 50%,rgba(190,20,10,0) 42%,rgba(170,14,8,.62) 100%)}
+/* SMOKE BANK veil: warm soot, thick in the middle of the view where the bank is */
+#smokeVeil{position:fixed;inset:0;pointer-events:none;z-index:10;opacity:0;
+  background:radial-gradient(ellipse at 50% 46%,rgba(64,54,46,.94) 0%,rgba(46,40,36,.88) 46%,rgba(30,26,24,.72) 100%)}
+#bucketRow{display:flex;gap:5px;align-items:center;justify-content:center;margin-top:5px}
+#bucketRow .bt{width:26px;height:7px;border-radius:3px;background:linear-gradient(180deg,#8fe0ff,#2b7fc4);
+  box-shadow:0 0 8px rgba(90,190,255,.55);border:1px solid #2f6d9c}
+#bucketRow .bt.off{background:rgba(255,255,255,.10);box-shadow:none;border-color:#33404f}
+#bucketRow span{font-size:9px;letter-spacing:2px;color:#7fb4dc;font-weight:700;margin-right:4px}
+#bucketRow.flash .bt{background:linear-gradient(180deg,#ffffff,#9fe8ff)}
 #zoneWarn{position:fixed;left:50%;top:120px;transform:translateX(-50%);z-index:13;pointer-events:none;opacity:0;
   font-weight:800;letter-spacing:3px;font-size:14px;color:#ffd08a;text-shadow:0 0 14px rgba(255,150,40,.9),0 2px 6px #000;
   background:rgba(48,26,4,.6);border:1px solid rgba(255,180,80,.4);border-radius:20px;padding:6px 16px}
@@ -189,6 +198,7 @@ h2{font-size:30px;margin:0 0 10px;color:#ffd9a0}
 <div id="vignette"></div>
 <div id="flash"></div>
 <div id="danger"></div>
+<div id="smokeVeil"></div>
 <div id="dangerWarn">LAST BUILDING STANDING — DO NOT LET IT FALL</div>
 <div id="zoneWarn">OUT OF THE FIRE ZONE — TURN BACK</div>
 <div id="marks"></div>
@@ -209,9 +219,10 @@ h2{font-size:30px;margin:0 0 10px;color:#ffd9a0}
   <div id="waterWrap">
     <div id="waterBar"><div id="waterFill"></div></div>
     <div id="waterLbl"><span>WATER TANK</span><b id="waterPct">100%</b></div>
+    <div id="bucketRow"><span>BUCKET [G]</span></div>
   </div>
 </div>
-<div id="pause" class="hidden"><div>PAUSED<small>W/S fly · A/D turn · SPACE/SHIFT up-down · F spray · R restart · M mute<small>press ESC to resume</small></div></div>
+<div id="pause" class="hidden"><div>PAUSED<small>W/S fly · A/D turn · SPACE/SHIFT up-down · F spray · G bucket drop · R restart · M mute<small>press ESC to resume</small></div></div>
 <div id="start" class="screen">
   <div id="logoTag">CITY FIRE &amp; RESCUE · UNIT 07</div>
   <h1>FIREHAWK</h1>
@@ -219,13 +230,14 @@ h2{font-size:30px;margin:0 0 10px;color:#ffd9a0}
   <div id="keysCard" class="panel">
     <div class="krow"><span class="kbd">W</span><span class="kbd">S</span><em>fly</em><span class="kbd">A</span><span class="kbd">D</span><em>turn</em></div>
     <div class="krow"><span class="kbd">SPACE</span><em>up</em><span class="kbd">SHIFT</span><em>down</em><span class="kbd">F</span><em>spray water</em></div>
+    <div class="krow"><span class="kbd">G</span><em>bucket drop — douse every blaze below you</em></div>
     <div class="krow"><span class="kbd">ESC</span><em>pause</em><span class="kbd">R</span><em>restart</em><span class="kbd">M</span><em>mute</em></div>
   </div>
   <div class="btnrow">
     <button class="btn" id="btnPlay">TAKE OFF</button>
     <button class="btn ghost" id="btnDemo">WATCH AUTOPILOT</button>
   </div>
-  <div id="startHint">13 missions + bonus mode · 3 stars each · fire spreads from mission 3</div>
+  <div id="startHint">15 missions + endless night siege · 3 stars each · fire spreads from mission 3</div>
 </div>
 <div id="select" class="screen hidden">
   <h2>SELECT A MISSION</h2>
@@ -281,15 +293,17 @@ const LEVELS = [
   {name:'Golden Hour',     cols:6, rows:5, hMin:10, hMax:21, fires:7,  time:125, grow:0.0096, regen:0.9,  rain:false, wind:0,   heat:0.20, pal:'golden', spread:true, tip:'NEW: fire SPREADS — a blaze that hits 100% ignites its neighbour.'},
   {name:'Dusk Alarm',      cols:6, rows:5, hMin:10, hMax:23, fires:8,  time:135, grow:0.0104, regen:0.88, rain:false, wind:2.6, heat:0.26, pal:'dusk', spread:true,     tip:'NEW: crosswind. The city pushes you sideways.'},
   {name:'Blue Hour',       cols:6, rows:6, hMin:11, hMax:24, fires:9,  time:145, grow:0.0112, regen:0.82, rain:false, wind:1.6, heat:0.32, pal:'blue', spread:true,     tip:'Night shift. Trust the searchlight and the markers.'},
-  {name:'Storm Watch',     cols:6, rows:6, hMin:11, hMax:24, fires:9,  time:150, grow:0.0112, regen:0.5,  rain:true,  wind:3.2, heat:0.32, pal:'storm', spread:true,    tip:'NEW: rain halves your tank refill. Spray in short bursts.'},
+  {name:'Storm Watch',     cols:6, rows:6, hMin:11, hMax:24, fires:9,  time:150, grow:0.0112, regen:0.5,  rain:true,  wind:3.2, heat:0.32, pal:'storm', spread:true, smoke:1,    tip:'NEW: rain halves your tank refill. Spray in short bursts.'},
   {name:'Firestorm',       cols:7, rows:6, hMin:12, hMax:26, fires:10, time:160, grow:0.0128, regen:0.75, rain:false, wind:3.6, heat:0.40, pal:'firestorm',spread:true, tip:'NEW: blazes start half-already-burning. Triage first.'},
   {name:'Last Stand',      cols:7, rows:7, hMin:13, hMax:28, fires:11, time:170, grow:0.0140, regen:0.68, rain:true,  wind:4.2, heat:0.46, pal:'laststand',spread:true, tip:'Everything at once. Good luck, Firehawk.'},
-  {name:'Ember Rain',      cols:7, rows:6, hMin:10, hMax:24, fires:8, wrecks:5, time:165, grow:0.0118, regen:0.72, rain:false, wind:5.0, heat:0.32, pal:'firestorm',spread:true, tip:'NEW: burning vehicles on the street — drop low between the towers to kill them.'},
+  {name:'Ember Rain',      cols:7, rows:6, hMin:10, hMax:24, fires:8, wrecks:5, time:165, grow:0.0118, regen:0.72, rain:false, wind:5.0, heat:0.32, pal:'firestorm',spread:true, smoke:2, tip:'NEW: burning vehicles on the street — drop low between the towers to kill them.'},
   {name:'Highrise Rescue', cols:6, rows:6, hMin:16, hMax:38, fires:8, civs:4, time:180, grow:0.0112, regen:0.78, rain:false, wind:2.4, heat:0.30, pal:'dusk', spread:true, tip:'NEW: hover slow over a cyan RESCUE marker to winch people out.'},
   {name:'Chemical Block',  cols:7, rows:6, hMin:12, hMax:28, fires:8, wrecks:3, civs:2, tanks:3, time:190, grow:0.0126, regen:0.7, rain:true, wind:3.8, heat:0.38, pal:'laststand',spread:true, tip:'NEW: red GAS CYLINDERS — cool the blaze or the roof blows.'},
   {name:'Ember Storm',     cols:7, rows:6, hMin:11, hMax:27, fires:8,  wrecks:4, time:180, grow:0.0122, regen:0.74, rain:false, wind:4.8, heat:0.34, pal:'firestorm',spread:true, storm:true, tip:'NEW: EMBER STORMS — the wind throws spot fires across the city. Re-read the map, not just your marker.'},
   {name:'Inferno',         cols:8, rows:7, hMin:13, hMax:30, fires:10, wrecks:4, civs:3, tanks:2, time:210, grow:0.0128, regen:0.70, rain:true, wind:5.0, heat:0.34, pal:'laststand',spread:true, storm:true, tip:'Everything at once. Refill at the TENDER, not on the wing — the route is the mission.'},
-  {name:'Night Siege',     cols:7, rows:6, hMin:12, hMax:30, fires:0, time:0,   grow:0.0115, regen:0.7,  rain:false, wind:3.0, heat:0.30, pal:'blue', spread:true, endless:true, tip:'ENDLESS: survive wave after wave. Every wave is bigger. Best score is yours to beat.'}
+  {name:'Smoke Hell',      cols:7, rows:6, hMin:12, hMax:27, fires:9,  wrecks:3, time:185, grow:0.0124, regen:0.66, rain:false, wind:3.4, heat:0.36, pal:'dusk', spread:true, smoke:4, storm:true, tip:'NEW: SMOKE BANKS drift across the city — inside one you are blind, so fly the TAC MAP and use G bucket drops.'},
+  {name:'Bucket Brigade',  cols:7, rows:6, hMin:13, hMax:29, fires:11, wrecks:4, civs:2, tanks:2, time:200, grow:0.0130, regen:0.42, rain:true, wind:4.4, heat:0.38, pal:'laststand', spread:true, smoke:3, bucket:3, tip:'NEW: the tender is far and refills slowly — spend BUCKET charges (G) to kill whole clusters at once.'},
+  {name:'Night Siege',     cols:7, rows:6, hMin:12, hMax:30, fires:0, time:0,   grow:0.0115, regen:0.7,  rain:false, wind:3.0, heat:0.30, pal:'blue', spread:true, endless:true, smoke:2, tip:'ENDLESS: survive wave after wave. Every wave is bigger. Best score is yours to beat.'}
 ];
 const BLOCK = 17, STREET = 10, CELL = BLOCK + STREET;
 // global burn-rate scale. Tuned so a blaze nobody visits takes ~120 s (mission 1) down to
@@ -731,7 +745,7 @@ function disposeWorld(){
     }
   });
   world = new THREE.Group(); scene.add(world);
-  buildings = []; fires = []; civs = []; tender = null;
+  buildings = []; fires = []; civs = []; tender = null; smokeBanks = []; smokeVeil = 0; inSmoke = 0;
   if(rainPts){ rainPts.geometry.dispose(); rainPts.material.dispose(); scene.remove(rainPts); rainPts=null; }
   traffic = null; lampPools = 0;
 }
@@ -1143,6 +1157,83 @@ function addTender(x, z){
   halo.renderOrder = 3; world.add(halo);
   tender = {x, z, grp:g, ring, beam, halo, redM, bluM, prog:0, fill:0};
   return tender;
+}
+// ---------- SMOKE BANKS ---------------------------------------------------------------
+// New content (R13): the fire throws a wall of black smoke that DRIFTS across the city on the
+// wind. Flying into one kills your view, fades the on-screen markers and thickens the fog —
+// for those few seconds the only navigation you have is the tac map and your instruments.
+// It also makes the bucket drop worth having: you can blind-fire it over a marker.
+const bankGeo = new THREE.PlaneGeometry(1,1);
+let bankTex = null;
+function bankSpriteTex(){
+  if(bankTex) return bankTex;
+  bankTex = canvasTex(256,256,(g,w)=>{
+    g.clearRect(0,0,w,w);
+    for(let i=0;i<26;i++){
+      const a=Math.random()*Math.PI*2, r=Math.random()*w*0.30;
+      const x=w/2+Math.cos(a)*r, y=w/2+Math.sin(a)*r, rad=w*(0.10+Math.random()*0.20);
+      const gr=g.createRadialGradient(x,y,0,x,y,rad);
+      gr.addColorStop(0,'rgba(255,255,255,'+(0.16+Math.random()*0.16).toFixed(2)+')');
+      gr.addColorStop(1,'rgba(255,255,255,0)');
+      g.fillStyle=gr; g.beginPath(); g.arc(x,y,rad,0,7); g.fill();
+    }
+  });
+  return bankTex;
+}
+function addSmokeBanks(L){
+  const n = L.smoke||0; if(!n) return;
+  const tex = bankSpriteTex();
+  for(let i=0;i<n;i++){
+    const mat = keep(new THREE.MeshBasicMaterial({map:tex, transparent:true, depthWrite:false,
+      opacity:0, color:0x4a423c, fog:true}));
+    mat.__own = true;
+    const g = new THREE.Group();
+    const r = 15 + rndSafe()*9;
+    for(let k=0;k<6;k++){
+      const m = new THREE.Mesh(bankGeo, mat);
+      const s = r*(0.9+Math.random()*0.8);
+      m.scale.set(s, s*0.8, 1);
+      m.position.set((Math.random()-0.5)*r, (Math.random()-0.5)*r*0.5, (Math.random()-0.5)*r);
+      m.renderOrder = 4;
+      g.add(m);
+    }
+    const a = Math.random()*Math.PI*2, d = Math.random()*cityHalf*0.85;
+    g.position.set(Math.cos(a)*d, 9 + Math.random()*16, Math.sin(a)*d);
+    g.renderOrder = 4;
+    world.add(g);
+    smokeBanks.push({g, mat, r, y:g.position.y, seed:Math.random()*10});
+  }
+}
+function updateSmokeBanks(dt, t){
+  inSmoke = 0;
+  for(const b of smokeBanks){
+    // drift with the wind, wrap back through the other side so the bank never leaves the map
+    b.g.position.x += windX*dt*0.55;
+    b.g.position.z += windZ*dt*0.55;
+    const lim = cityHalf + b.r;
+    if(b.g.position.x >  lim) b.g.position.x = -lim;
+    if(b.g.position.x < -lim) b.g.position.x =  lim;
+    if(b.g.position.z >  lim) b.g.position.z = -lim;
+    if(b.g.position.z < -lim) b.g.position.z =  lim;
+    b.g.position.y = b.y + Math.sin(t*0.35 + b.seed)*1.6;
+    const dx = heliPos.x-b.g.position.x, dz = heliPos.z-b.g.position.z, dy = heliPos.y-b.g.position.y;
+    const d2 = Math.hypot(dx,dz);
+    if(d2 < b.r*0.92 && Math.abs(dy) < b.r*0.8) inSmoke = Math.max(inSmoke, 1 - d2/(b.r*0.92));
+    // fade the cards out as the camera closes in, so flying INTO one is a veil, not a black wall
+    const cd = camera.position.distanceTo(b.g.position);
+    b.mat.opacity = 0.50 * THREE.MathUtils.smoothstep(cd, b.r*0.55, b.r*1.9);
+    for(const m of b.g.children) m.quaternion.copy(camera.quaternion);
+  }
+  smokeVeil += ((inSmoke>0 ? 0.40+0.34*inSmoke : 0) - smokeVeil) * Math.min(1, dt*(inSmoke>0?2.6:1.4));
+  const veil = $('smokeVeil');
+  if(veil) veil.style.opacity = smokeVeil.toFixed(2);
+  // fog closes in while you are in it: the city you just flew out of disappears
+  if(scene.fog){
+    const k = Math.min(1, smokeVeil);
+    scene.fog.near = 190 - 176*k;
+    scene.fog.far  = 690 - 520*k;
+  }
+  if(marksEl) marksEl.style.opacity = (1 - 0.72*smokeVeil).toFixed(2);
 }
 function buildCity(L){
   disposeWorld();
@@ -1592,6 +1683,8 @@ function buildCity(L){
     }
     addTender(bx, bz);
   }
+  // ---- SMOKE BANKS: drifting walls of black smoke that blind you (missions 6, 9, 12-15) ----
+  addSmokeBanks(L);
   // ---- shared instancing helpers for the ring of city around the play area ----
   const outGeo = ownGeo(new THREE.BoxGeometry(1,1,1));
   const m4b = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3();
@@ -1754,6 +1847,10 @@ const sfx = {
   boom(){ hiss(1.6,0.65,220); blip(70,1.2,'sawtooth',0.34,26); hiss(0.6,0.4,1200); },
   fuse(){ blip(1500,0.06,'square',0.06); },
   winch(){ blip(420,0.1,'square',0.05,620); },
+  // bucket: a low hydraulic thunk then the roar of the load leaving the belly
+  drop(){ hiss(0.5,0.34,900); blip(150,0.30,'sawtooth',0.22,60);
+    setTimeout(()=>{ hiss(0.9,0.30,2600); blip(320,0.22,'triangle',0.14,120); },150); },
+  deny(){ blip(180,0.14,'square',0.08,120); },
   saved(){ [660,880,1320].forEach((f,i)=>setTimeout(()=>blip(f,0.22,'triangle',0.2),i*90)); }
 };
 
@@ -1797,6 +1894,14 @@ function autoPilot(dt){
     if(heliPos.y > tgt.y+6.6) keys.ShiftLeft = true;
     else if(heliPos.y < tgt.y+5.0) keys.Space = true;
     if(tank > 6 && Math.abs(dy) < 1.4) keys.KeyF = true;
+    // R13: the co-pilot knows about the bucket too — hovering over a cluster with a full
+    // tank is exactly when a human would dump it
+    if(bucket>0 && tank > BUCKET_COST+14){
+      let n=0;
+      for(const f of fires){ if(f.out) continue;
+        if(heliPos.y>f.y && Math.hypot(f.x-heliPos.x, f.z-heliPos.z)<BUCKET_R*0.9) n++; }
+      if(n>=2) tryBucket();
+    }
   }
 }
 let mouseDown=false, forcedSpray=false, tenderNear=false, tenderFill=false, tenderFillT=0;
@@ -1811,6 +1916,7 @@ addEventListener('keydown', e=>{
   if(e.code==='Escape'){ if(state==='play'){ state='pause'; clearKeys(); $('pause').classList.remove('hidden'); if(rotorGain) rotorGain.gain.setTargetAtTime(0,AC.currentTime,0.1); }
     else if(state==='pause'){ state='play'; $('pause').classList.add('hidden'); } }
   if(e.code==='KeyR' && (state==='play'||state==='pause'||state==='end')){ $('pause').classList.add('hidden'); startLevel(levelIdx); }
+  if(e.code==='KeyG'){ if(state==='play') tryBucket(); }
   if(e.code==='KeyM'){ muted=!muted; if(window._master) window._master.gain.value = muted?0:0.5; }
   // a human touching the controls takes the stick back from the autopilot demo
   if(auto && state==='play' && ['KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','KeyF'].includes(e.code)){
@@ -1820,6 +1926,7 @@ addEventListener('keydown', e=>{
 addEventListener('keyup', e=>{ keys[e.code]=false; });
 addEventListener('blur', clearKeys);
 addEventListener('contextmenu', e=>{ if(e.target===renderer.domElement) e.preventDefault(); });
+addEventListener('mousedown', e=>{ if(e.button===2 && state==='play') tryBucket(); });
 
 // ---------- game state ----------
 let state='menu', levelIdx=0, timeLeft=0, tank=100, lives=3, shake=0, hitStop=0;
@@ -1828,6 +1935,7 @@ let bonus=[], surgeAt=[], stormAt=[], surgeCount=0, comboMax=0, dousedCount=0, c
 let spraying=false, sprayWas=false, score=0, combo=0, comboT=0, fovBase=62;
 let heliVel = new THREE.Vector3(), yaw=0, yawRate=0, pitch=0, bank=0, bob=0;
 let camPos=new THREE.Vector3(0,30,-40), camYaw=0, menuT=0, windX=0, windZ=0, windA=0;
+let bucket=0, bucketMax=0, bucketFx=0, smokeBanks=[], inSmoke=0, smokeVeil=0;
 const heliPos = new THREE.Vector3(0, 14, 0);
 const $ = id=>document.getElementById(id);
 const hud=$('hud'), marksEl=$('marks'), flashEl=$('flash');
@@ -1879,6 +1987,7 @@ function makeBonus(i){
     {id:'fast',     label:'EARLY FINISH', full:'Finish with '+(L.time>=180?'22':'26')+'% of the clock left', pts:700}
   ];
   if(L.civs)   b.push({id:'rescue', label:'RESCUE ALL', full:'Winch out every civilian', pts:800});
+  b.push({id:'bucket3', label:'CLEAN SWEEP', full:'Douse 3 blazes with a single bucket drop', pts:700});
   if(L.wrecks) b.push({id:'cars',   label:'ALL CARS OUT', full:'Douse every burning vehicle', pts:700});
   for(const o of b){ o.done=false; o.awarded=false; }
   return b;
@@ -1943,6 +2052,61 @@ function emberStorm(){
   alertT = 2.6;
   updateHud(true);
 }
+// ---------- BUCKET DROP (G) — the heli-tack bucket ------------------------------------
+// One press dumps the tank in a single wide load: every live blaze under the heli takes a
+// huge splash. It costs 35% of the tank and a charge, so it is a TRIAGE button (kill a
+// cluster that is about to take two towers down, or blind-fire into a smoke bank), not a
+// better version of holding F. Charges come back at the water tender.
+const BUCKET_R = 20, BUCKET_COST = 35;
+function tryBucket(){
+  if(state!=='play') return;
+  if(bucket<=0){ popup('NO BUCKET CHARGES', heliPos.x, heliPos.y+5, heliPos.z, 'bad'); sfx.deny ? sfx.deny() : sfx.low(); return; }
+  if(tank < BUCKET_COST){ popup('TANK TOO LOW FOR A DROP', heliPos.x, heliPos.y+5, heliPos.z, 'bad'); sfx.low(); return; }
+  bucket--; tank = Math.max(0, tank-BUCKET_COST); bucketFx = 1;
+  const bx = heliPos.x, bz = heliPos.z, by = heliPos.y;
+  sfx.drop ? sfx.drop() : sfx.out(1);
+  shake = Math.max(shake, 1.0); hitStop = 0.10; screenFlash(0.34);
+  shockwave(bx, by-2.2, bz, 26, 0xbfe8ff, 0.6);
+  shockwave(bx, by-2.2, bz, 40, 0x8fd0ff, 0.9);
+  popup('BUCKET DROP!', bx, by+6, bz, 'big');
+  // the load itself: a fat, SLOW column of water thrown out of the belly. Fast drops were
+  // invisible — at 40 m/s the whole load was on the roof 0.25 s later.
+  for(let i=0;i<120;i++){
+    const a=Math.random()*Math.PI*2, rr=Math.random()*2.6;
+    splash.spawn(bx+Math.cos(a)*rr, by-1.4-Math.random()*3, bz+Math.sin(a)*rr,
+      Math.cos(a)*(1.5+Math.random()*5.5), -9-Math.random()*11, Math.sin(a)*(1.5+Math.random()*5.5),
+      0.5+Math.random()*0.45, 0.55, 0.36, 0.64, 0.98);
+  }
+  for(let i=0;i<70;i++){
+    const a=Math.random()*Math.PI*2;
+    steam.spawn(bx+Math.cos(a)*2.6, by-2.6-Math.random()*3, bz+Math.sin(a)*2.6,
+      Math.cos(a)*3.2, -1-Math.random()*3.5, Math.sin(a)*3.2, 1.8, 2.0, 0.68, 0.74, 0.82);
+  }
+  // douse everything under it
+  let hits = 0, kills = 0;
+  for(const f of fires){
+    if(f.out) continue;
+    const d = Math.hypot(f.x-bx, f.z-bz);
+    if(d > BUCKET_R || heliPos.y < f.y) continue;
+    const eff = 1 - (d/BUCKET_R)*0.55;
+    f.prog = Math.min(1, f.prog + 0.80*eff);
+    f.heat = Math.max(0, f.heat - 0.26*eff);
+    hits++;
+    for(let i=0;i<14;i++){
+      const a=Math.random()*Math.PI*2;
+      steam.spawn(f.x+Math.cos(a)*2, f.y+0.6, f.z+Math.sin(a)*2,
+        Math.cos(a)*5, 2+Math.random()*4, Math.sin(a)*5, 1.2, 1.0, 0.70, 0.76, 0.84);
+    }
+    if(f.prog>=1){ douseFire(f); kills++; if(state!=='play') return; continue; }
+  }
+  if(hits){
+    addScore(60*hits + (kills?240*kills:0), bx, by+3, bz, hits>1 ? hits+' BLAZES HIT' : 'SPLASH!');
+    if(hits>=3) completeBonus('bucket3');
+    $('alert').textContent = hits+' BLAZE'+(hits>1?'S':'')+' DROPPED ON';
+    $('alert').style.color = '#9fe0ff'; $('alert').style.opacity = '1'; alertT = 2.0;
+  } else popup('MISSED — NOTHING UNDERNEATH', bx, by+4, bz, 'bad');
+  updateHud(true);
+}
 let alertT = 0;
 function startLevel(i){
   levelIdx = i;
@@ -1960,6 +2124,7 @@ function startLevel(i){
   camYaw = yaw;
   timeLeft = L.time; tank = 100; lives = 3; shake=0; hitStop=0; score=0; combo=0; comboT=0;
   hull = 3; endless = !!L.endless; wave = 0; waveT = 0; elapsed = 0; waveEvents = 0;
+  bucketMax = L.bucket || 2; bucket = bucketMax; bucketFx = 0;
   bonus = makeBonus(i); surgeCount = 0; comboMax = 0; dousedCount = 0; carsOut = 0;
   surgeAt = L.endless ? [] : (i>=2 ? [L.time*0.60, L.time*0.28] : []);
   stormAt = (L.storm && !L.endless) ? [L.time*0.72, L.time*0.40] : [];
@@ -1982,7 +2147,8 @@ function startLevel(i){
   initAudio();
   sfx.alarm();
   const hint=$('hint');
-  hint.innerHTML = '<b>W</b>/<b>S</b> fly · <b>A</b>/<b>D</b> turn · <b>SPACE</b>/<b>SHIFT</b> up/down · hold <b>F</b> to spray'
+  hint.innerHTML = '<b>W</b>/<b>S</b> fly · <b>A</b>/<b>D</b> turn · <b>SPACE</b>/<b>SHIFT</b> up/down · hold <b>F</b> to spray · <b>G</b> bucket drop x'+bucketMax
+    + (L.smoke ? '<br>Black <b>SMOKE BANKS</b> drift over the city — inside one you are blind, fly the TAC MAP' : '')
     + (civs.length ? '<br><b>Hover slow</b> over a cyan marker to winch people out' : '')
     + (L.tip ? '<br>'+L.tip : '');
   hint.style.opacity='1';
@@ -2030,6 +2196,17 @@ function drawMap(){
     mapG.fillRect(tx(B.x)-w/2, tz(B.z)-h/2, w, h);
     mapG.strokeStyle = 'rgba(150,190,240,0.12)'; mapG.lineWidth = 1;
     mapG.strokeRect(tx(B.x)-w/2+0.5, tz(B.z)-h/2+0.5, w-1, h-1);
+  }
+  // ---- SMOKE BANKS on the map: the one place they can actually be read, so the
+  // "fly the tac map" instruction is true. Grey blobs with a wind arrow. ----
+  for(const b of smokeBanks){
+    const bx = tx(b.g.position.x), bz = tz(b.g.position.z), br = b.r*k*1.05;
+    const gg = mapG.createRadialGradient(bx, bz, 0, bx, bz, br);
+    gg.addColorStop(0,'rgba(190,180,168,0.42)'); gg.addColorStop(0.7,'rgba(150,142,132,0.24)');
+    gg.addColorStop(1,'rgba(120,114,106,0)');
+    mapG.fillStyle = gg; mapG.beginPath(); mapG.arc(bx, bz, br, 0, 7); mapG.fill();
+    mapG.strokeStyle = 'rgba(214,204,190,0.35)'; mapG.lineWidth = 1;
+    mapG.setLineDash([3,3]); mapG.beginPath(); mapG.arc(bx, bz, br, 0, 7); mapG.stroke(); mapG.setLineDash([]);
   }
   // ---- radar sweep ----
   const now = performance.now()*0.004;
@@ -2112,7 +2289,7 @@ function updateHud(force){
   for(const o of bonus){
     if(o.id==='flawless' && lives<3) continue;
     if(o.id==='fast') continue;
-    if(o.done && (o.id==='combo'||o.id==='cars')) continue;
+    if(o.done && (o.id==='combo'||o.id==='cars'||o.id==='bucket3')) continue;
     ch += '<div class="chip bonus'+(o.done?' done':'')+'">'+(o.done?'★ ':'')+o.label+'</div>';
   }
   if(chips.innerHTML !== ch) chips.innerHTML = ch;
@@ -2135,8 +2312,19 @@ function updateHud(force){
     hudFills.timer.style.width = '100%';
     hudFills.timer.style.background = 'linear-gradient(90deg,#6fd8ff,#3a7ad0)';
   }
+  // bucket charges: pips under the tank bar
+  const br=$('bucketRow');
+  if(br && br.childElementCount !== bucketMax+1){
+    br.innerHTML = '<span>BUCKET [G]</span>';
+    for(let i=0;i<bucketMax;i++){ const d=document.createElement('i'); d.className='bt'; br.appendChild(d); }
+  }
+  for(let i=1;i<br.childElementCount;i++) br.children[i].className = 'bt'+(i-1<bucket?'':' off');
   const al=$('alert');
-  if(tenderNear && tank < 99){ al.textContent = 'REFILLING AT THE TENDER';
+  if(inSmoke>0 && state==='play'){
+    al.textContent = 'SMOKE BANK — FLY THE TAC MAP';
+    al.style.color = '#d9cbb8'; al.style.opacity = '1';
+  }
+  else if(tenderNear && tank < 99){ al.textContent = 'REFILLING AT THE TENDER';
     al.style.color='#7fd8ff'; al.style.opacity = '1'; }
   else if(tank<12){ al.textContent = tender ? 'TANK LOW — DIVE TO THE BLUE TENDER' : (tank<1 ? 'TANK EMPTY — HOVER TO REFILL' : 'TANK LOW — LET IT REFILL');
     al.style.color='#ff8a5a'; al.style.opacity = (0.55+0.45*Math.sin(performance.now()*0.008)).toFixed(2); }
@@ -2971,7 +3159,11 @@ function update(dt){
         }
         if(Math.random()<dt*22) steam.spawn(tender.x+(Math.random()-0.5)*3, 2.4, tender.z+(Math.random()-0.5)*3,
           (Math.random()-0.5)*2, 1.4+Math.random()*1.6, (Math.random()-0.5)*2, 0.7, 1.1, 0.62,0.80,0.98);
-        if(tank >= 99.5){ tenderFill = false; tender.prog = 0; popup('TANK FULL', tender.x, 6, tender.z); }
+        if(tank >= 99.5){
+          tenderFill = false; tender.prog = 0; popup('TANK FULL', tender.x, 6, tender.z);
+          // a full tank also means a fresh bucket load
+          if(bucket < bucketMax){ bucket = bucketMax; popup('BUCKET RELOADED', tender.x, 11, tender.z); sfx.refill(); }
+        }
       } else { tenderFill = false; tender.prog = Math.max(0, tender.prog-dt*0.5); }
     } else {
       const pulse = Math.sin(t*6) > 0;
@@ -3199,7 +3391,9 @@ function update(dt){
   dropLine.position.set(heliPos.x, jetTop, heliPos.z);
   dropLine.scale.set(1, jetLen, 1);
   dropLine.material.color.setHex(inRange ? 0x9fe8ff : 0x8fa8c4);
-  dropLine.material.opacity += ((inRange?0.13:0.035) - dropLine.material.opacity)*Math.min(1,dt*8);
+  // R13: at 0.13 additive this read as a hard cyan WIRE stapled from the belly to the street.
+  dropLine.material.opacity += ((inRange?0.055:0.014) - dropLine.material.opacity)*Math.min(1,dt*8);
+  dropLine.scale.x = dropLine.scale.z = inRange ? 0.6 : 0.35;
 
   // ============ TIMER ============
   if(!endless){
@@ -3238,6 +3432,7 @@ function update(dt){
   flames.update(dt, 1.2); smoke.update(dt, 1.1); embers.update(dt, 0);
   splash.update(dt, 0); steam.update(dt, 1.4); debris.update(dt, 0); conf.update(dt, 0);
   updateRings(dt);
+  updateSmokeBanks(dt, t);
   if(rainPts){
     const p = rainPts.geometry.attributes.position.array;
     for(let i=1;i<p.length;i+=3){
@@ -3274,10 +3469,12 @@ function update(dt){
   const aimY = (heliPos.y - 2.6)*(1-aimW) + aimFY*aimW;
   // camera sits behind and to one side: the heli keeps the left third of the frame,
   // the work happens ahead of it and stays visible
-  const dist = 21.5 + Math.min(7.0, spdH*0.55) - workK*2.0 + Math.min(11, Math.max(0, heliPos.y-srf-12)*0.42);
+  // R13: 21.5 m put the airframe across a third of the frame at every altitude — the player
+  // could not see the city they were flying through. Pulled back and higher.
+  const dist = 26.0 + Math.min(7.0, spdH*0.55) - workK*2.0 + Math.min(11, Math.max(0, heliPos.y-srf-12)*0.42);
   // working a blaze: climb and swing further round so the fire under the belly stays in shot
-  const hgt  = 8.4 + Math.min(3.0, spdH*0.2) + workK*4.5 + Math.min(6, Math.max(0, heliPos.y-srf-16)*0.30);
-  const side = 4.0 + workK*6.5;
+  const hgt  = 9.6 + Math.min(3.0, spdH*0.2) + workK*4.5 + Math.min(6, Math.max(0, heliPos.y-srf-16)*0.30);
+  const side = 5.2 + workK*6.0;
   tmpA.set(aimX - camF.x*dist - camF.z*side, aimY + hgt, aimZ - camF.z*dist + camF.x*side);
   // never let the camera sit inside a building: push it out of any roof box it lands in
   for(const B of buildings){
@@ -3429,6 +3626,8 @@ function buildCards(){
     const mech = [];
     if(L.storm) mech.push(['STORM','hot']);
     if(L.spread) mech.push(['SPREAD','hot']);
+    if(L.smoke) mech.push(['SMOKE BANK','hot']);
+    if(L.bucket) mech.push(['BUCKET x'+L.bucket,'cool']);
     if(L.tanks) mech.push(['GAS CYL','hot']);
     if(L.civs) mech.push(['RESCUE','civ']);
     if(L.wrecks) mech.push(['CAR FIRES','civ']);
@@ -3561,7 +3760,8 @@ function frame(){
 }
 loop();
 window.__firehawk = {startLevel, get state(){return state;}, get fires(){return fires;}, get buildings(){return buildings;}, LEVELS, get score(){return score;},
-  get tender(){return tender;},
+  get tender(){return tender;}, get banks(){return smokeBanks;}, get buckets(){return bucket;},
+  drop(){ tryBucket(); },
   get tank(){return tank;}, setTime(s){ timeLeft = s; }, pools:{flames,smoke,steam,splash},
   warp(i){ const f=fires[i]; if(!f)return 'nofire'; heliPos.set(f.x, f.y+7, f.z); heliVel.set(0,0,0); yawRate=0;
     camPos.set(f.x, f.y+12, f.z+13); return JSON.stringify([f.x|0,f.y|0,f.z|0]); },
