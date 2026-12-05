@@ -2,107 +2,106 @@
 
 R1 start screen, fences, collisions, mud, wheat rebuild, grain economy, barn
 guidance, minimap, day timer + ranks, driving feel, audio, camera re-tune.
-R2 full art pass (ACES + bloom, brighter wheat, stubble, chase cam, skies,
-mountains/clouds/trees/pond/windmill, glassmorphism HUD). R3/R4 campaign with
-shapes, stars, skins, localStorage, golden sheaves, chain multiplier, popups,
-per-level goals and clocks. R5 slim stalks, bigger plots, sky/fog matched,
-neighbour farms + hedgerows. R6 camera rebuilt, tuft v2, own stubble mesh,
-steering authority. R7 material pass, riding shadow box, tuft v3, GL-point dust
-pool, tilled soil texture, HUD tightened. R8 crows, night stage + headlights +
-fireflies, 14 levels total, level-start beat. R9 windrow mounds, real sheaf
-models, goal ghost segment, cut milestones, brighter night, wider chase cam.
-R10 windrow rebuilt as a snapped swath, crop regraded, open grain tank, auto
-drive stall watchdog, 7-unit headland, grass cleaned up, honest goal meter,
-faster machine and clock. R11 cut/swath readability, drill rows, banner+popup
-split, sunset regrade, off-field penalty, combine rear built out, live medal
-chase chips.
+R2 full art pass (ACES + bloom, skies, mountains/clouds/trees/pond/windmill,
+glass HUD). R3/R4 campaign: shapes, stars, skins, localStorage, golden sheaves,
+chain multiplier, popups, per-level goals and clocks. R5 slim stalks, bigger
+plots, neighbour farms + hedgerows. R6 camera rebuilt, tuft v3, steering
+authority. R7 material pass, GL-point dust pool, tilled soil texture. R8 crows,
+night stage + headlights + fireflies, 16 levels. R9 windrow mounds, real sheaf
+models, cut milestones. R10 swath snapped to the pass, open grain tank, auto
+drive watchdog, 7-unit headland. R11 cut/swath readability, drill rows, live
+medal chips. R12 crop regraded to deep gold, real time-of-day tinting, night
+headlight fixed, sky rewritten, overview made an angled drone shot, clouds
+rebuilt as cumulus, contact shadows. R13 (same pass as R12 notes) HUD tightened.
 
-## Round 12 (this round) - focus: visual quality and art direction
-Reviewed with 17 screenshots: menu, first seconds of play, several drives,
-follow/overview, day/sunset/night, the barn approach, auto drive, the win
-panel and level 5.
+## Round 14 (this round) - focus: fun, depth, juice
+Reviewed with 20+ screenshots: menu, level start, cutting, turning, off-field,
+follow/overview/cinematic, day/sunset/night, the barn approach (before and
+after), the win panel, the loss panel, and levels 6 / 9 / 15 / 16.
 
 ### The 10 worst problems at the start of the round
-1. **The crop was a sheet of confetti.** Per-plant colour jitter of +-0.045
-   lightness on 4096 clumps destroyed every large-scale read: from the chase
-   camera the field was flat olive noise with no rows, no drift, no depth.
-2. **The canopy had holes in it.** Clumps were 2.5-3.15 wide on a 2-unit grid,
-   so dark soil showed through everywhere and the field read as scattered
-   broccoli rather than a wheat canopy.
-3. **The whole crop was crushed to olive.** `mergeBlades` multiplied the
-   per-instance colour by a vertex gradient whose root was 0.30 and whose blue
-   channel was 0.32 - i.e. every grain head was being multiplied by roughly
-   (0.95, 0.78, 0.32). No amount of instance colour could make that gold.
-4. **Night did not darken the world.** The sun dropped but every lambert
-   material stayed noon-bright: a black sky over a daylight lawn. The single
-   most obviously fake thing in the game.
-5. **The daylight sky was a flat gradient.** No visible sun disc, no haze
-   banding, no cirrus, and a cold grey-blue fog that washed the horizon out.
-6. **The overview camera pointed straight down.** It was a minimap: no sky, no
-   horizon, no clouds (they were hidden in that mode), and pressing Sunset
-   changed literally nothing on screen.
-7. **The clouds were white slabs.** A vertical stack of flat boxes seen from
-   the drone camera read as paper sheets floating at the horizon.
-8. **The tilled headland was a mud moat.** A near-black chocolate brown ring
-   around the field, far darker and more saturated than anything else.
-9. **The combine had no contact with the ground.** The crop canopy does not
-   receive shadow-map light, so on bare ground the machine looked pasted on.
-10. **The HUD read like debug UI.** Plain grey buttons next to the glass panel,
-    and a goal line that said "0.0 / 16.2 t +0.9t tank   0% - 5%", which reads
-    as a bug rather than as progress.
+1. **Cutting had no visible feedback.** The straw pool was 0.6-unit slivers
+   thrown *behind* the machine, where the combine body hides them. From the
+   chase camera the header silently deleted wheat - the one effect the player
+   watches every second of the game was invisible.
+2. **The off-field penalty zone was invisible.** The tilled headland and the
+   penalised strip beyond it were the same dirt, so driving on the "path" got
+   you a nagging toast and a 3.4/s speed cut. Read as a bug.
+3. **The unload moment was broken.** No destination for the grain: the stream
+   fell onto a blank red wall in front of the door. `clearSight` shoved the
+   camera over the barn roof so you never saw the pipe or the machine.
+4. **The goal was trivial.** Level 1 asked for 30% of the plot; you could win
+   having cut almost nothing. Cutting the field is the game, so the target had
+   to be most of it.
+5. **The HUD told the same story four times.** Goal %, tank %, field cut % and
+   the big bar behind the goal - six stacked bars, no hierarchy.
+6. **The medal chips were unreadable.** "★★ 0:36 spare  ★★☆ 80% cut" - two rows
+   of unlabelled stars that read as a rendering bug.
+7. **No end-game pressure.** The clock was a plain number; the last ten seconds
+   felt identical to the first.
+8. **No reason to replay a level you had already beaten.** Best score only, no
+   best time, no unlock feedback during play.
+9. **The chase camera was too tight.** The combine filled the bottom third and
+   you could not see the swath behind you, so you could not plan the next row.
+10. **The win panel contradicted itself** - "PERFECT"/3 stars alongside
+    "grade B" and "next star: perfect run!", and the stars all appeared at once.
 
 ### What changed
-- **Crop regraded end to end.** Vertex gradients lifted above 1.0 on the tips
-  (heads 1.12/0.92/0.48, windrow 1.38/1.28/0.96), per-plant jitter cut from
-  0.045 to 0.016, drill-row banding deepened (0.035 -> 0.055 colour, 0.055 ->
-  0.085 height) and clump footprint widened to 3.05-3.75 so the canopy closes.
-  Standing crop is now deep gold, the windrow is pale cut straw - the contrast
-  that makes a finished pass readable is stronger than it has ever been.
-- **Real time-of-day grading.** Every opaque world material is collected once
-  (`TINT_MATS`) and re-coloured by the active sky: day neutral, sunset
-  (1.0, 0.88, 0.74), night (0.34, 0.40, 0.62) with the combine on a gentler
-  curve so it never vanishes. Night sun 0.85 -> 0.40, exposure and fog pulled
-  down too. Night now reads as night.
-- **Night headlight fixed.** The additive cone was hottest at the nozzle, which
-  rendered as a white fog ball parked on the crop. The beam now fades in from
-  the lamp and peaks half way out, and a real warm `PointLight` sits in front
-  of the header so the wheat it points at is actually lit.
-- **Sky rewritten**: crisp sun disc, three stacked haze bands, a forward-scatter
-  halo, faint cirrus streaks, and warmer day colours (top 0x1f6ed6, exposure
-  1.06). Day no longer looks like an overcast grey.
-- **Overview is now an angled drone shot** (0,106,178 looking at 0,8,-34) with
-  clouds enabled and the fog pulled back only 1.7x, so the horizon, sky and
-  sunset are in frame.
-- **Clouds rebuilt** as puffs scattered through a flattened ellipsoid and moved
-  down to 44-76 units, so they read as cumulus from above instead of slabs.
-- **Tilled soil regraded** to dry sun-bleached plough ground (#b08a58) with
-  lighter furrow contrast and 2200 straw strokes.
-- **Contact shadows**: a soft radial blot under the combine, and a ground blot
-  under every crow (the canopy cannot receive shadow-map light, so the real
-  crow shadow was invisible and they read as black smears).
-- **HUD**: button groups now use the same warm glass as the info panel; the
-  goal line reads "0.0 t at barn + 0.9 t tank" with one honest percentage and
-  the target moved into the label ("GOAL - 16.2 T TO THE BARN").
-- Golden sheaf halos shrunk and toned down (they read as campfires).
+- **Cut VFX rebuilt.** Straw is now 1.15-unit slivers flung *out of the header
+  sides* (lat 7-19, up 8-17) with grain kernels mixed in, a 2-6 puff chaff
+  plume, a 3-puff dust wall behind the machine and a dust puff off each header
+  corner. Colours warmed to real straw (0xf3d383 / 0xd9942a) after the first
+  pass read as white paper. `cutShake` nearly doubled and its camera gain went
+  0.055 -> 0.09, so the machine visibly chews.
+- **Off-field fixed.** `DIRT_HALF` (the outer edge of the visible tilled ring)
+  is now the boundary, so the whole headland is drivable and the penalty only
+  starts on grass, where the ground actually changes colour. Slowdown cut
+  3.4 -> 2.2 and the toast throttled to once per 6 s and reworded.
+- **Unload rebuilt.** A grain receiving tower (four posts, an open hopper, a
+  spout, and a grain heap that grows with deliveries) now stands in front of
+  the barn, `POUR_AT` moved into it, the pour spawns 14 kernels along the first
+  third of the arc so it reads as a ribbon, dust puffs at the hopper mouth, and
+  a dedicated side-on unload camera (28, 16.5, harv.z + 20) that bypasses
+  `clearCamera`/`clearSight`. This is no longer the worst-looking moment.
+- **Difficulty curve raised.** Fill fractions lifted (L1 0.30 -> 0.42, L2
+  0.42 -> 0.50) and every later level re-planned, so the clock and the target
+  both scale with a field that actually has to be cut.
+- **HUD restructured.** DAYLIGHT and PLOT CUT are now one two-column readout
+  with slim bars instead of two more full-width rows; the panel lost a row and
+  gained a hierarchy (goal bar, tank bar, duo, hazards, score, chain, medals).
+- **Medal chips named.** `★ DELIVER / ★ 0:50 SPARE / ★ 80% CUT`, each turning
+  green with a tick the moment its own condition is met.
+- **End-game pressure.** Under 10 s the screen edges go hot and pulse
+  (`#vig.urgent`) and the clock ticks once per second.
+- **Replay hooks.** Per-level **fastest finish** saved in localStorage and
+  shown on the win panel ("beat your record by 0:12" / "0:08 to beat") and on
+  every level card; stars pop in one at a time with a staggered scale animation;
+  3 stars now says PERFECT HARVEST; a newly crossed skin threshold announces
+  itself on the panel with a fanfare.
+- **Chase camera** pulled back and up (Y 19.4 -> 21.0, D 24.5 -> 26.5) so the
+  swath behind the machine is in frame.
+- **Win text de-conflicted**: rank is now derived from the stars (D/C/B/A/S)
+  and the last line names what is still missing, or tells you to beat your time.
+- Bottom hint suppressed once the level is over (it used to read "Last 0 s").
 
 ### Still weak (start the next round here)
-- **The barn approach is the worst-looking moment in the game.** The camera is
-  shoved against the roof by `clearSight`, the roof goes near-black, the silo
-  is a plain cylinder and the yard is bare grass with scattered boxes. It needs
-  a dedicated unload camera and a dressed yard.
-- **The crop is still a repeating texture at distance.** No wind gusts travelling
-  across the field, no colour drift big enough to give the plot shape, and the
-  drill rows fade out beyond ~60 units.
-- **Neighbour fields are flat tan/olive rectangles** with no rows; from the
-  drone camera they look like unfilled placeholder patches.
-- **The mountains are untextured flat wedges** and now haze less than they used
-  to, so the far ridge is the flattest thing on screen.
-- **Crows are still black blobs at distance.** The ground blot helps them read
-  as grounded, but the body itself has no silhouette detail.
-- **Grass outside the fence is still the brightest surface at night** and has no
-  texture variation at range.
-- **Perf is 39-61 fps in headless Chrome** and oscillates; the shadow pass over
-  4096 grain heads is the likely cost. Not measured on real hardware.
-- **Triple-redundant messaging** on crow levels: the panel row, the toast and
-  the bottom hint all say the same thing at the same time.
-- **Sound mix is still unverifiable headless.**
+- **The horizon is still a white haze band.** I tried `fog:false` on the
+  mountain ring to get a crisp ridge and it was far worse - they became huge
+  brown pyramids - so it is reverted. The ridge needs a real solution: a second
+  nearer ridge line, or fog that ramps non-linearly so the peaks stay readable.
+- **The chaff blows out at night.** The headlight point light plus bloom 0.72
+  turns the plume into a white glare blob. Needs a night-specific straw emissive
+  or a bloom threshold that follows the sky.
+- **The unload tower is small** and still visually overlaps the barn doorway
+  from the follow camera; it wants to be bigger, off to one side, and lit.
+- **Crow / locust messaging is still triple** - the HUD row, the toast and the
+  bottom hint all say the same thing at once.
+- **Straw particles lie on the ground** in a wide fan and stay there; they should
+  settle into the swath or fade faster.
+- **Neighbour fields still read as flat tan rectangles** from the drone camera;
+  the row texture repeats only ~7x over a 200-unit patch.
+- **Headless perf 37-60 fps** and it oscillates; the shadow pass over 4096 grain
+  heads is the likely cost. Not measured on real hardware.
+- **Sound is still unverifiable headless.** The mix has never been heard.
+- **Auto drive** was not exercised this round; its watchdog is untested after
+  the headland change.
