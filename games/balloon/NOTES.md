@@ -8,7 +8,7 @@ THE CRUSH / THE CINDER HOUND / THE MAW, **COOK THE LANTERN SIPHONS**, **ride abo
 grab the caged lanterns, and light the beacon. **Three BOUNTIES per canyon** = the stars, a letter
 rank (D->S, live in the HUD), a best score per canyon, 6 balloon skins, endless best distance.
 `#all` unlocks everything, `#lvN` jumps to a canyon, `#autoN` runs the dev autopilot.
-`window.__eb` exposes startLevel / P / course / scene / world / st / AUTO.
+`window.__eb` exposes startLevel / addFever / startInflame / P / course / scene / world / st / AUTO.
 Test line: `node shot.mjs games/balloon/index.html 3 "eval:[window.__eb.startLevel(0,false)]" wait:2500`
 
 ## Old rounds, condensed
@@ -38,79 +38,90 @@ Test line: `node shot.mjs games/balloon/index.html 3 "eval:[window.__eb.startLev
 - **R27 — the frame got light and depth**: the pale cardboard mesa layers killed (fog to 330, a real
   value stack), a REAL sun above the crests, split toning (amber highlights / teal shadows), a
   foreground butte band, the lantern and snags re-valued, the bounty plate made readable.
+- **R28 — NEW CONTENT**: THE LANTERN SIPHON (the first offensive verb — latch it and HOLD THE BURNER
+  to cook it), THE SURGE (the corridor breathes), canyons 24-26, seven new beats, two new bounties.
 
 ---
 
-## Round 28 (this round) — NEW CONTENT: two new hazards, three new canyons
+## Round 29 (this round) — FUN AND DEPTH: the run finally has an ARC
 
-### The 10 problems I saw (16 screenshots)
-1. **NO NEW IDEA IN NINE ROUNDS.** Twenty-three canyons and every one is "dodge a shape". Nothing
-   since R23 changed *how* you play.
-2. **THE BURNER WAS ONLY EVER A LIFT.** Twenty-seven rounds of "hold to go up". Fire was never the
-   answer to anything but gravity.
-3. **THE CORRIDOR WAS FIXED FOREVER.** Nothing in the game has ever changed the shape of the
-   playable *space* while you were inside it.
-4. **THE DRIFT'S LATE POOL WAS BROKEN.** `POOL[10]`/`POOL[11]` named `'maub'`, which has no branch
-   in the drift generator — two legs quietly dropped a hazard family and the last legs were the
-   easiest part of the run.
-5. **A MIX-TABLE TYPO KILLS A CANYON.** `beat[kind](x,k)` is called blind; a misspelt name in a
-   26-row table throws inside `buildCourse` and the level dies on load.
-6. **THE CANYON COUNT WAS HARDCODED IN THREE PLACES** (the title card, the numeral array), so
-   adding levels silently lies.
-7. **LEVEL SELECT ALWAYS OPENED AT THE TOP** of a 26-card column; after any progress you had to
-   hunt for your own place in a list three screens long.
-8. **NEW HAZARDS NEED A SILHOUETTE BUDGET.** The first cut of the siphon was a 2.6-unit teal blob at
-   1:1 — the exact "unreadable smudge" failure R25 recorded for the HOUND and the CROWS.
-9. **THE FIRST CUT OF THE SURGE WHITE-OUT THE FRAME.** `fireWallTexture` is feathered on all four
-   edges, so stretched over a 20-unit lake the body vanished while the additive haze and a
-   190-intensity light blew the lower frame to white. Unreadable *because* it was too bright.
-10. **A BREATHING FLOOR CAN BURY THE REWARD.** Beats know nothing about the lake next door; a
-    `mid`-height ember inside a surge stretch is simply unreachable when the lake is full. No
-    fairness rule existed for a *time-varying* obstacle.
+### The 10 problems I saw (15 screenshots across levels 1, 2, 21, 24, 25, 26)
+1. **A RUN HAD NO ARC.** Twenty-eight rounds of "dodge a shape, reach the beacon": the score crept
+   up at a constant rate and nothing ever changed about *how* you flew. No build-up, no peak, no
+   climax. This is the single biggest reason the game does not feel addictive.
+2. **THERE WAS NOTHING TO SPEND.** The chain and the heat gauge were both pure meters with no
+   payoff behind them; reward and resource were the same thing.
+3. **THE SURGE WAS A FLAT ORANGE RECTANGLE.** A 256px tile repeated across a 70-unit plane with no
+   fade at either end, so the lake had a hard vertical cut where it started and stopped, and the
+   marbling was too faint to survive the stretch. In THE SURGE and THE RECKONING the lower half of
+   the frame became one smooth gradient with a straight edge: a UI panel, not fire.
+4. **THE SURGE STILL HAD NO WARNING BEAT AND NO SOUND** (owed since R28). Lethal the instant the
+   surface crossed you; the only tell was the surface itself.
+5. **THE SIPHON WAS STILL A DOODLE** (owed since R28): no voice, and the burn progress was told only
+   by a lantern swelling in its belly — unreadable while you are also flying.
+6. **ONE HEART LEFT LOOKED EXACTLY LIKE THREE.** The most tense moment in the game had no signal.
+7. **NO NEW GOAL TYPE.** All 78 bounty slots across 26 canyons were one of eleven existing kinds.
+8. **THE START SCREEN NEVER MENTIONED THE NEWEST IDEA**, so a returning player had no idea what the
+   bottom-right dock was for.
+9. **THE END PANEL KEPT NO RECORD** of anything you did beyond time and score.
+10. **THE DAWN/AMBER THEMES WASH THE WHOLE FRAME TO ONE HUE** during a hot moment — the balloon
+    stopped separating from the rock exactly when the game was loudest.
 
-### What changed (all new, nothing old removed)
-- **THE LANTERN SIPHON — the first offensive verb in the game.** A cold paper jelly (bell + ribs +
-  six ribbons + a cyan lantern in its belly, ink-outlined, flown at 1.5x so it silhouettes). NOT
-  lethal: it homes on your altitude, LATCHES onto the envelope and DRINKS your burner — heat out,
-  lift gone, you sink. The answer is to **hold the burner on it** (or VENT to shake it loose) for
-  ~1.1 s: it swells, the lantern goes white, it bursts for +240..540, a chain bump and a third of
-  your heat back. It lets go after 9.5 s, so a latch is never a death sentence.
-- **THE SURGE — the corridor moves for the first time.** A lake of fire that BREATHES through a
-  stretch of canyon on a slow cosine. New `surgeBodyTexture` (hot at the flame line, dark mass
-  below) + `surgeCrestTexture` (a row of tongues), a dark under-body so it reads as weight, a crest
-  light that lifts the canyon, boiling sparks and smoke off the surface. Skim the line and it pays
-  `ON THE FLAME LINE`; touch it and it is `THE FIRE SURGE`.
-- **THREE NEW CANYONS**: 24 **SIPHON REEF** (one slow specimen at 74 m teaches it), 25 **THE SURGE**
-  (a slow wide breath at 58-170 m, the gate stranded above it), 26 **THE RECKONING** (720 m — pack,
-  void, siphons, surge and the wall, backdraft from 62%).
-- **SEVEN NEW BEATS** (`siphb`, `siphpair`, `siphmill`, `siphreef`, `surgeb`, `surgegate`,
-  `surgemill`) and **SEVEN NEW DRIFT BEATS**; the drift pool now runs to **fifteen** legs
-  (`the siphon reef`, `THE SURGE`, `the reckoning`) and the broken `'maub'` entries are fixed.
-- **TWO NEW BOUNTIES**: `SCORCH THREE SIPHONS` (live counter) and `NEVER TOUCH THE FLAME LINE`
-  (fail-only, judged at the beacon like FIREBREAK). Canyons are auto-matched to them.
-- **FAIRSSES**: surges may never overlap (two out-of-phase lakes used to stack into an unreadable
-  step); every ember, gate and lantern inside a surge stretch is lifted above the maximum flame
-  line, so the safe lane is always the reward lane; the beat dispatcher falls back to `gate`
-  instead of throwing on a bad table entry.
-- **PLUMBING**: 26 canyons in the title card and the numeral array, `P.siphonsBurned`/`P.surgeHits`,
-  full siphon/surge reset on restart AND on a new drift leg, teaching toasts on canyons 24-25,
-  level select opens scrolled to the next canyon you have not flown.
+### What changed
+- **INFLAME — the fever the run builds toward (the big one).** Every dangerous thing in the game
+  feeds one meter: an ember +0.085, a golden gate +0.20, a lantern +0.14, a close shave +0.030, a
+  hound dodged at point-blank +0.12, the maw halo +0.09, the flame line +0.075, **cooking a siphon
+  +0.30**. It BLEEDS at 0.045/s the moment the chain lapses, so only risky flying fills it.
+  At full, the envelope CATCHES for **9 seconds**:
+  - **DOUBLE SCORE** — `addScore` is the single funnel for every reward in the game, so the fever
+    doubles the whole economy at once.
+  - **The burner will not cool** (a whole new branch in the heat block) and throws 22% harder.
+  - **The ember magnet doubles** (9 m -> 17 m) and the catch radius widens.
+  - **The hero object reacts**: the envelope emissive ramps 4x and pulses, the fresnel rim shell
+    triples, a fire trail streams off the basket and soft embers roll off the envelope.
+  - The frame gains a hot rim, the dock turns white-hot, and the entry is a hit-stop + a 0.75 shake
+    + a flash + two rings + 78 particles + a rising five-note arpeggio.
+  - **Arriving at the beacon still lit BANKS the flame** for 700 + 150/flame, so the run ends on a
+    peak you chose to build. A hit kills it and quarters the meter.
+- **A NEW BOUNTY KIND — `flame`: LIGHT THE ENVELOPE ONCE / TWICE.** It rotates into the third slot
+  on roughly a third of the canyons and scales with the canyon number (1 flame to canyon 13, 2
+  after), so the fever is now a *goal*, not just a bonus.
+- **THE SURGE GOT ITS WARNING BEAT.** The tick predicts the surface 1.25 s ahead; if it is about to
+  come up past the balloon a hot floor band swells from the bottom of the frame, a chip reads
+  "THE SURGE IS RISING — CLIMB" with a fill bar, and a sub-bass rumble + shake fire on a 1.5 s beat.
+- **THE SURGE WAS REBUILT AS A BODY.** `surgeBodyTexture` is one 1024x256 tile now: convection
+  plumes, soot lanes, a cool crust under the flame line so the surface is an EDGE, and soft fades at
+  both ends so the lake dissolves into the canyon instead of being cut. A new `surgeMassTexture`
+  gives the under-body a softly-ended dark mass. The crest is pulled to 90% to stay inside the fade.
+- **THE SIPHON GOT A VOICE AND A GAUGE.** A cold two-oscillator hum every 0.42 s while it latches,
+  a burst on the scorch, and a real HUD plate — "SIPHON LATCHED — HOLD SPACE", which changes to
+  "KEEP BURNING" / "IT IS COOKING — HOLD IT" as the burn fills.
+- **ONE HEART LEFT IS NOW LOUD**: a breathing red vignette and a two-beat heartbeat.
+- **Plumbing**: `AU.inflame / surgeWarn / siphon / siphonPop / heart`, `P.fever/feverT/inflame/
+  inflames` reset on every start AND every new drift leg, all four HUD elements hidden outside
+  play, the start screen explains INFLAME, the end card prints "INFLAME x2".
 
 ### Still weak — start the next round here
-- **THE SIPHON IS STILL A DOODLE.** It reads now, but it looks friendly and the only thing that
-  makes it a threat is a toast. It wants a hungry silhouette and a real "being drained" HUD gauge —
-  the burn progress is told only by the lantern swelling, which is far too subtle.
-- **THE SURGE HAS NO WARNING BEAT AND NO SOUND.** Lethal the instant the surface crosses you; the
-  only tell is the surface. It wants a floor glow + rumble + HUD stripe ~1.2 s ahead, and an audio
-  bed (the hound and the maw both got one; this is the most obvious gap in the game).
-- **AT FULL BREATH THE SURGE ERASES THE WORLD.** The lake body is opaque enough to hide the valley
-  floor and any boulder inside it — it should be ~30% transparent near the top.
-- **THE NEW BEATS HAVE NEVER BEEN FLOWN.** Verified by teleport + `#all`, not by playing. The
-  `surgegate` (gate at `ceiling-8.5`, lake max `ceiling-8.5`) is tight by construction.
-- **STILL OWED FROM R27, ALL UNTOUCHED**: the sun dies in the cloudy canyons, the top third is still
-  a pale cirrus smear, the violet themes are moodier than warm, the foreground band is one hard-wired
-  height, the golden gates are still flat circles, the CROWS are still smudges, the HOUND only
-  charges head-on, the endless card on level select is a full-height empty panel, skins are still a
-  text counter, the embers are still hard-edged diamonds, the backdraft has a flat leading edge.
-- **NEW DEBT**: `scorch` is offered on any canyon with 3+ siphons, which makes THE RECKONING's third
-  bounty a formality rather than a choice; and the siphon borrows `AU.hum` instead of having a voice.
+- **INFLAME HAS NEVER BEEN BALANCED BY PLAY.** The numbers are reasoned, not flown: canyon 1 fills
+  on embers + its one gate, but the autopilot lit a flame inside ~12 s on canyons 24/25 and I never
+  played a human run. The 0.045/s decay and the 9 s length are guesses.
+- **THE FEVER DOES NOT CHANGE THE DANGER.** It doubles score and lift, but nothing hunts you harder
+  and no new hazard appears, so a smart player will farm it and then coast. It wants a *cost*.
+- **THE SCORE LADDER IS GENEROUS AT THE TOP.** RANK B was reachable inside 20 s on canyon 25 with a
+  x13-x16 chain and a doubled economy; `scoreTarget` needs a second pass now that `addScore` doubles.
+- **THE GOLDEN GATES ARE STILL GIANT FLAT CIRCLES** and there are often four on screen at once, so a
+  dense stretch reads as clutter. Owed since R27 and worse with the new density.
+- **THE SIPHON IS STILL A DOODLE IN SILHOUETTE.** It has a voice and a gauge now, but at 1.5x it is
+  a small pale blob against a dark canyon — the "hungry silhouette" R28 asked for is still missing.
+- **THE BACKDRAFT BLOWS THE FRAME TO WHITE.** On THE RECKONING at 3.7 s the leading edge is a
+  featureless white column covering the left third. Flat leading edge + too bright, owed since R27.
+- **STILL OWED FROM R27/R28, ALL UNTOUCHED**: the sun dies in the cloudy canyons, the top third is a
+  pale cirrus smear, the violet themes are moodier than warm, the foreground band is one hard-wired
+  height, the CROWS are still smudges, the HOUND only charges head-on, the endless card on level
+  select is a full-height empty panel, skins are still a text counter, the embers are still
+  hard-edged diamonds.
+- **A NEAR-COLLIDER CAN HID THE HERO OBJECT.** On THE DRIFT at 7 s the balloon sat behind a pale
+  stone column and was half invisible — the foreground band and near boulders are drawn in front of
+  the player with no fade. It needs a proximity alpha or a "you are behind this" tint.
+- **NEW DEBT**: `scorch` is still forced onto any canyon with 3+ siphons, so THE RECKONING's third
+  bounty is a formality and the new `flame` bounty can never appear on the three R28 canyons.
