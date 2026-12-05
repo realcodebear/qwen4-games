@@ -1287,7 +1287,7 @@ function clearCourse() {
   courseDispose = [];
   colBoxes = []; colSpheres = []; colLoops = []; moverList = []; pulsers = []; dynParts = []; sweepers = [];
   sandZones = []; frostZones = []; padList = []; wells = []; sweepArms = []; portals = [];
-  ventList = []; driftList = []; riftList = [];
+  ventList = []; driftList = []; riftList = []; doorList = []; fieldList = [];
   platRects = []; wallRects = []; shards = [];
   fitMarks = []; xrayMeshes = [];
   flagGroup = null;
@@ -1643,11 +1643,15 @@ function arcBeads(x0, y0, z0, x1, y1, z1, peak, n = 7, color = C.gold) {
   tex.repeat.set(26, 1);
   courseDispose.push(tex);
   const m = new THREE.MeshBasicMaterial({
-    color, map: tex, transparent: true, opacity: 0.9, depthWrite: false,
+    color, map: tex, transparent: true, opacity: 0.55, depthWrite: false,
     blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
   });
-  const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 60, 0.085, 8, false), m);
-  pulsers.push({ setMat: m, base: 0.95, amp: 0.25, speed: 3.0, phase: 1 });
+  // R13: 0.085 m thick at 0.9 opacity, this read as a fat cream ROPE of overlapping dashes
+  // hanging over the fairway — the ugliest thing in the frame on every jump hole. It is now a
+  // thin hairline of light: half the radius, half the alpha, so it hints at the arc instead of
+  // lying on top of the course.
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 60, 0.042, 7, false), m);
+  pulsers.push({ setMat: m, base: 0.55, amp: 0.18, speed: 3.0, phase: 1 });
   courseGroup.add(tube);
   // animate the dashes flowing along the arc
   dynParts.push({ obj: tube, tex, spin: 0, bob: 0, y0: 0, flow: -0.55 });
@@ -2540,6 +2544,152 @@ function inRift(p) {
     if (Math.abs(p.x - r.c.x) < r.w / 2 && Math.abs(p.z - r.c.z) < r.d / 2 && p.y < r.c.y + 0.34) return r;
   }
   return null;
+}
+
+// ---- 9. BLAST DOOR: an airlock iris. Two panels slide out of their housings and seal the
+//         fairway on a timer, then slide home again. They are SOLID moving bodies, so a putt
+//         fired into a closing door is stopped (or slapped backwards). The whole point is
+//         timing: read the cycle, then go.
+let doorList = [];
+const doorPanelTex = (() => {
+  const t = canvasTex(256, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#b9c2ea'; ctx.fillRect(0, 0, w, h);
+    // horizontal plating with bolts, so the panel is not a flat slab
+    for (let i = 0; i < 5; i++) {
+      const y = 8 + i * (h - 16) / 5;
+      ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(6, y, w - 12, 3);
+      ctx.fillStyle = 'rgba(20,26,60,0.34)'; ctx.fillRect(6, y + 4, w - 12, 3);
+      for (let b = 0; b < 7; b++) {
+        ctx.fillStyle = 'rgba(255,255,255,0.4)';
+        ctx.beginPath(); ctx.arc(20 + b * (w - 40) / 6, y + 11, 2.4, 0, 7); ctx.fill();
+      }
+    }
+    // hazard chevrons down the middle
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, h * 0.36, w, h * 0.28); ctx.clip();
+    ctx.fillStyle = 'rgba(255,196,150,0.55)'; ctx.fillRect(0, h * 0.36, w, h * 0.28);
+    ctx.strokeStyle = 'rgba(120,104,168,0.5)'; ctx.lineWidth = 9;
+    for (let i = -2; i < 16; i++) { ctx.beginPath(); ctx.moveTo(i * 22, h); ctx.lineTo(i * 22 + 26, 0); ctx.stroke(); }
+    ctx.restore();
+  });
+  return t;
+})();
+function blastDoor(x, topY, z, halfW, speed, phase = 0, h = 0.56) {
+  const pw = halfW * 2;                   // the leaf spans the whole lane
+  const lift = 0.62;                      // how far it rises out of the way
+  const panels = [];
+  const mesh = new THREE.Mesh(new RoundedBoxGeometry(pw, h, 0.24, 3, 0.05),
+    new THREE.MeshStandardMaterial({ map: doorPanelTex, color: 0xffffff, roughness: 0.4, metalness: 0.5 }));
+  mesh.castShadow = mesh.receiveShadow = true;
+  courseGroup.add(mesh);
+  const capM = neon(C.gold, 1.2);
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(pw * 0.99, 0.05, 0.29), capM);
+  cap.position.y = -h / 2 + 0.03;         // the leading (bottom) edge
+  mesh.add(cap);
+  // side trim so the leaf reads as machinery, not a slab
+  for (const s of [-1, 1]) {
+    const tr = new THREE.Mesh(new THREE.BoxGeometry(0.06, h * 0.9, 0.28), neon(C.cyan, 0.9));
+    tr.position.set(s * (pw / 2 - 0.04), 0, 0);
+    mesh.add(tr);
+  }
+  const ob = addBox(x, topY + h / 2 + lift, z, pw, h, 0.24, { noMesh: true, rest: 0.72 });
+  ob.mesh = mesh;
+  panels.push({ ob, mesh, s: 0, y: topY + h / 2, home: topY + h / 2 + lift, k: 0, warn: capM, px: undefined });
+  // gantry: two posts standing on the kerbs and a header the leaf drops from. Decorative only
+  // (no colliders) so the camera never bumps into it.
+  for (const s of [-1, 1]) {
+    const post = new THREE.Mesh(new RoundedBoxGeometry(0.17, h + lift + 0.3, 0.34, 3, 0.05),
+      matOf(C.hullLit, { metalness: 0.62, roughness: 0.36 }));
+    post.position.set(x + s * (halfW + 0.1), topY + (h + lift + 0.3) / 2, z);
+    post.castShadow = post.receiveShadow = true;
+    courseGroup.add(post);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), neon(C.gold, 2.2));
+    lamp.position.set(x + s * (halfW + 0.1), topY + h + lift + 0.22, z + 0.2);
+    courseGroup.add(lamp);
+    pulsers.push({ mat: lamp.material, base: 1.0, amp: 1.1, speed: 4.6, phase: s + phase });
+  }
+  const header = new THREE.Mesh(new RoundedBoxGeometry(pw + 0.5, 0.18, 0.36, 3, 0.05),
+    matOf(C.wall, { metalness: 0.55, roughness: 0.4 }));
+  header.position.set(x, topY + h + lift + 0.1, z);
+  header.castShadow = true;
+  courseGroup.add(header);
+  const hglow = new THREE.Mesh(new THREE.BoxGeometry(pw * 0.9, 0.035, 0.4), neon(C.pink, 1.0));
+  hglow.position.set(x, topY + h + lift - 0.01, z);
+  courseGroup.add(hglow);
+  pulsers.push({ mat: hglow.material, base: 0.55, amp: 0.45, speed: 3.1, phase });
+  const thr = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2, 0.34), new THREE.MeshBasicMaterial({
+    map: (() => {
+      const t = canvasTex(128, 16, (ctx, w, h) => {
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(255,206,120,0.75)';
+        for (let i = 0; i < 10; i++) ctx.fillRect(i * 13 + 2, 3, 8, h - 6);
+      });
+      return t;
+    })(), transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  thr.rotation.x = -Math.PI / 2;
+  thr.position.set(x, topY + 0.028, z);
+  courseGroup.add(thr);
+  pulsers.push({ setMat: thr.material, base: 0.42, amp: 0.24, speed: 3.4, phase: phase });
+  const d = { panels, travel: lift, speed, phase, lastK: 0, k: 0, z, x, topY };
+  doorList.push(d);
+  return d;
+}
+
+// ---- 10. LIFT FIELD: a bubble of anti-gravity hanging over the fairway. Anything inside
+//          it weighs almost nothing: the ball floats, slows its fall and skims a long, slow
+//          arc across whatever is underneath. Roll into one and you ride it.
+let fieldList = [];
+const liftShellMat = new THREE.ShaderMaterial({
+  uniforms: { col: { value: new THREE.Color(0x9fe8ff) }, t: { value: 0 } },
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  vertexShader: `varying vec3 vN; varying vec3 vV; varying vec2 vUv;
+    void main(){ vUv=uv; vN = normalize(mat3(modelMatrix)*normal);
+      vec4 wp = modelMatrix*vec4(position,1.0); vV = normalize(cameraPosition-wp.xyz);
+      gl_Position = projectionMatrix*viewMatrix*wp; }`,
+  fragmentShader: `uniform vec3 col; uniform float t; varying vec3 vN; varying vec3 vV; varying vec2 vUv;
+    void main(){
+      float f = pow(1.0-abs(dot(normalize(vN),normalize(vV))), 2.2);
+      float bands = 0.5 + 0.5*sin(vUv.y*26.0 - t*2.2);
+      float a = f*0.55 + bands*0.05;
+      gl_FragColor = vec4(col*(f*1.5 + bands*0.12), a);
+    }`,
+});
+function liftField(x, y, z, r, opts = {}) {
+  const { color = C.cyan, lift = 1.35, pull = 1.5 } = opts;
+  const c = new THREE.Vector3(x, y, z);
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 22), liftShellMat.clone());
+  shell.material.uniforms.col.value.setHex(color);
+  shell.position.copy(c);
+  shell.renderOrder = 6;
+  courseGroup.add(shell);
+  // the ground pad it is anchored over: a ring plus a soft column of light
+  const pad = new THREE.Mesh(new THREE.RingGeometry(r * 0.62, r * 0.78, 44), neon(color, 0.85));
+  pad.rotation.x = -Math.PI / 2;
+  pad.position.set(x, y - c.y + 0.035, z);
+  courseGroup.add(pad);
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.72, r * 0.9, Math.max(0.4, c.y - y + r), 26, 1, true),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.10, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  col.position.set(x, (c.y - y + r) / 2 - r * 0.2, z);
+  courseGroup.add(col);
+  // rising motes inside the bubble (one shared Points cloud per field, cheap)
+  const N = 26, pos = new Float32Array(N * 3), spd = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const a = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * r * 0.85;
+    pos[i * 3] = Math.cos(a) * rr; pos[i * 3 + 1] = (Math.random() - 0.5) * r * 1.7; pos[i * 3 + 2] = Math.sin(a) * rr;
+    spd[i] = 0.35 + Math.random() * 0.7;
+  }
+  const pg = new THREE.BufferGeometry();
+  pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const motes = new THREE.Points(pg, new THREE.PointsMaterial({
+    color, size: 0.09, map: radialTex(color, true), transparent: true, opacity: 0.75,
+    depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true,
+  }));
+  motes.position.copy(c);
+  courseGroup.add(motes);
+  const f = { c, r, lift, pull, shell, motes, spd, pos, t: Math.random() * 6, in: 0 };
+  fieldList.push(f);
+  return f;
 }
 
 // ================= MOON SHARDS: the collectible on every hole =================
@@ -3483,6 +3633,112 @@ const HOLES = [
       return { tee: V(0, BALL_R, -6.9), cup: makeCup(0, 0, 6.4), marks: [V(0, 1.3, 0.6), V(0, 1.2, -1.9)] };
     },
   },
+  {
+    name: 'AIRLOCK', par: 4, tip: 'Blast doors seal the lane on a timer — go when they open',
+    cam: { pitch: 0.50, angle: 0.58 },
+    build() {
+      plat(0, 0, 0, 4.6, 16, { trim: C.cyan });
+      wall(-2.15, 0, 0, 16, 0, { trim: C.cyan }); wall(2.15, 0, 0, 16, 0, { trim: C.cyan });
+      wall(0, 0, 7.9, 4.6, Math.PI / 2, { trim: C.pink });
+      wall(0, 0, -7.9, 4.6, Math.PI / 2, { trim: C.pink });
+      startGate(0, 0, -7.0, 1.6, C.cyan);
+      chevrons(0, 0, -6.2, 0, -5.0, 2, C.cyan);
+      // two iris doors, out of phase: one seals, one is open — you have to read both
+      blastDoor(0, 0, -2.8, 2.1, 1.05, 0.0);
+      blastDoor(0, 0, 2.6, 2.1, 1.35, 2.4);
+      chevrons(0, 0, -1.6, 0, -0.8, 2, C.pink);
+      chevrons(0, 0, 4.0, 0, 5.0, 2, C.cyan);
+      bunker(-1.4, 0, -4.6, 0.8);
+      bunker(1.5, 0, 0.2, 0.75);
+      frost(1.3, 0, 5.0, 0.9);
+      addSphere(-1.5, 0.3, 1.0, 0.36, { color: C.pink });
+      addSphere(1.6, 0.3, -5.2, 0.36, { color: C.cyan });
+      landTarget(0, 0, 6.2, 1.15, C.cyan);
+      for (const s of [-1, 1]) { pylon(s * 2.7, -0.5, -6.0, 1.5, C.cyan); pylon(s * 2.7, -0.5, 6.0, 1.5, C.pink); }
+      for (const z of [-6.4, -4.4, -1.2, 1.4, 4.4, 6.4]) turfDressing(-1.85, 0, z, C.mint);
+      for (const z of [-5.2, -2.0, 0.4, 3.4, 5.4]) turfDressing(1.85, 0, z, C.cyan);
+      sceneryGround(-0.9, -0.34, 1.35, 'dome', C.cyan);
+      sceneryGround(0.9, -0.30, 1.25, 'solar', C.pink);
+      sceneryGround(-1.02, -0.09, 2.0, 'tower', C.mint);
+      teeMarker(0, 0, -7.0);
+      return { tee: V(0, BALL_R, -7.0), cup: makeCup(0, 0, 6.4), marks: [V(0, 1.4, -2.8), V(0, 1.4, 2.6)] };
+    },
+  },
+  {
+    name: 'MOON LIFT', par: 5, tip: 'Roll into a lift bubble and you float clean over the crevasses',
+    cam: { pitch: 0.52, angle: 0.56 },
+    build() {
+      plat(0, 0, 0, 5.6, 18, { trim: C.lav });
+      wall(-2.65, 0, 0, 18, 0, { trim: C.lav }); wall(2.65, 0, 0, 18, 0, { trim: C.lav });
+      wall(0, 0, 8.9, 5.6, Math.PI / 2, { trim: C.pink });
+      wall(0, 0, -8.9, 5.6, Math.PI / 2, { trim: C.pink });
+      startGate(0, 0, -8.0, 1.7, C.lav);
+      chevrons(0, 0, -7.2, 0, -6.0, 2, C.lav);
+      // two crevasses cut the fairway in two; a lift bubble hangs over the turf in front of
+      // each one and carries the ball up and across
+      // the crevasses do NOT span the lane: each one leaves a narrow ground lane on the far
+      // side, and a lift bubble hangs over the crevasse itself. Two ways past, and the line
+      // zig-zags left then right — a straight blast down the middle is not enough.
+      rift(-1.15, 0, -1.6, 3.0, 1.5);
+      rift(1.15, 0, 4.4, 3.0, 1.5);
+      liftField(-1.15, 1.05, -4.3, 1.7, { color: C.cyan, lift: 1.05, pull: 1.6 });
+      liftField(1.15, 1.05, 1.7, 1.7, { color: C.mint, lift: 1.05, pull: 1.6 });
+      arcBeads(-1.15, 0.6, -3.1, -1.15, 0.4, -0.2, 1.1, 6, C.cyan);
+      arcBeads(1.15, 0.6, 2.9, 1.15, 0.4, 5.8, 1.1, 6, C.mint);
+      chevrons(1.5, 0, -2.6, 1.5, -1.8, 2, C.mint);
+      chevrons(-1.5, 0, 3.4, -1.5, 4.2, 2, C.cyan);
+      bunker(-2.0, 0, -6.4, 0.8);
+      bunker(2.1, 0, 0.2, 0.7);
+      makeSweeper(1.9, 0, 7.0, 1.8, 1.2, 0.5);
+      addSphere(-2.2, 0.3, 2.4, 0.38, { color: C.pink });
+      addSphere(2.3, 0.3, -5.6, 0.38, { color: C.gold });
+      frost(0, 0, 7.4, 1.0);
+      landTarget(0, 0, 7.6, 1.2, C.mint);
+      for (const s of [-1, 1]) { pylon(s * 3.1, -0.5, -7.4, 1.6, C.lav); pylon(s * 3.1, -0.5, 7.4, 1.6, C.pink); }
+      for (const z of [-7.6, -5.6, -3.4, 0.4, 2.6, 6.0, 7.8]) turfDressing(-2.35, 0, z, C.mint);
+      for (const z of [-6.6, -4.6, 1.2, 3.4, 6.6]) turfDressing(2.35, 0, z, C.cyan);
+      sceneryGround(-0.92, -0.34, 1.35, 'tower', C.lav);
+      sceneryGround(0.92, -0.30, 1.25, 'dome', C.cyan);
+      sceneryGround(-1.04, -0.09, 2.0, 'solar', C.mint);
+      teeMarker(0, 0, -8.0);
+      return { tee: V(0, BALL_R, -8.0), cup: makeCup(0, 0, 7.6), marks: [V(0, 2.2, -4.2), V(0, 2.2, 1.6), V(0, 1.3, -1.6)] };
+    },
+  },
+  {
+    name: 'LAST TRANSMISSION', par: 5, tip: 'Everything at once: doors, jets, pods and a lift',
+    cam: { pitch: 0.54, angle: 0.60 },
+    build() {
+      plat(0, 0, 0, 7.0, 19, { trim: C.pink });
+      wall(-3.35, 0, 0, 19, 0, { color: C.wallDeep, trim: C.cyan });
+      wall(3.35, 0, 0, 19, 0, { color: C.wallDeep, trim: C.cyan });
+      wall(0, 0, 9.4, 7.0, Math.PI / 2, { trim: C.gold });
+      wall(0, 0, -9.4, 7.0, Math.PI / 2, { trim: C.cyan });
+      startGate(0, 0, -8.5, 1.7, C.pink);
+      chevrons(0, 0, -7.6, 0, -6.4, 2, C.pink);
+      blastDoor(0, 0, -5.4, 3.3, 1.15, 0.6);
+      vent(-3.3, 0, -2.0, 0.85, 1, 0, 4.4, C.cyan);
+      vent(3.3, 0, 1.6, 0.85, -1, 0, 4.4, C.mint);
+      liftField(-1.6, 1.05, 0.4, 1.7, { color: C.gold, lift: 1.05, pull: 1.5 });
+      arcBeads(-1.6, 0.6, 1.6, -1.6, 0.4, 4.4, 1.1, 6, C.gold);
+      drifter(1.6, 0, 3.4, 0.5, 'x', 1.5, 1.1, 1.0);
+      makeSweeper(-1.9, 0, 5.6, 1.9, 1.25, 0.2);
+      rift(2.1, 0, 6.6, 2.4, 1.4);
+      bunker(-2.4, 0, -3.4, 0.85);
+      frost(2.2, 0, -0.4, 1.0);
+      addSphere(2.6, 0.3, 1.0, 0.38, { color: C.gold });
+      addSphere(-2.7, 0.3, 3.0, 0.38, { color: C.cyan });
+      addSphere(0, 0.3, 8.2, 0.4, { color: C.pink });
+      landTarget(-0.6, 0, 8.0, 1.2, C.gold);
+      for (const s of [-1, 1]) { pylon(s * 3.9, -0.5, -8.0, 1.7, C.pink); pylon(s * 3.9, -0.5, 8.0, 1.7, C.gold); }
+      for (const z of [-8.6, -6.6, -4.0, -1.4, 1.2, 4.0, 6.4, 8.4]) turfDressing(-3.05, 0, z, C.cyan);
+      for (const z of [-7.4, -5.0, -2.6, 0.2, 2.8, 5.2, 7.6]) turfDressing(3.05, 0, z, C.mint);
+      sceneryGround(-0.94, -0.34, 1.4, 'lander', C.gold);
+      sceneryGround(0.94, -0.30, 1.3, 'dome', C.pink);
+      sceneryGround(-1.06, -0.09, 2.1, 'tower', C.cyan);
+      teeMarker(0, 0, -8.5);
+      return { tee: V(0, BALL_R, -8.5), cup: makeCup(-0.6, 0, 8.2), marks: [V(0, 1.5, -5.4), V(0, 2.2, 0.4), V(0, 1.3, 6.6)] };
+    },
+  },
 ];
 // ================= game state =================
 const S = {
@@ -3845,6 +4101,26 @@ function stepBall(b, dt) {
       if (!b.silent && Math.random() < dt * 9) puffs.burst(b.pos, dustColors, 2, 1.2, 1.4);
     }
   }
+  // lift fields: inside a bubble the moon barely pulls. The ball floats, keeps its line and
+  // skims a long slow arc over whatever is underneath it.
+  for (const f of fieldList) {
+    const dx = b.pos.x - f.c.x, dy = b.pos.y - f.c.y, dz = b.pos.z - f.c.z;
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (d < f.r) {
+      const k = 1 - d / f.r;
+      b.vel.y += G_MOON * f.lift * (0.55 + 0.45 * k) * dt;
+      // a soft spring holds the ball in the hover band near the top of the bubble, so it
+      // visibly LIFTS off the turf, skims across whatever is underneath, then drops out
+      const hover = f.c.y + f.r * 0.42;
+      b.vel.y += (hover - b.pos.y) * 2.6 * dt;
+      b.vel.y *= Math.max(0, 1 - 1.5 * dt);
+      // a gentle pull to the axis keeps the ball in the column instead of clipping the rim
+      b.vel.x -= dx * f.pull * k * dt * 0.7;
+      b.vel.z -= dz * f.pull * k * dt * 0.7;
+      if (!b.silent && Math.random() < dt * 22) sparks.burst(b.pos, [sparkColors[0]], 1, 0.8, 0.7);
+      f.in = 1;
+    }
+  }
   b.vel.y -= G_MOON * dt;
   b.vel.multiplyScalar(1 - 0.02 * dt);
   b.pos.addScaledVector(b.vel, dt);
@@ -4030,6 +4306,46 @@ function updateDynamics(t, dt) {
       ring.scale.set(s2, s2, s2 * 0.6);
       ring.material.emissiveIntensity = 0.9 * (1 - k) * (0.6 + 0.4 * Math.sin(t * 9 + i));
     }
+  }
+  for (const f of fieldList) {
+    f.t += dt;
+    f.in = Math.max(0, f.in - dt * 2.2);
+    f.shell.material.uniforms.t.value = f.t;
+    f.shell.rotation.y += dt * 0.25;
+    const s = 1 + f.in * 0.05 + Math.sin(f.t * 1.8) * 0.012;
+    f.shell.scale.setScalar(s);
+    const p = f.pos;
+    for (let i = 0; i < f.spd.length; i++) {
+      p[i * 3 + 1] += f.spd[i] * dt * (1 + f.in * 2.4);
+      if (p[i * 3 + 1] > f.r * 0.92) p[i * 3 + 1] = -f.r * 0.92;
+    }
+    f.motes.geometry.attributes.position.needsUpdate = true;
+    f.motes.rotation.y += dt * 0.4;
+  }
+  for (const d of doorList) {
+    // 0 = wide open, 1 = sealed. A plateau at the top holds the door shut for a beat so the
+    // player gets a readable window either side of the slam.
+    const raw = 0.5 - 0.5 * Math.cos(t * d.speed + d.phase);
+    const k = raw * raw * (3 - 2 * raw);
+    for (const p of d.panels) {
+      const ny = p.home - k * d.travel;
+      if (p.px === undefined) p.px = ny;
+      p.ob.vel.y = dt > 1e-4 ? Math.max(-9, Math.min(9, (ny - p.px) / dt)) : 0;
+      p.px = ny;
+      p.ob.c.y = ny;
+      p.mesh.position.set(d.x, ny, d.z);
+      p.warn.emissiveIntensity = 0.5 + k * 2.4;
+    }
+    // the slam: a thunk, a puff of dust along the threshold and a little camera shake
+    if (d.slam === undefined) d.slam = 0;
+    const wasClosed = d.lastK > 0.9, isClosed = k > 0.9;
+    if (isClosed && !wasClosed && S.state !== 'menu' && !B.silent) {
+      sndBounce(5.5); noiseHit(0.09, 0.18, 420);
+      addShake(0.06);
+      for (let i = 0; i < 8; i++) puffs.burst(V(d.x + (i / 7 - 0.5) * d.travel * 2, d.topY + 0.12, d.z), dustColors, 2, 1.0, 0.8);
+    }
+    d.lastK = k;
+    d.k = k;
   }
   for (const m of moverList) {
     const x = m.baseX + Math.sin(t * m.speed + m.phase) * m.amp;
@@ -4800,7 +5116,9 @@ const beadTex = canvasTex(96, 96, (ctx, w, h) => {
   ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
 });
 const aimDots = new THREE.InstancedMesh(
-  new THREE.PlaneGeometry(0.40, 0.40),
+  // R13: 0.40 m beads at the new close camera were 30 px white pearls — a string of bubbles
+  // down the fairway. 0.26 m keeps them a dotted LINE at every power.
+  new THREE.PlaneGeometry(0.26, 0.26),
   // NormalBlending, not additive: an additive bead over pale mint turf and lavender hull
   // adds almost nothing and the whole preview vanished. A solid tinted dot reads on anything.
   new THREE.MeshBasicMaterial({ map: beadTex, vertexColors: true, transparent: true, opacity: 1.0, depthWrite: false, depthTest: false, blending: THREE.NormalBlending }),
