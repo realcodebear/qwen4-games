@@ -41,13 +41,65 @@ neon/toy palettes.
 - Web Audio: filtered-noise water lap, cast whoosh, plop, nibble ticks, strike sting, clicky reel
   loop (LFO-gated square), snap, splash, catch arpeggio, win/lose jingles, birds, thunder.
 
+## Round 1 (bug / control / camera / feel pass)
+Ten worst problems found by playing with shot.mjs, and what was done:
+
+1. **The rod pointed down into the water.** `rodPivot.rotation.x=-2.35` aimed the blank at the
+   lake bed; the "fishing rod" read as a stick glued to the angler's hip and no cast ever looked
+   like a cast. → Rod rebuilt (`ROD_REST/-1.15`, `ROD_BACK`, `ROD_FWD`) with a grip, a bent tip
+   segment (`rodBend`), a real reel; charge winds it over the shoulder, the cast whips it forward,
+   tension bends the tip.
+2. **Camera hid the action.** Dead-centre behind the head, 20 m from a 2 cm bobber; the fight cam
+   swung to the far side of the fish so you saw neither fish, rod nor line. → Whole camera rewritten
+   per state: over-shoulder while aiming, a dolly-in beside the bobber while waiting, a 3/4 close-up
+   on the fish during the fight that tightens as it comes to the pier, and a framing leap cam on the
+   catch. FOV animates per state; shake is now squared so it snaps instead of wobbling.
+3. **The fight was unreadable and unfair.** Holding through a surge snapped the line in <1 s with no
+   warning, and the fish was invisible. → Surge machine is now `calm → warn (0.6 s telegraph) →
+   surge`, the bar turns red and shouts "!! SURGE — LET GO !!", the rod bends, the fish breaches.
+   Added a **LINE** durability bar (red tension frays it, it regenerates) instead of an instant snap,
+   plus a **REEL** progress bar so you can see the fish coming in.
+4. **Fish were literally invisible** (water alpha .93 and everything below the surface is
+   depth-rejected). → Water alpha .82, fish swim shallower, hooked/biting fish skim the surface,
+   every fish has a soft dark **shadow blob** on the surface that fades with depth, fish models are
+   1.35× bigger with a bit of emissive so they read in shadow.
+5. **Water was a milky plaid.** Fine ripples fed a pow(320) specular → a moiré grid over the whole
+   lake, plus a huge soft sun blob. → Shader rewritten: smooth swell normal for the sun path
+   (tight pow 700), distance-faded low-frequency ripples only for glints, and a cheap sky-gradient
+   reflection instead of a flat fresnel wash.
+6. **Dead time after casting.** Nothing happened for 5-14 s; no fish was even heading for the lure
+   (the attraction roll was per-frame against a random nearest fish). → `pickBiter()` chooses a
+   candidate the moment the lure lands (preferring the level's target species) and it swims in, so
+   you watch a shadow approach; two telegraphed nibbles, then the strike. Guaranteed bite.
+7. **The catch paid almost nothing visually.** → 1.4 s slow-motion leap (time scale .28→1), a big
+   arcing jump into the angler's hands with droplets + gold sparkles, and a weigh-in **card** with
+   species, random cm/kg and a size bonus (up to +60 % pts).
+8. **Props read as bugs.** The lantern was a black slab; the boat was a brown blob. → Lantern is a
+   brass-and-glass lamp with bars and a real halo; the boat is a proper hull with gunwales, thwarts
+   and oars. Hills desaturated and pushed back, fog pushed to 150-620 so the lake stops being a
+   haze wall.
+9. **Strike was unreadable.** The "!" sprite was a giant pale blob, the bobber sank completely
+   underwater, ripples were 5 m hard-edged wireframe rings. → New crisp "!" texture, bobber floats
+   *above* the surface and dips, ripples are soft additive annulus textures at 1/3 the size, STRIKE
+   text 64→46 px.
+10. **Storm rain was invisible** (drops spawned *behind* the camera) and the sun disc stayed lit.
+   → Rain spawns in the view frustum, longer streaks; the sun is dimmed to a grey disc in a storm.
+   Also fixed: the auto-play `#demo` bot (it was a broken setTimeout chain and logged to console),
+   HUD stacking (fname / REEL / LINE / tension no longer overlap), and the fish-shadow depth sort.
+
+Verified with the built-in bot: level 1 is winnable end-to-end (2-3 fish / 60 s), night and storm
+levels render, zero console errors.
+
 ## Still weak (start next round here)
-- The catch leap is quick (1 s) and small on screen; a slower arc + rod-lift + weigh-in card would
-  sell the reward more.
-- Fish are visible only as shapes under the surface; a per-species silhouette pop (fin breach,
-  flash) at strike moment would make species readable before the hook.
-- No wind/line drift; bobber never moves horizontally. A slow drift + reel-adjust would add skill.
-- Storm rain is thin in screenshots (1px lines); could go 2px or additive.
-- Sound mix untested by ear (headless). Fight duration for Catfish (~14 s) may drag.
-- No touch controls; mouse-only play on mobile is impossible.
-- Level 5 (storm) never verified winnable end-to-end by the bot (CI runs kept stalling).
+- **No touch input.** Still mouse/keyboard only — a phone can't charge a cast properly.
+- **The far water is still a pale haze band** near the horizon; the reflection is physically right
+  but reads washed out. Needs a proper graded reflection or a darker horizon sky colour.
+- **The fight camera loses the angler.** You never see the rod bending, only the fish and the bars.
+  A wider 3/4 that keeps the pier in frame would sell the strength of the fish.
+- **Fish species still look alike** at a glance (all are spheres with a cone tail); a per-species
+  silhouette (catfish whiskers, koi long fins) would make the goal readable before the hook.
+- **No line drift / wind.** The bobber never moves horizontally, so casting is pure distance.
+- **Audio untested by ear**; the reel loop and surge sting may fight each other.
+- **No combo / streak reward**, and the lose screen never tells you what went wrong (snapped line
+  vs ran out of time vs missed strikes).
+- Levels 4-6 have never been *won* by the bot, only rendered; difficulty beyond level 3 is guesswork.

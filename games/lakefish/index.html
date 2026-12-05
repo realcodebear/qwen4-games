@@ -59,22 +59,44 @@
   #barbg{height:18px;border-radius:10px;background:rgba(8,14,24,.8);border:1px solid var(--line);overflow:hidden;position:relative}
   #barfill{height:100%;width:0%;border-radius:9px;background:linear-gradient(90deg,#69d06e,#ffd257 55%,#ff5e4a);transition:width .04s linear}
   #bartick{position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff;opacity:.85;left:0%}
-  #bite{position:absolute;top:34%;left:0;right:0;text-align:center;font-size:64px;font-weight:bold;color:#ffd257;
-    text-shadow:0 0 24px #ff8a3c,0 4px 0 #7a3c10;display:none;animation:pulse .18s infinite alternate}
+  #bite{position:absolute;top:26%;left:0;right:0;text-align:center;font-size:46px;font-weight:bold;color:#ffd257;
+    letter-spacing:2px;text-shadow:0 0 24px #ff8a3c,0 4px 0 #7a3c10;display:none;animation:pulse .18s infinite alternate}
   .pop{position:fixed;z-index:6;pointer-events:none;font-family:Verdana,sans-serif;font-weight:bold;font-size:20px;
     color:#ffd257;text-shadow:0 2px 8px rgba(0,0,0,.8);animation:rise 1.3s ease-out forwards;white-space:nowrap;transform:translateX(-50%)}
   @keyframes rise{0%{opacity:0;margin-top:0}12%{opacity:1}100%{opacity:0;margin-top:-70px}}
-  #fname{position:absolute;bottom:112px;left:50%;transform:translateX(-50%);font-size:16px;color:var(--amber);
-    text-shadow:0 2px 6px #000;display:none}
+  #fname{position:absolute;bottom:152px;left:50%;transform:translateX(-50%);font-size:18px;letter-spacing:1px;
+    color:var(--amber);text-shadow:0 2px 8px #000;display:none;font-weight:bold}
   .stars{font-size:44px;letter-spacing:8px;color:#5a5142;margin:8px 0}
   .stars .on{color:#ffd257;text-shadow:0 0 18px rgba(255,190,60,.7)}
   .fishrow{font-family:Verdana,sans-serif;font-size:13px;color:#d8c9ab;margin:4px 0}
-  #tip{position:absolute;bottom:14px;left:0;right:0;text-align:center;font-size:11px;color:#9c8f74}
+  #tip{position:absolute;bottom:12px;left:0;right:0;text-align:center;font-size:11px;color:#9c8f74}
+  #tip b{color:var(--amber)}
+  /* fight sub-bars: reel progress + line durability */
+  #subbars{position:absolute;bottom:104px;left:50%;transform:translateX(-50%);width:380px;display:none;
+    font-family:Verdana,sans-serif;font-size:10px;letter-spacing:1px}
+  #subbars.show{display:block}
+  .sbar{display:flex;align-items:center;gap:8px;margin:4px 0;color:#cbbb9c}
+  .sbar span{width:38px;text-align:right}
+  .sbg{flex:1;height:9px;border-radius:5px;background:rgba(8,14,24,.8);border:1px solid rgba(255,190,110,.2);overflow:hidden}
+  #progfill{height:100%;width:0%;background:linear-gradient(90deg,#57c7e8,#a8f0ff);transition:width .1s linear}
+  #linefill{height:100%;width:100%;background:#cfe8f0;transition:width .1s linear}
+  #barwrap.alert #barbg{animation:barflash .18s infinite alternate;border-color:#ff6b5e}
+  @keyframes barflash{to{box-shadow:0 0 22px rgba(255,80,60,.9)}}
+  /* weigh-in card */
+  #card{position:fixed;right:7%;top:26%;transform:translate(0,-50%) scale(.7);z-index:8;pointer-events:none;
+    opacity:0;transition:opacity .25s,transform .35s cubic-bezier(.2,1.6,.4,1);text-align:center;
+    background:linear-gradient(rgba(12,22,34,.94),rgba(9,17,28,.94));border:1px solid var(--line);
+    border-radius:16px;padding:18px 40px;box-shadow:0 16px 50px rgba(0,0,0,.6)}
+  #card.show{opacity:1;transform:translate(0,-50%) scale(1)}
+  #card .cn{font-size:26px;color:var(--amber);letter-spacing:1px}
+  #card .cs{font-family:Verdana,sans-serif;font-size:12px;color:#cbbb9c;margin-top:4px}
+  #card .cp{font-size:30px;color:#ffd257;margin-top:6px;text-shadow:0 0 20px rgba(255,190,60,.5)}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="vig"></div><div id="flash"></div>
+<div id="card"><div class="cn"></div><div class="cs"></div><div class="cp"></div></div>
 
 <div id="hud" class="hidden">
   <div id="top">
@@ -86,8 +108,12 @@
   <div id="fname"></div>
   <div id="bite">STRIKE! &nbsp;CLICK!</div>
   <div id="hint"></div>
+  <div id="subbars">
+    <div class="sbar"><span>REEL</span><div class="sbg"><div id="progfill"></div></div></div>
+    <div class="sbar"><span>LINE</span><div class="sbg"><div id="linefill"></div></div></div>
+  </div>
   <div id="barwrap"><div id="barlab">POWER</div><div id="barbg"><div id="barfill"></div><div id="bartick"></div></div></div>
-  <div id="tip">hold mouse = cast &nbsp;•&nbsp; click on STRIKE = hook &nbsp;•&nbsp; hold to reel, ease off on red surges &nbsp;•&nbsp; R = reel in &nbsp;•&nbsp; Esc = menu</div>
+  <div id="tip">hold = cast &nbsp;•&nbsp; click on STRIKE &nbsp;•&nbsp; hold to reel, <b>let go on surges</b> &nbsp;•&nbsp; R = reel in &nbsp;•&nbsp; Esc = menu</div>
 </div>
 
 <div id="start" class="screen">
@@ -157,9 +183,9 @@ const LEVELS=[
   {name:'Championship',  time:150, pal:'day',   goal:{txt:'Score 2500 pts',          type:'pts',n:2500},           stars:[2500,3300,4200],spawns:{bluegill:4,perch:3,bass:3,cat:2,gold:1}},
 ];
 const PALETTES={
-  day:  {top:0x35548e, hor:0xf5a45c, fog:0xd98e5f, deep:0x0d3245, shal:0x237e92, sun:0xffd9a0, sunI:2.4, amb:0x9a8aa8, ambI:0.95, amp:1.0, sky:0xd88f5e},
-  night:{top:0x070d24, hor:0x24365e, fog:0x0c1730, deep:0x04101e, shal:0x10394e, sun:0xbcd0ff, sunI:0.7, amb:0x2c3a66, ambI:0.5,  amp:0.8, sky:0x33406b},
-  storm:{top:0x39434f, hor:0x77828d, fog:0x5d6873, deep:0x1b3540, shal:0x38646f, sun:0xaebfc9, sunI:1.0, amb:0x5c6a78, ambI:0.7,  amp:2.6, sky:0x8b98a4},
+  day:  {top:0x1e4a9e, hor:0xff9a4a, fog:0xcf8a60, deep:0x062a42, shal:0x14708f, sun:0xffd9a0, sunI:2.2, amb:0x8f83a6, ambI:0.85, amp:1.0, sky:0xffb070},
+  night:{top:0x050a20, hor:0x1b2c56, fog:0x0a1428, deep:0x020c1a, shal:0x0a3049, sun:0xbcd0ff, sunI:0.65,amb:0x2c3a66, ambI:0.45, amp:0.8, sky:0x27365e},
+  storm:{top:0x2b333d, hor:0x5f6a75, fog:0x4d5762, deep:0x102530, shal:0x27505c, sun:0xaebfc9, sunI:0.9, amb:0x5c6a78, ambI:0.65, amp:2.4, sky:0x6b7883},
 };
 
 /* ---------- save ---------- */
@@ -229,7 +255,7 @@ renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,600);
 let PAL=PALETTES.day;
-scene.fog=new THREE.Fog(PAL.fog,60,240);
+scene.fog=new THREE.Fog(PAL.fog,150,620);
 
 /* lights */
 const sun=new THREE.DirectionalLight(PAL.sun,PAL.sunI);
@@ -247,7 +273,7 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(380,24,16),new THREE.ShaderMat
   side:THREE.BackSide,depthWrite:false,uniforms:skyUni,
   vertexShader:`varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`uniform vec3 uTop,uHor;varying vec3 vP;
-    void main(){float h=clamp(normalize(vP).y,0.,1.);vec3 c=mix(uHor,uTop,pow(h,.55));
+    void main(){float h=clamp(normalize(vP).y,0.,1.);vec3 c=mix(uHor,uTop,pow(h,.8));
     gl_FragColor=vec4(c,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -289,32 +315,49 @@ function waterH(x,z,t){ // mirrors the shader
 }
 const waterUni={
   uTime:{value:0},uDeep:{value:new THREE.Color(PAL.deep)},uShal:{value:new THREE.Color(PAL.shal)},
-  uSky:{value:new THREE.Color(PAL.sky)},uSunDir:{value:new V3(-55,38,-70).normalize()},
+  uSky:{value:new THREE.Color(PAL.sky)},uTop:{value:new THREE.Color(PAL.top)},
+  uSunDir:{value:new V3(-55,38,-70).normalize()},
+  uSunCol:{value:new THREE.Color(0xffd9a0)},
 };
-const waterGeo=new THREE.PlaneGeometry(520,520,90,90); waterGeo.rotateX(-Math.PI/2);
+const waterGeo=new THREE.PlaneGeometry(560,560,120,120); waterGeo.rotateX(-Math.PI/2);
+const WAVE=`
+  float wh(vec2 p,float t){return (sin(p.x*0.35+t*1.3)*0.18+sin(p.y*0.28-t*0.9)*0.14+sin((p.x+p.y)*0.12+t*0.6)*0.10);}`;
 const water=new THREE.Mesh(waterGeo,new THREE.ShaderMaterial({
   uniforms:waterUni,transparent:true,
   vertexShader:`
-    uniform float uTime;varying vec3 vP;varying float vH;
-    float wh(vec2 p,float t){return (sin(p.x*0.35+t*1.3)*0.18+sin(p.y*0.28-t*0.9)*0.14+sin((p.x+p.y)*0.12+t*0.6)*0.10);}
+    uniform float uTime;varying vec3 vP;varying float vH;${WAVE}
     void main(){vec3 p=position;float h=wh(p.xz,uTime);p.y+=h;vH=h;vP=p;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
   fragmentShader:`
-    uniform vec3 uDeep,uShal,uSky,uSunDir;uniform float uTime;
-    varying vec3 vP;varying float vH;
-    float wh(vec2 p,float t){return (sin(p.x*0.35+t*1.3)*0.18+sin(p.y*0.28-t*0.9)*0.14+sin((p.x+p.y)*0.12+t*0.6)*0.10);}
+    uniform vec3 uDeep,uShal,uSky,uTop,uSunDir,uSunCol;uniform float uTime;
+    varying vec3 vP;varying float vH;${WAVE}
     void main(){
-      float e=0.6;
-      float hx=wh(vP.xz+vec2(e,0.),uTime)-wh(vP.xz-vec2(e,0.),uTime);
-      float hz=wh(vP.xz+vec2(0.,e),uTime)-wh(vP.xz-vec2(0.,e),uTime);
-      vec3 n=normalize(vec3(-hx/(2.*e),1.,-hz/(2.*e)));
+      vec2 p=vP.xz;
+      float e=0.45;
+      float hx=(wh(p+vec2(e,0.),uTime)-wh(p-vec2(e,0.),uTime))/(2.*e);
+      float hz=(wh(p+vec2(0.,e),uTime)-wh(p-vec2(0.,e),uTime))/(2.*e);
+      vec3 ns=normalize(vec3(-hx,1.,-hz));            // smooth swell normal
       vec3 v=normalize(cameraPosition-vP);
-      vec3 base=mix(uDeep,uShal,clamp(vH*1.6+.5,0.,1.));
-      float fres=pow(1.-max(dot(n,v),0.),3.5);
-      vec3 col=mix(base,uSky,fres*.26);
+      float dist=length(cameraPosition-vP);
+      float fade=1.-smoothstep(18.,95.,dist);
+      // three low-frequency ripples, analytic derivative, faded with distance
+      float r1=dot(p,vec2(0.75,0.50))+1.9*uTime;
+      float r2=dot(p,vec2(-0.55,0.95))-1.5*uTime;
+      float r3=dot(p,vec2(1.30,-0.35))+2.6*uTime;
+      float rx=(0.045*0.75*cos(r1)-0.035*0.55*cos(r2)+0.022*1.30*cos(r3))*fade*2.2;
+      float rz=(0.045*0.50*cos(r1)-0.035*0.95*cos(r2)-0.022*0.35*cos(r3))*fade*2.2;
+      vec3 n=normalize(vec3(-hx-rx,1.,-hz-rz));
+      vec3 base=mix(uDeep,uShal,clamp(vH*1.5+.5,0.,1.));
+      // cheap sky reflection: sample the sky gradient along the reflected ray
+      vec3 rf=reflect(-v,ns);
+      vec3 refl=mix(uSky,uTop,clamp(rf.y*1.6,0.,1.))*.58;
+      float fres=mix(.05,.55,pow(1.-max(dot(ns,v),0.),3.4));
+      vec3 col=mix(base,refl,fres);
       vec3 hlf=normalize(uSunDir+v);
-      col+=vec3(1.,.85,.6)*pow(max(dot(n,hlf),0.),150.)*.35;
-      gl_FragColor=vec4(col,.93);
+      float sd=max(dot(ns,hlf),0.);
+      col+=uSunCol*pow(sd,700.)*1.1;                  // tight sun path
+      col+=uSunCol*pow(sd,40.)*pow(max(dot(n,hlf),0.),120.)*.35*fade; // twinkling glints
+      gl_FragColor=vec4(col,.82);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`}));
@@ -327,21 +370,24 @@ bed.position.y=-3.2; scene.add(bed);
 
 /* shore: sand ring + grass */
 function ringGeo(r0,r1,seg){const g=new THREE.RingGeometry(r0,r1,seg,4);g.rotateX(-Math.PI/2);return g;}
-const sand=new THREE.Mesh(ringGeo(52,62,64),new THREE.MeshStandardMaterial({color:0xcbb27a,roughness:1}));
-sand.position.y=0.35; sand.receiveShadow=true; scene.add(sand);
+const sand=new THREE.Mesh(ringGeo(50,62,72),new THREE.MeshStandardMaterial({color:0xd8bd84,roughness:1}));
+sand.position.y=0.62; sand.receiveShadow=true; scene.add(sand);
+const wet=new THREE.Mesh(ringGeo(48,52,72),new THREE.MeshStandardMaterial({color:0x8d7a52,roughness:.7}));
+wet.position.y=0.2; scene.add(wet);
 function noisyRing(mesh){ // gentle lumps
   const p=mesh.geometry.attributes.position;
   for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),r=Math.hypot(x,z);
     if(r>54)p.setY(i,p.getY(i)+Math.sin(x*.15)*Math.cos(z*.13)*.3*(r-54)/40);}
   mesh.geometry.computeVertexNormals();}
-const grass=new THREE.Mesh(ringGeo(58,240,72),new THREE.MeshStandardMaterial({color:0x53793e,roughness:1}));
-grass.position.y=0.6; noisyRing(grass); grass.receiveShadow=true; scene.add(grass);
+const grass=new THREE.Mesh(ringGeo(58,260,80),new THREE.MeshStandardMaterial({color:0x4f7a3c,roughness:1}));
+grass.position.y=0.95; noisyRing(grass); grass.receiveShadow=true; scene.add(grass);
 
-/* distant hills */
-[[150,0x2e4a52,-120,-160,90],[210,0x3a5560,140,-190,120],[-60,0x2e4a52,-260,60,110],[180,0x3a5560,220,120,100],[-200,0x35505a,40,250,130]]
-.forEach(([r,c,x,z,h])=>{
-  const m=new THREE.Mesh(new THREE.ConeGeometry(r*0.8,h,7),new THREE.MeshBasicMaterial({color:c,fog:true}));
-  m.position.set(x,h*0.28,z); scene.add(m);});
+/* distant hills — layered soft ridges, not giant cones */
+[[0x40606c,-150,-210,150,44],[0x4a6a76,120,-250,190,58],[-90,0x40606c,-320,90,50],
+ [0x52727e,270,150,210,62],[-260,0x46646f,20,300,56],[0x3a5865,40,-420,240,70]]
+.forEach(([c,x,z,r,h])=>{
+  const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,9),new THREE.MeshBasicMaterial({color:c,fog:true}));
+  m.position.set(x,h*0.42-6,z); m.scale.z=0.55; scene.add(m);});
 
 /* trees (instanced) */
 function scatterTrees(count,r0,r1,matTrunk,matLeaf,sMin,sMax){
@@ -386,31 +432,50 @@ const dock=new THREE.Group();
 /* lantern post on dock tip */
 const lantern=new THREE.Group();
 {
-  const post=new THREE.Mesh(new THREE.CylinderGeometry(.07,.09,2.2,6),new THREE.MeshStandardMaterial({color:0x3a2c1c,roughness:1}));
-  post.position.y=1.1; lantern.add(post);
-  const cap=new THREE.Mesh(new THREE.BoxGeometry(.34,.4,.34),new THREE.MeshStandardMaterial({color:0x2a2016,roughness:.8}));
-  cap.position.y=2.3; lantern.add(cap);
-  const glow=new THREE.Mesh(new THREE.SphereGeometry(.15,8,8),new THREE.MeshBasicMaterial({color:0xffd98a}));
-  glow.position.y=2.12; lantern.add(glow); lantern.userData.glow=glow;
+  const iron=new THREE.MeshStandardMaterial({color:0x2b2620,roughness:.6,metalness:.4});
+  const post=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,2.1,8),iron);
+  post.position.y=1.05; post.castShadow=true; lantern.add(post);
+  const collar=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.06,8),iron);
+  collar.position.y=2.0; lantern.add(collar);
+  // lamp housing: tapered brass cap + glowing glass box
+  const cap=new THREE.Mesh(new THREE.ConeGeometry(.19,.16,4),iron);
+  cap.position.y=2.42; cap.rotation.y=Math.PI/4; lantern.add(cap);
+  const glassM=new THREE.MeshStandardMaterial({color:0xffe0a0,emissive:0xffb45e,emissiveIntensity:1.2,
+    roughness:.3,transparent:true,opacity:.9});
+  const glass=new THREE.Mesh(new THREE.CylinderGeometry(.115,.135,.28,4),glassM);
+  glass.position.y=2.24; glass.rotation.y=Math.PI/4; lantern.add(glass); lantern.userData.glow=glass;
+  for(let i=0;i<4;i++){const bar=new THREE.Mesh(new THREE.BoxGeometry(.02,.3,.02),iron);
+    const a=i*Math.PI/2+Math.PI/4; bar.position.set(Math.cos(a)*.115,2.24,Math.sin(a)*.115); lantern.add(bar);}
+  const finial=new THREE.Mesh(new THREE.SphereGeometry(.035,6,6),iron); finial.position.y=2.53; lantern.add(finial);
   const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xffc46a,transparent:true,opacity:0,depthWrite:false}));
-  halo.scale.setScalar(2.4); halo.position.y=2.12; lantern.add(halo); lantern.userData.halo=halo;
+  halo.scale.setScalar(2.2); halo.position.y=2.24; lantern.add(halo); lantern.userData.halo=halo;
 }
-lantern.position.set(1.1,0.9,45.4); dock.add(lantern);
-const lanternLight=new THREE.PointLight(0xffb45e,0,26,1.6); lanternLight.position.set(1.1,3.1,45.4); dock.add(lanternLight);
+lantern.position.set(-1.05,0.9,45.9); dock.add(lantern);
+const lanternLight=new THREE.PointLight(0xffb45e,0,26,1.6); lanternLight.position.set(-1.05,3.1,45.9); dock.add(lanternLight);
 scene.add(dock);
 
 /* a little rowboat for charm */
 {
   const boat=new THREE.Group();
-  const hullM=new THREE.MeshStandardMaterial({color:0xa06a3c,roughness:.85});
-  const hull=new THREE.Mesh(new THREE.SphereGeometry(1,12,8,0,Math.PI*2,0,Math.PI/2),
-    new THREE.MeshStandardMaterial({color:0x8a5830,roughness:.85,side:THREE.DoubleSide}));
-  hull.rotation.x=Math.PI; hull.scale.set(.8,.75,1.7); hull.position.y=.62; boat.add(hull);
-  const rim=new THREE.Mesh(new THREE.TorusGeometry(1.25,.1,6,16),hullM);
-  rim.rotation.x=Math.PI/2;rim.scale.set(1,1.55,1);rim.position.y=.44;boat.add(rim);
-  const bench=new THREE.Mesh(new THREE.BoxGeometry(1.5,.08,.35),hullM);bench.position.y=.36;boat.add(bench);
-  boat.position.set(-5,0,49.5); boat.rotation.y=.6; boat.castShadow=true; scene.add(boat);
-  boat.userData.bob=true; window._boat=boat;
+  const wood=new THREE.MeshStandardMaterial({color:0xb07a44,roughness:.8,side:THREE.DoubleSide});
+  // hull: an open half-capsule scaled long, with a rim
+  const hull=new THREE.Mesh(new THREE.CylinderGeometry(.72,.5,2.6,12,1,true,0,Math.PI),
+    new THREE.MeshStandardMaterial({color:0x9c6634,roughness:.85,side:THREE.DoubleSide}));
+  hull.rotation.z=Math.PI; hull.rotation.y=Math.PI/2; hull.scale.set(1,.72,1); hull.position.y=.5; boat.add(hull);
+  const floor=new THREE.Mesh(new THREE.BoxGeometry(.9,.06,2.3),wood);floor.position.y=.16;boat.add(floor);
+  for(const s of [-1,1]){const gun=new THREE.Mesh(new THREE.BoxGeometry(.12,.1,2.6),wood);
+    gun.position.set(s*.71,.52,0);boat.add(gun);}
+  const bench=new THREE.Mesh(new THREE.BoxGeometry(1.35,.07,.32),wood);bench.position.y=.4;boat.add(bench);
+  const bench2=bench.clone(); bench2.position.z=-.75; boat.add(bench2);
+  const seat=bench.clone(); seat.position.z=.75; boat.add(seat);
+  // oars
+  for(const s of [-1,1]){const oar=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,2.1,5),wood);
+    oar.rotation.x=Math.PI/2-.25; oar.position.set(s*.5,.6,-.2); boat.add(oar);
+    const blade=new THREE.Mesh(new THREE.BoxGeometry(.14,.02,.5),wood);
+    blade.position.set(s*.5,.42,-1.2); boat.add(blade);}
+  boat.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+  boat.position.set(-5.4,0,49.5); boat.rotation.y=.6; scene.add(boat);
+  window._boat=boat;
 }
 /* ---------- player + rod ---------- */
 const player=new THREE.Group();
@@ -438,16 +503,28 @@ const player=new THREE.Group();
   player.rotation.y=0;               // model faces -z by construction
   scene.add(player);
 }
-/* rod: pivot at hands, two segments */
-const rodPivot=new THREE.Group(); rodPivot.position.set(.32,1.15,-.2); player.add(rodPivot);
-const rodSeg1=new THREE.Mesh(new THREE.CylinderGeometry(.035,.05,2.6,6),new THREE.MeshStandardMaterial({color:0x6a4a2a,roughness:.7}));
-rodSeg1.geometry.translate(0,1.3,0); rodPivot.add(rodSeg1);
-const rodTipObj=new THREE.Object3D(); rodTipObj.position.y=2.6; rodPivot.add(rodTipObj);
-const rodSeg2=new THREE.Mesh(new THREE.CylinderGeometry(.015,.035,1.9,6),new THREE.MeshStandardMaterial({color:0x8a6238,roughness:.7}));
-rodSeg2.geometry.translate(0,.95,0); rodSeg2.position.y=2.55; rodPivot.add(rodSeg2);
-rodPivot.rotation.x=-2.35;           // point up-forward over the water
-const reelKnob=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.06,10),new THREE.MeshStandardMaterial({color:0xc8c8cc,metalness:.6,roughness:.4}));
-reelKnob.rotation.z=Math.PI/2; reelKnob.position.set(.06,.55,.12); rodPivot.add(reelKnob);
+/* rod: pivot at the hands, two segments that bend under load.
+   rotation.x: -1.15 = out over the water, +0.35 = wound back over the shoulder */
+const ROD_REST=-1.15,ROD_BACK=0.42,ROD_FWD=-1.62;
+const rodPivot=new THREE.Group(); rodPivot.position.set(.34,1.18,-.18); player.add(rodPivot);
+const rodMat=new THREE.MeshStandardMaterial({color:0x3a2a1c,roughness:.55,metalness:.25});
+const rodSeg1=new THREE.Mesh(new THREE.CylinderGeometry(.028,.048,2.3,7),rodMat);
+rodSeg1.geometry.translate(0,1.15,0); rodSeg1.castShadow=true; rodPivot.add(rodSeg1);
+const rodKnob=new THREE.Mesh(new THREE.SphereGeometry(.05,8,8),new THREE.MeshStandardMaterial({color:0x1a1410,roughness:.5}));
+rodKnob.position.y=2.3; rodPivot.add(rodKnob);
+const rodBend=new THREE.Group(); rodBend.position.y=2.3; rodPivot.add(rodBend);
+const rodSeg2=new THREE.Mesh(new THREE.CylinderGeometry(.012,.028,1.7,6),new THREE.MeshStandardMaterial({color:0x5a3f26,roughness:.5,metalness:.2}));
+rodSeg2.geometry.translate(0,.85,0); rodSeg2.castShadow=true; rodBend.add(rodSeg2);
+const rodTipObj=new THREE.Object3D(); rodTipObj.position.y=1.7; rodBend.add(rodTipObj);
+rodPivot.rotation.x=ROD_REST;
+/* grip + reel */
+const grip=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.34,7),new THREE.MeshStandardMaterial({color:0x20180f,roughness:.9}));
+grip.position.y=.2; rodPivot.add(grip);
+const reelArm=new THREE.Group(); reelArm.position.set(0,.42,.06); rodPivot.add(reelArm);
+const reelKnob=new THREE.Mesh(new THREE.TorusGeometry(.085,.022,6,14),new THREE.MeshStandardMaterial({color:0xd8d8dc,metalness:.8,roughness:.3}));
+reelKnob.rotation.y=Math.PI/2; reelArm.add(reelKnob);
+const reelBody=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.09,10),new THREE.MeshStandardMaterial({color:0x9aa0a8,metalness:.7,roughness:.35}));
+reelBody.rotation.z=Math.PI/2; reelArm.add(reelBody);
 
 /* bobber */
 const bobber=new THREE.Group();
@@ -457,7 +534,7 @@ const bobber=new THREE.Group();
   const stick=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,.3,5),new THREE.MeshStandardMaterial({color:0x2a2a2a}));
   stick.position.y=.24;
   bobber.add(top,bot,stick); bobber.traverse(o=>{if(o.isMesh)o.castShadow=true;});
-bobber.scale.setScalar(1.6);
+bobber.scale.setScalar(1.55);
 }
 bobber.visible=false; scene.add(bobber);
 const bobDip={v:0};
@@ -477,14 +554,19 @@ const aimDots=[];
   const m=new THREE.MeshBasicMaterial({color:0xffe9b0,transparent:true,opacity:.7,fog:false});
   for(let i=0;i<14;i++){const d=new THREE.Mesh(g,m.clone());d.visible=false;scene.add(d);aimDots.push(d);}
 }
+/* landing ring on the water while charging */
+const aimRing=new THREE.Mesh(new THREE.RingGeometry(.85,1,32).rotateX(-Math.PI/2),
+  new THREE.MeshBasicMaterial({color:0xffe9b0,transparent:true,opacity:.55,depthWrite:false,fog:false}));
+aimRing.visible=false; aimRing.renderOrder=3; scene.add(aimRing);
 
 /* strike "!" sprite */
 function bangTex(){
   const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
-  x.font='bold 96px Georgia';x.textAlign='center';x.textBaseline='middle';
-  x.shadowColor='#ff8a3c';x.shadowBlur=18;
-  x.fillStyle='#ffd257';x.fillText('!',64,60);
-  x.strokeStyle='#7a3c10';x.lineWidth=4;x.strokeText('!',64,60);
+  const shape=()=>{x.beginPath();
+    x.moveTo(44,8);x.lineTo(84,8);x.lineTo(74,72);x.lineTo(54,72);x.closePath();
+    x.moveTo(64,80);x.arc(64,98,17,0,Math.PI*2);};
+  x.lineJoin='round';x.lineWidth=13;x.strokeStyle='#4a2206';shape();x.stroke();
+  x.fillStyle='#ffd257';shape();x.fill();
   return new THREE.CanvasTexture(c);}
 const bangSpr=new THREE.Sprite(new THREE.SpriteMaterial({map:bangTex(),transparent:true,depthWrite:false,fog:false}));
 bangSpr.scale.setScalar(1.4); bangSpr.visible=false; scene.add(bangSpr);
@@ -530,13 +612,22 @@ function updateParticles(dt){
   pGeo.attributes.position.needsUpdate=true;pGeo.attributes.aColor.needsUpdate=true;
   pGeo.attributes.aSize.needsUpdate=true;pGeo.attributes.aAlpha.needsUpdate=true;}
 
-/* ---------- ripples (pooled rings) ---------- */
+/* ---------- ripples (pooled soft rings) ---------- */
+function ringTex(){
+  const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
+  const g=x.createRadialGradient(64,64,38,64,64,64);
+  g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.45,'rgba(255,255,255,.95)');
+  g.addColorStop(.72,'rgba(255,255,255,.35)');g.addColorStop(1,'rgba(255,255,255,0)');
+  x.fillStyle=g;x.fillRect(0,0,128,128);
+  return new THREE.CanvasTexture(c);}
 const ripples=[];
 {
-  const g=new THREE.RingGeometry(.82,1,28); g.rotateX(-Math.PI/2);
+  const g=new THREE.PlaneGeometry(2,2); g.rotateX(-Math.PI/2);
+  const rt=ringTex();
   for(let i=0;i<26;i++){
-    const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xcfe8f0,transparent:true,opacity:0,depthWrite:false}));
-    m.visible=false; scene.add(m); ripples.push({m,t:9,dur:1,max:3});}
+    const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:rt,color:0xcfe8f0,transparent:true,opacity:0,
+      depthWrite:false,blending:THREE.AdditiveBlending}));
+    m.renderOrder=1; m.visible=false; scene.add(m); ripples.push({m,t:9,dur:1,max:3});}
 }
 let rNext=0;
 function ripple(x,z,max=3,dur=1.1,color=0xcfe8f0){
@@ -545,7 +636,7 @@ function ripple(x,z,max=3,dur=1.1,color=0xcfe8f0){
   r.m.material.color.setHex(color); r.t=0;r.dur=dur;r.max=max;r.m.visible=true;}
 function updateRipples(dt){
   for(const r of ripples){ if(r.t<r.dur){ r.t+=dt; const k=r.t/r.dur;
-    r.m.scale.setScalar(.25+k*r.max); r.m.material.opacity=.65*(1-k);
+    r.m.scale.setScalar(Math.max(.05,(.18+k)*r.max)); r.m.material.opacity=.55*(1-k)*(1-k);
   } else r.m.visible=false; }}
 
 /* ---------- rain (storm) & fireflies (night) ---------- */
@@ -553,18 +644,18 @@ const RAIN_N=260;
 const rainGeo=new THREE.BufferGeometry();
 const rainPos=new Float32Array(RAIN_N*6);
 rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPos,3));
-const rain=new THREE.LineSegments(rainGeo,new THREE.LineBasicMaterial({color:0xd7e2ea,transparent:true,opacity:.65}));
+const rain=new THREE.LineSegments(rainGeo,new THREE.LineBasicMaterial({color:0xdfeaf2,transparent:true,opacity:.5}));
 rain.visible=false; rain.frustumCulled=false; scene.add(rain);
-const rainDrops=[]; for(let i=0;i<RAIN_N;i++)rainDrops.push({x:rand(-40,40),y:rand(0,30),z:rand(20,90),s:rand(18,26)});
+const rainDrops=[]; for(let i=0;i<RAIN_N;i++)rainDrops.push({x:rand(-26,26),y:rand(0,26),z:rand(-34,10),s:rand(20,30)});
 function updateRain(dt){
   if(!rain.visible)return;
   const cx=camera.position.x,cz=camera.position.z;
   for(let i=0;i<RAIN_N;i++){const d=rainDrops[i];
-    d.y-=d.s*dt; d.x+=4*dt;
-    if(d.y<0){d.y=rand(22,30);d.x=rand(-40,40);d.z=rand(15,80);}
+    d.y-=d.s*dt; d.x+=5*dt;
+    if(d.y<0){d.y=rand(20,26);d.x=rand(-26,26);d.z=rand(-34,10);}
     const wx=cx+d.x,wz=cz+d.z;
     rainPos[i*6]=wx;rainPos[i*6+1]=d.y;rainPos[i*6+2]=wz;
-    rainPos[i*6+3]=wx-.15;rainPos[i*6+4]=d.y+1.25;rainPos[i*6+5]=wz;}
+    rainPos[i*6+3]=wx-.22;rainPos[i*6+4]=d.y+1.6;rainPos[i*6+5]=wz+.1;}
   rainGeo.attributes.position.needsUpdate=true;}
 const FLY_N=70;
 const flyGeo=new THREE.BufferGeometry();
@@ -588,24 +679,28 @@ function updateFlies(t){
 /* ---------- fish ---------- */
 function fishMesh(sp){
   const S=SPECIES[sp],g=new THREE.Group();
-  const bodyM=new THREE.MeshStandardMaterial({color:S.color,roughness:.55,metalness:.1,
-    emissive:S.glow||0x000000,emissiveIntensity:S.glow?0.9:0});
-  const bellyM=new THREE.MeshStandardMaterial({color:S.belly,roughness:.6});
+  const k=1.35;                                  // read a little bigger on screen
+  const bodyM=new THREE.MeshStandardMaterial({color:S.color,roughness:.45,metalness:.15,
+    emissive:S.glow||0x1a2a30,emissiveIntensity:S.glow?0.9:0.35});
+  const bellyM=new THREE.MeshStandardMaterial({color:S.belly,roughness:.5,emissive:0x223038,emissiveIntensity:.3});
   const body=new THREE.Mesh(new THREE.SphereGeometry(.5,10,8),bodyM);
-  body.scale.set(1.6*S.size,.62*S.size,.42*S.size); body.position.y=.0;
+  body.scale.set(1.6*S.size*k,.62*S.size*k,.42*S.size*k); body.position.y=.0;
   const belly=new THREE.Mesh(new THREE.SphereGeometry(.44,10,8),bellyM);
-  belly.scale.set(1.35*S.size,.4*S.size,.36*S.size); belly.position.y=-.12*S.size;
-  const tail=new THREE.Mesh(new THREE.ConeGeometry(.3*S.size,.55*S.size,4),bodyM);
-  tail.rotation.z=Math.PI/2; tail.scale.z=.3; tail.position.x=-.85*S.size;
-  const fin=new THREE.Mesh(new THREE.ConeGeometry(.16*S.size,.3*S.size,4),bodyM);
-  fin.scale.z=.3; fin.position.set(0,.32*S.size,0);
-  const eyeG=new THREE.SphereGeometry(.05*S.size,6,6);
+  belly.scale.set(1.35*S.size*k,.4*S.size*k,.36*S.size*k); belly.position.y=-.12*S.size*k;
+  const tail=new THREE.Mesh(new THREE.ConeGeometry(.3*S.size*k,.55*S.size*k,4),bodyM);
+  tail.rotation.z=Math.PI/2; tail.scale.z=.3; tail.position.x=-.85*S.size*k;
+  const fin=new THREE.Mesh(new THREE.ConeGeometry(.16*S.size*k,.34*S.size*k,4),bodyM);
+  fin.scale.z=.3; fin.position.set(0,.32*S.size*k,0);
+  const eyeG=new THREE.SphereGeometry(.055*S.size*k,6,6);
   const eyeM=new THREE.MeshBasicMaterial({color:0x111111});
-  const e1=new THREE.Mesh(eyeG,eyeM);e1.position.set(.55*S.size,.08*S.size,.17*S.size);
+  const e1=new THREE.Mesh(eyeG,eyeM);e1.position.set(.55*S.size*k,.08*S.size*k,.17*S.size*k);
   const e2=e1.clone();e2.position.z*=-1;
   g.add(body,belly,tail,fin,e1,e2);
   g.userData.tail=tail;
   return g;}
+/* dark "shadow under the water" blob so fish are readable through the surface */
+const shGeo=new THREE.PlaneGeometry(1,1); shGeo.rotateX(-Math.PI/2);
+const shMat=new THREE.MeshBasicMaterial({map:softTex,color:0x0b2a38,transparent:true,opacity:.45,depthWrite:false});
 const fishes=[];
 function spawnFish(sp,fx,fz){
   const g=fishMesh(sp);
@@ -613,10 +708,15 @@ function spawnFish(sp,fx,fz){
   if(fx!==undefined){x=fx;z=fz;}
   else{const a=rand(0,Math.PI*2),r=rand(14,48);x=Math.cos(a)*r;z=Math.sin(a)*r;}
   g.position.set(x,waterH(x,z,0)-.35,z);
-  scene.add(g);
-  fishes.push({sp,g,x,z,hdg:rand(0,6),spd:rand(1,1.8)* (sp==='cat'?.7:1),
+  const sh=new THREE.Mesh(shGeo,shMat.clone());
+  const sc=2.8*SPECIES[sp].size;
+  sh.scale.set(sc,1,sc*.6); sh.renderOrder=2;
+  scene.add(g,sh);
+  fishes.push({sp,g,sh,x,z,hdg:rand(0,6),spd:rand(1,1.8)* (sp==='cat'?.7:1),
     state:'wander',t:rand(0,9),nib:0,ph:rand(0,6),glowT:0});}
-function clearFish(){for(const f of fishes)scene.remove(f.g);fishes.length=0;}
+function killFish(f){if(!f)return;scene.remove(f.g);if(f.sh)scene.remove(f.sh);
+  const i=fishes.indexOf(f);if(i>=0)fishes.splice(i,1);}
+function clearFish(){for(const f of fishes){scene.remove(f.g);if(f.sh)scene.remove(f.sh);}fishes.length=0;}
 function populate(spawns){
   clearFish();
   for(const sp in spawns)for(let i=0;i<spawns[sp];i++)spawnFish(sp);}
@@ -639,8 +739,9 @@ function updateFish(dt,t){
     }else if(st==='attract'){
       const dx=G.lure.x-f.x,dz=G.lure.z-f.z,d=Math.hypot(dx,dz);
       f.hdg=Math.atan2(dz,dx);
-      if(d>0.9){f.x+=dx/d*f.spd*2.7*dt;f.z+=dz/d*f.spd*2.7*dt;}
-      else{f.state='inspect';f.t=0;f.nib=0;f.nibT=rand(.6,1.6);}
+      if(d>0.9){const s=Math.min(4.2,f.spd*1.7);f.x+=dx/d*s*dt;f.z+=dz/d*s*dt;
+        if(Math.random()<dt*1.5)spawnP(f.x,.05,f.z,0,rand(.1,.4),0,0xcfe8f0,.22,.7,-.4);}
+      else{f.state='inspect';f.t=0;f.nib=0;f.nibT=rand(.5,1.1);}
     }else if(st==='inspect'){
       // circle the bobber, then nibble
       const a=Math.atan2(f.z-G.lure.z,f.x-G.lure.x)+dt*1.2;
@@ -648,9 +749,10 @@ function updateFish(dt,t){
       f.x=G.lure.x+Math.cos(a)*Math.max(rr,.8); f.z=G.lure.z+Math.sin(a)*Math.max(rr,.8);
       f.hdg=a+Math.PI/2;
       if(f.t>f.nibT){
-        if(f.nib<2&&Math.random()>.25){ // nibble: small dip
-          f.nib++; bobDip.v=.22; AU.tick(); ripple(G.lure.x,G.lure.z,1.4,.7);
-          f.nibT=f.t+rand(.7,1.6);
+        if(f.nib<2){ // nibble: small dip + tick + ripple
+          f.nib++; bobDip.v=.24; AU.tick(); ripple(G.lure.x,G.lure.z,1.5,.7);
+          burst(new V3(G.lure.x,.1,G.lure.z),4,0xcfe8f0,1.2,.22,.5,8,1);
+          f.nibT=f.t+rand(.55,1.1);
         }else startBite(f);
       }
     }else if(st==='hooked'||st==='landed'){/* fight/landing code moves it */}
@@ -660,10 +762,20 @@ function updateFish(dt,t){
       const r=Math.hypot(f.x,f.z); if(r>52){f.x*=.96;f.z*=.96;f.hdg+=Math.PI;}
     }
     if(f.state!=='landed'&&f.state!=='hooked'){
-      f.g.position.set(f.x,waterH(f.x,f.z,t)-.3-(SPECIES[f.sp].size*.2),f.z);
+      let dep=.34+SPECIES[f.sp].size*.22;
+      if(f.state==='bite'||f.state==='inspect'||f.state==='attract')dep=.16+SPECIES[f.sp].size*.1;
+      f.g.position.set(f.x,waterH(f.x,f.z,t)-dep,f.z);
       f.g.rotation.y=-f.hdg;
       f.g.rotation.z=Math.sin(f.t*6+f.ph)*.06;
       f.g.userData.tail.rotation.y=Math.sin(f.t*8+f.ph)*.55;
+    }
+    // surface shadow: fades in as the fish gets shallower, follows x/z
+    if(f.sh){
+      const wh=waterH(f.x,f.z,t),dy=Math.max(0,f.g.position.y-wh);
+      f.sh.position.set(f.x,wh+.05,f.z);
+      const k=clamp(1.15-dy*1.5,0,1);
+      f.sh.material.opacity=(f.state==='landed'?0:.5*k)+.06;
+      f.sh.visible=f.sh.material.opacity>.02;
     }
     if(SPECIES[f.sp].glow){ // golden koi sparkle trail
       f.glowT-=dt;
@@ -672,7 +784,8 @@ function updateFish(dt,t){
     }
   }
 }
-function fleeFish(f){if(!f)return;f.state='flee';f.t=0;f.hdg=Math.atan2(f.z-G.lure.z,f.x-G.lure.x);}
+function fleeFish(f){if(!f)return;f.state='flee';f.t=0;f.hdg=Math.atan2(f.z-G.lure.z,f.x-G.lure.x);
+  if(G.candidate===f){G.candidate=null;G.pickT=rand(1.5,3);}}
 /* ================= GAME STATE ================= */
 const G={
   mode:'menu',            // menu | play | win | lose
@@ -684,7 +797,7 @@ const G={
   fight:{sp:null,dist:0,d0:0,tension:0,surging:false,surgeT:0,reeling:false,fish:null},
   land:{t:0,from:new V3(),sp:null},
   hitstop:0, shake:0, t:0, lastBite:-99, waitT:0, snapT:0,
-  mouseNX:0, thunderT:8,
+  mouseNX:0, thunderT:8, slow:0, warnPulse:0, frays:false, streak:0,
 };
 window.G=G; // debug
 
@@ -692,20 +805,22 @@ window.G=G; // debug
 function applyPal(name){
   PAL=PALETTES[name];
   skyUni.uTop.value.setHex(PAL.top); skyUni.uHor.value.setHex(PAL.hor);
-  scene.fog.color.setHex(PAL.fog); scene.fog.near=name==='storm'?40:60;
+  scene.fog.color.setHex(PAL.fog); scene.fog.near=name==='storm'?45:150; scene.fog.far=name==='storm'?260:620;
+  waterUni.uSunCol.value.setHex(name==='night'?0xbcd0ff:0xffd9a0);
   waterUni.uDeep.value.setHex(PAL.deep); waterUni.uShal.value.setHex(PAL.shal);
-  waterUni.uSky.value.setHex(PAL.sky);
+  waterUni.uSky.value.setHex(PAL.sky); waterUni.uTop.value.setHex(PAL.top);
   sun.color.setHex(PAL.sun); sun.intensity=PAL.sunI;
   amb.color.setHex(PAL.amb); amb.intensity=PAL.ambI;
-  sunSpr.material.color.setHex(name==='night'?0xcfe0ff:0xffe0b0);
-  sunSpr.scale.setScalar(name==='night'?55:90);
+  sunSpr.material.color.setHex(name==='night'?0xcfe0ff:(name==='storm'?0x8e9aa6:0xffe0b0));
+  sunSpr.material.opacity=name==='storm'?.25:(name==='night'?.8:.95);
+  sunSpr.scale.setScalar(name==='night'?55:(name==='storm'?140:90));
   const night=name==='night';
   lanternLight.intensity=night?3.2:0;
-  lantern.userData.glow.material.color.setHex(night?0xffd98a:0x776a4a);
-  lantern.userData.halo.material.opacity=night?.8:0;
+  lantern.userData.glow.material.emissiveIntensity=night?1.8:.25;
+  lantern.userData.halo.material.opacity=night?.75:(name==='storm'?.25:0);
   flies.visible=night; rain.visible=name==='storm';
   for(const c of clouds)c.material.opacity=name==='storm'?.75:(night?.15:.5);
-  renderer.toneMappingExposure=night?1.25:1.05;
+  renderer.toneMappingExposure=night?1.18:0.98;
 }
 
 /* ---------- HUD helpers ---------- */
@@ -743,6 +858,9 @@ function startLevel(n){
   G.score=0;G.caught=0;G.species={};G.timeLeft=L.time;
   applyPal(L.pal); populate(L.spawns);
   G.state='ready'; bobber.visible=false; lineMesh.visible=false; bangSpr.visible=false;
+  if(aimRing)aimRing.visible=false; G.candidate=null; G.slow=0; G.aimYaw=0;
+  $('card').classList.remove('show'); $('subbars').classList.remove('show');
+  $('barwrap').style.display='none'; $('fname').style.display='none';
   G.fight.fish=null;
   $('start').classList.add('hidden');$('select').classList.add('hidden');
   $('win').classList.add('hidden');$('lose').classList.add('hidden');
@@ -752,7 +870,12 @@ function startLevel(n){
   updHUD(); G.mode='play'; AU.init(); AU.ui();
 }
 function endLevel(win,reason){
-  AU.reel(false); G.mode=win?'win':'lose';
+  AU.reel(false); G.mode=win?'win':'lose'; G.auto=false; G.state='ready';
+  $('barwrap').style.display='none';$('subbars').classList.remove('show');
+  $('fname').style.display='none';$('bite').style.display='none';
+  bangSpr.visible=false; if(aimRing)aimRing.visible=false;
+  for(const d of aimDots)d.visible=false;
+  G.lure.set(0,0,30);
   if(win){
     const bonus=Math.round(G.timeLeft)*4; G.score+=bonus;
     const st=LEVELS[G.level].stars;
@@ -788,21 +911,22 @@ function startCast(){G.state='charge';G.power=0;G.pwDir=1;
 function releaseCast(){
   $('barwrap').style.display='none';
   for(const d of aimDots)d.visible=false;
-  G.castDist=9+23*G.power;
+  if(aimRing)aimRing.visible=false;
+  G.castDist=8+22*G.power;
   const tgt=castTarget(G.castDist,G.aimYaw);
   // clamp inside the lake
   const r=Math.hypot(tgt.x,tgt.z);
-  if(r>50){tgt.x*=50/r;tgt.z*=50/r;}
+  if(r>46){tgt.x*=46/r;tgt.z*=46/r;}
   G.lure.copy(tgt);
   rodTipObj.getWorldPosition(G.castFrom);
-  G.castT=0; G.state='cast';
+  G.castT=0; G.state='cast'; G.candidate=null; G.pickT=rand(1.0,2.2);
   bobber.visible=true; lineMesh.visible=true;
-  lineMat.color.setHex(0xf5eeda);lineMat.opacity=.85; rodSeg2.rotation.x=0;
+  lineMat.color.setHex(0xf5eeda);lineMat.opacity=.85; rodBend.rotation.x=0;
   AU.cast();
   G.waitT=0; G.lastBite=G.t;}
 function doSplash(x,z,big){
   AU.splash(big); AU.plop();
-  ripple(x,z,big?4:2.4,.9); ripple(x,z,big?6:3.6,1.3);
+  ripple(x,z,big?2.2:1.4,.8); ripple(x,z,big?3.4:2.2,1.2);
   burst(new V3(x,.15,z),big?26:16,0xbfe4ee,big?3.2:2.2,.4,.8,9,1.4);
   if(big)G.shake=Math.max(G.shake,.15);}
 function startBite(f){
@@ -810,62 +934,88 @@ function startBite(f){
   f.x=G.lure.x+rand(-.3,.3); f.z=G.lure.z+rand(-.3,.3);
   G.state='bite'; G.biteFish=f; G.biteT=0;
   G.biteWindow=1.15-G.level*0.06;
-  bobDip.v=.5; AU.bite();
+  bobDip.v=.3; AU.bite();
   $('bite').style.display='block';
-  bangSpr.visible=true; bangSpr.position.set(G.lure.x,1.9,G.lure.z); bangSpr.scale.setScalar(2.1);
-  ripple(G.lure.x,G.lure.z,5,1.2,0xffe9b0);
+  bangSpr.visible=true; bangSpr.position.set(G.lure.x,.72,G.lure.z); bangSpr.scale.setScalar(.8);
+  ripple(G.lure.x,G.lure.z,2.6,1.1,0xffe9b0);
   hint('');
-  ripple(G.lure.x,G.lure.z,3,.7,0xffe9b0);}
+  ripple(G.lure.x,G.lure.z,1.6,.6,0xffe9b0);
+  burst(new V3(G.lure.x,.2,G.lure.z),14,0xdff2f8,2.2,.3,.7,8,1.2);
+  G.shake=Math.max(G.shake,.12);}
 function hookFish(){
   const f=G.biteFish; if(!f)return;
   $('bite').style.display='none'; bangSpr.visible=false;
-  f.state='hooked';
+  f.state='hooked'; f.leap=0;
   const S=SPECIES[f.sp];
   G.state='fight';
-  G.fight={sp:f.sp,dist:Math.max(6,G.lure.distanceTo(new V3(0,0,46.6))),d0:0,tension:20,
-    surging:false,surgeT:rand(.5,1.5),reeling:false,fish:f};
-  G.fight.d0=G.fight.dist;
+  const d0=Math.max(7,G.lure.distanceTo(new V3(0,0,PIERZ)));
+  G.fight={sp:f.sp,dist:d0,d0,tension:18,line:100,prog:0,phase:'calm',
+    surging:false,surgeT:rand(1.1,1.9),warnPending:false,
+    reeling:false,fish:f};
   AU.hook(); AU.reel(true);
-  G.shake=.3; G.hitstop=.05; flash(.25);
+  G.shake=.32; G.hitstop=.06; flash(.22);
   doSplash(G.lure.x,G.lure.z,true);
-  $('fname').style.display='block'; $('fname').textContent='?? '+S.name+' on the line!';
-  $('barwrap').style.display='block';$('barlab').textContent='LINE TENSION — EASE OFF ON RED';
-  $('barfill').style.background='linear-gradient(90deg,#69d06e,#ffd257 55%,#ff5e4a)';
+  $('fname').style.display='block'; $('fname').textContent=S.name+' ON THE LINE!';
+  $('barwrap').style.display='block';$('barwrap').classList.remove('alert');
+  $('barlab').textContent='HOLD TO REEL';$('barlab').style.color='#e8d9ba';
+  $('barfill').style.background='linear-gradient(90deg,#69d06e,#ffd257 60%,#ff5e4a)';
+  $('subbars').classList.add('show');
   hint('');
 }
-function snapLine(){
-  AU.reel(false); AU.snap();
-  const f=G.fight.fish; fleeFish(f); G.fight.fish=null;
-  popup('SNAP!',G.lure.x,1,G.lure.z,'#ff6b5e');
-  burst(new V3(G.lure.x,.3,G.lure.z),18,0xff8a6a,2.5,.35,.7,6);
-  bobber.visible=false;lineMesh.visible=false;
+function endFightUI(){
+  AU.reel(false);
   $('fname').style.display='none';$('barwrap').style.display='none';
-  G.state='ready'; G.shake=.4;
+  $('subbars').classList.remove('show');$('barwrap').classList.remove('alert');
+  rodBend.rotation.x=0; rodPivot.position.x=.34;
+}
+function snapLine(){
+  endFightUI(); AU.snap();
+  const f=G.fight.fish; fleeFish(f); G.fight.fish=null;
+  popup('LINE SNAPPED!',G.lure.x,1.2,G.lure.z,'#ff6b5e');
+  burst(new V3(G.lure.x,.3,G.lure.z),26,0xff8a6a,3,.38,.8,6);
+  ripple(G.lure.x,G.lure.z,5,1);
+  bobber.visible=false;lineMesh.visible=false;
+  G.state='ready'; G.shake=.45; G.hitstop=.05; flash(.18);
   hint('The line snapped! Hold to cast again');
 }
 function landFish(){
-  AU.reel(false);
-  const f=G.fight.fish,S=SPECIES[G.fight.sp];
-  G.land={t:0,from:G.lure.clone(),sp:G.fight.sp,fish:f};
+  endFightUI();
+  const f=G.fight.fish;
+  G.land={t:0,from:new V3(G.lure.x,waterH(G.lure.x,G.lure.z,G.t),G.lure.z),sp:G.fight.sp,fish:f};
   f.state='landed'; G.state='land';
   doSplash(G.lure.x,G.lure.z,true);
-  G.shake=.25; G.hitstop=.06;
-  $('fname').style.display='none';$('barwrap').style.display='none';
+  G.shake=.3; G.hitstop=.07; G.slow=1.5;   // slow-motion leap
+  burst(new V3(G.lure.x,.4,G.lure.z),34,0xdff2f8,4,.45,.9,7,1.6);
+  ripple(G.lure.x,G.lure.z,7,1.3);
+  AU.splash(true);
+}
+function showCard(sp,cm,kg,pts){
+  const S=SPECIES[sp];
+  $('card').querySelector('.cn').textContent=S.name;
+  $('card').querySelector('.cs').textContent=`${cm} cm · ${kg.toFixed(2)} kg`;
+  $('card').querySelector('.cp').textContent='+'+pts;
+  $('card').classList.add('show');
+  clearTimeout(showCard._t);
+  showCard._t=setTimeout(()=>$('card').classList.remove('show'),2400);
 }
 function finishCatch(){
   const sp=G.land.sp,S=SPECIES[sp],f=G.land.fish;
-  G.score+=S.pts; G.caught++; G.species[sp]=(G.species[sp]||0)+1;
-  AU.catchTune(); flash(.35);
-  burst(new V3(0,2.4,46.6),40,0xffd257,3.5,.45,1.1,4);
-  burst(new V3(0,2.2,46.6),20,0x9adcf0,2.5,.35,.9,4);
-  popup(`+${S.pts}  ${S.name}!`,0,3,46.6,'#ffd257');
-  scene.remove(f.g); fishes.splice(fishes.indexOf(f),1);
+  const cm=Math.round((14+S.size*26)*rand(.82,1.22)), kg=+(cm*cm*cm*0.0000125).toFixed(2);
+  const bonus=Math.round(S.pts*clamp((cm/(14+S.size*26)-.85)*2.2,0,.6));
+  const pts=S.pts+bonus;
+  G.score+=pts; G.caught++; G.species[sp]=(G.species[sp]||0)+1;
+  AU.catchTune(); flash(.3);
+  burst(new V3(0,2.4,PIERZ),46,0xffd257,3.8,.45,1.2,4);
+  burst(new V3(0,2.2,PIERZ),24,0x9adcf0,2.8,.35,.9,4);
+  showCard(sp,cm,kg,pts);
+  popup(`+${pts}`,0,3.1,PIERZ,'#ffd257');
+  killFish(f);
   // respawn a fresh fish so the lake stays alive
   const keys=Object.keys(LEVELS[G.level].spawns);
   spawnFish(keys[Math.floor(Math.random()*keys.length)]);
   bobber.visible=false; lineMesh.visible=false;
-  G.state='ready'; updHUD();
-  if(goalDone()){setTimeout(()=>{if(G.mode==='play')endLevel(true);},900);
+  G.state='ready'; G.aimYaw=0; updHUD();
+  if(goalDone()){setTimeout(()=>{if(G.mode==='play')endLevel(true);},1400);
     hint('Goal complete!');}
   else hint('Nice catch! Hold to cast again');
 }
@@ -927,119 +1077,189 @@ $('btnMenu').onclick=()=>{AU.ui();$('win').classList.add('hidden');showSelect();
 $('btnMenu2').onclick=()=>{AU.ui();$('lose').classList.add('hidden');showSelect();G.mode='menu';};
 
 /* ---------- camera ---------- */
-const camPos=new V3(0,4.2,56),camLook=new V3(0,1,30);
+const PIERZ=46.6;
+const camPos=new V3(2.2,3.2,52),camLook=new V3(0,1.2,38);
 const _wantPos=new V3(),_wantLook=new V3();
-function updateCamera(dt){
-  let px,py,pz,lx,ly,lz;
-  if(G.mode==='menu'){
-    const a=G.t*.06+.6;
-    _wantPos.set(Math.cos(a)*34,9,26+Math.sin(a)*34);_wantLook.set(0,1.5,34);
-  }else if(G.state==='fight'){
-    // stay between the pier and the fish, pulled back from both
-    const fx=G.lure.x,fz=G.lure.z,pz=46.6;
-    let dx=fx-0,dz=fz-pz;const L=Math.hypot(dx,dz)||1;dx/=L;dz/=L;
-    // camera on the far side of the fish from the pier so the player never blocks it
-    _wantPos.set(fx+dx*7.5,3.9,fz+dz*7.5);
-    _wantLook.set(fx,.5,fz);
-  }else if(G.state==='land'){
-    _wantPos.set(2.8,3.2,52.5);_wantLook.set(0,2,46.6);
-  }else{
-    // over-shoulder from the dock; look mostly at the lure while waiting
-    const onWater=G.state==='wait'||G.state==='bite';
-    const lx2=onWater?G.lure.x:0, lz2=onWater?G.lure.z:36;
-    const k=G.state==='bite'?.92:(onWater?.8:0);
-    _wantPos.set(lerp(1.1,lx2*.6+1.1,k*.45),lerp(3.7,2.9,k*.5),lerp(54,Math.max(lz2+7,lz2*.6+22),k*.75));
-    _wantLook.set(lerp(0,lx2,k),lerp(1.4,.4,k),lerp(44,lz2,k));
-  }
-  const k=1-Math.pow(.0015,dt);
-  camPos.lerp(_wantPos,k);camLook.lerp(_wantLook,1-Math.pow(.0005,dt));
-  if(G.shake>0){G.shake=Math.max(0,G.shake-dt*1.4);
-    camPos.x+=rand(-1,1)*G.shake*.3;camPos.y+=rand(-1,1)*G.shake*.25;}
-  camPos.y=Math.max(camPos.y,1.6);
-  camera.position.copy(camPos);camera.lookAt(camLook);
+let camFov=55,wantFov=55,camSnap=0;
+function setCam(pos,look,fov,snap){
+  _wantPos.copy(pos);_wantLook.copy(look);
+  if(fov!==undefined)wantFov=fov;
+  if(snap){camSnap=1;}
 }
+function updateCamera(dt){
+  const st=G.mode==='menu'?'menu':G.state;
+  const lx=G.lure.x,lz=G.lure.z;
+  // unit vector from the angler out to the lure, and its perpendicular
+  let ux=0,uz=-1;
+  {const dx=lx-0,dz=lz-PIERZ,L=Math.hypot(dx,dz)||1;ux=dx/L;uz=dz/L;}
+  const px=-uz,pz=ux;                       // perpendicular (right-hand side)
+  if(st==='menu'){
+    const a=G.t*.05+.7;
+    setCam(_tmpA.set(Math.cos(a)*26,6.5,34+Math.sin(a)*26),_tmpB.set(0,1.6,40),55);
+  }else if(st==='ready'||st==='charge'){
+    const aim=G.aimYaw||0;
+    setCam(_tmpA.set(2.9+Math.sin(aim)*.7,3.85,53.6),
+           _tmpB.set(-.35+Math.sin(aim)*8,1.15,41-Math.cos(aim)*3),54-G.power*3);
+  }else if(st==='cast'){
+    setCam(_tmpA.set(2.9,3.9,53.0),_tmpB.set(lerp(0,lx,.5),lerp(3.4,1.2,clamp(G.castT*1.6,0,1)),lerp(41,lz,.55)),54);
+  }else if(st==='wait'||st==='bite'){
+    const bite=G.state==='bite';
+    const back=bite?1.0:2.2, side=bite?3.4:4.4;
+    setCam(_tmpA.set(lx-ux*back+px*side, bite?1.55:2.05, lz-uz*back+pz*side),
+           _tmpB.set(lx+ux*(bite?.5:1.1),.4,lz+uz*(bite?.5:1.1)), bite?44:49);
+  }else if(st==='fight'){
+    const F=G.fight;
+    const back=4.2-F.dist*.045, side=4.0-F.dist*.03;
+    const push=F.surging?.55:0;
+    setCam(_tmpA.set(lx-ux*back+px*side-ux*push, 2.5-F.dist*.02, lz-uz*back+pz*side-uz*push),
+           _tmpB.set(lx+ux*1.6,.55,lz+uz*1.6), 50);
+  }else if(st==='land'){
+    const k=clamp(G.land?G.land.t:0,0,1);
+    setCam(_tmpA.set(4.2-k*.6,3.1,53.4-k*1.2),_tmpB.set(lerp(lx,0,k*.6),lerp(1.6,2.4,k),lerp(lz,PIERZ,k*.5)),46);
+  }
+  const kp=camSnap?1:1-Math.pow(.0025,dt), kl=camSnap?1:1-Math.pow(.0006,dt);
+  camSnap=0;
+  camPos.lerp(_wantPos,kp);camLook.lerp(_wantLook,kl);
+  if(G.shake>0){G.shake=Math.max(0,G.shake-dt*1.6);
+    const s=G.shake*G.shake;
+    camPos.x+=rand(-1,1)*s*.9;camPos.y+=rand(-1,1)*s*.7;camLook.x+=rand(-1,1)*s*.5;}
+  camPos.y=Math.max(camPos.y,1.35);
+  camera.position.copy(camPos);camera.lookAt(camLook);
+  if(Math.abs(camFov-wantFov)>.02){camFov=lerp(camFov,wantFov,1-Math.pow(.004,dt));
+    camera.fov=camFov;camera.updateProjectionMatrix();}
+}
+const _tmpA=new V3(),_tmpB=new V3();
 
 /* ---------- fight update ---------- */
 function updateFight(dt){
   const F=G.fight,S=SPECIES[F.sp],f=F.fish;
-  const pierZ=46.6;
-  // surge scheduler
+  // --- surge scheduler: calm -> warn (telegraph) -> surge -> calm ---
   F.surgeT-=dt;
   if(F.surgeT<=0){
-    F.surging=!F.surging;
-    F.surgeT=F.surging?rand(.5,.7+S.size*.35):rand(.8,2.1)/S.pull;
-    if(F.surging){AU.splash(false);burst(new V3(f.g.position.x,.2,f.g.position.z),10,0xbfe4ee,2,.35,.6,8);}
+    if(F.phase==='calm'){
+      F.phase='warn';F.surgeT=.6;AU.tick();
+    }else if(F.phase==='warn'){
+      F.phase='surge';F.surgeT=rand(.55,.85+S.size*.28);
+      AU.splash(false);
+      burst(new V3(f.g.position.x,.25,f.g.position.z),16,0xd8f0f6,3,.4,.7,8,1.5);
+      ripple(f.x,f.z,2.4,.9); G.shake=Math.max(G.shake,.22);
+      f.leap=.55;                      // the fish jumps
+    }else{
+      F.phase='calm';F.surgeT=rand(1.0,2.4)/S.pull;
+    }
   }
-  // tension
-  const target=F.reeling?(F.surging?135:34*S.pull*.9+10):0;
-  const rate=F.reeling?130:75;
+  F.surging=F.phase==='surge'; F.warnPending=F.phase==='warn';
+  if(f.leap>0)f.leap=Math.max(0,f.leap-dt);
+  // --- tension ---
+  const danger=F.surging||F.warnPending;
+  const target=F.reeling?(F.surging?140:30+S.pull*14):(F.surging?-10:0);
+  const rate=F.surging?(F.reeling?300:150):(F.reeling?115:95);
   F.tension+=clamp(target-F.tension,-rate*dt,rate*dt);
-  if(F.tension>=100){snapLine();return;}
-  // distance
-  if(F.reeling&&!F.surging)F.dist-=dt*(4.6-S.size*.9);
-  else if(F.reeling&&F.surging)F.dist+=dt*1.6;
-  else F.dist+=dt*.55;
-  F.dist=clamp(F.dist,0,F.d0+10);
-  // move fish + bobber along pier direction with wiggle
-  const wig=Math.sin(G.t*7)*.6;
-  const z=clamp(pierZ-F.dist,3,60),x=wig+F.dist*.06*Math.sin(G.t*.9+f.ph);
+  F.tension=clamp(F.tension,0,120);
+  // --- line durability: red tension frays the line instead of an instant snap ---
+  if(F.tension>=98){F.line-=dt*95; G.frays=true;}
+  else{F.line=Math.min(100,F.line+dt*11); G.frays=F.line<70;}
+  if(F.line<=0){snapLine();return;}
+  // --- distance / progress ---
+  if(F.reeling&&!F.surging)F.dist-=dt*(5.6-S.size*1.15);
+  else if(F.reeling&&F.surging)F.dist+=dt*2.0;
+  else F.dist+=dt*.5;
+  F.dist=clamp(F.dist,0,F.d0+8);
+  F.prog=clamp(1-F.dist/F.d0,0,1);
+  // --- move the fish + bobber: swims toward the pier with a lazy arc ---
+  const side=Math.sin(G.t*.85+f.ph)*Math.min(3.2,F.dist*.22);
+  const z=clamp(PIERZ-F.dist,3,60),x=Math.sin(G.t*.5+f.ph)*1.2+side*.5;
   f.x=x;f.z=z;
-  f.g.position.set(x,waterH(x,z,G.t)-.16,z);
-  f.g.rotation.y=-Math.PI/2+(F.surging?Math.sin(G.t*20)*.4:Math.sin(G.t*3)*.2);
-  f.g.userData.tail.rotation.y=Math.sin(G.t*(F.surging?22:10))*.7;
+  const leapH=f.leap>0?Math.sin((1-f.leap/.55)*Math.PI)*1.5:0;
+  const surf=waterH(x,z,G.t);
+  f.g.position.set(x,surf+.02+leapH+(F.surging?.06:0),z);
+  f.g.rotation.y=Math.atan2(-(PIERZ-z),-(x-0))+Math.sin(G.t*(F.surging?18:5))*.35;
+  f.g.rotation.x=leapH>0?-leapH*.5:Math.sin(G.t*7)*.1;
+  f.g.userData.tail.rotation.y=Math.sin(G.t*(F.surging?24:11))*.75;
   G.lure.set(x,0,z);
-  // line strain feedback
-  lineMat.color.setHex(F.tension>75?0xff6b5e:F.tension>45?0xffd257:0xf5eeda);
+  bobDip.v=lerp(bobDip.v,(F.surging?.35:(F.reeling?.1:0)),dt*8);
+  // --- feedback: line colour, rod bend, spray ---
+  lineMat.color.setHex(F.tension>78?0xff6b5e:F.tension>50?0xffd257:0xf5eeda);
   lineMat.opacity=.7+.3*(F.tension/100);
+  rodPivot.rotation.x=ROD_REST+F.tension*.0022+(F.surging?.18:0);
+  rodBend.rotation.x=-(F.tension*.0055+(F.surging?.28:0));
+  rodPivot.position.x=.34+(F.surging?rand(-.02,.02):0);
+  if(F.surging&&Math.random()<dt*26)
+    burst(new V3(x,surf+.1,z),3,0xdff2f8,2.4,.32,.55,8,1.3);
+  if(F.reeling&&!F.surging&&Math.random()<dt*10)
+    ripple(x+rand(-.6,.6),z+rand(-.6,.6),1.2,.6);
+  // --- HUD ---
   $('barfill').style.width=clamp(F.tension,0,100)+'%';
-  $('bartick').style.left='75%';
-  // rod bend by tension
-  rodPivot.rotation.x=-2.35-F.tension*.004-(F.surging?.25:0);
-  rodSeg2.rotation.x=F.tension*.003;
-  if(F.surging&&Math.random()<dt*8)burst(new V3(x,.15,z),3,0xcfe8f0,1.5,.3,.5,8);
-  if(F.dist<=4.2)landFish();
+  $('barfill').style.background=F.surging||F.warnPending
+    ?'linear-gradient(90deg,#ff9a4a,#ff3b2e)':'linear-gradient(90deg,#69d06e,#ffd257 60%,#ff5e4a)';
+  $('barlab').textContent=F.surging?'!! SURGE — LET GO !!':(F.warnPending?'FISH WINDING UP…':'HOLD TO REEL');
+  $('barlab').style.color=F.surging?'#ff7a68':(F.warnPending?'#ffd257':'#e8d9ba');
+  $('barwrap').classList.toggle('alert',F.surging||F.warnPending);
+  $('progfill').style.width=(F.prog*100)+'%';
+  $('linefill').style.width=F.line+'%';
+  $('linefill').style.background=F.line<40?'#ff5e4a':(F.line<70?'#ffb45e':'#cfe8f0');
+  if(F.dist<=3.0)landFish();
 }
 
-/* ---------- wait-for-bite update ---------- */
+/* ---------- wait-for-bite update ----------
+   Something is ALWAYS on its way: a candidate is picked when the lure lands and
+   swims in, so the player watches a shadow approach instead of staring at nothing. */
+function pickBiter(){
+  let best=null,bs=-1e9;
+  for(const f of fishes){
+    if(f.state==='flee'||f.state==='hooked'||f.state==='landed'||f.state==='bite')continue;
+    const d=Math.hypot(f.x-G.lure.x,f.z-G.lure.z);
+    if(d>42)continue;
+    // prefer fish that are already close, and the species the level actually wants
+    const want=LEVELS[G.level].goal.sp===f.sp?18:0;
+    const s=-d+want+Math.random()*6;
+    if(s>bs){bs=s;best=f;}
+  }
+  return best;
+}
 function updateWait(dt){
   G.waitT+=dt;
-  // lure attraction logic
-  if(G.t-G.lastBite>1.2){
-    const near=nearestFish(G.lure.x,G.lure.z);
-    if(near){
-      const d=Math.hypot(near.x-G.lure.x,near.z-G.lure.z);
-      const curious=d<9||G.waitT>5;
-      if(curious&&near.state==='wander'){
-        const sp=SPECIES[near.sp];
-        if(Math.random()<dt*(1.6-sp.spook*.45))near.state='attract';
-      }
-      // golden koi shy: only bites when player is patient or it's its level night
-      if(near.sp==='gold'&&d<6&&G.level!==2&&G.t%9>7&&near.state==='attract'&&Math.random()<dt*2){
-        fleeFish(near);hint('The Golden Koi darts away… wait for it');}
-    }
-    if(G.waitT>14){ // pity bite
-      const f=nearestFish(G.lure.x,G.lure.z);
-      if(f&&f.state==='wander'){f.state='attract';G.waitT=6;}
-    }
+  if(G.t-G.lastBite<0.8)return;
+  const L=LEVELS[G.level];
+  // pick a candidate the moment the lure lands
+  G.pickT-=dt;
+  if(!G.candidate||(G.candidate.state!=='attract'&&G.candidate.state!=='inspect'&&G.candidate.state!=='bite')){
+    if(G.pickT<=0){G.candidate=pickBiter();G.pickT=1e9;
+      if(G.candidate){G.candidate.state='attract';}}
   }
-  // occasional ambient ripple on the lure
-  if(Math.random()<dt*.8)ripple(G.lure.x,G.lure.z,1.1,.8);
+  const f=G.candidate;
+  if(f&&(f.state==='attract'||f.state==='inspect')){
+    // the approach: swim faster the closer the bite is
+    f.spdBase=f.spdBase||f.spd;
+    f.spd=f.spdBase*(1+clamp(G.waitT*.12,0,.9));
+    const d=Math.hypot(f.x-G.lure.x,f.z-G.lure.z);
+    if(f.state==='attract'&&d<10&&Math.random()<dt*.7)ripple(f.x,f.z,1.2,.7);
+  }
+  // golden koi is shy: darts off if you rush it on other levels
+  if(f&&f.sp==='gold'&&G.level!==2&&f.state==='attract'&&Math.random()<dt*.35){
+    fleeFish(f);G.pickT=2;hint('The Golden Koi darts away… stay still');}
+  // ambient ripples on the lure
+  if(Math.random()<dt*.9)ripple(G.lure.x,G.lure.z,1.1,.8);
 }
 
-/* ---------- auto-play (for #demo screenshots) ---------- */
-let _autoState='';
-function autoPlay(dt){
-  if(G.state===_autoState)return;
-  _autoState=G.state;
-  console.error('LF','state',G.state,'score',G.score);
-  if(G.state==='ready'){setTimeout(()=>{if(G.mode==='play'&&G.state==='ready'){startCast();G.power=.62;G.pwDir=0;
-    setTimeout(()=>{if(G.state==='charge')releaseCast();},60);}},600);}
-  else if(G.state==='bite')hookFish();
-}
-let _autoFight=false;
-function autoFight(dt){
-  if(G.state!=='fight'){_autoFight=false;return;}
-  G.fight.reeling=!G.fight.surging&&G.fight.tension<70;
+/* ---------- auto-play bot (#demo, CI screenshots, level verification) ----------
+   Drives the real input paths so what it proves is what a player gets. */
+const BOT={t:0,charge:0};
+function autoBot(dt){
+  if(G.state!==BOT.st){BOT.st=G.state;
+    BOT.t=G.state==='ready'?rand(.3,.9):(G.state==='bite'?0:.4);
+    BOT.charge=rand(.45,.8);}
+  BOT.t-=dt;
+  if(G.state==='ready'){
+    if(BOT.t<=0){startCast();}
+  }else if(G.state==='charge'){
+    if(G.power>=BOT.charge){G.pwDir=0;releaseCast();BOT.t=rand(2.5,4.5);}
+  }else if(G.state==='bite'){
+    hookFish();
+  }else if(G.state==='fight'){
+    const F=G.fight;
+    F.reeling=!F.surging&&!F.warnPending&&F.tension<78;
+  }
 }
 
 /* ---------- main update ---------- */
@@ -1048,9 +1268,17 @@ function update(dt){
   G.t+=dt;
   const t=G.t;
   waterUni.uTime.value=t;
-  // player idle + boat bob
+  let ux0=0,uz0=-1;{const dx=G.lure.x,dz=G.lure.z-PIERZ,L=Math.hypot(dx,dz)||1;ux0=dx/L;uz0=dz/L;}
+  // player idle + boat bob + body turns toward the cast
   player.position.y=1.0+Math.sin(t*1.7)*.02;
-  player.rotation.y=Math.sin(t*.5)*.05;
+  {let want=Math.sin(t*.5)*.03;
+   if(G.mode==='play'&&(G.state==='ready'||G.state==='charge'))want=-G.aimYaw;
+   else if(G.mode==='play'&&(G.state==='wait'||G.state==='bite'||G.state==='fight'||G.state==='land'))
+     want=-Math.atan2(G.lure.x,-(G.lure.z-PIERZ));
+   player.rotation.y=lerp(player.rotation.y,want,Math.min(1,dt*7));}
+  // the angler's arms pump while reeling
+  {const pump=(G.state==='fight'&&G.fight.reeling)?Math.sin(t*14)*.25:0;
+   player.children[6].rotation.x=-.9+pump; player.children[7].rotation.x=-.4-pump*.5;}
   if(window._boat){window._boat.position.y=waterH(-5,49.5,t)*.8;window._boat.rotation.z=Math.sin(t*.9)*.04;}
   bobDip.v=lerp(bobDip.v,0,dt*4);
   clouds.forEach((c,i)=>{c.position.x+=dt*(.5+i*.1);if(c.position.x>280)c.position.x=-280;});
@@ -1062,48 +1290,61 @@ function update(dt){
   // timer
   G.timeLeft-=dt;
   if(G.timeLeft<=0){G.timeLeft=0;updHUD();endLevel(false,'The sun set before you finished the trip.');return;}
-  if(G.auto){autoPlay(dt);autoFight(dt);}
+  if(G.auto)autoBot(dt);
   updateFish(dt,t);
   switch(G.state){
+    case 'ready':{
+      // gentle idle: rod floats, aim follows the mouse
+      G.aimYaw=lerp(G.aimYaw,clamp(G.mouseNX,-1,1)*.85,dt*6);
+      rodPivot.rotation.x=lerp(rodPivot.rotation.x,ROD_REST+Math.sin(t*1.3)*.03,dt*5);
+      rodBend.rotation.x=lerp(rodBend.rotation.x,Math.sin(t*1.1)*.02,dt*5);
+      break;}
     case 'charge':{
-      G.power+=G.pwDir*dt/1.1;
+      G.power+=G.pwDir*dt/0.85;
       if(G.power>1){G.power=1;G.pwDir=-1;}if(G.power<0){G.power=0;G.pwDir=1;}
       $('barfill').style.width=(G.power*100)+'%';
-      G.aimYaw=clamp(G.mouseNX,-1,1)*1.05;
-      // preview arc
-      const tgt=castTarget(9+23*G.power,G.aimYaw);
-      const r=Math.hypot(tgt.x,tgt.z);if(r>50){tgt.x*=50/r;tgt.z*=50/r;}
+      G.aimYaw=lerp(G.aimYaw,clamp(G.mouseNX,-1,1)*.85,dt*10);
+      // preview arc + landing ring
+      const tgt=castTarget(8+22*G.power,G.aimYaw);
+      const r=Math.hypot(tgt.x,tgt.z);if(r>46){tgt.x*=46/r;tgt.z*=46/r;}
       rodTipObj.getWorldPosition(G.castFrom);
       const dist=G.castFrom.distanceTo(tgt);
       for(let i=0;i<aimDots.length;i++){const k=(i+.5)/aimDots.length;
         _castP.lerpVectors(G.castFrom,tgt,k);
-        _castP.y+=Math.sin(k*Math.PI)*(1.2+dist*.16);
+        _castP.y+=Math.sin(k*Math.PI)*(.6+dist*.07);
         aimDots[i].visible=true;aimDots[i].position.copy(_castP);
-        aimDots[i].material.opacity=.25+.5*Math.sin(k*Math.PI);}
-      // rod pull-back
-      rodPivot.rotation.x=-2.35-G.power*.7;
+        aimDots[i].material.opacity=.3+.6*Math.sin(k*Math.PI);}
+      if(aimRing){aimRing.position.set(tgt.x,waterH(tgt.x,tgt.z,t)+.07,tgt.z);
+        aimRing.visible=true;const s=1.7+Math.sin(t*6)*.15;aimRing.scale.set(s,1,s);}
+      // rod winds up over the shoulder
+      rodPivot.rotation.x=lerp(rodPivot.rotation.x,lerp(ROD_REST,ROD_BACK,G.power),dt*14);
       break;}
     case 'cast':{
-      G.castT+=dt/0.75;
+      G.castT+=dt/0.62;
       const k=clamp(G.castT,0,1);
       rodTipObj.getWorldPosition(rodTipWorld);
       _castP.lerpVectors(rodTipWorld,G.lure,k);
-      _castP.y+=Math.sin(k*Math.PI)*(1.5+G.castDist*.16);
+      _castP.y+=Math.sin(k*Math.PI)*(.7+G.castDist*.07);
       bobber.position.copy(_castP);
-      rodPivot.rotation.x=lerp(-3.0,-2.2,Math.min(1,G.castT*2));
-      if(k>=1){G.state='wait';G.waitT=0;G.lastBite=t;doSplash(G.lure.x,G.lure.z,false);
-        hint('Wait for the STRIKE… click when it hits');}
+      bobber.rotation.x=-G.castT*9;
+      rodPivot.rotation.x=lerp(ROD_BACK,ROD_FWD,Math.min(1,G.castT*3.2));
+      rodBend.rotation.x=lerp(0,-.2,Math.min(1,G.castT*2));
+      if(k>=1){G.state='wait';G.waitT=0;G.lastBite=t;bobber.rotation.x=0;
+        doSplash(G.lure.x,G.lure.z,false);
+        hint('Wait for the STRIKE… click the instant it hits');}
       break;}
     case 'wait':{
       updateWait(dt);
-      bobber.position.set(G.lure.x,waterH(G.lure.x,G.lure.z,t)-.02-bobDip.v,G.lure.z);
-      rodPivot.rotation.x=lerp(rodPivot.rotation.x,-2.25,dt*4);
+      bobber.position.set(G.lure.x,waterH(G.lure.x,G.lure.z,t)+.05-bobDip.v*.6,G.lure.z);
+      rodPivot.rotation.x=lerp(rodPivot.rotation.x,ROD_REST+Math.sin(t*1.6)*.04-bobDip.v*.5,dt*5);
+      rodBend.rotation.x=lerp(rodBend.rotation.x,.03,dt*5);
       break;}
     case 'bite':{
       G.biteT+=dt;
-      bobber.position.set(G.lure.x,waterH(G.lure.x,G.lure.z,t)-.22-bobDip.v*2,G.lure.z);
+      bobber.position.set(G.lure.x,waterH(G.lure.x,G.lure.z,t)-.02-bobDip.v*.7,G.lure.z);
       bangSpr.position.set(G.lure.x,1.5+Math.sin(t*14)*.12,G.lure.z);
-      bangSpr.scale.setScalar(1.3+Math.sin(t*18)*.25);
+      bangSpr.position.y=waterH(G.lure.x,G.lure.z,t)+.72+Math.sin(t*14)*.08;
+      bangSpr.scale.setScalar(.8+Math.sin(t*18)*.16);
       if(G.biteT>G.biteWindow){
         $('bite').style.display='none';bangSpr.visible=false;
         fleeFish(G.biteFish);G.biteFish=null;
@@ -1113,20 +1354,25 @@ function update(dt){
       break;}
     case 'fight':{
       updateFight(dt);
-      bobber.position.set(G.lure.x,waterH(G.lure.x,G.lure.z,t)+.02+(G.fight.surging?.1:0),G.lure.z);
-      if(G.fight.reeling)reelKnob.rotation.x+=dt*20;
+      if(G.state!=='fight')break;
+      bobber.position.set(G.lure.x-ux0*.55,waterH(G.lure.x,G.lure.z,t)+.02-bobDip.v*.6,
+                         G.lure.z-uz0*.55);
+      if(G.fight.reeling)reelArm.rotation.x-=dt*16;
       break;}
     case 'land':{
-      G.land.t+=dt/1.0;
+      G.land.t+=dt/1.4;
       const k=clamp(G.land.t,0,1),f=G.land.fish;
       const a=1-k;
+      // big arcing leap out of the water into the angler's hands
       f.g.position.set(
-        G.land.from.x*a*a+0*2*a*k+0*k*k,
-        G.land.from.y*a*a+3.6*2*a*k+1.9*k*k,
-        G.land.from.z*a*a+46.6*2*a*k+46.6*k*k);
-      f.g.rotation.x=-k*10;f.g.rotation.z=Math.sin(k*20)*.3;
-      if(Math.random()<dt*30)burst(new V3(f.g.position.x,f.g.position.y,f.g.position.z),2,0xbfe4ee,1,.3,.6,8);
-      if(k>=1)finishCatch();
+        G.land.from.x*a*a+0.7*2*a*k+0.62*k*k,
+        G.land.from.y*a*a+5.4*2*a*k+2.3*k*k,
+        G.land.from.z*a*a+PIERZ*2*a*k+PIERZ*k*k);
+      f.g.rotation.y=-2.2+k*3;f.g.rotation.x=-k*4;f.g.rotation.z=Math.sin(k*18)*.3;
+      f.g.scale.setScalar(1+k*.3);
+      if(Math.random()<dt*45)burst(new V3(f.g.position.x,f.g.position.y,f.g.position.z),2,0xdff2f8,1.2,.3,.7,8);
+      if(k>.5&&Math.random()<dt*30)burst(new V3(f.g.position.x,f.g.position.y,f.g.position.z),1,0xffd257,.9,.35,.9,-1);
+      if(k>=1){f.g.scale.setScalar(1);finishCatch();}
       break;}
   }
   // line render
@@ -1149,8 +1395,10 @@ let last=performance.now();
 function loop(now){
   requestAnimationFrame(loop);
   let dt=Math.min((now-last)/1000,.05);last=now;
-  if(G.hitstop>0){G.hitstop-=dt;dt=0;}
-  update(dt);
+  let sdt=dt;
+  if(G.hitstop>0){G.hitstop-=dt;sdt=0;}
+  else if(G.slow>0){G.slow=Math.max(0,G.slow-dt);sdt=dt*lerp(.28,1,1-G.slow/1.5);}
+  update(sdt);
   updateCamera(dt||1/60);
   renderer.render(scene,camera);
 }
@@ -1176,6 +1424,7 @@ window.__lf={
     const f=nearestFish(G.lure.x,G.lure.z);if(!f)return 'nofish';
     f.state='hooked';G.biteFish=f;hookFish();return 'fight';},
   castNow:()=>{G.power=.55;releaseCast();return 'cast';},
+  bot:()=>{G.auto=!G.auto;return 'auto '+G.auto;},
   win:()=>{endLevel(true,'debug');return 'win';},
   lose:()=>{endLevel(false,'debug');return 'lose';},
   fish:()=>fishes.map(f=>f.state+'@'+Math.hypot(f.x-G.lure.x,f.z-G.lure.z).toFixed(1)).join(','),
