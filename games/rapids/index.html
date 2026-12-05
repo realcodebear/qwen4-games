@@ -277,6 +277,24 @@ h2{font-size:34px;margin-bottom:6px}
 #levels.wide .lv{padding:5px 4px 6px}
 #levels.wide .lv .n{font-size:11.5px}
 #levels.wide .lv .m{font-size:9px;min-height:20px}
+/* round 23 — 23 rivers + GAUNTLET + HOT SEAT is 25 cards: four rows, and the fourth fell off the
+   bottom of the 720p card. The xl roster tightens every card and squeezes the header above it so
+   the whole grid, the shed and the totals still fit on one screen. */
+#levels.xl{gap:4px;max-width:1090px;grid-template-columns:repeat(7,1fr)}
+#levels.xl .lv{padding:3px 3px 4px;border-radius:10px}
+#levels.xl .lv .n{font-size:10.5px}
+#levels.xl .lv .m{font-size:8.5px;min-height:15px;margin-top:0}
+#levels.xl .lv .st{font-size:12px;letter-spacing:1px;line-height:1.1}
+#levels.xl .lv .b{font-size:9px;margin-top:1px}
+body.dense #skins{margin:1px 0 5px}
+body.dense #totrow{margin:1px 0 3px}
+body.dense .chiprow{margin:3px 0}
+body.dense #ctasub{margin-top:2px}
+body.dense h2{font-size:29px;margin-bottom:2px}
+body.dense #menu h2{margin-bottom:0}
+body.dense .sub{margin:3px 0 7px}
+body.dense .tag{padding:2px 7px;font-size:10px}
+body.dense .btn{padding:10px 30px}
 .lv{pointer-events:auto;cursor:pointer;padding:6px 5px;border-radius:13px;text-align:center;
   background:linear-gradient(180deg,#12506a,#0a2b39);border:1px solid rgba(160,235,255,.22);
   box-shadow:0 6px 16px rgba(0,16,26,.4),inset 0 1px 0 rgba(255,255,255,.12);transition:transform .1s,border-color .1s}
@@ -355,7 +373,7 @@ kbd{background:rgba(255,255,255,.16);border-radius:6px;padding:1px 7px;font-fami
   <h1>RAPIDS</h1>
   <svg width="230" height="16" viewBox="0 0 230 16"><path d="M2 9 Q 20 1 38 9 T 74 9 T 110 9 T 146 9 T 182 9 T 218 9"
     fill="none" stroke="#6fd8ff" stroke-width="3" stroke-linecap="round" opacity=".85"/></svg>
-  <div class="sub" style="margin-bottom:8px"><b>Whitewater Run.</b> Paddle down twenty wild rivers — or survive the endless Gauntlet.</div>
+  <div class="sub" style="margin-bottom:8px"><b>Whitewater Run.</b> Paddle down twenty-three wild rivers, ride the <b style="color:#9ff0ff">GEYSERS</b>, beat the 60-second <b style="color:#ffb066">HOT SEAT</b> score — or survive the endless Gauntlet.</div>
   <div id="ctarow">
     <button class="btn big" id="playbtn">&#9654; PADDLE</button>
     <div id="ctasub">RIVER 1 · SUNRISE RUN &nbsp;·&nbsp; <kbd>SPACE</kbd>, <kbd>A</kbd>/<kbd>D</kbd> or click</div>
@@ -391,7 +409,7 @@ import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 /* ============================== save / levels ============================== */
 const KEY='rapids.save.v1', ALL=location.hash.indexOf('all')>=0;
-let save={unlocked:1,stars:[],best:[],bestT:[],gBest:0,gruns:0,traces:[],tt:false,skin:0};
+let save={unlocked:1,stars:[],best:[],bestT:[],gBest:0,gruns:0,traces:[],tt:false,skin:0,hotBest:0,hotStars:0,hruns:0};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.stars){save=Object.assign(save,s);
   save.bestT=save.bestT||[];save.stars=save.stars||[];save.best=save.best||[];}}catch(e){}
 const put=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
@@ -433,6 +451,14 @@ const LV=[
    eddy:11, dam:3, spike:8, lane:8, gem:9},
  {n:'Falls Line',     len:1020,flow:16.0,b1:21, b2:11,hw:8.4,  rocks:28, logs:11, wh:5, mv:7, ramp:6, crate:5, gates:9, time:124, w:'storm',
    drop:8, dam:4, eddy:5, salmon:8, gem:9, lane:6},
+ // ---- round 23 content: THE SPOUTS. Three new rivers built around the one hazard you can aim
+ // FOR instead of dodge — a geyser on a breath cycle that throws you 8 m up if you hit the beat.
+ {n:'Spout Springs',  len:880, flow:14.4,b1:16, b2:8, hw:9.6,  rocks:20, logs:8,  wh:3, mv:4, ramp:4, crate:4, gates:8, time:112, w:'dawn',
+   spout:7, gem:8, lane:6},
+ {n:'The Boilery',    len:960, flow:15.2,b1:19, b2:10,hw:8.8,  rocks:28, logs:11, wh:4, mv:6, ramp:5, crate:4, gates:9, time:116, w:'sunset',
+   spout:11, eddy:6, dam:4, gem:9, salmon:6},
+ {n:'Black Cauldron', len:1060,flow:16.4,b1:22, b2:12,hw:8.2,  rocks:30, logs:12, wh:5, mv:7, ramp:6, crate:5, gates:9, time:126, w:'night',
+   spout:14, drop:5, spike:8, eddy:5, slide:3, gem:10, lane:6},
 ];
 // GAUNTLET — endless run: a long random river, gates are checkpoints that refill the clock,
 // the current speeds up the further you get. Score = distance + style. Best distance is saved.
@@ -447,7 +473,23 @@ function gauntletCfg(run){
     salmon:Math.round(len*0.008), narrows:r>=1?Math.round(len*0.0045):0, slide:r>=2?Math.min(4,Math.round(len*0.0028)):0,
     // round 18: the gauntlet graduates again — strainers from run 1, eddies from run 2, drops from run 4
     dam:r>=1?Math.round(len*0.004):0, eddy:r>=2?Math.round(len*0.0035):0, drop:r>=4?Math.round(len*0.0028):0,
+    // round 23: spouts join the gauntlet from run 1 and get denser every run
+    spout:r>=0?Math.round(len*(0.004+Math.min(0.004,r*0.0008))):0,
     gem:Math.round(len*0.007), gauntlet:true, diff:Math.min(5,1+r)};
+}
+// ---- round 23: HOT SEAT — a new MODE. Not a river to finish and not an endless run: a 60 second
+// score sprint down a generated gorge. Gates barely buy time any more, so every second is a
+// decision, and the only goal is a NUMBER. Three star targets, a best score, one more try.
+const HOT_T=[2000,3500,5000];
+function hotCfg(run){
+  const r=run||0, R=(a,b)=>a+Math.random()*(b-a);
+  return {n:'Hot Seat', len:2600, flow:13.2+Math.min(2.4,r*0.18), b1:R(12,22), b2:R(5,11), hw:R(8.6,10.2),
+    rocks:Math.round(2600*0.040), logs:Math.round(2600*0.014), wh:Math.round(2600*0.008), mv:Math.round(2600*0.014),
+    ramp:Math.round(2600*0.010), crate:Math.round(2600*0.009), gates:26, time:60, w:GW[(Math.random()*GW.length)|0],
+    salmon:Math.round(2600*0.007), narrows:r>=1?8:0, slide:r>=2?3:0, dam:Math.round(2600*0.004),
+    eddy:r>=1?Math.round(2600*0.003):0, drop:r>=3?6:0, spout:Math.round(2600*0.005),
+    gem:Math.round(2600*0.006), lane:Math.round(2600*0.006), spike:r>=1?6:0, xc:r>=2?6:0,
+    hot:true, target:HOT_T[0]*(1+Math.min(1.2,r*0.12)), diff:Math.min(5,1+r)};
 }
 const WEATHER={
  // round 22 — the dawn sky was a flat magenta wash: a deep 0x1550b4 zenith mixed linearly into
@@ -1224,6 +1266,11 @@ const MAT={
   mist:new THREE.SpriteMaterial({map:TEX.drop,color:0xdff4ff,transparent:true,opacity:0.085,depthWrite:false}),
   dropRock:new THREE.MeshStandardMaterial({color:0x59503f,map:TEX.rock,roughness:0.72,metalness:0.06}),
   dropWet:new THREE.MeshStandardMaterial({color:0x2f3a3c,map:TEX.rock,roughness:0.32,metalness:0.12}),
+  // round 23 — THE SPOUTS: scorched mineral vent, black throat, a bleached scald stain
+  spoutRim:new THREE.MeshStandardMaterial({color:0x6b5b46,map:TEX.rock,roughness:0.85,metalness:0.04}),
+  spoutThroat:new THREE.MeshBasicMaterial({color:0x0b1c22}),
+  spoutStain:new THREE.MeshBasicMaterial({map:TEX.ring,transparent:true,opacity:0.30,depthWrite:false,
+    color:0xbfe9d8,blending:THREE.AdditiveBlending}),
 };
 /* ---- round 20: RAFT SHED. Stars earned across the twenty rivers unlock paint jobs; the chosen
    one recolours the raft you actually paddle, so progression shows up in the world and not only
@@ -1309,6 +1356,16 @@ const GEO={
   logCap:new THREE.CylinderGeometry(0.44,0.44,0.12,12),
   knot:new THREE.IcosahedronGeometry(0.16,0),
   funnel:(()=>{const g=new THREE.ConeGeometry(3.3,2.4,26,1,true); g.rotateX(Math.PI); return g;})(),
+  // round 23 — the geyser column: an open cone whose radius swells with height and which carries
+  // a twist, so the plume is a curling jet of steam and not a traffic cone. Origin at the base.
+  plume:(()=>{const g=new THREE.CylinderGeometry(1.5,0.55,1,12,6,true);
+    const p=g.attributes.position,v=new THREE.Vector3();
+    for(let i=0;i<p.count;i++){ v.fromBufferAttribute(p,i);
+      const t=v.y+0.5, k=1+0.30*Math.sin(t*7.0+v.x*2.0)+0.18*Math.sin(t*13.0);
+      v.x*=k; v.z*=k; p.setXYZ(i,v.x,v.y,v.z); }
+    g.computeVertexNormals(); g.translate(0,0.5,0); g.__lvl=1; return g;})(),
+  plumeCore:(()=>{const g=new THREE.CylinderGeometry(0.62,0.34,1,9,4,true);
+    g.translate(0,0.5,0); g.__lvl=1; return g;})(),
   crate:new THREE.BoxGeometry(1.15,1.15,1.15),
   // round 13 — a rolling boulder: heavy, faceted, with a few chips knocked out of it so it reads
   // as a rock that has come down the canyon, not a ball
@@ -1472,7 +1529,7 @@ wakeMesh.renderOrder=2; scene.add(wakeMesh);
 /* ============================== world build ============================== */
 let world=null, waterMat=null;
 const obstacles={rocks:[],logs:[],whirls:[],gates:[],boosts:[],drifts:[],ramps:[],stars:[],crates:[],
-  lanes:[],crosses:[],gems:[],spikes:[],narrows:[],salmon:[],slides:[],dams:[],eddies:[],drops:[]};
+  lanes:[],crosses:[],gems:[],spikes:[],narrows:[],salmon:[],slides:[],dams:[],eddies:[],drops:[],spouts:[]};
 // round 13 — the chase camera sits ~9 m behind the raft, so anything the raft has just passed
 // (a log, a kicker) ends up right under the lens as a giant plank across the bottom of the frame.
 // These objects get their own material clones and fade out over the last 8 m behind the hull.
@@ -2661,6 +2718,54 @@ function buildWorld(L){
       world.add(sp);
       obstacles.stars.push({sp,x:sp.position.x,y:sp.position.y,z:tz,taken:false}); }
   }
+  // ---- NEW round 23: THE SPOUTS — hot-spring geysers. Every river so far is a LIST of things to
+  // dodge; a spout is the first thing in the river you can aim FOR. It breathes on a rhythm, and
+  // if you are over the vent when it blows it throws you 8 m up for tricks. Miss the beat and it is
+  // just a wet hole in the current. ----
+  for(let i=0;i<(L.spout||0);i++){
+    let z=place(200,L.len-90), tries=0;
+    while(tries++<10&&(obstacles.gates.some(g=>Math.abs(g.z-z)<22)||
+      obstacles.ramps.some(rp=>Math.abs(rp.z-z)<26)||obstacles.drops.some(dp=>Math.abs(dp.z-z)<44)||
+      obstacles.dams.some(dm=>Math.abs(dm.z-z)<26)||obstacles.eddies.some(e2=>Math.abs(e2.z-z)<26)||
+      obstacles.spikes.some(s2=>Math.abs(s2.z-z)<20)||obstacles.salmon.some(sf=>Math.abs(sf.z-z)<18)||
+      obstacles.spouts.some(sp=>Math.abs(sp.z-z)<58))) z=place(200,L.len-90);
+    const R=1.9, sx0=riverX(z)+rnd(-HW*0.40,HW*0.40);
+    const sg=new THREE.Group(); sg.position.set(sx0,0,z); world.add(sg);
+    // the vent: a rim of scorched rock with a black throat, sunk into the channel
+    const throat=new THREE.Mesh(GEO.circle,MAT.spoutThroat);
+    throat.rotation.x=-Math.PI/2; throat.position.y=0.19; throat.scale.setScalar(0.34); sg.add(throat);
+    for(let k=0;k<7;k++){ const rk=new THREE.Mesh(GEO.rock,MAT.spoutRim);
+      const a=k/7*6.283+Math.random()*0.4, rr=R*(0.86+Math.random()*0.2);
+      rk.position.set(Math.cos(a)*rr,0.10+Math.random()*0.18,Math.sin(a)*rr);
+      rk.scale.setScalar(0.42+Math.random()*0.26); rk.rotation.set(Math.random(),Math.random()*6,Math.random());
+      rk.castShadow=true; sg.add(rk); }
+    // a scalded stain in the water around the vent + a churn collar
+    const stain=new THREE.Mesh(GEO.decal,MAT.spoutStain); stain.rotation.x=-Math.PI/2;
+    stain.position.y=0.205; stain.scale.set(R*3.0,R*3.0,1); sg.add(stain);
+    const collar=new THREE.Mesh(GEO.ringfoam,MAT.rapids); collar.rotation.x=-Math.PI/2;
+    collar.position.y=0.225; collar.scale.set(R*2.6,R*2.6,1); sg.add(collar);
+    // TELEGRAPH: a pulsing warning ring 14 m upstream plus two arrows, so it reads at 60 m
+    const warn=new THREE.Mesh(GEO.ringfoam,new THREE.MeshBasicMaterial({map:TEX.ring,transparent:true,
+      opacity:0.5,depthWrite:false,blending:THREE.AdditiveBlending,color:0x9ff0ff}));
+    warn.rotation.x=-Math.PI/2; warn.position.set(0,0.235,-14); warn.scale.set(R*1.6,R*1.6,1); sg.add(warn);
+    for(let k=0;k<2;k++){ const ar=new THREE.Mesh(GEO.decal,new THREE.MeshBasicMaterial({map:TEX.flow,
+      transparent:true,opacity:0.7,depthWrite:false,blending:THREE.AdditiveBlending,color:0xcff4ff}));
+      ar.rotation.x=-Math.PI/2; ar.position.set((k?1:-1)*R*0.6,0.24,-9-k*3.0);
+      ar.scale.set(1.4,2.4,1); sg.add(ar); }
+    // the plume: an additive steam column + a solid white core, both grown from the vent
+    const plM=new THREE.MeshBasicMaterial({map:TEX.rap.clone(),transparent:true,opacity:0.0,
+      depthWrite:false,blending:THREE.AdditiveBlending,color:0xd8f6ff,side:THREE.DoubleSide});
+    plM.map.wrapS=plM.map.wrapT=THREE.RepeatWrapping;
+    const plume=new THREE.Mesh(GEO.plume,plM); plume.position.y=0; sg.add(plume);
+    const coreM=new THREE.MeshBasicMaterial({map:TEX.rap.clone(),transparent:true,opacity:0.0,
+      depthWrite:false,color:0xffffff,side:THREE.DoubleSide});
+    coreM.map.wrapS=coreM.map.wrapT=THREE.RepeatWrapping;
+    const pcore=new THREE.Mesh(GEO.plumeCore,coreM); sg.add(pcore);
+    // a low mound of steam that always sits on the vent so you can see it from far away
+    const wisp=new THREE.Sprite(MAT.mist); wisp.scale.set(3.4,1.7,1); wisp.position.y=0.7; sg.add(wisp);
+    obstacles.spouts.push({x:sx0,z,r:R,grp:sg,plume,pcore,wisp,warn,collar,
+      ph:Math.random(),per:rnd(3.2,4.4),on:false,prev:false,hit:false,ht:0});
+  }
   // ---- rapids: churning foam patches anchored in the current (calm pools between them) ----
   // round 21 — the river was a smooth BLUE SWIMMING POOL: one patch every 3 m with 42% thrown
   // away and a further 46% killed by the "section" test left roughly one fleck every 12 m at 0.34
@@ -2684,6 +2789,7 @@ function buildWorld(L){
     for(const o of obstacles.spikes) pile(o.z,4.0,0.80);
     for(const o of obstacles.narrows) pile(o.z,7.0,0.60);
     for(const o of obstacles.salmon||[]) pile(o.z,3.0,0.35);
+    for(const o of obstacles.spouts||[]) pile(o.z,5.0,0.95);   // a spout boils the water around it
     const calm=[]; for(const o of obstacles.eddies) calm.push({z:o.z,r:o.r+4.0});
     const field=(z)=>{
       let f=0.40;
@@ -2862,8 +2968,9 @@ function buildProg(){
   progF.style.width='0%';
 }
 function startLevel(i,demo){
-  const L=(i==='g')?gauntletCfg(save.gruns||0):LV[i]; G.li=(i==='g')?-1:i; G.demo=!!demo;
-  G.gau=(i==='g');
+  const L=(i==='g')?gauntletCfg(save.gruns||0):(i==='h'?hotCfg(save.hruns||0):LV[i]);
+  G.li=(i==='g'||i==='h')?-1:i; G.demo=!!demo;
+  G.gau=(i==='g'); G.hot=(i==='h'); G.hotTarget=Math.round(L.target||HOT_T[0]);
   buildWorld(L);
   G.timeLeft=L.time; G.hull=3; G.score=0; G.gates=0; G.hits=0; G.combo=0; G.bestCombo=0;
   G.shake=0; G.hitstop=0; G.inv=0; G.air=0; G.paused=false; G.flash=0;
@@ -2871,7 +2978,9 @@ function startLevel(i,demo){
   multV.textContent='x1'; multEl.classList.remove('hot','on'); multEl.style.opacity='';
   multF.style.width='0%'; G._multTaught=false;
   if(G.gau) save.gruns=(save.gruns||0)+1;
-  progEl.style.display=G.gau?'none':'';
+  if(G.hot){ save.hruns=(save.hruns||0)+1; put();
+    bigPop('SCORE '+G.hotTarget+' IN 60s','#ffd54a'); floatText(P.x,3.4,P.z+8,'HOT SEAT','#ffd54a'); }
+  progEl.style.display=(G.gau||G.hot)?'none':'';
   clearTimeout(G.panelT); G.panelT=0;
   // round 16 — 1.35 s of GET READY at 0.35x speed was a full second and a half of dead, crawling
   // raft before you could do anything. It is now a short 0.5 s beat, the river still runs at
@@ -2894,7 +3003,8 @@ function startLevel(i,demo){
   for(const dm of obstacles.dams){ dm.hit=false; dm.cleared=false; }
   for(const ed of obstacles.eddies){ ed.inside=false; ed.tt=0; ed.escaped=false; }
   for(const dp of obstacles.drops){ dp.used=false; }
-  G._dmTaught=false; G._edTaught=false; G._dpTaught=false;
+  for(const sp of obstacles.spouts){ sp.on=false; sp.prev=false; sp.hit=false; sp.ht=0; }
+  G._dmTaught=false; G._edTaught=false; G._dpTaught=false; G._spTeach=false;
   P.spin=0; P.spinV=0; P.spinDir=0; G._spinTaught=false; G._nwTaught=false; G._fsTaught=false;
   G.crossT=0; G.inLane=0;
   G.tt=(!demo&&!!save.tt);
@@ -3006,7 +3116,8 @@ addEventListener('keydown',e=>{
   if(k==='KeyD'||k==='ArrowRight'){ paddleKey(1); }
   if(k==='Space'){ e.preventDefault(); if(G.state==='menu')startLevel(Math.min(save.unlocked-1,LV.length-1),false); else if(!G.paused)hop(); }
   if(k==='Enter'&&G.state==='menu')startLevel(Math.min(save.unlocked-1,LV.length-1),false);
-  if(k==='KeyR'&&(G.state==='win'||G.state==='lose'))startLevel(G.gau?'g':G.li,false);
+  if(k==='KeyR'&&(G.state==='win'||G.state==='lose'))startLevel(G.hot?'h':(G.gau?'g':G.li),false);
+  if(k==='KeyH'&&G.state==='menu'){ audioInit(); startLevel('h',false); }
   if(k==='KeyP'||k==='Escape'){ if(G.state==='play')togglePause(); }
   if(k==='KeyM') toggleSound();
   audioInit();
@@ -3044,8 +3155,8 @@ function passGate(g){
   const pts=addScore(perfect?240:150);
   if(g.tickEl) g.tickEl.classList.add('ok');
   // every gate is a checkpoint: it tops the clock up, so a clean line buys you river
-  const tAdd=LVCFG.gauntlet?8.5:3.0;
-  if(!G.demo&&G.state==='play'){ G.timeLeft=Math.min(G.timeLeft+tAdd, LVCFG.gauntlet?40:180); G.timeBank+=tAdd; }
+  const tAdd=LVCFG.gauntlet?8.5:(LVCFG.hot?1.2:3.0);
+  if(!G.demo&&G.state==='play'){ G.timeLeft=Math.min(G.timeLeft+tAdd, LVCFG.gauntlet?40:(LVCFG.hot?70:180)); G.timeBank+=tAdd; }
   SFX.gate(); if(perfect) SFX.tick();
   ring(g.x,g.z,perfect?0xffe27a:0x8ef5a5,perfect?4.6:3.4,perfect?13:9);
   burst(g.x,1.6,g.z,perfect?34:20,perfect?5.6:4.2,0.55,perfect?[1,0.88,0.4]:[0.6,1,0.7],0.9,6,1);
@@ -3074,6 +3185,9 @@ function update(dt){
   if(G.state==='play'){ G.timeLeft-=dt; G.elapsed+=dt; if(P.z>G.maxZ)G.maxZ=P.z;
     if(G.timeLeft<=10&&Math.floor(G.timeLeft)!==G.lastTick){ G.lastTick=Math.floor(G.timeLeft); if(G.timeLeft>0)SFX.tick(); }
     if(G.timeLeft<=0){ G.timeLeft=0; lose('Out of time!'); }
+    // round 23 — HOT SEAT ends the moment you hit the number, win or lose
+    if(G.hot&&G.score>=G.hotTarget&&!G._hotWon){ G._hotWon=1;
+      bigPop('TARGET SMASHED!','#8ef5a5'); win(); }
   }
   if(G.inv>0)G.inv-=dt;
   if(G.flash>0){ G.flash=Math.max(0,G.flash-dt*3.6); flashEl.style.opacity=String(G.flash*0.7); }
@@ -3225,6 +3339,56 @@ function update(dt){
       if(P.y>0.75){ if(!df.hit){ df.hit=true; G.air++; SFX.splash(); bumpRun(1);
         floatText(P.x,2.2,P.z,'AIR +'+addScore(70),'#7fffe0'); burst(P.x,0.9,P.z,10,3,0.5,[0.6,1,0.9],0.6,7,1); hud(); } }
       else if(P.y<0.6) hurt('A drifting log swept you under!');
+    }
+  }
+  // ---- round 23: THE SPOUTS — a geyser breathing on its own clock. Ride the beat. ----
+  for(const sp of obstacles.spouts){
+    const dz=sp.z-P.z;
+    if(dz<-16||dz>90) continue;
+    sp.ph=(sp.ph+d*0+dt/sp.per)%1;                       // its own breath, independent of the raft
+    const bu=(sp.ph>0.55&&sp.ph<0.74)?(sp.ph-0.55)/0.19:0;      // gathering: a swell before the blast
+    const e=sp.ph>=0.74?Math.min(1,(sp.ph-0.74)/0.085,(1-sp.ph)/0.11):0;
+    sp.on=e>0.30;
+    if(!G._spTeach&&G.state==='play'&&!G.demo&&dz>10&&dz<40){ G._spTeach=1;
+      bigPop('GEYSER AHEAD — HIT THE BEAT','#9ff0ff'); }
+    if(sp.on&&!sp.prev&&dz<44&&dz>-6){ SFX.whirl(); G.shake=Math.max(G.shake,0.10*(1-Math.abs(dz)/44)); }
+    sp.prev=sp.on;
+    const h=e*8.6+bu*0.5;
+    sp.plume.scale.set(sp.r*(1.05+e*0.55),Math.max(0.02,h),sp.r*(1.05+e*0.55));
+    sp.plume.position.y=0.08;
+    sp.plume.material.opacity=e*0.62; sp.plume.visible=e>0.01;
+    sp.plume.material.map.offset.y-=d*2.6;
+    sp.pcore.scale.set(sp.r*(0.9+e*0.3),Math.max(0.02,h*0.88),sp.r*(0.9+e*0.3));
+    sp.pcore.position.y=0.08;
+    sp.pcore.material.opacity=e*0.8; sp.pcore.visible=e>0.01;
+    sp.pcore.material.map.offset.y-=d*3.4;
+    const pulse=0.35+0.5*(0.5+0.5*Math.sin(G.t*(bu>0?16:3.4)))*(0.35+bu);
+    sp.warn.material.opacity=0.28+pulse*0.5; sp.warn.scale.setScalar(sp.r*(1.5+bu*0.5));
+    sp.collar.material.opacity=0.30+e*0.5;
+    sp.wisp.material.opacity=0.10+e*0.30+bu*0.12;
+    sp.wisp.scale.set(3.2+e*2.6,1.6+e*2.4,1);
+    if(dz<60&&e>0.02){
+      // the blast throws water and steam; the fallout rains back down around the vent
+      const n=e>0.6?3:1;
+      for(let k=0;k<n;k++) spawn(sp.x+(Math.random()-0.5)*sp.r*1.6,0.4+h*(0.55+Math.random()*0.5),
+        sp.z+(Math.random()-0.5)*sp.r*1.6,(Math.random()-0.5)*3.4,2.4+Math.random()*4.5,(Math.random()-0.5)*3.4,
+        0.55+Math.random()*0.6,0.90,0.98,1.0,0.55+Math.random()*0.5,7);
+      if(Math.random()<0.5) spawn(sp.x+(Math.random()-0.5)*2.4,0.6+Math.random()*2,sp.z+(Math.random()-0.5)*2.4,
+        (Math.random()-0.5)*1.2,1.2+Math.random()*1.6,(Math.random()-0.5)*1.2,1.4+Math.random(),0.86,0.95,1,0.7,1.2);
+    }
+    // AIM FOR IT: over the vent when it blows -> thrown 8 m up for a trick
+    if(sp.on&&e>0.4&&!sp.hit&&dz<2.4&&dz>-2.8&&Math.abs(P.x-sp.x)<sp.r+0.9&&P.y<2.6&&G.state==='play'&&!G.demo){
+      sp.hit=true;
+      const pow=10.2+P.spd*0.10+P.boost*0.12;
+      P.vy=pow; P.airT=0.001; P.launched=true;
+      const pts=addScore(150); bumpRun(2);
+      bigPop('SPOUT! +'+pts,'#9ff0ff');
+      floatText(sp.x,3.4,sp.z,'GEYSER','#9ff0ff');
+      burst(sp.x,1.0,sp.z,42,7.0,0.95,[0.85,0.98,1],1.1,7,1.2);
+      ring(sp.x,sp.z,0x9ff0ff,6,15); ring(sp.x,sp.z,0xffffff,3.4,9);
+      G.shake=Math.max(G.shake,0.42); G.kick=1.0; G.flash=Math.max(G.flash,0.25);
+      SFX.boost(); SFX.splash();
+      if(!G._spTaught){ G._spTaught=1; }
     }
   }
   // kicker waves — launch
@@ -3710,7 +3874,9 @@ function bonusGoal(){
   const dm=obstacles.dams.filter(d=>d.cleared).length, dp=obstacles.drops.filter(d=>d.used).length;
   const ed=obstacles.eddies.filter(e=>e.escaped).length;
   // the SIGNATURE hazard of the river (the most of the three), not merely the first present
-  const nd=LVCFG.dam|0, ne=LVCFG.eddy|0, np=LVCFG.drop|0;
+  const nd=LVCFG.dam|0, ne=LVCFG.eddy|0, np=LVCFG.drop|0, ns=(LVCFG.spout|0);
+  const sp=obstacles.spouts.filter(s=>s.hit).length;
+  if(ns>=6&&ns>=nd&&ns>=ne&&ns>=np) return ['Ride every geyser',sp+'/'+ns,sp>=Math.ceil(ns*0.7)];
   if(!nd&&!ne&&!np) return null;
   if(np>=nd&&np>=ne) return ['Send it off every drop',dp+'/'+np,dp>=np];
   if(ne>=nd) return ['Spin free of the eddies',ed+'/'+ne,ed>=Math.ceil(ne*0.6)];
@@ -3719,7 +3885,22 @@ function bonusGoal(){
 }
 let gNeedTxt='';
 function goalTick(){
-  if(G.gau||G.demo){ goalsEl.style.display='none'; return; }
+  if(G.demo){ goalsEl.style.display='none'; return; }
+  if(G.hot){
+    goalsEl.style.display='flex';
+    const t=G.hotTarget, on1=G.score>=t, okT=G.timeLeft>20, okH=G.hits===0;
+    const tally=(on1?1:0)+(okT?1:0)+(okH?1:0);
+    const te=document.getElementById('gtally'); if(te) te.textContent=tally+' / 3';
+    for(let i=0;i<3;i++){ const e=gEl[i];
+      const tx=i===0 ? '<i>'+(on1?'&#10003;':'')+'</i>Reach <b>'+t+'</b> points &middot; <b>'+G.score+'</b>'
+        : i===1 ? '<i>'+(okT?'&#10003;':'')+'</i>Keep the clock above 20s &middot; <b>'+Math.round(G.timeLeft)+'s</b>'
+                : '<i>'+(okH?'&#10003;':'')+'</i>'+(okH?'No crashes':'Crashed <b>'+G.hits+'</b> time'+(G.hits>1?'s':''));
+      if(e.innerHTML!==tx) e.innerHTML=tx;
+      e.classList.toggle('on',i===0?on1:(i===1?okT:okH)); }
+    if(gEl[3]) gEl[3].style.display='none';
+    return;
+  }
+  if(G.gau){ goalsEl.style.display='none'; return; }
   goalsEl.style.display='flex';
   const need=Math.ceil(LVCFG.gates*0.6);
   const txt='<i>○</i>'+need+' of '+LVCFG.gates+' gates';
@@ -3743,6 +3924,11 @@ function hud(){
     lvlEl.innerHTML='<span class="lab">GAUNTLET · RUN '+((save.gruns||1))+'</span>'+Math.max(0,Math.round(P.z))+' m';
     gateEl.innerHTML='<span class="lab">CHECKPOINT</span>'+(nc?Math.max(0,Math.round(nc.z-P.z))+' m ahead':'—');
     gateEl.classList.toggle('done',!!nc&&nc.z-P.z<25);
+  } else if(G.hot){
+    lvlEl.innerHTML='<span class="lab">HOT SEAT · RUN '+((save.hruns||1))+'</span>'+LVCFG.n;
+    const pc=Math.min(100,Math.round(G.score/G.hotTarget*100));
+    gateEl.innerHTML='<span class="lab">GOAL</span>'+pc+'%';
+    gateEl.classList.toggle('done',pc>=100);
   } else {
     lvlEl.innerHTML='<span class="lab">RIVER '+(G.li+1)+'</span>'+LVCFG.n;
     gateEl.innerHTML='<span class="lab">GATES</span>'+G.gates+'/'+LVCFG.gates;
@@ -3772,6 +3958,8 @@ function buildMenu(){
   ttLabel();
   const el=document.getElementById('levels'); el.innerHTML='';
   el.classList.toggle('wide',LV.length>18);
+  el.classList.toggle('xl',LV.length>20);
+  document.body.classList.toggle('dense',LV.length>20);
   let tot=0;
   menuPick=Math.max(0,Math.min(LV.length-1,(save.unlocked|0)-1));
   const pb=document.getElementById('playbtn');
@@ -3788,6 +3976,7 @@ function buildMenu(){
     if(L.slide)feats.push('rockslides'); if(L.narrows)feats.push('the narrows');
     if((L.salmon||0)>=10)feats.push('salmon jumps');
     if(L.drop)feats.push('the drops'); if(L.dam)feats.push('log jams');
+    if((L.spout||0)>=6)feats.push('GEYSERS');
     if((L.eddy||0)>=5)feats.push('eddies');
     if(L.xc)feats.push('cross-currents'); if(L.spike>8)feats.push('spike reefs');
     if((L.lane||0)>=12)feats.push('slipstream lanes');
@@ -3812,6 +4001,16 @@ function buildMenu(){
     '<div class="b">best distance</div>';
   g.onclick=()=>{audioInit();SFX.ui();startLevel('g',false);};
   el.insertBefore(g,el.firstChild);
+  // round 23 — HOT SEAT card: the score-attack mode
+  const hs=document.createElement('div'); hs.className='lv gau';
+  hs.style.background='linear-gradient(180deg,rgba(255,120,60,.22),rgba(30,12,6,.55))';
+  hs.innerHTML='<div class="n" style="color:#ffb066">&#9201; HOT SEAT</div>'+
+    '<div class="m">60 seconds · one number to beat</div>'+
+    '<div class="m" style="min-height:14px;font-size:10px;opacity:.6">gates buy +1.2s only · harder every run</div>'+
+    '<div class="st" style="color:#ffd54a">'+(save.hotBest?Math.round(save.hotBest)+' pts':'—')+'</div>'+
+    '<div class="b">best score</div>';
+  hs.onclick=()=>{audioInit();SFX.ui();startLevel('h',false);};
+  el.insertBefore(hs,el.firstChild.nextSibling);
   document.getElementById('tot').textContent=ALL?'all levels unlocked (#all)':'stars '+tot+' / '+(LV.length*3)+' — finish a river to unlock the next';
   buildShed(tot);
 }
@@ -3843,7 +4042,8 @@ function unlockLine(before){
   return '<br><span style="font-size:14px;color:#ffd54a;font-weight:800">&#127937; NEW PAINT JOB: '+
     got.map(S=>S.n).join(' + ')+' &mdash; equip it in the RAFT SHED</span>';
 }
-function stars(){ if(G.gau) return G.maxZ>1400?3:(G.maxZ>800?2:1);
+function stars(){ if(G.hot) return G.score>=HOT_T[2]?3:(G.score>=HOT_T[1]?2:1);
+  if(G.gau) return G.maxZ>1400?3:(G.maxZ>800?2:1);
   let s=1; if(G.gates>=Math.ceil(LVCFG.gates*0.6))s=2; if(G.gates>=LVCFG.gates&&G.hits===0)s=3; return s; }
 function endScore(){ return G.score+Math.floor(G.timeLeft)*10+G.hull*120; }
 const medalFor=z=>z>=1600?'GOLD':(z>=900?'SILVER':'BRONZE');
@@ -3851,7 +4051,9 @@ function win(){
   if(G.state!=='play')return; G.state='win';
   G.slowmo=0.75;
   const st=stars(), sc=endScore(), stBefore=starTot();
-  if(G.gau){ save.gBest=Math.max(save.gBest||0,Math.round(G.maxZ)); put(); }
+  if(G.hot){ save.hotBest=Math.max(save.hotBest||0,Math.round(endScore()));
+    save.hotStars=Math.max(save.hotStars||0,st); put(); }
+  else if(G.gau){ save.gBest=Math.max(save.gBest||0,Math.round(G.maxZ)); put(); }
   else { save.stars[G.li]=Math.max(save.stars[G.li]||0,st);
     save.best[G.li]=Math.max(save.best[G.li]||0,sc);
     save.bestT[G.li]=save.bestT[G.li]?Math.min(save.bestT[G.li],G.elapsed):G.elapsed;
@@ -3867,7 +4069,22 @@ function win(){
   G.shake=0.5;
   let s=''; for(let k=0;k<3;k++) s+=k<st?'&#9733;':'<i>&#9733;</i>';
   document.getElementById('pstars').innerHTML=s;
-  if(G.gau){
+  if(G.hot){
+    const rec=(save.hotBest||0)<=sc;
+    document.getElementById('ptitle').textContent=rec?'NEW BEST SCORE!':'TARGET SMASHED!';
+    const brow=(l,v,c)=>'<div class="brow"><span>'+l+'</span><b style="color:'+(c||'#dff6ff')+'">'+v+'</b></div>';
+    document.getElementById('pinfo').innerHTML=
+      'Hot Seat &middot; target <b>'+G.hotTarget+'</b> &middot; <b>'+fmt(G.timeLeft)+'</b> left on the clock'+
+      '<div class="brk">'+brow('River score',G.score)+
+      brow('Clock bonus ('+fmt(G.timeLeft)+' left)',Math.floor(G.timeLeft)*10)+
+      brow('Hull bonus ('+G.hull+' of 3)',G.hull*120)+
+      '<div class="brow tot"><span>TOTAL</span><b style="color:#ffe27a">'+sc+'</b></div></div>'+
+      'Gates <b>'+G.gates+'</b> &middot; geysers <b>'+obstacles.spouts.filter(s=>s.hit).length+'</b> &middot; crashes <b>'+G.hits+'</b>'+
+      '<br><span style="opacity:.75;font-size:13px">best <b style="color:#8ef5a5">'+(save.hotBest||0)+'</b>'+
+      (G.score<HOT_T[1]?' &middot; '+HOT_T[1]+' for 2 stars':'')+
+      (G.score<HOT_T[2]?' &middot; '+HOT_T[2]+' for 3':'')+'</span>'+
+      unlockLine(stBefore)+'<br><span style="opacity:.6;font-size:12px"><kbd>R</kbd> instant restart</span>';
+  } else if(G.gau){
     document.getElementById('ptitle').textContent='RIVER CONQUERED!';
     document.getElementById('pinfo').innerHTML=
       'You survived the whole gauntlet &middot; <b>'+Math.round(G.maxZ)+' m</b><br>'+
@@ -3897,8 +4114,9 @@ function win(){
   }
   const b=document.getElementById('pbtns'); b.innerHTML='';
   const mk=(t,cls,fn)=>{const e=document.createElement('button');e.className='btn '+cls;e.textContent=t;e.onclick=()=>{SFX.ui();fn();};b.appendChild(e);};
-  mk('RETRY','alt',()=>startLevel(G.gau?'g':G.li,false));
-  if(!G.gau&&G.li+1<LV.length) mk('NEXT RIVER','',()=>startLevel(G.li+1,false));
+  mk('RETRY','alt',()=>startLevel(G.hot?'h':(G.gau?'g':G.li),false));
+  if(G.hot) mk('RIVERS','',()=>startLevel(0,false));
+  else if(!G.gau&&G.li+1<LV.length) mk('NEXT RIVER','',()=>startLevel(G.li+1,false));
   else mk('RUN IT AGAIN','',()=>startLevel('g',false));
   mk('LEVELS','ghost',toMenu);
   confettiBurst(70);
@@ -3928,7 +4146,17 @@ function lose(why){
   document.getElementById('pstars').innerHTML='<i>&#9733;&#9733;&#9733;</i>';
   const dz=Math.max(0,Math.round(P.z));
   let extra='';
-  if(G.gau){ const rec=dz>(save.gBest||0); save.gBest=Math.max(save.gBest||0,dz); put();
+  if(G.hot){ const sc=endScore(), rec=sc>(save.hotBest||0);
+    save.hotBest=Math.max(save.hotBest||0,sc); put();
+    extra='<div class="pbrk">'
+      +'<div><span>Score</span><b style="color:#ffe27a">'+sc+'</b></div>'
+      +'<div><span>Target</span><b>'+G.hotTarget+(sc>=G.hotTarget?' &#10003;':' &middot; missed by '+(G.hotTarget-sc))+'</b></div>'
+      +'<div><span>Gates</span><b>'+G.gates+'</b></div>'
+      +'<div><span>Geysers ridden</span><b>'+obstacles.spouts.filter(s=>s.hit).length+' / '+obstacles.spouts.length+'</b></div>'
+      +'<div><span>Best chain</span><b>x'+Math.min(5,1+Math.floor(G.bestCombo/5))+'</b></div>'
+      +'</div><span style="opacity:.7;font-size:12px">best <b style="color:'+(rec?'#8ef5a5':'#dff6ff')+'">'+(save.hotBest||0)+'</b>'+(rec?' &middot; NEW BEST!':'')+'</span>'
+      +'<div class="ptip">Every GATE is only +1.2s in Hot Seat — spend the clock on stars, spouts and the middle of the river.</div>';
+  } else if(G.gau){ const rec=dz>(save.gBest||0); save.gBest=Math.max(save.gBest||0,dz); put();
     extra='<br><b style="font-size:24px;color:#ffe27a">'+dz+' m</b> &nbsp;<span style="color:'+(rec?'#8ef5a5':'rgba(255,255,255,.6)')+'">'+
       (rec?'NEW BEST!':medalFor(dz)+' medal &middot; best '+(save.gBest)+' m')+'</span>'+
       '<br><span style="opacity:.75;font-size:13px">gates are checkpoints — they refill the clock</span>';
@@ -3955,7 +4183,7 @@ function lose(why){
     '<br><span style="opacity:.6;font-size:12px"><kbd>R</kbd> instant restart</span>';
   const b=document.getElementById('pbtns'); b.innerHTML='';
   const mk=(t,cls,fn)=>{const e=document.createElement('button');e.className='btn '+cls;e.textContent=t;e.onclick=()=>{SFX.ui();fn();};b.appendChild(e);};
-  mk(G.gau?'RUN IT AGAIN':'TRY AGAIN','alt',()=>startLevel(G.gau?'g':G.li,false));
+  mk(G.hot?'GO AGAIN':(G.gau?'RUN IT AGAIN':'TRY AGAIN'),'alt',()=>startLevel(G.hot?'h':(G.gau?'g':G.li),false));
   mk('LEVELS','ghost',toMenu);
   G.panelT=setTimeout(()=>show(panelEl,true),800);
 }
@@ -4025,12 +4253,16 @@ const DBG0=window.DBG={
   nw1:DBG0.nw1,sa1:DBG0.sa1,sl1:DBG0.sl1,air:DBG0.air,trick:DBG0.trick,
   l14:()=>startLevel(14,false),l15:()=>startLevel(15,false),l16:()=>startLevel(16,false),
   l11:()=>startLevel(11,false),l12:()=>startLevel(12,false),l13:()=>startLevel(13,false),
-  retry:()=>startLevel(G.gau?'g':G.li,false),
+  retry:()=>startLevel(G.hot?'h':(G.gau?'g':G.li),false),
+  hot:()=>startLevel('h',false),
   l1:()=>startLevel(1,false),l2:()=>startLevel(2,false),l4:()=>startLevel(4,false),
   l17:()=>startLevel(17,false),l18:()=>startLevel(18,false),l19:()=>startLevel(19,false),
   dm1:()=>{const o=obstacles.dams[0]; if(o){P.x=o.x;P.z=o.z-24;}},
+  gy1:DBG0.gy1, gy2:DBG0.gy2, l20:()=>startLevel(20,false), l21:()=>startLevel(21,false), l22:()=>startLevel(22,false),
   ed1:()=>{const o=obstacles.eddies[0]; if(o){P.x=o.x+o.r*0.6;P.z=o.z-14;}},
   dp1:()=>{const o=obstacles.drops[0]; if(o){P.x=o.x;P.z=o.z-16;}},
+  gy1:()=>{const o=obstacles.spouts[0]; if(o){P.x=o.x;P.z=o.z-18;}},
+  gy2:()=>{const o=obstacles.spouts[0]; if(o){P.x=o.x;P.z=o.z-3;o.ph=0.72;}},
   hop:()=>hop()};
  for(const k in T) Object.defineProperty(window.DBG,k,{get(){T[k]();return 1},configurable:true});}
 /* ---- URL self-test: #all&t=l0@1500,g1@2500,flip@900[&fps] runs a scripted playthrough. ---- */
