@@ -1,107 +1,106 @@
 # golf — NOTES
 
-## Iteration 12 (R08 — NEW CONTENT: three new holes, three new obstacle types, a second mode)
+## Iteration 13 (R09 — CAMERA, LEGIBILITY OF THE NEW HAZARDS, RUSH DEPTH)
 
-Focus this round: real content, nothing old broken.
+Focus this round: fun + depth + "can I even see what I am playing".
 
-### The 10 worst problems I found when I started this round
-1. **No second mode.** Since R05 the single biggest "why keep playing" gap — one mode only.
-2. **Only nine holes and every one of them a corridor.** No new idea had arrived since R03.
-3. **No moving *enemy*.** The windmill, sweeper and ferry are all static-track machinery;
-   nothing on the course ever comes *at* you.
-4. **No hazard the player can see and lose to** other than the void off the edge — falling
-   off is invisible until it happens.
-5. **`#hole10` did not work** (`/^hole\d$/`), so the harness could not reach past hole 9.
-6. **Drifter rails were built outside the walls** on my first pass — the pods slid through
-   the fairway wall and half way into space.
-7. **The rift read as a pink smudge.** It was drawn with AdditiveBlending over pale mint
-   turf, so the dark part of the texture added *nothing*: the hole in the green was
-   literally unpaintable that way.
-8. **The rift's crack texture was degenerate** — both jagged lips were drawn within ±0.16 h
-   of the same centre line, so the filled polygon collapsed into a sliver.
-9. **The jet blast was three giant hoops in the sky.** Rings of r·0.8 floating 1.5 m up and
-   a 3.5 m tall plume read as hula-hoops and sky-billboards, not as ground equipment.
-10. **Shard placement had no idea the new hazards existed** — it would have buried shards
-    under a drifter rail or inside a crevasse.
+### The 10 worst problems when I started this round
+1. **The camera was a diorama camera.** Every hole is authored at pitch 0.46-0.52 but the play
+   clamp crushed them all to 0.40, and the lane angle was 0.52-0.60 rad, so every hole sat on a
+   shallow diagonal in the middle 45% of the frame. The ball was ~20 px: the thing you have to
+   line up was too small to line up.
+2. **The rift was invisible.** Hole 12's entire gimmick was a painted crack on an unbroken turf
+   slab: from the play camera it was a faint brown stain. There was no silhouette at all.
+3. **The jet vents were three hula-hoops in the sky.** Full vertical tori facing downwind, 1.5 m
+   up. Nobody could tell what they were or how far the blast reached.
+4. **The Earth was cropped off the top of the frame** the moment the camera looked down far
+   enough to read the green (it was pinned to a fixed world elevation near the horizon).
+5. **SHARD RUSH paid a flat +15 s for every hole.** The bank drained faster than it filled, so
+   the run always died around hole 6 and holes 7-12 had literally never been seen in a rush.
+6. **Rush gave you one number.** No rank, no breakdown of where the points came from, no board
+   to beat — the weakest "reason to play again" in the game.
+7. **A hole sink in rush mode showed no feedback**: a flat `+600` toast with no hole name.
+8. **The rift's pit was 2.6 m deep**, i.e. deeper than the platform hull, so a black box hung
+   out of the underside of the course into space (visible on hole 12).
+9. **The vapour/chunk props were all at turf level**, so nothing about the rift had height and
+   it could never silhouette against the regolith.
+10. **The scorecard total par shows the par of played holes only**, which reads as a bug ("TOTAL
+    PAR 2") on a fresh round.
 
-### What changed (all of it new code; no old system was rewritten)
-- **SHARD RUSH — a whole second mode.** The clock never stops, not even while you are
-  lining up a putt. 70 s on the clock at the tee; a shard buys **+9 s / +250 pts** (a sweep
-  adds +6 s / +400), the cup banks **+600 pts, +15 s** plus 120 pts and 2 s per stroke under
-  par. Clock at zero = **TIME UP** game-over panel with score, shards, holes and best;
-  sinking hole 12 = **COURSE CLEARED**. Best score in `moongolf-rush`, shown on the start
-  screen and on the end card. A big top-centre clock panel (tabular numerals, drain bar,
-  turns pink and pulses under 15 s, beeps every second under 10). Third start-screen button,
-  mode note explaining both modes, `#rush` debug entry, and Restart re-runs the rush.
-- **JET VENT** (new obstacle): a recessed slatted grate with a hot throat, a scrolling gas
-  plume, shockwave rings that travel downwind and a chevron decal showing the reach of the
-  blast. Inside the column the ball gets a steady downwind force (4.6 m/s², strongest at the
-  grate). The **shot preview curves around it for free** because the preview runs `stepBall`.
-- **ROGUE POD / DRIFTER** (new obstacle): an armoured sphere with a pink shell, a gold band
-  and a beacon eye, sliding along a drawn rail with end stops. It is a *moving* solid —
-  `collideSphere` now bounces the ball off the body's **own velocity**, so a pod sliding into
-  your ball shoves it instead of eating it.
-- **RIFT / CREVASSE** (new hazard): a torn gash across the green — a dark opaque crack with
-  two glowing lips and hot strands, jagged turf chunks hanging over the edges, a sunk pit
-  box and pink vapour. Roll in and you are **lost**: +2 strokes, sparks, shake, hit-stop,
-  back to your last shot. All "ball is gone" handling now goes through one `lostBall()`.
-- **Three new holes (12 total, par 43)**: **10 JET STREAM** (par 4, three grates on both
-  walls blowing across the lane in opposite directions), **11 ROGUE PODS** (par 4, two pods
-  patrolling the fairway at different speeds, plus ice and sand), **12 THE RIFT** (par 5, a
-  crevasse across three quarters of the green with a ramp to jump it *or* a narrow safe
-  lane on the right guarded by a sweeper).
-- `clearCourse` resets the three new lists; shard placement refuses to put a shard over a
-  rift, in a jet blast or under a drifter rail; `#holeN` accepts two digits.
+### What changed
+- **CAMERA REBUILD (the big one).** The pitch clamp now honours the authored pitch (0.30-0.56
+  instead of a hard 0.40 cap), the lane angle is multiplied by 1.55 so you look DOWN the fairway
+  instead of across it, the ball+pin analytic fit margin went 0.70 -> 0.62, the whole-course
+  floor 0.46 -> 0.30 and the distance cap 13.0 -> 11.2 m, and the travel dolly-in was cut.
+  Net: the ball is roughly 60% larger on screen, the pin end is always in shot, and the green
+  fills the frame instead of floating in regolith. Verified on holes 1, 4, 10, 12.
+- **EARTH IS NOW ANCHORED IN SCREEN SPACE.** It is 400 m away, i.e. effectively at infinity, so
+  `anchorEarthSky()` re-solves its world position each frame from a fixed NDC spot
+  (-0.30, 0.74). It behaves like a real sky object: it swings with camera rotation, never slides
+  across the fairway, and is never cropped by the pitch clamp. It also clears the HUD chip.
+- **THE RIFT IS REAL GEOMETRY NOW.** A black throat slightly ABOVE the turf plane, four lit inner
+  walls so you see a shaft, a neon lip on all four edges, two raised kerb stones (0.11 m — tall
+  enough to silhouette, too low to look like the ball rolled through one), four crossed vapour
+  columns standing up out of the gap (the only part with height, so it reads at any distance),
+  and the turf chunks moved onto the kerb. Pit depth cut to 1.15 m so nothing pokes under the hull.
+- **VENT BLAST READS AS GROUND WIND.** The travelling rings are now baked FLAT arcs
+  (torus arc rotated to lie in the XZ plane, centred on downwind, squashed 0.6 downwind) that
+  slide away from the grate along the turf. No more floating hoops.
+- **SHARD RUSH HAS A CLOCK ECONOMY.** `rushSinkTime(hole, net)` = 11 s + 0.85 s per hole index
+  (the ramp) + 2.5 s per stroke under par+1, so a clean late-hole birdie banks 20+ s and a good
+  round can now actually reach hole 12. Sinking also pays +40 pts per hole index and shows
+  "HOLE n BANKED · +pts · +Xs" instead of nothing.
+- **RUSH RANKS + A LOCAL TOP-5 BOARD.** CADET / SURVEYOR / RUNNER / LUNAR ACE / MOON LEGEND,
+  stored in `moongolf-rushboard` (top 5 by score, holes included), rendered on the TIME UP card
+  with the run's row highlighted, plus "CLOCK BANKED THIS RUN" and "NEXT RANK: X — n MORE PTS".
+  The rank is also in the end-card subtitle.
 
 ### Still weak (honest — the next round starts here)
-1. **The rift still reads as a dark stain, not a chasm**, from the default camera. It needs
-   real geometry: cut the turf (two platform halves with a gap) instead of painting a crack,
-   or a rim of raised kerb stones so the depth is silhouetted.
-2. **The vent blast still reads as floating hoops** at a distance. The rings should be
-   flattened arcs *on* the turf, and the grate itself is too dark to see as the source.
-3. **The pods are chrome-grey** against a pastel course — they want the mint/pink palette
-   and a brighter eye so they read as friendly-but-dangerous machinery.
-4. **SHARD RUSH has no per-hole time table and no difficulty ramp**: 70 s for twelve holes
-   is a guess, and the first run probably ends around hole 6. It needs play-testing and a
-   time bonus for a birdie that scales with the hole.
-5. **Rush mode has no leaderboard beyond the single best score**, and the scorecard/score
-   panel does not show how the points were earned (shards vs. holes vs. time).
-6. **Holes 10-12 are corridors again** — three straight lanes. The next content round should
-   add at least one multi-level or multi-island hole using the new obstacles.
-7. **No way to start SHARD RUSH from a selected hole**, and the level-select grid does not
-   show the rush best.
-8. **The regolith is still 200 m of nothing** in the lower left of every frame (R07 item,
-   untouched).
-9. **Pars for holes 6-12 are still guesses**; no validation pass has ever been run.
-10. **No music**; ambient pad + SFX only.
+1. **The scorecard TOTAL row still sums the par of played holes only** (problem 10, unfixed —
+   it is a one-line change I ran out of time for; it should either show the full-course par or
+   label itself "PAR PLAYED").
+2. **Every hole is still a single-level corridor.** No multi-level or multi-island hole exists;
+   the launch pad and ferry are used as props, never as a way to change altitude. This is now the
+   biggest content gap.
+3. **The lower-left third of every frame is still empty regolith** (R07 item, third round
+   running). Needs either denser scenery on the near side or a framing change I have not found.
+4. **Pars for holes 6-12 are still unvalidated guesses**; no automated "can this hole be made in
+   par" trace has ever been run, and the new camera makes long putts much easier, so pars may
+   now be too stingy (three stars may be too easy on 1 and 4).
+5. **No impact shock rings / decals.** Wall hits have sparks + dust + shake + hit-stop, but no
+   ground decal, so hard hits do not feel like they mark the world.
+6. **Sound is still ambient + SFX only**, and the rush clock beeps but nothing in the mix reacts
+   to the score (no rising pitch on a shard sweep, no music sting on a new record).
+7. **The rift kerbs have no collider** (deliberate: you are meant to fall in) but a determined
+   player can see the ball visually clip the kerb stone on a shallow approach.
+8. **Rush still cannot be started from a selected hole**, and the level-select grid does not show
+   the rush best or rank.
+9. **No ball-in-the-cup replay/ghost**: the best stroke per hole is saved but never raced.
+10. **Hit-stop and shake were not retuned for the closer camera** — at 7 m the same 0.3 shake and
+    0.06 s freeze read noticeably stronger than they did at 13 m.
 
 ## History (earlier rounds, summarised)
 
-### Iteration 11 (R07) — art direction: lighting, materials, composition, HUD
-A grade pass is now the last pass in the composer (lateral chromatic aberration, S-curve,
-+12% saturation, corner falloff, animated grain); shards rebuilt as faceted crystals with a
-fresnel shell, orbiting glints, a light shaft and a hex sigil decal (no more halo sprites);
-aim beads are arc-length spaced so the preview reads as an even ribbon at every power;
-lamp pylons replaced by light masts; regolith darkened with real crater relief and the
-survey grid deleted; turf mow bands cut; Earth brightened; HUD message chip and ghost label
-moved clear of the course and the planet.
+### Iteration 12 (R08) — new content
+SHARD RUSH second mode (clock never stops, shards buy time); JET VENT, ROGUE POD drifter and
+RIFT obstacles; holes 10-12 (par 43 total); moving-solid collision; two-digit `#holeN`.
 
-### Iteration 10 (R06) — controls, camera and the first ten seconds
-Honest REACHES readout, camera distance/pitch ceilings so the sky never leaves the frame,
-contrasty aim beads, power panel off the hint chip, instant grab feedback, ball Fresnel rim,
-Earth anchored to the live camera yaw.
+### Iteration 11 (R07) — art direction
+Grade pass (chromatic aberration, S-curve, grain, vignette); shards rebuilt as faceted crystals
+with light shafts; arc-length-spaced aim beads; light masts; regolith crater relief; mow bands.
+
+### Iteration 10 (R06) — controls and the first ten seconds
+Honest REACHES readout, camera distance/pitch ceilings, contrasty aim beads, ball Fresnel rim.
 
 ### Iteration 9 (R05) — full playthrough polish
-Compact HUD chip, bloom retune, regolith fog, camera floor, ball contact disc + tracking
-ring, shards became a −1 stroke mulligan (capped at one), gear perks, round totals, adaptive
-quality.
+Compact HUD, bloom retune, regolith fog, camera floor, ball contact disc, shards became a -1
+stroke mulligan, gear perks, round totals, adaptive quality.
 
 ### Iteration 8 (R04) — collectible goal + unlockable gear
-Moon shards placed by a platform-tile search, pickup FX and persistence, sweep celebration,
-six unlockable ball skins, basalt horizon rocks, Earth rebuilt, sink beam.
+Moon shards placed by platform search, pickup FX and persistence, sweep celebration, six ball
+skins, basalt horizon rocks, sink beam.
 
 ### Iterations 7 and earlier (R01-R03) — first build
-Frost, bounce pad, gravity well, sweeper arm, wormholes; nine holes to start; level select
-with best/stars/locks; moon theme, windmill/loop/mover, audio and particles; lighting rig +
-bloom, sky/stars/Earth, analytic camera fit, real shot preview; hit-stop / fov punch /
-squash; IBL, pastel turf, recessed cup, confetti; stroke budget and localStorage progress.
+Frost, bounce pad, gravity well, sweeper, wormholes; nine holes; level select with stars/locks;
+moon theme, windmill/loop/mover, audio and particles; lighting rig + bloom, analytic camera fit,
+real shot preview; hit-stop / fov punch / squash; IBL, pastel turf, recessed cup, confetti.

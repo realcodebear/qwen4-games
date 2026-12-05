@@ -2191,12 +2191,19 @@ function vent(x, topY, z, r, dx, dz, power, color = C.cyan) {
     jet.add(pl);
     dynParts.push({ obj: pl, spin: 0, y0: 0.62, bob: 0, tex: VENT_TEX, flow: 0.55, mat: m, phase: i });
   }
-  // three rings travelling downwind: the readable "how far does it push" cue
+  // Shock arcs travelling downwind. R08 used full vertical tori facing downwind, which from
+  // across the lane read as three hula-hoops floating over the fairway. These are FLAT arcs
+  // lying on the turf (theta arc pointing downwind, squashed in y) so the blast reads as wind
+  // moving ALONG the ground away from the grate.
   const rings = [];
+  const arcGeo = new THREE.TorusGeometry(r * 0.62, 0.024, 6, 24, Math.PI * 0.85);
+  arcGeo.userData.keep = true;
+  arcGeo.rotateZ(Math.PI * 1.075);   // centre the arc on -Y ...
+  arcGeo.rotateX(-Math.PI / 2);      // ... then bake it flat, pointing along +Z (downwind)
   for (let i = 0; i < 3; i++) {
-    // the torus axis is local +z = downwind, so each ring is a shockwave travelling outward
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.46, 0.02, 6, 20), neon(color, 1.4));
+    const ring = new THREE.Mesh(arcGeo, neon(color, 1.4));
     ring.position.set(0, 0.13, 0.35 + i * 0.85);
+    ring.scale.set(1, 1, 0.6);       // squashed downwind: a wind arc, not a hoop
     jet.add(ring);
     rings.push(ring);
   }
@@ -2317,30 +2324,83 @@ function rift(cx, topY, cz, w, d) {
   const g = new THREE.Group();
   g.position.set(cx, topY, cz);
   courseGroup.add(g);
-  // the void itself: a dark box sunk below the turf, so looking across it reads as depth
-  const pit = new THREE.Mesh(new THREE.BoxGeometry(w, 1.6, d),
-    new THREE.MeshBasicMaterial({ color: 0x0a0418 }));
-  pit.position.y = -0.85;
+  // R09: the rift used to be a PAINTED crack on an unbroken turf slab, and from the play camera
+  // it read as a faint brown stain — the whole gimmick of hole 12 was invisible. It is now real
+  // geometry: a black throat that sits ABOVE the turf plane, four lit inner walls so you see
+  // depth, and two raised kerb stones on the long edges that silhouette against the green.
+  const THROAT_Y = 0.04;
+  const pit = new THREE.Mesh(new THREE.BoxGeometry(w, 1.15, d),
+    new THREE.MeshBasicMaterial({ color: 0x05030f }));
+  pit.position.y = THROAT_Y - 0.6;   // never deeper than the hull: a 2.6 m shaft poked out
+                                     // under the platform and read as a black blob in space
   g.add(pit);
-  // the gash itself has to be drawn ON the turf with normal blending: an additive crack over
-  // pale mint only added light, so the rift read as a faint pink smudge instead of a hole
+  // inner walls: dim violet facing the camera side so the gap reads as a shaft, not a decal
+  const wallM = new THREE.MeshStandardMaterial({ color: 0x2a1c46, emissive: 0x3a1350, emissiveIntensity: 0.5, roughness: 0.85, metalness: 0.1 });
+  for (const s of [-1, 1]) {
+    const iw = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.1), wallM);
+    iw.position.set(0, THROAT_Y - 0.55, s * (d / 2 - 0.005));
+    iw.rotation.y = s > 0 ? 0 : Math.PI;
+    g.add(iw);
+    const ew = new THREE.Mesh(new THREE.PlaneGeometry(d, 1.1), wallM);
+    ew.position.set(s * (w / 2 - 0.005), THROAT_Y - 0.55, 0);
+    ew.rotation.y = -s * Math.PI / 2;
+    g.add(ew);
+  }
+  // the hot lip: a thin glowing band around the top of the throat on all four sides
+  const lipM = neon(C.pink, 1.35);
+  for (const s of [-1, 1]) {
+    const a = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 0.05, 0.07), lipM);
+    a.position.set(0, THROAT_Y + 0.02, s * d / 2);
+    g.add(a);
+    const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, d), lipM);
+    b2.position.set(s * w / 2, THROAT_Y + 0.02, 0);
+    g.add(b2);
+  }
+  // raised kerb stones on the two long edges: the silhouette that says "you cannot roll over this"
+  // Only 0.11 high: tall enough to silhouette, low enough that the ball never looks like it
+  // rolled THROUGH a kerb (the rift has no collider — you are meant to fall in).
+  const kerbM = matOf(0xd8cff2, { metalness: 0.25, roughness: 0.55 });
+  const kerbGlow = neon(C.pink, 1.05);
+  for (const s of [-1, 1]) {
+    const k = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.11, 0.2), kerbM);
+    k.position.set(0, 0.055, s * (d / 2 + 0.1));
+    k.castShadow = k.receiveShadow = true;
+    g.add(k);
+    const kg = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.03, 0.05), kerbGlow);
+    kg.position.set(0, 0.12, s * (d / 2 + 0.1));
+    g.add(kg);
+    pulsers.push({ mat: kg.material, base: 0.9, amp: 0.4, speed: 3.4, phase: cx + s });
+  }
+  // vapour COLUMNS standing up out of the throat: the one cue that survives at any camera
+  // distance, because it is the only part of the rift that has height.
+  const vapM = new THREE.MeshBasicMaterial({ map: radialTex(C.pink, true), color: 0xff9ad8, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  for (let i = 0; i < 4; i++) {
+    const vh = 0.7 + (i % 2) * 0.45;
+    const vp = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.3, vh), vapM);
+    vp.position.set(-w / 2 + (i + 0.5) / 4 * w, 0.16 + vh / 2, (i % 2 ? 0.22 : -0.22) * d * 0.5);
+    g.add(vp);
+    const vp2 = vp.clone(); vp2.rotation.y = Math.PI / 2; g.add(vp2);
+    dynParts.push({ obj: vp, spin: 0, y0: vp.position.y, bob: 0.08, phase: i * 1.3 });
+    dynParts.push({ obj: vp2, spin: 0, y0: vp2.position.y, bob: 0.08, phase: i * 1.3 + 0.6 });
+  }
+  // the old painted crack, kept as a faint inner stain so the throat is not pure black
   const lip = new THREE.Mesh(new THREE.PlaneGeometry(w, d * 1.25),
-    new THREE.MeshBasicMaterial({ map: RIFT_TEX, transparent: true, opacity: 0.98, depthWrite: false }));
+    new THREE.MeshBasicMaterial({ map: RIFT_TEX, transparent: true, opacity: 0.5, depthWrite: false }));
   lip.rotation.x = -Math.PI / 2;
-  lip.position.y = 0.055;
+  lip.position.y = THROAT_Y + 0.012;
   g.add(lip);
-  pulsers.push({ mat: lip.material, base: 0.98, amp: 0.02, speed: 2.2, phase: cx });
+  pulsers.push({ mat: lip.material, base: 0.5, amp: 0.06, speed: 2.2, phase: cx });
   // a hot rim of light hugging the tear, plus heat haze rising out of it
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.04, d * 1.5),
     new THREE.MeshBasicMaterial({ map: radialTex(C.pink, true), color: C.pink, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }));
-  glow.rotation.x = -Math.PI / 2; glow.position.y = 0.07;
+  glow.rotation.x = -Math.PI / 2; glow.position.y = 0.34;
   g.add(glow);
   pulsers.push({ mat: glow.material, base: 0.18, amp: 0.1, speed: 3.1, phase: cz });
   // the broken edges: jagged chunks of turf hanging over the gap
   const chunkM = matOf(0x8f8ab8, { metalness: 0.4, roughness: 0.5 });
   for (const s of [-1, 1]) for (let i = 0; i < 9; i++) {
     const c = new THREE.Mesh(new THREE.DodecahedronGeometry(0.1 + (i % 3) * 0.05, 0), chunkM);
-    c.position.set(-w / 2 + (i + 0.5) / 9 * w, 0.02, s * (d / 2 - 0.04));
+    c.position.set(-w / 2 + (i + 0.5) / 9 * w, 0.09, s * (d / 2 + 0.1));
     c.rotation.set(i, i * 2.1, i * 0.7);
     c.castShadow = true;
     g.add(c);
@@ -2348,7 +2408,7 @@ function rift(cx, topY, cz, w, d) {
   // vapour rising out of it
   const mist = new THREE.Mesh(new THREE.PlaneGeometry(w, d * 1.5),
     new THREE.MeshBasicMaterial({ map: radialTex(C.pink, true), color: C.pink, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }));
-  mist.rotation.x = -Math.PI / 2; mist.position.y = 0.14;
+  mist.rotation.x = -Math.PI / 2; mist.position.y = 0.2;
   g.add(mist);
   pulsers.push({ mat: mist.material, base: 0.13, amp: 0.07, speed: 1.3, phase: cz });
   const r = { c: new THREE.Vector3(cx, topY, cz), w, d, g };
@@ -3841,7 +3901,8 @@ function updateDynamics(t, dt) {
       ring.position.y = 0.13 + ring.position.z * 0.05;
       if (ring.position.z > 2.9) { ring.position.z -= 2.9; ring.position.y = 0.13; }
       const k = ring.position.z / 2.9;
-      ring.scale.setScalar(1 + k * 0.5);
+      const s2 = 1 + k * 0.55;
+      ring.scale.set(s2, s2, s2 * 0.6);
       ring.material.emissiveIntensity = 0.9 * (1 - k) * (0.6 + 0.4 * Math.sin(t * 9 + i));
     }
   }
@@ -3972,7 +4033,9 @@ function scorecardHTML() {
   }
   const cur = (S.state !== 'end' && S.holeIdx < HOLES.length) ? netScore(S.strokes, S.shards) : 0;
   return '<table class="sc"><tr><th>HOLE</th><th>PAR</th><th>SCORE</th><th>RATING</th><th>◆ CREDIT</th></tr>' + rows +
-    '<tr class="tot"><td>TOTAL</td><td>' + tp + '</td><td>' + (ts + cur) + '</td><td style="color:#ffcf6b">' + stars + '/' + HOLES.length * 3 + '</td><td style="color:#ffcf6b">' + totalShards() + '/' + HOLES.length * 3 + '</td></tr></table>';
+    // R09: "TOTAL 2" on a fresh round read as a bug — the par column only summed the holes you
+    // had reached. Label it so the number means what it says.
+    '<tr class="tot"><td>TOTAL<span style="color:#6d7ea3;font-size:9px;letter-spacing:1.5px"> PLAYED</span></td><td>' + tp + '</td><td>' + (ts + cur) + '</td><td style="color:#ffcf6b">' + stars + '/' + HOLES.length * 3 + '</td><td style="color:#ffcf6b">' + totalShards() + '/' + HOLES.length * 3 + '</td></tr></table>';
 }
 
 // ---- best round (localStorage) ----
@@ -4227,16 +4290,19 @@ function framingDist(yaw, pitch) {
   _fp1.copy(B.pos); _fp1.y += 0.25;
   _fp2.copy(S.cup); _fp2.y += 0.9;
   _fitB.length = 0; _fitB.push(_fp1, _fp2, _fp2.clone().setY(_fp2.y + 1.4));
-  const d = fitDist(cam.focus, _fitB, yaw, pitch, 0.70);
-  // ...but never so tight that the hole is cropped off the edge of the frame. Fitting 55% of
-  // the whole course is the floor: on a 12 m lane that keeps both ends in shot.
+  const d = fitDist(cam.focus, _fitB, yaw, pitch, 0.62);
+  // ...but never so tight that the pin end of the hole is cropped off the edge of the frame.
+  // R08 fitted 46% of the WHOLE course, which on a 12 m lane pushed the camera to the 13 m cap
+  // and left the ball about twenty pixels across: the shot you have to line up was too small to
+  // line up. 30% of the course still keeps the far kerb in shot and makes the ball roughly half
+  // as big again.
   let want = d;
-  if (S.fitPts && S.fitPts.length) want = Math.max(want, fitDist(cam.focus, S.fitPts, yaw, pitch, 0.46) * 0.46);
+  if (S.fitPts && S.fitPts.length) want = Math.max(want, fitDist(cam.focus, S.fitPts, yaw, pitch, 0.30) * 0.30);
   // 11 m used to be the floor: on a 12 m lane that left the course in the middle 45% of the
   // frame with the ball eight pixels across and half the screen empty regolith. The ball +
   // pin fit above already guarantees the two things that matter are on screen, so the floor
   // only has to keep the camera out of the geometry.
-  return Math.max(7.6, Math.min(13.0, want));
+  return Math.max(6.8, Math.min(11.2, want));
 }
 function updateCameraTarget(dt) {
   const h = HOLES[S.holeIdx];
@@ -4244,7 +4310,11 @@ function updateCameraTarget(dt) {
   // A hard ceiling on look-down: at pitch >= 0.47 rad the top edge of a 54 deg frame falls
   // BELOW the horizon, so the black sky and the Earth leave the picture entirely and the whole
   // screen becomes regolith. Capping it keeps an earthrise band at the top of every hole.
-  const pitch = Math.max(0.20, Math.min(0.40, h.cam.pitch + view.pitchOff + 0.05));
+  // R09: every hole is authored at pitch 0.46-0.52 but this clamp crushed them all to 0.40,
+  // so a 12 m lane was seen at 23 degrees — it filled the middle third of the frame and the
+  // ball was 20 px across. The authored pitch is now honoured (up to 0.56): the green reads as
+  // a green, the aim line has room, and the earthrise band survives at the top of the frame.
+  const pitch = Math.max(0.30, Math.min(0.56, h.cam.pitch + view.pitchOff));
   const moving = S.state === 'rolling' || S.state === 'falling';
   S.holeT += dt;
   if (S.state === 'menu') {
@@ -4299,7 +4369,7 @@ function updateCameraTarget(dt) {
     const tt = Math.min(1, S.travelT / 0.75);
     // Travel pulls back: with the new tight aim distance the follow camera was cropping the
     // lane off the left edge and leaving half the frame as empty regolith while the ball rolled.
-    const dolly = (1.16 + 0.16 * tt);
+    const dolly = (1.04 + 0.12 * tt);
     cam.tDist = framingDist(yaw, pitch) * dolly * view.distMul + (S.loopAnim ? 1.5 : 0);
     cam.tPitch = Math.min(1.25, pitch + 0.03);
   }
@@ -4765,6 +4835,17 @@ function fadeThen(fn) {
 // default camera basis, high in the sky. Re-anchoring it to the camera every frame made it
 // drift across the fairway like a beach ball sitting on the course.
 const _eF = new THREE.Vector3(), _eR = new THREE.Vector3(), _eU = new THREE.Vector3(), _eV = new THREE.Vector3();
+// R09: raising the play camera pushed the horizon (and with it the Earth) off the top of the
+// frame. A planet 400 m away is effectively at infinity, so the honest way to keep the
+// earthrise in every shot is to solve its WORLD position from a fixed SCREEN spot every frame:
+// it then behaves exactly like a real sky object — it swings with the camera's rotation and
+// never slides across the fairway.
+const _eS = new THREE.Vector3();
+function anchorEarthSky() {
+  _eS.set(-0.30, 0.74, 0.5).unproject(camera);
+  _eS.sub(camera.position).normalize();
+  earthGroup.position.copy(camera.position).addScaledVector(_eS, 400);
+}
 function placeEarth(center, yaw, pitch, azOff, el) {
   const D = 400;
   // A FIXED WORLD direction, not a screen position. Solving for a screen spot put the planet
@@ -4835,7 +4916,10 @@ function loadHole(i) {
   const ma = scene.getObjectByName('maria');
   if (ma) ma.position.set(c.x, MOON_Y + 0.08, c.z);
   // aim the camera immediately (with a gentle push-in)
-  S.baseYaw = laneYaw(h.cam.pitch, h.cam.angle || 0.52);
+  // R09: the authored 0.52-0.60 rad lane angle put every hole on a strong diagonal, which
+  // wasted the two side corners of a 16:9 frame on empty regolith. Looking much more DOWN the
+  // lane (0.24 rad) makes the fairway a fairway: long, deep, pin at the far end.
+  S.baseYaw = laneYaw(h.cam.pitch, (h.cam.angle || 0.52) * 1.55);
   // the distance that fits the ENTIRE course from its own centre: the opening establishing
   // shot of the hole (the play view is the much tighter ball+pin fit)
   _fitAll.length = 0;
@@ -4909,6 +4993,35 @@ function holeResult() {
 // points, the cup banks a big score plus a time bonus for finishing under par. Run out of
 // clock and the run is over: a completely different reason to replay the same twelve holes.
 const RUSH_START = 70, RUSH_SHARD_T = 9, RUSH_SHARD_P = 250, RUSH_SINK_P = 600, RUSH_SINK_T = 15;
+// R09: SHARD RUSH used to hand out a flat +15 s for every hole, so the run always ended around
+// hole 6 no matter how well you played and the back half of the course was never seen. The
+// clock budget now scales with the hole you are ON: early holes pay less (you have a big bank)
+// and the later, longer, hazard-heavy holes pay more, so a clean round can actually finish.
+function rushSinkTime(i, net) {
+  const h = HOLES[i];
+  const base = 11 + i * 0.85;                       // the ramp
+  const parPay = Math.max(0, (h.par + 1 - net)) * 2.5;  // birdies buy real time
+  return Math.round((base + parPay) * 10) / 10;
+}
+// Ranks: a name you can chase. Shown on the end card and on the start screen.
+const RUSH_RANKS = [[0, 'CADET'], [4000, 'SURVEYOR'], [9000, 'RUNNER'], [16000, 'LUNAR ACE'], [26000, 'MOON LEGEND']];
+function rushRank(score) { let r = RUSH_RANKS[0][1]; for (const [s, n] of RUSH_RANKS) if (score >= s) r = n; return r; }
+function nextRank(score) { for (const [s, n] of RUSH_RANKS) if (score < s) return { name: n, need: s - score }; return null; }
+// A local top-5 board: one number is not a reason to play again, a board you can beat is.
+function getRushBoard() {
+  try {
+    const a = JSON.parse(localStorage.getItem('moongolf-rushboard') || '[]');
+    return Array.isArray(a) ? a.slice(0, 5) : [];
+  } catch (e) { return []; }
+}
+function pushRushBoard(entry) {
+  const b = getRushBoard();
+  b.push(entry);
+  b.sort((x, y) => y.s - x.s);
+  const top = b.slice(0, 5);
+  try { localStorage.setItem('moongolf-rushboard', JSON.stringify(top)); } catch (e) { }
+  return top;
+}
 function getRushBest() { try { return parseInt(localStorage.getItem('moongolf-rush') || '0', 10) || 0; } catch (e) { return 0; } }
 function saveRushBest(s) {
   if (s <= getRushBest()) return false;
@@ -4954,10 +5067,12 @@ function rushEnd(win) {
   S.state = 'end';
   const R = S.rush || { score: 0, got: 0, holes: 0, t: 0 };
   const rec = saveRushBest(R.score);
+  const board = pushRushBoard({ s: R.score, h: R.holes, d: Math.floor(Date.now() / 86400000) });
+  const rank = rushRank(R.score), nr = nextRank(R.score);
   $('clock').classList.remove('on');
   $('endtitle').textContent = win ? 'COURSE CLEARED' : 'TIME UP';
   $('endsub').textContent = (win ? 'ALL ' + HOLES.length + ' HOLES' : R.holes + ' HOLES PLAYED') +
-    ' · ' + R.got + ' SHARDS · FINAL ' + R.score.toLocaleString('en-US') + ' PTS' + (rec ? ' · NEW RECORD!' : ' · BEST ' + getRushBest().toLocaleString('en-US'));
+    ' · ' + R.got + ' SHARDS · ' + rank + (rec ? ' · NEW RECORD!' : ' · BEST ' + getRushBest().toLocaleString('en-US'));
   const stars = totalStars(), sh = totalShards();
   $('endbody').innerHTML =
     '<table class="sc">' +
@@ -4965,9 +5080,17 @@ function rushEnd(win) {
     '<tr><td>SHARDS RECOVERED</td><td style="color:#ffcf6b">◆ ' + R.got + '</td></tr>' +
     '<tr><td>HOLES SANK</td><td>' + R.holes + ' / ' + HOLES.length + '</td></tr>' +
     '<tr><td>TIME REMAINING</td><td>' + R.t.toFixed(1) + ' S</td></tr>' +
+    '<tr><td>CLOCK BANKED THIS RUN</td><td>+' + Math.round(R.banked || 0) + ' S</td></tr>' +
+    '<tr><td>RANK</td><td style="color:#ff8fbe;letter-spacing:2px">' + rank + '</td></tr>' +
     '<tr class="tot"><td>SCORE</td><td style="color:#fff">' + R.score.toLocaleString('en-US') + '</td></tr>' +
     '<tr><td>BEST EVER</td><td style="color:#7ff0c4">' + getRushBest().toLocaleString('en-US') + '</td></tr>' +
     '</table>' +
+    '<div style="margin-top:12px;font-size:10px;letter-spacing:2.4px;color:#8494bb">LOCAL TOP 5</div>' +
+    '<table class="sc" style="margin-top:6px">' + board.map((b, i) =>
+      '<tr' + (b.s === R.score ? ' class="tot"' : '') + '><td style="text-align:left">' + (i + 1) + '. ' + rushRank(b.s) +
+      '</td><td>' + b.h + ' HOLES</td><td style="color:#ffcf6b">' + b.s.toLocaleString('en-US') + '</td></tr>').join('') +
+    '</table>' +
+    (nr ? '<div style="margin-top:10px;font-size:10.5px;letter-spacing:2px;color:#ffcf6b">NEXT RANK: ' + nr.name + ' — ' + nr.need.toLocaleString('en-US') + ' MORE PTS</div>' : '') +
     '<div style="margin-top:12px;font-size:10.5px;letter-spacing:2px;color:#8494bb">CAREER ★ <b style="color:#ffcf6b">' + stars + '</b> &nbsp;·&nbsp; ◆ <b style="color:#ffcf6b">' + sh + '/' + HOLES.length * 3 + '</b></div>' +
     (win ? '' : '<div style="margin-top:10px;font-size:10.5px;letter-spacing:2px;color:#ff8fbe">THE CLOCK WON &mdash; GO AGAIN AND TAKE MORE SHARDS</div>');
   $('restartbtn').textContent = 'RUN IT AGAIN';
@@ -5270,7 +5393,11 @@ function sinkBall() {
     const R = S.rush;
     R.holes++;
     const under = Math.max(0, S.par + 2 - S.net);
-    rushAward(RUSH_SINK_P + under * 120 + S.shards * 100, RUSH_SINK_T + under * 2, null);
+    const secs = rushSinkTime(S.holeIdx, S.net);
+    R.banked = (R.banked || 0) + secs;
+    const pts = RUSH_SINK_P + under * 120 + S.shards * 100 + S.holeIdx * 40;
+    // show the earn-out on screen: the old flat "+600" told you nothing about why
+    rushAward(pts, secs, 'HOLE ' + (S.holeIdx + 1) + ' BANKED');
     tone(1560, 0.16, 'triangle', 0.13, 2100);
   }
   sndSink();
@@ -5438,6 +5565,7 @@ function frame(now) {
   if (hudClock > 0.25 && S.state !== 'menu') { hudClock = 0; updateHUD(); }
 
   updateCameraTarget(dt);
+  anchorEarthSky();
   composer.render();
 }
 
