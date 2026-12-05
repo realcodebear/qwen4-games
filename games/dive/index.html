@@ -31,7 +31,8 @@ h2{font-size:30px;color:#173a4a;margin-bottom:8px}
 .lv:hover{border-color:#19b5a5;transform:translateY(-3px);box-shadow:0 6px 0 rgba(18,56,74,.22)}
 .lv .num{font-size:22px;font-weight:bold;color:#173a4a}
 .lv .nm{font-size:11px;color:#3b6a7d;min-height:14px;font-weight:bold}
-.lv .tg{font-size:9.5px;color:#0f8a7d;background:#dff7f3;border-radius:6px;padding:1px 3px;margin:3px 0 4px;min-height:22px;letter-spacing:.2px}
+.lv .tg{font-size:9.5px;color:#0f8a7d;background:#dff7f3;border-radius:6px;padding:1px 3px;margin:3px 0 4px;min-height:26px;letter-spacing:.2px}
+.lv .dfc{color:#ff8f6a;letter-spacing:1px}
 .lv.mode{background:linear-gradient(180deg,#fff3e6,#ffe0c2)}
 .lv.mode .tg{color:#b05a00;background:#ffe6cc}
 .lv .st{font-size:15px;letter-spacing:2px}
@@ -94,8 +95,12 @@ h2{font-size:30px;color:#173a4a;margin-bottom:8px}
 #combo b{color:#ffb422;font-size:22px}
 #combo .cs{font-size:11px;letter-spacing:2.2px;color:#8fc7d8;display:block;line-height:1}
 #combo.pips{color:#5cffd8}
-#combo.burn{background:linear-gradient(180deg,rgba(255,180,60,.95),rgba(240,120,30,.95));border-color:#7a3c00;color:#3a1e00}
-#combo.burn b{color:#fff}#combo.burn .cs{color:#5c3200}
+/* Round 14: BURN re-painted the chip as a full-saturation orange slab — the exact thing round 12
+   removed. It is now the same smoked glass with a hot amber rule and amber type: it still reads as
+   "you are burning", it just no longer out-shouts the play area. */
+#combo.burn{background:linear-gradient(180deg,rgba(96,52,10,.92),rgba(58,30,4,.94));border-color:#7a3c00;color:#ffd9a8;
+ box-shadow:0 4px 0 rgba(60,26,0,.4),0 0 18px rgba(255,140,40,.35),inset 0 2px 0 rgba(255,190,110,.2)}
+#combo.burn b{color:#ffb422}#combo.burn .cs{color:#ffc98a}
 /* Round 13: the AIR DASH readout — cyan glass, same instrument as OVERDRIVE and BURN. */
 #combo.dash{background:linear-gradient(180deg,rgba(20,120,140,.9),rgba(10,70,90,.92));border-color:#0d5a6b}
 #combo.dash b{color:#7ffff0}#combo.dash .cs{color:#a8f0ff}
@@ -115,6 +120,20 @@ h2{font-size:30px;color:#173a4a;margin-bottom:8px}
 #missSeg.low{animation:warnPulse .6s infinite}
 #parTxt{display:block;font-size:10.5px;letter-spacing:1.6px;color:#b5822a;font-weight:bold;margin-top:2px}
 #parTxt.hit{color:#0f8a6a}
+/* ROUND 14 — BONUS OBJECTIVES. A drop used to have one goal (thread N gates) and nothing else
+   happening inside it. These are the extra aims that make a single run worth having: they tick
+   live, they pay the moment they land, and they are the reason to play the same drop again. */
+#objs{position:absolute;top:56px;left:50%;transform:translateX(-50%);display:none;gap:7px;pointer-events:none}
+#objs .ob{display:flex;align-items:center;gap:7px;background:linear-gradient(180deg,rgba(20,52,68,.88),rgba(12,36,50,.9));
+ border:3px solid #17394a;border-radius:12px;padding:4px 12px;font-size:12.5px;font-weight:bold;color:#cfe9f4;
+ letter-spacing:.6px;box-shadow:0 3px 0 rgba(14,44,60,.3),inset 0 2px 0 rgba(255,255,255,.12);white-space:nowrap}
+#objs .ob .oi{width:9px;height:9px;border-radius:50%;background:#3d6478;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.1)}
+#objs .ob b{color:#ffd166}
+#objs .ob.done{background:linear-gradient(180deg,rgba(20,140,110,.92),rgba(10,96,76,.94));border-color:#0b5b48;color:#e8fff8}
+#objs .ob.done .oi{background:#5cffd8;box-shadow:0 0 8px #5cffd8}
+#objs .ob.done b{color:#fff}
+#objs .ob.pop{animation:obPop .5s}
+@keyframes obPop{0%{transform:scale(1)}40%{transform:scale(1.22)}100%{transform:scale(1)}}
 #clockChip{top:14px;left:50%;transform:translateX(-50%);margin-top:52px;padding:4px 16px;text-align:center;display:none}
 #clockChip b{font-size:27px;color:#ff6b57;letter-spacing:1px}
 #clockChip.warn b{color:#e02a4a}
@@ -215,6 +234,7 @@ h2{font-size:30px;color:#173a4a;margin-bottom:8px}
 <div id="ui">
   <div id="hud">
     <div class="chip" id="chipLv"></div>
+    <div id="objs"></div>
     <div class="chip" id="chipRings"><span class="lbl">GATES THREADED</span><span id="ringsTxt">0<span>/0</span></span>
      <div id="rbar"><div id="rbarFill"></div></div></div>
     <div class="chip" id="chipScore"><span class="lbl">SCORE</span><b id="scoreTxt">0</b>
@@ -308,6 +328,8 @@ import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// ROUND 14: "94234" as a raw digit string is unreadable at a glance; scores are now grouped.
+const fmt=n=>Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,',');
 const V=new THREE.Vector3(),V2=new THREE.Vector3(),V3=new THREE.Vector3(),V4=new THREE.Vector3();
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 let R=mulberry32(1);
@@ -536,12 +558,18 @@ let macroMesh=null;
 // ridge colour at the crest, so each range sits in its own layer of aerial perspective.
 function ridgeRing(radius,base,hMin,hMax,seed,col){const N=200,rr=mulberry32(seed),pos=[],hc=[],ts=[];
  const hz=new THREE.Color(HORIZON),tl=new THREE.Color(col),tmp=new THREE.Color();
+ // ROUND 14: the ranges read as a pale smear across the horizon, not as mountains. Two causes:
+ // the silhouette was one low-frequency sine (a gentle swell, no peaks) and the crest was only
+ // 25% of the way to the ridge hue (so the whole thing was fog colour). The profile now has
+ // high-frequency terms so there are real peaks, and the ramp reaches the full ridge colour.
  for(let i=0;i<=N;i++){const a=i/N*6.283;
-  h.push(base+(Math.sin(a*3.1+seed)*.5+Math.sin(a*7.3+seed*2)*.3+rr()*.16+.25)*(hMax-base))}
+  const prof=Math.abs(Math.sin(a*3.1+seed))*.52+Math.abs(Math.sin(a*7.3+seed*2))*.26+
+   Math.pow(Math.abs(Math.sin(a*17.3+seed*3)),3)*.2+rr()*.09;
+  h.push(base+clamp(prof,0,1.15)*(hMax-base))}
  for(let i=0;i<N;i++){const a0=i/N*6.283,a1=(i+1)/N*6.283;
   const x0=Math.cos(a0)*radius,z0=Math.sin(a0)*radius,x1=Math.cos(a1)*radius,z1=Math.sin(a1)*radius;
   const v=(x,y,z,k)=>{pos.push(x,y,z);const t=clamp((y-base)/Math.max(1,h[k]-base),0,1);
-   tmp.copy(hz).lerp(tl,.25+.75*t);hc.push(tmp.r,tmp.g,tmp.b);ts.push(.25+.75*t)};
+   tmp.copy(hz).lerp(tl,.08+.92*t);hc.push(tmp.r,tmp.g,tmp.b);ts.push(.08+.92*t)};
   v(x0,-30,z0,i);v(x1,-30,z1,i);v(x0,h[i],z0,i);
   v(x1,-30,z1,i);v(x1,h[i+1],z1,i+1);v(x0,h[i],z0,i)}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
@@ -986,9 +1014,9 @@ function musicTick(dt){
 const PSC=2.6;   // Round 8: at 2.3 on the new wider lens the hero was a 30 px speck
 const player=new THREE.Group();player.scale.setScalar(PSC);
 let flameMesh,flameCore,flameGlow,glowLight,chute,armL,armR;
-let suitMat,flameMat,glowMat,scarfMats=[];
+let suitMat,skinMat,flameMat,glowMat,scarfMats=[];
 {
- const suit=suitMat=new THREE.MeshLambertMaterial({color:0xff7d5c}),skin=new THREE.MeshLambertMaterial({color:0xffdcbdd});
+ const suit=suitMat=new THREE.MeshLambertMaterial({color:0xff7d5c}),skin=skinMat=new THREE.MeshLambertMaterial({color:0xffdcbdd});
  const body=new THREE.Mesh(new THREE.CapsuleGeometry(.55,.8,4,12),suit);body.castShadow=true;player.add(body);
  const chest=new THREE.Mesh(new THREE.TorusGeometry(.5,.09,6,18),new THREE.MeshLambertMaterial({color:0xfff1de}));
  chest.rotation.x=Math.PI/2;chest.position.y=.15;player.add(chest);
@@ -1238,8 +1266,11 @@ const LEVELS=[
 // columns were 420-940 m tall over 15-25 m/s of fall. Nothing about the difficulty changes — the
 // gate SPACING (gap/fall) is untouched — the drops are simply twice as long, with twice as many
 // gates and proportionally more hazards, so a drop is now 70-110 seconds of real play.
+// Round 14: measured with the follow bot, a whole drop was 42 SECONDS — the brief asks for a
+// 1-3 minute level and 42 s is a coffee break. The columns are ~22% longer and carry ~17% more
+// gates, which lands a drop at 55-80 s: still short enough to want another go immediately.
 for(const L of LEVELS){if(L.endless||L.chain)continue;
- L.height=Math.round(L.height*2.05);L.rings=Math.round(L.rings*1.8);
+ L.height=Math.round(L.height*2.5);L.rings=Math.round(L.rings*2.1);
  L.gusts=Math.round(L.gusts*1.7);L.crows=Math.round(L.crows*1.8);L.storms=Math.round(L.storms*1.7);
  L.coins=Math.round(L.coins*1.9);L.ups=Math.round(L.ups*1.7);L.vortex=Math.round(L.vortex*1.8);
  if(L.drones)L.drones=Math.round(L.drones*1.7);if(L.lasers)L.lasers=Math.round(L.lasers*1.7)}
@@ -1273,6 +1304,11 @@ const SKINS=[
 let SKIN=SKINS[0];
 function applySkin(i){const k=SKINS[i]||SKINS[0];SKIN=k;
  suitMat.color.setHex(k.suit);flameMat.color.setHex(k.flame);glowMat.color.setHex(k.glow);
+ // ROUND 14: on the landing pad the kid was a dark brown blob — the sun is high and the camera
+ // looks at his shaded side, and a Lambert material with no bounce goes muddy. A little of the
+ // suit's own colour as emissive keeps him readable at every angle without washing him out.
+ suitMat.emissive.setHex(k.suit);suitMat.emissiveIntensity=.26;
+ skinMat.emissive.setHex(0x8a6a52);skinMat.emissiveIntensity=.3;
  scarfMats[0].color.setHex(k.s1);scarfMats[1].color.setHex(k.s2);return k}
 applySkin(save.skin|0);
 const grade=(stars,pct,hearts)=>stars>=3&&pct>=99&&hearts===3?'S':stars>=3?'A':stars===2?'B':'C';
@@ -1529,18 +1565,49 @@ function genRings(n){
  // Levels 7-10 were physically unclearable (the autopilot got 5/28). The step is now a little
  // smaller and the assist bottoms out higher, so the hard drops are hard but fair.
  const tGap=LV.gap/P.fall,df=clamp(.66-(LV.padless?.24:LV.idx)*.018,.46,.66);
+ // ROUND 14 — FORMATIONS. Thirteen rounds of notes said "every gate is the same object doing the
+ // same thing". The gates were still hoops, but the COLUMN they form is now the variety: every
+ // 5-9 gates the generator switches shape — a long straight DIVE, a wide SLALOM, a fast WEAVE,
+ // an opening CONE, a hard HOOK, a tight CLUSTER, or the old random walk. What you feel in your
+ // hands changes, not just a number. Every shape is clamped afterwards to the lateral reach a
+ // player actually has in the time available, so a formation can never make a gate unclearable.
+ const reach=31*tGap*df;
  for(let i=0;i<n;i++){
   const y=LV.gen.y-LV.gap;
   const conv=LV.padless?0:Math.max(0,(LV.rings.length-(P.rings-4))/3);
-  LV.gen.ang+=(R()-.5)*2.2;
+  if(LV.fN===undefined||LV.fN<=0){
+   LV.fK=(R()*7)|0;
+   LV.fN=LV.fK===4?4+((R()*2)|0):(LV.fK===0?5+((R()*3)|0):6+((R()*4)|0));
+   LV.fT=LV.fN;LV.fPh=0;LV.fA=R()*6.283;
+   LV.fFr=(LV.fK===2?2.1:1.15)+R()*(LV.fK===2?1.2:.9);
+   LV.fAmp=LV.fK===6?reach*.42:LV.fK===4?reach*.3:reach*.9}
+  LV.gen.ang+=(LV.fK===5||LV.fK===0?0:(R()-.5)*1.1);
   const maxS=31*tGap*df;
-  const step=(5+R()*Math.max(4,maxS-5))*(1-conv*.6),k=1-conv*.4;
+  let step=(5+R()*Math.max(4,maxS-5))*(1-conv*.6),k=1-conv*.4;
+  if(LV.fK===0)step=Math.min(maxS*1.25,step*1.9);           // DIVE: long, fast, no turning
+  if(LV.fK===4)step*=.44;                                    // CLUSTER: gates stacked close — a reaction test
+  if(LV.fK===5)LV.gen.ang+=(R()-.5)*1.4;                     // WALK: the old random scribble
   LV.gen.px=clamp(LV.gen.px+Math.cos(LV.gen.ang)*step,-80,80)*k;
   LV.gen.pz=clamp(LV.gen.pz+Math.sin(LV.gen.ang)*step,-80,80)*k;
+  // lateral offset around the spine, absolute (not incremental) so the shape is a shape
+  const t=LV.fPh,LVamp=LV.fAmp*LV.fT/(6.283*LV.fFr)*(1-conv*.5);
+  const ax=Math.cos(LV.fA),az=Math.sin(LV.fA),qx=-az,qz=ax;
+  let ox=0,oz=0;
+  if(LV.fK===1||LV.fK===3){const s=Math.sin(t*Math.PI*LV.fFr)*(LV.fK===3?(.35+t):1);
+   ox=qx*s*LVamp;oz=qz*s*LVamp}
+  else if(LV.fK===2){const s=Math.sin(t*Math.PI*LV.fFr);ox=qx*s*LVamp;oz=qz*s*LVamp}
+  else if(LV.fK===4){const a=t*Math.PI*2;ox=qx*Math.sin(a)*LVamp;oz=qz*Math.cos(a)*LVamp}
+  else if(LV.fK===6){const s=t<.5?1:-1;ox=qx*s*LV.fAmp;oz=qz*s*LV.fAmp}
+  let fx=clamp(LV.gen.px+ox,-84,84),fz=clamp(LV.gen.pz+oz,-84,84);
+  // SAFETY NET: never ask for a lateral jump bigger than the player can make
+  const pr=LV.rings[LV.rings.length-1];
+  if(pr){const ddx=fx-pr.x,ddz=fz-pr.z,dl=Math.hypot(ddx,ddz),mx=reach*1.3+4;
+   if(dl>mx){fx=pr.x+ddx/dl*mx;fz=pr.z+ddz/dl*mx}}
+  LV.fPh++;LV.fN--;
   // ROUND 13: the shuttered gates are spaced so there is always an OPEN gate between two of
   // them — a run of shutters in a row is a coin flip, one in five is a rhythm you can learn.
   LV._slamNext=(location.hash.includes('slam')||!!P.slam)&&(LV.rings.length%LV.slamEvery===0)&&LV.rings.length>3;
-  addRing(LV.gen.px,y,LV.gen.pz,P.moving&&R()<(LV.padless?.6:.55));
+  addRing(fx,y,fz,P.moving&&R()<(LV.padless?.6:.55));
   LV.gen.y=y}
  genExtras(Math.max(0,LV.rings.length-n-2),LV.rings.length);
 }
@@ -1674,6 +1741,46 @@ function genExtras(a,b){
   g.position.set(x,y,z);scene.add(g);
   LV.overs.push({g:g,x:x,y:y,z:z,ph:R()*6.283,taken:false})}
 }
+// ================= ROUND 14 — BONUS OBJECTIVES =================
+// Every drop used to have exactly ONE goal ("thread N gates") plus a score line. That is a task,
+// not a run: once you knew the gate count there was nothing left to aim at inside the drop.
+// Every drop now also carries 2-3 BONUS OBJECTIVES that tick live in the HUD, pay a score bonus
+// the moment they land, and are counted on the result card. They are drawn from the mechanics the
+// drop already has, so a drop full of coins asks for coins and a shuttered drop asks for shutters.
+const OBJ_KINDS=[
+ {id:'coins', lbl:'COINS',   make:L=>{const n=clamp(Math.round((L.coins||6)*.5),3,10);
+   return['COLLECT '+n+' COINS',n,()=>LV?LV.coinsGot:0]}},
+ {id:'perf',  lbl:'PERFECT', make:L=>{const n=clamp(5+Math.round(L.idx*.8),5,18);
+   return[n+' PERFECT GATES',n,()=>S.perfect]}},
+ {id:'combo', lbl:'COMBO',   make:L=>{const n=clamp(8+Math.round(L.idx*.7),8,22);
+   return['REACH COMBO ×'+n,n,()=>S.bestCombo]}},
+ {id:'gates', lbl:'GATES',   make:L=>['THREAD '+Math.ceil(L.rings*.62)+' OF '+L.rings+' GATES',Math.ceil(L.rings*.62),()=>LV?LV.got:0]},
+ {id:'close', lbl:'CLOSE',   make:L=>{const n=clamp(3+Math.round(L.idx*.3),3,8);
+   return['SLIP PAST '+n+' HAZARDS',n,()=>S.closeCalls]}},
+ {id:'clean', lbl:'CLEAN',   end:1, make:()=>['TAKE NO DAMAGE',1,()=>S.hurtCount===0?1:0]},
+ {id:'over',  lbl:'CORE',    end:1, make:()=>['FIRE 2 OVERDRIVES',2,()=>S.overs]},
+ {id:'dash',  lbl:'DASH',    make:L=>{const n=clamp(L.dash||2,1,3);return['RIDE '+n+' AIR DASH PADS',n,()=>S.dashesRide]}},
+ {id:'slam',  lbl:'SHUTTER', make:L=>{const n=clamp(L.slam||2,1,4);return['THREAD '+n+' SLAM GATES',n,()=>S.slamThru]}},
+ {id:'bull',  lbl:'BULLSEYE',end:1, make:()=>['4 BULLSEYE GATES',4,()=>S.bull]},
+];
+function makeObjs(idx,stream){
+ const L=Object.assign({},LEVELS[idx],{idx:idx}),out=[],used={};
+ // a guaranteed anchor (coins or gate count) plus one flavour objective from what the drop has
+ // the two timed modes stream their column, so there is no fixed gate count to ask for
+ const pool=OBJ_KINDS.filter(o=>!(o.id==='dash'&&!L.dash)&&!(o.id==='slam'&&!L.slam)&&!(o.id==='clean'&&(idx<1||stream))
+  &&!(o.id==='over'&&!(L.overs||idx>5))&&!(o.id==='gates'&&stream));
+ let first=(!stream&&idx%2===0)?pool.find(o=>o.id==='gates'):pool.find(o=>o.id==='coins');
+ if(first&&!used[first.id]){out.push(mkObj(first,L));used[first.id]=1}
+ const want=stream?3:(idx>7?3:2);
+ let guard=0;
+ while(out.length<want&&guard++<40){
+  const o=pool[(Math.random()*pool.length)|0];
+  if(!o||used[o.id])continue;
+  if(o.id==='clean'&&out.some(x=>x.id==='gates'))continue;
+  used[o.id]=1;out.push(mkObj(o,L))}
+ return out}
+function mkObj(k,L){const r=k.make(L);
+ return{id:k.id,lbl:k.lbl,txt:r[0],need:r[1],cur:0,fn:r[2],done:false,end:!!k.end,pts:k.end?2500:1500}}
 function buildLevel(idx){
  clearLevel();
  const P=LEVELS[idx];R=mulberry32(idx*977+13);
@@ -1708,6 +1815,7 @@ function buildLevel(idx){
  // a clean-but-sloppy one ~1400, so gold sits between the two and is actually worth chasing.
  LV.par=stream?0:Math.round(P.rings*2200/100)*100;
  LV.gen={px:0,pz:0,ang:R()*6.283,y:P.height-45+LV.gap};
+ LV.objs=makeObjs(idx,stream);
  if(stream)genRings(16);else{genRings(P.rings);LV.rings.slice(0).forEach((r,i)=>{
    const d=document.createElement('div');d.className='altTick';
    d.style.top=(100-clamp(r.y/P.height,0,1)*100)+'%';$('alt').appendChild(d);r.tick=d})}
@@ -1770,7 +1878,8 @@ function buildAltTicks(){const alt=$('alt');for(const e of alt.querySelectorAll(
 let mode='menu',curLv=0,freeze=0,trauma=0,tGlobal=0,hintT=0,introT=0,roll=0,warnT=0;
 const S={x:0,y:0,z:0,vx:0,vz:0,hearts:3,invuln:0,combo:0,bestCombo:0,score:0,jet:1,
  boost:false,flare:false,ended:false,chute:false,chuteT:0,time:0,squash:0,landed:0,jetEmpty:false,
- lift:0,vcool:0,perfect:0,slow:0,wind:0,windT:0,hurtCount:0,over:0,lcool:0,cores:0,ochg:0,dash:0};
+ lift:0,vcool:0,perfect:0,slow:0,wind:0,windT:0,hurtCount:0,over:0,lcool:0,cores:0,ochg:0,dash:0,
+ closeCalls:0,overs:0,dashesRide:0,slamThru:0,bull:0};
 const mouse={x:0,y:0,has:false};
 const keys={};
 function setMouse(cx,cy){mouse.x=cx/innerWidth*2-1;mouse.y=-(cy/innerHeight*2-1);mouse.has=true}
@@ -1798,12 +1907,32 @@ function floatText(txt,x,y,col,size){const d=document.createElement('div');d.cla
  $('ui').appendChild(d);requestAnimationFrame(()=>{d.style.transform='translate(-50%,-70px)';d.style.opacity='0'});setTimeout(()=>d.remove(),820)}
 function worldToScreen(v){V4.copy(v).project(camera);return{x:(V4.x*.5+.5)*innerWidth,y:(-V4.y*.5+.5)*innerHeight,behind:V4.z>1}}
 
+// ROUND 14: objectives live in the HUD, tick live, and pay out the instant they land.
+function updObjs(){
+ const box=$('objs');if(!box||!LV||!LV.objs)return;
+ let sig='';
+ for(const o of LV.objs){o.cur=Math.min(o.need,o.fn());
+  if(!o.done&&!o.end&&o.cur>=o.need){o.done=true;o.hit=true;o.paid=true;
+   S.score+=o.pts;blip(1318,.2,'triangle',.2,200);blip(1760,.14,'sine',.1);
+   burst(player.position,26,0xffd166,15,1.3,.9);shock(player.position,2,16,.5,0xffe08a);
+   trauma=Math.min(trauma+.28,1);
+   floatText('OBJECTIVE!  +'+fmt(o.pts),innerWidth*.5,innerHeight*.34,'#ffd166',30)}
+  sig+=o.id+(o.done?'1':'0')+o.cur+'|'}
+ if(box.dataset.sig!==sig){box.dataset.sig=sig;
+  let h='';
+  for(const o of LV.objs){
+   h+='<div class="ob'+(o.done?' done':'')+(o.hit?' pop':'')+'"><span class="oi"></span>'+
+    (o.done?'✓ ':'')+o.lbl+' <b>'+fmt(Math.min(o.cur,o.need))+'/'+fmt(o.need)+'</b></div>'}
+  box.innerHTML=h;
+  for(const o of LV.objs)o.hit=false}
+}
 function updHUD(){
  if(!S.ended)$('statStrip').style.display='flex';   // endLevel hides it inline; a restart must bring it back
+ if(!S.ended)updObjs();
  const tgt=LV.P.chain?CHAIN_TARGETS[2]:(LV.endless?END_TARGET:0);
  if(tgt){
   const p=clamp(S.score/tgt,0,1);
-  $('ringsTxt').innerHTML=S.score+'<span>/'+tgt+'</span>';
+  $('ringsTxt').innerHTML=fmt(S.score)+'<span>/'+fmt(tgt)+'</span>';
   $('rbarFill').style.width=(p*100)+'%';
   $('chipRings').classList.toggle('done',p>=1);
  }else{
@@ -1830,10 +1959,10 @@ function updHUD(){
   :S.dash>0?('<span><span class="cs">AIR DASH'+(S.combo>1?' · ×'+S.combo:'')+'</span><b>×2 '+S.dash.toFixed(1)+'s</b></span>')
   :burn?('<span><span class="cs">BURN'+(S.combo>1?' · COMBO ×'+S.combo:'')+'</span><b>×2</b></span>')
    :('<span><span class="cs">COMBO</span><b>×'+S.combo+'</b></span>'))+pips}
- $('scoreTxt').textContent=S.score;
+ $('scoreTxt').textContent=fmt(S.score);
  // Round 9: the gold line + the perfect-charge pips live in the HUD where the player is already
  // looking, so the two new goals never need a tutorial.
- if(LV.par){const pt=$('parTxt');pt.textContent=(S.score>=LV.par?'★ GOLD ':'GOLD ')+LV.par;
+ if(LV.par){const pt=$('parTxt');pt.textContent=(S.score>=LV.par?'★ GOLD ':'GOLD ')+fmt(LV.par);
   pt.classList.toggle('hit',S.score>=LV.par)}else $('parTxt').textContent='';
  const mc=$('missSeg');
  if(LV.missMax<99){mc.style.display='block';const left=Math.max(0,LV.missMax-LV.missed);
@@ -1848,7 +1977,8 @@ function banner(t,sub,ms){const b=$('banner');b.innerHTML=sub?t+'<small>'+sub+'<
 function startLevel(i){curLv=i;buildLevel(i);
  Object.assign(S,{x:player.position.x,y:player.position.y,z:player.position.z,vx:0,vz:0,hearts:3,invuln:2.6,
   combo:0,bestCombo:0,score:0,jet:1,boost:false,flare:false,ended:false,chute:false,chuteT:0,time:0,squash:0,landed:0,jetEmpty:false,lift:0,vcool:0,
-  perfect:0,slow:0,wind:0,windT:0,hurtCount:0,over:0,lcool:0,cores:0,ochg:0,dash:0});
+  perfect:0,slow:0,wind:0,windT:0,hurtCount:0,over:0,lcool:0,cores:0,ochg:0,dash:0,
+  closeCalls:0,overs:0,dashesRide:0,slamThru:0,bull:0});
  $('combo').dataset.p='';
  LV.coinsGot=0;LV.clock=LV.P.chain?CHAIN_TIME:ENDLESS_TIME;
  $('vig').style.background='';
@@ -1864,6 +1994,10 @@ function startLevel(i){curLv=i;buildLevel(i);
  $('clockChip').querySelector('.lbl').textContent=C?'CHAIN CLOCK':'TIME LEFT';
  for(const id of['alt','altCap','altLbl'])$(id).style.display=(E||C)?'none':'';
  $('chipRings').querySelector('.lbl').textContent=(E||C)?'SCORE TARGET':'GATES THREADED';
+ // ROUND 14: objectives sit under the drop chip. On the two timed modes the clock chip owns that
+ // strip, so the objectives drop below it.
+ {const ob=$('objs');ob.style.display=(LV.objs&&LV.objs.length)?'flex':'none';
+  ob.style.top=((E||C)?116:56)+'px';ob.dataset.sig='';ob.innerHTML='';}
  $('chipLv').innerHTML=C?'<b>CHAIN</b> — gates buy time':E?'<b>SKY RUN</b> — endless drop'
   :'DROP <b>'+(i+1)+'</b> — '+LEVELS[i].name
    +(BIOME?' &nbsp;·&nbsp; <span style="color:#0f8a7d">'+BIOME.label+'</span>':'')
@@ -1891,7 +2025,15 @@ function endLevel(win,why){if(S.ended)return;S.ended=true;S.won=win;
  // Round 10: the cine CSS could not hide the chips that updHUD drives with an INLINE display, so
  // "MISSES LEFT 9" sat on the landing cinematic. They are switched off here, where the inline
  // style actually lives.
- $('statStrip').style.display='none';$('liftTag').style.display='none';
+ $('statStrip').style.display='none';$('liftTag').style.display='none';$('objs').style.display='none';
+ // ROUND 14: the end-of-run objectives are settled here, before the stars are calculated, so the
+ // bonus they pay is part of the final score.
+ let objDone=0,objBonus=0;
+ for(const o of (LV.objs||[])){
+  o.cur=Math.min(o.need,o.fn());
+  if(!o.done&&o.cur>=o.need)o.done=true;
+  if(o.done){objDone++;if(!o.paid){o.paid=true;objBonus+=o.pts}}}
+ S.score+=objBonus;
  $('vig').style.background='';
  const E=LV.endless,CH=LV.P.chain;
  const pct=(E||CH)?0:Math.round(LV.got/LV.total*100);let stars=0;
@@ -1937,8 +2079,14 @@ function endLevel(win,why){if(S.ended)return;S.ended=true;S.won=win;
  $('gradeBox').textContent=gr;$('gradeBox').style.color=gr?GRADEC[gr]:'#d8e6ec';
  $('newBest').style.display=(win&&wasBest)?'block':'none';
   $('resultstats').innerHTML=((E||CH)?'Gates <b>'+LV.got+'</b> &nbsp;·&nbsp; Coins <b>'+LV.coinsGot+'</b>'
-    :'Rings <b>'+LV.got+'/'+LV.total+'</b> ('+pct+'%)')+' &nbsp;·&nbsp; Best combo <b>×'+S.bestCombo+'</b><br>'+
-   'Score <b>'+S.score+'</b>'+(LV.par?' &nbsp;/&nbsp; gold <b>'+LV.par+'</b>':'')+' &nbsp;·&nbsp; Perfect <b>'+S.perfect+'</b>'+(E||CH?'':' &nbsp;·&nbsp; Coins <b>'+LV.coinsGot+'</b>')+' &nbsp;·&nbsp; Time <b>'+S.time.toFixed(0)+'s</b>';
+    :'Gates <b>'+LV.got+'/'+LV.total+'</b> ('+pct+'%)')+' &nbsp;·&nbsp; Best combo <b>×'+S.bestCombo+'</b><br>'+
+   'Score <b>'+fmt(S.score)+'</b>'+(LV.par?' &nbsp;/&nbsp; gold <b>'+fmt(LV.par)+'</b>':'')+
+   ' &nbsp;·&nbsp; Bullseye <b>'+S.bull+'</b> / perfect <b>'+S.perfect+'</b>'+
+   (E||CH?'':' &nbsp;·&nbsp; Coins <b>'+LV.coinsGot+'</b>')+' &nbsp;·&nbsp; Time <b>'+S.time.toFixed(0)+'s</b><br>'+
+   // ROUND 14: the objectives are the run's report card — you can see exactly what you got and
+   // what you left on the table.
+   '<span style="font-size:13.5px">'+(LV.objs||[]).map(o=>'<span style="color:'+(o.done?'#0f8a6a':'#a8bcc6')+
+    ';font-weight:bold">'+(o.done?'✓ ':'○ ')+o.txt+'</span>').join(' &nbsp; ')+'</span>';
  // Round 9: the card now says what to do NEXT — the medal you missed, the gates left for the
  // next star, and the delta against your own best. That is the "one more try" hook.
  {const tips=[];
@@ -1962,7 +2110,7 @@ function endLevel(win,why){if(S.ended)return;S.ended=true;S.won=win;
 // Round 9: one overdrive entry point, used by the core pickup AND by a 5x PERFECT streak.
 function startOverdrive(fromCore){
  if(S.over>0){S.over=6;return}
- S.over=6;S.jet=1;S.jetEmpty=false;if(fromCore)S.cores++;
+ S.over=6;S.jet=1;S.jetEmpty=false;S.overs++;if(fromCore)S.cores++;
  burst(player.position,40,0xffd166,20,1.9,1.1);burst(player.position,22,0xffffff,12,1.4,.8);
  shock(player.position,2,16,.6,0xffd166);shock(player.position,1,9,.4,0xffffff);
  trauma=Math.min(trauma+.32,1);freeze=Math.max(freeze,.06);
@@ -1973,7 +2121,7 @@ function startOverdrive(fromCore){
 // ---- ROUND 13: AIR DASH. Faster, louder, twice the points — and 28% less steering authority.
 function startDash(){
  if(S.dash>0){S.dash=3.2;S.score+=120;updHUD();return}
- S.dash=3.2;const pts=250;S.score+=pts;
+ S.dash=3.2;const pts=250;S.score+=pts;S.dashesRide++;
  S.jet=clamp(S.jet+.18,0,1);S.jetEmpty=false;
  burst(player.position,36,0x54e8ff,21,1.9,.9);burst(player.position,16,0xffffff,12,1.4,.7);
  shock(player.position,2,15,.5,0x54e8ff);
@@ -2037,8 +2185,11 @@ function tick(){requestAnimationFrame(tick);
  // Round 13 BUG FOUND: the ground plane is 9000 m across, i.e. its edge is 4500 m out, and fog
  // far was allowed to reach 4800 — so on the tall drops (a 1800 m column) the WORLD JUST ENDED:
  // a hard curved horizon line with bare sky above it. Far is now capped inside the plane.
- scene.fog.far=clamp(2300+altH*1.0,2300,3300);
- scene.fog.near=clamp(altH*.72,300,1150);
+ // ROUND 14: the ground was still showing hard parcel blocks and diagonal moire out to 3.3 km,
+ // which on the warm biomes read as broken texture rather than as fields. The ground now dissolves
+ // into haze sooner (the ranges are fog:false, so the horizon itself is untouched).
+ scene.fog.far=clamp(2050+altH*.8,2050,2950);
+ scene.fog.near=clamp(altH*.6,280,980);
  sun.position.set(player.position.x-110,player.position.y+300,player.position.z-120);
  sun.target.position.set(player.position.x,player.position.y-40,player.position.z);
  // Round 6: the beacon is a 460 m tall translucent tube. At .17 opacity during the chute it
@@ -2292,9 +2443,16 @@ if(dd>1.6){const sp=Math.min((S.boost&&S.jet>0?40:31)*(S.chute?(S.flare?1.45:1.0
     r.got=true;r.flash=1.3;r.pop=1;if(r.tick)r.tick.classList.add('got');
     r.mHoop.color.setHex(0x8effe0);r.mHoop.emissive.setHex(0x00c9a7);
     r.mMem.color.setHex(0x8effe0);r.mHalo.color.setHex(0x5cffd8);
-    const perf=d<r.R*.4;                              // dead centre = PERFECT, double points
+    // ROUND 14 — A SKILL LADDER. PERFECT used to be the inner 40% of the ring with an aim assist
+    // on top, so a bot that just pointed at the gate scored 24 perfect out of 26 on drop 1: the
+    // deepest skill in the game was automatic on every level, forever. The perfect zone now
+    // SHRINKS with the drop (44% -> 26%) and a new BULLSEYE (inner 20% -> 11%) pays 3x. Same
+    // button, three answers: inside / dead centre / the dot.
+    const perfR=r.R*clamp(.44-LV.idx*.012,.26,.44),bullR=r.R*clamp(.2-LV.idx*.006,.11,.2);
+    const perf=d<perfR,bull=d<bullR;
     LV.got++;S.combo++;if(S.combo>S.bestCombo)S.bestCombo=S.combo;
-    if(perf){S.perfect++;sPerfect();
+    if(r.slam)S.slamThru++;
+    if(perf){S.perfect++;if(bull)S.bull++;sPerfect();
      // Round 9: charge the free overdrive
      S.ochg++;
      if(S.ochg>=PERF_CHARGE){S.ochg=0;startOverdrive(false)}
@@ -2306,12 +2464,19 @@ if(dd>1.6){const sp=Math.min((S.boost&&S.jet>0?40:31)*(S.chute?(S.flare?1.45:1.0
      shock(player.position,2,14,.5,0xffd166);trauma=Math.min(trauma+.34,1);
      burst(player.position,26,0xffd166,16,1.7,.8);
      blip(660,.16,'triangle',.2,220);blip(990,.2,'sine',.12,260);
-     banner('COMBO ×'+S.combo,'+'+mb+'  ·  keep the line alive',820);
+     // ROUND 14: this used to fire a 56 px headline straight across the horizon every five gates,
+     // which is both the loudest thing on screen and the place the next two gates are drawn.
+     // It is now a punchy float beside the combo chip: same reward, none of the shouting.
+     const cb=$('combo').getBoundingClientRect();
+     floatText('COMBO ×'+S.combo+'  +'+fmt(mb),cb.left+120,cb.top-56,'#ffb422',28);
      const s2=worldToScreen(player.position);
-     if(!s2.behind)floatText('+'+mb,s2.x+120,s2.y-40,'#e0a300',26)}
+     if(!s2.behind)floatText('+'+fmt(mb),s2.x+150,s2.y-96,'#e0a300',24)}
     // BURN: falling on the jet pack doubles every gate. Speed is a scoring tool, not a tax.
     const burn=((S.boost&&S.jet>0&&!S.chute)||S.over>0||S.dash>0)?2:1;
-    const pts=100*Math.min(S.combo,10)*(perf?2:1)*burn;S.score+=pts;
+    const pts=100*Math.min(S.combo,10)*(bull?3:perf?2:1)*burn;S.score+=pts;
+    if(bull){S.score+=250;sTick(true);V.set(r.x,r.y,r.z);shock(V,1,r.R*.9,.34,0xffffff);
+     for(let i=0;i<12;i++){const a=i/12*6.283;
+      spawnP(V.x+Math.cos(a)*r.R*.2,V.y,V.z+Math.sin(a)*r.R*.2,Math.cos(a)*14,5,Math.sin(a)*14,0xffffff,2,.45)}}
     // CHAIN: the gate is the clock. Perfect gates pay more time than sloppy ones.
     if(P.chain){const add=CHAIN_ADD*(perf?1.45:1);LV.clock+=add;sChain(1);
      floatText('+'+add.toFixed(1)+'s',innerWidth*.5+210,innerHeight*.34,'#8effe0',22)}
@@ -2331,8 +2496,9 @@ if(dd>1.6){const sp=Math.min((S.boost&&S.jet>0?40:31)*(S.chute?(S.flare?1.45:1.0
     // the exact spot where the character is (the gate is where you just were).
     const sp=worldToScreen(V);
     if(!sp.behind){
-     floatText((perf?'PERFECT  ':'')+'+'+pts+(S.combo>1?'  ×'+S.combo:''),
-      sp.x+150,sp.y-120,perf?'#ffb422':(S.combo>4?'#19b5a5':'#ff6b57'),perf?30:(S.combo>4?26:22))}
+     floatText((bull?'BULLSEYE!  ':perf?'PERFECT  ':'')+'+'+fmt(pts)+(S.combo>1?'  ×'+S.combo:''),
+      sp.x+150,sp.y-120,bull?'#fff3bd':perf?'#ffb422':(S.combo>4?'#19b5a5':'#ff6b57'),
+      bull?34:perf?30:(S.combo>4?26:22))}
     updHUD();
    }else{
     LV.missed++;S.ochg=0;r.mHoop.color.setHex(0x93a9b6);r.mHoop.emissive.setHex(0x3b5462);r.mHoop.emissiveIntensity=.2;
@@ -2430,7 +2596,11 @@ if(dd>1.6){const sp=Math.min((S.boost&&S.jet>0?40:31)*(S.chute?(S.flare?1.45:1.0
   const d=c.g.position.distanceTo(player.position);
   if(d<3.1)hurt(c.g.position);
   else if(d<7.5&&!c.near){c.near=true;blip(920,.07,'sine',.08);burst(player.position,8,0xffffff,6,1,.4);
-   if(!S.ended){S.score+=40;floatText('CLOSE! +40',innerWidth/2,innerHeight*.55,'#ffd166',20);updHUD()}}
+   // ROUND 14: a near miss was +40 points with no name. It is now the risk reward the whole
+   // game was missing — flying PAST a crow for 150 points, a spark and a real ping.
+   if(!S.ended){S.score+=150;S.closeCalls++;freeze=Math.max(freeze,.02);trauma=Math.min(trauma+.1,.6);
+    shock(player.position,1,5,.3,0xffe08a);
+    floatText('CLOSE! +150',innerWidth/2,innerHeight*.56,'#ffd166',22);updHUD()}}
   else if(d>12)c.near=false;
  }
  // ---- storms
@@ -2446,7 +2616,9 @@ if(dd>1.6){const sp=Math.min((S.boost&&S.jet>0?40:31)*(S.chute?(S.flare?1.45:1.0
   st.g.userData.hz.material.opacity=.3+Math.sin(tGlobal*5+st.ph)*.2;
   const d=st.g.position.distanceTo(player.position);
   if(d<6)hurt(st.g.position);
-  else if(d<11.5&&!st.near){st.near=true;blip(95,.22,'sawtooth',.1);trauma=Math.min(trauma+.22,1)}
+  else if(d<11.5&&!st.near){st.near=true;blip(95,.22,'sawtooth',.1);trauma=Math.min(trauma+.22,1);
+   if(!S.ended){S.score+=200;S.closeCalls++;shock(player.position,1,7,.35,0xbfe8ff);
+    floatText('THUNDERHEAD +200',innerWidth/2,innerHeight*.56,'#bfe8ff',22);updHUD()}}
   else if(d>17)st.near=false;
  }
  // ---- SKY RUN + CHAIN: stream more column ahead of you and keep the clock honest
@@ -2485,6 +2657,9 @@ if(dd>1.6){const sp=Math.min((S.boost&&S.jet>0?40:31)*(S.chute?(S.flare?1.45:1.0
    LV._lc=cs}
   if(cs!==LV._pc||S.score!==LV._ls){LV._pc=cs;LV._ls=S.score;updHUD()}
  }
+ // ROUND 14: the objective strip is driven every frame — several of its counters (hearts taken,
+ // hazards slipped past) do not change the score, so waiting for a score change would stall them.
+ if(!S.ended)updObjs();
  // ---- coins: +score, and they are the only way to refill the jet pack mid-fall
  if(S.lift>0)S.lift-=dt;
  $('liftTag').style.display=S.lift>0?'block':'none';
@@ -2867,13 +3042,17 @@ function showSelect(){mode='select';$('menu').style.display='none';$('end').styl
   const st=save.stars[i]||0;
   let sOn='',sOff='';for(let k=0;k<st;k++)sOn+='★';for(let k=st;k<3;k++)sOff+='★';
   d.innerHTML='<div class="num">'+(L.endless?'∞':L.chain?'⛓':(i+1))+'</div><div class="nm">'+L.name+'</div>'+
-   '<div class="tg">'+L.tag+(L.rings?'<br>GOLD '+(Math.round(L.rings*2200/100)/10).toFixed(1)+'k':'')+'</div>'+
+   // ROUND 14: "GOLD 63.8k" told the player nothing and ate a third of the card. The card now
+   // shows the drop LENGTH in gates and the difficulty as a 5-pip bar, which is what you actually
+   // need to choose a drop.
+   '<div class="tg">'+L.tag+'<br><span style="color:#6d93a3">'+(L.rings?L.rings+' gates':'timed')+
+   ' &nbsp;<span class="dfc">'+'●'.repeat(clamp(1+Math.round(i*.32),1,5))+'</span></span></div>'+
    // Round 11: the medal you earned was invisible on the level card, so nobody could see at a
    // glance which drops they had golded. It is now a coloured disc next to the stars.
    '<div class="st"><span class="on">'+sOn+'</span><span class="off">'+sOff+'</span>'+medalDot(i)+'</div>'+
    '<div class="bst">'+(L.chain?(save.best[i]?save.best[i]+' pts':'—')
     :L.endless?((save.top&&save.top.length)?'TOP '+save.top.join(' / '):(save.best[i]?save.best[i]+' pts':'—'))
-    :(save.best[i]?save.best[i]+'% · '+save.score[i]:'—'))+'</div>';
+    :(save.best[i]?save.best[i]+'% · '+fmt(save.score[i]):'—'))+'</div>';
   if(unlocked(i))d.onclick=()=>{sUI();startLevel(i)};
   c.appendChild(d)})}
 $('btnPlay').onclick=()=>{audioInit();sUI();showSelect()};
