@@ -121,6 +121,27 @@ button:active{transform:translateY(2px);box-shadow:0 2px 0 #7a3c10}
 #railWarn span{display:inline-block;padding:7px 22px;font-weight:bold;letter-spacing:2px;font-size:13.5px;color:#fff2e8;
  background:linear-gradient(180deg,rgba(126,16,16,.97),rgba(52,8,8,.98));border:1px solid rgba(255,90,70,.95);
  box-shadow:0 8px 26px rgba(0,0,0,.6),0 0 26px rgba(255,60,40,.5);animation:gpulse .28s infinite alternate}
+/* ROUND 14: the shunter timetable chip — always-on, under the timer, so the crossing becomes a
+   schedule you can read instead of a random event you get punished for. */
+#railChip{position:fixed;top:76px;left:50%;transform:translateX(-50%);width:296px;display:none;z-index:6;
+ pointer-events:none;background:linear-gradient(180deg,rgba(38,20,12,.92),rgba(16,9,5,.94));
+ border:1px solid rgba(255,120,70,.45);border-radius:4px;padding:6px 10px 7px;
+ box-shadow:0 8px 22px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,200,150,.16)}
+#railChip .rh{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:9.5px;
+ letter-spacing:1.6px;color:#ffb08a;font-weight:bold;white-space:nowrap}
+#railChip .rh #railDir{flex:0 0 auto}
+#railChip .rh #railGap{flex:1 1 auto;text-align:right;overflow:hidden;text-overflow:ellipsis;letter-spacing:1.1px}
+#railChip .rh #railDir{color:#ffd24a;font-size:12px}
+#railChip .rh #railGap{color:#ffe8c8;font-variant-numeric:tabular-nums}
+#railChip .rbar{position:relative;height:7px;margin:4px 0 3px;background:#170d08;border:1px solid rgba(255,140,90,.35);
+ border-radius:2px;overflow:hidden}
+#railChip #railFill{position:absolute;left:0;top:0;bottom:0;width:0%;
+ background:linear-gradient(90deg,#ff8a3a,#ffd24a);box-shadow:0 0 10px rgba(255,140,60,.7)}
+#railChip #railZone{position:absolute;top:0;bottom:0;background:rgba(120,255,150,.28);
+ border-left:1px solid rgba(120,255,150,.7);border-right:1px solid rgba(120,255,150,.7)}
+#railChip .rt{font-size:9px;letter-spacing:1.4px;color:#c9906a;text-align:center;text-transform:uppercase}
+#railChip.now .rbar{border-color:#ff5a3a;box-shadow:0 0 14px rgba(255,60,30,.6)}
+#railChip.now .rh{color:#ff8a6a}
 /* round 13: the rival crew race bar */
 #rivBar{position:relative;margin-top:6px}
 #rivBar .rt{display:flex;justify-content:space-between;gap:8px;font-size:9px;letter-spacing:1.2px;color:#d8b0e8;margin-bottom:3px}
@@ -130,7 +151,7 @@ button:active{transform:translateY(2px);box-shadow:0 2px 0 #7a3c10}
 #rivBar .ryou{height:100%;background:linear-gradient(90deg,#7aff9a,#37c96a)}
 #rivBar .riv{height:100%;background:linear-gradient(90deg,#c07ae8,#8a3ad0)}
 /* round-4: bonus contracts, held-load tag, off-screen pad arrows */
-#contracts{position:fixed;top:124px;left:14px;z-index:5;display:none;pointer-events:none;width:252px}
+#contracts{position:fixed;top:124px;left:14px;z-index:5;display:none;pointer-events:none;width:304px}
 .ctr{position:relative;background:linear-gradient(180deg,rgba(30,18,10,.88),rgba(14,8,4,.9));
  border:1px solid rgba(255,180,90,.28);border-left:4px solid #c8742e;border-radius:3px;
  padding:5px 9px 6px 11px;margin-bottom:5px;color:#e8c49a;font-size:10.5px;font-weight:bold;letter-spacing:.8px;
@@ -190,6 +211,11 @@ button:active{transform:translateY(2px);box-shadow:0 2px 0 #7a3c10}
 <div id="toast"></div>
 <div id="gust"><span>⚠ WIND GUST INCOMING — hold your swing steady</span></div>
 <div id="railWarn"><span>⚠ SHUNTER INCOMING — CLEAR THE TRACK</span></div>
+<!-- ROUND 14: a learnable timetable. The shunter is no longer a coin flip — you can read the
+     countdown, the direction and the gap, and plan the crossing around it. -->
+<div id="railChip"><div class="rh"><span id="railDir">◀</span> SHUNTER LINE <span id="railGap">—</span></div>
+ <div class="rbar"><div id="railFill"></div><div id="railZone"></div></div>
+ <div class="rt" id="railTxt">TRACK CLEAR</div></div>
 <div id="timerBox"><div class="plate"><div id="timerNum">90</div><div id="timerLab">SECONDS LEFT</div></div></div>
 <div id="combo"></div>
 <div id="barWrap"><div id="barLab"><span id="barTxt">TRUCK 0 / 800 kg</span><span id="barBest"></span></div><div id="barOut"><div id="barIn"></div></div></div>
@@ -282,11 +308,21 @@ const LEVELS=[
  {name:'Smelter Rush', target:15600, time:118, wind:4.0, boxes:13, scrap:48, heavy:5, beams:5, heat:1, gust:1, dozer:2, haz:3, ctr:['coil','loads']},
  {name:'Last Shift',   target:18000, time:130, wind:4.6, boxes:14, scrap:52, heavy:5, beams:8, heat:1, gust:1, dozer:2, haz:4, fragile:3, gold:3, ctr:['coil','big']},
  // ---- round 13: four new shifts, each one built around a NEW threat ----
- {name:'Track Worker', target:15200, time:112, wind:3.0, boxes:12, scrap:46, heavy:5, train:1, dozer:1, gold:2, ctr:['clear','chain']},
- {name:'Rival Crew',   target:16400, time:118, wind:3.4, boxes:13, scrap:48, heavy:5, rival:1, gust:1, fragile:2, ctr:['race','loads']},
- {name:'Night Shunter',target:17800, time:122, wind:4.2, boxes:13, scrap:50, heavy:5, train:1, heat:1, beams:6, haz:3, ctr:['clear','coil']},
- {name:'Deadlock',     target:20000, time:136, wind:4.6, boxes:14, scrap:54, heavy:5, train:1, rival:1, dozer:2, fragile:3, gold:3, ctr:['race','clear']},
+ // ---- round 14: the ladder keeps its threats and gains NEW DECISIONS — copper bundles (x2 pay)
+ // and jammer magnets (drag the gantry), plus a train cycle that tightens and a rival that fights
+ // back. Every shift from 13 on now has a payload choice, not just a hazard to dodge.
+ {name:'Track Worker', target:15200, time:112, wind:3.0, boxes:12, scrap:46, heavy:5, train:1, cycle:15, dozer:1, gold:2, copper:2, ctr:['line','chain']},
+ {name:'Rival Crew',   target:16400, time:118, wind:3.4, boxes:13, scrap:48, heavy:5, rival:1, rivalSteal:1, gust:1, fragile:2, copper:3, ctr:['race','cop']},
+ {name:'Night Shunter',target:17800, time:122, wind:4.2, boxes:13, scrap:50, heavy:5, train:1, cycle:13, heat:1, beams:6, haz:3, jam:2, copper:2, ctr:['line','coil']},
+ {name:'Deadlock',     target:20000, time:136, wind:4.6, boxes:14, scrap:54, heavy:5, train:1, cycle:12, rival:1, rivalSteal:1, dozer:2, fragile:3, gold:3, jam:2, copper:4, ctr:['race','cop']},
+ // round 14 also re-seasons the middle of the campaign: the coil / iron / smelter / last shifts
+ // now carry copper and jammers, so shifts 13-16 are not the same yard with a bigger number.
 ];
+LEVELS[12].copper=2;LEVELS[12].ctr=['cop','coil'];
+LEVELS[13].copper=2;LEVELS[13].jam=1;LEVELS[13].ctr=['cop','big'];
+LEVELS[14].jam=2;LEVELS[14].copper=2;
+LEVELS[15].copper=3;LEVELS[15].jam=2;
+LEVELS[10].copper=2;LEVELS[9].copper=1;
 // ---------- bonus contracts: two per shift, each worth a star ----------
 // `p` returns the live progress string so the chip shows "3/6", never just a promise
 const CTR={
@@ -300,8 +336,10 @@ const CTR={
  sniper:{lab:'THREE BULLSEYE DROPS',            f:s=>s.bull>=3,     short:'3 BULLSEYE', p:s=>Math.min(3,s.bull||0)+'/3'},
  coil  :{lab:'NO COIL BURNOUTS',                hold:1, f:s=>s.burns===0&&s.loads>=4,
                                        short:'COOL COIL', p:s=>s.burns?s.burns+' BURN':'0 BURN'},
- clear :{lab:'NEVER CAUGHT BY THE SHUNTER',     hold:1, f:s=>(s.trainHits||0)===0,
+ clear :{lab:'NEVER HIT BY THE SHUNTER',        hold:1, f:s=>(s.trainHits||0)===0,
                                        short:'CLEAR LINE', p:s=>'HITS '+(s.trainHits||0)},
+ cop   :{lab:'HAUL THREE COPPER BUNDLES',       f:s=>(s.cop||0)>=3, short:'3 COPPER', p:s=>Math.min(3,s.cop||0)+'/3'},
+ line  :{lab:'CLEAR THE LINE 5 TIMES',          hold:1, f:s=>(s.lineClear||0)>=5, short:'5 CLEAR', p:s=>Math.min(5,s.lineClear||0)+'/5'},
  race  :{lab:'OUT-HAUL THE GRUBBER',            hold:1, f:s=>s.delivered>s.rivalKg,
                                        short:'BEAT RIVAL', p:s=>'V '+(s.delivered|0)+' / R '+(s.rivalKg|0)},
 };
@@ -347,7 +385,7 @@ function buildSkins(){
   if(!lock)d.onclick=()=>{audio();applySkin(i);};
   box.appendChild(d);});}
 // endless bonus mode, unlocked once you have earned 6 stars
-const ENDLESS={name:'Endless Night Shift',target:0,time:70,wind:1.6,boxes:8,scrap:20,heavy:5,gust:1,haz:1,fragile:1,dozer:0,endless:1};
+const ENDLESS={name:'Endless Night Shift',target:0,time:70,wind:1.6,boxes:8,scrap:20,heavy:5,gust:1,haz:1,fragile:1,dozer:0,copper:2,jam:1,endless:1};
 let endlessUnlockedCache=0;
 const endlessUnlocked=()=>allUnlocked||endlessUnlockedCache>0||save.stars.reduce((a,b)=>a+b,0)>=6;
 
@@ -1124,33 +1162,36 @@ function clearDozers(){for(const d of dozers)scene.remove(d.g);dozers.length=0;}
 // smashes anything under it. It also shoves loose scrap out of the lane, so the piles move.
 const TRACK_X=-4.5, TRAIN_SPD=19;
 let gnow=0;   // seconds since load — the round-13 systems need a clock outside the rAF callback
-const trainU={g:null,lamps:[],light:null,smoke:0};
-{ // the rails themselves: permanent scenery, so the lane is learnable before the first horn
+const trainU={g:null,lamps:[],light:null,smoke:0,track:[]};
+// ROUND 14: the through road only exists on the shifts that actually run a train. On the other
+// sixteen shifts it was a rule with no rule attached — a red herring cut through the working yard.
+{ // the rails themselves: scenery for the train shifts, so the lane is learnable before the first horn
+ const TSK=trainU.track;
  const railG=new THREE.BoxGeometry(.22,.28,120);
  for(const sx of [-1.0,1.0]){const r=new THREE.Mesh(railG,railMat);
-  r.position.set(TRACK_X+sx,.16,0);r.receiveShadow=true;scene.add(r);}
+  r.position.set(TRACK_X+sx,.16,0);r.receiveShadow=true;scene.add(r);TSK.push(r);}
  const sl=new THREE.InstancedMesh(new THREE.BoxGeometry(3.4,.16,.55),
   new THREE.MeshStandardMaterial({color:0x3a2a1c,roughness:.95}),110);
  const d=new THREE.Object3D();
  for(let i=0;i<110;i++){d.position.set(TRACK_X,.07,-58+i*1.05);d.updateMatrix();sl.setMatrixAt(i,d.matrix);}
- sl.receiveShadow=true;scene.add(sl);
+ sl.receiveShadow=true;scene.add(sl);TSK.push(sl);
  // gravel ballast bed
  const bal=new THREE.Mesh(new THREE.BoxGeometry(5.0,.14,120),
   new THREE.MeshStandardMaterial({color:0x6b5b4a,roughness:1}));
- bal.position.set(TRACK_X,.03,0);bal.receiveShadow=true;scene.add(bal);
+ bal.position.set(TRACK_X,.03,0);bal.receiveShadow=true;scene.add(bal);TSK.push(bal);
  // crossing signals at both ends of the working area
  for(const zz of [-15.5,15.5]){
   const post=new THREE.Mesh(new THREE.BoxGeometry(.24,4.2,.24),steelDarkM);
-  post.position.set(TRACK_X+3.0,2.1,zz);scene.add(post);
+  post.position.set(TRACK_X+3.0,2.1,zz);scene.add(post);TSK.push(post);
   const head=new THREE.Mesh(new THREE.BoxGeometry(1.5,.7,.4),steelDarkM);
-  head.position.set(TRACK_X+3.0,4.0,zz);scene.add(head);
+  head.position.set(TRACK_X+3.0,4.0,zz);scene.add(head);TSK.push(head);
   for(const sx of [-.42,.42]){
    const lamp=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),
     new THREE.MeshStandardMaterial({color:0x501010,emissive:0x000000,roughness:.3}));
-   lamp.position.set(TRACK_X+3.0+sx,4.0,zz+.24);scene.add(lamp);trainU.lamps.push(lamp);}
+   lamp.position.set(TRACK_X+3.0+sx,4.0,zz+.24);scene.add(lamp);trainU.lamps.push(lamp);TSK.push(lamp);}
  }
  const cl=new THREE.PointLight(0xff3020,0,16,2);cl.position.set(TRACK_X+3.0,4,0);scene.add(cl);
- trainU.light=cl;
+ trainU.light=cl;trainU.cl=cl;
 }
 function buildTrain(){
  const g=new THREE.Group();
@@ -1200,9 +1241,14 @@ function buildTrain(){
  g.userData.units=units;
  scene.add(g);g.visible=false;
  return g;}
-const train={on:false,state:'idle',t:0,z:0,dir:1,cd:99,hitCd:0,cdMax:20};
+// ROUND 14: the shunter is now on a PUBLISHED TIMETABLE. The cycle length is fixed for the whole
+// shift (train.cdMax), the direction alternates in a learnable order, and clearing the line pays.
+// The old version was a random 15-25 s coin flip with a random direction: pure punishment.
+const train={on:false,state:'idle',t:0,z:0,dir:1,cd:99,hitCd:0,cdMax:20,n:0,threat:0,rumbled:0};
 function resetTrain(n){
- train.on=!!n;train.state='idle';train.t=0;train.hitCd=0;train.cd=7+Math.random()*4;
+ train.on=!!n;train.state='idle';train.t=0;train.hitCd=0;train.n=0;train.threat=0;
+ // first pass is late (you get a moment to learn the chip), then a fixed, readable cycle
+ train.cd=n?9.5:99;
  if(!trainU.g)trainU.g=buildTrain();
  trainU.g.visible=false;}
 function trainWorldZ(off){return train.z-train.dir*off;}
@@ -1225,24 +1271,53 @@ function stepTrain(dt){
  const el=document.getElementById('railWarn');
  for(const l of trainU.lamps)l.material.emissive.setHex(0);
  trainU.light.intensity=0;
- if(!train.on){if(el)el.style.display='none';return;}
+ const chip=document.getElementById('railChip');
+ if(!train.on){if(el)el.style.display='none';if(chip)chip.style.display='none';return;}
+ if(chip)chip.style.display='block';
  train.hitCd=Math.max(0,train.hitCd-dt);
  const g=trainU.g;
  if(train.state==='idle'){
   train.cd-=dt;
-  if(train.cd<=0){train.state='warn';train.t=2.6;train.dir=Math.random()<.5?1:-1;
-   train.z=-train.dir*52;sndHorn();sndHorn2();
-   if(el){el.style.display='block';el.firstElementChild.textContent='⚠  SHUNTER INCOMING — CLEAR THE TRACK';}}
+  // timetable readout: a fixed cycle, an alternating direction and a visible "safe window"
+  if(chip){
+   const frac=THREE.MathUtils.clamp(1-train.cd/train.cdMax,0,1);
+   document.getElementById('railFill').style.width=(frac*100).toFixed(1)+'%';
+   document.getElementById('railDir').textContent=(train.n%2)?'▶':'◀';
+   const near=inTrainLane(G.magX,3.4)&&G.magY<7;
+   document.getElementById('railGap').textContent=near?'YOU ARE ON THE LINE':Math.max(0,train.cd).toFixed(1)+' s';
+   document.getElementById('railGap').style.color=near?'#ff7a5a':'#ffe8c8';
+   document.getElementById('railTxt').textContent=
+    train.cd<3?'CROSSING CLOSED — GET OFF THE TRACK':'TRACK CLEAR — CROSS NOW';
+   // green safe window: the last 2.5 s before the horn, when a crossing is still safe
+   const z=document.getElementById('railZone');
+   const wpx=THREE.MathUtils.clamp(2.5/train.cdMax*100,3,40);
+   z.style.left=(100-wpx)+'%';z.style.width=wpx+'%';
+   z.style.opacity=train.cd<6?'1':'.25';
+   chip.classList.toggle('now',train.cd<3);}
+  if(train.cd<=0){train.state='warn';train.t=3.0;
+   train.dir=(train.n%2)?1:-1;train.n++;train.threat=0;
+   train.z=-train.dir*52;
+   panHorn(310,392,.16,panOf(TRACK_X,3,train.z),.75);
+   if(el){el.style.display='block';
+    el.firstElementChild.textContent='⚠  SHUNTER '+(train.dir>0?'NORTHBOUND':'SOUTHBOUND')+' — CLEAR THE TRACK';}}
   return;}
  if(train.state==='warn'){
   train.t-=dt;
   const blink=Math.sin(gnow*.02)>0;
   if(blink)for(const l of trainU.lamps)l.material.emissive.setHex(0xff2a10),l.material.emissiveIntensity=3.2;
   trainU.light.intensity=blink?2.6:0;
-  if(el)el.firstElementChild.textContent='⚠  SHUNTER INCOMING — CLEAR THE TRACK  '+train.t.toFixed(1);
-  if(train.t<=0){train.state='run';if(el)el.style.display='none';}
+  if(inTrainLane(G.magX,3.4)&&G.magY<7)train.threat=1;   // you are on the line when it arrives
+  if(chip){document.getElementById('railTxt').textContent='CROSSING CLOSED IN '+Math.max(0,train.t).toFixed(1)+' s';
+   document.getElementById('railFill').style.width='100%';chip.classList.add('now');}
+  if(el)el.firstElementChild.textContent='⚠  SHUNTER '+(train.dir>0?'NORTHBOUND ▶':'◀ SOUTHBOUND')+
+   '  —  CLEAR THE TRACK  '+train.t.toFixed(1);
+  if(train.t<=0){train.state='run';if(el)el.style.display='none';
+   // the approach rumble is panned to where the consist actually is
+   panHorn(78,58,.10,panOf(TRACK_X,2,train.z),1.6);}
   return;}
  // running
+ if(chip){document.getElementById('railTxt').textContent='SHUNTER PASSING — '+(train.dir>0?'NORTHBOUND ▶':'◀ SOUTHBOUND');
+  chip.classList.add('now');}
  train.z+=train.dir*TRAIN_SPD*dt;
  g.visible=true;g.position.set(TRACK_X,0,train.z);g.rotation.y=train.dir>0?0:Math.PI;
  // smoke from the stack + dust off the rails
@@ -1268,12 +1343,25 @@ function stepTrain(dt){
   for(const u of g.userData.units)
    if(Math.abs(G.magZ-trainWorldZ(u.off))<u.len/2+1.3){trainHit();break;}}
  if((train.dir>0&&train.z>58)||(train.dir<0&&train.z<-58)){
-  g.visible=false;train.state='idle';train.cd=train.cdMax*(.75+Math.random()*.5);
+  g.visible=false;train.state='idle';
+  // ROUND 14: the cycle is now FIXED, so the timetable chip is honest — you learn the rhythm of
+  // the shift instead of guessing. Clearing the line (being off the track for the whole pass)
+  // pays +1.5 s and ticks the CLEAR THE LINE contract, so waiting for a pass is a DECISION.
+  train.cd=train.cdMax;
+  if(!train.threat){ST.lineClear=(ST.lineClear||0)+1;timeLeft+=1.5;
+   floatText('LINE CLEARED  +1.5 s',G.magX,G.magY+2.2,G.magZ,'#8fffb0');
+   ringWave(G.magX,.2,G.magZ,0x7aff9a,5);sndChain(4);}
+  else floatText('SHUNTER PASSED',G.magX,G.magY+2.2,G.magZ,'#ffb08a');
+  if(chip)chip.classList.remove('now');
   if(el)el.style.display='none';}}
 
 // ---------- 2. THE GRUBBER: a rival crew on the far bay, racing you for the same scrap ----------
 const RIV_Z=-25.5,RIV_X0=-16,RIV_X1=2,RIV_BEAM_Y=8.2;
-const riv={on:false,kg:0,state:'seek',t:0,x:-7,cable:2.4,target:null,load:null,cd:0,skipX:-7};
+const riv={on:false,kg:0,state:'seek',t:0,x:-7,cable:2.4,target:null,load:null,cd:0,skipX:-7,
+ // ROUND 14 — the Grubber is now an OPPONENT, not a scripted animation:
+ //  rage  = catch-up pressure (it works harder and hauls bigger when you are ahead)
+ //  taunt = the last lead change it announced, so you can hear/see it reacting to you
+ rage:1,taunt:0,leadWas:0,steal:0,fill:0};
 const rivU={g:null,trol:null,cable:null,mag:null,load:null,lamps:[]};
 function buildRival(){
  const g=new THREE.Group();
@@ -1295,6 +1383,11 @@ function buildRival(){
  const hopIn=new THREE.Mesh(new THREE.BoxGeometry(6.4,.2,3.8),
   new THREE.MeshStandardMaterial({color:0x2a1e26,roughness:1}));
  hopIn.position.set(-7,2.15,-5.0);g.add(hopIn);
+ // ROUND 14: its hopper visibly FILLS as it hauls, so the race has a shape you can see from the cab
+ const hopFill=new THREE.Mesh(new THREE.BoxGeometry(6.2,1.6,3.6),
+  new THREE.MeshStandardMaterial({color:0x8a6a52,roughness:.85,metalness:.45}));
+ hopFill.position.set(-7,2.25,-5.0);hopFill.scale.y=.02;g.add(hopFill);
+ rivU.fill=hopFill;
  for(const sx of [-10.4,-3.6]){const st=new THREE.Mesh(new THREE.BoxGeometry(.3,1.9,4.4),M);
   st.position.set(sx,1.6,-5.0);g.add(st);}
  const trol=new THREE.Group();g.add(trol);
@@ -1319,14 +1412,23 @@ function buildRival(){
  return g;}
 function resetRival(n){
  riv.on=!!n;riv.kg=0;riv.state='seek';riv.t=0;riv.x=-7;riv.cable=2.4;riv.target=null;
+ riv.rage=1;rivalTaunt(0);riv.leadWas=0;rivalTaunt(0);riv.steal=LV()?(LV().rivalSteal||0):0;riv.fill=0;
  if(!rivU.g)buildRival();
- rivU.load.visible=false;
+ rivU.load.visible=false;if(rivU.fill)rivU.fill.scale.y=.02;
  rivU.g.visible=!!n;}
+// ROUND 14: a taunt line the Grubber shouts at you — it is the cheapest way to make a scripted
+// rig feel like a crew that knows you are there.
+function rivalTaunt(v){riv.taunt=v;
+ if(v>0)floatText(v,RIV_X0+7,10,RIV_Z,'#e0a0ff');}
 function rivPickTarget(){
  let best=null,bd=1e9;
  for(const s of scrap){if(s.held||s.delivered||s.falling)continue;
   if(s.type.haz||s.type.fragile)continue;         // the rival crew only wants plain ferrous scrap
-  const d=Math.abs(s.mesh.position.x-riv.x)+Math.abs(s.mesh.position.z-RIV_Z)*2;
+  // ROUND 14: once it is behind and the shift allows it, it goes after PRIZE brass — it can
+  // actually take something away from you, which makes the race worth watching.
+  let w=0;
+  if(s.type.gold&&riv.steal&&riv.kg<delivered+250)w=-14;      // strongly preferred
+  const d=Math.abs(s.mesh.position.x-riv.x)+Math.abs(s.mesh.position.z-RIV_Z)*2+w;
   if(d<bd){bd=d;best=s;}}
  riv.target=best;}
 function stepRival(dt){
@@ -1334,7 +1436,19 @@ function stepRival(dt){
  const t=rivU.trol,mg=rivU.mag,cb=rivU.cable,ld=rivU.load;
  const bl=Math.sin(gnow*.012)>.2;
  for(const l of rivU.lamps)l.material.emissiveIntensity=bl?3.0:.7;
- const moveTo=(tx,sp)=>{const d=tx-riv.x;const m=Math.min(Math.abs(d),sp*dt);riv.x+=Math.sign(d)*m;};
+ // ROUND 14 — CATCH-UP PRESSURE. The Grubber reads the score: when you are more than 400 kg
+ // ahead it winds itself up (rage) — faster trolley, shorter pauses, bigger loads. When it is
+ // ahead of you it eases off. So the race bar is always close, and being ahead never feels safe.
+ const gap=delivered-riv.kg;
+ riv.rage=1+THREE.MathUtils.clamp((gap-400)/900,0,.75)-THREE.MathUtils.clamp((-gap-500)/1400,0,.35);
+ const rs=riv.rage;
+ const lead=riv.kg>delivered;
+ if(lead!==riv.leadWas){
+  riv.leadWas=lead;
+  if(riv.on&&playT>3){
+   rivalTaunt(lead?'GRUBBER PULLS AHEAD!':'WE ARE AHEAD — HOLD THE LINE');
+   if(lead)tone(220,.18,'square',.07,180);}}
+ const moveTo=(tx,sp)=>{const d=tx-riv.x;const m=Math.min(Math.abs(d),sp*rs*dt);riv.x+=Math.sign(d)*m;};
  if(riv.state==='seek'){
   rivPickTarget();
   if(!riv.target){riv.state='idle';riv.t=1.5;return;}
@@ -1351,7 +1465,11 @@ function stepRival(dt){
    // it steals the piece off the yard for good
    // the race bar is a pacing device, not a physics sim: the rival hauls a steady 140-270 kg a
    // load so a competent player (50-70 kg/s) can always see themselves ahead of it
-   riv.loadKg=140+Math.random()*130;
+   const wasGold=!!riv.target.type.gold;
+   riv.loadKg=(140+Math.random()*130)*rs*(wasGold?1.6:1);
+   if(wasGold){floatText('THE GRUBBER STOLE YOUR BRASS! -'+Math.round(riv.loadKg)+' kg',
+     riv.target.mesh.position.x,3.0,riv.target.mesh.position.z,'#ff8ad0');sndBad();
+    flashAmt=Math.max(flashAmt,.35);shake=Math.min(.5,shake+.16);}
    riv.target.delivered=true;scene.remove(riv.target.mesh);riv.target=null;
    ld.visible=true;ld.scale.set(1.6,1.1,1.6);
    riv.state='up';sndHorn2();}
@@ -1369,11 +1487,15 @@ function stepRival(dt){
    burst(-7,2.6,RIV_Z-5,14,[.8,.5,1],5,.4,.5,4);
    ringWave(-7,2.3,RIV_Z-5,0xb060ff,4);
    sndDrop();
-   riv.state='idle';riv.t=2.8+Math.random()*1.8;
+   riv.state='idle';riv.t=(2.8+Math.random()*1.8)/rs;   // winds up when it is behind
    updateRivalHUD();}
  }else if(riv.state==='idle'){
   riv.t-=dt;riv.cable+=(LENUP-riv.cable)*Math.min(1,3*dt);
   if(riv.t<=0)riv.state='seek';}
+ // its hopper fills up as it hauls (round 14)
+ riv.fill=THREE.MathUtils.clamp(riv.kg/2600,0,1);
+ if(rivU.fill){rivU.fill.scale.y=.02+riv.fill*.98;rivU.fill.position.y=2.2+riv.fill*.78;
+  rivU.fill.visible=riv.fill>.02;}
  // drive the rig
  t.position.set(riv.x,RIV_BEAM_Y+1.3,0);
  cb.scale.y=riv.cable;cb.position.y=-.4;
@@ -1471,6 +1593,9 @@ const SPECIAL_TYPES=[
  // SUPERLOAD: a rolled steel coil. Worth a fortune and it swings like a wrecking ball —
  // the gantry crawls, the cable whips and the coil heats up fast. Round-8 content.
  {id:'coil', kg:520, col:0x7d7a70, rough:.42,metal:.85,heavy:1,tag:'SUPERLOAD'},
+ // ROUND 14: two brand-new payloads, so the yard has new DECISIONS and not just new threats.
+ {id:'copper',kg:90, col:0xe07b2c, rough:.28,metal:.92,pay:2,tag:'x2 PAY'},   // copper bundle — pays double
+ {id:'jam',  kg:210, col:0x59606e, rough:.45,metal:.72,jam:1,tag:'JAMMER'},   // dead electromagnet — drags the gantry
 ];
 const SCRAP_TYPES=BASE_TYPES.concat(SPECIAL_TYPES);
 const T_BY_ID={};for(const t of SCRAP_TYPES)T_BY_ID[t.id]=t;
@@ -1544,6 +1669,27 @@ function buildScrap(type){
    const sp=new THREE.Mesh(new THREE.OctahedronGeometry(.2,0),
     new THREE.MeshStandardMaterial({color:0xfff3c0,emissive:0xffcc55,emissiveIntensity:2.6,roughness:.1,metalness:.6}));
    sp.position.set(.15,.9,.2);g.add(sp);g.userData.spark=sp;}
+ else if(type.id==='copper'){ // a strapped bundle of bright copper pipe — the x2 payout piece
+  const pipeM=new THREE.MeshStandardMaterial({color:0xe07b2c,map:wearTex,roughness:.24,metalness:.95,envMapIntensity:1.6});
+  for(let i=0;i<6;i++){const a=(i%3)-1,b=(i/3|0)-.5;
+   const p=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,2.5,10),pipeM);
+   p.rotation.z=Math.PI/2;p.position.set(0,b*.46,a*.44+b*.1);g.add(p);}
+  for(const sx of [-.8,.8]){const s2=new THREE.Mesh(new THREE.TorusGeometry(.62,.06,6,14),
+   new THREE.MeshStandardMaterial({color:0x2f2a26,roughness:.8,metalness:.4}));
+   s2.rotation.y=Math.PI/2;s2.position.x=sx;g.add(s2);}
+  const gl=new THREE.Mesh(new THREE.OctahedronGeometry(.17,0),
+   new THREE.MeshStandardMaterial({color:0xffd08a,emissive:0xff9a3a,emissiveIntensity:2.2,roughness:.15,metalness:.7}));
+  gl.position.set(0,.75,0);g.add(gl);g.userData.spark=gl;}
+ else if(type.id==='jam'){ // a dead electromagnet that fights your own: coils, copper windings, red arc
+  const b=new THREE.Mesh(new THREE.CylinderGeometry(.95,1.05,.7,16),m);g.add(b);
+  const shoe=new THREE.Mesh(new THREE.BoxGeometry(1.9,.28,1.15),m);shoe.position.y=-.42;g.add(shoe);
+  for(const sx of [-.55,.55]){const w=new THREE.Mesh(new THREE.TorusGeometry(.42,.17,8,16),
+   new THREE.MeshStandardMaterial({color:0xc06a2a,roughness:.45,metalness:.85}));
+   w.rotation.x=Math.PI/2;w.position.set(sx,.42,0);g.add(w);}
+  const yoke=new THREE.Mesh(new THREE.BoxGeometry(1.7,.2,.3),railMat);yoke.position.set(0,.62,0);g.add(yoke);
+  const arc=new THREE.Mesh(new THREE.SphereGeometry(.2,10,8),
+   new THREE.MeshStandardMaterial({color:0xff6a4a,emissive:0xff3018,emissiveIntensity:3.0,roughness:.2}));
+  arc.position.set(0,-.62,0);g.add(arc);g.userData.lamp=arc;}
  else{const a=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,2.4,8),m);a.rotation.z=Math.PI/2;g.add(a);
    const d1=new THREE.Mesh(new THREE.CylinderGeometry(.6,.6,.25,10),m);d1.rotation.z=Math.PI/2;d1.position.x=-1;g.add(d1);
    const d2=d1.clone();d2.position.x=1;g.add(d2);}
@@ -1798,6 +1944,23 @@ const sndDeliver=()=>{tone(660,.1,'sine',.2);setTimeout(()=>tone(880,.14,'sine',
 const sndDrop=()=>noiseHit(.12,.16,500);
 const sndBump=()=>{noiseHit(.1,.2,900);tone(90,.1,'sine',.25);};
 const sndHorn=()=>{tone(310,.5,'sawtooth',.14);tone(392,.5,'sawtooth',.1);};
+// ROUND 14: the horn now comes from the direction the shunter is actually coming from, and the
+// rail-rumble you hear during the pass is panned too — you can CLOSE YOUR EYES and know which way
+// the lane is about to be swept.
+const _pv=new THREE.Vector3(),_pr=new THREE.Vector3();
+function panOf(x,y,z){_pv.set(x,y,z).sub(camera.position);
+ _pr.set(1,0,0).applyQuaternion(camera.quaternion);
+ const l=_pv.length()||1;return THREE.MathUtils.clamp(_pv.dot(_pr)/l*1.8,-1,1);}
+function panHorn(f1,f2,vol,pan,dur){
+ if(!AC)return;
+ let out=MASTER;
+ if(AC.createStereoPanner){const p=AC.createStereoPanner();p.pan.value=pan||0;p.connect(MASTER);out=p;}
+ [[f1,vol],[f2,vol*.72]].forEach(([f,v])=>{const o=AC.createOscillator(),g=AC.createGain();
+  o.type='sawtooth';o.frequency.value=f;
+  g.gain.setValueAtTime(.0001,AC.currentTime);
+  g.gain.linearRampToValueAtTime(v,AC.currentTime+.07);
+  g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+(dur||.6));
+  o.connect(g);g.connect(out);o.start();o.stop(AC.currentTime+(dur||.6)+.05);});}
 const sndHoist=()=>tone(240,.09,'triangle',.1,340);
 const sndSlam=()=>{noiseHit(.16,.24,320);tone(70,.16,'sine',.3);};
 const sndChain=n=>tone(600+n*120,.16,'triangle',.18,900+n*120);
@@ -1848,6 +2011,8 @@ function spawnScrap(){
  for(let i=0;i<(L.fragile||0);i++)pool.push(T_BY_ID.tv);
  for(let i=0;i<(L.gold||0);i++)pool.push(T_BY_ID.gold);
  for(let i=0;i<(L.beams||0);i++)pool.push(T_BY_ID.coil);   // rolled steel superloads
+ for(let i=0;i<(L.copper||0);i++)pool.push(T_BY_ID.copper); // ROUND 14: x2-pay copper bundles
+ for(let i=0;i<(L.jam||0);i++)pool.push(T_BY_ID.jam);       // ROUND 14: gantry-jamming dead magnets
  hazLeft=pool.filter(t=>t.haz).length;
  // pile the scrap into heaps so the yard reads as a scrapyard and the trips have a rhythm
  const piles=[];
@@ -1882,11 +2047,15 @@ function startLevel(i,isEndless){
  level=i;endless=!!isEndless;const L=LV();
  timeLeft=L.time;target=L.target;delivered=0;score=0;wave=1;wind=L.wind;windPhase=0;
  hazLeft=hazDone=0;care=1;gustWarn=0;gustMul=1;gustNext=L.gust?9+Math.random()*6:1e9;gustT=0;
- ST={loads:0,drops:0,maxChain:0,gold:0,big:0,bigMax:0,crt:0,haz:0,hazStart:0,burns:0,bull:0,trainHits:0,rivalKg:0,delivered:0};playT=0;milestone=1;
+ ST={loads:0,drops:0,maxChain:0,gold:0,big:0,bigMax:0,crt:0,haz:0,hazStart:0,burns:0,bull:0,trainHits:0,rivalKg:0,delivered:0,cop:0,lineClear:0};playT=0;milestone=1;
  resetTrain(L.train||0);
  resetRival(L.rival||0);
- if(L.train)train.cdMax=15;else train.cdMax=99;
+ // the crossing cycle tightens as the campaign goes on — 15 s early, 11 s by the last shift
+ if(L.train)train.cdMax=L.cycle||15;else train.cdMax=99;
+ for(const m of trainU.track)m.visible=!!L.train;
+ if(trainU.cl)trainU.cl.visible=!!L.train;
  const rw=document.getElementById('railWarn');if(rw)rw.style.display='none';
+ const rc=document.getElementById('railChip');if(rc)rc.style.display='none';
  heat=0;burnT=0;
  ctrList=(L.ctr||[]).map(id=>({id,done:false,el:null}));
  for(const c of containers)scene.remove(c.mesh);containers.length=0;
@@ -1940,6 +2109,8 @@ function levelBrief(L){
  if(L.beams)bits.push('rolled steel coils = 520 kg superloads');
  if(L.train)bits.push('THE SHUNTER runs the track — watch the crossing lamps');
  if(L.rival)bits.push('the GRUBBER crew is hauling the far bay — out-load them');
+ if(L.copper)bits.push('COPPER bundles pay x2');
+ if(L.jam)bits.push('JAMMER magnets drag the gantry down');
  return bits.join(' • ');}
 // big centred toast at the start of a shift
 let toastT=0;
@@ -2002,6 +2173,8 @@ function updateHUD(){
   else if(t.haz)setPrompt('HAZMAT → carry it to the orange skip (left side)','warn');
   else if(t.fragile)setPrompt(care<.4?'SLOW DOWN — the screen is cracking!':'FRAGILE — carry it gently to the truck',care<.4?'warn':'');
   else if(t.gold)setPrompt('PRIZE brass! Carry it to the truck','go');
+  else if(t.pay)setPrompt('COPPER — x2 PAY! Carry it to the truck','go');
+  else if(t.jam)setPrompt('JAMMER — the gantry is dragging, carry it slow','warn');
   else setPrompt('Carry the load to the green truck bed','');
   // live sweet-spot readout: tells the player when the precision bonus is on the table
   if(pad){const acc=padAcc(pad);
@@ -2096,6 +2269,7 @@ function endLevel(won){
  document.getElementById('contracts').style.display='none';
  document.getElementById('gust').style.display='none';
  {const rw=document.getElementById('railWarn');if(rw)rw.style.display='none';}
+ {const rc=document.getElementById('railChip');if(rc)rc.style.display='none';}
  tagEl.style.display='none';
  arrowEls.truck.style.display=arrowEls.haz.style.display='none';
  document.getElementById('care').style.display='none';
@@ -2138,7 +2312,12 @@ function endLevel(won){
   reasons.push('<span style="color:#ffd24a">RATING '+rating+'</span> &nbsp;•&nbsp; '+(ST.bull||0)+
    ' bullseye &nbsp;•&nbsp; best chain x'+ST.maxChain+(isBest?' &nbsp;•&nbsp; <b style="color:#7aff9a">NEW BEST</b>':''));
   document.getElementById('endWhy').innerHTML=reasons.join('<br>');
-  document.getElementById('endInfo').textContent=delivered+' kg loaded • '+ST.loads+' loads'+extra;
+  // ROUND 14: the shift report now names the record and the race, so a run has a number to beat
+ const rep=[];
+ rep.push(delivered+' kg loaded • '+ST.loads+' loads'+extra);
+ if(riv.on)rep.push((delivered>riv.kg?'BEAT THE GRUBBER ':'OUT-HAULED BY THE GRUBBER ')+
+  Math.round(delivered)+' vs '+Math.round(riv.kg)+' kg');
+ document.getElementById('endInfo').textContent=rep.join('   •   ');
   document.getElementById('btnNext').style.display=level<LEVELS.length-1?'inline-block':'none';
  }else if(won&&endless){
   sndWin();confetti();
@@ -2323,7 +2502,10 @@ function stepHeat(dt){
     0,.5,0,1,.45+.4*k,.15,.5,.5,0,1);}}}
 function stepPhysics(dt){
  stepHeat(dt);
- const spd=12.5/(1+(G.held?G.held.kg/430:0));
+ // ROUND 14: a JAMMER load drags the gantry down to 55% and whips the cable — the heaviest piece
+ // is not always the one you want to be carrying.
+ const jam=(G.held&&G.held.type.jam)?.55:1;
+ const spd=12.5*jam/(1+(G.held?G.held.kg/430:0));
  let ax=0,az=0;
  if(keys.KeyA||keys.ArrowLeft)ax-=1;if(keys.KeyD||keys.ArrowRight)ax+=1;
  if(keys.KeyW||keys.ArrowUp)az-=1;if(keys.KeyS||keys.ArrowDown)az+=1;
@@ -2355,6 +2537,10 @@ function stepPhysics(dt){
  G.pvy-=GRAV*dt;
  // pumping: the trolley's acceleration feeds the swing, so skillful players fling the load
  G.pvx+=(ax/il*acc*.85+windX)*dt;G.pvz+=(az/il*acc*.85+windZ)*dt;
+ if(jam<1){ // the dead magnet fights back: a low electrical buzz and arcs off the shoe
+  G.pvx+=(Math.random()-.5)*26*dt;G.pvz+=(Math.random()-.5)*26*dt;
+  if(Math.random()<dt*14)burst(G.magX,G.magY-.7,G.magZ,2,[1,.45,.25],4,.3,.3,5);
+  if(Math.random()<dt*2.4)sndHorn2();}
  const damp=Math.pow(G.held?.55:.4,dt);
  G.pvx*=damp;G.pvz*=damp;
  px+=G.pvx*dt;py+=G.pvy*dt;pz+=G.pvz*dt;
@@ -2507,6 +2693,8 @@ function deliver(s,pad){
   // precision payout: bullseye (>72% of the bay) pays +30%, on-target pays +15%
   const acc=G.acc||0,bull=acc>.72,onT=acc>.55;
   const pMul=bull?1.30:onT?1.15:1;
+  // ROUND 14: copper pays double — the highest-value decision in the yard
+  if(t.pay){kg*=t.pay;ST.cop=(ST.cop||0)+1;}
   kg=Math.round(kg*mult*pMul);delivered+=kg;ST.loads++;
   if(bull){ST.bull++;timeLeft+=1.5;slowT=Math.max(slowT,.26);}
   if(t.gold)ST.gold++;if(kg>=300)ST.big++;if(t.fragile)ST.crt++;
@@ -2522,7 +2710,22 @@ function deliver(s,pad){
   else if(onT)floatText('ON TARGET  +15%',truckBed.x,truckBed.y+3.6,truckBed.z,'#c9ffb0');
   if(t.gold){sndGood();sndChain(3);confettiBurst(truckBed.x,truckBed.y+2,truckBed.z,50);}
   else sndDeliver();}
- hitStop=.05;shake=Math.min(.55,shake+.2);flashAmt=Math.max(flashAmt,.45);
+ // ROUND 14 — the delivery punch is now SCALED BY THE LOAD. A 70 kg drum thumped the same as a
+ // 520 kg coil, so the biggest moments in the game felt like the smallest. Big loads now get a
+ // dust shockwave, a bigger hit-stop, a deeper shake and a two-note money sting.
+ {const q=THREE.MathUtils.clamp(kg/520,0,1.4);
+  hitStop=.04+q*.09;shake=Math.min(.85,shake+.16+q*.30);flashAmt=Math.max(flashAmt,.35+q*.35);
+  if(!isHazPad){
+   const n=Math.round(10+q*46);
+   burst(truckBed.x+(Math.random()-.5)*3,truckBed.y+.5,truckBed.z+(Math.random()-.5)*4,n,
+    [.82,.66,.44],4+q*8,.7+q*.7,.7+q*.5,2.2);           // deck dust thrown outward
+   for(let i=0;i<Math.round(2+q*7);i++)                 // sparks off the metal
+    burst(truckBed.x+(Math.random()-.5)*4,truckBed.y+1.4,truckBed.z+(Math.random()-.5)*5,2,
+     [1,.82,.4],5+q*6,.28,.35,6);
+   if(q>.55){ringWave(truckBed.x,truckBed.y+.15,truckBed.z,t.gold?0xffd24a:0xffb060,7+q*7);
+    sndChain(2+Math.round(q*5));}
+   if(t.pay){floatText('x2 COPPER  +'+kg+' kg',truckBed.x,truckBed.y+5.6,truckBed.z,'#ffb066');
+    confettiBurst(truckBed.x,truckBed.y+2.4,truckBed.z,40);sndGood();}}}
  chainTick(true);
  const px=isHazPad?hazPad.x:truckBed.x,pz=isHazPad?hazPad.z:truckBed.z,py=isHazPad?hazPad.y:truckBed.y;
  if(isHazPad){
