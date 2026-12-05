@@ -2,103 +2,87 @@
 
 ## Pitch
 You ARE the falling object. Rocket-kid freefall down a column of sky: thread gates for combo
-multipliers (PERFECT = dead centre = 2x), BURN the jet pack for 2x points, grab gold coins to refill
-the jet, ride updrafts, dodge crows / storms / whirlwinds / **hunter drones** / **laser sweeps**,
-grab **overdrive cores**, pop the chute, stick the bullseye on the beacon pad.
-13 drops + SKY RUN (endless) + **CHAIN** (new mode), 1-3 stars + S/A/B/C rank, 4 suits,
-endless top-3 leaderboard, `#all` unlocks all.
+multipliers (PERFECT = dead centre = 2x, and 5 in a row = free OVERDRIVE), BURN the jet pack for
+2x points, grab coins to refill the jet, ride updrafts, dodge crows / storms / whirlwinds /
+hunter drones / laser sweeps, pop the chute (SHIFT flares), stick the bullseye on the beacon pad.
+13 drops + SKY RUN (endless) + CHAIN. 1-3 stars + S/A/B/C rank + GOLD/SILVER/BRONZE score medal,
+4 suits, endless top-3 leaderboard, `#all` unlocks all.
 
-## Round 8 — focus was NEW CONTENT, plus the playability bugs it exposed
+## Round 9 — focus was FUN AND DEPTH
 
 ### The 10 worst things I saw (start screen, first 10 s, mid-fall, chute, result)
-
-1. **THE WHOLE GAME WAS A TOP-DOWN MAP.** The rig looked 38 deg down on a 36 deg half-lens, so the
-   horizon sat 2 deg ABOVE the top of the frame. Every screenshot was 100% green field; six rounds
-   of "the ground looks flat" were really "you are never allowed to see the sky".
-2. **THE AIM CONTROL IS BACKWARDS.** The mouse was a camera-relative *stick* (screen-up = away),
-   but every gate and the pad are BELOW the player and therefore drawn BELOW him. The natural
-   gesture — point at the thing — pushed you the wrong way. This is the root cause of the terrible
-   gate counts and the missed landings.
-3. **LANDING ON THE PAD CRASHED.** PAD_HIT tested 12 m from the CENTRE of an 11 m deck on a 13 m
-   base: touching the rim was a fail. Test runs kept finishing ~14 m short of a star.
-4. **THE PAD WAS NEVER ON SCREEN** during the 7 s finale, and it sat 26-52 m off the last gate, so
-   the finale was a 200 m scavenger hunt over open fields with no target in frame.
-5. **COINS: 0 collected in four rounds of testing.** They were strung up to 10 m off the leg with a
-   3.6 m pickup radius, so the whole jet economy never fired once.
-6. **THE CHUTE FILLED HALF THE FRAME AND HID THE CHARACTER.** The canopy is a child of the 2.6-scaled
-   hero, so a "normal" canopy is a 15 m beach ball 25 m from the lens.
-7. **HUD COLLISIONS**: the combo chip sat exactly behind the touchdown chip; the big banner landed
-   on the SKY RUN / CHAIN clock chip; 15 levels in a 4-wide grid ran off a 720 px screen.
-8. **THE GATE COLUMN PILED UP** at the bottom as 4-5 overlapping orange hoops you could not parse.
-9. **NO AUDIO BED, NO FRAME-TIME READOUT** — four rounds of notes said so; neither existed.
-10. **THE START CARD WAS A PLAIN CREAM RECTANGLE** with no picture of the game, and the hazards
-    (crows/storms/whirlwind) are still small red rings that read as dots at 60 m.
+1. **THE AIM RAY WAS OFF BY ~18 METRES — PERFECT WAS LITERALLY UNREACHABLE.** Round 8 cast the
+   mouse ray onto the plane at the PLAYER's altitude, but the gate you point at is 20-30 m BELOW
+   him, so the ray crosses his plane long before it reaches the gate: pointing dead-centre at a
+   gate produced an aim point ~18 m BEHIND the player. Result: 0 perfects in eight rounds of
+   testing, and the gate assist had to be cranked to .95 to make the game playable at all.
+2. **DROP 1 WAS A FREE 3 STARS.** The autopilot took 16/16, no damage, 22.8k. There was no curve,
+   no tension, and levels 1-9 all played the same because the assist only moved .95 -> .58.
+3. **A DROP HAD NO FAIL CONDITION** unless a crow touched you. Missing every gate only cost a
+   combo, so the cheapest line was to ignore the gates and drift to the pad. Tested: it worked.
+4. **THE OFF-LINE WARNING FIRED ON ALMOST EVERY FRAME**, including the 16/16 perfect run. A
+   constant false alarm trains the player to ignore the only piece of real feedback in the game.
+5. **THE SCORE MEANT NOTHING ON A NORMAL DROP.** Stars came from gate %, so the big number in the
+   corner had no target and there was no reason to replay a cleared level.
+6. **PERFECT HAD NO REWARD LOOP.** 2x points and a slightly bigger burst. The overdrive core was
+   a random pickup, so the best skill in the game was not worth chasing.
+7. **THE CHUTE PHASE HAD NO VERB.** SHIFT did nothing under a canopy: 5.6 s of drifting while a
+   hidden sine wind pushed you. The one phase that decides the star had no input in it.
+8. **THE WIN CINEMATIC DREW A GIANT VERTICAL RAINBOW HOOP** standing on the pad (two camera-facing
+   shockwave rings seen edge-on by the orbiting camera). The most "this is broken" artefact in
+   the game, on the screen the player sees last.
+9. **COMBO ×1 AND COMBO ×13 LOOKED IDENTICAL.** No milestone, no sound, no escalation — the run
+   never built to anything.
+10. **THE RESULT CARD DID NOT SAY WHAT TO DO NEXT** (no medal, no "1 more gate for 3 stars", no
+    delta against your best), and the overdrive chip printed on top of the combo-milestone banner.
 
 ### What I changed
-
-**NEW CONTENT (the round's brief)**
-- **HUNTER DRONE** (`makeDrone`, levels 10/12/13/∞/CHAIN): quad-rotor with spinning discs, an eye
-  that goes from amber to red on lock, a hazard ring, a laser SIGHT line and a lock-on chirp.
-  It patrols a home point, notices you inside 74 m and chases at 9-13.5 m/s — well under your
-  31 m/s, so the counter-play is a hard corner. Contact hurts and it scatters away (no chain kills).
-- **LASER SWEEP** (`makeLaser`, levels 11/12/13/∞/CHAIN): a rotating bar around a floating emitter.
-  A TIMING hazard, not a placement hazard: fat red glow + hot core + a swept-zone ring so the
-  danger area is planned. Emitters sit HALF A GAP below a gate (first pass parked them ON a gate).
-- **OVERDRIVE CORE** (`makeOverdrive`, from drop 6, 2-3 in the endless modes): a detour reward —
-  6 s of free jet, double points on gates and coins, gold vignette, gold combo chip, +5 fov,
-  particle wash, fanfare.
-- **3 NEW DROPS**: 10 Hunter Wing, 11 Laser Field, 12 Meltdown (drones + lasers), with Terminal Sky
-  pushed to 13 and softened (5.5 m gates, 25 m/s). Old levels 1-9 are untouched.
-- **NEW MODE: CHAIN** — 16 s on the clock, every gate +1.15 s (+1.67 on a PERFECT), every coin
-  +0.4 s, every MISS -1.0 s. Score targets 4k / 9k / 16k. The clock is the only enemy; it is the
-  "one more try" mode the game did not have. Unlocks at 20 stars.
-- **A music bed** (`musicTick`): a two-oscillator arpeggio + bass pulse that speeds up with fall
-  speed and adds a square blip during overdrive. Plus lock-on chirps, laser hum, chain chimes.
-- **FPS readout** (press **F**) — first time the game can be measured.
-
-**THE FIXES**
-- **Camera**: FOV 72 -> 79, rig from 38 deg down to ~30 deg (back 31, up 14, look -9). The horizon,
-  the hills and the cloud decks are finally in frame and a gate 25 m straight below is still
-  comfortably inside the bottom of the frame. (First attempt was 26 deg — too shallow: the bot's
-  gate count fell from 16/24 to 7/24 because the gates left the frame. 30 deg is the sweet spot.)
-- **AIM REWRITTEN** to point-at-the-ground: the mouse ray is cast onto the horizontal plane at the
-  player's altitude, so you aim AT the gate/pad and the kid flies there. Only the top ~12% of the
-  frame (above the horizon) has no hit and it saturates along the view direction. First full win
-  of the project came out of this change.
-- **PAD_HIT 12 -> 15** (the base, not the paint), landing tiers 4.5/9 m, crosswind 1.7+.26/level,
-  chute pops at 76 m instead of 86 and drifts at 13.5 m/s instead of 10.5 (8 s -> 5.6 s finale).
-- **Pad placement**: 16-32 m off the last gate instead of 26-52, plus a mint **edge chevron** with
-  the pad direction whenever it is off screen.
-- **Coins**: strung down the MIDDLE of the leg (±0.8 m) and a 16 m **magnet** pull, 5.5 m pickup.
-  4 coins per run on drop 1 now, first time ever.
-- **Chute**: scaled to 0.62/PSC and the rig pulled back to 33 m at eye level, so you see the kid
-  UNDER his canopy instead of a beach ball.
-- **Gate column**: only 3 hoops exist, the third at 22% opacity.
-- **HUD**: combo moved to bottom:160 (clear of the touchdown chip), banner to top:24% (clear of the
-  clock), level grid 5 wide so 15 cards fit, CHAIN/SKY RUN get their own labels.
-- **Menu key art**: a canvas strip (kid, three gates, coin, crow, pad) on the start card.
-- **Player** PSC 2.3 -> 2.6 (he was a 30 px speck on the wider lens).
+- **AIM REWRITTEN AGAIN, AND THIS TIME IT IS RIGHT.** The ray is cast onto the plane at the
+  altitude of the thing you are aiming AT (the next gate, or the pad under the chute), so
+  pointing at a gate lands the aim point ON it. Autopilot went from 16/16 · 0 perfect · 20.8k to
+  **16/16 · 16 perfect · 61.5k**. The assist dropped from .95 to .78 (floor .34) and is now a
+  beginner rail instead of the load-bearing wall.
+- **MISS BUDGET** (`LV.missMax` = 6 on drop 1 down to 3 on the last drop, ∞ in the two modes).
+  Blowing it ends the drop with its own fail screen. New `MISSES LEFT` chip top-left, turns red
+  and pulses on the last one, plus "2 MISSES LEFT" / "LAST MISS!" call-outs. The gates are now
+  the level, not an optional extra.
+- **DIFFICULTY CURVE**: every gate radius cut ~9% (6.9 -> 5.25 across the 13 drops) and the
+  assist gradient steepened, so the early drops are learnable and the late ones are not free.
+- **GOLD SCORE MEDAL**: every drop has a par score (`rings × 2200`, shown live under the score
+  and on the level card). Result card reports GOLD / SILVER / BRONZE / NO MEDAL.
+- **PERFECT CHARGE → OVERDRIVE**: 5 dead-centre gates in a row fire a free overdrive (shared
+  `startOverdrive()` with the core pickup). Pips sit in the combo chip. This is the new reward
+  loop and it only exists because the aim bug is fixed.
+- **COMBO MILESTONES** every 5 gates: bonus score, gold burst, shockwave, camera trauma, chord,
+  and a banner. The run now escalates.
+- **CHUTE FLARE**: SHIFT under the canopy drops 13.5 -> 8.6 m/s and raises turn authority 1.25x,
+  squashes the canopy, and the touchdown chip teaches it ("OFF THE PAD · SHIFT FLARES").
+- **FAIL/WIN TEXT**: new "TOO MANY MISSES!" fail, and the result card now lists the medal, the
+  gates left for the next star, whether you took damage, and the delta against your best score.
+- **VISUAL FIXES**: landing shockwave replaced with a flat expanding ground ring (`landWave`);
+  overdrive chip moved to the left instrument stack (it was under the milestone banner); start
+  card and level-select rewritten to teach the three new rules; level cards show the gold target.
 
 ### Still weak (start the next round here)
+- **THE AUTPILOT NOW CLEARS DROP 1 PERFECTLY, so I have no honest read on human difficulty.**
+  The radii/assist/par numbers are all guesses against a superhuman bot. The next round should
+  make the bot deliberately sloppy (aim noise) so the curve can actually be measured.
+- **A DROP IS STILL ~22 s.** The brief asks for 1-3 minutes. Gate density and fall speed are
+  both tuned so the level is short; nothing in the round touched that.
+- **THE FRAME STILL READS AS A MAP.** The hero is a small figure over a flat green patchwork and
+  there is no real sense of 25 m/s. The old "speed streaks" are burn-only and faint (round 6
+  lesson) and I did not revisit them — this is still the biggest look problem.
+- **DRONE AND LASER VFX ARE STILL BASIC** (round 8 leftover): box + discs, and a plain bar.
+- **THE WHIRLWIND IS STILL THE WEAKEST HAZARD** (six rounds).
+- **NO AUDIO VERIFICATION AT ALL.** musicTick, the milestone chord and the flare have never been
+  heard; headless Chrome cannot check them.
+- **NO TOUCH TESTING**, and the miss chip / gold line were never seen on a narrow viewport.
+- **CHAIN IS STILL UNTESTED AND UNTUNED** (+1.15 s/gate is a guess).
+- Level select shows stars and best % but not the medal you earned, so the medal is easy to miss.
 
-- **THE AIM REWRITE IS UNTESTED BY A HUMAN.** It is correct in principle and the bot finally wins,
-  but "point at the ground" may feel too direct/floaty compared to a stick. If it feels bad, the
-  knob is the 46-unit aim clamp and the 2.2-unit dead zone.
-- **PERFECT count dropped** (1/16 on drop 1 with the new aim): the bullseye ring is 0.4*R and the
-  magnet/assist now overshoots. Worth a look at the assist strength.
-- **Drone and laser VFX are still basic** — a drone is a box with discs, a laser is a bar. No
-  rotor blur, no beam impact sparks, no shadow on the ground.
-- **CHAIN is untuned**: the autopilot died at 4.9 s because it misses everything; a human number is
-  a guess. +1.15 s/gate may be too generous or too cruel.
-- **Levels 1-3 are still a pushover** and the scoring is still silly (20k on a normal drop vs a 7k
-  SKY RUN 3-star target). Untouched for three rounds.
-- **The whirlwind is still the weakest hazard** (five rounds now).
-- **No touch steering test**, and `window.__dbg()` is still in the file — keep it (it now also
-  reports clock/over/chain).
-- **The end cinematic still orbits a subject that is small in frame**; the pad is often off shot.
-
-Old rounds, still true: shockwaves are camera-facing rings; the camera rig must stay a shallow-ish
-look-down or the gates leave the frame; the menu backdrop is a low orbit looking up the column and
-must not go back to looking down; do not re-enable the speed streaks; the OFF-LINE warning must stay
-driven by the aim point and must not fire before the 1.6 s grace; the ground texture and far hills
-are done — do not "improve" the palette again.
+Old rounds, still true: shockwaves are camera-facing rings (do NOT put them on the ground plane);
+the camera rig must stay a shallow-ish look-down or the gates leave the frame; the menu backdrop
+is a low orbit looking up the column and must not go back to looking down; the OFF-LINE warning
+must stay driven by the aim point and must not fire before the 1.6 s grace; the ground texture and
+far hills are done — do not "improve" the palette again; keep `window.__dbg()` (follow bot needs
+`nscr`, `pad`, `chute`, `ended`).
