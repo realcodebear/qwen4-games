@@ -128,6 +128,7 @@ button.sm{font-size:15px;padding:8px 16px}
   <div class="chip" id="cleanChip" style="border-color:#8ad8ff;color:#d6f2ff;font-size:11px;padding:5px 9px">FLAWLESS <span class="v">+2500</span></div>
   <div class="chip warn" id="dustChip" style="display:none">DUST CLOSING!</div>
   <div class="chip" id="waveChip" style="display:none;border-color:#ffd166;color:#ffd166"></div>
+  <div class="chip" id="warmChip" style="display:none;border-color:#8ad8ff;color:#d6f2ff;font-size:11px;padding:5px 9px">WARM-UP <span class="v" id="warmV">0 m</span></div>
 </div>
 <div class="hud" id="right"><div id="scoreLbl">SCORE</div><div id="score">0</div>
   <div id="combo"></div><div id="cbar"><div id="comboBar"></div></div>
@@ -148,12 +149,13 @@ button.sm{font-size:15px;padding:8px 16px}
     <b>Space</b> jump &nbsp;<b>Shift</b> slide &nbsp;<b>Click</b>/<b>F</b> punch &nbsp;
     <b>E</b> dynamite &nbsp;<b>R</b> restart &nbsp;<b>Esc</b> pause<br>
     <span style="color:#8ad8ff">Brush past danger for CLOSE! and AIR! bonuses — the safe lane pays nothing.
-      Chain hits for combos, stay untouched for FLAWLESS +2500, and beat the three star scores.</span><br>
-    <span style="color:#ff9d7a">17 runs: hurdles, crate stacks, steam vents, coal, oil, barrels,
-      dark boxcars, trestle gaps — and new: <span style="color:#ffd166">swinging wrecks</span>,
-      <span style="color:#ffd166">torn decks</span>,
-      <span style="color:#ff8a6a">THE BULL</span> (stomp him — a punch only staggers) and the
-      <span style="color:#ff8a6a">THROWER</span> (outrun the red ring). Endless runs waves.</span>
+      Chain 10 events for a COMBO banner, stay untouched for FLAWLESS +2500, and beat the three star scores.</span><br>
+    <span style="color:#ffd166">Every run is four STAGES: gales, a posse surge, iron rain, a bull charge,
+      a gold drop and the RED LINE all fire part-way in — and the first few hundred metres are
+      a WARM-UP where hits cost you nothing but pride.</span><br>
+    <span style="color:#ff9d7a">17 runs: hurdles, crate stacks, steam vents, coal, oil, barrels, dark
+      boxcars, trestle gaps, swinging wrecks, torn decks, THE BULL, the THROWER — and the
+      LONG HAUL, an endless run that never stops changing.</span>
   </div>
   <div><button id="bPlay">RIDE &#9656;</button><button class="sm" id="bLevels">LEVELS</button></div>
 </div>
@@ -349,6 +351,10 @@ function sfx(k){
   else if(k==='star')   {[784,988,1318].forEach((f,i)=>setTimeout(()=>tone(f,0.22,'triangle',0.13),i*90));}
   else if(k==='clack')  {noise(0.055,0.1,150,0.9);tone(72,0.07,'sine',0.09,44);}
   else if(k==='step')   noise(0.035,0.055,900,1.6);
+  /* ROUND 9: the dust behind you was silent. A low double thump now beats faster the
+     closer it gets — the run has an audible pulse of danger. */
+  else if(k==='thump')  {tone(58,0.16,'sine',0.20,34);setTimeout(()=>tone(52,0.13,'sine',0.13,30),130);}
+  else if(k==='stage')  {[330,440,554].forEach((f,i)=>setTimeout(()=>tone(f,0.26,'sawtooth',0.09),i*70));}
 }
 /* ---- music: a sparse banjo-and-bass train rhythm, sequenced off the wheel clack
    so the score and the train never drift apart. Pentatonic, minor, western. ---- */
@@ -736,8 +742,13 @@ function updateRings(dt){
     b.t+=dt;const k=b.t/b.l;
     if(k>=1){b.live=false;b.m.visible=false;continue;}
     const e=1-Math.pow(1-k,2.6);
-    b.m.scale.setScalar(b.r*(0.25+e*1.9));
-    b.m.material.opacity*=(1-k*0.9);
+    /* ROUND 9: shockwave rings used to grow to 2.15x their radius, so a 3.2 m hurt ring
+       became a 7 m annulus lying flat 5 m under the lens — it filled the bottom third of
+       the frame with a salmon disc every time the rider was hit. Now they stay inside the
+       deck and fade out of the way. */
+    b.m.scale.setScalar(b.r*(0.25+e*0.85));
+    b.m.material.opacity*=(1-k*1.4);
+    if(b.m.material.opacity<0.02){b.live=false;b.m.visible=false;}
   }
 }
 function burst(sys,x,y,z,n,cfg){
@@ -822,6 +833,10 @@ const M={
   bandhat:new THREE.MeshStandardMaterial({color:0x1c1e2c,roughness:0.9}),
   sniper:new THREE.MeshStandardMaterial({color:0x3d4430,roughness:0.9}),
   goal:new THREE.MeshStandardMaterial({color:0x7ce38b,emissive:0x2f8f45,emissiveIntensity:1.2,roughness:0.5}),
+  /* ROUND 9: the "safe lane" marker used to be the same blazing green as the finish gate,
+     so a floating bright-green slab sat on the deck reading as a rendering bug. It is now
+     a painted chevron strip: dim, warm, and clearly part of the planks. */
+  lane:new THREE.MeshStandardMaterial({color:0x4e7a4a,emissive:0x1d3a1c,emissiveIntensity:0.5,roughness:0.9}),
   plank:new THREE.MeshStandardMaterial({color:0x7a5636,roughness:0.95}),
   // ---- round 3 content materials
   coal:new THREE.MeshStandardMaterial({color:0x3a3644,roughness:0.42,metalness:0.35}),
@@ -963,7 +978,10 @@ const Z0=-300,Z1=1900,WALLX=27;
         const x=s*(base+lean-inset*Math.pow(q,0.75)-gully(q));
         // ROUND 7: ~150 m x 55 m per texture tile. At the old 65x22 m the strata came out
         // 40 cm thick and the cliff read as polished wood grain instead of sandstone.
-        pos.push(x,y,wz);uvs.push(t*15+q*0.2,q*1.5);
+        /* ROUND 9: the smear. One tile was 147 m x 37 m, so every stratum in the texture
+           became a metre-thick painted streak across the whole cliff. The tile is now
+           ~19 m x ~11 m — the same rock, but at the scale you actually see it. */
+        pos.push(x,y,wz);uvs.push(t*72+q*0.2,q*3.1);
         // baked strata shading: bright cap-rock ledge lips, dark recessed bands, AO at the foot
         const lip=Math.pow(Math.max(0,Math.sin(bq*Math.PI)),0.6);
         const cr=0.55+0.45*Math.abs(Math.sin(q*7.2+wz*0.028+inset*0.5));
@@ -984,7 +1002,7 @@ const Z0=-300,Z1=1900,WALLX=27;
     g.setIndex(idx);g.computeVertexNormals();
     const wt=WALLTEX.clone();wt.needsUpdate=true;wt.wrapS=wt.wrapT=THREE.RepeatWrapping;wt.repeat.set(1,1);
     const mm=new THREE.MeshStandardMaterial({color:0xffffff,map:wt,roughness:1,metalness:0,
-      bumpMap:wt,bumpScale:1.5,vertexColors:true,side:THREE.DoubleSide});
+      bumpMap:wt,bumpScale:0.7,vertexColors:true,side:THREE.DoubleSide});
     const w=new THREE.Mesh(g,mm);w.frustumCulled=false;w.receiveShadow=false;scene.add(w);
     // ROUND 7: two distinct rock colours instead of one muddy tint mirrored on both sides
     TINT.push({m:mm,c:(n,p)=>lit?(p.wallLit||(n?0xb8aecb:0xe6c69a)):(p.wallShade||(n?0x6f7894:0x9aa6b8))});
@@ -1061,21 +1079,32 @@ const Z0=-300,Z1=1900,WALLX=27;
     const sd=Math.random()<.5?-1:1;
     m.position.set(sd*rnd(70,190),FLOOR+h/2-rnd(6,22),i*SPAN/14+rnd(0,20));addDecor(m);
   }
-  // telegraph poles with a lit lantern: the rhythm cue that sells the speed
-  const poleGeo=new THREE.BoxGeometry(0.24,4.6,0.24);
-  const armGeo=new THREE.BoxGeometry(1.5,0.16,0.16);
+  /* ROUND 9: the telegraph poles used to carry their cross-arm and a fat additive lantern
+     at 2.85 m above the deck — dead eye level — so the strongest repeating shape in the
+     game was a glowing Christian cross right in the player's face. They are now tall
+     masts: a skinny pole, the arm and lamp pushed well above the frame, a dimmer glow,
+     and they stand further out on the shoulder. */
+  const poleGeo=new THREE.BoxGeometry(0.2,7.6,0.2);
+  const armGeo=new THREE.BoxGeometry(1.9,0.13,0.13);
   for(let i=0;i<26;i++){
     const g=new THREE.Group();
-    g.scale.setScalar(1.55);
-    const p=new THREE.Mesh(poleGeo,M.rust);p.position.y=2.3;g.add(p);
-    const a=new THREE.Mesh(armGeo,M.rust);a.position.y=3.9;a.scale.set(1.5,1,1);g.add(a);
-    const l=new THREE.Mesh(G.sph,M.lamp);l.scale.setScalar(0.42);l.position.set(0,3.95,0);g.add(l);
+    g.scale.setScalar(1.5);
+    const p=new THREE.Mesh(poleGeo,M.rust);p.position.y=3.8;g.add(p);
+    for(let k=0;k<2;k++){
+      const a=new THREE.Mesh(armGeo,M.rust);a.position.y=6.5+k*0.75;
+      a.scale.set(1-k*0.28,1,1);g.add(a);
+      for(const sx of [-1,1]){
+        const ins=new THREE.Mesh(G.sph,M.pipe);ins.scale.setScalar(0.13);
+        ins.position.set(sx*(0.78-k*0.22),6.62+k*0.75,0);g.add(ins);
+      }
+    }
+    // one small caged lamp hung well above the deck line
+    const l=new THREE.Mesh(G.sph,M.lamp);l.scale.setScalar(0.3);l.position.set(0,6.2,0);g.add(l);
     const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:SOFT,color:0xffb060,
       blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:0.75}));
-    sp.scale.set(1.5,1.5,1);sp.material.opacity=0.55;sp.position.copy(l.position);g.add(sp);
-    // ROUND 7: on the causeway shoulder beside the track, not on the canyon floor —
-    // a pole that streaks past at eye level is the strongest speed cue in the game
-    g.position.set((i%2?7.4:-7.9),-3.2,i*SPAN/26);addDecor(g);
+    sp.scale.set(0.95,0.95,1);sp.material.opacity=0.34;sp.position.copy(l.position);g.add(sp);
+    g.rotation.z=rnd(-0.05,0.05);
+    g.position.set((i%2?9.2:-9.7),-3.2,i*SPAN/26);addDecor(g);
   }
   const cacGeo=new THREE.CylinderGeometry(0.42,0.5,4.6,7);
   const armG=new THREE.CylinderGeometry(0.3,0.34,2.2,6);
@@ -1335,7 +1364,9 @@ function makeCar(kind,ci,plain){
     // a bent iron rib poking out of the break so the hole reads as damage, not a hole in the floor
     for(const sx of [-1,1]){const b=addBox(g,M.rust,0.14,0.9,0.14,sx*(halfW*0.55),0.3,hole[0]-0.2,false);
       b.rotation.x=rnd(0.3,0.9);}
-    lip={a:hole[0],b:hole[1],hw:halfW-0.45};
+    // ROUND 9: the walkable strip has to sit inside the new curb clamp or the lip
+    // becomes unreachable and a torn deck turns into a jump-only gate.
+    lip={a:hole[0],b:hole[1],hw:halfW-0.60};
   }else if(kind==='swing'){
     /* ---- ROUND 8 NEW CAR: THE SWINGING WRECK. A loaded wrecking ball on a chain
        sweeps the whole deck on a slow pendulum. Time it and you walk past;
@@ -1432,7 +1463,8 @@ function makeCar(kind,ci,plain){
           addBox(g,i%2?M.crate:M.crate2,s,s,s,cx+rnd(-.1,.1),0.5+Math.floor(i/2)*1.04,z+rnd(-.55,.55));}
         obs.push({kind:'crate',x:cx,z,hw:0.82,hd:0.9,y0:0,y1:2.0});
         // green, not hazard yellow: this one marks the OPEN lane, not a threat
-        addBox(g,M.goal,halfW*0.62,0.1,0.34,-side*halfW*0.5,0.04,z,false);
+        for(let k=0;k<3;k++)
+          addBox(g,M.lane,halfW*0.2,0.06,0.3,-side*halfW*(0.34+k*0.22),0.03,z,false);
       }else{
         // ---- HURDLE: a rail across the whole deck. Jump it or eat it.
         addBox(g,M.plank,halfW*1.68,0.17,0.24,0,0.58,z,false);
@@ -1598,15 +1630,17 @@ const P={grp:new THREE.Group(),x:0,y:0,z:6,vx:0,vy:0,grounded:true,slide:0,punch
   const buckle=new THREE.Mesh(G.box,M.gold);buckle.scale.set(0.13,0.13,0.08);buckle.position.set(0,0.99,0.26);g.add(buckle);
   // gun holster on the right hip
   const hol=new THREE.Mesh(G.box,M.boot);hol.scale.set(0.16,0.26,0.18);hol.position.set(0.3,0.86,-0.04);g.add(hol);
-  // --- head, bandana, hat
-  const h=new THREE.Mesh(G.sph,M.skin);h.scale.setScalar(0.44);h.position.y=1.74;h.castShadow=true;g.add(h);
-  const bn=new THREE.Mesh(new THREE.CylinderGeometry(0.26,0.3,0.16,10),M.red);bn.position.y=1.62;g.add(bn);
-  const tail=new THREE.Mesh(G.box,M.red);tail.scale.set(0.1,0.34,0.05);tail.position.set(0,1.5,-0.26);
-  g.add(tail);g.userData.tail=tail;
-  const brim=new THREE.Mesh(new THREE.CylinderGeometry(0.44,0.47,0.05,16),M.hat);brim.position.y=1.9;
-  brim.castShadow=true;g.add(brim);
-  const crown=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.25,0.3,16),M.hat);crown.position.y=2.05;g.add(crown);
-  const hb=new THREE.Mesh(new THREE.CylinderGeometry(0.255,0.255,0.07,16),M.gold);hb.position.y=1.94;g.add(hb);
+  /* ROUND 9: head, bandana and hat now live in one pivot so the whole silhouette can
+     bank and lag behind the strafe instead of the body sliding under a rigid head. */
+  const hd=new THREE.Group();hd.position.y=1.5;g.add(hd);g.userData.head=hd;
+  const h=new THREE.Mesh(G.sph,M.skin);h.scale.setScalar(0.44);h.position.y=0.24;h.castShadow=true;hd.add(h);
+  const bn=new THREE.Mesh(new THREE.CylinderGeometry(0.26,0.3,0.16,10),M.red);bn.position.y=0.12;hd.add(bn);
+  const tail=new THREE.Mesh(G.box,M.red);tail.scale.set(0.1,0.34,0.05);tail.position.set(0,0,-0.26);
+  hd.add(tail);g.userData.tail=tail;
+  const brim=new THREE.Mesh(new THREE.CylinderGeometry(0.44,0.47,0.05,16),M.hat);brim.position.y=0.4;
+  brim.castShadow=true;hd.add(brim);
+  const crown=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.25,0.3,16),M.hat);crown.position.y=0.55;hd.add(crown);
+  const hb=new THREE.Mesh(new THREE.CylinderGeometry(0.255,0.255,0.07,16),M.gold);hb.position.y=0.44;hd.add(hb);
   // --- arms: coat sleeves with bare hands
   for(const s of [-1,1]){
     const piv=new THREE.Group();piv.position.set(s*0.36,1.46,0);g.add(piv);
@@ -1646,7 +1680,10 @@ function startLevel(i){
   Object.assign(S,{hearts:3,loot:0,got:0,down:0,score:0,combo:0,comboT:0,dist:0,rearZ:-34,rearGap:38,
     hitstop:0,shake:0,wind:0,windT:rnd(3,6),windDir:1,windOn:0,run:0,t:0,fell:0,time:0,danger:0,
     bombs:1,spd:L.speed,oilRoll:0,onOil:0,peak:0,ts:1,starN:0,dare:0,clean:true,
-    mScore:1,wave:'',waveT:L.waves?8:0});
+    warm:warmMetres(i),
+    mScore:1,wave:'',waveC:'#ffd166',waveT:L.waves?8:0,stage:0,red:0,rank:'',best0:save.best[i]||0,
+    stBase:warmMetres(i)+60,stNext:warmMetres(i)+60,
+    takedowns:0,nearMisses:0,goldGot:0});
   const wc=$('waveChip');if(wc)wc.style.display='none';
   $('cleanChip').className='chip';
   $('cleanChip').innerHTML='FLAWLESS <span class="v">+2500</span>';
@@ -1863,8 +1900,10 @@ function buildLevelList(){
   const el=$('lvls');el.innerHTML='';
   LEVELS.forEach((L,i)=>{
     const ok=L.endless?(ALL||i<=RUNS&&(save.stars[i-1]||0)>0):unlocked(i),st=save.stars[i]||0;
+    const rk=save.ranks&&save.ranks[i];
     const d=document.createElement('div');d.className='lv'+(ok?'':' lock')+(L.endless?' endless':'');
-    d.innerHTML='<div class="n">'+(L.endless?'BONUS MODE':'RUN '+(i+1))+(ALL&&!ok?' · ':'')+'</div><div class="t">'+L.name+
+    d.innerHTML='<div class="n">'+(L.endless?'BONUS MODE':'RUN '+(i+1))+(ALL&&!ok?' · ':'')+
+      (rk?'<span style="float:right;color:'+RANKCOL[rk]+';font-weight:bold">'+rk+'</span>':'')+'</div><div class="t">'+L.name+
       '</div><div class="st">'+(L.endless?('∞'):'<span class="on">★</span>'.repeat(st)+'<span class="off">★</span>'.repeat(3-st))+'</div>'+
       '<div class="n" style="margin-top:3px">'+(save.best[i]?('best '+save.best[i]):(ok?(L.endless?'endless':L.dist+' m'):'locked'))+'</div>'+
       (L.endless?'':('<div class="n" style="color:#ffd166">★★★ at '+starTargets(L)[2]+'</div>'))+
@@ -1873,17 +1912,55 @@ function buildLevelList(){
     el.appendChild(d);
   });
 }
-/* what to chase next run — the "one more try" hook on every panel */
+/* ROUND 9: the panel now shows the SCORECARD — every objective, ticked or crossed — plus
+   a rank letter, so a run ends with something to beat rather than a number. */
+function rankOf(stars,win,done){
+  if(!win)return stars>=2?'C':'D';
+  if(stars>=3&&done>=7)return 'S';
+  if(stars>=3)return 'A';
+  if(stars>=2||done>=5)return 'B';
+  return 'C';
+}
+const RANKCOL={S:'#ffe08a',A:'#7ce38b',B:'#8ad8ff',C:'#ffb060',D:'#ff8a6a'};
+function scorecardHTML(L,stars,win){
+  const t=starTargets(L);
+  const rows=[];
+  const row=(ok,label,val)=>rows.push('<div style="display:flex;justify-content:space-between;'+
+    'gap:14px;font-size:13.5px;padding:2px 0;border-bottom:1px solid rgba(255,190,110,.14)">'+
+    '<span style="color:'+(ok?'#c9ffd4':'#e6c79c')+'">'+(ok?'&#10004;':'&#10007;')+' '+label+'</span>'+
+    '<span style="color:'+(ok?'#7ce38b':'#ffb060')+';font-weight:bold">'+val+'</span></div>');
+  if(L.endless){
+    row(S.dist>=600,'SURVIVED 600 m',Math.floor(S.dist)+' m');
+    row(S.dist>=1400,'REACHED 1400 m',Math.floor(S.dist)+' m');
+    row(S.dist>=2500,'MADE 2500 m',Math.floor(S.dist)+' m');
+    row(S.nearMisses>=25,'25 CLOSE CALLS',S.nearMisses);
+    row(S.down>=8,'8 TAKEDOWNS',S.down);
+  }else{
+    row(S.loot>=L.loot,'LOOT QUOTA',S.loot+' / '+L.loot);
+    row(S.score>=t[0],'STAR 1 &middot; '+t[0],S.score);
+    row(S.score>=t[1],'STAR 2 &middot; '+t[1],S.score);
+    row(S.score>=t[2],'STAR 3 &middot; '+t[2],S.score);
+    row(S.down>=Math.ceil(L.band*1.5),'TAKE DOWN '+Math.ceil(L.band*1.5)+' BANDITS',S.down);
+    row(S.nearMisses>=15,'15 CLOSE CALLS',S.nearMisses);
+    row(win&&S.clean,'FLAWLESS — no heart lost','+'+(win&&S.clean?2500:0));
+    row(win,'REACHED THE GREEN GATE',Math.floor(S.dist)+' / '+L.dist+' m');
+  }
+  const done=rows.filter(r=>r.indexOf('&#10004;')>=0).length;
+  S.rankDone=done;
+  return '<div style="font-size:11px;letter-spacing:3px;color:#ffb060;margin:8px 0 2px">'+
+    'OBJECTIVES '+done+' / '+rows.length+'</div>'+
+    '<div style="margin:2px auto 4px;max-width:430px;text-align:left">'+rows.join('')+'</div>';
+}
 function nextGoalHTML(L,win){
   const bits=[];
   if(!L.endless){
     const t=starTargets(L),n=starsNow();
-    if(n<3&&win)bits.push('<b style="color:#ffd166">'+(t[n]-S.score)+'</b> more points for ★3');
+    if(n<3)bits.push('<b style="color:#ffd166">'+Math.max(0,t[n]-S.score)+'</b> more points for &#9733;'+(n+1));
     if(S.loot<L.loot)bits.push('grab all <b>'+L.loot+'</b> bags (you got '+S.loot+')');
-    else bits.push('quota met — beat <b>'+t[2]+'</b> for three stars');
+    if(!S.clean)bits.push('go <b>FLAWLESS</b> for +2500');
   }else bits.push('long-haul stars at 600 / 1400 / 2500 m');
-  const b=save.best[S.li]||0;
-  if(b)bits.push('your best here is <b>'+b+'</b>');
+  const b=S.best0||0;
+  if(b)bits.push('best here <b>'+b+'</b>');
   return '<div style="font-size:13px;margin-top:9px;color:#e6c79c;line-height:1.6">'+bits.join(' &nbsp;·&nbsp; ')+'</div>';
 }
 function endPanel(win){
@@ -1903,28 +1980,35 @@ function endPanel(win){
     if(S.loot<L.loot)stars=Math.min(stars,2);           // missing the quota caps you at two
     save.stars[S.li]=Math.max(save.stars[S.li]||0,stars);
   }
+  $('pstats').innerHTML=scorecardHTML(L,stars,win)+nextGoalHTML(L,win);
+  const rank=rankOf(stars,win,S.rankDone||0);
+  let rec=false;
   if(win||L.endless){
-    const rec=S.score>(save.best[S.li]||0);
-    save.best[S.li]=Math.max(save.best[S.li]||0,S.score);saveNow();
-    if(rec&&L.endless)$('ptitle').textContent='NEW LONG-HAUL RECORD';
+    rec=S.score>(S.best0||0);
+    save.best[S.li]=Math.max(save.best[S.li]||0,S.score);
+    if(!save.ranks)save.ranks=[];
+    const R=['D','C','B','A','S'],old=R.indexOf(save.ranks[S.li]||'D');
+    if(R.indexOf(rank)>old)save.ranks[S.li]=rank;
+    saveNow();
   }
   $('ptag').textContent=win?'RUN COMPLETE':(L.endless?'THE RIDE ENDED':'RUN LOST');
-  $('ptitle').textContent=win?'YOU MADE THE DROP':(S.hearts<=0?'THROWN FROM THE TRAIN':'SWALLOWED BY THE DUST');
+  $('ptitle').textContent=(rec?'NEW RECORD — ':'')+(win?'YOU MADE THE DROP':
+    (S.hearts<=0?'THROWN FROM THE TRAIN':'SWALLOWED BY THE DUST'));
   $('stars').innerHTML=[0,1,2].map(i=>i<stars
     ?'<span class="on" style="animation-delay:'+(i*0.16)+'s">&#9733;</span>'
-    :'<span class="off">&#9733;</span>').join('');
-  $('pstats').innerHTML='Score <b style="color:#ffd166">'+S.score+'</b> &nbsp;·&nbsp; '+(L.endless?'Bags':'Loot')+' '+S.loot+
-    (L.endless?'':'/'+L.loot)+' &nbsp;·&nbsp; Takedowns '+S.down+
-    '<br>Distance '+Math.floor(S.dist)+' m'+(L.endless?'':' / '+L.dist+' m')+
-    (L.endless&&save.best[S.li]?' &nbsp;·&nbsp; best '+save.best[S.li]:'')+
-    (win?'':' &nbsp;·&nbsp; <span style="color:#ff9d7a">try again — it is one key away</span>')+
-    nextGoalHTML(L,win);
-  $('bNext').style.display=(win&&!L.endless&&S.li<RUNS-1)?'':(L.endless?'none':'none');
+    :'<span class="off">&#9733;</span>').join('')+
+    '<div style="font-size:14px;letter-spacing:5px;color:'+RANKCOL[rank]+
+    ';margin-top:2px;text-shadow:0 2px 0 #2a1204">RANK '+rank+'</div>';
+  $('bNext').style.display=(win&&!L.endless&&S.li<RUNS-1&&unlocked(S.li+1))?'':'none';
   $('bRetry').textContent=win?'RUN AGAIN ▸':'RETRY ▸';
   setMode('panel');
   sfx(win?'win':'lose');
-  if(win)for(let i=0;i<4;i++)setTimeout(()=>burst(SPARK,P.x+rnd(-3,3),3+rnd(0,2),P.z+rnd(-4,4),26,
-    {s0:2,s1:9,u0:2,u1:9,r:0.3,z0:0.3,z1:0.8,l0:0.7,l1:1.5,g:7,d:0.6,cols:[C1,C3,C6,C2]}),i*130);
+  if(win||rec){
+    if(rec)setTimeout(()=>{sfx('gold');waveBanner('NEW RECORD','#ffe08a',L.name.toUpperCase());},700);
+    for(let i=0;i<5;i++)setTimeout(()=>burst(SPARK,P.x+rnd(-5,5),4+rnd(0,3),P.z+rnd(-6,10),30,
+      {s0:2,s1:10,u0:2,u1:10,r:0.3,z0:0.3,z1:0.9,l0:0.8,l1:1.6,g:7,d:0.6,cols:[C1,C3,C6,C2]}),i*140);
+    S.shake=0.5;
+  }
 }
 
 /* ============================ INPUT ============================ */
@@ -2023,7 +2107,7 @@ function doPunch(){
    This is the risk/reward engine — the safe middle lane earns nothing. */
 function nearMiss(o,wz){
   const air=o.nair;
-  S.combo++;S.comboT=4.2;
+  S.combo++;S.comboT=4.2;S.nearMisses=(S.nearMisses||0)+1;
   const n=(air?180:70)*comboMult();
   const side=(o.x>P.x?1:-1)*(o.hw+0.9);
   addScore(n,P.x+side*0.6,1.6,wz,(air?'AIR! +':'CLOSE! +')+n,air?'#8ad8ff':'#ffe08a');
@@ -2050,8 +2134,37 @@ function takedown(b,c,wx,wz){
   ring(wx,wz,2.6,0.55,0xffd166,0.34);ring(wx,wz,1.4,0.4,0xfff3d0,0.22);
   updateHUD();
 }
+/* ROUND 9: the warm-up. Levels used to be able to take two hearts off you inside the
+   first 120 m, before the player had learned a single verb. The first stretch of every
+   run is now a scrape zone: hits still hurt, still shove you, still pay — but they cost
+   no heart, and the HUD counts the metres down so you know when the train starts to
+   care. */
+function warmMetres(li){return li<3?320:(li<7?200:(li<11?110:0));}
+/* put the rider back on the deck after a fall — independent of whether it cost a heart,
+   otherwise a warm-up scrape over a gap leaves him falling through the canyon forever */
+function recoverFall(){
+  P.y=2.6;P.vy=0;P.x=0;P.grounded=false;
+  P.z=Math.max(P.z,S.rearZ+9);
+  let tries=0;while(!groundAt(P.z,0)&&tries++<80)P.z+=1.2;
+  P.inv=Math.max(P.inv,1.6);
+  burst(DUST,P.x,0.4,P.z,18,{s0:1.5,s1:5,u0:0.5,u1:3,r:0.3,z0:0.3,z1:0.7,l0:0.5,l1:1.0,g:2,d:1.6,cols:[C4,C3]});
+  S.ts=0.5;
+}
 function hurt(reason){
   if(P.inv>0||S.mode!=='play')return;
+  if(S.warm>0){
+    S.warm=Math.max(0,S.warm-40);
+    S.combo=0;P.inv=1.1;S.shake=Math.min(1,S.shake+0.4);
+    P.vx+=(P.x>0?-1:1)*4.5;rollT=rnd(-0.05,0.05);
+    $('flash').style.opacity=0.16;setTimeout(()=>{$('flash').style.opacity=0;},60);
+    burst(SPARK,P.x,1.2,P.z,14,{s0:2,s1:6,u0:0,u1:4,r:0.16,z0:0.1,z1:0.24,l0:0.3,l1:0.6,g:9,d:0.6,cols:[C2,C3]});
+    burst(DUST,P.x,0.6,P.z,8,{s0:1,s1:3,u0:0.4,u1:2,r:0.24,z0:0.24,z1:0.5,l0:0.4,l1:0.8,g:2,d:1.4,cols:[C4,C3]});
+    ring(P.x,P.z,2.4,0.4,0xffcf8a,0.3);
+    addScore(40,P.x,2.2,P.z,'SCRAPE! +40','#ffd166');
+    popText(P.x,2.7,P.z,'WARM-UP — no heart lost','#ffe0ac');
+    if(reason==='FELL OFF')recoverFall();
+    sfx('hit');updateHUD();return;
+  }
   if(S.clean){S.clean=false;$('cleanChip').classList.add('warn');
     $('cleanChip').innerHTML='FLAWLESS <span class="v">LOST</span>';
     popText(P.x,2.9,P.z,'FLAWLESS RUN LOST','#ff9d7a');}
@@ -2065,12 +2178,8 @@ function hurt(reason){
   popText(P.x,2.4,P.z,reason,'#ff8a6a');
   updateHUD();
   if(S.hearts<=0){endPanel(false);return;}
-  if(reason==='FELL OFF'){
-    P.y=2.6;P.vy=0;P.x=0;P.grounded=false;
-    P.z=Math.max(P.z,S.rearZ+9);
-    let tries=0;while(!groundAt(P.z,0)&&tries++<60)P.z+=1.2;
-    P.inv=2.2;
-  }else{P.vy=3.2;P.z-=1.1;}
+  if(reason==='FELL OFF')recoverFall();
+  else{P.vy=3.2;P.z-=1.1;}
 }
 function fellOff(){
   if(P.y<-2.5)return;
@@ -2425,22 +2534,31 @@ function scrollDecor(d,pz,dz){
 /* ==================== ROUND 8: ENDLESS WAVES ====================
    The Long Haul used to be one generator and a speed ramp. It is now a ladder of
    named modifiers: every ~16 s the run changes shape and tells you what changed. */
+/* ROUND 9: one ladder of named events, used by BOTH endless (on a timer) and every
+   run level (on distance). A 2 km run used to be the same pressure from 0 to 2000 m. */
 const WAVES=[
- {n:'DOUBLE OR NOTHING',c:'#ffd166',f(){S.mScore=2;}},
- {n:'GALE HEAD-ON',c:'#8ad8ff',f(){S.windOn=99;S.wind=1.5;S.windDir=Math.random()<.5?-1:1;sfx('wind');}},
- {n:'POSSE SURGE',c:'#ff8a6a',f(){waveSpawn('band');}},
- {n:'IRON RAIN',c:'#ffb060',f(){waveSpawn('drum');}},
- {n:'BULL CHARGE',c:'#ff6a4a',f(){waveSpawn('bull');}}
+ {n:'DOUBLE OR NOTHING',c:'#ffd166',f(){S.mScore=2;},hold:12},
+ {n:'GALE HEAD-ON',c:'#8ad8ff',f(){S.windOn=99;S.wind=1.5;S.windDir=Math.random()<.5?-1:1;sfx('wind');},hold:9},
+ {n:'POSSE SURGE',c:'#ff8a6a',f(){waveSpawn('band');waveSpawn('band');},hold:11},
+ {n:'IRON RAIN',c:'#ffb060',f(){waveSpawn('drum');},hold:11},
+ {n:'BULL CHARGE',c:'#ff6a4a',f(){waveSpawn('bull');},hold:11},
+ {n:'THE GOLD DROP',c:'#ffe08a',f(){waveSpawn('gold');},hold:11},
+ {n:'RED LINE',c:'#ff4a3a',f(){S.mScore=1.6;S.red=1;waveSpawn('band');},hold:13}
 ];
-function waveBanner(txt,col){
+/* where in the run each stage fires, as a fraction of the total distance */
+const STAGE_AT=[0.20,0.42,0.63,0.84];
+function waveBanner(txt,col,tag){
   let b=$('waveb');
   if(!b){b=document.createElement('div');b.id='waveb';
-    b.style.cssText='position:fixed;top:16%;left:50%;transform:translateX(-50%);z-index:5;'+
-      'pointer-events:none;font-size:34px;font-weight:bold;letter-spacing:4px;'+
+    b.style.cssText='position:fixed;top:14%;left:50%;transform:translateX(-50%);z-index:5;'+
+      'pointer-events:none;text-align:center;font-size:36px;font-weight:bold;letter-spacing:4px;'+
       'text-shadow:0 4px 0 #4a1c00,0 0 26px rgba(0,0,0,.8);opacity:0;transition:opacity .25s';
     document.body.appendChild(b);}
-  b.textContent=txt;b.style.color=col;b.style.opacity=1;
-  clearTimeout(b._t);b._t=setTimeout(()=>{b.style.opacity=0;},2200);
+  b.innerHTML=(tag?'<div style="font-size:15px;letter-spacing:6px;opacity:.85">'+tag+
+    '</div>':'')+txt;
+  b.style.color=col;b.style.opacity=1;
+  b.style.transform='translateX(-50%) scale(1)';
+  clearTimeout(b._t);b._t=setTimeout(()=>{b.style.opacity=0;},2300);
 }
 function waveSpawn(what){
   // drop the new trouble on the next car the player has not reached yet
@@ -2459,6 +2577,19 @@ function waveSpawn(what){
     }
     return;
   }
+  if(what==='gold'){
+    // a scatter of gold bars down the next two cars: a reward stage, not a threat
+    for(const c of cars){
+      if(c.z0<P.z+8)continue;
+      for(let i=0;i<2;i++){
+        const gz=rnd(2.5,c.len-1.5);
+        const it=makeItem('gold',rnd(-halfW*0.5,halfW*0.5),2.55,gz);
+        c.grp.add(it.mesh);c.items.push(it);
+      }
+      if(cars.filter(q=>q.z0>P.z+8).indexOf(c)>1)break;
+    }
+    return;
+  }
   const n=what==='bull'?2:3;
   for(let i=0;i<n;i++){
     const et=what==='bull'?'bull':pickFoe(S.lvl);
@@ -2469,25 +2600,44 @@ function waveSpawn(what){
       wind:0,lunge:0,sharp:et==='sharp',aim:0,cool:rnd(.8,2),hit:0,type:et,wind2:0});
   }
 }
+function fireStage(w,tag){
+  w.f();
+  S.wave=(tag?tag+' · ':'')+w.n;S.waveC=w.c;S.waveT=w.hold||11;
+  waveBanner(w.n,w.c,tag);sfx('star');
+  S.shake=Math.min(1.2,S.shake+0.3);
+  $('goldflash').style.opacity=0.16;setTimeout(()=>{$('goldflash').style.opacity=0;},120);
+  addScore(200,P.x,3.0,P.z+4,(tag?tag.toUpperCase()+' ':'')+'BONUS +200','#ffd166');
+  burst(SPARK,P.x,2.4,P.z+2,26,{s0:2,s1:9,u0:1,u1:7,r:0.14,z0:0.1,z1:0.3,l0:0.5,l1:1.0,
+    g:6,d:0.6,cols:[C1,C3,C2]});
+}
+function clearStage(){
+  if(S.mScore>1)S.mScore=1;
+  S.red=0;S.wave='';
+}
 function updateWaves(dt){
   const L=S.lvl;
-  if(!L.waves)return;
-  if(S.waveT===undefined)S.waveT=8;
-  S.waveT-=dt;
-  if(S.waveT<=0){
-    const w=WAVES[rndi(0,WAVES.length-1)];
-    S.wave=w.n;S.waveT=rnd(14,19);
-    w.f();waveBanner(w.n,w.c);sfx('star');
-    $('goldflash').style.opacity=0.16;setTimeout(()=>{$('goldflash').style.opacity=0;},120);
-    addScore(150,P.x,3.0,P.z+4,'WAVE BONUS +150','#ffd166');
+  if(S.waveT>0){S.waveT-=dt;if(S.waveT<=0)clearStage();}
+  if(L.endless){
+    if(S.waveT===undefined)S.waveT=8;
+    if(S.waveT<=0)fireStage(WAVES[rndi(0,WAVES.length-1)],'');
+    return;
   }
-  if(S.waveT<13.5&&S.mScore){S.mScore=1;S.wave='';}
+  /* ROUND 9: every run is now four named stages. The pressure ladder is the same one
+     endless uses, so a 2 km run has a shape instead of a flat difficulty. */
+  /* ROUND 9: stages are spread over the part of the run AFTER the warm-up, so a 520 m
+     tutorial does not throw its first modifier at 104 m and a 2.2 km haul gets four. */
+  if(S.stNext===undefined){S.stNext=S.stBase||200;S.stage=0;}
+  if(S.stNext<=L.dist-30&&S.dist>=S.stNext){
+    S.stage++;
+    fireStage(WAVES[(S.stage-1)%WAVES.length],'STAGE '+S.stage);
+    S.stNext+=Math.max(90,(L.dist-S.stBase)/4);
+  }
 }
 function update(dt){
   const L=S.lvl;
   // endless: the consist keeps picking up speed the further you run
   if(L.endless){S.spd=L.speed+Math.min(16,S.dist*0.0055);S.dist=Math.max(S.dist,P.z-6);}
-  else S.spd=L.speed;
+  else S.spd=L.speed*(S.red?1.14:1);
   const sp=S.spd;
   // ---- input
   let ax=0;
@@ -2529,7 +2679,9 @@ function update(dt){
   P.x+=P.vx*dt;
   // the deck has a curb: you can never stroll off the side by accident,
   // falls come from broken gaps and shoves, which is what makes them fair
-  const lim=halfW-0.1;
+  /* ROUND 9: the curb clamp used to let the rider walk straight through the handrail,
+     so at the edge of the deck he was half inside a metal post. Pulled in. */
+  const lim=halfW-0.46;
   if(P.x>lim){P.x=lim;if(P.vx>2.5){P.vx*=-0.25;S.shake=Math.min(1,S.shake+0.1);}}
   if(P.x<-lim){P.x=-lim;if(P.vx<-2.5){P.vx*=-0.25;S.shake=Math.min(1,S.shake+0.1);}}
   P.face=lerp(P.face,axc*0.34,1-Math.exp(-dt/0.08));
@@ -2540,8 +2692,20 @@ function update(dt){
     else{
       P.coyote=0.11;
       P.y=0;
-      if(Math.random()<dt*22)burst(DUST,P.x+rnd(-.3,.3),0.06,P.z+rnd(-.4,.4),1,
-        {s0:0.4,s1:1.1,u0:0.1,u1:0.7,r:0.1,z0:0.15,z1:0.35,l0:0.3,l1:0.6,g:0.6,d:1.8,cols:[C4]});
+      /* ROUND 9: the deck answers your feet. Sprinting throws a proper rooster tail of
+         dust backwards and outwards from the trailing boot, and a hard strafe sprays
+         sideways — the plank surface now reacts to what the rider is doing. */
+      const paceK=pace0>1.15?2.6:(pace0<0.9?1.5:1.8);
+      if(Math.random()<dt*26*paceK){
+        const sd=-Math.sign(P.vx||1);
+        DUST.spawn(P.x+sd*0.22,0.06,P.z+0.5,sd*rnd(0.2,1.2),rnd(0.3,1.1),-sp*rnd(0.05,0.18),
+          C4,rnd(0.4,0.9),rnd(0.35,0.7),0.4,1.9);
+        if(pace0>1.15)DUST.spawn(P.x+rnd(-.3,.3),0.05,P.z+0.6,rnd(-0.8,0.8),rnd(0.3,1.2),-sp*0.12,
+          C8,rnd(0.45,1.0),rnd(0.4,0.8),0.6,1.7);
+      }
+      if(Math.abs(P.vx)>3&&Math.random()<dt*30)
+        burst(DUST,P.x-Math.sign(P.vx)*0.3,0.06,P.z,2,{s0:0.5,s1:2.4,u0:0.2,u1:1.1,r:0.1,z0:0.1,z1:0.3,
+          l0:0.3,l1:0.6,g:1.2,d:1.5,cols:[C4,C3]});
     }
   }
   if(!P.grounded){
@@ -2568,6 +2732,9 @@ function update(dt){
   P.punch=Math.max(0,P.punch-dt);
   if(P.slide>0.5&&P.grounded&&Math.random()<dt*30)
     burst(DUST,P.x,0.06,P.z-0.3,1,{s0:0.5,s1:2,u0:0.2,u1:1,r:0.1,z0:0.2,z1:0.5,l0:0.3,l1:0.6,g:1,d:2,cols:[C4,C3]});
+  if(S.warm>0){S.warm=Math.max(0,S.warm-sp*dt);
+    if(S.warm<=0){showHint('Warm-up over — from here every hit costs a heart');sfx('warn');
+      waveBanner('NO MORE MERCY','#ff8a6a','THE TRAIN STARTS TO CARE');}}
   /* ---- dust wall. ROUND 6 — THE SIGN WAS BACKWARDS.
      The old line was `(1-pace)*sp*dt`, so SPRINTING shrank the gap and BRAKING opened it:
      the one key the whole game tells you to hold was quietly killing you, and it is why
@@ -2585,6 +2752,8 @@ function update(dt){
         C4,rnd(2.5,5.5),rnd(.8,1.6),0,0.4);
     }
     if(Math.random()<dt*3*S.danger)S.shake=Math.min(1,S.shake+0.16*S.danger);
+    S.thumpT=(S.thumpT||0)-dt;
+    if(S.thumpT<=0){S.thumpT=lerp(1.15,0.34,clamp(S.danger,0,1));sfx('thump');}
     if(S.rearGap<3){S.rearGap=22;P.inv=0;hurt('CAUGHT BY THE DUST');}
   }
   // ---- wind gusts
@@ -2599,6 +2768,16 @@ function update(dt){
   }else $('windChip').style.display='none';
   // ---- combo timer
   if(S.comboT>0){S.comboT-=dt;if(S.comboT<=0&&S.combo){S.combo=0;updateHUD();}}
+  // ---- combo milestone: every 10 chained events the run throws a banner and pays out
+  if(S.combo>=10&&!(S.comboM||0)){
+    S.comboM=Math.floor(S.combo/10);
+    const nm=S.comboM===1?'RIDICULOUS':(S.comboM===2?'UNSTOPPABLE':'LEGEND OF THE IRON');
+    addScore(300*S.comboM,P.x,3.2,P.z+4,nm+' x'+S.combo,' #ffe08a'.trim());
+    waveBanner(nm,'#ffe08a','COMBO x'+S.combo);sfx('gold');
+    $('goldflash').style.opacity=0.22;setTimeout(()=>{$('goldflash').style.opacity=0;},120);
+    S.shake=Math.min(1.2,S.shake+0.35);
+  }
+  if(S.combo<5)S.comboM=0;
   // ---- the train has a rhythm: wheel clacks under the wind bed, boots on the planks
   clackT-=dt;
   if(clackT<=0){clackT=clamp(9.5/(sp*pace),0.1,0.6);sfx('clack');musicTick(clackT,sp*pace);}
@@ -2963,8 +3142,18 @@ function update(dt){
   P.grp.scale.set(sxz,sy,sxz);
   P.grp.position.y=P.y+sq*0.10;
   P.grp.rotation.x=sq*0.34+(P.grounded?0:clamp(-P.vy*0.014,-0.18,0.22));
-  P.grp.rotation.z=-P.vx*0.028;
-  P.grp.rotation.y=P.face+sq*0.5;
+  /* ROUND 9: he used to stand bolt upright through every strafe, so at 25 m/s a hard cut
+     across the cars looked like a sliding mannequin. The whole body now banks into the
+     move, the coat trails behind it, and the hat lags a beat further. */
+  const lean=clamp(P.vx/7,-1,1);
+  P.grp.rotation.z=-lean*0.16-sq*0.0;
+  P.grp.rotation.y=P.face+lean*0.30+sq*0.5;
+  if(P.grp.userData.tail){
+    P.grp.userData.tail.rotation.z=lerp(P.grp.userData.tail.rotation.z,
+      -lean*0.55+Math.sin(S.t*13)*0.16,1-Math.exp(-dt/0.09));
+  }
+  if(P.grp.userData.head)
+    P.grp.userData.head.rotation.z=lerp(P.grp.userData.head.rotation.z,-lean*0.22,1-Math.exp(-dt/0.12));
   if(P.grp.userData.leg1){
     const amp=P.grounded?(1-sq)*0.85:0.34;
     P.grp.userData.leg1.rotation.x=run*amp-sq*1.15;
@@ -3036,9 +3225,13 @@ function updateHUDLight(){
   $('dustbar').style.opacity=(S.danger).toFixed(2);
   $('dustbar').style.transform='scaleY('+(1+S.danger*5).toFixed(2)+')';
   $('dustChip').style.display=S.danger>0.3?'flex':'none';
+  const wcm=$('warmChip');
+  if(wcm){const on=S.warm>0&&S.mode==='play';wcm.style.display=on?'flex':'none';
+    if(on)$('warmV').textContent=Math.ceil(S.warm)+' m';}
   const wch=$('waveChip');
   if(wch){const on=!!S.wave;wch.style.display=on?'flex':'none';
-    if(on&&wch.textContent!==S.wave)wch.textContent='⚡ '+S.wave;}
+    if(on){if(wch.textContent!=='⚡ '+S.wave)wch.textContent='⚡ '+S.wave;
+      wch.style.borderColor=S.waveC||'#ffd166';wch.style.color=S.waveC||'#ffd166';}}
   const pct=clamp(S.dist/S.lvl.dist,0,1);
   $('fill').style.width=(pct*100).toFixed(1)+'%';
   $('train').style.left='calc('+(pct*100).toFixed(1)+'% - 9px)';
