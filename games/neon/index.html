@@ -765,9 +765,15 @@ camera.position.set(0, 4, 9);
    same mid-grey, which is why the car never read as a shape no matter how the
    materials were tuned. The rig is now a hard 3-point setup with real
    falloff: violet key, cyan rim, a small white top kick, almost no fill. */
-scene.add(new THREE.HemisphereLight(0x4a54ff, 0x0e0022, 0.22));
-const keyLight = new THREE.DirectionalLight(0xa45cff, 1.85); keyLight.position.set(-7, 5, 5); scene.add(keyLight);
-const rimLight = new THREE.DirectionalLight(0x5cf0ff, 1.95); rimLight.position.set(9, 3, -9); scene.add(rimLight);
+scene.add(new THREE.HemisphereLight(0x4a54ff, 0x0e0022, 0.16));
+/* R27: the rig was four roughly-equal lights, so every facet of the hull
+   landed in the same value band and the car was a flat blue slab no matter
+   what the paint was set to. It is now a hard two-colour key/rim: a hot
+   magenta key raking the left flank and a cyan rim on the right, with the
+   white top light pulled right down. Value comes from COLOUR now, not from
+   four lights arguing. */
+const keyLight = new THREE.DirectionalLight(0xff5cc8, 2.30); keyLight.position.set(-8, 4.5, 3); scene.add(keyLight);
+const rimLight = new THREE.DirectionalLight(0x46e8ff, 2.15); rimLight.position.set(9, 3, -8); scene.add(rimLight);
 /* the camera looks at the back of the car, so it needs SOME light from
    behind, but at full strength it flattened the whole hull to grey */
 /* R19: THE CAR WAS A DARK LOAF - five rounds of notes. The chase lens only ever
@@ -781,13 +787,13 @@ const rimLight = new THREE.DirectionalLight(0x5cf0ff, 1.95); rimLight.position.s
    with two bars on it. It is down to 0.38 now and the top kick is stronger,
    which gives the only value structure a chase view can have: BRIGHT DECK,
    DARK TAIL, HOT LIGHT BAR. */
-const backLight = new THREE.DirectionalLight(0xcfe4ff, 0.38); backLight.position.set(3.5, 4.2, 12); scene.add(backLight);
-const fillLight = new THREE.DirectionalLight(0x8ad8ff, 0.05); fillLight.position.set(-4, 2, 10); scene.add(fillLight);
-const kickLight = new THREE.DirectionalLight(0xff4fa0, 0.30); kickLight.position.set(-9, 1.4, 4); scene.add(kickLight);
+const backLight = new THREE.DirectionalLight(0xcfe4ff, 0.20); backLight.position.set(3.5, 4.2, 12); scene.add(backLight);
+const fillLight = new THREE.DirectionalLight(0x8ad8ff, 0.04); fillLight.position.set(-4, 2, 10); scene.add(fillLight);
+const kickLight = new THREE.DirectionalLight(0xff4fa0, 0.22); kickLight.position.set(-9, 1.4, 4); scene.add(kickLight);
 /* R12: a cool light straight down from behind-above. The chase camera only
    ever sees the DECK and the TAIL, and with no top light both were one flat
    value - which is most of why the car read as a slab for eleven rounds. */
-const topLight = new THREE.DirectionalLight(0xcfe8ff, 2.5); topLight.position.set(1, 9, 7); scene.add(topLight);
+const topLight = new THREE.DirectionalLight(0xbfe0ff, 1.25); topLight.position.set(1, 9, 7); scene.add(topLight);
 
 /* env map: violet sky + hot magenta horizon. Gives the car's metal
    something to reflect so its facets actually read as a shape. */
@@ -1186,7 +1192,12 @@ const gridMat = new THREE.ShaderMaterial({
       float ly = 1.0 - clamp(d.y / 1.25, 0.0, 1.0);
       float hazeY = 1.0 / (1.0 + fw.y * 9.0);
       float fade = 1.0 - smoothstep(uNear, uFar, vD);
-      float near = exp(-length(vP) * 0.0026);
+      /* R27: the plain beside the road was a black void, so the highway read
+         as a ribbon floating in nothing. The near term used to fall off at 0.0026
+         which killed the lattice within 60 m of the lens - the exact ground
+         the player is looking at. It is much wider now, with a floor value
+         so the field never goes fully black. */
+      float near = 0.30 + 0.70 * exp(-length(vP) * 0.0011);
       vec3 cyan = uCyan, mag = uMag;
       /* R7: the ground beside the road was a dead flat field. A finer second
          lattice plus long light-runners streaming away from the camera gives
@@ -1202,10 +1213,10 @@ const gridMat = new THREE.ShaderMaterial({
          so the eye kept landing on the empty ground instead of the road. The
          fine lattice and the runners are cut back and the whole field is
          pulled down a step, which puts the carriageway back on top. */
-      vec3 col = mag * lx * 0.80 + cyan * ly * hazeY * 0.86 + cyan * fine * 0.30
-               + mix(mag, cyan, 0.5) * runner * 0.16;
-      float a = (lx * 0.80 + ly * hazeY * 0.76 + fine * 0.34 + runner * 0.14) * fade
-              * (0.035 + near * 0.135);
+      vec3 col = mag * lx * 0.95 + cyan * ly * hazeY * 1.00 + cyan * fine * 0.34
+               + mix(mag, cyan, 0.5) * runner * 0.20;
+      float a = (lx * 0.90 + ly * hazeY * 0.88 + fine * 0.36 + runner * 0.16) * fade
+              * (0.52 + near * 0.56);
       gl_FragColor = vec4(col * fade, a);
     }`
 });
@@ -1333,8 +1344,14 @@ crownMesh.frustumCulled = false;
 crownMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(TWR_N * 3), 3);
 scene.add(crownMesh);
 const BEACON_MAX = 16;
-const beaconMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
-  new THREE.MeshBasicMaterial({ fog: false, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }), BEACON_MAX);
+/* R27: the aviation beacons were 1 m CUBES with a hard edge, so against the
+   black sky they read as pink dead pixels scattered over the skyline. A soft
+   additive ball has no silhouette and reads as a light at 400 m. */
+const beaconMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.55, 2),
+  new THREE.MeshBasicMaterial({
+    fog: false, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+    map: GLOW, opacity: 0.9
+  }), BEACON_MAX);
 beaconMesh.frustumCulled = false;
 beaconMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(BEACON_MAX * 3), 3);
 scene.add(beaconMesh);
@@ -1994,9 +2011,13 @@ const hullMat = new THREE.MeshPhysicalMaterial({
      is a lump" never fixed themselves. The body is now lit ONLY by the light
      rig and the env map, which gives it real facets again, and the trim
      (cut by more than half this round) is the only thing that glows. */
-  color: 0x39439e, metalness: 0.12, roughness: 0.20, envMap: ENV, envMapIntensity: 2.3,
+  /* R27: deep saturated indigo, half the old brightness. The hull was the
+     brightest mass in the frame, so it swallowed every trim light on it.
+     Dark bodywork + hot trim + a cyan silhouette rim is the only value
+     structure a 2 m car reads with from 8 m behind. */
+  color: 0x1a1f66, metalness: 0.42, roughness: 0.17, envMap: ENV, envMapIntensity: 1.9,
   clearcoat: 1.0, clearcoatRoughness: 0.03,
-  emissive: 0x140f45, emissiveIntensity: 0.18,
+  emissive: 0x090b34, emissiveIntensity: 0.14,
   flatShading: true, side: THREE.DoubleSide
 });
 const darkMat = new THREE.MeshStandardMaterial({
@@ -2013,7 +2034,9 @@ const plateMat = new THREE.MeshStandardMaterial({
      it, so the top of the car was one flat plane again. It is now a dark gloss
      channel: light haunches / dark spine / light haunches is the three-value
      read that makes a car's top read from above and behind. */
-  color: 0x121634, metalness: 0.35, roughness: 0.20, envMap: ENV, envMapIntensity: 1.1, flatShading: true
+  /* R27: the deck is now a MID value against dark flanks - light top / dark
+     sides is the three-value read that makes a car read from behind. */
+  color: 0x333c96, metalness: 0.45, roughness: 0.16, envMap: ENV, envMapIntensity: 1.6, flatShading: true
 });
 const glassMat = new THREE.MeshPhysicalMaterial({
   color: 0x061424, metalness: 0.30, roughness: 0.06, envMap: ENV, envMapIntensity: 1.1,
@@ -2025,7 +2048,7 @@ const glassMat = new THREE.MeshPhysicalMaterial({
   /* R17: at 0.22 the canopy was a black hole in the middle of the car and the
      eye had nothing to land on. Tinted glass with a real interior glow reads
      as a cockpit instead of a void. */
-  emissive: 0x0e5f8c, emissiveIntensity: 0.55,
+  emissive: 0x08304c, emissiveIntensity: 0.42,
   flatShading: true, side: THREE.DoubleSide
 });
 /* every accent strip on the car registers here so a livery can recolour the
@@ -2095,7 +2118,7 @@ const carEdge = (() => {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   return new THREE.LineSegments(g, new THREE.LineBasicMaterial({
-    color: 0xaef8ff, fog: false, transparent: true, opacity: 0.55
+    color: 0xc6fbff, fog: false, transparent: true, opacity: 0.85
   }));
 })();
 carBody.add(carEdge);
@@ -2123,7 +2146,7 @@ for (const sx of [-1, 1]) {
    a crisp drawn edge instead, which is what actually separates it from the
    road. */
 const carOutline = new THREE.Mesh(hullGeo, new THREE.MeshBasicMaterial({
-  color: 0x7ff4ff, fog: false, side: THREE.BackSide, transparent: true, opacity: 0.42,
+  color: 0x8ff8ff, fog: false, side: THREE.BackSide, transparent: true, opacity: 0.55,
   depthWrite: false
 }));
 carOutline.scale.set(1.014, 1.020, 1.004);
@@ -2149,7 +2172,7 @@ carBody.add(carRim);
     color: 0x0a0820, metalness: 0.55, roughness: 0.35, envMap: ENV, envMapIntensity: 0.9, flatShading: true
   });
   const flareMat = new THREE.MeshStandardMaterial({
-    color: 0x39407e, metalness: 0.20, roughness: 0.30, envMap: ENV, envMapIntensity: 1.1, flatShading: true
+    color: 0x4b56c4, metalness: 0.30, roughness: 0.22, envMap: ENV, envMapIntensity: 1.5, flatShading: true
   });
   for (const sx of [-1, 1]) for (const pz of [[-1.42, 0.62], [1.46, 0.78]]) {
     const z = pz[0], len = pz[1];
@@ -2175,12 +2198,17 @@ carBody.add(carRim);
    half of the bath-tub read. It is now a narrow TOWER with a near-vertical
    windscreen and a hard spine, so the car has a step UP and a silhouette
    instead of one smooth curve from nose to tail. */
+/* R27: THE GLASSHOUSE WAS 0.60 m WIDE ON A 1.92 m CAR, so from the chase
+   camera the canopy was a dark slit and the whole top of the car read as one
+   blue slab. It is 0.88 m wide now - wide enough to see the cockpit, narrow
+   enough to keep the haunches - and the roof line is lower and longer, so
+   the silhouette has a windscreen rake instead of a dome. */
 const canopyGeo = loft([
-  { z: -1.55, w: 0.07, ht: 0.04 },
-  { z: -1.18, w: 0.24, ht: 0.34 },
-  { z: -0.45, w: 0.30, ht: 0.455 },
-  { z:  0.34, w: 0.26, ht: 0.400 },
-  { z:  0.86, w: 0.10, ht: 0.06 }
+  { z: -1.72, w: 0.09, ht: 0.03 },
+  { z: -1.30, w: 0.34, ht: 0.250 },
+  { z: -0.55, w: 0.44, ht: 0.375 },
+  { z:  0.30, w: 0.40, ht: 0.345 },
+  { z:  0.92, w: 0.16, ht: 0.09 }
 ], s => [[-s.w, 0], [-s.w * 0.94, s.ht * 0.72], [-s.w * 0.52, s.ht], [s.w * 0.52, s.ht], [s.w * 0.94, s.ht * 0.72], [s.w, 0]]);
 const CAN_Y = 0.40;
 canopyGeo.translate(0, CAN_Y, 0);
@@ -2195,7 +2223,7 @@ const canopyEdge = (() => {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   return new THREE.LineSegments(g, new THREE.LineBasicMaterial({
-    color: 0x9ff8ff, fog: false, transparent: true, opacity: 0.34
+    color: 0xb6fbff, fog: false, transparent: true, opacity: 0.70
   }));
 })();
 canopyEdge.position.y = CAN_Y;
@@ -3076,8 +3104,15 @@ function makeOrb() {
   g.add(core);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.035, 6, 24), neonMat(0x6fe4f0, 0.6));
   g.add(ring);
-  const halo = glowSprite(0x35f0ff, 1.0, 1.0, 0.17);
+  const halo = glowSprite(0x35f0ff, 1.15, 1.15, 0.15);
   g.add(halo);
+  /* R27: at 60 m a row of orbs was five soft cyan cotton balls, because the
+     only hard-edged thing on the orb was a 0.44 m rock. A white-hot pin core
+     plus a brighter equator ring gives every orb a point the eye can lock on
+     at any distance. */
+  const pin = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 1),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }));
+  g.add(pin);
   const pool = groundDecal(2.0, 2.0, 0x35f0ff, 0.13);
   pool.position.y = -1.05; g.add(pool);
   g.userData = { core, ring, halo, pool };
@@ -5352,9 +5387,13 @@ function resetRun() {
    by the bottom edge of the screen - the very first thing a player sees. The
    lens now snaps to the driving pose on launch and on return to the menu. */
 function snapCam() {
-  camY = surfaceY(G.travel, G.x) + 2.16 + (G.state === 'menu' ? 1.05 : 0);
+  /* R27: the menu craned the lens 1.05 m and pulled back 3.4 m, which put the
+     hero car in a near plan view - you saw the deck, not the car. Lower and
+     closer: a three-quarter chase pose that shows the tail, the wing and the
+     road running away behind it. */
+  camY = surfaceY(G.travel, G.x) + 2.16 + (G.state === 'menu' ? 0.72 : 0);
   camX = roadX(G.travel) + G.x * 0.975;
-  G.camZ = CAM_Z + (G.state === 'menu' ? 3.4 : 0);
+  G.camZ = CAM_Z + (G.state === 'menu' ? 2.8 : 0);
   G.camDip = 0; G.camDipV = 0; G.shake = 0;
   fov = G.state === 'menu' ? 55 : 62;
   camera.fov = fov; camera.updateProjectionMatrix();
@@ -7010,7 +7049,7 @@ function frame() {
      lens was close enough that a 5.3 m car did not fit in the 345 px gutter
      beside the panel. Pulled back 2 m and craned 0.5 m higher: the whole car
      now sits in the gutter with room to spare. */
-  camY = damp(camY, surfaceY(cs, G.x) + 2.16 + lean * 0.8 + (G.state === 'menu' ? 1.05 : 0)
+  camY = damp(camY, surfaceY(cs, G.x) + 2.16 + lean * 0.8 + (G.state === 'menu' ? 0.72 : 0)
     + G.jumpY * 0.40 + G.camDip + wreck * 1.6, 10, dt);
   camY = Math.max(camY, surfaceY(cs, G.x) + 0.95);
   const sh = G.shake * G.shake;
