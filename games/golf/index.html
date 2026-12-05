@@ -7,8 +7,11 @@
 <style>
   :root{
     --cyan:#5fe4ff; --pink:#ff6fb2; --gold:#ffcf6b; --mint:#7ff0c4;
-    --card:linear-gradient(165deg,rgba(24,21,52,.93),rgba(10,9,26,.95));
-    --line:rgba(140,220,255,.22);
+    /* R12: the panels were opaque near-black slabs with a hairline border — they sat on the
+       picture like stickers. Now they are frosted glass: a cool translucent fill, a real
+       backdrop blur, an inner top highlight and a soft coloured glow underneath. */
+    --card:linear-gradient(168deg,rgba(38,36,80,.80),rgba(14,13,34,.86));
+    --line:rgba(150,225,255,.26);
   }
   html,body{margin:0;height:100%;overflow:hidden;background:#06061a;
     font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif;color:#eef3ff;
@@ -17,7 +20,10 @@
   #vig{position:fixed;inset:0;pointer-events:none;z-index:1;
     background:radial-gradient(ellipse at 50% 44%,rgba(0,0,0,0) 45%,rgba(3,2,12,.6) 100%)}
   .panel{position:fixed;z-index:3;background:var(--card);border:1px solid var(--line);
-    border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08)}
+    -webkit-backdrop-filter:blur(14px) saturate(1.25);backdrop-filter:blur(14px) saturate(1.25);
+    border-radius:16px;
+    box-shadow:0 14px 40px rgba(4,3,16,.55),0 0 0 1px rgba(8,6,24,.5),
+      0 0 26px rgba(120,180,255,.10),inset 0 1px 0 rgba(255,255,255,.14)}
 
   #hud{top:16px;left:16px;padding:0;min-width:262px;overflow:hidden}
   #hud:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;
@@ -57,8 +63,9 @@
     padding:12px 15px;display:flex;align-items:center;border-left:1px solid rgba(140,220,255,.15)}
   #scorebtn:hover,#mute:hover{color:#fff;background:rgba(95,228,255,.1)}
 
-  #hint{bottom:16px;left:50%;transform:translateX(-50%);font-size:11.5px;letter-spacing:.4px;color:#bcc9e4;
-    white-space:nowrap;transition:opacity .9s;padding:9px 16px;display:flex;gap:16px;align-items:center}
+  #hint{bottom:16px;left:50%;transform:translateX(-50%);font-size:11px;letter-spacing:.4px;color:#cddcf5;
+    white-space:nowrap;transition:opacity .9s;padding:7px 18px;display:flex;gap:14px;align-items:center;
+    border-radius:999px;background:linear-gradient(180deg,rgba(30,28,64,.62),rgba(12,11,30,.72))}
   #hint kbd{font-family:inherit;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.15);
     border-radius:5px;padding:1px 6px;font-size:10.5px;color:#e8f2ff;margin-right:2px}
 
@@ -74,8 +81,8 @@
   #power .track{height:9px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden;
     box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
   #power .fill{height:100%;width:0%;border-radius:6px;
-    background:linear-gradient(90deg,#5fe4ff,#7ff0c4 34%,var(--gold) 68%,var(--pink));
-    box-shadow:0 0 14px rgba(255,111,178,.55)}
+    background:linear-gradient(90deg,#8ff3d0,#ffe3a4 58%,#ff8fc0);
+    box-shadow:0 0 14px rgba(255,175,150,.5),inset 0 1px 0 rgba(255,255,255,.5)}
   #power .ticks{display:flex;justify-content:space-between;margin-top:5px;font-size:9px;letter-spacing:1.5px;color:#8fa2c8;font-weight:700}
 
   /* onboarding: an animated "drag back" ghost pinned to the ball until the first putt */
@@ -356,7 +363,7 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.14;
+renderer.toneMappingExposure = 0.98;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
@@ -365,7 +372,7 @@ const scene = new THREE.Scene();
 // R11: near 30 / far 152 with a near-black fog colour turned everything past the platform into
 // dark navy mush — two thirds of every frame. The plain now stays a lit lunar grey much further
 // out and only falls into space at the real horizon.
-scene.fog = new THREE.Fog(0x2c2852, 48, 250);
+scene.fog = new THREE.Fog(0x241f4a, 54, 232);
 const camera = new THREE.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.1, 2000);
 
 // ---- image based lighting: a tiny hand-painted lunar sky (black space above, a bright
@@ -395,7 +402,7 @@ const envRT = (() => {
   const rt = pmrem.fromEquirectangular(t);
   pmrem.dispose(); t.dispose();
   scene.environment = rt.texture;
-  scene.environmentIntensity = 0.62;
+  scene.environmentIntensity = 0.40;
   return rt;
 })();
 
@@ -404,7 +411,7 @@ const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 // threshold high and strength low: the neon props are emissive 2.0+, so a low threshold turned
 // every pylon and shard into a white bulb and a pickup into a screen-wide flash.
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.30, 0.68, 0.90);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.58, 0.60, 1.12);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -416,8 +423,8 @@ composer.addPass(new OutputPass());
 const GradeShader = {
   uniforms: {
     tDiffuse: { value: null }, uTime: { value: 0 }, uFlash: { value: 0 },
-    uLift: { value: 0.022 }, uGain: { value: 1.03 }, uSat: { value: 1.12 },
-    uVig: { value: 1.0 }, uAber: { value: 1.0 },
+    uLift: { value: 0.009 }, uGain: { value: 1.0 }, uSat: { value: 1.24 },
+    uVig: { value: 1.15 }, uAber: { value: 1.0 },
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
   fragmentShader: `
@@ -469,21 +476,21 @@ addEventListener('resize', () => {
 // ================= lights =================
 // three-point rig over the course: a low warm sun (long soft shadows), a cool sky fill,
 // a pink bounce from the regolith and a cyan rim from behind so the silhouettes separate.
-const hemi = new THREE.HemisphereLight(0xb9ccff, 0x7a7392, 0.52);
+const hemi = new THREE.HemisphereLight(0x9fb6ff, 0x4e4869, 0.30);
 scene.add(hemi);
-const key = new THREE.DirectionalLight(0xfff3dd, 4.4);
+const key = new THREE.DirectionalLight(0xfff1d6, 3.9);
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
 key.shadow.bias = -0.0006;
 key.shadow.normalBias = 0.022;
 key.shadow.radius = 3.5;
 scene.add(key, key.target);
-const rimCyan = new THREE.DirectionalLight(C.cyan, 1.05);
+const rimCyan = new THREE.DirectionalLight(C.cyan, 0.70);
 scene.add(rimCyan, rimCyan.target);
-const rimPink = new THREE.DirectionalLight(C.pink, 0.62);
+const rimPink = new THREE.DirectionalLight(C.pink, 0.46);
 scene.add(rimPink, rimPink.target);
 // bounce off the bright regolith below — the courses must not have black undersides
-const bounce = new THREE.DirectionalLight(0xe2dcf2, 0.68);
+const bounce = new THREE.DirectionalLight(0xcfc8e6, 0.30);
 scene.add(bounce, bounce.target);
 
 function placeLights(center, size) {
@@ -530,23 +537,26 @@ function radialTex(hex, soft) {
 // fairway turf: pastel hydroponic mint, soft mow bands, fine fibre, faint hex weave.
 // Deliberately desaturated: the brief is soft pastel, not tournament green.
 const turfTex = canvasTex(512, 512, (ctx, w, h) => {
-  ctx.fillStyle = '#a8e9c6'; ctx.fillRect(0, 0, w, h);
+  // R12: the base was #a8e9c6 — with a 4.4 sun and 0.62 env that lit straight up to white and
+  // the whole frame became one pale value. The turf is now a deeper hydroponic mint with real
+  // chroma so the cream ball, the pale hull and the pastel props all read against it.
+  ctx.fillStyle = '#6ed2a5'; ctx.fillRect(0, 0, w, h);
   // broad tonal drift so a long green never reads as one flat colour
   for (let i = 0; i < 26; i++) {
     const x = Math.random() * w, y = Math.random() * h, r = 40 + Math.random() * 130;
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
     const light = Math.random() > 0.5;
-    g.addColorStop(0, light ? 'rgba(198,244,220,0.16)' : 'rgba(96,168,140,0.14)');
+    g.addColorStop(0, light ? 'rgba(178,240,206,0.20)' : 'rgba(40,124,96,0.20)');
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
   }
   // mow bands: alternating, softly blurred at the seams
   for (let i = 0; i < 8; i++) {
     const y0 = i * h / 8;
-    ctx.fillStyle = i % 2 ? 'rgba(214,250,232,0.13)' : 'rgba(126,192,164,0.09)';
+    ctx.fillStyle = i % 2 ? 'rgba(196,246,220,0.16)' : 'rgba(46,132,102,0.16)';
     ctx.fillRect(0, y0, w, h / 8);
     const g = ctx.createLinearGradient(0, y0 - 5, 0, y0 + 5);
-    g.addColorStop(0, 'rgba(150,220,190,0.25)'); g.addColorStop(1, 'rgba(150,220,190,0)');
+    g.addColorStop(0, 'rgba(120,206,172,0.28)'); g.addColorStop(1, 'rgba(120,206,172,0)');
     ctx.fillStyle = g; ctx.fillRect(0, y0 - 5, w, 10);
   }
   // faint hex weave — the "grown turf" tell at close range
@@ -566,7 +576,7 @@ const turfTex = canvasTex(512, 512, (ctx, w, h) => {
   }
   for (let i = 0; i < 3200; i++) {
     const a = Math.random();
-    ctx.fillStyle = a > .5 ? 'rgba(226,255,240,' + (0.05 + Math.random() * 0.11) + ')' : 'rgba(62,120,98,' + (0.05 + Math.random() * 0.10) + ')';
+    ctx.fillStyle = a > .5 ? 'rgba(206,250,228,' + (0.05 + Math.random() * 0.12) + ')' : 'rgba(26,88,70,' + (0.06 + Math.random() * 0.12) + ')';
     ctx.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 2);
   }
 }, true);
@@ -988,7 +998,7 @@ const islands = [];
 let moonMesh = null;
 {
   const craterTex = canvasTex(1024, 1024, (ctx, w, h) => {
-    ctx.fillStyle = '#8e8b9d'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#7c7889'; ctx.fillRect(0, 0, w, h);
     // broad tonal patches
     for (let i = 0; i < 40; i++) {
       const x = Math.random() * w, y = Math.random() * h, r = 60 + Math.random() * 240;
@@ -999,15 +1009,27 @@ let moonMesh = null;
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
     }
     // craters: bright rim on the sun side, dark floor, ejecta halo
-    for (let i = 0; i < 210; i++) {
+    // R12: one narrow size distribution of soft rings read as bubble wrap. Now a power law with
+    // a heavy tail of tiny pits and only a handful of big basins, plus ejecta streaks so the
+    // craters look thrown rather than stamped.
+    for (let i = 0; i < 620; i++) {
       const x = Math.random() * w, y = Math.random() * h;
-      const r = 5 + Math.pow(Math.random(), 2.2) * 78;
+      const r = 2 + Math.pow(Math.random(), 3.0) * 96;
       const g = ctx.createRadialGradient(x, y, r * 0.1, x, y, r * 1.25);
-      g.addColorStop(0, 'rgba(58,54,78,0.34)');
-      g.addColorStop(0.62, 'rgba(76,72,96,0.22)');
-      g.addColorStop(0.86, 'rgba(236,234,246,0.20)');
+      g.addColorStop(0, 'rgba(38,34,58,0.46)');
+      g.addColorStop(0.62, 'rgba(58,54,78,0.30)');
+      g.addColorStop(0.86, 'rgba(248,246,255,0.30)');
       g.addColorStop(1, 'rgba(236,234,246,0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 1.25, 0, 7); ctx.fill();
+      if (r > 26) {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(Math.random() * 6.28);
+        for (let s = 0; s < 7; s++) {
+          const a = (Math.random() - .5) * 1.5, len = r * (1.6 + Math.random() * 2.4);
+          ctx.fillStyle = 'rgba(232,230,246,' + (0.03 + Math.random() * 0.05) + ')';
+          ctx.fillRect(Math.cos(a) * r * 1.1, Math.sin(a) * r * 1.1 - 1, len, 2 + Math.random() * 3);
+        }
+        ctx.restore();
+      }
     }
     // grit
     for (let i = 0; i < 26000; i++) {
@@ -1016,7 +1038,7 @@ let moonMesh = null;
       ctx.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2);
     }
   }, true);
-  craterTex.repeat.set(5, 5);
+  craterTex.repeat.set(7, 7);
   const bumpish = canvasTex(512, 512, (ctx, w, h) => {
     ctx.fillStyle = '#8080ff'; ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 160; i++) {
@@ -1034,7 +1056,7 @@ let moonMesh = null;
       // env light), which made two thirds of every frame read as near-black mush and the whole
       // picture as "night", not the soft pastel sci-fi the brief asks for. Lunar regolith in
       // sunlight is bright warm grey: lift the albedo and let the earthshine back in.
-      roughness: 1, metalness: 0.0, color: 0xd6d2e8, envMapIntensity: 0.62, fog: true,
+      roughness: 1, metalness: 0.0, color: 0xbdb7d2, envMapIntensity: 0.42, fog: true,
     }));
   moonMesh.rotation.x = -Math.PI / 2;
   moonMesh.position.y = MOON_Y;
@@ -1099,6 +1121,46 @@ let moonMesh = null;
   haze.position.y = MOON_Y + 22;
   haze.name = 'haze';
   scene.add(haze);
+  // ---- R12: the distant crater rim. The plain used to stop dead at its 230 m circle against
+  // black sky, so the horizon read as a cut-out. Two rings of jagged peaks (a far, pale,
+  // atmospheric one and a nearer, darker one) sit on the horizon line and give the landscape a
+  // skyline plus real depth. Built once as a single strip mesh, no per-frame cost.
+  const ridge = (radius, height, seg, seedv, colTop, colBot, op) => {
+    const pos = [], uv = [], idx = [];
+    let sd = seedv;
+    const rnd = () => (sd = (sd * 1664525 + 1013904223) % 4294967296) / 4294967296;
+    const hs = [];
+    for (let i = 0; i <= seg; i++) {
+      // layered sines + noise: reads as a mountain skyline, never a sawtooth
+      const a = i / seg * Math.PI * 2;
+      const h = height * (0.42 + 0.30 * Math.sin(a * 3.1 + seedv) + 0.22 * Math.sin(a * 7.7 + seedv * 2)
+        + 0.16 * Math.sin(a * 15.3) + 0.22 * rnd());
+      hs.push(Math.max(height * 0.10, h));
+    }
+    for (let i = 0; i <= seg; i++) {
+      const a = i / seg * Math.PI * 2, x = Math.cos(a) * radius, z = Math.sin(a) * radius;
+      pos.push(x, MOON_Y - 1, z, x, MOON_Y + hs[i], z);
+      uv.push(i / seg, 0, i / seg, 1);
+      if (i < seg) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    const tex = canvasTex(4, 64, (ctx, w, h) => {
+      const gr = ctx.createLinearGradient(0, h, 0, 0);
+      gr.addColorStop(0, colBot); gr.addColorStop(1, colTop);
+      ctx.fillStyle = gr; ctx.fillRect(0, 0, w, h);
+    });
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({
+      map: tex, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false, fog: true,
+    }));
+    m.renderOrder = -1;
+    scene.add(m);
+    return m;
+  };
+  ridge(216, 22, 220, 11.3, 'rgba(168,164,206,0.70)', 'rgba(126,122,164,0.92)', 0.9);
+  ridge(180, 13, 170, 4.7, 'rgba(104,100,142,0.80)', 'rgba(62,58,94,0.95)', 0.95);
 }
 
 // ================= shared bits =================
@@ -1542,7 +1604,7 @@ function pylon(x, y, z, h, color = C.cyan) {
   g.add(head);
   // the cone of light it throws down onto the course
   const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.62, h * 0.95, 16, 1, true),
-    new THREE.MeshBasicMaterial({ map: coneTex, color, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    new THREE.MeshBasicMaterial({ map: coneTex, color, transparent: true, opacity: 0.11, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
   cone.position.y = h - h * 0.475; g.add(cone);
   g.position.set(x, y, z);
   courseGroup.add(g);
@@ -2498,13 +2560,16 @@ const shardGeo = (() => {
   g.userData.keep = true; // shared: clearCourse must never dispose it
   return g;
 })();
+// R12: flat orange with a hot emissive read as a traffic cone. Now a pale ice-gold gem:
+// low emissive, high env, so the facets catch the key light and the fresnel shell draws the
+// edges — a crystal, not a lamp.
 const shardCoreMat = new THREE.MeshStandardMaterial({
-  color: 0xffe9b8, emissive: 0xff8a2a, emissiveIntensity: 0.85,
-  roughness: 0.04, metalness: 0.4, flatShading: true, envMapIntensity: 1.9,
+  color: 0xfff4dc, emissive: 0xffb457, emissiveIntensity: 0.35,
+  roughness: 0.05, metalness: 0.62, flatShading: true, envMapIntensity: 2.6,
 });
 // glass shell: fresnel rim only, so the crystal keeps its edges and looks like it has depth
 const shardShellMat = new THREE.ShaderMaterial({
-  uniforms: { col: { value: new THREE.Color(0xffc46a) }, k: { value: 1 } },
+  uniforms: { col: { value: new THREE.Color(0xffe0a8) }, k: { value: 1.25 } },
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
   vertexShader: `varying vec3 vN; varying vec3 vV;
     void main(){ vN = normalize(mat3(modelMatrix)*normal);
@@ -2608,11 +2673,13 @@ function placeShards(tee, cup) {
   }
   for (const c of picks) {
     const g = new THREE.Group();
+    // R12: 30% smaller — at the round-11 camera distance a 1.2 m crystal hid the ball behind it
+    g.scale.setScalar(0.68);
     const core = new THREE.Mesh(shardGeo, shardCoreMat);
     core.castShadow = true;
     g.add(core);
     const shell = new THREE.Mesh(shardGeo, shardShellMat.clone());
-    shell.scale.setScalar(1.34);
+    shell.scale.setScalar(1.22);
     g.add(shell);
     // three tiny orbiting glints: motion sells "gem" far better than a bloom halo
     const glints = [];
@@ -2623,8 +2690,9 @@ function placeShards(tee, cup) {
     }
     // the shaft: the crystal floats inside a column of light that lands on the sigil
     const col = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.24, 2.0, 14, 1, true),
-      new THREE.MeshBasicMaterial({ map: shaftTex, color: 0xfff0cc, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-    col.position.y = -1.0;
+      new THREE.MeshBasicMaterial({ map: shaftTex, color: 0xfff0cc, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    col.position.y = -1.45;
+    col.scale.y = 1.45;
     g.add(col);
     const dec = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15),
       new THREE.MeshBasicMaterial({ map: shardSigilTex, color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -4722,14 +4790,17 @@ const beadTex = canvasTex(96, 96, (ctx, w, h) => {
   // R11: the core was only 30% of the sprite, so at the new close camera every bead read as a
   // hollow ring with a dark middle — bubbles, not a dotted line. The solid core is now most of
   // the sprite and the dark contour is a thin hairline around it.
-  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.46, 'rgba(255,255,255,1)');
-  g.addColorStop(0.50, 'rgba(255,255,255,0.95)'); g.addColorStop(0.54, 'rgba(12,16,38,0.85)');
-  g.addColorStop(0.63, 'rgba(12,16,38,0.45)'); g.addColorStop(0.76, 'rgba(255,255,255,0.12)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
+  // R12: the contour used to be 20% of the sprite and fully opaque — at any real size that is a
+  // thick black ring around a white disc, i.e. a bubble. It is now a 4% hairline at half alpha
+  // with a wide soft glow outside it, so the line reads as a trail of light with an outline.
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.44, 'rgba(255,255,255,1)');
+  g.addColorStop(0.49, 'rgba(255,255,255,0.98)'); g.addColorStop(0.53, 'rgba(10,14,34,0.55)');
+  g.addColorStop(0.57, 'rgba(10,14,34,0.18)'); g.addColorStop(0.62, 'rgba(255,255,255,0.22)');
+  g.addColorStop(0.80, 'rgba(255,255,255,0.07)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
 });
 const aimDots = new THREE.InstancedMesh(
-  new THREE.PlaneGeometry(0.72, 0.72),
+  new THREE.PlaneGeometry(0.40, 0.40),
   // NormalBlending, not additive: an additive bead over pale mint turf and lavender hull
   // adds almost nothing and the whole preview vanished. A solid tinted dot reads on anything.
   new THREE.MeshBasicMaterial({ map: beadTex, vertexColors: true, transparent: true, opacity: 1.0, depthWrite: false, depthTest: false, blending: THREE.NormalBlending }),
@@ -4855,7 +4926,7 @@ function updateAimVisuals(dt) {
   // stride either merges the beads into a solid white beam (slow shots) or leaves gaps
   // (fast ones). Walking the polyline and dropping a bead every STEP metres gives the same
   // even dotted line at every power — that is what makes the preview read as a ribbon.
-  const STEP = 0.52;
+  const STEP = 0.50;
   const total = previewPts.length / 3;
   let n = 0, acc = STEP, carry = 0;
   if (total > 1) {
@@ -4870,11 +4941,13 @@ function updateAimVisuals(dt) {
         const t = (acc - (carry - seg)) / seg;
         _dummy.position.set(previewPts[a] + dx * t, previewPts[a + 1] + dy * t, previewPts[a + 2] + dz * t);
         const k = n / Math.max(1, AIM_N - 1);
-        _dummy.scale.setScalar((0.82 - k * 0.26) * (0.9 + 0.12 * Math.sin(n * 0.9 - performance.now() / 130)));
+        _dummy.scale.setScalar((0.72 - k * 0.24) * (0.9 + 0.12 * Math.sin(n * 0.9 - performance.now() / 130)));
         _dummy.updateMatrix();
         aimDots.setMatrixAt(n, _dummy.matrix);
         // stay saturated: lerping to white made every bead the same pale blob on pale turf
-        _cP.copy(_cT).lerp(_cWhite, 0.14).multiplyScalar(0.95 + 0.2 * (1 - k));
+        // R12: heavily tinted beads on a green fairway read as cream pills. Mostly white with
+        // just a whisper of the power colour: a hot dotted line that also tells you the power.
+        _cP.copy(_cT).lerp(_cWhite, 0.62).multiplyScalar(1.05 + 0.25 * (1 - k));
         aimDots.instanceColor.setXYZ(n, _cP.r, _cP.g, _cP.b);
         n++;
         acc += STEP;
@@ -5005,7 +5078,10 @@ function placeEarth(center, yaw, pitch, azOff, el) {
   _eV.normalize();
   earthGroup.position.copy(center).addScaledVector(_eV, D);
   const tanV = Math.tan(FOV * Math.PI / 360);
-  earthGroup.scale.setScalar(0.125 * tanV * D);
+  // R12: the brief asks for a BIG pastel Earth. At 0.125 it was a 90 px thumbnail in the corner
+  // of every frame — a nice dot, not a landmark. It is now ~1.7x: still clear of the HUD, but
+  // it owns the sky band and its terminator and atmosphere read.
+  earthGroup.scale.setScalar(0.178 * tanV * D);
   // sun from the upper-left as seen by the player: the disc reads lit with a soft dark limb
   const cp = Math.cos(pitch), sp = Math.sin(pitch);
   _eF.set(-Math.sin(yaw) * cp, -sp, -Math.cos(yaw) * cp).normalize();

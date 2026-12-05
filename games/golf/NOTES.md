@@ -1,79 +1,90 @@
 # golf — NOTES
 
-## Iteration 15 (R11 — CAMERA + WORLD BRIGHTNESS REWRITE)
+## Iteration 16 (R12 — ART DIRECTION / LIGHTING PASS)
 
-Focus this round: bugs, controls, camera, game feel. The first ten seconds must feel good.
+Focus: visual quality. Nothing may look placeholder, flat or debug-like.
 
-### The 10 worst problems when I started this round
-1. **The camera fitted the BALL and the PIN, so it dollied out to 10-12 m on every hole.**
-   The ball was a 22 px speck, the course filled under half the frame, and the game read as a
-   diorama you were watching instead of a course you were playing. Worst on holes 2/8/12 where
-   the pin is 12-13 m out — those were the shots you had to line up and you could not see them.
-2. **Two thirds of every frame was near-black indigo regolith.** Fog was `0x171433` at 30-152 m
-   over a dark violet albedo: the "cratered grey moon surface" of the brief rendered as night.
-3. **The crater texture tiled.** Repeat 9x9 (and a 38x38 normal map) put the same ring of craters
-   in a visible grid across the whole plain.
-4. **No cue for where the pin is** once the camera stopped fitting it — only a "TO THE PIN 8.8 M"
-   text chip in the corner.
-5. **The dotted aim line rendered as hollow rings.** The bead sprite's solid core was 30% of the
-   sprite, so at any real size you saw a white outline with a dark middle: bubbles, not a line.
-6. **The establishing pull lasted 2.4 s** — a quarter of the first ten seconds was a camera move.
-7. **The aim look-ahead was a fraction of the ball-to-pin vector**, so orbiting with Q/E threw the
-   ball off the top of the frame and the player lost it.
-8. **The travel camera pulled back to 12.4 m**, so the shot you had just hit immediately became
-   small again — the exact opposite of "the ball is the story".
-9. **The horizon was a hard cliff**: bright regolith stopping dead against black sky with no haze.
-10. **Hole 1 is still trivial** — one test putt swept 2 of 3 shards and left 3.6 m to the pin.
+### The 10 worst things I saw at the start of this round (all from screenshots)
+1. **Everything was one value.** Pale mint turf + pale cyan walls + pale lilac poles + grey-lilac
+   regolith, all lit to near-white. The course did not read as the object of the picture.
+2. **Bloom milk.** Every emissive was over threshold, so light masts and wall strips smeared into
+   a screen-wide white haze; the right third of the frame was a white smear on most holes.
+3. **No shadows / no depth.** hemi 0.52 + bounce 0.68 + env 0.62 filled every shadow in: props
+   looked pasted onto the turf, the ball had no grounding.
+4. **The regolith read as bubble-wrap concrete** — one narrow size distribution of soft rings,
+   repeat 5, no ejecta, uniform albedo.
+5. **The horizon was a hard cut-out**: bright plain ending on a circle edge against black sky.
+6. **The Earth was a 90 px thumbnail** hidden behind the HUD card, not "a big pastel Earth".
+7. **The aim line was a string of oversized cream pills** — 0.72 m planes with a thick opaque
+   dark contour: bubbles, not a dotted line (this got worse, not better, in R11).
+8. **Shard crystals were flat orange traffic cones**, 30% too big at the R11 camera distance and
+   hiding the ball.
+9. **HUD panels were opaque near-black slabs** stuck on the picture; the bottom control strip was
+   a heavy dark bar; the power bar was a rainbow.
+10. **Light-mast cones read as pale grey ghost triangles** hovering over the course.
 
 ### What changed
-- **CAMERA REWRITTEN AROUND THE BALL.** `framingDist()` no longer fits the pin. It is
-  `5.4 + min(2.4, max(0, pinDist-3.5)*0.20)`, hard-clamped to **5.2-8.0 m** (aim) and 9.0 m
-  (travel, was 12.4). The ball is 0.44 m across: **58 px at 5.4 m and 40 px at the longest hole**,
-  up from 22 px. A short putt (<7.5 m) still takes the analytic ball+pin fit when it is only
-  marginally wider, so close-range holes frame both ends exactly as before.
-- **THE AIM VIEW LOOKS UP THE LANE.** The focus is now `ball + lookDir * min(2.3, (pinDist-1.5)*0.26)`
-  with the ball held in the lower third, so the fairway ahead — the thing you aim down — fills the
-  frame instead of empty regolith behind the tee.
-- **NEW PIN MARKER.** A gold chevron + distance pill rides an inset border of the screen pointing at
-  the cup whenever the pin is off frame (hidden when it is on screen, under 5.4 m, in a menu, or
-  during the sink). Cached `offsetWidth` so it never forces a reflow.
-- **WORLD LIT LIKE DAYLIGHT.** Fog `0x171433 @30-152` -> `0x2c2852 @48-250`; regolith base
-  `#6a6779` -> `#8e8b9d`, material `0xa8a4bb` -> `0xd6d2e8`, env 0.42 -> 0.62. The plain is now a
-  lit grey-lilac lunar landscape and the pastel course is unambiguously the bright object.
-- **TILING BROKEN UP.** Crater map repeat 9 -> 5, normal map 38 -> 20, normalScale 1.15 -> 0.8,
-  maria opacity 0.9 -> 0.55. No visible grid, craters read at scale.
-- **AIM BEADS ARE SOLID.** Core now 50% of the sprite with a hairline dark contour: a dotted
-  ribbon on turf, on hull, and on regolith.
-- **FASTER OPENING.** Establishing pull 2.4 s quadratic -> 1.7 s cubic: you see the hole, then you
-  are playing it inside two seconds.
-- **ORBIT-SAFE LOOK-AHEAD.** If the pin falls behind the camera the look direction falls back to the
-  camera's own forward vector, so the ball never leaves the frame when you spin with Q/E.
+- **LIGHTING REBUILT FOR CONTRAST.** Exposure 1.14 -> 0.98; hemi 0.52 -> 0.30 (cooler sky, darker
+  ground); bounce 0.68 -> 0.30; rim lights down ~35%; env intensity 0.62 -> 0.40. The key now
+  actually casts a readable shadow and every pastel object has a dark side.
+- **BLOOM RE-TUNED as a highlight-only effect**: strength 0.30 -> 0.58 with the threshold
+  0.90 -> 1.12, radius 0.68 -> 0.60. Neon and the sun still glow; turf, hull and regolith no
+  longer feed the haze. The white smear is gone.
+- **GRADE DEEPENED**: lift 0.022 -> 0.009, saturation 1.12 -> 1.24, vignette 1.0 -> 1.15.
+- **TURF IS NOW A REAL FAIRWAY**: base `#a8e9c6` -> `#6ed2a5`, mow bands and tonal drift given
+  ~2x contrast, fibre speckle deepened. The cream ball and the pastel props pop off it.
+- **NEW HORIZON SKYLINE.** Two procedural mountain rings (far pale, near dark, 220/170 segments,
+  layered-sine + noise ridges) sit on the horizon at 216 m and 180 m. The plain no longer ends on
+  a cut; there is a crater rim to look at. Fog also pulled in (54/232) and darkened.
+- **REGOLITH REBUILT**: base `#8e8b9d` -> `#7c7889` with a darker crater floor / brighter rim,
+  210 -> 620 craters on a power-law size distribution (many small pits, few basins), radial
+  ejecta streaks on the big ones, repeat 5 -> 7. It reads as thrown, not stamped.
+- **EARTH 1.7x** (0.125 -> 0.178 of the frustum) — it owns the sky band now and its terminator,
+  clouds and atmosphere rim are legible. Still clear of the HUD.
+- **AIM LINE REBUILT**: 0.72 m -> 0.40 m beads, spacing 0.44 m, hairline (not thick) dark
+  contour with a wide soft glow, and the colour is 62% white with only a whisper of power tint.
+  A hot dotted ribbon on turf, hull or regolith.
+- **SHARDS**: 32% smaller, emissive 0.85 -> 0.35 with env 1.9 -> 2.6 and a cooler fresnel shell —
+  an ice-gold gem instead of an orange cone; shaft opacity 0.8 -> 0.5 and stretched to reach the
+  sigil at the new scale.
+- **HUD IS FROSTED GLASS**: translucent gradient + `backdrop-filter: blur(14px) saturate(1.25)`,
+  inner top highlight and a soft blue under-glow. Power bar rainbow -> mint/gold/coral with an
+  inner highlight. Control strip is now a slim pill, not a bar. Light-mast cones 0.2 -> 0.11.
 
 ### Verified
-Zero console errors on the menu, `#all`, `?rush`, `#hole1..12`, `?aim`, `?sink`, `#win`,
-`#levels`, and a real tee-off + drag + putt on holes 1, 2, 8 and 12. Pin marker appears at the
-screen edge when the pin is off frame and disappears when it is on screen. 60 fps.
+Zero console errors on the menu, `#all`, `?rush`, `?aim`, `?sink`, `#hole8`, the scorecard modal,
+tee-off, drag-aim and a full shot. Looked at 16 screenshots.
 
 ### Still weak (honest — the next round starts here)
-1. **The travel camera is now VERY close** (5.5-8 m) and on hole 1 the 2 m shard crystals and the
-   pickup ring FX completely swallow the ball mid-roll. The pickup FX should shrink with the new
-   camera, and the shard crystals should probably be ~30% shorter.
-2. **Hole 1 is still far too easy** — a single 43% putt takes 1-2 shards and stops 3.6 m out.
-   Pars for holes 6-12 are still unvalidated guesses; no "can this hole be made in par" trace has
-   ever been run.
-3. **The horizon is still a hard line** (bright regolith -> black sky). It is physically right for
-   the moon but it needs a soft haze band or a rim of distant peaks to stop reading as a cut-out.
-4. **Hole 12's rift is now nearly invisible** — the brighter plain and the closer camera turned it
-   into a small dark smudge in the middle distance. It needs to be a real gap again.
-5. **The onboarding "DRAG BACK & RELEASE" pill lands on the green** now that the ball is nearer the
-   camera; it should sit in the void below the platform or fade sooner.
-6. **The top-left HUD card is still large** (262 px wide, 6 rows) and the bottom control strip is a
-   heavy dark bar. Neither overlaps the action any more, but together they eat ~20% of the frame.
-7. **No ground decals / shock rings** on wall hits; the impact is sparks + dust + shake only.
-8. **Sound does not react to the score** (no rising pitch on a shard sweep, no sting on a record).
-9. **Every hole is a single-level corridor** apart from holes 2 and 8; no multi-island hole.
-10. **The camera can still be orbited to a view where the course is a sliver** at the top of the
-    frame — Q/E are unrestricted, and there is no "snap back to the lane" prompt.
+1. **The near regolith still tiles.** Repeat 7 over a 460 m plain is better but a determined eye
+   finds the ring pattern in the mid-ground. A second, larger-scale detail map (or a shader blend
+   of two crater scales) is the real fix.
+2. **The sky above the horizon is still empty** — flat navy + dots. The nebula blobs in the sky
+   texture are almost never in frame at gameplay pitch. A visible aurora / milky band placed at
+   the pitch the camera actually uses would fix it.
+3. **The platform rim is a big flat bubblegum-pink slab** on the near side of every hole; it is
+   the largest single area of untextured colour in the frame and wants plating/detail.
+4. **Shards still read as cones** at distance — the bipyramid silhouette needs a waist or a
+   rotated facet so it reads as a crystal in profile.
+5. **The camera still crops the far end of long holes** (framingDist 5.2-8.0 m). Fine for play,
+   but the establishing pull should briefly show the whole hole.
+6. **No contact shadows on props** other than the shadow map; at grazing angles the pylons float.
+7. **Hole 1 is still far too easy** (untouched all round) and pars 6-12 are still unvalidated.
+8. **The onboarding pill can still land on the green** on tight holes.
+9. **VFX are unchanged this round** — the impact/sink effects are fine but nothing new was added
+   to reward the new look (e.g. turf dust kicked by the ball now that the turf is darker).
+10. **Sound still does not react to the score.**
+
+## Iteration 15 (R11 — CAMERA + WORLD BRIGHTNESS REWRITE)
+
+Camera rewritten around the BALL: `framingDist()` = `5.4 + min(2.4, max(0, pinDist-3.5)*0.20)`
+clamped to 5.2-8.0 m (was a 10-12 m analytic ball+pin fit that made the ball a 22 px speck), the
+aim view looks up the lane with the ball in the lower third, a gold edge chevron tracks the pin
+when it is off frame, the look-ahead falls back to the camera forward when orbiting with Q/E, and
+the establishing pull was cut 2.4 s -> 1.7 s. It also relit the world from night to daylight
+(fog `0x171433@30-152` -> `0x2c2852@48-250`, regolith base `#6a6779` -> `#8e8b9d`, env 0.42 ->
+0.62) and broke the crater tiling up (repeat 9 -> 5). It fixed "the ball is a speck" and "two
+thirds of the frame is black" — and over-corrected both, which is what R12 had to undo.
 
 ## History (earlier rounds, summarised)
 
