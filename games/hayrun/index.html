@@ -19,8 +19,10 @@
   /* ---- top centre contract bar (one hero panel, progress tucked under it) ---- */
   #topc{position:fixed;left:50%;transform:translateX(-50%);top:14px;z-index:6;pointer-events:none;
     padding:7px 18px 6px;display:flex;align-items:center;gap:18px;width:min(452px,44vw);
-    justify-content:space-between;border-radius:13px 13px 4px 4px;padding-bottom:9px}
-  #tcName{font-size:12px;font-weight:800;letter-spacing:1.6px;color:#f6dca4;max-width:172px;line-height:1.25;
+    justify-content:space-between;border-radius:13px 13px 4px 4px;padding-bottom:9px;width:min(478px,46vw)}
+  /* R10: "12. Midnight Nightmare" wrapped to two lines and broke the bar */
+  #tcName{font-size:11.5px;font-weight:800;letter-spacing:.9px;color:#f6dca4;max-width:206px;line-height:1.25;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
     text-shadow:0 2px 3px rgba(0,0,0,.6)}
   #tcName small{display:block;font-size:9px;letter-spacing:1.2px;color:#cdb388;font-weight:700}
   #tbox{text-align:center;min-width:104px}
@@ -142,12 +144,15 @@
     transition:opacity .2s}
   body.menu #hud,body.menu #prog,body.menu #gauge,body.menu #keys,body.menu #topc,body.menu #scbox{opacity:0}
   #start{position:fixed;inset:0;z-index:12;display:flex;align-items:center;justify-content:flex-end;
-    padding-right:3vw;
+    padding:12px 3vw 12px 0;box-sizing:border-box;
     background:linear-gradient(90deg,rgba(6,14,22,0) 22%,rgba(6,14,22,.38) 52%,rgba(6,14,22,.66) 100%)}
   #start:after{position:absolute;left:0;right:0;bottom:0;height:32%;pointer-events:none;
     background:linear-gradient(0deg,rgba(6,14,22,.5),transparent)}
   #start.gone{display:none}
+  /* R10: with HOW TO PLAY open the panel grew past the top and bottom of the
+     screen - the title and the key line were cut off. Cap it and scroll inside. */
   #sbox{position:relative;text-align:center;padding:14px 24px 14px;border-radius:18px;width:min(660px,52vw);
+    max-height:calc(100vh - 24px);overflow-y:auto;overflow-x:hidden;
     background:
       repeating-linear-gradient(92deg,rgba(0,0,0,.09) 0 3px,rgba(255,255,255,.02) 3px 10px),
       linear-gradient(180deg,rgba(64,45,25,.95),rgba(36,25,13,.95));
@@ -705,6 +710,20 @@ const puffMap = tex(puffTex(), 1, 1, 1);
 puffMap.wrapS = puffMap.wrapT = THREE.ClampToEdgeWrapping;
 
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+/* shrubs and field hedges: a squashed low-poly blob. They used to be plain
+   boxes, and 240 hard-edged green cubes scattered over the meadow read as
+   debris/artifacts rather than as plants. */
+const bushGeo = new THREE.IcosahedronGeometry(0.5, 1);
+(function flattenBush(g) {
+  const p = g.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    // darker at the foot, lighter on top, so a shrub has volume without a light rig
+    const t = clamp(p.getY(i) + 0.5, 0, 1);
+    c.setRGB(0.55 + t * 0.55, 0.6 + t * 0.5, 0.5 + t * 0.5);
+    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+})(bushGeo);
 function box(parent, mat, w, h, d, x, y, z) {
   const m = new THREE.Mesh(boxGeo, mat);
   m.scale.set(w, h, d); m.position.set(x, y, z);
@@ -855,10 +874,12 @@ let skyMesh;
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { top: { value: SKY_TOP }, mid: { value: SKY_MID }, low: { value: SKY_LOW },
-      haze: { value: HAZE }, sunDir: { value: SUN_DIR } },
+      haze: { value: HAZE }, sunDir: { value: SUN_DIR },
+      glow: { value: 1 }, moonDir: { value: new THREE.Vector3(-0.35, 0.62, -0.7).normalize() } },
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: [
-      'uniform vec3 top; uniform vec3 mid; uniform vec3 low; uniform vec3 haze; uniform vec3 sunDir; varying vec3 vP;',
+      'uniform vec3 top; uniform vec3 mid; uniform vec3 low; uniform vec3 haze; uniform vec3 sunDir; uniform vec3 moonDir;',
+      'uniform float glow; varying vec3 vP;',
       'void main(){',
       '  vec3 d = normalize(vP);',
       '  float h = d.y;',
@@ -866,9 +887,21 @@ let skyMesh;
       '  float band = 1.0 - clamp(abs(h) * 11.0, 0.0, 1.0);',     // hazy horizon
       '  c = mix(c, haze, band * band * 0.62);',
       '  float s = max(dot(d, normalize(sunDir)), 0.0);',
-      '  c += vec3(1.0, 0.94, 0.80) * pow(s, 900.0) * 6.0;',      // sun disc (blooms)
-      '  c += vec3(1.0, 0.86, 0.62) * pow(s, 26.0) * 0.34;',      // inner glow
-      '  c += vec3(1.0, 0.80, 0.55) * pow(s, 4.0) * 0.10;',       // wide wash
+      /* the warm sun bloom has to be switched off at night: at night the sun sits
+         low in front of the chase camera and its wide wash turned the whole sky
+         into a brown haze over a black farm */
+      '  c += vec3(1.0, 0.94, 0.80) * pow(s, 900.0) * 6.0 * glow;',
+      '  c += vec3(1.0, 0.86, 0.62) * pow(s, 26.0) * 0.34 * glow;',
+      '  c += vec3(1.0, 0.80, 0.55) * pow(s, 4.0) * 0.10 * glow;',
+      /* night: a cool moon disc with a tight halo, and a sprinkle of stars */
+      '  float m = max(dot(d, normalize(moonDir)), 0.0);',
+      '  float nl = 1.0 - glow;',
+      '  c += vec3(0.86, 0.91, 1.0) * pow(m, 2600.0) * 3.4 * nl;',
+      '  c += vec3(0.50, 0.60, 0.86) * pow(m, 120.0) * 0.30 * nl;',
+      '  vec3 g = floor(d * 190.0);',
+      '  float hsh = fract(sin(dot(g, vec3(12.9898, 78.233, 37.719))) * 43758.5453);',
+      '  float star = smoothstep(0.9975, 1.0, hsh) * clamp(d.y * 2.4, 0.0, 1.0);',
+      '  c += vec3(0.85, 0.9, 1.0) * star * nl * 1.1;',
       '  gl_FragColor = vec4(c, 1.0);',
       '}'
     ].join('\n')
@@ -930,7 +963,10 @@ for (const k of ['metal', 'chrome', 'glass', 'hub', 'red', 'redDark']) {
 /* post: subtle bloom on the sun / highlights, then a warm grade + vignette */
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.42, 0.75, 1.02);
+/* R10: at 0.42/1.02 the gate lamps and the checkpoint banner bloomed into a
+   white blow-out that swallowed the whole bridge at night. Only real HDR
+   highlights (the sun disc, the headlight pool) should bloom. */
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.3, 0.62, 1.25);
 composer.addPass(bloom);
 const gradePass = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, uVig: { value: 0.44 }, uSat: { value: 1.16 },
@@ -1150,8 +1186,10 @@ const WET_ROAD_COL = new THREE.Color(0xffffff), WHITE_COL = new THREE.Color(0xff
   // standard (not lambert) so the road can turn glossy when it rains
   roadMat = new THREE.MeshStandardMaterial({ map: dirtMap, flatShading: true,
     roughness: .92, metalness: .04, envMapIntensity: .25 });
-  // soft grassy shoulder that fades into the ground
-  mk(ROAD_HALF + 3.4, 0.02, roadVergeMat, 1, 9);
+  // soft grassy shoulder that fades into the ground. It has to END where the
+  // driveable area ends (see offRoad): a 3.4 m wide dirt-look shoulder made the
+  // player read themselves as on the road while the game said OFF ROAD.
+  mk(ROAD_HALF + 1.1, 0.02, roadVergeMat, 1, 9);
   // the driveable surface
   mk(ROAD_HALF, 0.07, roadMat, 1, 7);
   // a raised dirt lip either side: without it the road is a paper strip with a
@@ -1319,7 +1357,8 @@ const FIELDS = [
     }
   }
   inst(boxGeo, lam(0xffffff), rows, true);
-  inst(boxGeo, lam(0xffffff), hedge, true);
+  // field hedges are lumpy shrubs, not bricks (the blob carries its own shading)
+  inst(bushGeo, lam(0xffffff, { vertexColors: true }), hedge, true);
   inst(baleGeo, MAT.hayRound, bales, true);
 })();
 
@@ -1353,7 +1392,9 @@ function cullCanopy(dt) {
     for (let i = 0; i < C.hide.length; i++) {
       const o = i * 16;
       const dx = b[o + 12] - cx, dz = b[o + 14] - cz, dy = b[o + 13] - cy;
-      const near = dx * dx + dz * dz < 110 && dy > -11 && dy < 13;
+      // R10: 10.5 m was not enough - a canopy 12 m to the side still filled a
+      // third of the frame. Cull anything the lens could be inside of.
+      const near = dx * dx + dz * dz < 175 && dy > -12 && dy < 14;
       if ((C.hide[i] === 1) === near) continue;
       C.hide[i] = near ? 1 : 0; ch = true;
       if (near) { for (let k = 0; k < 16; k++) arr[o + k] = 0; arr[o + 15] = 1; }
@@ -1395,7 +1436,7 @@ function okTree(x, z, minD) {
       // a clump of faceted low-poly blobs: dark underneath, bright on top, so the
       // canopy reads as a rounded volume instead of a stack of cardboard boxes
       const bx = rr(-.7, .7), bz = rr(-.7, .7);
-      blobs.push({ x, y: y + 3.9 * s, z, sx: 4.9 * s, sy: 3.0 * s, sz: 4.9 * s, ry: rr(0, 3), col: tint(c, .66) });
+      blobs.push({ x, y: y + 3.9 * s, z, sx: 4.9 * s, sy: 3.0 * s, sz: 4.9 * s, ry: rr(0, 3), col: tint(c, .78) });
       blobs.push({ x: x + bx, y: y + 5.2 * s, z: z + bz, sx: 4.2 * s, sy: 3.1 * s, sz: 4.2 * s, ry: rr(0, 3), col: tint(c, .9) });
       blobs.push({ x: x + rr(-1.6, 1.6), y: y + 4.6 * s, z: z + rr(-1.6, 1.6), sx: 2.6 * s, sy: 2.2 * s,
         sz: 2.6 * s, ry: rr(0, 3), col: tint(c, .8) });
@@ -1405,7 +1446,7 @@ function okTree(x, z, minD) {
       trunks.push({ x, y: y + 2.3 * s, z, sx: 0.78 * s, sy: 4.6 * s, sz: 0.78 * s });
       const c = tint(col, g);
       // a tall poplar: a stack of narrow blobs up the trunk
-      blobs.push({ x, y: y + 4.3 * s, z, sx: 4.3 * s, sy: 2.6 * s, sz: 4.3 * s, ry: rr(0, 3), col: tint(c, .68) });
+      blobs.push({ x, y: y + 4.3 * s, z, sx: 4.3 * s, sy: 2.6 * s, sz: 4.3 * s, ry: rr(0, 3), col: tint(c, .8) });
       blobs.push({ x: x + rr(-.5, .5), y: y + 5.6 * s, z: z + rr(-.5, .5), sx: 3.7 * s, sy: 2.5 * s,
         sz: 3.7 * s, ry: rr(0, 3), col: tint(c, .88) });
       blobs.push({ x: x + rr(-.5, .5), y: y + 6.9 * s, z: z + rr(-.5, .5), sx: 2.9 * s, sy: 2.3 * s,
@@ -1449,7 +1490,7 @@ function okTree(x, z, minD) {
   leafMesh = inst(blobGeo, wmat, blobs, true);
   coneMesh = inst(coneGeo, wmat, cones, true);
   registerCull(leafMesh); registerCull(coneMesh);
-  inst(leafGeo, wmat, bushes, true);
+  inst(bushGeo, wmat, bushes, true);
 })();
 
 /* --------------------------------- grass clumps, flowers, roadside props */
@@ -2135,7 +2176,7 @@ const LEVELS = [
   { name: 'Storm Night Delivery', sub: 'night, storm, everything', load: 8, quota: 7, time: 115,
     prize: 3, mud: 6, logs: 5, cattle: 3, rain: 1, fog: .8, night: 1,
     sky: [0x0b1526, 0x16263c, 0x2b3d52, 0x26364a], sunAz: -1.0, sunEl: 0.4,
-    sunCol: 0x9fb6dc, sunInt: 0.62, hemiInt: 0.62, fogNear: 46, fogFar: 250, expo: 1.42 },
+    sunCol: 0x9fb6dc, sunInt: 0.62, hemiInt: 0.62, fogNear: 46, fogFar: 250, expo: 1.22 },
   /* ---- round 8: new ideas - a flock on the road, jump kickers, oncoming traffic ---- */
   { name: 'Sheep on the Lane', sub: 'dusk, the flock is out', load: 8, quota: 7, time: 128,
     prize: 2, mud: 2, logs: 2, cattle: 1, rain: 0, fog: .2, night: 0, sheep: 6, ramps: 0, traffic: 0,
@@ -2153,7 +2194,7 @@ const LEVELS = [
     prize: 3, mud: 6, logs: 5, cattle: 2, rain: 1, fog: .85, night: 1,
     sheep: 5, ramps: 3, traffic: 2,
     sky: [0x0a1222, 0x14233a, 0x283a50, 0x223246], sunAz: -1.15, sunEl: 0.38,
-    sunCol: 0x9db4da, sunInt: 0.66, hemiInt: 0.64, fogNear: 44, fogFar: 235, expo: 1.45 }
+    sunCol: 0x9db4da, sunInt: 0.66, hemiInt: 0.64, fogNear: 44, fogFar: 235, expo: 1.22 }
 ];
 const ALL_UNLOCKED = (location.hash || '').indexOf('all') >= 0;
 
@@ -2379,9 +2420,17 @@ function gateBannerTex() {
 }
 const GATE_N = 6;
 const GATES = [];
+/* every unlit "lamp" material on the gates, so the night look can pull them back
+   from pure white (they bloomed into a lantern that swallowed the bridge) */
+const GATE_LIT = [];
+let gateNight = 1, lampNight = 1;
+const GATE_BANNER = [];
 let gateStreak = 0, gateBest = 0, gatesHit = 0, gatesPerfect = 0, gateBonus = 0;
 (function buildGates() {
   const bannerMap = tex(gateBannerTex(), 1, 1, 4);
+  // one shared banner material so the night look can dim it (see applyLevelLook)
+  const bannerMat = new THREE.MeshLambertMaterial({ map: bannerMap });
+  GATE_BANNER.push(bannerMat);
   const zoneTex = (() => {
     const [c, x] = cv(256, 128);
     x.clearRect(0, 0, 256, 128);
@@ -2405,14 +2454,14 @@ let gateStreak = 0, gateBest = 0, gatesHit = 0, gatesPerfect = 0, gateBonus = 0;
     const g = new THREE.Group(); g.visible = false; scene.add(g);
     const barMat = new THREE.MeshBasicMaterial({ color: 0xffb020, toneMapped: false });
     const lampMat = new THREE.MeshBasicMaterial({ color: 0xffd070, toneMapped: false });
+    GATE_LIT.push({ bar: barMat, lamp: lampMat });
     for (const s of [-1, 1]) {
       box(g, MAT.woodDark, 0.36, 5.4, 0.36, s * (ROAD_HALF + 1.5), 2.7, 0);
       box(g, MAT.wood, 1.0, 0.34, 1.0, s * (ROAD_HALF + 1.5), 0.17, 0);
       box(g, MAT.red, 0.5, 0.16, 0.5, s * (ROAD_HALF + 1.5), 1.5, 0);
       box(g, lampMat, 0.62, 0.62, 0.62, s * (ROAD_HALF + 1.5), 5.7, 0);
     }
-    const banner = new THREE.Mesh(new THREE.BoxGeometry((ROAD_HALF + 1.5) * 2 + 0.4, 1.05, 0.2),
-      new THREE.MeshLambertMaterial({ map: bannerMap }));
+    const banner = new THREE.Mesh(new THREE.BoxGeometry((ROAD_HALF + 1.5) * 2 + 0.4, 1.05, 0.2), bannerMat);
     banner.position.y = 4.7; banner.castShadow = true; g.add(banner);
     const bar = new THREE.Mesh(new THREE.BoxGeometry((ROAD_HALF + 1.4) * 2, 0.28, 0.28), barMat);
     bar.position.y = 4.02; g.add(bar);
@@ -2427,10 +2476,15 @@ let gateStreak = 0, gateBest = 0, gatesHit = 0, gatesPerfect = 0, gateBonus = 0;
       const cap = box(zone, zoneMat, 0.7, 0.7, 0.7, s * 2.7, 2.75, 0);
       cap.rotation.y = 0.7;
     }
-    const patch = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 3.0).rotateX(-Math.PI / 2),
+    /* R10: the painted target sat at y=1.15, i.e. a hard-edged slab floating a
+       metre over the road; at y=0.02 it was buried under the road strip (which
+       is drawn 0.07 above the sample). 0.17 + a polygon offset lands it ON the
+       dirt, so it finally reads as paint. */
+    const patch = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 3.4).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ map: tex(zoneTex, 1, 1, 4), color: 0xffffff, transparent: true,
-        opacity: 0.9, depthWrite: false, toneMapped: false }));
-    patch.position.y = 1.15; patch.renderOrder = 4; zone.add(patch);
+        opacity: 0.9, depthWrite: false, toneMapped: false, polygonOffset: true,
+        polygonOffsetFactor: -8, polygonOffsetUnits: -8 }));
+    patch.position.y = 0.17; patch.renderOrder = 4; zone.add(patch);
     GATES.push({ g, bar, barMat, lampMat, zone, zoneMat, patch, i: 0, x: 0, z: 0, tx: 0, tz: 0, off: 0,
       on: false, passed: false, done: 0, t: rr(0, 6), frac: 0 });
   }
@@ -2474,8 +2528,9 @@ function updateGates(dt) {
       const d = G.i - roadIdx;
       const near = clamp(1 - d / 90, 0, 1);
       const p = 0.55 + 0.45 * Math.sin(G.t * (3 + near * 9));
-      G.barMat.color.setRGB(1 * p + near * 0.2, 0.62 * p + near * 0.25, 0.08 * p);
-      G.lampMat.color.setRGB(p, 0.72 * p + 0.15, 0.28 * p);
+      // gateNight keeps the pulsing lamps from blowing out at night
+      G.barMat.color.setRGB((1 * p + near * 0.2) * gateNight, (0.62 * p + near * 0.25) * gateNight, 0.08 * p * gateNight);
+      G.lampMat.color.setRGB(p * lampNight, (0.72 * p + 0.15) * lampNight, 0.28 * p * lampNight);
       G.patch.material.opacity = 0.6 + 0.3 * Math.sin(G.t * 4.2);
     }
     if (G.done > 0) {                                  // the flash after you pass
@@ -2716,17 +2771,23 @@ function placeHazards(L) {
 /* ---- weather / time of day ---- */
 const wetCol = new THREE.Color(0x54432f);
 const NIGHT_TINT = new THREE.Color(0x2a3d63);
+const NIGHT_FAR = new THREE.Color(0x1b2740);
 const FOLIAGE_BASE = new THREE.Color(0xe9efdf);
 function applyLevelLook(L) {
   wetness = L.rain ? Math.max(.75, L.rain) : (L.mud ? 0.2 : 0);
   const s = skyMesh.material.uniforms;
   s.top.value.set(L.sky[0]); s.mid.value.set(L.sky[1]); s.low.value.set(L.sky[2]); s.haze.value.set(L.sky[3]);
+  // dusk keeps a warm sun, night kills it completely (see the sky shader)
+  s.glow.value = L.night ? 0 : clamp(1 - Math.max(0, L.fog - 0.5) * 0.6, 0, 1);
   HAZE.set(L.sky[3]);
   scene.fog.color.set(L.sky[3]);
   scene.fog.near = L.fogNear; scene.fog.far = L.fogFar;
   const el = L.sunEl, az = L.sunAz;
   SUN_DIR.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)).normalize();
-  sun.color.set(L.sunCol); sun.intensity = L.sunInt;
+  sun.color.set(L.sunCol);
+  // R10: a moon that is too dim leaves the whole farm a flat navy silhouette;
+  // lift it just enough to keep shapes readable without turning night into noon
+  sun.intensity = L.night ? Math.max(L.sunInt, 1.0) : L.sunInt;
   hemi.intensity = L.hemiInt;
   /* the grass and flowers are unlit on purpose (lit crossed quads go black), so
      they have to be tinted by hand or night looks like noon */
@@ -2738,24 +2799,32 @@ function applyLevelLook(L) {
   flowerMat.emissive.setHex(0x2a3320).multiplyScalar(dk * 0.9);
   hemi.color.set(L.night ? 0x5a6f96 : 0xbcd8f5);
   hemi.groundColor.set(L.night ? 0x35445a : L.rain > .5 ? 0x4a5636 : 0x6d7b3c);
-  fill.intensity = (L.night ? 0.5 : 0.7) * 0.5;
+  // R10: the fill was so weak that every shaded canopy side went pure black and
+  // a hedgerow read as a hole cut out of the picture. Lifted, and kept warm-ish.
+  fill.intensity = (L.night ? 0.62 : 1.05) * 0.5;
   bounce.intensity = L.night ? 0.14 : L.rain > .5 ? 0.3 : 0.55;
   fill.color.set(L.night ? 0x7f9ad0 : 0xa8ccff);
   renderer.toneMappingExposure = L.expo;
   cloudMat.emissive.set(L.night ? 0x121b2c : L.rain > .5 ? 0x6f8090 : 0x93a8bd);
   cloudMat.color.set(L.night ? 0x465470 : 0xffffff);
   // the road gets dark, wet and glossy in the rain
-  roadMat.color.setRGB(1, 1, 1).lerp(wetCol, wetness).multiplyScalar(1 - L.night * 0.45);
+  // R10: at night the road was darkened harder than the fields, so the lane
+  // vanished into the grass and the only readable thing was the headlight blob.
+  // in the storm-night contracts the road went fully to the wet-mud colour and
+  // then got darkened again, so the lane was the darkest thing on screen
+  roadMat.color.setRGB(1, 1, 1).lerp(wetCol, wetness * 0.62).multiplyScalar(1 - L.night * 0.1);
   // the additive cones read as a coloured fog blob in front of the cab once the
   // bloom pass gets hold of them - the real spot pool on the dirt is enough
   for (const b of beamMeshes) { b.visible = false; b.material.opacity = 0.016; }
   tBlob.material.opacity = 0.55 * (1 - L.night * 0.55);
   rBlob.material.opacity = 0.5 * (1 - L.night * 0.55);
-  for (const m of FAR_MATS) m.color.setScalar(1 - L.night * 0.72);
+  // the horizon rings are unlit: at night they have to go dark AND cool, or a
+  // daylight-bright green ridge sits over a black farm
+  for (const m of FAR_MATS) m.color.setRGB(1, 1, 1).multiplyScalar(1 - L.night * 0.82).lerp(NIGHT_FAR, L.night);
   roadMat.roughness = lerp(0.92, 0.5, wetness);
   if (!roadMat.envMap) roadMat.envMap = envRT.texture;
   roadMat.envMapIntensity = lerp(0.2, 0.5, wetness) * (1 - L.night * 0.85);
-  roadVergeMat.color.copy(WHITE_COL).lerp(wetCol, wetness * 0.7).multiplyScalar(1 - L.night * 0.42);
+  roadVergeMat.color.copy(WHITE_COL).lerp(wetCol, wetness * 0.7).multiplyScalar(1 - L.night * 0.24);
   /* the countryside is lit flat, so at night every leaf and every field has to be
      pulled towards moonlight by hand or the farm stays bright noon green */
   const nl = L.night;
@@ -2764,8 +2833,8 @@ function applyLevelLook(L) {
     MAT.trunk.color.setHex(0x8a6238).multiplyScalar(1 - nl * 0.4).lerp(NIGHT_TINT, nl * 0.45);
   }
   if (groundMat) {
-    groundMat.color.copy(WHITE_COL).multiplyScalar(1 - nl * 0.3).lerp(NIGHT_TINT, nl * 0.5);
-    MAT.grass.color.setHex(0x83c85a).multiplyScalar(1 - nl * 0.4).lerp(NIGHT_TINT, nl * 0.5);
+    groundMat.color.copy(WHITE_COL).multiplyScalar(1 - nl * 0.5).lerp(NIGHT_TINT, nl * 0.55);
+    MAT.grass.color.setHex(0x83c85a).multiplyScalar(1 - nl * 0.55).lerp(NIGHT_TINT, nl * 0.55);
   }
   rainPts.visible = L.rain > 0;
   rainPts.material.opacity = L.rain * 0.62;
@@ -2774,9 +2843,19 @@ function applyLevelLook(L) {
     // A bright spot pool blows out through the bloom pass into a coloured blob in
     // front of the cab, so the night drive is lit by a soft, wide, low beam plus
     // emissive lamps instead of a hot cone.
-    sp.intensity = L.night ? 190 : (L.fog > .4 || L.rain > .5 ? 34 : 0);
-    sp.distance = L.night ? 58 : 44; sp.angle = 0.78; sp.decay = 1.0;
-    sp.penumbra = 0.95;
+    // R10: 300 was a white blow-out over the whole bridge. A wide, soft, weaker
+    // pool lights the lane and the verge without burning a hole in the picture.
+    sp.intensity = L.night ? 145 : (L.fog > .4 || L.rain > .5 ? 34 : 0);
+    sp.distance = L.night ? 82 : 44; sp.angle = 0.95; sp.decay = 1.0;
+    sp.penumbra = 1.0;
+  }
+  // the gate lamps are unlit quads: at night they were the brightest thing in
+  // the frame and the bloom around them hid the whole checkpoint
+  gateNight = L.night ? 0.5 : 1; lampNight = L.night ? 0.42 : 1;
+  for (const m of GATE_BANNER) m.color.setScalar(L.night ? 0.55 : 1);
+  for (const G of GATE_LIT) {
+    G.bar.color.setHex(0xffb020).multiplyScalar(gateNight);
+    G.lamp.color.setHex(0xffd070).multiplyScalar(lampNight);
   }
   MAT.lampF.emissive.setHex(L.night ? 0xfff0c0 : 0x000000);
   MAT.lampF.emissiveIntensity = L.night ? 1.2 : 0;
@@ -3357,8 +3436,10 @@ function updateCamera(dt) {
   // the camera stays square behind the tractor; the *look* point swings into the corner
   camYaw += wrapA(car.a - camYaw) * (1 - Math.exp(-9 * dt));
   const bend0 = Math.abs(clamp(wrapA(theta - car.a), -0.9, 0.9));
-  const wantBack = 24.0 + vr * 2.2 + bend0 * 4.4;
-  const up = 9.3 + vr * 0.7 + bend0 * 1.5;
+  // R10: the old 24 m / 9.3 m boom made the rig a toy in a diorama. Closer and
+  // lower reads as driving, and the road texture rushing past gives real speed.
+  const wantBack = 20.0 + vr * 2.0 + bend0 * 4.2;
+  const up = 7.2 + vr * 0.6 + bend0 * 1.4;
   const ahead = surfaceAt(car.x + Math.sin(car.a) * 18, car.z + Math.cos(car.a) * 18);
   const lift = clamp((ahead - car.y) * 0.5, -1.4, 4.5);
   const pivotY = car.y + 2.0;                     // orbit around the top of the cab
@@ -3405,14 +3486,14 @@ function updateCamera(dt) {
   const side = clamp(bend * 6.0, -3.4, 3.4);
   // aim well down the road: with the old 10 m aim the load filled the frame and
   // you could never read the next bend
-  const fwdX = car.x + Math.sin(car.a) * 17 + Math.cos(car.a) * side;
-  const fwdZ = car.z + Math.cos(car.a) * 17 - Math.sin(car.a) * side;
+  const fwdX = car.x + Math.sin(car.a) * 21 + Math.cos(car.a) * side;
+  const fwdZ = car.z + Math.cos(car.a) * 21 - Math.sin(car.a) * side;
   // the middle of the rig: halfway to the back of the trailer
   const rearX = trailer.position.x - Math.sin(theta) * 5.0;
   const rearZ = trailer.position.z - Math.cos(theta) * 5.0;
   const midX = (car.x + rearX) * 0.5, midZ = (car.z + rearZ) * 0.5;
   const k = 0.12 + clamp(Math.abs(bend), 0, 0.9) * 0.34;      // more centred when jackknifed
-  camAim.set(lerp(fwdX, midX, k), car.y + 2.2 + car.hop * 0.4, lerp(fwdZ, midZ, k));
+  camAim.set(lerp(fwdX, midX, k), car.y + 2.4 + car.hop * 0.4, lerp(fwdZ, midZ, k));
   camLook.lerp(camAim, 1 - Math.exp(-9 * dt));
   camera.lookAt(camLook);
   camRoll = lerp(camRoll, clamp(-car.lat * 0.011, -0.08, 0.08), 1 - Math.exp(-5 * dt));
@@ -3774,9 +3855,14 @@ function showCard(win, why) {
     s.className = 'bi' + (on && win ? '' : ' off') + (isLoad ? '' : ' prize');
     ic.appendChild(s);
   }
+  /* R10: a fail card has to tell you exactly how close it was, or there is no
+     "one more try". The distance to the barn at the moment of failure is the hook. */
+  const dLeft = Math.round((1 - roadProg) * TOTAL_LEN);
   document.getElementById('oLine').textContent = win
     ? delivered + ' / ' + all + ' bales delivered (quota ' + L.quota + ')'
-    : 'the clock beat you - ' + delivered + ' of ' + L.quota + ' needed';
+    : /time/i.test(why || '')
+      ? 'out of time ' + dLeft + ' m from the barn - ' + delivered + ' of ' + L.quota + ' bales'
+      : 'only ' + delivered + ' of ' + L.quota + ' bales made it';
   const m = Math.floor(elapsed / 60), sec = Math.floor(elapsed % 60);
   const rows = [
     ['Bales delivered', delivered + ' / ' + all],
@@ -4164,8 +4250,11 @@ function frame(now) {
   const near = nearestRoad(car.x, car.z, 60);
   const s = near.s;
   const lat = (car.x - s.x) * (-s.tz) + (car.z - s.z) * s.tx;
-  offRoad = Math.abs(lat) > ROAD_HALF + 0.5;
   roadProg = s.cum / TOTAL_LEN;
+  // the last stretch is the barn yard: driving onto the apron to deliver must not
+  // be shouted at as OFF ROAD
+  const nearEnd = roadProg > 0.965 || roadProg < 0.012;
+  offRoad = !nearEnd && Math.abs(lat) > ROAD_HALF + 1.7;
   const along = Math.sin(car.a) * s.tx + Math.cos(car.a) * s.tz;
   wrongWay = (along < -0.25 && car.v > 2.5) ? wrongWay + dt : Math.max(0, wrongWay - dt * 2);
   const yTarget = surfaceAt(car.x, car.z);
@@ -4437,6 +4526,16 @@ window.__hr = {
   setTime: t => { timeLeft = t; },
   mat: k => MAT[k],
   scene: () => scene,
+  cam: () => camera,
+  pick: (nx, ny) => {
+    const rc = new THREE.Raycaster();
+    rc.setFromCamera(new THREE.Vector2(nx, ny), camera);
+    const hits = rc.intersectObjects(scene.children, true);
+    return hits.slice(0, 4).map(h => (h.object.name || h.object.type) + '@' +
+      h.distance.toFixed(1) + ' y' + h.point.y.toFixed(1) + ' ' +
+      (h.object.material && h.object.material.type) + ' p' +
+      (h.object.parent && h.object.parent.type));
+  },
   gates: () => GATES.map(G => ({ on: G.on, i: G.i, ri: roadIdx, off: +G.off.toFixed(1),
     vis: G.g.visible, zvis: G.zone.visible, zpx: +G.zone.position.x.toFixed(1),
     y: +G.g.position.y.toFixed(2), passed: G.passed, op: +G.patch.material.opacity.toFixed(2),
