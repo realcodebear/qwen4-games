@@ -232,6 +232,7 @@
     <div class="row"><span>Field cut</span><span id="pct">0%</span></div>
     <div class="bar" style="height:9px"><i id="fieldFill"></i></div>
     <div class="row" id="crowRow" style="display:none"><span>Crows in crop</span><b id="crowTxt" style="color:#ff9f7a">0</b></div>
+    <div class="row" id="swarmRow" style="display:none"><span>Locusts</span><b id="swarmTxt" style="color:#ffcf3a">clear</b></div>
     <div class="row" id="timeRow"><span>Daylight left</span><b id="time">2:30</b></div>
     <div class="bar" style="height:9px" id="dayBar"><i id="dayFill" style="width:100%"></i></div>
     <div class="row" style="margin-top:6px"><span class="lbl">SCORE</span><b id="score" style="font-variant-numeric:tabular-nums;color:#ffe27a">0</b></div>
@@ -269,7 +270,7 @@
   <div id="start" class="overlay">
     <div id="card">
       <h1>HARVEST DAY</h1>
-      <div class="tag">FOURTEEN FIELDS &middot; ONE COMBINE &middot; BEAT THE SUN</div>
+      <div class="tag">SIXTEEN FIELDS &middot; ONE COMBINE &middot; BEAT THE SUN</div>
       <div id="lvGrid"></div>
       <div id="lvInfo"></div>
       <div id="skinRow"></div>
@@ -348,7 +349,7 @@ const LEVELS = [
   { n: 'Crow Panic', d: 'Crows are eating the crop - drive them off', sky: 'day',
     shape: ['rect', 108, 84], fill: 0.44, tank: 640, diff: 1.36, rocks: 4, bales: 2, mud: 2, sheaves: 3, crows: 10, third: 0.8 },
   { n: 'The Cross', d: 'Four arms and one tank', sky: 'sunset',
-    shape: ['cross', 120, 34], fill: 0.62, tank: 700, diff: 2.1, rocks: 10, bales: 2, mud: 3, sheaves: 4, crows: 8, third: 0.8 },
+    shape: ['cross', 120, 34], fill: 0.62, tank: 700, diff: 2.1, rocks: 10, bales: 2, mud: 3, sheaves: 4, crows: 8, third: 0.8, swarm: 1 },
   { n: "Farmer's L", d: 'A crooked plot by the pond', sky: 'day',
     shape: ['lshape', 104, 72, 40, 30], fill: 0.55, tank: 720, diff: 2.0, rocks: 14, bales: 3, mud: 4, sheaves: 4, crows: 8, third: 0.8 },
   { n: 'Sunset Ridge', d: 'Golden light, tight clock', sky: 'sunset',
@@ -356,7 +357,7 @@ const LEVELS = [
   { n: 'Night Shift', d: 'Headlights on - harvest by moonlight', sky: 'night',
     shape: ['rect', 96, 96], fill: 0.5, tank: 800, diff: 1.34, rocks: 10, bales: 3, mud: 4, sheaves: 5, crows: 10, third: 0.85 },
   { n: 'The Triangle', d: 'A pointed headland, crows included', sky: 'sunset',
-    shape: ['tri', 116], fill: 0.55, tank: 860, diff: 1.9, rocks: 16, bales: 3, mud: 4, sheaves: 5, crows: 12, third: 0.85 },
+    shape: ['tri', 116], fill: 0.55, tank: 860, diff: 1.9, rocks: 16, bales: 3, mud: 4, sheaves: 5, crows: 12, third: 0.85, swarm: 1 },
   { n: 'The Big Field', d: 'The whole 64 x 64 block', sky: 'day',
     shape: ['full'], fill: 0.55, tank: 1100, diff: 1.28, rocks: 16, bales: 4, mud: 5, sheaves: 6, crows: 8, third: 0.85 },
   { n: 'Golden Hour', d: 'Long shadows, big harvest', sky: 'sunset',
@@ -364,7 +365,11 @@ const LEVELS = [
   { n: 'Midnight Master', d: 'Night, mud, boulders and a hungry flock', sky: 'night',
     shape: ['full'], fill: 0.62, tank: 1200, diff: 1.3, rocks: 22, bales: 4, mud: 6, sheaves: 8, crows: 16, third: 0.85 },
   { n: 'Harvest Master', d: 'A ring around the old silo field', sky: 'sunset',
-    shape: ['ring', 104, 40], fill: 0.6, tank: 1200, diff: 2.05, rocks: 26, bales: 5, mud: 7, sheaves: 8, crows: 14, third: 0.85 }
+    shape: ['ring', 104, 40], fill: 0.6, tank: 1200, diff: 2.05, rocks: 26, bales: 5, mud: 7, sheaves: 8, crows: 14, third: 0.85, swarm: 2 },
+  { n: 'Locust Season', d: 'Three swarms - run them down before they eat the plot', sky: 'day',
+    shape: ['diamond', 116], fill: 0.5, tank: 900, diff: 1.5, rocks: 14, bales: 3, mud: 4, sheaves: 6, crows: 8, third: 0.8, swarm: 3 },
+  { n: 'The Spiral', d: 'One long spiral - no straight rows to hide in', sky: 'night',
+    shape: ['spiral', 116, 14, 2.4], fill: 0.5, tank: 900, diff: 1.75, rocks: 12, bales: 3, mud: 5, sheaves: 7, crows: 10, third: 0.8, swarm: 2 }
 ];
 /* how many grid cells a shape covers (used to size the goal + the clock) */
 function countShape(sh) {
@@ -914,7 +919,7 @@ let pondWater;
 
 /* ---- grass tufts & wildflowers ---- */
 {
-  const count = 3000;
+  const count = 1500;
   const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 1, 0.5), M(0xffffff), count);
   const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3();
   const s = new THREE.Vector3(), col = new THREE.Color(), e = new THREE.Euler();
@@ -927,7 +932,9 @@ let pondWater;
     if (Math.abs(cx) < FENCE + PW && Math.abs(cz) < FENCE + PW) continue;
     if (cz < -68 && Math.abs(cx) < 34) continue;
     if (Math.hypot(cx - POND.x, cz - POND.z) < 24) continue;
-    const hue = rnd(0.25, 0.31), lig = rnd(0.2, 0.3);
+    /* lighter and fewer: 3000 dark blades over the pasture read as a scatter of
+       black specks / litter from the drone camera, not as grass */
+    const hue = rnd(0.24, 0.30), lig = rnd(0.30, 0.42);
     const blades = 4 + (Math.random() * 3 | 0);
     for (let b = 0; b < blades && n < count; b++) {
       const a = rnd(0, 6.28), r = rnd(0, 0.42);
@@ -1294,12 +1301,12 @@ function paintWheat(i) {
      The per-plant jitter is deliberately small - big jitter turns 4k plants
      into confetti and the field reads as one flat sheet of noise. */
   const row = Math.sin(x * 0.52), rowL = row * 0.055;
-  COL_STALK.setHSL(ur ? 0.16 : 0.100 + g * 0.018, ur ? 0.48 : 0.74,
-    0.30 + g * 0.055 + jj * 0.016 + rowL * 0.8);
+  COL_STALK.setHSL(ur ? 0.16 : 0.106 + g * 0.018, ur ? 0.48 : 0.8,
+    0.315 + g * 0.055 + jj * 0.016 + rowL * 0.8);
   COL_HEAD.setHSL(
-    (ur ? 0.125 : 0.090) + g * 0.016 + g2 * 0.008 + jj * 0.006,
-    (ur ? 0.62 : 0.94) + g2 * 0.05,
-    0.565 + g * 0.055 + g2 * 0.026 + jj * 0.016 + rowL);
+    (ur ? 0.13 : 0.098) + g * 0.016 + g2 * 0.008 + jj * 0.006,
+    (ur ? 0.62 : 0.98) + g2 * 0.05,
+    0.59 + g * 0.05 + g2 * 0.026 + jj * 0.016 + rowL);
   /* cut ground: dark tilled soil with a little straw, so a swath reads as a
      brown lane instead of more yellow noise */
   const c1 = 0.5 + 0.5 * Math.sin(i * 2.399 + 0.7);
@@ -1380,6 +1387,23 @@ function inShape(sh, x, z) {
     return (Math.abs(x) <= arm && Math.abs(z) <= arm) && (Math.abs(x) <= hw || Math.abs(z) <= hw);
   }
   if (k === 'ring') { const r = Math.hypot(x, z); return r <= a / 2 && r >= b / 2; }
+  if (k === 'diamond') return Math.abs(x) + Math.abs(z) <= a / 2;
+  if (k === 'spiral') {
+    /* a spiral band: one continuous arm wound out from r0 to R.  A point is in
+       the plot when its radius matches the arm that passes through its angle. */
+    const R = a / 2, r0 = b, turns = sh[3] || 2.4;
+    const r = Math.hypot(x, z);
+    if (r < r0 || r > R) return false;
+    let th = Math.atan2(z, x); if (th < 0) th += Math.PI * 2;
+    /* nearest arm: the spiral reaches turn index u at this radius, so the arm
+       through this point is the one k turns away from the current angle */
+    const turn = Math.round((r - r0) / (R - r0) * turns - th / (Math.PI * 2));
+    if (turn < 0) return false;
+    const ang = th + turn * Math.PI * 2;
+    if (ang > turns * Math.PI * 2) return false;
+    const rc = r0 + (R - r0) * ang / (turns * Math.PI * 2);
+    return Math.abs(r - rc) < (R - r0) / turns * 0.46;
+  }
   if (k === 'tri') {
     /* a headland triangle: apex at -z, wide base at +z */
     const R = a / 2;
@@ -1407,6 +1431,8 @@ function shapeBox(sh) {
   if (k === 'circle') return [sh[1] + 1, sh[1] + 1];
   if (k === 'cross') return [sh[1] / 2 + 1, sh[1] / 2 + 1];
   if (k === 'ring') return [sh[1] / 2 + 1, sh[1] / 2 + 1];
+  if (k === 'diamond') return [sh[1] / 2 + 1, sh[1] / 2 + 1];
+  if (k === 'spiral') return [sh[1] / 2, sh[1] / 2];
   if (k === 'tri') return [sh[1] * 0.48, sh[1] / 2 + 1];
   return [HALF, HALF];
 }
@@ -1836,6 +1862,236 @@ function crowStep(dt) {
   }
 }
 
+/* ============================== locust swarms ============================== */
+/* A whole new threat, added in R13.  Crows pick at one cell every few seconds;
+   a locust swarm is a moving wall of hunger: it flies in over the plot, drops
+   onto a patch and strips it bare in a couple of seconds, leaving blackened
+   ground that pays nothing.  The blot of wings is visible from across the field
+   and on the map, so the fight is: see it coming, cut it off, drive the header
+   straight through it before it eats a hole in the harvest. */
+const LOC_N = 54;
+const swarm = {
+  on: false, st: 'wait', t: 0, x: 0, y: 26, z: 0, tx: 0, tz: 0,
+  eaten: 0, budget: 0, feedT: 0, total: 0, done: 0, warn: false, seed: 0
+};
+let locMesh, locBlot, locRing;
+{
+  const g = mergeBoxes([
+    [0.20, 0.17, 0.66, 0, 0, 0],
+    [0.34, 0.05, 0.36, 0.24, 0.08, -0.05],
+    [0.34, 0.05, 0.36, -0.24, 0.08, -0.05],
+    [0.12, 0.12, 0.18, 0, 0.06, 0.36]
+  ]);
+  locMesh = new THREE.InstancedMesh(g, M(0x9a9230, { emissive: 0x3c3208, shininess: 24 }), LOC_N);
+  locMesh.frustumCulled = false;
+  locMesh.count = 0;
+  /* a blot of wing-shadow on the canopy: a swarm on the ground is otherwise a
+     handful of specks in 4000 stalks and the player never sees it coming */
+  const bt = canvasTex(96, (c, s) => {
+    const gr = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    gr.addColorStop(0, 'rgba(255,255,255,0.95)');
+    gr.addColorStop(0.55, 'rgba(255,255,255,0.45)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = gr; c.fillRect(0, 0, s, s);
+  });
+  bt.wrapS = bt.wrapT = THREE.ClampToEdgeWrapping;
+  const pg = new THREE.PlaneGeometry(1, 1);
+  pg.rotateX(-Math.PI / 2);
+  locBlot = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({
+    map: bt, color: 0x120e04, transparent: true, opacity: 0,
+    depthWrite: false, fog: false
+  }));
+  locBlot.position.y = 3.6;
+  locBlot.visible = false;
+  locBlot.renderOrder = 2;
+  /* an unmistakable marker: the same language as the unload pad, in alarm
+     orange, spinning slowly under the cloud */
+  const rg = new THREE.RingGeometry(6.4, 8.2, 34);
+  rg.rotateX(-Math.PI / 2);
+  locRing = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({
+    color: 0xff7a2a, transparent: true, opacity: 0, side: THREE.DoubleSide,
+    depthWrite: false, blending: THREE.AdditiveBlending, fog: false
+  }));
+  locRing.position.y = 3.0;
+  locRing.visible = false;
+  locRing.renderOrder = 3;
+  world.add(locMesh, locBlot, locRing);
+}
+function locCount() { return (lv().swarm | 0); }
+function swarmReset() {
+  swarm.on = false; swarm.st = 'wait'; swarm.done = 0; swarm.warn = false;
+  swarm.t = 11; swarm.eaten = 0; swarm.budget = 0; swarm.feedT = 0;
+  swarm.total = locCount();
+  locMesh.count = 0; locBlot.visible = false; locRing.visible = false;
+}
+/* a fresh target patch: standing crop, well away from the machine so the swarm
+   is something to chase rather than something that lands on your cab */
+function swarmTarget() {
+  const hx = harv.position.x, hz = harv.position.z;
+  for (let t = 0; t < 260; t++) {
+    const i = (Math.random() * COUNT) | 0;
+    if (!inField[i] || blocked[i] || isCut[i]) continue;
+    if (Math.hypot(wx[i] - hx, wz[i] - hz) < 26) continue;
+    swarm.tx = wx[i]; swarm.tz = wz[i];
+    return true;
+  }
+  return false;
+}
+/* a locust strips a cell to nothing and paints the ground black: no grain, no
+   stubble, nothing left to deliver */
+function stripCell(k) {
+  isCut[k] = 1;
+  state.lost++;
+  stalkMesh.setMatrixAt(k, ZERO_M);
+  headMesh.setMatrixAt(k, ZERO_M);
+  stubMesh.setMatrixAt(k, ZERO_M);
+  windMesh.setMatrixAt(k, ZERO_M);
+  const c1 = 0.5 + 0.5 * Math.sin(k * 2.399);
+  COL_CUT.setHSL(0.075 + c1 * 0.02, 0.42, 0.10 + c1 * 0.035);
+  stalkMesh.setColorAt(k, COL_CUT);
+  headMesh.setColorAt(k, COL_CUT);
+  stubMesh.setColorAt(k, COL_CUT);
+  windMesh.setColorAt(k, COL_CUT);
+  /* the minimap cell goes black too, so a strip reads as a wound on the map */
+  mo.fillStyle = '#1b1409';
+  mo.fillRect(mp(wx[k]) - 1, mp(wz[k]) - 1, 2.3, 2.3);
+}
+function swarmScatter() {
+  const saved = Math.min(swarm.budget, Math.round(swarm.feedT * 22));
+  swarm.on = false; swarm.st = 'wait';
+  swarm.t = rnd(16, 24); swarm.done++;
+  locBlot.visible = locRing.visible = false; locMesh.count = 0;
+  const pts = Math.round((420 + swarm.eaten * 14) * state.mult);
+  state.score += pts;
+  banner('SWARM SCATTERED!', '+' + pts);
+  popup('+' + pts + '  SWARM OFF!', swarm.x, 4, swarm.z, 'good');
+  audio.chime();
+  audio.burst(2600, 3.2, 0.12, 0.3, 1.5);
+  shake = Math.max(shake, 0.34);
+  for (let i = 0; i < 26; i++) {
+    strawPool.spawn(swarm.x + rnd(-4, 4), 2.2 + rnd(0, 2), swarm.z + rnd(-4, 4),
+      rnd(-9, 9), rnd(3, 10), rnd(-9, 9), rnd(0.3, 0.55), rnd(0.7, 1.4),
+      Math.random() < 0.5 ? 0x6b6a28 : 0xc9b45c, 10);
+  }
+  for (let i = 0; i < 8; i++) {
+    puffPool.spawn(swarm.x + rnd(-4, 4), 2.4, swarm.z + rnd(-4, 4),
+      rnd(-3, 3), rnd(1, 3), rnd(-3, 3), 2.2, 0.8, 0xbfae7a, 1);
+  }
+  toast(saved > 0 ? 'Crop saved - the swarm fled' : 'The swarm fled', 1400);
+}
+function locustStep(dt) {
+  if (!locCount()) { locMesh.count = 0; locBlot.visible = false; return; }
+  if (!state.started || state.over || state.finished) return;
+  if (!swarm.on) {
+    swarm.t -= dt;
+    if (swarm.t <= 2.6 && !swarm.warn && swarm.done < swarm.total) {
+      swarm.warn = true;
+      if (swarmTarget()) {
+        swarm.x = swarm.tx; swarm.z = swarm.tz; swarm.y = 30;
+        toast('LOCUSTS INCOMING - watch the blot', 2200);
+        audio.alarm();
+      }
+    }
+    if (swarm.t <= 0 && swarm.done < swarm.total) {
+      if (!swarmTarget()) { swarm.t = 6; return; }
+      swarm.x = swarm.tx; swarm.z = swarm.tz; swarm.y = 30;
+      swarm.on = true; swarm.st = 'in';
+      swarm.eaten = 0; swarm.feedT = 0; swarm.warn = false;
+      swarm.budget = Math.max(26, Math.round(needTotal * 0.022));
+      toast('LOCUSTS LANDING!', 1600);
+    }
+    /* while the warning is up, mark the patch they are heading for: a dark blot
+       on the canopy plus the toast, so the player can turn for it */
+    if (swarm.warn) {
+      locBlot.visible = locRing.visible = true;
+      locBlot.position.set(swarm.tx, 3.5, swarm.tz);
+      locBlot.scale.set(13, 1, 13);
+      locBlot.material.opacity = 0.26 + 0.16 * Math.sin(clockT * 7);
+      locRing.position.set(swarm.tx, 3.0, swarm.tz);
+      locRing.rotation.y = clockT * 1.2;
+      locRing.material.opacity = 0.3 + 0.22 * Math.sin(clockT * 7);
+    }
+    return;
+  }
+  const dx = harv.position.x - swarm.x, dz = harv.position.z - swarm.z;
+  const dist = Math.hypot(dx, dz);
+  /* running the header into the cloud scatters it - the whole point of the fight */
+  if (dist < 9.5 && (swarm.st === 'feed' || swarm.st === 'in')) { swarmScatter(); return; }
+  if (swarm.st === 'in') {
+    swarm.y = damp(swarm.y, 3.4, 1.5, dt);
+    swarm.x = damp(swarm.x, swarm.tx, 1.6, dt);
+    swarm.z = damp(swarm.z, swarm.tz, 1.6, dt);
+    if (swarm.y < 4.2) { swarm.st = 'feed'; swarm.feedT = 0; shake = Math.max(shake, 0.18); }
+  } else if (swarm.st === 'feed') {
+    swarm.feedT += dt;
+    swarm.y = damp(swarm.y, 3.4, 3, dt);
+    /* eat outward from the middle, fast: 22 cells a second is a visible wound */
+    const want = Math.min(swarm.budget, Math.floor(swarm.feedT * 22));
+    while (swarm.eaten < want) {
+      const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * 6.4;
+      const px = swarm.tx + Math.cos(a) * r, pz = swarm.tz + Math.sin(a) * r;
+      let hit = -1;
+      for (let t = 0; t < 26; t++) {
+        const i = (Math.random() * COUNT) | 0;
+        if (!inField[i] || blocked[i] || isCut[i]) continue;
+        if (Math.abs(wx[i] - px) < 3.2 && Math.abs(wz[i] - pz) < 3.2) { hit = i; break; }
+      }
+      if (hit < 0) break;
+      stripCell(hit); swarm.eaten++;
+      if ((swarm.eaten & 3) === 0) {
+        strawPool.spawn(wx[hit], 1.6, wz[hit], rnd(-3, 3), rnd(1, 4), rnd(-3, 3),
+          rnd(0.3, 0.5), rnd(0.5, 0.9), 0x8a7a3c, 12);
+      }
+    }
+    stalkMesh.instanceMatrix.needsUpdate = headMesh.instanceMatrix.needsUpdate =
+      stubMesh.instanceMatrix.needsUpdate = windMesh.instanceMatrix.needsUpdate = true;
+    stalkMesh.instanceColor.needsUpdate = headMesh.instanceColor.needsUpdate =
+      stubMesh.instanceColor.needsUpdate = windMesh.instanceColor.needsUpdate = true;
+    if ((swarm.eaten & 15) === 0) audio.chop();
+    /* a cloud of chaff and dust over the cloud: a swarm sitting in the crop is
+       otherwise impossible to pick out of 4000 stalks */
+    if ((clockT * 30 | 0) !== locustStep._pt) {
+      locustStep._pt = clockT * 30 | 0;
+      puffPool.spawn(swarm.x + rnd(-5, 5), 3.4 + rnd(0, 1.4), swarm.z + rnd(-5, 5),
+        rnd(-1.6, 1.6), rnd(0.4, 1.6), rnd(-1.6, 1.6), 2.6, 1.1, 0x8a7a4e, 0);
+    }
+    if (swarm.eaten >= swarm.budget || swarm.feedT > 7) {
+      swarm.on = false; swarm.st = 'wait'; swarm.done++;
+      swarm.t = rnd(18, 26); locBlot.visible = locRing.visible = false;
+      toast(swarm.eaten + ' cells stripped - cut them next pass', 1800);
+      audio.fail();
+    }
+  }
+  /* ---- draw the cloud ---- */
+  const feed = swarm.st === 'feed';
+  const spread = feed ? 6.6 : 5.2;
+  let n = 0;
+  for (let i = 0; i < LOC_N; i++) {
+    const ph = i * 0.618 + swarm.seed;
+    const a = clockT * (feed ? 1.1 : 2.4) + ph * 6.28;
+    const r = spread * (0.25 + 0.75 * ((Math.sin(ph * 12.9) * 0.5 + 0.5)));
+    const jx = Math.cos(a) * r + Math.sin(clockT * 5 + ph * 9) * 0.6;
+    const jz = Math.sin(a * 1.13) * r + Math.cos(clockT * 4.4 + ph * 7) * 0.6;
+    const jy = Math.sin(clockT * 6 + ph * 11) * (feed ? 0.5 : 1.5);
+    _v.set(swarm.x + jx, swarm.y + jy, swarm.z + jz);
+    _q.setFromEuler(_e.set(Math.sin(clockT * 9 + ph * 5) * 0.5, a, Math.cos(clockT * 8 + ph * 3) * 0.4));
+    const sc = 2.5 + Math.sin(ph * 7) * 0.5;
+    locMesh.setMatrixAt(n, _m.compose(_v, _q, _s.set(sc, sc, sc)));
+    n++;
+  }
+  locMesh.count = n;
+  locMesh.instanceMatrix.needsUpdate = true;
+  const bs = spread * 2.1;
+  locBlot.visible = true;
+  locBlot.position.set(swarm.x, feed ? 3.2 : swarm.y - 0.6, swarm.z);
+  locBlot.scale.set(bs, 1, bs);
+  locBlot.material.opacity = feed ? 0.78 : clamp(0.55 - swarm.y * 0.012, 0.08, 0.45);
+  locRing.visible = true;
+  locRing.position.set(swarm.x, 2.9, swarm.z);
+  locRing.rotation.y = -clockT * 1.6;
+  locRing.material.opacity = (feed ? 0.5 : 0.3) + 0.22 * Math.sin(clockT * 8);
+}
+
 /* ============================== combine harvester ============================== */
 const matGreenBody = M(0x2f9f2c, { shininess: 30, specular: 0x3c3c34 });
 const matGreenDark = M(0x1d5f18), matHeaderRed = M(0xd8331f, { shininess: 26, specular: 0x4a4038 });
@@ -2030,7 +2286,7 @@ let pipeRest = 0.06;
 }
 
 /* ---- night: headlight cones + a pool of light on the crop ---- */
-let headConeL, headConeR, headLampPatch;
+let headConeL, headConeR, headLampPatch, headConeMat;
 {
   /* an open cone fading out along its length (additive black = invisible) */
   const coneGeo = new THREE.CylinderGeometry(0.3, 3.4, 30, 14, 10, true);
@@ -2048,9 +2304,10 @@ let headConeL, headConeR, headLampPatch;
     coneGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   }
   const coneMat = new THREE.MeshBasicMaterial({
-    color: 0xfff0c0, vertexColors: true, transparent: true, opacity: 0.5,
+    color: 0xfff0c0, vertexColors: true, transparent: true, opacity: 0.26,
     side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false
   });
+  headConeMat = coneMat;
   headConeL = new THREE.Mesh(coneGeo, coneMat);
   headConeR = new THREE.Mesh(coneGeo, coneMat);
   headConeL.position.set(-1.25, 3.35, 3.6);
@@ -2071,7 +2328,7 @@ let headConeL, headConeR, headLampPatch;
     patchGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   }
   headLampPatch = new THREE.Mesh(patchGeo, new THREE.MeshBasicMaterial({
-    vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false,
+    vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false,
     blending: THREE.AdditiveBlending, fog: false
   }));
   headLampPatch.position.set(0, 0.5, 11);
@@ -2426,6 +2683,7 @@ const ui = {
   goalGhost: $('goalGhost'),
   score: $('score'), comboWrap: $('comboWrap'), comboTxt: $('comboTxt'), comboFill: $('comboFill'),
   crowRow: $('crowRow'), crowTxt: $('crowTxt'),
+  swarmRow: $('swarmRow'), swarmTxt: $('swarmTxt'),
   pops: $('pops'), lvGrid: $('lvGrid'), lvInfo: $('lvInfo'), skinRow: $('skinRow'), starBar: $('starBar'),
   starsOut: $('starsOut'), newBest: $('newBest'), bAgain: $('bAgain'), bRetry: $('bRetry'), bMenu: $('bMenu'),
   banner: $('banner'), m2: $('m2'), m3: $('m3')
@@ -2436,7 +2694,7 @@ LEVELS.forEach((l, i) => { l._id = i; });
 const state = {
   cut: 0, tank: 0, tankCap: 600, loads: 0, tonnes: 0, delivered: 0,
   left: 150, used: 0, score: 0, combo: 0, comboT: 0, mult: 1,
-  lv: 0, started: false, finished: false, over: false,
+  lv: 0, started: false, finished: false, over: false, lost: 0,
   speed: 0, heading: 0, steer: 0, thr: 0, mud: 0, warnT: 0, intro: 0, _miles: []
 };
 /* field-cut milestones: each one pays a bonus and throws a celebration */
@@ -2502,7 +2760,7 @@ function popup(text, x, y, z, cls) {
      so anything in that band is pushed to the right of it. */
   const sx = (_pv.x * 0.5 + 0.5) * innerWidth, sy = (-_pv.y * 0.5 + 0.5) * innerHeight;
   const half = d.textContent.length * 6.4 + 14;
-  const lo = sy < 300 ? 268 : 150;
+  const lo = sy < 330 ? 302 : 165;
   d.style.left = clamp(sx, lo + half, innerWidth - half - 12).toFixed(0) + 'px';
   d.style.top = clamp(sy, 92, innerHeight - 210).toFixed(0) + 'px';
   void d.offsetWidth;                       /* restart the css animation */
@@ -2588,6 +2846,20 @@ function mapDraw() {
     mctx.arc(mp(s.x), mp(s.z), 2.1, 0, 7);
     mctx.fill();
   }
+  /* the locust swarm: a pulsing red ring, the one thing on the map you must reach */
+  if (locCount() && (swarm.on || swarm.warn)) {
+    const sx = swarm.on ? swarm.x : swarm.tx, sz = swarm.on ? swarm.z : swarm.tz;
+    const pr = 3 + Math.sin(clockT * 6) * 1.1;
+    mctx.beginPath();
+    mctx.arc(mp(sx), mp(sz), pr + 2.2, 0, 7);
+    mctx.strokeStyle = swarm.st === 'feed' ? 'rgba(255,80,40,.95)' : 'rgba(255,190,60,.9)';
+    mctx.lineWidth = 1.6;
+    mctx.stroke();
+    mctx.beginPath();
+    mctx.arc(mp(sx), mp(sz), pr, 0, 7);
+    mctx.fillStyle = 'rgba(120,60,10,.45)';
+    mctx.fill();
+  }
   /* harvester */
   const x = mp(harv.position.x), y = mp(harv.position.z);
   mctx.save();
@@ -2661,6 +2933,7 @@ function renderMenu() {
     (L.rocks ? ' &middot; <b>' + L.rocks + ' boulders</b>' : '') +
     (L.mud ? ' &middot; <b>mud</b>' : '') + (L.sheaves ? ' &middot; <b>' + L.sheaves + ' golden sheaves</b>' : '') +
     (L.crows ? ' &middot; <b style="color:#ff9f7a">' + L.crows + ' crows</b>' : '') +
+    (L.swarm ? ' &middot; <b style="color:#ffb03a">' + L.swarm + ' locust swarms</b>' : '') +
     (L.sky === 'night' ? ' &middot; <b style="color:#9fc4ff">night &mdash; headlights on</b>' : '') + '</div>' +
     '<div class="g" style="margin-top:3px;opacity:.8;font-size:11.5px">' +
     '&#9733;&#9733;&#9733; = finish &middot; finish with ' + (L.time * 0.25 | 0) + 's to spare &middot; cut ' +
@@ -2808,7 +3081,7 @@ function setSky(which) {
   /* night: light cones out of the headlights, a moon disc and fireflies */
   const night = which === 'night';
   if (headConeL) { headConeL.visible = headConeR.visible = headLampPatch.visible = night; }
-  headLamp.intensity = night ? 260 : 0;
+  headLamp.intensity = night ? 165 : 0;
   skyUni.uStars.value = night ? 1 : 0;
   fireflies.visible = night;
   $('bDay').classList.toggle('on', which === 'day');
@@ -2845,7 +3118,7 @@ let cineAngle = 0, camFov = 58, camZoom = 1;
    high enough to see over the crop, and aimed far enough ahead that the sky
    and the horizon stay in shot (the old rig pitched 29 deg down, which put the
    horizon above the top of the screen - no sky at all). */
-const CAM_Y = 18.4, CAM_D = 24.0, CAM_A = 22, CAM_X = 3.6;
+const CAM_Y = 19.4, CAM_D = 24.5, CAM_A = 24, CAM_X = 4.0;
 const wantPos = new THREE.Vector3(), wantLook = new THREE.Vector3();
 
 const BLOCKERS = [
@@ -2895,7 +3168,7 @@ function updateCamera(dt) {
     const A = CAM_A + sp * 0.34;
     wantPos.set(harv.position.x - sn * D + cs * CAM_X, CAM_Y + sp * 0.075,
       harv.position.z - cs * D - sn * CAM_X);
-    wantLook.set(harv.position.x + sn * A - cs * 1.2, 3.4, harv.position.z + cs * A + sn * 1.2);
+    wantLook.set(harv.position.x + sn * A - cs * 1.2, 3.0, harv.position.z + cs * A + sn * 1.2);
   } else if (camMode === 'over') {
     /* an angled drone shot: straight down it was a minimap with no sky, no
        horizon and no sense of scale, and the sunset button changed nothing */
@@ -2943,6 +3216,19 @@ function updateCamera(dt) {
   const sc = camMode === 'over' ? SHADOW_CENTRE : harv.position;
   sun.target.position.set(sc.x, 0, sc.z);
   sun.position.set(sc.x + SUN_OFF.x, SUN_OFF.y, sc.z + SUN_OFF.z);
+
+  /* never shine a headlight straight down the lens: the cinematic and menu rigs
+     orbit past the front, and an additive cone facing the camera used to blow
+     the whole frame out to white.  Fade the beams as the camera comes ahead. */
+  if (headConeMat) {
+    const fx = Math.sin(h), fz = Math.cos(h);
+    const cx = camera.position.x - harv.position.x, cz = camera.position.z - harv.position.z;
+    const cd = Math.hypot(cx, cz) || 1;
+    const face = (cx / cd) * fx + (cz / cd) * fz;      // 1 = camera dead in front
+    const k = 1 - clamp((face - 0.15) / 0.6, 0, 1) * clamp(1 - (cd - 8) / 34, 0.25, 1);
+    headConeMat.opacity = 0.26 * k;
+    if (headLampPatch) headLampPatch.material.opacity = 0.55 * (0.4 + 0.6 * k);
+  }
 
   const wantFov = 55 + Math.min(1, Math.abs(state.speed) / MAXF) * 9 + (camMode === 'over' ? -8 : 0)
     + (camMode === 'follow' ? 0 : 4);
@@ -3696,6 +3982,16 @@ function updateHUD() {
   ui.crowRow.style.display = (L.crows | 0) ? '' : 'none';
   ui.crowTxt.textContent = perched ? perched + ' eating' : 'clear';
   ui.crowTxt.style.color = perched > 3 ? '#ff8f6b' : perched ? '#ffcf3a' : '#9be15d';
+  /* locust pressure: one line, and it changes with the state of the swarm */
+  const hasSwarm = locCount() > 0;
+  ui.swarmRow.style.display = hasSwarm ? '' : 'none';
+  if (hasSwarm) {
+    const sLeft = Math.max(0, swarm.total - swarm.done);
+    if (swarm.on && swarm.st === 'feed') { ui.swarmTxt.textContent = 'FEEDING ' + swarm.eaten + ' cells'; ui.swarmTxt.style.color = '#ff6a4a'; }
+    else if (swarm.on) { ui.swarmTxt.textContent = 'LANDING'; ui.swarmTxt.style.color = '#ff8f4a'; }
+    else if (swarm.warn) { ui.swarmTxt.textContent = 'INBOUND'; ui.swarmTxt.style.color = '#ffcf3a'; }
+    else { ui.swarmTxt.textContent = sLeft + ' left this level'; ui.swarmTxt.style.color = '#9be15d'; }
+  }
   ui.score.textContent = state.score.toLocaleString();
   ui.time.textContent = fmt(state.left);
   ui.timeRow.classList.toggle('low', state.left < 40);
@@ -3727,6 +4023,10 @@ function updateHUD() {
   else if (full && d < 17) { msg = 'Press <b>E</b> to unload'; hot = true; }
   else if (full) { msg = 'Tank full &mdash; follow the arrow to the <b>barn</b> and press <b>E</b>'; hot = true; }
   else if (state.mud > 0.5) { msg = 'Bogged down! <b>Reverse</b> out of the mud'; hot = true; }
+  else if (swarm.on) {
+    const sd = Math.hypot(swarm.tx - harv.position.x, swarm.tz - harv.position.z);
+    if (sd < 70) { msg = '<b>Locusts!</b> drive the header through the cloud to scatter them'; hot = true; }
+  }
   else if (perched > 3 && state.tank < state.tankCap * 0.8) {
     msg = '<b>' + perched + ' crows</b> are eating the crop &mdash; drive through the flock to scare them'; hot = true;
   }
@@ -3763,7 +4063,8 @@ function startLevel(i) {
   state.score = 0; state.combo = 0; state.comboT = 0; state.mult = 1;
   state.started = false; state.finished = false; state.over = false;
   state.speed = 0; state.heading = 0; state.steer = 0; state.thr = 0; state.mud = 0;
-  state._warned = false; state.intro = 0; state._miles.length = 0;
+  state._warned = false; state.intro = 0; state._miles.length = 0; state.lost = 0;
+  swarmReset();
   /* start at the south edge of the plot, facing north into the wheat */
   const bb = shapeBox(L.shape);
   harv.position.set(0, GROUND_Y, Math.min(bb[1] - 3, HALF - 4));
@@ -3810,7 +4111,7 @@ function updateDustScale() {
 updateDustScale();
 
 window.DBG = {
-  state, harv, endGame, startLevel, openMenu, setAuto, setSky, setCam,
+  state, harv, endGame, startLevel, openMenu, setAuto, setSky, setCam, swarm,
   st: () => ({ cut: state.cut | 0, need: needTotal | 0, del: +state.delivered.toFixed(1),
     target: lv().target, tank: +state.tank.toFixed(1), left: +state.left.toFixed(1),
     score: state.score, over: state.over, fps: Math.round(fps), x: +harv.position.x.toFixed(1),
@@ -3856,6 +4157,7 @@ function tick() {
   drive(sdt);
   harvestStep(clockT);
   crowStep(sdt);
+  locustStep(sdt);
   sheafStep();
   unloadStep(sdt);
   updateSheaves(clockT);
