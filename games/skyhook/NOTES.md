@@ -26,78 +26,83 @@ Test hashes: `#all` unlocks every sky, `#lose` drops the clock, `#win` jumps to 
   (12 parts + riding light), cloud deck cooled, key-art start screen.
 - **R18**: THE TEMPEST PACK — ARC LANCES (a TIMED hazard with a grounding counterplay),
   CHRONO SHARDS (+6 s off the line), skies 16-18, 3 more mutators, endless integration.
+- **R19**: THE SCORE, THE CLOCK AND THE HUD — the clock finally bites (budget derived from the
+  real path length), the chain became a draining live meter, a per-sky TARGET and an S/A/B/C
+  rank on the win panel and the select card, float text pushed out of the aim corridor,
+  a pooled screen flash, the level select named every sky, the lose panel names the target.
 
-## R19 — THE SCORE, THE CLOCK AND THE HUD (fun + depth round)
-### The 10 worst things I saw (start, select, sky 1 early/mid/late, sky 16, sky 18, endless, win, lose)
-1. **THE CLOCK WAS DECORATION.** Sky 1 handed out 90 s for a crossing the bot did in 17 s and
-   still showed 1:19 left at two thirds. The only fail condition in the game never once fired,
-   so there was no tension and no "one more try".
-2. **THE SCORE WAS INFLATION.** "PERFECT x58" chips against a score capped at x8 — the number on
-   screen lied — and a 20-second tutorial ended at 116 893 points with no target, no rank and
-   nothing to compare it to. Every sky's best score was noise.
-3. **THE CHAIN NEVER ENDED.** It only ever counted up, so the optimal line was hook-hook-hook
-   and a x58 chain cost nothing. No tempo, no risk, no skill.
-4. **A 24 px "PERFECT x34 +1440" SLAB WAS FIRED FROM THE PLAYER'S OWN POSITION** — dead centre,
-   on top of the ring you aim at, the timer and the milestone line. Two overlapping strings in
-   the middle of the play area on literally every perfect.
-5. **THE HUD WAS ELEVEN UNRELATED SLABS**, and the tallest, widest thing on screen was the
-   STORM FRONT chip — a two-line paragraph explaining rules you already read on the card.
-6. **THE WIN PANEL ENDED ON THREE TICKS AND A NUMBER.** No rank, no comparison to your best, no
-   target while playing. Nothing told you to play the sky again.
-7. **SEVENTEEN OF EIGHTEEN SELECT CARDS WERE A GREY SLAB READING "SKY n — SEALED".** A wall of
-   locks with no promise behind any of them; the earned rank was invisible; the title was clipped.
-8. **A LOSS WAS A DEAD END.** "0% of the crossing, orbs 0/10, try again" — no number to chase,
-   no mention of the falls that cost you the run.
-9. **NOTHING IN THE GAME HAD A FRAME-LEVEL EVENT.** Hit-stop, shake and particles on every
-   action, but a x8 chain, a grounded lance and picking up an orb all looked the same weight.
-10. **SCORE NUMBERS WERE UNGROUPED SIX-DIGIT STRINGS** ("116893") that read as a phone number.
+## R20 — FULL PLAYTHROUGH POLISH (the round the win button was broken)
+### The 10 worst things I saw (start, select, sky 1 x4, sky 10, win, lose, endless)
+1. **THE WIN PANEL CRASHED AND THE GAME NEVER ENDED.** `Math.round(S.score).replace(...)` — a
+   number, not a string. Every single win threw a TypeError inside the 900 ms timeout, so
+   `pSt` was half-built, `nextBtn` never got shown and `setMode('win')` never ran. The player
+   finished a sky and was dumped back into a frozen level with the HUD still live. This was in
+   the build for a full round and nobody had shot a win.
+2. **THE RUN FROZE ON A BROKEN FRAME.** With no panel to cover it, the last image was whatever
+   the camera happened to be doing: at the beacon it parked INSIDE the beam and the screen was
+   a flat yellow slab. There was no end shot at all.
+3. **THE BEACON BEAM WAS A WHITE WALL.** Its near-fade used per-vertex world distance on a
+   70 m cylinder with ONE height segment, so the fade was interpolated across the whole shaft
+   and never fired. Fly within 10 m of the goal and the right half of the frame went white.
+4. **THE COURIER WAS A 40 px SPECK.** 7.8 m base distance at 54° FOV, plus a "keep the ring in
+   frame" guarantee that could push the camera another 11 m back. You could not read the
+   character, the rope or the swing — the three things the game is about.
+5. **…AND THEN IT WAS DEAD CENTRE.** Pulling the camera in put the courier on top of the ring
+   chain you were trying to read. The look point was level with him, so he sat on the horizon.
+6. **EVERY SKY GATE WAS A WHITE PANE.** Additive curtain peaking at 0.31 alpha over a bright
+   sunset, plus a full-plate glow sprite: an 8x8 m washed-out rectangle across the middle of
+   the frame with the world invisible behind it.
+7. **THE WHOLE IMAGE WAS MILKY.** Bloom threshold 0.86 caught the entire sunset sky, so every
+   frame had a white veil and a halo around the courier. Nothing was hot, everything was grey.
+8. **A HARD STRAIGHT LINE ACROSS EVERY FRAME.** The cloud deck swapped in over 0.09 of altitude
+   — a razor edge at the horizon in every single shot of the game.
+9. **THE SKY SELECT HAD A BRIGHT ISLE PARKED BEHIND SIX CARDS.** The scrim was thinned in R17
+   and the vista's rock shone straight through the middle row; locked cards were unreadable.
+10. **THE WIN PANEL TOLD YOU OFF AFTER A PERFECT RUN.** "3 stars unlocks the next suit — replay
+    for the challenges you missed" printed on a 3-star, 3-tick S-rank clear.
 
-### R19 — what I changed
-- **THE CLOCK BITES.** The budget was `par * 2.3 + 16` — 5-6x the time a good line takes. It is
-  now derived from the real path length at a metres-per-second a human manages (9.4 m/s on the
-  first skies easing to 11.4 on the last), plus a 13 s start allowance. Par tightened to
-  `clen/12.5+7`. Sky 1 is a ~50 s sky now; the bot finishes with a third of it left and a messy
-  run dies in the last ten seconds. The existing red-pulse + tick + vignette under 12 s now
-  actually happens.
-- **THE CHAIN IS A LIVE METER.** Every perfect buys 4.6 s of multiplier; the bar under the chip
-  drains and the chain collapses (with a sound, a shake and a "CHAIN LOST") if you miss the
-  tempo. The chip advertises the multiplier that is actually PAID (capped x8) plus the raw run
-  length, so the number stops lying. Tiers at x4 / x6 / x8 fire a chain call-out.
-- **A TARGET AND A RANK.** Every sky computes a `target` from its own content (rings, orbs,
-  gates, mines, wells, lances, shards). A HUD chip counts up to it and flips green with a burst
-  the moment you pass it. The win panel ends on a big **S / A / B / C badge** built from the
-  challenges met AND the score against the target, with a NEW BEST flag, and the rank is saved
-  and shown on the select card.
-- **THE HUD WAS CUT AND TIDIED.** One-line rule chip, the target chip in the right column, the
-  chain as a meter, scores grouped with thousands separators everywhere.
-- **FLOATING TEXT REBUILT.** 24 px -> 15 px, projected out of the centre aim corridor (clamped
-  away from the top band and the sides), so a chain reads as a small list beside the courier.
-- **A POOLED SCREEN FLASH** (`mix-blend-mode:screen`, 160 ms, tinted per event) on chain tiers,
-  a beaten target and a grounded lance — the frame-level event the game never had.
-- **LEVEL SELECT:** every card names its sky (locked ones dimmed, lock kept as the number),
-  shows the earned rank badge, best time and score in k. The title is no longer clipped.
-- **LOSE PANEL** now names the target you were chasing and the fall count.
+### R20 — what I changed
+- **THE CRASH IS GONE** (`fm()` for the score line) and verified end-to-end: `#win`, a full
+  bot run of sky 1, sky 10 and endless all finish on a working panel with no console errors.
+  The suit line now branches on the stars actually earned (DOM-checked, not on a closure var —
+  the captured `st` was not what the panel showed, so the check reads the rendered stars).
+- **THE END SHOT.** `S.over` now drives a slow orbit around the courier (or the lit beacon when
+  you are on it), the HUD/gate arrow/reticle/crosshair fade out over 0.45 s and the panel lands
+  on a moving image. No more frozen yellow slab.
+- **THE CAMERA WAS REBUILT FOR READABILITY.** Base distance 7.8 -> 5.9 m, speed pull-back halved,
+  FOV 54 -> 49°, and the framing guarantee capped at +3 m instead of +11 m. The look point lifts
+  3.0 m above the courier and reaches 12 m down the course, so he sits in the bottom third and
+  the next two rings sit in the upper middle. The player is ~120 px and the rope reads.
+- **THE GATE IS A RIM NOW.** The curtain is near-transparent in the middle with a bright light
+  frame on its edges; the full-plate glow sprite is off. You can see the isles through a gate.
+- **THE BEACON BEAM FADES FOR REAL.** View-space Z instead of per-vertex world distance, fade
+  window 7-34 m, peak alpha down a third.
+- **BLOOM IS A HIGHLIGHT PASS** (0.34/0.62/0.86 -> 0.26/0.55/0.94, loop strength 0.30 -> 0.22)
+  and the cloud deck blends over 0.26 of altitude instead of 0.09 — the horizon is a gradient.
+- **SKY SELECT** got a blurred, darkened backdrop (`backdrop-filter` + a scrim darkest where the
+  grid sits) so the vista is still there but never fights the cards.
 
 ## Verified with shot.mjs (zero console errors in every run)
-Start screen · sky select with 18 named cards + rank badges · sky 1 early/mid/late (chain meter
-draining, target chip counting, float text out of the corridor) · sky 16 TEMPEST SPIRE with the
-one-line STORM FRONT chip · sky 18 THE ECLIPSE · ENDLESS SKY RUN (target chip correctly hidden)
-· win panel with the S badge, TARGET line and NEW BEST · lose panel with target + falls.
+Start screen · sky select (all 18 cards legible over the blurred vista) · sky 1 launch, mid-chain,
+beacon approach, win panel (S rank, NEW BEST, PERFECT CLEAR line) · sky 10 THE FINAL ASCENT
+(ice palette, gate see-through, courier readable) · `#win` on sky 16 · `#lose` panel · endless.
 
-## Still weak (honest — R20 starts here)
-- **THE TARGET NUMBERS ARE TUNED BY ARITHMETIC, NOT BY EYE.** The formula (rings x6000 +
-  orbs x1000 + extras) gives sky 1 a 71 200 target the bot beats by 68 %, and sky 18 a 137 200
-  that has never been reached in a screenshot. Rank thresholds are guesswork until someone
-  logs real scores for skies 1, 9 and 18.
-- **THE CLOCK TIGHTENING IS UNPLAYTESTED BY A HUMAN.** The bot is a perfect player. A beginner
-  who falls four times on a 50 s sky may find sky 1 unfair — the difficulty curve at the very
-  bottom needs a real first-time player, or a wider margin on skies 1-3 only.
-- **THE WORLD IS STILL A FIELD OF IDENTICAL CONES.** Every isle is the same silhouette in the
-  same stone colour, and the bottom 60 % of every frame is empty cloud deck. This is still the
-  single biggest art gap and it makes the game read harder than it is.
-- **THE FALL PENALTY IS STILL SILENT ON THE CLOCK CHIP** and there is no escalating penalty for
-  repeated falls — a player can bleed 20 s without the HUD ever saying so.
-- **NO TOUCH CONTROLS**, and the test bot still never touches a well, a runway or an ice isle,
-  so R13/R14 content remains unproven — as are R18's lances and shards, never shot live.
-- **THE ECLIPSE IS DARKER, NOT DARK** (the cloud deck still lifts the lower frame to violet).
-- **THE ROCK IS STILL FLAT** — no texture, no crevice AO. Carried over from R17.
+## Still weak (honest — R21 starts here)
+- **THE WORLD IS STILL A FIELD OF IDENTICAL CONES.** Every isle is the same silhouette, the same
+  stone, the same single cone-tree. Carried since R17 and still the single biggest art gap.
+- **THE BOTTOM 60 % OF EVERY FRAME IS EMPTY CLOUD DECK.** Nothing in the near ground plane, no
+  parallax, no foreground. The distant "mesa" isles are near-white paper scraps — they should be
+  haze-tinted silhouettes.
+- **THE HUD IS STILL 13 SLABS** and the TARGET chip prints `SCORE / TARGET` as a bare fraction
+  with no bar, so it reads like a score, not a goal. The CROSSING bar duplicates the distance
+  chip. R19 tidied the copy; nobody has cut a single element.
+- **FLOAT TEXT STILL LANDS NEAR THE CENTRE.** The clamp is a fixed +150 px screen offset, which
+  puts "PERFECT x8 +1440" right under the PAR chip whenever the event is central.
+- **THE SUN IS A SOFT WHITE BLOB** with a hard-edged halo, and there is a visible vertical light
+  shaft artifact beside it in several frames.
+- **NO TOUCH CONTROLS** and the bot still never touches a well, a runway, an ice isle, a lance
+  or a shard — R13/R14/R18 content remains unproven live.
+- **SKY 1 IS STILL TUNED BY ARITHMETIC.** The bot clears it in 14 s of a 45 s budget; a human's
+  first attempt has never been measured.
+- **NO FPS COUNTER / NO PERF PROOF.** R10 claimed 60 fps; nothing in the last ten rounds has
+  measured it with the new camera and orbit code running.
