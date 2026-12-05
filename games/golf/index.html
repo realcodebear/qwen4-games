@@ -224,6 +224,20 @@
   .gitem .rq{position:absolute;left:0;right:0;bottom:3px;font-size:7px;letter-spacing:.8px;color:#7f93bb}
   .gitem .pk{font-size:6.5px;letter-spacing:.5px;color:#6f86ad;margin-top:3px;line-height:1.2;min-height:16px}
   .gitem.on .pk{color:var(--mint)}
+  /* R11: the camera now sits ON the ball, so the pin is often off frame. This chevron rides the
+     edge of the screen pointing at it, with the distance — the "where am I going" cue the
+     old always-wide camera used to give for free. */
+  #pinmark{position:fixed;left:0;top:0;z-index:4;pointer-events:none;opacity:0;
+    transition:opacity .22s;will-change:transform}
+  #pinmark .arw{position:absolute;left:0;top:0;width:0;height:0;
+    border-left:17px solid rgba(255,207,107,.96);
+    border-top:11px solid transparent;border-bottom:11px solid transparent;
+    filter:drop-shadow(0 0 10px rgba(255,207,107,.85))}
+  #pinmark .pt{position:absolute;left:0;top:0;white-space:nowrap;
+    font-size:10px;font-weight:800;letter-spacing:1.6px;color:#141026;
+    background:linear-gradient(180deg,#ffeec2,#ffcf6b);border-radius:999px;padding:3px 9px 4px;
+    box-shadow:0 4px 16px rgba(0,0,0,.55),0 0 18px rgba(255,207,107,.35)}
+
   #shardtoast{position:fixed;left:50%;top:26%;transform:translateX(-50%) scale(.9);z-index:12;opacity:0;
     pointer-events:none;transition:opacity .25s,transform .35s cubic-bezier(.2,1.5,.4,1);
     background:linear-gradient(160deg,rgba(60,44,10,.95),rgba(24,18,6,.96));border:1px solid rgba(255,207,107,.55);
@@ -259,6 +273,7 @@
   <div class="ticks"><span id="reach">REACHES 0.0 M</span><span id="pind">PIN 0.0 M</span></div>
 </div>
 
+<div id="pinmark"><div class="arw" id="pinarw"></div><div class="pt" id="pintxt">PIN</div></div>
 <div id="ghost"><div class="rot" id="ghostrot"><div class="dot"></div></div><div class="lbl">DRAG BACK &amp; RELEASE</div></div>
 <div id="msgwrap"><div id="msg"></div></div>
 <div id="shardtoast"><div class="t">NEW GEAR UNLOCKED</div><div class="n" id="shardtoastn"></div></div>
@@ -347,7 +362,10 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 // tight fog: the plain must fall into black a little way out. With the old 46/215 the whole
 // frame was bright lavender noise and the courses did not read as floating in space.
-scene.fog = new THREE.Fog(0x171433, 30, 152);
+// R11: near 30 / far 152 with a near-black fog colour turned everything past the platform into
+// dark navy mush — two thirds of every frame. The plain now stays a lit lunar grey much further
+// out and only falls into space at the real horizon.
+scene.fog = new THREE.Fog(0x2c2852, 48, 250);
 const camera = new THREE.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.1, 2000);
 
 // ---- image based lighting: a tiny hand-painted lunar sky (black space above, a bright
@@ -970,7 +988,7 @@ const islands = [];
 let moonMesh = null;
 {
   const craterTex = canvasTex(1024, 1024, (ctx, w, h) => {
-    ctx.fillStyle = '#6a6779'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#8e8b9d'; ctx.fillRect(0, 0, w, h);
     // broad tonal patches
     for (let i = 0; i < 40; i++) {
       const x = Math.random() * w, y = Math.random() * h, r = 60 + Math.random() * 240;
@@ -998,7 +1016,7 @@ let moonMesh = null;
       ctx.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2);
     }
   }, true);
-  craterTex.repeat.set(9, 9);
+  craterTex.repeat.set(5, 5);
   const bumpish = canvasTex(512, 512, (ctx, w, h) => {
     ctx.fillStyle = '#8080ff'; ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 160; i++) {
@@ -1008,15 +1026,15 @@ let moonMesh = null;
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
     }
   }, true);
-  bumpish.colorSpace = THREE.NoColorSpace; bumpish.repeat.set(38, 38);
+  bumpish.colorSpace = THREE.NoColorSpace; bumpish.repeat.set(20, 20);
   moonMesh = new THREE.Mesh(new THREE.CircleGeometry(230, 96),
     new THREE.MeshStandardMaterial({
-      map: craterTex, normalMap: bumpish, normalScale: new THREE.Vector2(1.15, 1.15),
+      map: craterTex, normalMap: bumpish, normalScale: new THREE.Vector2(0.8, 0.8),
       // R10: this used to be a very dark violet (base #4c4959 * color 0x6b6880 with almost no
       // env light), which made two thirds of every frame read as near-black mush and the whole
       // picture as "night", not the soft pastel sci-fi the brief asks for. Lunar regolith in
       // sunlight is bright warm grey: lift the albedo and let the earthshine back in.
-      roughness: 1, metalness: 0.0, color: 0xa8a4bb, envMapIntensity: 0.42, fog: true,
+      roughness: 1, metalness: 0.0, color: 0xd6d2e8, envMapIntensity: 0.62, fog: true,
     }));
   moonMesh.rotation.x = -Math.PI / 2;
   moonMesh.position.y = MOON_Y;
@@ -1042,7 +1060,7 @@ let moonMesh = null;
     }
   });
   const maria = new THREE.Mesh(new THREE.CircleGeometry(229, 64),
-    new THREE.MeshBasicMaterial({ map: mariaTex, transparent: true, depthWrite: false, opacity: 0.9 }));
+    new THREE.MeshBasicMaterial({ map: mariaTex, transparent: true, depthWrite: false, opacity: 0.55 }));
   maria.rotation.x = -Math.PI / 2;
   maria.position.y = MOON_Y + 0.08;
   maria.name = 'maria';
@@ -4325,28 +4343,69 @@ function camCollideDist(focus, dirv, len) {
 const _cupTop = new THREE.Vector3();
 const _fitAll = [];
 const _fitB = [], _fp1 = new THREE.Vector3(), _fp2 = new THREE.Vector3();
-// The one framing rule of the game: the BALL and the PIN are always both comfortably in
-// frame, and the distance is the analytic fit of exactly those two points. That is smooth
-// by construction (no separate "wide" and "roll" rules to yoyo between), it keeps the ball
-// big enough to read on long lanes, and it never crops the pin.
+// R11 — THE FRAMING RULE WAS REWRITTEN.
+// Until now the camera distance was the analytic fit of the BALL and the PIN. On a long hole
+// that dollies out to 10-12 m, the ball becomes a 22 px speck and two thirds of the frame is
+// empty regolith: the game looked like a diorama you were observing, not a course you were
+// playing. Real golf games keep the camera ON the ball and tell you where the pin is with an
+// on-screen marker. So the distance is now driven by the BALL, opens out only a little as the
+// pin gets further away, and is hard-capped. The pin is tracked by the edge marker instead.
+function pinDist() { const dx = S.cup.x - B.pos.x, dz = S.cup.z - B.pos.z; return Math.hypot(dx, dz); }
 function framingDist(yaw, pitch) {
-  _fp1.copy(B.pos); _fp1.y += 0.25;
-  _fp2.copy(S.cup); _fp2.y += 0.9;
-  _fitB.length = 0; _fitB.push(_fp1, _fp2, _fp2.clone().setY(_fp2.y + 1.4));
-  const d = fitDist(cam.focus, _fitB, yaw, pitch, 0.62);
-  // ...but never so tight that the pin end of the hole is cropped off the edge of the frame.
-  // R08 fitted 46% of the WHOLE course, which on a 12 m lane pushed the camera to the 13 m cap
-  // and left the ball about twenty pixels across: the shot you have to line up was too small to
-  // line up. 30% of the course still keeps the far kerb in shot and makes the ball roughly half
-  // as big again.
-  let want = d;
-  if (S.fitPts && S.fitPts.length) want = Math.max(want, fitDist(cam.focus, S.fitPts, yaw, pitch, 0.30) * 0.30);
-  // 11 m used to be the floor: on a 12 m lane that left the course in the middle 45% of the
-  // frame with the ball eight pixels across and half the screen empty regolith. The ball +
-  // pin fit above already guarantees the two things that matter are on screen, so the floor
-  // only has to keep the camera out of the geometry.
-  return Math.max(6.8, Math.min(9.9, want));
+  const pd = pinDist();
+  // 5.4 m at the tee of a short hole -> 7.8 m across the longest lane. The ball is 0.44 m
+  // across, which is 58 px at 5.4 m and 40 px at 7.8 m: always the biggest object you care about.
+  let d = 5.4 + Math.min(2.4, Math.max(0, pd - 3.5) * 0.20);
+  // a short putt still frames both ends: if the pin fit is barely wider, take it
+  if (pd < 7.5) {
+    _fp1.copy(B.pos); _fp1.y += 0.25;
+    _fp2.copy(S.cup); _fp2.y += 0.7;
+    _fitB.length = 0; _fitB.push(_fp1, _fp2);
+    const f = fitDist(cam.focus, _fitB, yaw, pitch, 0.70);
+    if (f < d + 1.6) d = Math.max(d, f);
+  }
+  return Math.max(5.2, Math.min(8.0, d));
 }
+// ---- the pin marker: a chevron on the edge of the frame pointing at the cup ----
+const _pmv = new THREE.Vector3();
+const pinMarkEl = $('pinmark'), pinArrowEl = $('pinarw'), pinTxtEl = $('pintxt');
+let pinShown = false, pinLastTxt = '', pinLastW = 40;
+function updatePinMark() {
+  if (!pinMarkEl) return;
+  const hide = S.state === 'menu' || S.state === 'end' || paused ||
+    document.body.classList.contains('modal') || S.state === 'sunk';
+  const pd = pinDist();
+  if (hide || (pd < 5.4 && S.state !== 'falling')) {
+    if (pinShown) { pinMarkEl.style.opacity = 0; pinShown = false; }
+    return;
+  }
+  _pmv.copy(S.cup); _pmv.y += 0.6; _pmv.project(camera);
+  let sx = (_pmv.x * .5 + .5) * innerWidth, sy = (-_pmv.y * .5 + .5) * innerHeight;
+  let behind = _pmv.z > 1 || _pmv.z < -1;
+  if (behind) { sx = innerWidth - sx; sy = innerHeight - sy; }
+  const pad = 62, W = innerWidth, H = innerHeight;
+  const off = behind || sx < pad || sx > W - pad || sy < pad || sy > H - pad;
+  if (!off) {
+    if (pinShown) { pinMarkEl.style.opacity = 0; pinShown = false; }
+    return;
+  }
+  const cx = W * .5, cy = H * .5;
+  let dx = sx - cx, dy = sy - cy;
+  const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+  // clamp to an inset border so the marker is never under the HUD panels
+  const hw = W * .5 - pad, hh = H * .5 - pad * 1.35;
+  const k = Math.min(hw / Math.max(1e-3, Math.abs(dx)), hh / Math.max(1e-3, Math.abs(dy)));
+  const px = cx + dx * k, py = cy + dy * k;
+  pinMarkEl.style.transform = 'translate(' + px + 'px,' + py + 'px)';
+  pinArrowEl.style.transform = 'translate(-50%,-50%) rotate(' + Math.atan2(dy, dx) + 'rad)';
+  const ox = dx * 30, oy = dy * 30;
+  // reading offsetWidth every frame would force a reflow: cache it, it only changes with the text
+  const label = Math.round(pd * 10) / 10 + ' M';
+  if (label !== pinLastTxt) { pinTxtEl.textContent = label; pinLastTxt = label; pinLastW = pinTxtEl.offsetWidth; }
+  pinTxtEl.style.transform = 'translate(' + (ox - pinLastW * .5) + 'px,' + (oy - 9) + 'px)';
+  if (!pinShown) { pinMarkEl.style.opacity = 1; pinShown = true; }
+}
+
 function updateCameraTarget(dt) {
   const h = HOLES[S.holeIdx];
   const yaw = S.baseYaw + view.yawOff;
@@ -4379,16 +4438,24 @@ function updateCameraTarget(dt) {
     cam.tPitch = Math.min(1.0, h.cam.pitch + 0.16);
     cam.tYaw = sy2;
   } else if (!moving) {
-    // aim view: ball + pin, focus biased toward the ball so the ball never sits dead centre
+    // aim view: the ball sits in the lower third and the camera looks up the lane at the pin,
+    // so the fairway ahead of the ball — the thing you are actually aiming down — fills the frame
     _v1.copy(S.cup).sub(B.pos); _v1.y = 0;
     const dd = _v1.length();
-    const bias = Math.min(0.26, 1.2 / Math.max(2, dd));
-    cam.tFocus.copy(B.pos).addScaledVector(_v1, bias);
-    cam.tFocus.y = (B.pos.y + S.cup.y) * 0.5 + 0.1;
+    if (dd > 0.01) _v1.multiplyScalar(1 / dd);
+    // If the player has orbited so the pin is BEHIND the camera, looking toward it would throw
+    // the ball off the top of the frame. Fall back to the camera's own forward direction, which
+    // always keeps the ball in the lower third no matter where you are standing.
+    _v2.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+    if (_v1.dot(_v2) < 0.2) _v1.copy(_v2);
+    // look-ahead grows with the gap but never pushes the ball out of the bottom of the frame
+    const look = Math.min(2.3, Math.max(0, dd - 1.5) * 0.26);
+    cam.tFocus.copy(B.pos).addScaledVector(_v1, look);
+    cam.tFocus.y = B.pos.y + 0.18;
     cam.tDist = framingDist(yaw, pitch);
-    // opening seconds of a hole: a slow establishing pull so you see the whole hole first
-    if (S.holeT < 2.4) {
-      const k = 1 - Math.pow(1 - Math.min(1, S.holeT / 2.4), 2);
+    // opening second of a hole: a quick establishing pull so you see the whole hole first
+    if (S.holeT < 1.7) {
+      const k = 1 - Math.pow(1 - Math.min(1, S.holeT / 1.7), 3);
       cam.tDist = (S.holeDist + (cam.tDist - S.holeDist) * k) * view.distMul;
     } else cam.tDist *= view.distMul;
     cam.tPitch = pitch;
@@ -4416,9 +4483,9 @@ function updateCameraTarget(dt) {
     // result is clamped by the same 9.9 m cap the aim view uses — so mid-roll the near kerb left
     // the frame and the world looked like it ended. Travel now always sits a little WIDER than
     // the aim fit, which is the one framing the player has already accepted as "the hole".
-    const dolly = (1.16 + 0.10 * tt);
-    cam.tDist = Math.min(12.4, framingDist(yaw, pitch) * dolly * view.distMul) + (S.loopAnim ? 1.5 : 0);
-    cam.tPitch = Math.min(1.25, pitch + 0.03);
+    const dolly = (1.04 + 0.08 * tt);
+    cam.tDist = Math.min(9.0, framingDist(yaw, pitch) * dolly * view.distMul) + (S.loopAnim ? 1.2 : 0);
+    cam.tPitch = Math.min(1.25, pitch + 0.05);
   }
   cam.tDist = Math.max(6, Math.min(34, cam.tDist));
   cam.tYaw = yaw;
@@ -4652,9 +4719,12 @@ const AIM_N = 220;
 // contrast on the black regolith, so the line reads identically everywhere.
 const beadTex = canvasTex(96, 96, (ctx, w, h) => {
   const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.30, 'rgba(255,255,255,1)');
-  g.addColorStop(0.36, 'rgba(255,255,255,0.92)'); g.addColorStop(0.40, 'rgba(10,14,34,0.85)');
-  g.addColorStop(0.50, 'rgba(10,14,34,0.55)'); g.addColorStop(0.62, 'rgba(255,255,255,0.10)');
+  // R11: the core was only 30% of the sprite, so at the new close camera every bead read as a
+  // hollow ring with a dark middle — bubbles, not a dotted line. The solid core is now most of
+  // the sprite and the dark contour is a thin hairline around it.
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.46, 'rgba(255,255,255,1)');
+  g.addColorStop(0.50, 'rgba(255,255,255,0.95)'); g.addColorStop(0.54, 'rgba(12,16,38,0.85)');
+  g.addColorStop(0.63, 'rgba(12,16,38,0.45)'); g.addColorStop(0.76, 'rgba(255,255,255,0.12)');
   g.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
 });
@@ -5658,6 +5728,7 @@ function frame(now) {
   if (hudClock > 0.25 && S.state !== 'menu') { hudClock = 0; updateHUD(); }
 
   updateCameraTarget(dt);
+  updatePinMark();
   anchorEarthSky();
   composer.render();
 }
