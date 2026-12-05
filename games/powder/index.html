@@ -4,7 +4,7 @@
 html,body{margin:0;padding:0;overflow:hidden;background:#0d1626;font-family:'Arial Rounded MT Bold','Trebuchet MS',Verdana,sans-serif;user-select:none}
 #c{position:fixed;inset:0}
 #vig{position:fixed;inset:0;pointer-events:none;z-index:6;background:radial-gradient(ellipse at 50% 42%,transparent 58%,rgba(10,18,40,.42) 100%)}
-#hurt{position:fixed;inset:0;pointer-events:none;z-index:7;background:radial-gradient(ellipse at center,transparent 42%,rgba(255,40,40,.5) 100%);opacity:0;transition:opacity .25s}
+#hurt{position:fixed;inset:0;pointer-events:none;z-index:7;background:radial-gradient(ellipse at center,transparent 54%,rgba(255,44,32,.32) 100%);opacity:0;transition:opacity .1s}
 #flash{position:fixed;inset:0;pointer-events:none;z-index:7;background:#fff;opacity:0;transition:opacity .12s}
 #spdfx{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;transition:opacity .25s;
  background:radial-gradient(ellipse at 50% 58%,transparent 30%,rgba(150,205,255,.20) 72%,rgba(226,242,255,.46) 100%)}
@@ -81,7 +81,7 @@ html,body{margin:0;padding:0;overflow:hidden;background:#0d1626;font-family:'Ari
 #avaFill{height:100%;width:100%;background:linear-gradient(90deg,#ff3b1e,#ff9a3e);box-shadow:0 0 10px #ff6a3e}
 #avaD{color:#fff;font-size:13px;min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
 /* --- per-level idea banner --- */
-#objBar{position:absolute;bottom:62px;left:50%;transform:translateX(-50%);padding:8px 22px;border-radius:16px;
+#objBar{position:absolute;bottom:74px;left:50%;transform:translateX(-50%);padding:8px 22px;border-radius:16px;
  background:linear-gradient(180deg,rgba(255,214,90,.92),rgba(255,164,40,.9));color:#3a2200;font-size:14px;font-weight:bold;
  letter-spacing:1px;box-shadow:0 6px 22px rgba(4,10,24,.5);opacity:0;transition:opacity .4s;white-space:nowrap}
 /* --- blowing-snow proximity wash (avalanche) --- */
@@ -283,6 +283,13 @@ const LEVELS=[
   sky:0x55708f,snow:0xeaf1fb,top:0x39506e,hor:0xb9c6d6,sun:0xffecd8,el:.2,az:-1.0,fogc:0xa8b8cc,grade:[1.01,1.0,1.03]},
  {name:'Moonlight Run', len:1450,slope:.37, time:100,halfW:18, gates:15, treeOn:.65,rockOn:.3,  kick:5,powder:2,mogul:1,fog:1,night:1,t2:7200,t3:10800,logs:3,ice:2,ring:3,boost:2,ava:0,
   sky:0x0b1430,snow:0xbcd2f0,top:0x03060f,hor:0x27406e,sun:0x9dbcff,el:.38,az:.6,fogc:0x16244a,grade:[.96,.99,1.1]},
+ /* R8 — three new mountains, each adding the new RAIL mechanic on top of the old ones */
+ {name:'Glade Run',     len:1350,slope:.36, time:96, halfW:16, gates:13, treeOn:.95,rockOn:.24, kick:4,powder:2,mogul:1,fog:0,night:0,t2:6600,t3:9800,logs:5,ice:2,rail:3,ring:2,boost:2,ava:0,
+  sky:0x2a7ad4,snow:0xf4f9ff,top:0x0a4aa8,hor:0x8fc2f0,sun:0xffe9d0,el:.22,az:-.95,fogc:0xa6c6e6,grade:[1.0,1.0,1.04]},
+ {name:'Rail Yard',     len:1400,slope:.35, time:98, halfW:20, gates:12, treeOn:.22,rockOn:.12, kick:6,powder:2,mogul:1,fog:0,night:0,t2:7000,t3:10200,logs:3,ice:2,rail:5,ring:4,boost:3,ava:0,
+  sky:0x3c8ce2,snow:0xffffff,top:0x115cc0,hor:0x9dcdfb,sun:0xffeecf,el:.46,az:-.6,fogc:0xb2d3f2,grade:[1.03,1.01,1.0]},
+ {name:'Storm Pass',    len:1500,slope:.38, time:104,halfW:17, gates:15, treeOn:.6,rockOn:.3,   kick:5,powder:2,mogul:1,fog:1,night:1,t2:8200,t3:11800,logs:5,ice:5,rail:4,ring:3,boost:3,ava:1,
+  sky:0x0a1226,snow:0xaec6ea,top:0x02050d,hor:0x1e3560,sun:0x93b4ff,el:.34,az:.7,fogc:0x121e3e,grade:[.97,.99,1.08]},
 ];
 let save={stars:{},best:{},clean:{}};
 try{const s=JSON.parse(localStorage.getItem('powder.save'));if(s&&s.stars)save=s}catch(e){}
@@ -842,7 +849,7 @@ function disposeWorld(){
  world.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(m.map&&m.map!==SNOWTEX&&m.map!==SPRITE)m.map.dispose();m.dispose()})}});
  while(world.children.length)world.remove(world.children[0]);
  gateObjs=[];kickers=[];obstacles=[];powders=[];
- logsArr=[];ringsArr=[];boostsArr=[];ices.length=0;
+ logsArr=[];ringsArr=[];boostsArr=[];ices.length=0;railsArr=[];
  ava.wall=null;ava.z=-1e5;
 }
 function buildWorld(li){
@@ -985,6 +992,25 @@ function buildWorld(li){
   if(!nearGateOrKicker(x,z,3)&&!nearGateOrKicker(x,z+7,3)){ringDefs.push([x,z,2.2,false]);rn++}
  }
  ringDefs.slice(0,LV.ring||0).forEach(r=>ringsArr.push(makeRing(r[0],r[1],r[2],r[3])));
+ /* ---- R8: rails. Placed just past a kicker whenever one exists, so a grind line is set up
+        for you; otherwise on clean snow with a run-in. ---- */
+ railsArr.length=0;
+ {
+  const n=LV.rail||0;
+  for(let i=0;i<n;i++){
+   const k=kickers.length?kickers[i%kickers.length]:null;
+   const len=16+Math.round(rnd()*12);
+   let x,z;
+   if(k&&rnd()<.8){x=clamp(k.userData.x+(rnd()-.5)*5,-LV.halfW+5,LV.halfW-5);z=k.userData.z+13+rnd()*6}
+   else{z=170+(i+rnd()*.5)*((LV.len-260)/Math.max(1,n));x=(rnd()*2-1)*LV.halfW*.5}
+   let ok=true;
+   for(const g of gateObjs)if(z<g.userData.z+22&&z+len>g.userData.z-14)ok=false;
+   for(const r of railsArr)if(z<r.userData.z1+30&&z+len>r.userData.z0-30)ok=false;
+   for(const l of logsArr)if(Math.abs(z-l.userData.z)<16)ok=false;
+   if(!ok)continue;
+   railsArr.push(makeRail(x,z,len));
+  }
+ }
  for(let i=0;i<(LV.boost||0);i++){
   const z=120+(i+rnd()*.7)*((LV.len-200)/Math.max(1,LV.boost));
   const x=(rnd()*2-1)*LV.halfW*.5;
@@ -1280,9 +1306,12 @@ function makeLog(x,z,len){
   new THREE.MeshStandardMaterial({color:LV.night?0x6f86ab:0xe4eefb,roughness:.85}));
  sn.rotation.z=Math.PI/2;sn.scale.set(1,1,.6);
  sn.position.set(x,y+.98,z);sn.castShadow=true;g.add(sn);
- const stripe=new THREE.Mesh(new THREE.CylinderGeometry(.63,.63,len,12,1,true,-.5,1),
+ /* BUG FIXED R8: this had rotation.z AND rotation.y = 90°, which left the cylinder's axis
+    pointing down the FALL LINE instead of across the piste — a 34 m orange pipe running at the
+    camera for the whole run (the huge orange triangle in every Log Jam / night screenshot). */
+ const stripe=new THREE.Mesh(new THREE.CylinderGeometry(.63,.63,len*.99,12,1,true,-.62,1.24),
   new THREE.MeshStandardMaterial({color:0xff7a1e,emissive:0xff5a00,emissiveIntensity:.45,roughness:.6,side:THREE.DoubleSide}));
- stripe.rotation.z=Math.PI/2;stripe.rotation.y=Math.PI/2;stripe.position.set(x,y+.55,z);g.add(stripe);
+ stripe.rotation.z=Math.PI/2;stripe.position.set(x,y+.55,z);g.add(stripe);
  /* cut ends show rings */
  for(const s of[-1,1]){
   const e=new THREE.Mesh(new THREE.CircleGeometry(.62,12),new THREE.MeshStandardMaterial({color:0xc79a63,roughness:.9}));
@@ -1426,10 +1455,65 @@ function makeDrifts(){
  }
  im.count=k;im.castShadow=true;im.receiveShadow=true;world.add(im);
 }
+/* ================= R8 NEW: RAILS — land on one and grind it for a chain of points ==========
+   A rail is a steel tube set 0.85 m above the snow. Land on it from a kicker or an ollie and
+   you lock on: sparks, a score ticker and a pop at the end. Miss it and nothing happens. */
+let railsArr=[];
+const railYAt=(u,pz)=>lerp(u.y0,u.y1,clamp((pz-u.z)/u.len,0,1))+1.5;
+/* metalness .85 with no env map in the scene rendered the tube almost black; a little
+   emissive keeps it reading as wet steel in every light rig */
+const RAIL_M=new THREE.MeshStandardMaterial({color:0xbcd4ee,roughness:.28,metalness:.45,
+ emissive:0x2a5f86,emissiveIntensity:.5});
+const RAIL_LEG=new THREE.MeshStandardMaterial({color:0x2b3852,roughness:.6,metalness:.4});
+function makeRail(x,z,len){
+ const g=new THREE.Group();
+ const y0=terrH(x,z),y1=terrH(x,z+len);
+ const H=1.5;
+ /* The mountain falls 7 m over a 20 m rail, so a tube set at ONE height flew off into the sky
+    at the far end. The whole rail now lives in a group tilted onto the fall line. */
+ const phi=Math.atan2(y0-y1,len);
+ const rg=new THREE.Group();
+ rg.position.set(x,(y0+y1)/2+H,z+len/2);rg.rotation.x=phi;
+ const tube=new THREE.Mesh(new THREE.CylinderGeometry(.26,.26,len,10),RAIL_M);
+ tube.rotation.x=Math.PI/2;tube.castShadow=true;rg.add(tube);
+ /* glowing top face so you can see where the rail is from 80 m out */
+ const glow=new THREE.Mesh(new THREE.PlaneGeometry(1.25,len),new THREE.MeshBasicMaterial({color:0x7ef0ff,
+  transparent:true,opacity:.85,depthWrite:false,blending:THREE.AdditiveBlending}));
+ glow.rotation.x=-Math.PI/2;glow.position.y=.36;rg.add(glow);
+ g.add(rg);
+ const tubeY=pz=>lerp(y0,y1,(pz-z)/len)+H;
+ /* a cyan beacon over the entry: at 0.4 m wide a rail is 10 px at 20 m and simply invisible */
+ const beacon=new THREE.Group();
+ beacon.add(new THREE.Mesh(new THREE.OctahedronGeometry(.62),new THREE.MeshBasicMaterial({color:0x7ef0ff})));
+ const bh=new THREE.Mesh(new THREE.SphereGeometry(1.15,12,8),new THREE.MeshBasicMaterial({color:0x7ef0ff,
+  transparent:true,opacity:.22,depthWrite:false,blending:THREE.AdditiveBlending}));
+ beacon.add(bh);beacon.position.set(x,tubeY(z)+2.4,z-2);g.add(beacon);
+ /* legs + snow feet */
+ const nl=Math.max(2,Math.round(len/6));
+ const legG=new THREE.CylinderGeometry(.11,.15,1,6);legG.translate(0,.5,0);
+ const lI=new THREE.InstancedMesh(legG,RAIL_LEG,nl);
+ const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),V=new THREE.Vector3(),S=new THREE.Vector3(1,1,1);
+ for(let i=0;i<nl;i++){
+  const pz=z+(i+.5)/nl*len,py=terrH(x,pz);
+  const h=Math.max(.4,tubeY(pz)-py);
+  E.set(0,0,0);Q.setFromEuler(E);V.set(x,py,pz);S.set(1,h,1);M.compose(V,Q,S);lI.setMatrixAt(i,M);
+ }
+ S.set(1,1,1);
+ lI.castShadow=true;g.add(lI);
+ /* entry chevrons on the snow: "jump here" */
+ for(let i=0;i<2;i++){
+  const ar=new THREE.Mesh(new THREE.PlaneGeometry(3,3),new THREE.MeshBasicMaterial({map:chevronTex,transparent:true,
+   color:0x7ef0ff,opacity:.8,depthWrite:false,blending:THREE.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));
+  ar.rotation.x=-Math.PI/2;ar.position.set(x,terrH(x,z-6-i*3.4)+.12,z-6-i*3.4);g.add(ar);
+ }
+ g.userData={x,z,z0:z-1,z1:z+len,y0,y1,len,done:false,glow,beacon};
+ world.add(g);return g;
+}
 function nearGateOrKicker(x,z,pad){
  pad=pad||0;
  for(const g of gateObjs){if(Math.abs(z-g.userData.z)<13&&Math.abs(x-g.userData.x)<13+pad)return true}
  for(const k of kickers){if(Math.abs(z-k.userData.z)<17&&Math.abs(x-k.userData.x)<11+pad)return true}
+ for(const r of railsArr){const u=r.userData;if(z>u.z0-10&&z<u.z1+10&&Math.abs(x-u.x)<7+pad)return true}
  return false;
 }
 /* chevron decal texture: "go this way through the gate" */
@@ -1444,7 +1528,7 @@ function makeGate(x,z,gap,i){
  const gcol=i%2?0xff7a3e:0x35a6ff,hex='#'+new THREE.Color(gcol).getHexString();
  const deep='#'+new THREE.Color(gcol).multiplyScalar(.28).getHexString();
  const poleM=new THREE.MeshStandardMaterial({color:new THREE.Color(deep),roughness:.5,emissive:gcol,emissiveIntensity:.35});
- const flags=[];
+ const flags=[],fadeMats=[poleM];
  for(const s of[-1,1]){
   const px=x+s*gap/2,py=terrH(px,z);
   /* slimmer, shorter poles: at 5.2 m and .17 r a gate post passing 3 m from the chase camera
@@ -1460,6 +1544,7 @@ function makeGate(x,z,gap,i){
   /* a big pennant: at 120 km/h a 1 m flag is invisible — this reads from 100 m out */
   const flag=new THREE.Mesh(new THREE.PlaneGeometry(1.45,.85),new THREE.MeshStandardMaterial({color:new THREE.Color(deep).lerp(new THREE.Color(gcol),.6),side:THREE.DoubleSide,roughness:.85,emissive:gcol,emissiveIntensity:LV.night?.85:.3}));
   flag.position.set(px+s*.79,py+3.42,z);g.add(flag);flags.push(flag);
+  fadeMats.push(band.material,cap.material,flag.material);
   /* a dark base collar so the pole is not lost against the snow */
   const collar=new THREE.Mesh(new THREE.CylinderGeometry(.34,.44,.5,8),new THREE.MeshStandardMaterial({color:0x1b2b47,roughness:.9}));
   collar.position.set(px,py+.2,z);g.add(collar);
@@ -1481,7 +1566,9 @@ function makeGate(x,z,gap,i){
  const line=new THREE.Mesh(lineG,new THREE.MeshBasicMaterial({
   color:gcol,transparent:true,opacity:.42,depthWrite:false,side:THREE.DoubleSide,
   blending:THREE.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-5}));
- line.visible=false;g.add(line);
+ /* (R5 "luminous gate line" was built here and then left visible=false forever, so it never
+    rendered on a single frame. It is the only thing that tells you the line you must hit.) */
+ line.visible=true;g.add(line);
  /* a curtain of light between the poles: the gap reads as a gate from 80 m out */
  const py=terrH(x,z);
  const curtainTex=(function(){const c=document.createElement('canvas');c.width=8;c.height=64;const q=c.getContext('2d');
@@ -1500,7 +1587,10 @@ function makeGate(x,z,gap,i){
  const halo=new THREE.Mesh(new THREE.SphereGeometry(.95,12,8),new THREE.MeshBasicMaterial({color:gcol,transparent:true,opacity:.2,depthWrite:false,blending:THREE.AdditiveBlending}));
  beam.add(bulb);beam.add(halo);
  beam.position.set(x,py+7.2,z);g.add(beam);
- g.userData={x,z,gap,passed:null,beam,chev,panel,line,flags,col:gcol};
+ /* R8: a 3.9 m pole passing 3 m from the chase camera took a third of the frame. Every gate
+    now fades out as it comes within 9 m of the lens so the rider and the line stay readable. */
+ for(const m of fadeMats)m.transparent=true;
+ g.userData={x,z,gap,passed:null,beam,chev,panel,line,flags,col:gcol,fadeMats,fade:1};
  world.add(g);return g;
 }
 /* snow kicker: a smooth curved quarter-pipe packed into the hillside */
@@ -1751,10 +1841,12 @@ let snowPts=null;
 function makeSnowfall(){
  if(snowPts){scene.remove(snowPts);snowPts.geometry.dispose();snowPts=null}
  if(!LV.fog&&!LV.night)return;
- const n=900,pos=new Float32Array(n*3);
- for(let i=0;i<n;i++){pos[i*3]=(rnd()*2-1)*45;pos[i*3+1]=rnd()*34;pos[i*3+2]=(rnd()*2-1)*45}
+ const n=1400,pos=new Float32Array(n*3);
+ for(let i=0;i<n;i++){pos[i*3]=(rnd()*2-1)*46;pos[i*3+1]=rnd()*30;pos[i*3+2]=(rnd()*2-1)*46}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
- snowPts=new THREE.Points(g,new THREE.PointsMaterial({size:.11,map:SPRITE,transparent:true,depthWrite:false,opacity:.7,color:LV.night?0xbcd2f0:0xffffff}));
+ /* size .11 with size-attenuation meant a flake 1.5 m from the lens was a 40 px white bokeh
+    disc. Small, dim and numerous now reads as weather instead of litter. */
+ snowPts=new THREE.Points(g,new THREE.PointsMaterial({size:.055,map:SPRITE,transparent:true,depthWrite:false,opacity:.5,color:LV.night?0xbcd2f0:0xffffff}));
  snowPts.frustumCulled=false;scene.add(snowPts);
 }
 
@@ -1770,7 +1862,7 @@ function newRun(li){
  P={x:0,z:0,y:0,vy:0,grounded:true,heading:0,va:0,speed:15,
     charge:0,charging:false,air:0,airMax:0,spin:0,flip:0,grabT:0,grabKey:'',spinV:0,flipV:0,
     score:0,gates:0,missed:0,combo:0,comboT:0,best:0,time:LV.time,finished:false,tricks:0,bails:0,maxCombo:0,
-    prevZ:0,inv:0,pow:0,crest:0,wob:0,land:0};
+    prevZ:0,inv:0,pow:0,crest:0,wob:0,land:0,grind:null,rings:0};
  P.y=terrH(0,0);
  runT=0;shake=0;hitstop=0;goTimer=1.5;landT=0;hintT=9;camInit=false;
  ava.z=-95;ava.t=0;ava.spd=0;ava.gap0=999;ava.gap=999;$('snowfx').style.opacity=0;
@@ -1832,6 +1924,8 @@ let msgT=0;
 function levelIdea(L){
  const p=[];
  if(L.ava)p.push('THE MOUNTAIN IS COMING DOWN BEHIND YOU');
+ if(L.rail>=4)p.push('RAIL YARD — land on the steel tubes and GRIND');
+ else if(L.rail)p.push('STEEL RAILS — land on them to grind for points');
  if(L.logs>=8)p.push('FALLEN LOGS — hold SPACE to ollie them');
  else if(L.logs)p.push('FALLEN LOGS ahead — ollie them (SPACE)');
  if(L.ice>=5)p.push('BLUE ICE — your edge lets go');
@@ -1851,6 +1945,7 @@ const BONUS_DEF=[
     +800 for free. It is now resolved in endRun() and struck out the moment you bail. */
  {id:'clean',lbl:()=>'&#10004; NO BAILS',get:()=>false,pts:800,end:1},
  {id:'boost',lbl:()=>'&#9654; ALL BOOSTS',get:pl=>boostsArr.length>0&&boostsArr.every(b=>b.userData.done),pts:500},
+ {id:'rail',lbl:()=>'&#9644; ALL RAILS',get:()=>railsArr.length>0&&railsArr.every(r=>r.userData.done),pts:800},
 ];
 let bonusEls=[];
 function setupBonus(){
@@ -1861,7 +1956,9 @@ function setupBonus(){
  const list=[BONUS_DEF[3]]
   .concat(BONUS_DEF.filter(b=>b.id!=='clean')
    .filter(b=>b.id!=='rings'||ringsArr.length>0)
-   .filter(b=>b.id!=='boost'||boostsArr.length>0))
+   .filter(b=>b.id!=='boost'||boostsArr.length>0)
+   .filter(b=>b.id!=='rail'||railsArr.length>0)
+   .sort((a,b)=>(b.id==='rail')-(a.id==='rail')))
   .slice(0,3);
  for(const b of list){
   const d=document.createElement('div');d.className='bn';d.innerHTML=b.lbl();box.appendChild(d);
@@ -1992,17 +2089,30 @@ function scoreLanding(){
 }
 function doCrash(why){
  if(mode!=='play')return;
- mode='crash';crashT=.95;crashSpin=(rnd()<.5?-1:1)*10;P.bails++;
+ mode='crash';crashT=.95;crashSpin=(rnd()<.5?-1:1)*10;P.bails++;P.grind=null;
+ $('airTrick').style.opacity=0;
  $('airTrick').style.opacity=0;$('dial').style.opacity=0;
  for(const b of bonusEls)if(b.def.id==='clean'&&!b.done)b.el.classList.add('lost');
  P.time=Math.max(0,P.time-4);P.combo=0;P.comboT=0;P.inv=2.4;P.charge=0;P.charging=false;
- shake=1.5;hitstop=.16;camKick=1;$('hurt').style.opacity=1;setTimeout(()=>{$('hurt').style.opacity=0},420);
+ shake=1.5;hitstop=.16;camKick=1;$('hurt').style.opacity=.8;setTimeout(()=>{$('hurt').style.opacity=0},140);
  showMsg((why||'WIPEOUT!')+'\n−4 SECONDS',1.1);
  mist.burst(P.x,P.y+.6,P.z,40,7,.92,.95,1,1.5,5,4);spray.burst(P.x,P.y+.4,P.z,70,12,1,1,1,.9,9,5);
  spark.burst(P.x,P.y+.8,P.z,18,6,1,.85,.6,.5,6,2);
  ring(P.x,P.y,P.z,9,0xffffff,.6);ring(P.x,P.y,P.z,5,0xff8a6a,.4);
  landMsg('','');$('landTxt').style.opacity=0;
  sfx.crash();
+}
+/* R8: lock onto a rail. Called from the landing test the moment the board meets the tube. */
+function startGrind(r){
+ const pl=P,u=r.userData;u.done=true;
+ pl.grind={r,t:0,acc:0};
+ pl.spin=0;pl.flip=0;pl.spinV=0;pl.flipV=0;pl.grabT=0;pl.air=0;pl.airMax=0;pl.vy=0;
+ landMsg('RAIL GRIND','#7ef0ff');
+ popText('LOCKED ON',pl.x,pl.y+2.2,pl.z,1);
+ ring(pl.x,railYAt(u,pl.z),pl.z,3.4,0x7ef0ff,.42,.5);
+ spark.burst(pl.x,railYAt(u,pl.z),pl.z,26,4.5,1,.95,.65,.6,3,1.4);
+ mist.spawn(pl.x,railYAt(u,pl.z)+.3,pl.z,0,1,2,.88,.94,1,.6,2);
+ sfx.ring(1);camKick=.4;shake=Math.max(shake,.24);
 }
 function pop(vy,kind){
  const pl=P;
@@ -2069,7 +2179,31 @@ function update(dt){
    if(dz>2){const want=Math.atan2(dx,dz);const d=aDiff(want,pl.va);steer=clamp(d*3,-1,1)}}
  }
  pl.prevZ=pl.z;
- if(pl.grounded){
+ /* ---------------- R8: RAIL GRIND — a locked-on state with its own score ticker ---------- */
+ if(pl.grind){
+  const Gd=pl.grind,u=Gd.r.userData;
+  pl.x=lerp(pl.x,u.x,1-Math.exp(-dt*14));
+  pl.z+=pl.speed*dt;
+  pl.y=railYAt(u,pl.z)+.07;pl.vy=0;
+  pl.spin=lerp(pl.spin,Math.round(pl.spin/Math.PI)*Math.PI,1-Math.pow(.02,dt));
+  Gd.t+=dt;Gd.acc+=dt*280;
+  if(Gd.acc>=1){const q=Math.floor(Gd.acc);Gd.acc-=q;pl.score+=q}
+  if(rnd()<.9)spark.spawn(pl.x+(rnd()-.5)*.5,railYAt(u,pl.z),pl.z-rnd()*.8,
+   (rnd()-.5)*3,.6+rnd()*2.4,-3-rnd()*7,.55,1,.9,.4,1.4);
+  if(rnd()<.4)mist.spawn(pl.x,railYAt(u,pl.z)+.3,pl.z-1,(rnd()-.5)*1.5,.8,-4,.85,.92,1,.5,1.5);
+  if(pl.z>=u.z1){
+   const pts=280+Math.round(Gd.t*140);
+   pl.score+=pts;pl.tricks++;pl.combo=Math.min(pl.combo+1,12);pl.comboT=7;
+   pl.maxCombo=Math.max(pl.maxCombo,pl.combo);
+   popText('RAIL OUT +'+pts,pl.x,pl.y+2.4,pl.z,1);
+   landMsg('RAIL OUT +'+pts,'#7ef0ff');
+   spark.burst(pl.x,railYAt(u,pl.z),pl.z,30,5,1,.95,.7,.7,3,1.5);
+   ring(pl.x,railYAt(u,pl.z),pl.z,4,0x7ef0ff,.45,.7);
+   sfx.perfect();camKick=.5;shake=Math.max(shake,.28);
+   pl.grind=null;pl.grounded=false;pl.vy=8.6;pl.air=0;pl.airMax=0;
+   u.glow.material.opacity=.15;u.beacon.visible=false;
+  }
+ }else if(pl.grounded){
   const tuck=!!((kU()||(window.DBG.auto&&pl.z%90<45))&&!pl.charging);
   const sf=clamp(pl.speed/15,.4,1.2);
   /* blue ice: the edge lets go — the board slides wide and you cannot set it */
@@ -2177,6 +2311,12 @@ function update(dt){
   pl.y+=pl.vy*dt;
   if(Math.abs(pl.x)>LV.halfW+2){pl.x=clamp(pl.x,-LV.halfW-2,LV.halfW+2);pl.va*=.5;pl.heading*=.5}
   const gy=terrH(pl.x,pl.z);
+  /* R8: landing check for the rails — you must be coming DOWN onto the tube */
+  if(pl.vy<4&&pl.air>.08)for(const r of railsArr){const u=r.userData;
+   const ry=railYAt(u,pl.z);
+   if(Math.abs(pl.x-u.x)<1.25&&pl.z>u.z0-.6&&pl.z<u.z1&&pl.y-ry<1.5&&pl.y-ry>-1.7){
+    startGrind(r);break}}
+  if(!pl.grind){
   if(hitObstacle(pl))return;
   if(pl.y<=gy){
    const hard=pl.vy<-21;
@@ -2196,6 +2336,11 @@ function update(dt){
    at.innerHTML=(T.parts.length?T.parts.join(' + '):'AIR')+'<small>'+T.pts+' PTS &middot; '+pl.air.toFixed(1)+'s</small>';
    at.style.opacity=1;
   }else at.style.opacity=0;
+  }else{
+   const at=$('airTrick'),Gd=pl.grind;
+   at.innerHTML='GRIND<small>+'+Math.round(Gd.t*280)+' PTS &middot; '+Math.round(clamp((pl.z-Gd.r.userData.z0)/Gd.r.userData.len,0,1)*100)+'%</small>';
+   at.style.opacity=1;
+  }
  }
  /* gates: checked every frame, in the air too */
  for(const g of gateObjs){const u=g.userData;
@@ -2269,8 +2414,11 @@ function updateCam(dt){
  const air=pl.grounded?0:1,spd=pl.speed;
  /* the chase cam was pulling so far back (and so wide) that the rider was a speck and the
     piste read as an empty sheet. Closer + narrower = a corridor you are racing down. */
- const dist=4.3+spd*.075+air*1.9;
- const h=2.5+air*1.15+clamp(pl.vy*.045,-.5,1.0);
+ /* R8: a tumble used to leave the chase cam 4 m behind at rider height, i.e. INSIDE the gate
+    you just hit, so the rider vanished behind a pole. The crash cam now cranes up and back. */
+ const crm=mode==='crash'?1:0;
+ const dist=4.3+spd*.075+air*1.9+crm*4.2;
+ const h=2.5+air*1.15+clamp(pl.vy*.045,-.5,1.0)+crm*2.6;
  /* camera sits behind but biased toward the fall line: keeps the mountain readable */
  let cdx=Math.sin(pl.va),cdz=Math.cos(pl.va);
  cdx*=.82;cdz=cdz*.82+.24;
@@ -2360,8 +2508,11 @@ function animSnow(dt){
   p[i+1]-=dt*(2+(i%7)*.3);p[i]+=Math.sin(runT*2+i)*dt*.6;
   if(p[i+1]<P.y-2)p[i+1]=P.y+26;
   const dx=p[i]-P.x,dz=p[i+2]-P.z;
-  if(dx>40||dx<-40)p[i]=P.x+(dx>0?-40:40);
-  if(dz>40||dz<-40)p[i+2]=P.z+(dz>0?-40:40);
+  if(dx>46||dx<-46)p[i]=P.x+(dx>0?-46:46);
+  if(dz>46||dz<-46)p[i+2]=P.z+(dz>0?-46:46);
+  /* never let a flake drift inside the lens: it became a screen-filling white blob */
+  {const cx=camera.position.x-p[i],cy=camera.position.y-p[i+1],cz=camera.position.z-p[i+2];
+   if(cx*cx+cy*cy+cz*cz<90){p[i]=camera.position.x+(rnd()-.5)*44;p[i+1]=camera.position.y+rnd()*9;p[i+2]=camera.position.z-12-rnd()*26}}
  }
  snowPts.geometry.attributes.position.needsUpdate=true;
 }
@@ -2542,7 +2693,7 @@ function careerLine(){
  let next=0;while(next<LEVELS.length-1&&save.stars['l'+next]!==undefined)next++;
  $('startCareer').innerHTML=tot?
   '&#9733; <b>'+tot+' / '+(LEVELS.length*3)+'</b> &nbsp;&middot;&nbsp; &#10004; <b>'+cl+'</b> clean &nbsp;&middot;&nbsp; rank <b>'+rank+'</b> &nbsp;&middot;&nbsp; next: <b>'+(next+1)+'. '+LEVELS[next].name+'</b>'
-  :'nine mountains &middot; 27 stars &middot; 3 bonus objectives on every run';
+  :LEVELS.length+' mountains &middot; '+(LEVELS.length*3)+' stars &middot; rails, rings &amp; 3 bonus objectives';
  $('playBtn').innerHTML=tot?'RIDE &#9656;':'RIDE &#9656;';
 }
 careerLine();
@@ -2591,7 +2742,13 @@ function loop(){
   for(let i=0;i<u.flags.length;i++)u.flags[i].rotation.y=Math.sin(runT*3.4+u.z+i*1.3)*.42;
   if(u.passed===null){u.chev.material.opacity=.6+Math.sin(runT*5)*.3;
    u.line.material.opacity=.34+Math.sin(runT*5)*.18}
-  u.panel.material.opacity=u.passed===null?.22+Math.sin(runT*3)*.06:.03;
+  u.panel.material.opacity=(u.passed===null?.22+Math.sin(runT*3)*.06:.03)*u.fade;
+  /* near-lens fade: gates and their flags ghost out instead of filling the frame */
+  {const dx=camPos.x-u.x,dz=camPos.z-u.z,d=Math.sqrt(dx*dx+dz*dz);
+   const want=u.passed===null?1:.55;
+   const target=(d<9?clamp((d-2.2)/6.8,0,1):1)*want;
+   if(Math.abs(target-u.fade)>.02){u.fade=lerp(u.fade,target,.35);
+    for(const m of u.fadeMats){m.opacity=m===u.fadeMats[0]?.35+.65*u.fade:u.fade}}}
   if(u.beam.visible){u.beam.position.y=terrH(u.x,u.z)+8.4+Math.sin(runT*2.4+u.z)*.35;
    u.beam.children[1].scale.setScalar(1+Math.sin(runT*5)*.12)}
  }
@@ -2612,7 +2769,8 @@ window.DBG={auto:false,get P(){return P},get mode(){return mode},LEVELS,get LV()
   map:!!sun.shadow.map,ri:sun.intensity}},
  addScore(n){if(P)P.score+=n},rect(id){const r=$(id).getBoundingClientRect();return[id,r.x|0,r.y|0,r.width|0,r.height|0]},
  cardRect(i){const c=document.querySelectorAll('.lv')[i];if(!c)return null;const r=c.getBoundingClientRect();return[r.x+r.width/2|0,r.y+r.height/2|0]},timeUp(){if(P)P.time=.2},start(i){hideScreens();newRun(clamp(i|0,0,LEVELS.length-1))},
- get ices(){return ices},get logs(){return logsArr},get rings(){return ringsArr},get ava(){return ava},
+ get ices(){return ices},get logs(){return logsArr},get rings(){return ringsArr},get rails(){return railsArr},
+ grindTest(i){if(railsArr[i]&&P){P.grounded=false;P.vy=-2;startGrind(railsArr[i])}},get ava(){return ava},
  get pow(){return powders},get world(){return world}};
 buildWorld(0);
 loop();
