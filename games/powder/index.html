@@ -70,6 +70,17 @@ html,body{margin:0;padding:0;overflow:hidden;background:#0d1626;font-family:'Ari
 #spdLbl{font-size:10px;color:#9fc4ff;letter-spacing:4px}
 #spdBar{width:160px;height:8px;background:rgba(6,14,30,.75);border:1px solid rgba(160,210,255,.3);border-radius:5px;margin-top:6px;overflow:hidden}
 #spdFill{height:100%;width:0%;background:linear-gradient(90deg,#2fa8ff,#7fe3ff 55%,#fff);border-radius:5px;box-shadow:0 0 10px #7fe3ff}
+/* R17: charging an ollie had NO readout at all — the crouch was the only feedback, so a tap and
+   a full charge felt identical. A charge bar now sits under the speedo and only exists while
+   you are actually winding up, so it never becomes chrome. */
+#chgWrap{margin-top:8px;opacity:0;transition:opacity .12s;text-align:right}
+#chgWrap.on{opacity:1}
+#chgLbl{font-size:9px;letter-spacing:3px;color:#ffd85e;margin-bottom:3px;text-shadow:0 1px 3px #000}
+#chgBar{position:relative;width:160px;height:11px;border-radius:6px;overflow:hidden;
+ background:rgba(6,14,30,.8);border:1px solid rgba(255,215,110,.45);box-shadow:inset 0 1px 3px rgba(0,0,0,.6)}
+#chgFill{height:100%;width:0%;border-radius:6px;background:linear-gradient(90deg,#7fe3ff,#ffd23e 62%,#ff8a3e);
+ box-shadow:0 0 12px rgba(255,200,80,.85);transition:width .04s linear}
+#chgMax{position:absolute;top:0;bottom:0;left:86%;width:2px;background:#fff;box-shadow:0 0 8px #fff}
 /* --- combo --- */
 #combo{position:absolute;left:24px;bottom:22px;transition:opacity .18s;opacity:0}
 #combo .x{font-size:27px;color:#ffd85e;font-weight:bold;text-shadow:0 2px 0 #7a4c00,0 3px 10px #000a;letter-spacing:1px}
@@ -285,7 +296,8 @@ html,body{margin:0;padding:0;overflow:hidden;background:#0d1626;font-family:'Ari
   <div id="powder">POWDER</div>
   <div id="grindBal"><div class="gbz"></div><div id="gbn"></div><span class="gbl">RAIL BALANCE &middot; HOLD &#8592; &#8594;</span></div>
   <div id="gArrow"></div>
-  <div id="speedo"><div id="spd">0</div><div id="spdLbl">KM/H</div><div id="spdBar"><div id="spdFill"></div></div></div>
+  <div id="speedo"><div id="spd">0</div><div id="spdLbl">KM/H</div><div id="spdBar"><div id="spdFill"></div></div>
+   <div id="chgWrap"><div id="chgLbl">OLLIE</div><div id="chgBar"><div id="chgFill"></div><div id="chgMax"></div></div></div></div>
   <div id="combo"><div class="x" id="comboV"></div><div id="comboBar"><div id="comboFill"></div></div></div>
   <div id="hint"><span class="kbd">&#8592;&#8594;</span> carve &nbsp;<span class="kbd">&#8593;</span> tuck &nbsp;<span class="kbd hot">SPACE</span> hold = ollie &nbsp;&middot;&nbsp; air: <span class="kbd">&#8592;&#8594;</span> spin <span class="kbd">&#8593;&#8595;</span> flip <span class="kbd">SHIFT</span> grab &nbsp;<span class="kbd">R</span> restart</div>
 </div>
@@ -462,9 +474,12 @@ const GradeShader={
  ' c*=mix(vec3(1.0),uCool,shd*.95)/max(uCool.r,max(uCool.g,uCool.b));',
  ' c=mix(vec3(l),c,uSat);',            /* saturation */
  ' c=mix(c,c*uTint,.55);',             /* per-level tint */
- ' c+=vec3(.016,.026,.052)*uLift;',    /* cool shadow lift */
- /* S-curve: deepen the shadows and roll the highlights off instead of clipping them to white */
- ' c=clamp((c-.5)*uContrast+.5+.055,0.0,1.0);',
+ ' c+=vec3(.010,.017,.034)*uLift;',    /* cool shadow lift */
+ /* R17: the old curve pivoted at .5 and ADDED .055, so every pixel was pushed up and the whole
+    frame landed in the 55-95 % band = the milky pastel wash. Now it pivots at .40 with a real
+    S-curve: shadows go deep and cool, lit snow stays bright but keeps its tone. */
+ ' c=clamp((c-.40)*uContrast+.40,0.0,1.0);',
+ ' c=mix(c,c*c*(3.0-2.0*c),.26);',     /* filmic S: crush the mids, protect the highlights */
  ' c=mix(c,vec3(l*.30+l*.86),smoothstep(.62,1.0,l)*.16);', /* gentle highlight shaping */
  ' c*=1.0-smoothstep(.28,.92,r2)*uVig;',  /* vignette */
  ' c+=uFlashCol*uFlash;',
@@ -528,10 +543,14 @@ function heightField(S){
  };
  for(let y=0;y<S;y++)for(let x=0;x<S;x++){
   let v=0;v+=noise(x,y,4)*.5;v+=noise(x,y,8)*.28;v+=noise(x,y,16)*.14;v+=noise(x,y,32)*.08;
-  /* corduroy: fine grooves running down the piste (world +z) */
-  v+=Math.sin(x/S*Math.PI*2*17)*.05;
-  /* wind-drift sastrugi: longer ridges at an angle */
-  v+=Math.sin((x*.85+y*.5)/S*Math.PI*2*5+v*3)*.17;
+  /* R17: 17 grooves per 3.2 m tile aliased into a screen-wide moiré that made the piste look
+     like printed fabric. Corduroy is now 6 wide grooves per tile — it reads at speed as a
+     groomed surface instead of noise. */
+  v+=Math.sin(x/S*Math.PI*2*6)*.035;
+  /* wind-drift sastrugi: longer ridges at an angle. R17: .20 at 4 cycles made a regular
+     diagonal weave over the whole floor that read as DENIM, not snow. Broken up and softened. */
+  v+=Math.sin((x*.85+y*.5)/S*Math.PI*2*3+v*7)*.085;
+  v+=noise(x,y,64)*.09+noise(x,y,128)*.05;
   h[y*S+x]=v;
  }
  return h;
@@ -543,8 +562,10 @@ function snowMaps(){
  const im=g.createImageData(S,S);
  for(let y=0;y<S;y++)for(let x=0;x<S;x++){
   const v=h[y*S+x],i=(y*S+x)*4;
-  const t=clamp((v-.35)*1.9,0,1);            /* hollows go blue */
-  im.data[i]=236+t*10;im.data[i+1]=242+t*9;im.data[i+2]=255;
+  const t=clamp((v-.35)*2.3,0,1);            /* hollows go blue */
+  /* R17: the albedo was 236-255 across the board, i.e. pure white paper. The ridges now get a
+     real 8 % value range so the corduroy and the drifts are visible even in flat light. */
+  im.data[i]=222+t*22;im.data[i+1]=232+t*20;im.data[i+2]=250+t*5;
   if(Math.random()<.012){im.data[i]=im.data[i+1]=im.data[i+2]=255}
   im.data[i+3]=255;
  }
@@ -556,7 +577,7 @@ function snowMaps(){
  const im2=g2.createImageData(S,S);
  const at=(x,y)=>h[((y+S)%S)*S+((x+S)%S)];
  for(let y=0;y<S;y++)for(let x=0;x<S;x++){
-  const dx=(at(x+1,y)-at(x-1,y))*1.4,dy=(at(x,y+1)-at(x,y-1))*1.4;
+  const dx=(at(x+1,y)-at(x-1,y))*2.6,dy=(at(x,y+1)-at(x,y-1))*2.6;
   const l=Math.hypot(dx,dy,1),i=(y*S+x)*4;
   im2.data[i]=(-dx/l*.5+.5)*255;im2.data[i+1]=(-dy/l*.5+.5)*255;im2.data[i+2]=(1/l*.5+.5)*255;im2.data[i+3]=255;
  }
@@ -740,23 +761,35 @@ function _oldSpeedLines(dt,pl){
 }
 
 /* --- carve trail ribbon (carved track left in the snow) --- */
-const TRN=70;
-const trPos=new Float32Array(TRN*2*3),trA=new Float32Array(TRN*2);
+/* R17: the lower third of every frame was a blank white sheet. The trail is now the reason it
+   is not: a long (65 m), soft-edged double groove of pressed, shaded snow with two bright
+   kicked-up lips, laid down as you carve. It reads as MOTION and as a LINE at any speed. */
+const TRN=140;
+const trPos=new Float32Array(TRN*2*3),trA=new Float32Array(TRN*2),trU=new Float32Array(TRN*2);
+for(let i=0;i<TRN;i++){trU[i*2]=0;trU[i*2+1]=1}
 const trIdx=[];for(let i=0;i<TRN-1;i++){const a=i*2;trIdx.push(a,a+1,a+2,a+1,a+3,a+2)}
 const trGeo=new THREE.BufferGeometry();
 trGeo.setAttribute('position',new THREE.BufferAttribute(trPos,3));
 trGeo.setAttribute('aA',new THREE.BufferAttribute(trA,1));
+trGeo.setAttribute('aU',new THREE.BufferAttribute(trU,1));
 trGeo.setIndex(trIdx);
 const trailMesh=new THREE.Mesh(trGeo,new THREE.ShaderMaterial({
- uniforms:{uCol:{value:new THREE.Color(0x9db2d0)},uOp:{value:1}},
- vertexShader:'attribute float aA;varying float vA;void main(){vA=aA;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
- fragmentShader:'uniform vec3 uCol;uniform float uOp;varying float vA;void main(){if(vA<0.01)discard;gl_FragColor=vec4(uCol,vA*0.42*uOp);}',
+ uniforms:{uCol:{value:new THREE.Color(0x5d7fb8)},uOp:{value:1}},
+ vertexShader:'attribute float aA;attribute float aU;varying float vA;varying float vU;void main(){vA=aA;vU=aU;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+ fragmentShader:[
+ 'uniform vec3 uCol;uniform float uOp;varying float vA;varying float vU;',
+ 'void main(){if(vA<0.01)discard;',
+ ' float e=abs(vU*2.0-1.0);',           /* 0 in the middle, 1 at the edges */
+ /* the pressed groove: dark in the middle, soft falloff, then a thin bright snow lip */
+ ' float a=(1.0-e*e)*0.85+smoothstep(.62,1.0,e)*(1.0-e)*1.6;',
+ ' vec3 c=mix(uCol,vec3(.94,.97,1.0),smoothstep(.62,1.0,e)*.85);',
+ ' gl_FragColor=vec4(c,a*vA*uOp);}'].join('\n'),
  transparent:true,depthWrite:false,side:THREE.DoubleSide}));
 trailMesh.frustumCulled=false;scene.add(trailMesh);
 const trS=[];let trFade=1;
 function trailPush(x,y,z){
  const last=trS[trS.length-1];
- if(last&&Math.hypot(x-last.x,z-last.z)<.4)return;
+ if(last&&Math.hypot(x-last.x,z-last.z)<.46)return;
  trS.push({x,y,z});if(trS.length>TRN)trS.shift();
 }
 function trailBuild(on){
@@ -766,7 +799,7 @@ function trailBuild(on){
   if(i<n){
    const s=trS[i],p=trS[Math.min(i+1,n-1)],q=trS[Math.max(i-1,0)];
    let dx=p.x-q.x,dz=p.z-q.z;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;
-   const w=.30+i*.0022;
+   const w=.42+i*.0034;
    trPos[i*6]=s.x-dz*w;trPos[i*6+1]=s.y+.045;trPos[i*6+2]=s.z+dx*w;
    trPos[i*6+3]=s.x+dz*w;trPos[i*6+4]=s.y+.045;trPos[i*6+5]=s.z-dx*w;
    const a=Math.pow(i/Math.max(1,n-1),1.4)*trFade;
@@ -969,6 +1002,11 @@ function terrH(x,z){
  const ax=Math.abs(x),ov=Math.max(0,ax-LV.halfW);
  h+=Math.pow(clamp(ax/LV.halfW,0,1.2),2.2)*.85;   /* the bowl: the middle sits lower */
  h+=ov*.30+ov*ov*.011;                            /* banks, then a hillside */
+ /* R17: the hillsides were mathematically smooth, so with the low sun they rendered as one
+    flat saturated blue wedge filling a third of the frame. Wind-scoured ridges break them up
+    into lit/shadow corrugation. Only outside the piste, so the fall line is untouched. */
+ if(ov>0){const k=Math.min(1,ov/9);
+  h+=k*(.62*Math.sin(z*.185+x*.115)+.34*Math.sin(z*.44-x*.27+1.7)+.18*Math.sin(z*.93+x*.61));}
  return h;
 }
 /* R11: terrain normal — every prop that is not upright (rock ribs, contact-shadow discs,
@@ -1010,7 +1048,7 @@ function cullTrees(){
   if(dx*dx+dz*dz>42||cy-terrH(d[0],d[1])>9.5)setTree(i,true);
  }
 }
-let gateObjs=[],kickers=[],obstacles=[],powders=[];
+let gateObjs=[],kickers=[],obstacles=[],powders=[],finishObj=null;
 let logsArr=[],ringsArr=[],boostsArr=[],ices=[],catsArr=[];
 /* R14 — FLOW ORBS: chains of glowing orbs laid on the racing line and in the air over the
    kickers. They are the reason to carve a LINE instead of the shortest path through the gates,
@@ -1054,28 +1092,35 @@ function buildWorld(li){
     from the sun rendered as near-black navy. The banks are 40 % of the frame and they were
     reading as painted cardboard walls. Real snow bounces a LOT of light: the fill is now
     roughly double and the exposure is up, so shadow is BLUE SNOW IN SHADE, not a hole. */
- hemi.intensity=night?.46:(foggy?.56:.58);
- hemi.color.set(night?0x4e6cae:(foggy?0xb9c9dc:0x8fbcf5));
- hemi.groundColor.set(night?0x141f36:(foggy?0x8496ad:0x6d80b8));   /* violet-grey bounce, not blue */
+ /* R17 ART PASS. Measured on screen: with hemi .58 + fill .40 + rim .34 the snow and the bank
+    both landed at 70-85 % luminance and the S-curve had nothing to work with. The sky fill is
+    cut by a third (shadows go back to a real value) while the KEY goes up, so the lit snow is
+    brighter AND the shade is darker — the same trick a photographer uses on a snow scene. */
+ hemi.intensity=night?.42:(foggy?.46:.44);
+ hemi.color.set(night?0x4e6cae:(foggy?0xa8bcd6:0x7fb0f0));
+ hemi.groundColor.set(night?0x141f36:(foggy?0x7a8ca6:0x5b6ea8));   /* violet-grey bounce, not blue */
  /* R15: the key light was a saturated amber (0xffe6c6) at 6.4, and ACES + the warm split-tone
     grade turned every square metre of snow into BEIGE SAND. The sun is now pulled 45 % toward
     white so the snow keeps its blue-white body and only the shadows carry the colour. */
- sun.intensity=night?.70:(foggy?2.2:5.6);
- sun.color.set(LV.sun).lerp(_white,night?.30:.45);
+ sun.intensity=night?.85:(foggy?2.5:6.6);
+ sun.color.set(LV.sun).lerp(_white,night?.26:.34);
  sun.shadow.radius=foggy?4:2.6;
- fill.intensity=night?.5:.40;fill.color.set(night?0x4c6cb0:0x3f6fd0);
- rim.intensity=night?.4:.34;rim.color.set(night?0x8fb4ff:0xa8c6ff);
+ fill.intensity=night?.46:.28;fill.color.set(night?0x4c6cb0:0x3f6fd0);
+ rim.intensity=night?.4:.30;rim.color.set(night?0x8fb4ff:0xa8c6ff);
  playerLight.intensity=night?90:0;
  /* R15: the highlight tint was (1,.945,.855) — a 15 % blue cut on the brightest pixels, i.e.
     exactly the snow. Highlights are now almost neutral and the COOL side does the work. */
  gradePass.uniforms.uWarm.value.set(1.0,night?.985:.988,night?.975:.972);
  gradePass.uniforms.uCool.value.set(night?.78:.79,night?.92:.915,1.0);
  gradePass.uniforms.uTint.value.set(LV.grade[0],LV.grade[1],LV.grade[2]);
- gradePass.uniforms.uSat.value=LV.sat=night?1.16:(foggy?1.04:1.16);
- gradePass.uniforms.uVig.value=night?.75:(foggy?.55:.62);
- gradePass.uniforms.uLift.value=night?1:.55;
- gradePass.uniforms.uContrast.value=foggy?.98:1.30;
- renderer.toneMappingExposure=LV.expo=night?1.00:(foggy?.94:.95);
+ gradePass.uniforms.uSat.value=LV.sat=night?1.24:(foggy?1.10:1.30);
+ gradePass.uniforms.uVig.value=night?.78:(foggy?.58:.70);
+ /* R17: uLift .55 raised every dark value by a third of the frame range, which is why fifteen
+    rounds of "make the spruce darker" never showed on screen. The lift is nearly gone; the
+    S-curve now does the depth instead of undoing it. */
+ gradePass.uniforms.uLift.value=night?.34:.10;
+ gradePass.uniforms.uContrast.value=foggy?1.24:(night?1.34:1.46);
+ renderer.toneMappingExposure=LV.expo=night?.94:(foggy?.88:.84);
  bloom.strength=night?.85:(foggy?.35:.5);
  bloom.threshold=night?2.4:(foggy?4.0:5.2);
 
@@ -1127,7 +1172,7 @@ function buildWorld(li){
  const cSnow=new THREE.Color(night?0xa8c4ee:0xf4faff),cShade=new THREE.Color(night?0x27406e:0x8db2ea),
        cDeep=new THREE.Color(night?0x121d38:0x4668b0),
        cPow=new THREE.Color(night?0x2f5187:0x8fc0f0),cIce=new THREE.Color(night?0x3f6ea8:0x8fd0f2),
-       cRock=new THREE.Color(night?0x161f33:0x4c5670),cRock2=new THREE.Color(night?0x222c48:0x8a93a8),
+       cRock=new THREE.Color(night?0x161f33:0x39435c),cRock2=new THREE.Color(night?0x2a3450:0x9aa3b8),
        _tc=new THREE.Color();
  /* large-scale sun/shade baking: a low sun rakes the rolls, so the piste gets real
     light and shadow bands instead of one flat white sheet */
@@ -1145,7 +1190,7 @@ function buildWorld(li){
   c.lerp(cDeep,clamp((Math.abs(x)-LV.halfW*.62)/(LV.halfW*.85),0,1)*.15);
   /* off-piste: a slow, wide cool-out so the boundary never reads as a seam */
   const out=clamp((Math.abs(x)-LV.halfW-8)/46,0,1);
-  c.lerp(cShade,out*.42);
+  c.lerp(cShade,out*.28);
   /* R12 ART PASS: EXPOSED GRANITE BANDS, BAKED INTO THE MESH. The banks were a smooth blue
      wedge for eleven rounds, and every attempt to put rock ON TOP of them produced a slab that
      floated (see the cliff-rib note below). Painting the rock into the terrain instead means it
@@ -1155,13 +1200,18 @@ function buildWorld(li){
    const ax2=Math.abs(x);
    if(ax2>LV.halfW+4){
     const band=Math.sin(z*.049+Math.sin(z*.0163)*2.6+ax2*.055);
+    const fine=Math.sin(z*.17+ax2*.11+Math.sin(z*.061)*3.0);
     const sl=Math.hypot(hx,hz);
-    const rk=clamp((band-.10)*1.5,0,1)*clamp((sl-.30)*2.2,0,1)*clamp((ax2-LV.halfW-3)/12,0,1);
+    /* R17: the hillsides were 40 % of every frame and read as one flat blue wedge — the baked
+       granite only fired on the steepest, most favourable pixels. The threshold is looser, a
+       second fine band breaks the silhouette, and the rock is pushed further from the snow
+       value so the corridor has geology instead of gradient. */
+    const rk=clamp((band+.02)*1.7,0,1)*clamp((sl-.22)*2.4,0,1)*clamp((ax2-LV.halfW-2)/10,0,1);
     if(rk>.004){
-     _tc.copy(cRock).lerp(cRock2,clamp(band*.5+.5,0,1));
+     _tc.copy(cRock).lerp(cRock2,clamp((band*.5+.5)*(.55+fine*.45),0,1));
      /* the sun-facing side of the rock is warmer and lighter than the shadow side */
-     _tc.multiplyScalar(.82+lit*.5);
-     c.lerp(_tc,rk*.88);
+     _tc.multiplyScalar(.66+lit*.66);
+     c.lerp(_tc,clamp(rk*(.82+fine*.20),0,1));
     }
    }
   }
@@ -1175,8 +1225,9 @@ function buildWorld(li){
  const terr=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:SNOWTEX,normalMap:SNOWNRM,
   normalScale:new THREE.Vector2(.5,.5),vertexColors:true,roughness:.66,metalness:0,color:0xffffff}));
  terr.receiveShadow=true;world.add(terr);
- /* the piste surface gets a stronger normal map so the corduroy actually catches the low sun */
- terr.material.normalScale.set(.85,.85);
+ /* R17: normalScale .85 on a 3.2 m tile produced an aliased moiré carpet over the whole lower
+    third of the frame. The strength is now matched to the coarser groove spacing. */
+ terr.material.normalScale.set(.38,.38);
 
  /* ---- powder bowl: soft mounds around the deep-snow patch ---- */
  for(const pw of powders)world.add(makePowder(pw.x,pw.z,pw.r));
@@ -1406,14 +1457,14 @@ function buildWorld(li){
       striped candy cane and killed the dark-green mass that the white snow needs to read against. */
    /* R15: three snow shelves per tree read as white plates pinned to a green cone — the single
       loudest "toy" tell in the frame. Only the top two tiers get a thin dusting now. */
-   if(k>=3){const s=new THREE.ConeGeometry(r*.92,h*.11,10);s.translate(0,y+h*.38,0);shelfG.push(s)}
+   if(k>=4){const s=new THREE.ConeGeometry(r*.86,h*.09,10);s.translate(0,y+h*.40,0);shelfG.push(s)}
   });
   /* a snow crown on the very tip */
   const crownG=new THREE.ConeGeometry(.5,.62,8);crownG.translate(0,6.55,0);
   const moundG=new THREE.ConeGeometry(1.7,.55,12);moundG.translate(0,.16,0);
   const trunkM=new THREE.MeshStandardMaterial({color:night?0x241a14:0x3d2b20,roughness:1});
   const leafM=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.92,flatShading:true});
-  const snowM=new THREE.MeshStandardMaterial({color:night?0x8ea6c6:0xe8f1fb,roughness:.72,flatShading:true});
+  const snowM=new THREE.MeshStandardMaterial({color:night?0x7e96b8:0xc9dcf2,roughness:.80,flatShading:true});
   const tI=new THREE.InstancedMesh(trunkG,trunkM,N);
   const mI=new THREE.InstancedMesh(moundG,snowM,N);
   const cI=new THREE.InstancedMesh(crownG,snowM,N);
@@ -1447,7 +1498,10 @@ function buildWorld(li){
       A "dark spruce" albedo therefore landed on the screen as mid mint. The needles are now
       far darker AND much less saturated (hue .34, sat .30) so after the lift they read as a
       muted blue-green conifer instead of toy plastic. */
-   col.setHSL(night?.52:(.34+v*.03),night?.30:(.30+v*.16),night?.035:(.030+v*.018));
+   /* R17: the lightness spread was .030-.048 — every tree the same value, so the forest was a
+      flat green wall. Spread it 3x so the near trees are near-black and the far ones catch the
+      sky, which is what gives a conifer stand its depth. */
+   col.setHSL(night?.52:(.33+v*.05),night?.32:(.30+v*.18),night?.030:(.011+v*.020));
    V.set(x,terrH(x,z)-.35,z);M.compose(V,Q,S);
    for(let k=0;k<tierG.length;k++){lI[k].setMatrixAt(i,M);lI[k].setColorAt(i,col)}
    V.set(x,terrH(x,z)-.35+.1*s,z);M.compose(V,Q,S);
@@ -1530,7 +1584,7 @@ function buildWorld(li){
 
  makeLift();
  makeDrifts();
- makeFinish(0,LV.len+8,false);
+ finishObj=makeFinish(0,LV.len+8,false);
  makeFinish(0,-34,true);   /* pushed back so the camera rides out from UNDER the gantry
                               instead of having a 20 m banner fill the whole frame for a second */
  if(LV.ava)makeAvalanche();
@@ -2379,14 +2433,16 @@ function makeGate(x,z,gap,i){
  /* ---- R9: the numbered banner stretched between the poles. This is the single change that
         makes the objective legible at speed. ---- */
  {
-  const py=terrH(x,z),bh=1.5;
+  /* R17: a 1.5 m full-gap banner at full saturation is a 40 px orange slab across the frame.
+     It is now a narrower plate with the number doing the read. */
+  const py=terrH(x,z),bh=1.05;
   const bm=new THREE.MeshBasicMaterial({map:bannerTex(i+1,gcol),transparent:true,side:THREE.DoubleSide,
    opacity:.98,toneMapped:false});
   const ban=new THREE.Mesh(new THREE.PlaneGeometry(gap-.2,bh),bm);
-  ban.position.set(x,py+PH-.5,z);g.add(ban);
+  ban.position.set(x,py+PH-.62,z);g.add(ban);
   /* a second banner facing back up the hill so you see it on the way down too */
   const ban2=new THREE.Mesh(new THREE.PlaneGeometry(gap-.2,bh),bm);
-  ban2.position.set(x,py+PH-.5,z-.06);ban2.rotation.y=Math.PI;g.add(ban2);
+  ban2.position.set(x,py+PH-.62,z-.06);ban2.rotation.y=Math.PI;g.add(ban2);
   fadeMats.push(bm);
  }
  /* the gate line: a luminous stripe straight across the piste. You can time the pass
@@ -2421,8 +2477,8 @@ function makeGate(x,z,gap,i){
   const gr=q.createLinearGradient(0,0,0,64);gr.addColorStop(0,'rgba(255,255,255,0)');gr.addColorStop(.55,'rgba(255,255,255,.55)');
   gr.addColorStop(1,'rgba(255,255,255,.95)');q.fillStyle=gr;q.fillRect(0,0,8,64);return new THREE.CanvasTexture(c)})();
  const panel=new THREE.Mesh(new THREE.PlaneGeometry(gap-.5,1.5),new THREE.MeshBasicMaterial({color:gcol,map:curtainTex,
-  transparent:true,opacity:.34,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
- panel.position.set(x,py+1.5,z);panel.scale.y=2;g.add(panel);
+  transparent:true,opacity:.14,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+ panel.position.set(x,py+1.5,z);panel.scale.y=1.5;g.add(panel);
  /* glowing chevron on the snow */
  const chev=new THREE.Mesh(new THREE.PlaneGeometry(4.6,4.6),new THREE.MeshBasicMaterial({map:chevronTex,transparent:true,color:gcol,opacity:.8,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));
  chev.rotation.x=-Math.PI/2;chev.position.set(x,py+.09,z);g.add(chev);
@@ -2514,6 +2570,7 @@ function makeFinish(x,z,start=false){
  for(let i=0;i<8;i++)for(let j=0;j<2;j++){q.fillStyle=(i+j)%2?'#1b2436':'#f4f8ff';q.fillRect(i*8,j*32,8,32)}
  const line=new THREE.Mesh(new THREE.PlaneGeometry(20,2.4),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(ck),transparent:true,depthWrite:false}));
  line.rotation.x=-Math.PI/2;line.position.set(x,terrH(x,z)+.08,z);g.add(line);
+ g.userData.banner=ban;g.userData.glow=glow;
  world.add(g);return g;
 }
 
@@ -2730,7 +2787,9 @@ function makeSnowfall(){
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
  /* size .11 with size-attenuation meant a flake 1.5 m from the lens was a 40 px white bokeh
     disc. Small, dim and numerous now reads as weather instead of litter. */
- snowPts=new THREE.Points(g,new THREE.PointsMaterial({size:.055,map:SPRITE,transparent:true,depthWrite:false,opacity:.5,color:LV.night?0xbcd2f0:0xffffff}));
+ /* R17: .055 put a 20 px soft disc within 2 m of the lens — "dirt on the camera". Smaller and
+    dimmer reads as falling snow. */
+ snowPts=new THREE.Points(g,new THREE.PointsMaterial({size:.030,map:SPRITE,transparent:true,depthWrite:false,opacity:.36,color:LV.night?0xbcd2f0:0xffffff}));
  snowPts.frustumCulled=false;scene.add(snowPts);
 }
 
@@ -2944,6 +3003,9 @@ function updateHUD(){
  $('lvlName').textContent=LV.name.toUpperCase();$('lvlNo').textContent=LV.li+1;
  $('spd').textContent=Math.round(pl.speed*3.6);
  $('spdFill').style.width=clamp((pl.speed-8)/34,0,1)*100+'%';
+ const cw=$('chgWrap');
+ if(pl.charging){cw.classList.add('on');$('chgFill').style.width=clamp(pl.charge,0,1)*100+'%'}
+ else cw.classList.remove('on');
  const pr=clamp(pl.z/LV.len,0,1);
  $('railFill').style.width=pr*100+'%';
  $('railDot').style.left=pr*100+'%';
@@ -3672,6 +3734,9 @@ function endRun(win,how){
  const duelWon=!!RIVAL.on&&win&&!RIVAL.fin;
  if(duelWon){P.score+=1500;save.duelWins=(save.duelWins|0)+1}
  mode='over';$('hud').style.display='none';$('airTrick').style.opacity=0;$('gArrow').style.opacity=0;
+ /* R17: the chase cam ends up INSIDE the finish gantry, so an 18 m striped banner filled the
+    top of the screen behind the result panel and looked like a rendering bug. */
+ if(finishObj){finishObj.userData.banner.visible=false;finishObj.userData.glow.visible=false}
  $('snowfx').style.opacity=0;
  $('landTxt').style.opacity=0;$('powder').style.opacity=0;
  $('airTrick').style.opacity=0;$('dial').style.opacity=0;$('gArrow').style.opacity=0;
