@@ -23,80 +23,77 @@ layouts, track records, `spot()` relaxed, `TIME_CURVE`.
 **R20-R21** camera boom, dial hub plate, night foliage tinting, fail card names its cause,
 side-job panel beats; launch-on-W during the countdown, steering rack 20/26 rad/s, real trailer
 collision, floats carry a dark plate, canopy cull widened.
-**R22** art direction: sun is the key light again (shadow.intensity .80, hemi/fill/bounce down,
-`SUN_OFF` recomputed per contract), contract 1 moved to late afternoon, targeted green
-desaturation in the grade, palette one value darker, the lane became dirt, trunks culled with
-the canopy, turf grain softened, bales made into drums, toast uppercased.
+**R22** art direction: sun is the key light again, contract 1 late afternoon, green desaturation,
+the lane became dirt, bales made into drums, toast uppercased.
+**R23** BLACK ICE surface hazard + LEVEL CROSSING with a freight train (4 new contracts, 22 / 66
+stars); placement hardened; fractional score removed.
 
-## Round 23 - focus: NEW CONTENT
+## Round 24 - focus: fun and depth
 
-### The 10 worst problems I saw (start screen, first seconds, every control, mid-game)
-1. **One route.** 18 contracts and the rush all used the same 866 m lane with the same
-   furniture. The single biggest gap in the game.
-2. **Every hazard is a wall.** Mud drags, logs/cows/bulls/barriers stop you, fords slow you.
-   Nothing in the game takes something AWAY from the player, and nothing has to be *timed*.
-3. **Nothing on the lane can't be steered round.** There is no obstacle you have to read and
-   wait for; the worst case is always "swerve".
-4. **The ice/winter half of the campaign did not exist** - no frost, no low-grip surface, so
-   the grip model (wetness, mud, ford) had only three values to work with.
-5. **The load reads as four fat tubes** on the trailer, not as stacked bales (carried over).
-6. **Off-lane is a free pass**: you can plough the fields for 30 s and only lose speed.
-7. **The score is a float** the moment anything adds a fractional amount (the HUD prints
-   `2255.26740`).
-8. **Two new-hazard bugs of my own, found by shooting**: the ice sheet was never re-shown after
-   `hide()` (the mechanic fired with nothing on screen), and ice/crossings could be placed on
-   the bridge, where the deck is drawn over them.
-9. **A crossing needs a valley**: two of them could be placed 21 m apart and read as one seam.
-10. **The railway had to sit on the ground**, not on the road surface - 84 m of ballast laid flat
-    at the crossing's height floats at one end and buries at the other.
+### The 10 worst problems I saw (menu, first seconds, autopilot play, delivery, night contract)
+1. **The load still read as four fat tubes.** `baleGeo` had its cylinder axis along Z, i.e.
+   fore-and-aft on the trailer, so the chase camera looked straight down the barrel of every bale.
+   Three rounds of notes had asked for this and nobody had checked the geometry.
+2. **The carried bales were dark olive, not gold.** They sit inside a box of shadow-casting stakes
+   under a low sun; with `flatShading` Lambert and `receiveShadow` on, the hero object of the game
+   rendered as a crate of moss on contract 1 (and every low-sun contract).
+3. **The checkpoint pylons were the ugliest thing on screen.** Two 24 cm untextured yellow boxes
+   with a cube on top - the one thing the player is asked to hit exactly looked like cardboard.
+4. **Off the lane was still free** (R23 #6, third round running). Verge assist + a chevron were the
+   only cost; you could plough a field for 30 s and lose nothing.
+5. **Contract 1's sun was so low the trailer was in shadow for the whole run** - the first four
+   minutes of the game were spent looking at a dark rectangle.
+6. **The stars arrived as one silent chord** and a 2-star run was never told what the third star
+   needed. No "one more try" hook on the card.
+7. **The gate curtain had to fade out up close** - an additive plane at full opacity read as a
+   solid pale plank hanging over the lane when you arrived at the arch.
+8. **The halo rings were billboarded in local space**, so with the gate's yaw on the parent they
+   lay flat on the dirt instead of facing the camera.
+9. **Side jobs are still flat** (untouched from R23): flat +400, no both-jobs bonus, and
+   "STAY ON THE LANE" ticks OK at t=0 which makes the panel look broken.
+10. **Hay Rush still has no tiers, no frost and no crossings**, and the route is still the same
+    866 m lane for all 22 contracts (R23 #1 and #7, untouched - I ran out of round).
 
 ### What changed (this round)
-- **BLACK ICE** (new surface hazard, `HAZ.frost`, 5 pools). A cracked frost sheet laid ACROSS the
-  lane (`iceTex()` - radial blob, hairline cracks, frost bloom). While you are on it: engine
-  grip x0.4, the yaw clamp opens x1.4 (it keeps turning after you stop asking), bale friction
-  MU_S/MU_K halved so the stack slides, ice-chip spray off both front wheels, a glassy crack
-  blip, a small shake and load jolts. A **BLACK ICE** banner in the warn gutter, and coming off
-  it clean pays **ICE LINE +n** (scales with how long you held it and the combo).
-- **LEVEL CROSSING** (new timed obstacle, `HAZ.cross`, 3 built / up to 2 placed). Ballast bed,
-  instanced sleepers, two rails, two lamp posts with the St Andrew's cross-buck, flashing red
-  lamps and a bell, and two striped booms that come down across the lane. A **freight train** -
-  steam loco with a cab, chimney, buffer beam, headlight and an additive beam cone, plus three
-  loaded wagons - sweeps through every 5.5-9.5 s in a random direction, with chimney smoke and a
-  proximity rumble + shake. Three outcomes: cross while the lamps are still up = **BEAT THE
-  TRAIN +180 x combo**; be stopped by a lowered boom = bounced back, load jolted, combo lost;
-  be on the tracks when it arrives = **HIT BY THE TRAIN**, a hay explosion, a bale torn off the
-  stack, -300 and a 1.4 shake. Sounds: `trainHorn()` (three detuned saws) and `crossBell()`.
-- **Four new contracts (22 total, 66 stars)**: 19 *Frost on the Lane* (5 ice sheets, clear cold
-  dawn), 20 *The Level Crossing* (2 crossings, hazy morning, traffic), 21 *Ice and Iron* (night,
-  4 ice + 2 crossings + fords), 22 *The Frozen Festival* (finale: 9 gates, ice, 2 crossings,
-  storm, quota 8). `TIME_CURVE` extended to 22; the menu grid, stars and unlock chain follow
-  automatically. The how-to-play line now teaches both new ideas.
-- **Placement hardened**: ice and crossings are now placed BEFORE the crowded furniture (the
-  finale was getting 1 ice sheet and 1 crossing out of 4/2, it now gets all of them), they keep
-  46 samples clear of the river bridge, crossings
-  reserve ~100 m of lane so two never sit near each other, and the track deck is laid to the
-  ground height 36 m either side of the lane instead of the road surface.
-- Fractional score accumulation removed.
+- **THE LOAD IS HAY AGAIN.** `baleGeo` is now a 16-sided drum with its axis across the trailer
+  (`rotateZ`), BALE is 1.5 long x 1.4 diameter, the twine wraps are rings in the YZ plane at
+  x = +-0.45, and every bale carries a pressed straw seam along the top. The prize bale's wraps
+  follow. The load now reads as a stacked wall of bales instead of four pipes.
+- **A new `MAT.hayLoad`** for the CARRIED bales only: smooth shaded (so the drum reads round, not
+  faceted) with a warm emissive so it can never fall into the shadows of the stake sides, and
+  `receiveShadow = false` on them. Contract 1's sun was raised from el 0.27 / az -1.95 to
+  el 0.52 / az -1.35 so the load is raked from the side.
+- **THE CHECKPOINT TARGET IS A GLOWING GATEWAY.** The two flat pylons are now gold bales turning
+  on short timber posts, each with an additive halo, and an additive **light curtain**
+  (`gateCurtainTex()` - vertical light bars over a warm haze, faded at both ends) strung between
+  them. The curtain breathes, spins with the bales, and fades out within 16 m of the camera so it
+  never blocks the view on arrival.
+- **OFF THE LANE NOW COSTS THE CLOCK.** After a 1.6 s grace, every second off the lane takes a
+  second off the clock, kills the clean combo, throws dirt, ticks a `-1s` float, thuds and shakes
+  the camera. A breathing red-brown **vignette** (`#offvig`) covers the screen while you are out
+  there, and drops away the moment the wheels are back on the dirt.
+- **The result card celebrates and then tells you how to beat it.** Stars pop in one at a time with
+  their own rising chime, and a run that missed three stars gets a `NEXT STAR: ...` clause naming
+  the first two conditions it failed (full load / lose no bales / take 75% of the gates / arrive
+  with time to spare).
 
 ### Verified
-Menu with 22 contracts; contract 19 end-to-end on the in-page autopilot (5 ice sheets, ICE LINE
-awards at 40% and 78%); contract 20 on autopilot (2 crossings, booms down, the train passing in
-the distance, BEAT THE TRAIN); the finale (22) verified to place 4 ice sheets + 2 crossings.
-**Zero console errors on every run**, including the default (no `#all`) first-load path.
+Menu, contract 1 from the green light through three checkpoints, contract 21 *Ice and Iron* at
+night on the in-page autopilot (load, gate curtains, ice, windfalls all correct), the delivery
+card, and the default (no `#all`) first-load path. **Zero console errors on every run.**
 
 ### Still weak (start the next round here)
-- **The ice sheet is too subtle at speed** - it reads as a pale puddle rather than frost, and
-  there is no warning *before* you are on it (a frost-fog decal or ice markers on the verge would
-  sell it). The train is the opposite: it is unmissable.
-- **The crossing boom is the only thing that stops you**, but the arms leave a 0.8 m gap in the
-  middle and the posts have no colliders, so you can still clip a post.
-- **The train has no shadow** and its beam cone stays on in daylight; the wagons are hay boxes
-  with no detail.
-- **The load still reads as tubes** (R22 problem 5, untouched).
-- **Off-lane is still a free pass** (problem 6): no timer, no cost, and the "BACK ON THE LANE"
-  chevron is the only feedback.
-- **One route.** Still 866 m for all 22 contracts and the rush. The ice and the crossing make the
-  lane more interesting, not different.
-- **Hay Rush has no tiers** and never uses frost or crossings.
-- **Side jobs are untuned** (flat +400, no both-jobs bonus, none of them mention ice or trains).
-- **Sound has never been heard by a human**; the train horn and bell are untested by ear.
+- **One route.** 22 contracts and the rush all drive the same 866 m lane. This is still the single
+  biggest gap in the game and it is now the top priority: either several waypoint sets with the
+  world rebuilt per contract, or a second, genuinely different mode.
+- **Hay Rush has no tiers**, never uses frost or crossings, and has no local top-score board.
+- **Side jobs are untuned** (problem 9 above): flat pay, no both-jobs bonus, and a keep-job that
+  starts satisfied.
+- **The ice sheet is still too subtle at speed** and there is no warning before you are on it
+  (carried from R23).
+- **The train has no shadow** and its headlight beam stays on in daylight (carried from R23).
+- **The crossing boom still leaves a 0.8 m gap** and the posts have no colliders (carried).
+- **The gate halos lie flat** (problem 8) - billboard them in world space.
+- **There is a stray flat brown quad on the lane** around the 45% mark on contract 1 (a gate patch
+  decal that is not being hidden once passed).
+- **Sound has never been heard by a human.**

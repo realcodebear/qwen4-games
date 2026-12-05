@@ -202,6 +202,13 @@
     22%{opacity:1;transform:translate(-50%,-50%) scale(1)}
     72%{opacity:1;transform:translate(-50%,-50%) scale(1)}
     100%{opacity:0;transform:translate(-50%,-50%) scale(.72)}}
+  /* R24: the cost of being off the lane has to be felt in the corners of the
+     screen, not just read in a banner. A breathing red-brown vignette. */
+  #offvig{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;transition:opacity .25s;
+    background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,0) 42%,rgba(120,16,4,.30) 78%,rgba(90,8,0,.62) 100%);
+    box-shadow:inset 0 0 120px rgba(150,20,6,.45)}
+  #offvig.on{opacity:1;animation:offp 1s ease-in-out infinite alternate}
+  @keyframes offp{from{opacity:.72}to{opacity:1}}
   #back{position:fixed;left:50%;transform:translateX(-50%) scale(.9);top:138px;z-index:7;
     display:flex;align-items:center;gap:12px;opacity:0;transition:opacity .18s,transform .18s;
     pointer-events:none;white-space:nowrap;padding:7px 16px;border-radius:12px;
@@ -263,7 +270,8 @@
   #flash{position:fixed;inset:0;pointer-events:none;z-index:8;opacity:0;background:#ff6a3a;
     transition:opacity .2s}
   body.menu #hud,body.menu #prog,body.menu #rcol,body.menu #keys,body.menu #topc,
-  body.menu #back,body.menu #warn,body.menu #toast{opacity:0}
+  body.menu #back,body.menu #warn,body.menu #toast,body.menu #offvig{opacity:0}
+  body.result #offvig{opacity:0}
   /* R21: the dashboard stands down while the result card is up, so the card is
      the only bright thing on screen and nothing pokes out from under it. */
   #hud,#prog,#rcol,#topc,#back,#warn,#toast{transition:opacity .28s}
@@ -471,6 +479,7 @@
 </div>
 <div id="cd"></div>
 <div id="launch"><span>HOLD <b>W</b> TO LAUNCH</span><div id="lbar"><i id="lfill"></i></div></div>
+<div id="offvig"></div>
 <div id="back"><span class="ar" id="backL">&#9664;&#9664;</span><span id="backT">BACK ON THE LANE</span><span class="ar" id="backR">&#9654;&#9654;</span></div>
 <div id="warn"><span id="warnT"></span></div>
 <div id="toast"></div>
@@ -1014,6 +1023,14 @@ const hayCap = tex(hayCapTex(), 1, 1, 8);
 const goldSide = tex(goldTex(), 1, 1, 8);
 MAT.hay = lam(0xffffff, { map: haySide });                  // box bales around the farm
 MAT.hayRound = [lam(0xffffff, { map: haySide }), lam(0xffffff, { map: hayCap }), lam(0xffffff, { map: hayCap })];
+/* R24: the load on the trailer sits in the tractor's own shadow and inside the
+   stake sides, so with the flat-shaded field material it went a muddy olive and
+   the hero object of the game read as a crate of moss. The CARRIED bales get
+   their own smooth-shaded, faintly warm material: round drums, never black. */
+MAT.hayLoad = [
+  lam(0xffffff, { map: haySide, flatShading: false, emissive: 0x8a6522 }),
+  lam(0xffffff, { map: hayCap, flatShading: false, emissive: 0x8a6522 }),
+  lam(0xffffff, { map: hayCap, flatShading: false, emissive: 0x8a6522 })];
 const goldMat = std(0xfff0c0, { map: goldSide, roughness: .32, metalness: .5, emissive: 0x6a4a08 });
 MAT.gold = [goldMat, goldMat, goldMat];
 const puffMap = tex(puffTex(), 1, 1, 1);
@@ -1813,8 +1830,12 @@ const WET_ROAD_COL = new THREE.Color(0xffffff), WHITE_COL = new THREE.Color(0xff
   }
 })();
 
-/* round hay bale geometry: axis along Z so the round face points back at the camera */
-const baleGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 14, 1).rotateX(Math.PI / 2);
+/* R24: round hay bale geometry.  The axis used to run along Z (fore-and-aft on
+   the trailer), which is why 22 rounds of notes kept saying "the load reads as
+   four fat tubes": from the chase camera you looked straight down the barrel of
+   every bale.  A real round bale lies ACROSS the trailer, so the axis is now X -
+   the drum is 1.4 m in diameter and you see its curved shoulder, not a pipe. */
+const baleGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 16, 1).rotateZ(Math.PI / 2);
 
 /* ---------------------------------------------------------------- fields */
 const FIELDS = [
@@ -2651,7 +2672,10 @@ const DECK = { hw: 2.42, z0: -1.62, z1: -7.98, top: 1.13 };
    barely taller than it was wide and the cap texture had no contrast. A real
    round bale is a drum - taller than it is wide, with a dark rim where the roll
    ends - so the load reads as hay instead of pipes. */
-const BALE = { sx: 1.5, sy: 1.26, sz: 1.5 };
+/* R24: with the axis along X, sx is the DRUM LENGTH (across the trailer) and
+   sy/sz are the diameter.  A round bale is a squat drum, so length 1.5 x
+   diameter 1.4 - and two of them butted side by side fill the deck properly. */
+const BALE = { sx: 1.5, sy: 1.4, sz: 1.4 };
 const HX = DECK.hw - BALE.sx / 2;            // slide room each side: 1.70
 const HZF = DECK.z0 - BALE.sz / 2;           // front rail  (bounces)
 const HZB = DECK.z1 + BALE.sz / 2;           // back rail   (falls off)
@@ -2662,16 +2686,25 @@ SLOTS.push({ x: 0.82, z: -4.0, y: DECK.top + BALE.sy * 1.5, top: true });
 SLOTS.forEach((s, i) => s.i = i);
 const bales = SLOTS.map((s, i) => {
   const g = new THREE.Group();
-  const m = new THREE.Mesh(baleGeo, MAT.hayRound);
+  const m = new THREE.Mesh(baleGeo, MAT.hayLoad);
   m.scale.set(BALE.sx, BALE.sy, BALE.sz);
-  m.castShadow = true; m.receiveShadow = true;
+  /* R24: the load never receives the shadow map. It sits inside a box of
+     shadow-casting stakes under a low sun, and the self-shadowing turned the
+     hero object of the game into a crate of moss for most of the campaign. */
+  m.castShadow = true; m.receiveShadow = false;
   g.add(m);
-  // twine wrapped round the bale
+  /* R24: the twine wraps go round the DRUM axis, which is now across the trailer
+     (X), so they are rings in the YZ plane spread along the bale's length. */
   for (const t of [-0.3, 0.3]) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(BALE.sy / 2 * 0.99, 0.035, 4, 16), MAT.hayStrap);
-    ring.position.z = t * BALE.sz;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(BALE.sy / 2 * 0.99, 0.04, 4, 18), MAT.hayStrap);
+    ring.rotation.y = Math.PI / 2;
+    ring.position.x = t * BALE.sx;
     g.add(ring);
   }
+  // a pressed straw seam down the top of the drum, so the shoulder is not blank
+  const seam = new THREE.Mesh(new THREE.BoxGeometry(BALE.sx * 0.96, 0.05, 0.13), MAT.hayStrap);
+  seam.position.y = BALE.sy / 2 - 0.02;
+  g.add(seam);
   const glow = new THREE.Mesh(baleGeo, new THREE.MeshBasicMaterial({
     color: 0xff5a28, transparent: true, opacity: 0, depthWrite: false, side: THREE.BackSide }));
   glow.scale.set(BALE.sx + 0.22, BALE.sy + 0.22, BALE.sz + 0.22);
@@ -2689,7 +2722,12 @@ const LEVELS = [
   { name: 'Morning Milk Run', sub: 'clear morning', load: 6, quota: 5, time: 135,
     prize: 0, mud: 0, logs: 0, cattle: 0, rain: 0, fog: 0, night: 0,
     sheep: 0, ramps: 0, traffic: 0,
-    sky: [0x2264c0, 0x6ea9dd, 0xf0dcb4, 0xe6cfa6], sunAz: -1.95, sunEl: 0.27,
+    /* R24: R22 put the opening contract at a very low late-afternoon sun, and a
+       sun that low drops the tractor's own shadow straight onto the trailer for
+       the whole run - the most important object in the game sat in the dark for
+       the first four minutes of play. Raised to a raking 0.52 and swung a little
+       off the nose so the load is lit from the side instead. */
+    sky: [0x2264c0, 0x6ea9dd, 0xf0dcb4, 0xe6cfa6], sunAz: -1.35, sunEl: 0.52,
     sunCol: 0xffd39a, sunInt: 3.6, hemiInt: 0.66, fogNear: 105, fogFar: 620, expo: 1.0 },
   { name: 'Noon Hay Haul', sub: 'high sun, bumps', load: 7, quota: 6, time: 128,
     prize: 1, mud: 0, logs: 2, cattle: 0, rain: 0, fog: 0, night: 0,
@@ -2919,9 +2957,10 @@ const mudGeo = new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2);
     const m = new THREE.Mesh(baleGeo, MAT.gold);
     m.scale.set(BALE.sx, BALE.sy, BALE.sz); m.castShadow = true; g.add(m);
     for (const t of [-0.3, 0.3]) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(BALE.sy / 2 * 0.99, 0.05, 4, 16),
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(BALE.sy / 2 * 0.99, 0.05, 4, 18),
         std(0xfff2b0, { emissive: 0xb08418, roughness: .3, metalness: .6 }));
-      ring.position.z = t * BALE.sz; g.add(ring);
+      ring.rotation.y = Math.PI / 2;
+      ring.position.x = t * BALE.sx; g.add(ring);
     }
     const halo = new THREE.Mesh(new THREE.RingGeometry(1.5, 2.1, 20),
       new THREE.MeshBasicMaterial({ color: 0xffd45a, transparent: true, opacity: .5, depthWrite: false,
@@ -3422,6 +3461,35 @@ function gateBannerTex(n) {
   }
   return c;
 }
+/* R24: the shimmer strung between the two gold pylons of a checkpoint - soft
+   vertical light bars over a warm haze, brightest at the base so it looks like
+   it is pooled on the dirt. */
+function gateCurtainTex() {
+  const [c, x] = cv(256, 128);
+  x.clearRect(0, 0, 256, 128);
+  const hz = x.createLinearGradient(0, 128, 0, 0);
+  hz.addColorStop(0, 'rgba(255,206,90,.55)'); hz.addColorStop(.45, 'rgba(255,180,60,.16)');
+  hz.addColorStop(1, 'rgba(255,160,40,0)');
+  x.fillStyle = hz; x.fillRect(0, 0, 256, 128);
+  for (let i = 0; i < 22; i++) {
+    const px = 6 + i * 11.3 + rr(-2, 2), w = rr(1.4, 3.6);
+    const g2 = x.createLinearGradient(0, 128, 0, rr(4, 60));
+    g2.addColorStop(0, 'rgba(255,246,206,.9)'); g2.addColorStop(1, 'rgba(255,214,96,0)');
+    x.fillStyle = g2; x.fillRect(px, 0, w, 128);
+  }
+  // fade the vertical ends so the curtain has no hard top edge
+  x.globalCompositeOperation = 'destination-in';
+  const vg = x.createLinearGradient(0, 0, 0, 128);
+  vg.addColorStop(0, 'rgba(0,0,0,.15)'); vg.addColorStop(.55, 'rgba(0,0,0,.9)');
+  vg.addColorStop(1, 'rgba(0,0,0,1)');
+  x.fillStyle = vg; x.fillRect(0, 0, 256, 128);
+  const hg = x.createLinearGradient(0, 0, 256, 0);
+  hg.addColorStop(0, 'rgba(0,0,0,0)'); hg.addColorStop(.16, 'rgba(0,0,0,1)');
+  hg.addColorStop(.84, 'rgba(0,0,0,1)'); hg.addColorStop(1, 'rgba(0,0,0,0)');
+  x.globalCompositeOperation = 'destination-in';
+  x.fillStyle = hg; x.fillRect(0, 0, 256, 128);
+  return c;
+}
 const GATE_N = 8;
 const GATES = [];
 /* every unlit "lamp" material on the gates, so the night look can pull them back
@@ -3509,13 +3577,35 @@ let strayGot = 0, strayTotal = 0;
     // the perfect-line target: two glowing pylons standing in the sweet spot, so
     // it reads from 60 m away and at night (a flat paint decal on the dirt is
     // hopeless against the dirt)
+    /* R24: the "perfect line" target was two 24 cm untextured yellow boxes with a
+       cube on top - at speed they read as unpainted cardboard flaps and the one
+       thing the player is asked to hit exactly looked the worst in the game.
+       They are now gold bales on short timber posts with an additive light
+       curtain strung between them, so the target reads as a GLOWING GATEWAY
+       from 80 m and as a solid object up close. */
     const zoneMat = new THREE.MeshBasicMaterial({ color: 0xffd24a, toneMapped: false });
     const zone = new THREE.Group(); g.add(zone);
+    const cur = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 2.2),
+      new THREE.MeshBasicMaterial({ map: tex(gateCurtainTex(), 1, 1, 4), transparent: true,
+        opacity: 0.55, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending, fog: false }));
+    cur.position.y = 1.25; cur.renderOrder = 5; zone.add(cur);
+    const spin = [];
     for (const s of [-1, 1]) {
-      box(zone, zoneMat, 0.24, 2.5, 0.24, s * 2.7, 1.25, 0);
-      const cap = box(zone, zoneMat, 0.7, 0.7, 0.7, s * 2.7, 2.75, 0);
-      cap.rotation.y = 0.7;
+      box(zone, MAT.woodDark, 0.2, 1.5, 0.2, s * 2.7, 0.75, 0);
+      const cap = new THREE.Mesh(baleGeo, MAT.gold);
+      cap.scale.set(0.5, 1.05, 1.05); cap.position.set(s * 2.7, 1.95, 0);
+      cap.castShadow = true; zone.add(cap); spin.push(cap);
+      const halo = new THREE.Mesh(new THREE.RingGeometry(0.62, 1.1, 18),
+        new THREE.MeshBasicMaterial({ color: 0xffe07a, transparent: true, opacity: .5,
+          depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+          toneMapped: false, fog: false }));
+      halo.position.set(s * 2.7, 1.95, 0); zone.add(halo);
+      halo.userData.halo = 1;
+      zone.userData.halos = zone.userData.halos || [];
+      zone.userData.halos.push(halo);
     }
+    zone.userData.cur = cur; zone.userData.spin = spin;
     /* R10: the painted target sat at y=1.15, i.e. a hard-edged slab floating a
        metre over the road; at y=0.02 it was buried under the road strip (which
        is drawn 0.07 above the sample). 0.17 + a polygon offset lands it ON the
@@ -3586,6 +3676,23 @@ function updateGates(dt) {
   for (const G of GATES) {
     if (!G.on) continue;
     G.t += dt;
+    /* R24: the pylons turn and the curtain breathes, so the target is alive
+       before you reach it and the sweet spot is unmistakable. */
+    {
+      const u = G.zone.userData, pu = 0.5 + 0.5 * Math.sin(G.t * 2.6);
+      /* the curtain is additive, so up close it read as a solid pale plank
+         hanging over the lane - it now fades out as the rig arrives */
+      const cd = Math.hypot(G.x - camera.position.x, G.z - camera.position.z);
+      const near = clamp((cd - 5) / 16, 0, 1);
+      if (u.cur) u.cur.material.opacity = (0.16 + 0.22 * pu) * near *
+        (G.done ? 0.2 : 1);
+      for (const c of u.spin || []) c.rotation.x = G.t * 1.5;
+      for (const h of u.halos || []) {
+        h.scale.setScalar(0.85 + 0.3 * pu);
+        h.material.opacity = (0.24 + 0.4 * pu) * (G.done ? 0.2 : 1);
+        h.quaternion.copy(camera.quaternion);
+      }
+    }
     /* R15: the chase camera sits ~22 m behind the rig, so the arch sweeps right
        across the lens on the way past and hides the whole load.  R12 faded it on
        the rig's own progress, which is 20 m too late - the plank was still solid
@@ -4337,6 +4444,7 @@ const car = { x: 0, z: START.z, a: Math.PI, v: 0, steer: 0, y: 0, hop: 0, hopV: 
   lat: 0, slip: 0, hitCool: 0, spin: 0 };
 let theta = Math.PI, prevTheta = Math.PI, tOmega = 0, vehAcc = 0;
 let shake = 0, tStart = 0, elapsed = 0, offRoad = false, wrongWay = 0, roadProg = 0, offT = 0, stuckT = 0;
+let offDrain = 0;                     // R24: seconds spent off the lane since the last -1s tick
 let roadTanA = Math.PI;
 /* R16: 3-2-1-GO on every start. The rig is held still, the clock is held, and the
    first second is a launch instead of a slow roll into a wall of toast. */
@@ -4956,6 +5064,7 @@ const iconEls = SLOTS.map(() => {
 const elGrip = document.getElementById('gripfill');
 const elWarnT = document.getElementById('warnT');
 const elBack = document.getElementById('back');
+const elOffVig = document.getElementById('offvig');
 const elBackL = document.getElementById('backL');
 const elBackR = document.getElementById('backR');
 const elBackT = document.getElementById('backT');
@@ -5627,8 +5736,22 @@ function showCard(win, why, kind) {
      now drops back so the card is the only thing on screen. */
   document.body.classList.add('result');
   document.getElementById('over').classList.add('on');
+  /* R24: the stars used to arrive as one silent chord. They now pop in one at a
+     time with their own chime, and a run that fell short of three stars is told
+     EXACTLY which condition it missed - the hook that makes you press R. */
+  const chase = [];
+  if (win && !L.rush) {
+    if (delivered < all) chase.push('bring the full load (' + all + ')');
+    if (lost > 0) chase.push('lose no bales');
+    if (gatesHit < Math.ceil(gAll * 0.75))
+      chase.push('take ' + Math.ceil(gAll * 0.75) + ' of the ' + gAll + ' gates');
+    if (timeLeft <= L.time * 0.15) chase.push('arrive with time to spare');
+  }
+  if (win && stars < 3 && chase.length)
+    document.getElementById('oLine').textContent += '   ·   NEXT STAR: ' + chase.slice(0, 2).join(' + ');
   if (win) {
-    if (stars > 0) chime(stars + 1);
+    for (let i = 0; i < stars; i++)
+      setTimeout(() => chime(i + 2), 220 + i * 220);
     confettiBurst();
     if (LVL < LEVELS.length - 1 && SAVE.st[LVL] > 0)
       setTimeout(() => toast('contract ' + (LVL + 2) + ' unlocked!', 1800), 900);
@@ -5762,7 +5885,7 @@ function reset(play) {
     b.st = on ? 'load' : 'empty'; slotTaken[i] = on; b.prize = false;
     b.slot = SLOTS[i];
     b.lx = b.slot.x; b.lz = b.slot.z; b.lvx = b.lvz = 0; b.warn = 0; b.sc = 1;
-    b.m.material = on ? MAT.hayRound : MAT.hayRound;
+    b.m.material = MAT.hayLoad;
     b.g.visible = on; b.g.scale.setScalar(1); b.g.rotation.set(0, theta, 0);
     b.glow.material.opacity = 0;
     if (!on) continue;
@@ -6179,7 +6302,7 @@ function updateHazards(dt) {
           const b = bales[free];
           b.st = 'back'; b.rt = 0; b.prize = false; slotTaken[free] = true;
           b.from.copy(h.g.position); b.slot = SLOTS[free];
-          b.m.material = MAT.hayRound;
+          b.m.material = MAT.hayLoad;
           massK = 1 + (prizeLoaded + strayGot) * 0.055;
           strayGot++;
           const gain = 150 + strayGot * 50;
@@ -6474,6 +6597,27 @@ function frame(now) {
   if (offRoad && !nearEnd && live) {
     offT += dt; offTotal += dt;
     const over = Math.abs(lat) - edge;
+    /* R24: off the lane used to cost nothing but speed - you could plough a
+       field for half a minute and lose nothing but the chevron. Now the clock
+       itself bleeds: after a short grace every full second off the lane takes a
+       second off the clock, kills the clean combo and flashes the vignette, so
+       the lane is somewhere you actually want to be. */
+    if (offT > 1.6 && state === 'play') {
+      offDrain += dt;
+      if (offDrain >= 1) {
+        offDrain -= 1;
+        timeLeft = Math.max(0, timeLeft - 1);
+        if (combo > 1) { combo = 1; syncCombo(); }
+        floatText('-1s', car.x, car.y + 4.2, car.z, 'bad');
+        blip(300, 150, 0.16, 0.05, 'square');
+        shake = Math.min(1, shake + 0.1);
+        for (let k = 0; k < 6; k++)
+          puff(car.x + rr(-3, 3), car.y + rr(0.2, 1.2), car.z + rr(-3, 3),
+            { s0: 0.25, s1: rr(0.7, 1.3), vy: rr(0.4, 1.4), grav: 3.2,
+              vx: rr(-1.6, 1.6), vz: rr(-1.6, 1.6), life: rr(0.4, 0.8), col: 0x9a8a5e, op: 0.8 });
+      }
+      elOffVig.classList.add('on');
+    } else elOffVig.classList.remove('on');
     if (over < 7) {
       const pull = clamp(over * 0.9, 0, 3.4) * dt * clamp(1.4 - Math.abs(car.v) / MAXV, 0.35, 1);
       const sg = lat > 0 ? 1 : -1;
@@ -6505,7 +6649,7 @@ function frame(now) {
       blip(420, 180, 0.34, 0.11, 'triangle');
       shake = Math.min(1, shake + 0.2);
     }
-  } else { offT = 0; stuckT = 0; }
+  } else { offT = 0; stuckT = 0; offDrain = 0; elOffVig.classList.remove('on'); }
   const along = Math.sin(car.a) * s.tx + Math.cos(car.a) * s.tz;
   wrongWay = (along < -0.25 && car.v > 2.5) ? wrongWay + dt : Math.max(0, wrongWay - dt * 2);
   const yTarget = surfaceAt(car.x, car.z);
