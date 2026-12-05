@@ -7,7 +7,7 @@ per-floor CURSES, an interactive SEANCE TABLE, an endless Vigil, combos, bountie
 star-gated RELOADS, an S/A/B/C rank per floor, 3 hearts, 1-3 stars per floor, best scores saved.
 `#all` opens every floor.
 
-## Rounds 0-21 (summary)
+## Rounds 0-21 (summary — all still in the build)
 - **R0-R5** WASD + drag-look + click-snap, seeded floors, particle pool, Web Audio, level select
   with stars/locks, `#all`; pointer lock, sprint, spirit sense, pause; species table + endless Vigil.
 - **R6-R11** per-floor palettes, real wood/wall/stone/rug textures, brass UI; MIRROR echoes, SWORN
@@ -26,7 +26,11 @@ star-gated RELOADS, an S/A/B/C rank per floor, 3 hearts, 1-3 stars per floor, be
   (every seeded shard captured with her at +220), a "SILENCE n BROODS" bounty, FLOOR 12 THE ASYLUM,
   the "THE HATCHING" x2.2 curse, brood in the Vigil mix from wave 15.
 
-## Round 24 — FUN AND DEPTH (this round)
+## Round 24 — FUN AND DEPTH (summary)
+Focus was the SPIRIT STORM (`F`: frenzy meter, 7 s of half-speed wisps, lit house, double points,
+bounty + win-card bonus) and the silhouette pass: blunt dome cowl instead of a cone hat, slanted eye
+slits with a brow wedge, a torn three-frequency hem, float text moved off the reticle, 30 px floor
+banners on the level cards, and `window.__storm()/__end()` test hooks.
 Focus: a real reason to keep chaining instead of pottering, plus the silhouette pass that 22 rounds
 of notes kept asking for. Played menu, floor 1, floor 4/9/12, win panel, lose panel; 10 PNGs read.
 
@@ -42,60 +46,85 @@ of notes kept asking for. Played menu, floor 1, floor 4/9/12, win panel, lose pa
    (+250) and the win card pays a **storm bonus of +150 each** and prints "storms fired".
 4. Wired into the menu how-to, the pause card and the lose-screen tip so it is actually taught.
 
-### The ten problems I could see, and what I did
-1. **THE WISP WAS A CARTOON GENIE — round 23's headline problem.** The cowl profile ran to a single
-   point at the crown, so every wisp wore a CONE HAT. The profile is now a blunt rounded dome that
-   leans back and flares wider over the shoulders, and the cowl/brim/rim shells were re-scaled and
-   re-positioned to match. It reads as a hood, not a party hat, at 5-20 m.
-2. **THE FACE WAS TWO BIG ROUND AMBER ORBS** — the universal "friendly owl" read. They are narrow
-   **slanted slits** now (mesh .92x.24 plus a rotated additive slit sprite), with a black BROW
-   wedge above them for a shadow line. Menacing at every distance, still two lights at 20 m.
-3. **THE HEM WAS A PERFECT CIRCLE.** A lathe hem is the strongest "smooth blob" cue in the model.
-   Three frequencies of rip now cut the bottom third into ragged notches, pulled slightly inward as
-   well as up, so the silhouette has real tears in it.
-4. **FLOAT TEXT WAS 27 px, CENTRED, OVER THE RETICLE.** It is 18 px now and lives in a fixed column
-   176 px to the RIGHT of the crosshair, stacking upward; the combo counter moved down and shrank to
-   17 px. Nothing prints over the thing you are shooting at any more.
-5. **THE FLOOR-SELECT GRID WAS A WALL OF TEXT** and the palette swatch was a 4 px hairline. It is a
-   **30 px colour banner** with the floor number and name printed on it, the redundant species line
-   is gone (it is the card tooltip now), and the twelve floors are instantly distinguishable.
-6. **THE MENU NEVER TAUGHT THE STORM** — added to the how-to, the pause card and the lose tip.
-7. **THE HOW-TO GREW INTO FIVE LINES** when I added the storm line, pushing the buttons down the
-   screen. Condensed back to four.
-8. **NO REWARD FOR USING THE NEW MECHANIC** — bounty + win-card bonus + "storms fired" stat.
-9. **THE EYES WERE PAINTED OUT BY THE BROW** (same renderOrder, added later). The brow is renderOrder
-   7 now and sits 2 cm higher; the slits read at 8 m.
-10. **NO DEBUG HOOK FOR THE STORM**, so it could not be tested. `window.__storm(fill)` and
-    `window.__end(win)` added next to `__brood`.
+### What it changed
+Silhouette pass: blunt dome cowl (no more cone hat), slanted eye slits + a brow wedge, a torn
+three-frequency hem; float text moved off the reticle into a right-hand column; 30 px floor banners
+on the level cards; the storm taught in the how-to, pause card and lose tip; `__storm()/__end()`.
+
+## Round 25 — FULL-PLAYTHROUGH POLISH (this round)
+Focus: play it start-to-finish (menu → floor → storm → pause → win → lose → restart), read 18 PNGs
+like a hostile reviewer, and fix every rough edge that is visible in the first ten seconds.
+
+### The ten worst things I could see, and what I did
+1. **THE VIEW-MODEL WAS A BRASS TRUMPET.** The searchlight's wide reflector bell points AWAY from
+   the player, so 25 rounds of screenshots showed the *outside of a cone* wedged in the corner —
+   the single most-looked-at object in the game read as junk. **Rebuilt it as a SPIRIT LANTERN**:
+   brass cap + vent hoop + hanging ring, a barrelled glass chimney with a painted warm gradient and
+   a specular streak, a cage of four bars and two hoops, an oil reservoir with a fill knob, a walnut
+   rod running down into a gloved fist, brass cuff and a coat sleeve that leaves the frame. The
+   flame cone + two additive glows inside the glass ARE the flash meter (they gutter and dim while
+   the shutter recharges). Re-placed at (.352,-.292,-.80) scale .80, yaw .30.
+2. **THE BOTTOM OF THE HUD WAS A PILE-UP.** The tutorial hint (bottom 76) and the storm meter
+   (bottom 74) printed on top of each other, and "COMBO x3" was pinned at +182 px right of the
+   reticle — exactly on the lamp. Hint moved to bottom 112, combo moved to the EMPTY left side
+   (right: 50%+108 px, text-align right). No two strings share a line any more.
+3. **THE FLOOR-12 OBJECTIVE RAN UNDER THE HUD.** At max-width 56vw the asylum objective slid beneath
+   the floor plaque and clipped "SCORE 0". Now 43vw / 13.5 px and it wraps to two clean lines.
+4. **EVERY ORDER ON THE HUD READ AS "o CLEAR THE FLOOR".** The tick column was a 10 px `○`. It is a
+   drawn 9 px CSS box now (empty / filled with a tick / red for lost), and the row is a flex line.
+5. **GEORGIA'S OLD-STYLE FIGURES MADE EVERY ZERO AN "o"** — "SCORE o", "0:01", "BEST COMBO xo",
+   "best score o". Every numeric readout (HUD, cards, level cards, menu footer) is now set in a
+   lining-figure serif with `tabular-nums`, so the score does not jitter as it climbs.
+6. **THE DANGER VIGNETTE TURNED EVERY FIGHT MAROON.** Two stacked full-screen red radials
+   (`#vignette` .30, `#guardedge` .50) started at 38%/34% of the frame, so the middle of the screen
+   was red too and the room was unreadable exactly when you most need to see it. Both inner stops
+   pushed to 52-54%, rims weakened, JS opacities cut ~40%. It is a red RIM now, not a red filter.
+7. **THE WISP WAS A BLUE GUMMY TOY.** Saturated cyan body at full opacity against an amber mansion.
+   The standard wisp palette is pulled a third towards slate (`0x2e7fb0`→`0x27597e`, cooler aura,
+   darker hood) so it reads as a cold spirit in a warm house instead of a toy.
+8. **THE STORM AND ANY NEAR WISP BLOWED OUT TO A WHITE EGG.** The 3.1-unit additive vapour aura was
+   at full strength from 1.9 m, and the storm forces it on for every wisp at once — the worst
+   blowout in the game. Fade now starts at 3.4 m, the sprite is 2.5 units, the storm halo is a
+   third weaker. Wisps read as hooded figures with halos again.
+9. **THE CAPTURE FX WAS A FLOATING BLUE TYRE AND A 3.9 m PALE ELLIPSE** that sat on the floorboards
+   long after the burst. Both smaller and faster-fading.
+10. **THE HAND WAS THE SECOND-BRIGHTEST THING IN FRAME** (a pale plastic hook) after the fix in #1 —
+    the glove/cuff/sleeve ramps were re-valued twice (too dark, then a stop back up) so it sits
+    BEHIND the lamp in value.
 
 ### Verified this round
-Zero console errors on: the menu, `#all` floor grid (12 colour banners), floor 1 (walk, aim, snap,
-capture, combo, bounty toast, polaroids), the storm (meter fill, F, tint, lit wisps, slow wisps,
-double points, bounty tick, win-card line), the win panel and the lose panel, and floors 4, 9, 12.
+Zero console errors on: the menu, the `#all` floor grid, floor 1 (walk, aim, snap, capture, combo,
+bounty tick, polaroid filmstrip), the storm (meter, tint, lit wisps, half speed), the point-blank
+warning, the pause card, the win card and the lose card, and floor 12 with 8 bounties on the HUD.
 
 ## Still weak (start the next round here)
-- **FLOOR 12 IS STILL THE FOYER IN A WARMER TINT — round 24 confirms it on screen.** I shot the
-  Asylum: same wooden pillars, same props, same chandeliers. `buildLevel` is ONE shared generator.
-  Per-floor set dressing (asylum tile + iron bedframes + caged bulbs + barred doors; nursery cribs;
-  cellar barrels; crypt sarcophagi; tower bells; ballroom dance floor) is still the single biggest
-  missing feature in the game and I did not get to it.
-- **THE HAND STILL READS AS AN OBJECT** — a brass tube on a stick, visible wrist joint, no fingers.
-  Untouched this round.
-- **POINT-BLANK IS STILL A PALE SHEET.** At 2.1 m a wisp fills a third of the frame; the dissolve
-  completes at 3.05 m, which is too late. Push it to ~4.2 m and make the close figure a dark shape.
-- **THE RED DANGER VIGNETTE WASHES THE WHOLE FRAME.** `danger` up to .30 of a full-screen
-  `rgba(175,0,24,.85)` radial turns every mid-fight screenshot maroon. Cap it near .20 and push the
-  inner stop out.
-- **FLOAT TEXT COLLIDES WITH THE LEVEL TITLE CARD** ("THE FOYER" ghost text at 300 px) because the
-  lane TOP is a fixed pixel guess. It should read the title card's opacity.
-- **THE SEANCE TABLE HAS STILL NEVER BEEN SEEN IN PLAY** — no teleport hook to stand at it.
+- **THE ROOM IS STILL TOO DARK TO READ.** This is now the number-one problem. Half the frame is
+  near-black; the middle distance is a hard black band; the ceiling is a flat dead grid across the
+  top quarter. The light rig has been re-tuned nine rounds running and every "more light" attempt
+  has been walked back, so the fix is probably NOT more lamps — it is (a) a value pass on the
+  floor/wall textures (they are near-black albedo), (b) shortening the room or dropping the camera
+  pitch so the ceiling stops eating 25% of the frame, and (c) more practical lights placed along
+  the walls rather than a global lift.
+- **FLOOR 12 IS STILL THE FOYER IN A WARMER TINT.** `buildLevel` is ONE shared generator; the asylum
+  is the same pillars, props and chandeliers with white partitions. Per-floor set dressing
+  (asylum tile + iron bedframes + caged bulbs; nursery cribs; cellar barrels; crypt sarcophagi;
+  tower bells; ballroom dance floor) is still the biggest missing feature in the game.
+- **THE LANTERN HAND IS STILL A SHAPE, NOT A HAND.** Four capsule fingers read as a lumpy mitt from
+  this angle and the wrist joint is visible. Next step: model the fist as one extruded silhouette
+  with knuckle bumps, or hide the wrist behind the cuff.
+- **POINT-BLANK IS STILL A PALE SHEET.** Under ~2 m the wisp is a flat dark-blue sheet with two
+  eyes; the dissolve completes at 3.05 m, too late. Push it to ~4.2 m and make the close figure a
+  dark shape you barely see.
+- **FLOAT TEXT STILL COLLIDES WITH THE LEVEL TITLE CARD** (fixed pixel lane TOP, should read the
+  title card's opacity), and the storm banner ("SPIRIT STORM" / "THE HOUSE IS LIT") floats in the
+  dead ceiling zone at low contrast.
+- **THE SEANCE TABLE HAS NEVER BEEN SEEN IN PLAY** — still no teleport hook to stand at it.
 - **SCREECH AND VEIL ARE STILL UNVERIFIED** visually.
-- **BLOWOUTS**: a flash-snap or a nearby chandelier still blooms to a white sun mid-frame.
-- **THE STORM HAS NOT BEEN BALANCED.** +.13/capture means ~8 catches to fill; on a 4-wisp floor 1
-  you may never see it. It needs a floor-size-scaled fill rate and a check that 7 s of half-speed
-  is not simply "free win" on floor 12.
-- **THE DIFFICULTY CURVE IS STILL LINEAR IN COUNT.** Floors differ by wisp count, speed and curse,
-  but there is no escalation WITHIN a floor beyond `wakeTheHouse`. The storm is the first real
-  intra-floor system; the next step is pressure that ramps (more spawns, faster births, the lamps
-  going out) the longer a floor runs.
+- **THE STORM IS UNBALANCED.** +.13/capture ≈ 8 catches to fill, which on a 4-wisp floor 1 you may
+  never reach; on floor 12 seven seconds of half speed may be a free win. It needs a
+  floor-size-scaled fill rate.
+- **THE DIFFICULTY CURVE IS STILL LINEAR IN COUNT** — no escalation WITHIN a floor beyond
+  `wakeTheHouse`; no pressure ramp (more spawns, faster births, lamps going out) as a floor runs.
+- **THE LEVEL-SELECT BANNERS ARE STILL BARELY COLOURED** — R24's "30 px banner" renders as a dark
+  gradient strip, so the twelve cards still read as near-identical.
 - **AUDIO IS ALL STINGS.** The procedural score (`musicTick`) has never been heard in a review.
