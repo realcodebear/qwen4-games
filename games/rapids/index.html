@@ -286,6 +286,12 @@ h2{font-size:34px;margin-bottom:6px}
 #levels.xl .lv .m{font-size:8.5px;min-height:15px;margin-top:0}
 #levels.xl .lv .st{font-size:12px;letter-spacing:1px;line-height:1.1}
 #levels.xl .lv .b{font-size:9px;margin-top:1px}
+/* round 24 — the totals line under the roster sat below the fold at 720p, so the one sentence
+   that tells a new player how to unlock the next river was invisible. The card padding and the
+   roster margins squeeze just enough to bring it back on screen. */
+body.dense .card{padding:9px 22px 10px}
+body.dense #levels{margin:4px 0 1px}
+body.dense #tot{font-size:11.5px;margin:2px 0 0}
 body.dense #skins{margin:1px 0 5px}
 body.dense #totrow{margin:1px 0 3px}
 body.dense .chiprow{margin:3px 0}
@@ -588,6 +594,15 @@ const SFX={
  gate(){ tone(880,880,0.1,0.2,'triangle'); tone(1320,1320,0.16,0.18,'triangle',0.08); },
  boost(){ tone(320,1250,0.3,0.2,'sawtooth'); noise(0.3,600,2400,0.12); },
  whirl(){ noise(0.7,260,1500,0.14); },
+ // round 24 — the geysers were silent: a boiling hot spring needs a low rumble, a pressurised hiss
+ // and a wet collapse. Three layers, all procedural.
+ geyser(v){ const k=v===undefined?1:v;
+   noise(1.15,150,520,0.20*k,'lowpass');            // the ground rumble
+   noise(0.85,900,5200,0.17*k,'bandpass');          // the pressurised hiss
+   noise(1.5,2600,220,0.13*k,'lowpass');            // the fallout collapse
+   tone(70,38,0.7,0.22*k,'sine'); },
+ spoutHiss(){ noise(0.55,2400,700,0.09,'bandpass'); },
+ rim(){ tone(120,60,0.28,0.16,'sawtooth'); noise(0.32,420,180,0.12,'lowpass'); },
  win(){ [523,659,784,1046].forEach((f,i)=>tone(f,f,0.24,0.2,'triangle',i*0.11)); noise(0.9,2000,300,0.16,'lowpass'); },
  fail(){ [400,320,240,150].forEach((f,i)=>tone(f,f*0.85,0.3,0.22,'sawtooth',i*0.13)); },
  ui(){ tone(660,880,0.08,0.12,'triangle'); },
@@ -976,6 +991,10 @@ const hemi=new THREE.HemisphereLight(0xbfe9ff,0x4f8a3c,0.8); scene.add(hemi);
 // sky bounce from behind the camera: the shade-side cliff face must never be a black hole
 const bounce=new THREE.DirectionalLight(0xbcd8f2,0.85); bounce.position.set(-0.3,0.75,1); scene.add(bounce);
 const bounce2=new THREE.DirectionalLight(0xffe0b8,0.35); bounce2.position.set(0.8,0.3,0.4); scene.add(bounce2);
+// round 24 — ONE fill light on ONE side of the gorge meant the other wall's inner face got nothing
+// but its own emissive floor and rendered as a flat dark slab across half the frame. Two mirrored
+// skylights, one per wall, so every face is lit rock and never a hole.
+const bounce3=new THREE.DirectionalLight(0xbcd8f2,0.62); bounce3.position.set(0.90,0.52,0.40); scene.add(bounce3);
 const amb=new THREE.AmbientLight(0xffffff,0.35); scene.add(amb);
 const fill=new THREE.PointLight(0x9fd8ff,0.0,40); scene.add(fill);
 
@@ -1039,6 +1058,77 @@ discCore.scale.set(15,15,1);
 const discHalo=new THREE.Sprite(new THREE.SpriteMaterial({map:TEX.drop,color:0xffd9a0,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0.35}));
 discHalo.scale.set(52,52,1);
 disc.add(discCore,discHalo);
+
+/* ============================== round 24: THE FOAM FIELD ==============================
+   Four rounds of "the water is a smooth blue sheet" all failed because they kept tuning the
+   procedural noise in the water shader: noise can only ever make generic texture, never whitewater
+   that belongs to a ROCK. Real rapids are white where the river fights an obstacle and glassy in
+   the eddies. So the churn is now BAKED PER RIVER into one canvas: every hazard smears a foam wake
+   downstream of it, the calm pools erase it, and the water shader samples that map. One 128x1024
+   texture, zero per-frame cost, and the river now tells you with its own surface where the trouble
+   is 40 m ahead. */
+const FOAM={c:null,x:null,tex:null,piles:[],calm:[]};
+function foamInit(){
+  if(!FOAM.c){ const c=document.createElement('canvas'); c.width=160; c.height=1024;
+    FOAM.c=c; FOAM.x=c.getContext('2d');
+    FOAM.tex=new THREE.CanvasTexture(c);
+    FOAM.tex.wrapS=FOAM.tex.wrapT=THREE.ClampToEdgeWrapping;
+    FOAM.tex.minFilter=THREE.LinearFilter; FOAM.tex.magFilter=THREE.LinearFilter;
+    FOAM.tex.generateMipmaps=false; }
+  FOAM.piles.length=0; FOAM.calm.length=0;
+  return FOAM;
+}
+// piles: {x,z,r,amt}   calm: {z,r}
+function foamBake(z0,z1,HW){
+  const {c,x}=foamInit(); if(!c) return;
+  x.setTransform(1,0,0,1,0,0); x.globalCompositeOperation='source-over';
+  x.fillStyle='#000'; x.fillRect(0,0,c.width,c.height);
+  const sx=c.width/(2*(HW+7)), sz=c.height/Math.max(1,(z1-z0));
+  const px=vx=>(vx*sx+c.width*0.5), pz=vz=>((vz-z0)*sz);
+  const blob=(cx,cy,rx,ry,a)=>{
+    if(rx<=0.4||ry<=0.4) return;
+    x.save(); x.translate(cx,cy); x.scale(rx,ry);
+    const g=x.createRadialGradient(0,0,0,0,0,1);
+    g.addColorStop(0,'rgba(255,255,255,'+a.toFixed(3)+')');
+    g.addColorStop(0.35,'rgba(255,255,255,'+(a*0.62).toFixed(3)+')');
+    g.addColorStop(0.72,'rgba(255,255,255,'+(a*0.20).toFixed(3)+')');
+    g.addColorStop(1,'rgba(255,255,255,0)');
+    x.fillStyle=g; x.beginPath(); x.arc(0,0,1,0,6.2832); x.fill(); x.restore();
+  };
+  x.globalCompositeOperation='lighter';
+  // 1. a standing wave / boil train downstream of every hazard — the signature of whitewater
+  for(const p of FOAM.piles){
+    const cx=px(p.x);
+    const n=Math.max(2,Math.min(6,Math.round(p.r*0.75)));
+    for(let i=0;i<n;i++){
+      const k=i/n, zz=p.z+p.r*(0.25+k*2.5);
+      const a=p.amt*(0.46-k*0.24);
+      blob(cx+Math.sin(zz*0.7)*1.2, pz(zz), (p.r*(1.0-k*0.42))*sx, (p.r*(1.5+k*1.3))*sz, Math.max(0,a));
+    }
+    // the head: a bright knot right at the obstacle
+    blob(cx,pz(p.z),p.r*0.72*sx,p.r*0.85*sz,Math.min(0.85,p.amt*0.72));
+  }
+  // 2. general churn in the fast thalweg so a glide is never a flat sheet either
+  const span=Math.max(1,z1-z0);
+  for(let z=z0;z<z1;z+=5.5){
+    const t=0.5+0.5*Math.sin(z*0.052+Math.sin(z*0.017)*2.2);
+    if(t<0.34) continue;
+    const n=t>0.8?3:2;
+    for(let i=0;i<n;i++){
+      const zz=z+Math.random()*5.5, ox=(Math.random()-0.5)*2*HW*0.92;
+      blob(px(riverX(zz)+ox),pz(zz),(1.1+Math.random()*1.9)*sx,(2.2+Math.random()*4.0)*sz,
+        0.09+0.16*t*Math.random());
+    }
+  }
+  // 3. the eddies are GLASS: erase everything inside them
+  x.globalCompositeOperation='destination-out';
+  for(const cl of FOAM.calm){
+    blob(px(riverX(cl.z)),pz(cl.z),(cl.r+2.0)*sx,(cl.r+5.0)*sz,1.0);
+    blob(px(riverX(cl.z)),pz(cl.z+cl.r*0.9),(cl.r*0.7)*sx,(cl.r*1.6)*sz,0.85);
+  }
+  x.globalCompositeOperation='source-over';
+  FOAM.tex.needsUpdate=true;
+}
 
 /* ============================== particles ============================== */
 const PC=1100;
@@ -1600,6 +1690,8 @@ function buildWorld(L){
   bounce2.intensity=lowSun?0.58:(night?0.22:(storm?0.30:0.28));
   bounce.position.set(-0.90,0.52,0.40);
   bounce2.position.set(0.86,0.16,0.30);
+  bounce3.color.set(W.hemi[0]);
+  bounce3.intensity=bounce.intensity*1.15;
   if(lowSun) amb.intensity+=0.10;
   if(storm) amb.intensity+=0.16;
   amb.intensity+=0.04;
@@ -1641,7 +1733,9 @@ function buildWorld(L){
       // round 12 — a real (cheap) environment for the water to reflect: sky above, canyon wall below
       uSkyR:{value:new THREE.Color(W.top).lerp(new THREE.Color(W.bot),0.55).multiplyScalar(1.05)},
       uWall:{value:new THREE.Color(W.fog).lerp(new THREE.Color(0x24262a),0.66)},
-      uSunR:{value:new THREE.Color(W.sun)},uSunI:{value:W.si}},
+      uSunR:{value:new THREE.Color(W.sun)},uSunI:{value:W.si},
+      // round 24 — the baked per-river whitewater map (see foamBake)
+      uFMap:{value:FOAM.tex},uFZ0:{value:zStart},uFZ1:{value:zEnd},uHW:{value:HW}},
     vertexShader:[
       'attribute float aEdge; uniform float uTime;',
       'varying vec3 vW; varying vec3 vN; varying float vE; varying float vH;',
@@ -1660,7 +1754,7 @@ function buildWorld(L){
       ' gl_Position=projectionMatrix*viewMatrix*wp; }'].join('\n'),
     fragmentShader:[
       'uniform vec3 uDeep,uShal,uFoam,uSunDir,uSunCol,uSkyCol,uAmb,uFogCol,uSkyR,uWall,uSunR;',
-      'uniform float uTime,uFlow,uFogNear,uFogFar,uSunI; uniform sampler2D uNoise;',
+      'uniform float uTime,uFlow,uFogNear,uFogFar,uSunI,uFZ0,uFZ1,uHW; uniform sampler2D uNoise,uFMap;',
       'varying vec3 vW; varying vec3 vN; varying float vE; varying float vH;',
       'void main(){',
       ' vec3 V=normalize(cameraPosition-vW); vec3 N=normalize(vN); vec2 p=vW.xz;',
@@ -1680,8 +1774,11 @@ function buildWorld(L){
       // only 0.82 and the ramp hit uShal by e=0.4, so the thalweg never darkened. Deep water is
       // now genuinely deep and stays deep for the middle third of the channel, which puts a dark
       // line down the middle of the frame and makes the bright shallows read as shallow.
-      ' vec3 col=mix(uDeep*0.58,uShal,smoothstep(0.14,0.98,pow(e,0.80)));',
-      ' col*=0.40+streak*1.22;',
+      // round 24 — the ramp reached uShal by e=0.6, so two thirds of the channel was pale aqua and
+      // the river had no dark line down the thalweg. The deep water now stays deep for the middle
+      // half of the channel, which gives the frame a readable ribbon and makes the whitewater pop.
+      ' vec3 col=mix(uDeep*0.40,uShal,smoothstep(0.34,1.02,pow(e,0.62)));',
+      ' col*=0.36+streak*1.10;',
       ' col=mix(vec3(dot(col,vec3(0.30,0.59,0.11))),col,1.30);',
       ' float lane=sin(p.x*0.62+sin(p.y*0.032)*2.6+n2*5.0)*0.5+0.5;',
       ' col+=uShal*pow(lane,7.0)*0.19;',
@@ -1698,6 +1795,19 @@ function buildWorld(L){
       ' float rpt=0.34+0.66*smoothstep(0.22,0.80,0.5+0.5*sin(p.y*0.042+n2*3.4));',
       ' float wf=smoothstep(0.56,0.86,streak)*smoothstep(0.44,0.92,fn)*pow(rib,2.0)*(0.08+1.05*rpt);',
       ' col=mix(col,uFoam,clamp(wf,0.0,0.9));',
+      // ---- round 24: THE BAKED WHITEWATER FIELD. The shader noise alone can only make generic
+      // texture; this map is painted per river from the actual hazard list, so the water churns
+      // downstream of every rock, kicker, drop and strainer and goes glassy inside every eddy. ----
+      ' float fmv=clamp((p.y-uFZ0)/(uFZ1-uFZ0),0.0,1.0);',
+      ' float fmu=clamp(p.x/(uHW*2.0+14.0)+0.5,0.0,1.0);',
+      ' float fz=texture2D(uFMap,vec2(fmu,fmv)).r;',
+      // broken up by the flow noise so it never reads as a decal laid on top of the water
+      ' fz*=0.62+0.70*smoothstep(0.20,0.80,fn*0.58+n3*0.52);',
+      ' fz=clamp(fz*(0.78+0.55*rpt),0.0,1.0);',
+      ' col=mix(col,uFoam,clamp(fz*1.20,0.0,0.94));',
+      // whitecaps: small bright crests on the fast water, everywhere, so no glide is ever a sheet
+      ' float cap=smoothstep(0.70,0.95,streak)*smoothstep(0.34,0.78,fn);',
+      ' col=mix(col,uFoam*1.03,cap*0.30*(0.28+rpt));',
       ' col=mix(col,uFoam,smoothstep(0.90,1.0,n3)*rpt*smoothstep(0.4,0.75,fn)*0.5);',
       ' float rib2=sin(p.x*0.7-p.y*0.06+n2*9.0)*0.5+0.5;',
       ' col=mix(col,uFoam,smoothstep(0.86,0.99,rib2)*smoothstep(0.55,0.88,fn)*rpt*0.42);',
@@ -1792,11 +1902,11 @@ function buildWorld(L){
     // in them: the palette sat at 0x76 mid-grey and the scene then added amb 0.58 + bounce 1.10 +
     // bounce2, so every face clipped. The rock is now a proper dark wet sandstone on every palette
     // (storm/night are the ones that blew out), and the sand is cooler so it stops reading neon.
-    dawn:  {sand:0xd2c096,sand2:0xa8926c,gravel:0xaaa088,grass:0x5c9a55,grass2:0x31693e,rock:0xa8987f,rock2:0x584f43,wet:0x84795f,band:0xc0ab8a},
-    day:   {sand:0xd0bf96,sand2:0xa99470,gravel:0xaba590,grass:0x579552,grass2:0x2f673c,rock:0xa89c88,rock2:0x595246,wet:0x837c66,band:0xbfab89},
+    dawn:  {sand:0xc2b190,sand2:0x8f7d5c,gravel:0x968f7d,grass:0x5c9a55,grass2:0x31693e,rock:0x8a7f72,rock2:0x443c34,wet:0x6d6451,band:0x9b8d76},
+    day:   {sand:0xc1b18f,sand2:0x8e7c5c,gravel:0x989282,grass:0x579552,grass2:0x2f673c,rock:0x898277,rock2:0x464138,wet:0x6d6856,band:0x9b9180},
     night: {sand:0x8b98aa,sand2:0x687587,gravel:0x6d7889,grass:0x3d7654,grass2:0x23493e,rock:0x667286,rock2:0x384150,wet:0x525d6d,band:0x7b8492},
     storm: {sand:0x9c988c,sand2:0x7d7a70,gravel:0x85897e,grass:0x447a4b,grass2:0x285036,rock:0x6d7275,rock2:0x3d4346,wet:0x61665f,band:0x82857f},
-    sunset:{sand:0xcfb994,sand2:0xa08970,gravel:0xa4957e,grass:0x66924f,grass2:0x3a633a,rock:0x9a8a74,rock2:0x4e4537,wet:0x847868,band:0xb09c81},
+    sunset:{sand:0xbda882,sand2:0x8b765e,gravel:0x90816c,grass:0x66924f,grass2:0x3a633a,rock:0x81725e,rock2:0x3f3626,wet:0x6d6153,band:0x907d64},
   }[L.w]||null;
   const cSand=new THREE.Color(PAL.sand), cSand2=new THREE.Color(PAL.sand2), cGravel=new THREE.Color(PAL.gravel),
         cGrass=new THREE.Color(PAL.grass), cGrass2=new THREE.Color(PAL.grass2),
@@ -1808,7 +1918,9 @@ function buildWorld(L){
   // mid rock tone (the same trick the cliff slabs already used) so a face turned away from the key
   // is dark rock, never a hole in the frame.
   const bankMat=new THREE.MeshStandardMaterial({vertexColors:true,map:TEX.ground,roughness:0.96,metalness:0,
-    side:THREE.DoubleSide,emissive:new THREE.Color(PAL.rock).multiplyScalar(0.30),emissiveIntensity:0.55});
+    // round 24 — the palette got cooler and darker, and the shaded wall went to near-black. The
+    // emissive floor is what keeps a face turned away from the key reading as rock, so it went up.
+    side:THREE.DoubleSide,emissive:new THREE.Color(PAL.rock).multiplyScalar(0.46),emissiveIntensity:0.80});
   const cfn=(t,z)=>{
     const ad=Math.abs(t.d), inw=ad-HW;
     let c;
@@ -1940,8 +2052,10 @@ function buildWorld(L){
     // round 20 — the shaded faces of a ledge got NOTHING but the cool sky fill, so every plate
     // hanging off the wall turned into a black-navy card. Rock now carries a small emissive floor
     // tinted with the pale seam colour: a face turned away from the key is still rock, not a hole.
-    const rockEmi=new THREE.Color(PAL.band).multiplyScalar(0.115);
-    const slabMat=new THREE.MeshStandardMaterial({map:TEX.rock,color:0xfff4e6,roughness:0.95,metalness:0.02,
+    const rockEmi=new THREE.Color(PAL.band).multiplyScalar(0.105);
+    // round 24 — the ledges were 1.35x the bank and tinted cream, so under a warm key every wall
+    // was a field of glowing orange cardboard. They are now a touch DARKER than the bank.
+    const slabMat=new THREE.MeshStandardMaterial({map:TEX.rock,color:0xe7dfd2,roughness:0.95,metalness:0.02,
       flatShading:true,emissive:rockEmi,emissiveIntensity:0.85});
     const slabs=new THREE.InstancedMesh(slabG,slabMat,nL*4);
     const spireG=new THREE.ConeGeometry(1,1,6); spireG.translate(0,0.5,0); spireG.__lvl=1;
@@ -1996,7 +2110,7 @@ function buildWorld(L){
             // round 16 — on the night / storm palettes this still came out DARKER than the slope it
             // hangs on, so the wall read as a field of black plates. Ledges now bias hard toward the
             // pale seam colour and sit 12-38% BRIGHTER than the bank: real strata catch the light.
-            cc2.copy(cA).lerp(cBand,0.40).lerp(cB,0.10+Math.random()*0.24).multiplyScalar(0.92+Math.random()*0.22);
+            cc2.copy(cA).lerp(cBand,0.16).lerp(cB,0.22+Math.random()*0.30).multiplyScalar(0.90+Math.random()*0.18);
             slabs.setColorAt(iS,cc2); iS++; }
         }
         if(Math.random()<0.045&&iP<spires.count){         // a crag breaking the skyline
@@ -2022,7 +2136,7 @@ function buildWorld(L){
     // rock tone (it only lifts faces turned away from the key) at a third of the old strength.
     const bandMat=new THREE.MeshStandardMaterial({vertexColors:true,map:TEX.rock,roughness:0.97,
       metalness:0.0,side:THREE.FrontSide,flatShading:true,
-      emissive:new THREE.Color(PAL.rock2),emissiveIntensity:0.34});
+      emissive:new THREE.Color(PAL.rock2).lerp(new THREE.Color(PAL.band),0.45),emissiveIntensity:0.62});
     // round 20 — the lip stuck 0.9 m proud of the face and ran the whole river unbroken, so every
     // band read as a smooth cream PIPE laid on the wall. 0.34 m of lip and a per-band depth keeps
     // it a ledge cut into the rock instead of plumbing.
@@ -2034,11 +2148,11 @@ function buildWorld(L){
       // round 20 — the shelf lip was the pale seam colour at full strength, so every band ran down
       // the wall like a smooth cream PIPE. The lip is now the rock colour with a pale dusting, and
       // the brightness jitter is broken up by a second frequency so it stops reading as a tube.
-      const cTop=new THREE.Color(PAL.band).lerp(new THREE.Color(PAL.rock),0.88), cFace=new THREE.Color(PAL.rock2);
+      const cTop=new THREE.Color(PAL.band).lerp(new THREE.Color(PAL.rock),0.70), cFace=new THREE.Color(PAL.rock2);
       const g=ribbon(zStart,zEnd,3.2,prof,(t,z)=>{
         const above=t.y>yT-0.55;
         const c=(above?cTop:cFace).clone();
-        const j=0.80+0.26*Math.sin(z*0.09+t.d*0.4)+0.15*Math.sin(z*0.31)+0.11*Math.sin(z*0.77+2.1);
+        const j=(0.72+0.22*Math.sin(z*0.09+t.d*0.4)+0.13*Math.sin(z*0.31)+0.10*Math.sin(z*0.77+2.1))*(t.y>yT-0.55?1.0:0.78);
         return [c.r*j,c.g*j,c.b*j];
       },null,bankYo);
       // round 21 — three rounds of recolouring could not fix it because the problem was SHAPE: a
@@ -2049,8 +2163,11 @@ function buildWorld(L){
       { const pos=g.attributes.position;
         for(let i=0;i<pos.count;i++){
           const x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i), sg=Math.sign(x)||1;
-          pos.setY(i,y+nse(z*0.44,x*0.30+3)*0.42+nse(z*0.115,1.7)*0.34);
-          pos.setX(i,x+sg*nse(z*0.33,5.1)*0.34);
+          // round 24 — at 0.42/0.34 m the jitter folded each band into a few giant angular facets
+          // that filled half the frame with flat orange polygons. Half the amplitude keeps the
+          // wander but the shelf stays a shelf.
+          pos.setY(i,y+nse(z*0.44,x*0.30+3)*0.20+nse(z*0.115,1.7)*0.17);
+          pos.setX(i,x+sg*nse(z*0.33,5.1)*0.16);
         }
         pos.needsUpdate=true; g.computeVertexNormals(); }
       g.__lvl=1;
@@ -2191,8 +2308,8 @@ function buildWorld(L){
   //      ends in a hard straight edge against the sky ----
   {
     const rg=new THREE.ConeGeometry(1,1,5,1); rg.translate(0,0.5,0); rg.__lvl=1;
-    const near=new THREE.Color(PAL.rock2).lerp(new THREE.Color(W.top),0.52);
-    const far =new THREE.Color(PAL.rock2).lerp(new THREE.Color(W.top),0.80);
+    const near=new THREE.Color(PAL.rock2).lerp(new THREE.Color(W.top),0.64);
+    const far =new THREE.Color(PAL.rock2).lerp(new THREE.Color(W.top),0.86);
     const mA=new THREE.MeshLambertMaterial({color:near,flatShading:true});
     const mB=new THREE.MeshLambertMaterial({color:far,flatShading:true});
     const rows=Math.ceil((zEnd-zStart)/26)+2;
@@ -2781,16 +2898,22 @@ function buildWorld(L){
     // density below is therefore a FIELD: base noise + a gaussian pile behind every hazard, minus a
     // dip inside every eddy. Same two draw calls, but now the whitewater tells you what is ahead.
     const piles=[];
-    const pile=(z,r,amt)=>piles.push({z,r,amt});
-    for(const o of obstacles.rocks) pile(o.z,3.6,0.85);
-    for(const o of obstacles.ramps) pile(o.z,6.5,1.0);
-    for(const o of obstacles.drops) pile(o.z+2,9.0,1.25);
-    for(const o of obstacles.dams) pile(o.z,6.0,1.05);
-    for(const o of obstacles.spikes) pile(o.z,4.0,0.80);
+    // round 24: every pile also carries its x, because the foam map is baked in world space
+    const pile=(z,r,amt,x)=>piles.push({z,r,amt,x:(x===undefined?riverX(z):x)});
+    for(const o of obstacles.rocks) pile(o.z,3.6,0.85,o.x);
+    for(const o of obstacles.logs) pile(o.z,3.0,0.55,o.x);
+    for(const o of obstacles.drifts) pile(o.z,4.0,0.70,o.x);
+    for(const o of obstacles.ramps) pile(o.z,6.5,1.0,o.x);
+    for(const o of obstacles.drops) pile(o.z+2,9.0,1.25,o.x);
+    for(const o of obstacles.dams) pile(o.z,6.0,1.05,o.x);
+    for(const o of obstacles.spikes) pile(o.z,4.0,0.80,o.x);
     for(const o of obstacles.narrows) pile(o.z,7.0,0.60);
-    for(const o of obstacles.salmon||[]) pile(o.z,3.0,0.35);
-    for(const o of obstacles.spouts||[]) pile(o.z,5.0,0.95);   // a spout boils the water around it
+    for(const o of obstacles.salmon||[]) pile(o.z,3.0,0.35,o.x);
+    for(const o of obstacles.spouts||[]) pile(o.z,5.0,0.95,o.x);   // a spout boils the water around it
+    for(const o of obstacles.crates||[]) pile(o.z,2.4,0.40,o.x);
     const calm=[]; for(const o of obstacles.eddies) calm.push({z:o.z,r:o.r+4.0});
+    // hand the field to the water shader (baked once the last hazard is placed)
+    foamInit(); FOAM.piles.push.apply(FOAM.piles,piles); for(const c2 of calm) FOAM.calm.push(c2);
     const field=(z)=>{
       let f=0.40;
       for(let i=0;i<piles.length;i++){ const p=piles[i], d=(z-p.z)/p.r;
@@ -2840,6 +2963,8 @@ function buildWorld(L){
     im2.count=k2; im2.instanceMatrix.needsUpdate=true; im2.frustumCulled=false; im2.renderOrder=1;
     world.add(im2);
   }
+  // round 24 — paint the whitewater map now that every hazard has been placed
+  foamBake(zStart,zEnd,HW);
   // finish gate
   const fz=L.len;
   const fg=new THREE.Group();
@@ -3351,7 +3476,21 @@ function update(dt){
     sp.on=e>0.30;
     if(!G._spTeach&&G.state==='play'&&!G.demo&&dz>10&&dz<40){ G._spTeach=1;
       bigPop('GEYSER AHEAD — HIT THE BEAT','#9ff0ff'); }
-    if(sp.on&&!sp.prev&&dz<44&&dz>-6){ SFX.whirl(); G.shake=Math.max(G.shake,0.10*(1-Math.abs(dz)/44)); }
+    if(sp.on&&!sp.prev&&dz<52&&dz>-8){ SFX.geyser(Math.max(0.12,1-Math.abs(dz)/52));
+      G.shake=Math.max(G.shake,0.16*Math.max(0,1-Math.abs(dz)/52)); }
+    // round 24 — CLIP THE RIM AND IT BITES: a geyser was pure upside, so there was no reason to
+    // aim carefully. Skim the scalded rim mid-blast and the steam throws you sideways.
+    if(sp.on&&e>0.35&&G.state==='play'&&!G.demo&&Math.abs(dz)<2.6){
+      const adx=Math.abs(P.x-sp.x);
+      if(adx>sp.r*0.95&&adx<sp.r*2.5&&(!sp.rimT||G.t-sp.rimT>0.6)){
+        sp.rimT=G.t; const sg=Math.sign(P.x-sp.x)||1;
+        P.vx+=sg*5.2; P.boost=Math.max(0.2,P.boost*0.55);
+        G.shake=Math.max(G.shake,0.34); G.kick=Math.max(G.kick,0.5);
+        burst(sp.x+sg*sp.r,0.7,sp.z,16,4.2,0.7,[0.92,0.97,1],0.6,7,0.8);
+        ring(sp.x+sg*sp.r*1.2,sp.z,0xbfe6ff,2.6,8);
+        floatText(P.x,2.6,P.z,'SCALDED RIM','#ffb27a');
+        SFX.rim(); SFX.spoutHiss();
+      } }
     sp.prev=sp.on;
     const h=e*8.6+bu*0.5;
     sp.plume.scale.set(sp.r*(1.05+e*0.55),Math.max(0.02,h),sp.r*(1.05+e*0.55));
@@ -3387,7 +3526,7 @@ function update(dt){
       burst(sp.x,1.0,sp.z,42,7.0,0.95,[0.85,0.98,1],1.1,7,1.2);
       ring(sp.x,sp.z,0x9ff0ff,6,15); ring(sp.x,sp.z,0xffffff,3.4,9);
       G.shake=Math.max(G.shake,0.42); G.kick=1.0; G.flash=Math.max(G.flash,0.25);
-      SFX.boost(); SFX.splash();
+      SFX.boost(); SFX.splash(); SFX.geyser(1);
       if(!G._spTaught){ G._spTaught=1; }
     }
   }
