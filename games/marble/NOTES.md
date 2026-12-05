@@ -1,120 +1,107 @@
 # Marble Labyrinth — iteration notes
 
-## Round 22 (ART DIRECTION: light, material, colour, composition)
+## Round 23 (NEW CONTENT: rubber bands, whirls, 3 new boards)
 
 ### The 10 worst things I saw when I started this round
-1. **One hue, start to finish.** Maple plate, tan shelf, brass, brown bench,
-   brown HUD — four values of the same orange. Nothing in the frame had anything
-   to sit against, so no board ever looked *art directed*, only lit.
-2. **The leather blotter was invisible for eight rounds.** It is 30 units across
-   with a 17.5-unit hole and the tray is 19 units wide — the whole pad sat
-   UNDER the board. Every shot since R14 has been wood on wood.
-3. **The wood had no relief.** bumpMap only reads as height where the lamp
-   happens to be, so the plate was printed card: stripe pattern, no grain.
-4. **The holes were decals.** A black disc with a painted ring = a drawing of a
-   hole. No collar, no rim light, no shadow into the mouth.
-5. **The goal cup was a gold sticker.** Halo + rosette + beam + hot disc were all
-   brighter than the brass under them, so the one object the game is about
-   rendered flat. (Flagged R19, R20, R21.)
-6. **The spare-board stack was a black hole** in the top-right corner — an unlit
-   walnut slab. Flagged R14, R15, R21.
-7. **The marble rack was cropped** half off the bottom-left corner under the
-   tilt console, so all you ever saw of it was a sliver.
-8. **The cool light was 5x too weak to see** (rim 0.72 vs key 3.7): the "cool"
-   half of the frame was just a darker warm half.
-9. **The additive lamp pools were doing all the lighting** on the desk (0.66 +
-   0.42 opacity, toneMapped false), which is why every surface read the same
-   tan no matter what colour it was underneath.
-10. **RUN SCORE was 40% opacity on a dark plate** — unreadable, and it is the
-    only reward number in the HUD.
+1. **Nothing new has shipped since R22 and the cabinet is stale.** 73 boards are
+   re-combinations of ~30 parts; the last five rounds all reused the same list.
+2. **The rubber material was already in MAT and used for wall panelling** — a
+   dark green matte. The obvious "elastic" part of a wooden toy was unexplored.
+3. **Every force on the plate is a LINE force.** Coils pull/push radially, gusts
+   shove along a lane, wells swallow. There is no *current* — nothing turns you.
+4. **Hound leash rings are red scribbles.** At 0.60 opacity a single dog paints a
+   5-cell red arc across the maze; with three dogs it is a tangle of graffiti
+   (visible on boards 69 and 76 the moment they load).
+5. **Features placed in row/col 0 and 12 are silently dead** — the border wall is
+   auto-added there, so a hole or shelf in the outer ring is buried (boards 71,
+   75-draft, 76-draft all had them).
+6. **The bot jams** on the cell it is standing on (it re-targets its own cell and
+   stops tilting), which is why no board has ever been *finished* by a test.
+7. **Star times are still unmeasured** — 72-76 are tuned by feel.
+8. **Chasms are pure black rectangles**; they read as a hole in the image, not
+   depth (open since R22).
+9. **The desk is still two floating props** (a ruler and a pencil) in a black
+   void; the marble rack is an unlit slab.
+10. **Gems read as cyan jelly**, and wardens as dark navy spheres — two round
+    shiny objects that are not the marble but look near it.
 
 ### What changed
-**THE FRAME HAS A COLOUR NOW (1, 2, 9).** Every palette gained a `pad`: a wide
-(54-unit) leather blotter that reaches the frame edge — bottle green under the
-maple toy, oxblood under rust, indigo under void. The pad texture is now a
-neutral pebbled hide (5,200 soft cells, real grain, finer at board scale) that
-takes its hue from the palette, with a clearcoat sheen so the lamp runs across
-it. The two additive pools came down to 0.34 / 0.26 so they stop painting over
-the colour underneath. **Verified with a magenta test pad**: the pad was
-rendering, it was simply brown-on-brown.
+**NEW PART 1 — THE RUBBER BAND (`bands:[{a:[cx,cz],b:[cx,cz]}]`).** A cord
+strung between two turned brass pegs. It is *not* a wall: `circleBand()` finds
+the closest point on the segment, pushes the marble out and reflects the normal
+velocity with a restitution of 0.88-1.00, so a band gives the marble back with
+the tangential component intact — hit one off-square and you are flung ALONG the
+cord as well as away from it. A band is a slingshot. Oxblood rubber with a
+clearcoat sheen (the old green `MAT.rubber` is still the wall panelling), a
+painted red line under it so it reads from the camera angle, a damped-sine twang
+on the cord after a hit, a plucked-string Web Audio `twang()` (triangle with a
+fast pitch drop + a noise snap — deliberately unlike the wooden `click` every
+other hit uses), sparks, dust, shake and a "TWANG" pop above 3.4 u/s.
 
-**REAL NORMAL MAPS (3).** `normalFrom()` sobels each wood canvas into a tangent
-normal map (wrapping, anisotropic, repeat-matched to its colour and roughness
-maps) and the plate, shelves, tray frame and bench all use it. Grain, plank
-seams and pores now catch their own highlight from every direction, not just
-the lamp's.
+**NEW PART 2 — THE WHIRL (`whirls:[{x,z,r,power,dir}]`).** A shallow basin: a
+brass rim torus, a dark bowl, and a canvas-drawn three-arm spiral that turns.
+The force is mostly **tangential** (`-nz*dir, nx*dir`) with 34% inward, peaked
+mid-radius and dead at the rim — so the marble *orbits* the basin instead of
+being swallowed the way a gravity well swallows it. It is a current you can
+steer with: enter fast and you go round, enter slow and you crawl out. A rising
+whistle on entry, a spray of cyan trail while you are in it.
 
-**THE LIGHT IS A LIGHT RIG (8).** Key pulled off pure amber (#ffdfb4), rim up
-from 0.72 to **1.35** and hemi 0.10 → 0.20: every shelf face that turns away
-from the lamp now gets a cold sky-coloured edge, which is what separates a dark
-walnut rib from the shadow behind it.
+**NEW BOARDS — 74 The Loom, 75 The Maelstrom, 76 The Spinning Loom (76 total,
+all open, no locks).**
+- **74 The Loom** (warm): the tutorial for bands. Two shelves with gaps at
+  opposite ends, five cords strung across the plate — including diagonals across
+  both gaps, so the shortcut is the bouncy one. 2 gems, a checkpoint, 40/70 s.
+- **75 The Maelstrom** (cool): the tutorial for whirls. Two counter-rotating
+  basins across the middle; the seam between them is the only straight crossing.
+  Two wardens pace the lanes above and below, three gems seal the cup, 150 s.
+- **76 The Spinning Loom** (rust, finale): both new parts on one plate. Bands are
+  strung across the currents so a bounce throws you into water that turns you, a
+  warden paces the middle lane, and the single hound is leashed to the one corner
+  the currents do not reach. Three gems seal the cup, 165 s.
 
-**HOLES HAVE DEPTH (4).** Polished brass collar torus (mirror-ish, envIntensity
-1.5) standing 0.05 off the plate at every hole, casting into the mouth; the
-painted ring is now the same polished brass. The eye reads a lit cylinder around
-the void.
+**FIX 4 — the leash rings are quiet now** (0.60 → 0.32 single, 0.30 → 0.16 pack,
+wash 0.13 → 0.07). Still a painted rule, no longer graffiti.
 
-**THE CUP IS A CUP (5).** Glare cut to a third (halo 0.30→0.13, rosette
-0.92→0.46, beam 0.22→0.13, shaft 0.22→0.15) and the light moved to a small disc
-at the bottom of a new deep black throat, so you see rim → wall → glow.
+**FIX 5 — no dead features.** The three new boards keep every hole, wall and peg
+inside the inner 11x11; the draft versions had them buried in the border wall.
 
-**THE COMPOSITION IS CLEANER (6, 7).** The black board stack is gone — that
-corner is now lit blotter, which is where the eye wants to rest. The marble
-rack moved to the lit top-right corner where the whole thing reads and the
-frame has a left-right balance again.
-
-**HUD (10).** RUN SCORE label 40% → 72% and tinted; gems are a bigger, more
-saturated faceted stone with the additive star/halo cut so the crystal is the
-thing you see.
-
-**A GRAIN LAYER.** One tiled SVG-noise overlay at 5.5% with `mix-blend-mode:
-overlay`, jittering on a steps(1) transform (composited, free) — the picture
-stops reading as a screenshot.
-
-**NEW BOARDS — 72 The Metronome, 73 The Grand Orrery** (73 total, all open).
-- **72 The Metronome**: every swell in the cabinet is slow (6-7 s). This one runs
-  at **2.4 s on both axes**, so the downhill flips before you finish committing.
-  Two seesaw planks over two chasms, two counter-phased bellows, a bumper, two
-  gems seal the cup, 140 s.
-- **73 The Grand Orrery**: the first board to combine the two hardest ideas in
-  the game — the cup orbits a chasm hub (board 61) **while** the deck rolls in a
-  full circle (board 70). Two wardens pace the lanes either side of the rail;
-  the three gems sit ON the rail, so they are collected by laps. 165 s.
+**FIX 10 (partial) — new parts are on the level-select thumbnails** (red cords
+with brass pegs, blue spirals), so a new mechanic is visible in the grid.
 
 ### Verified with shot.mjs this round
-menu at 1280x720 and 1000x640 (73 cards, grid fits, last row centred, no
-scrollbar) · board 1 played (keys, gems, HUD) · boards 72 and 73 built, rolled
-and photographed with the bot (gem taken on each) · `__M.sweep()` = **73 boards,
-0 errors** · **zero console errors on every shot**.
+`__M.sweep()` = **76 boards, 0 errors** · boards 74/75/76 photographed at
+1280x720 and 1000x640 · the grid fits at 1000x640 with 76 cards, last row
+centred, nothing clipped · band collision checked by pinning the marble against
+a cord (it stops on the cord surface at x=-3.90, i.e. MR+0.1 from the line) ·
+gem collection checked by teleporting onto a gem cell · **zero console errors on
+every shot**.
 
-### Still weak (honest list for round 23)
-- **The bot still jams** (it parked on board 72's first gem cell for 20 s) and
-  **star times are still unmeasured** — 72 and 73 are tuned by feel, and nothing
-  has *finished* either board. A hound/leash-aware BFS is still the missing tool.
-- **The green blotter is still muted** in the render: the warm key + the warm
-  pool pull it toward olive. It needs either a cooler pool over the pad or a
-  more saturated leather to read as bottle green rather than moss.
-- **The chasm interior is pure black** on the pit boards (73 especially): a faint
-  floor or a rim of bounced light would say "depth" instead of "hole in the
-  image".
-- **The desk props are still sparse and random** — a ruler and a pencil float on
-  the left. They need to be composed against the board, not scattered.
-- **The dogs are still not characters** (no growl, no pre-lunge tell) and
-  **SLIP still pays points nobody was told about** (open R19). No replay ghost
-  (open R15).
-- The tray's brass coping is still the brightest thing on the board and pulls
-  the eye off the maze on wide open boards.
+### Still weak (honest list for round 24)
+- **The bot cannot finish a board.** It stalls when its target cell is the cell
+  it is standing on, and it knows nothing about bands, whirls, hounds or leashes.
+  A leash/obstacle-aware BFS with a "wait for the window" state is still missing,
+  and until it exists **star times on 72-76 are guesses**.
+- **The whirl decal is flat.** It is painted on the plate; a shallow real
+  depression (or a rim light on the inside of the brass ring) would sell it.
+- **Bands have no sag.** The cord is a straight cylinder; a real band droops and
+  the droop should change with the tilt.
+- **The chasm is still pure black** (problem 8, untouched).
+- **The desk is still sparse** (problem 9, untouched) and the blotter still
+  reads olive rather than bottle green under the warm key.
+- **No replay ghost** (open since R15) and **SLIP still pays points nobody was
+  told about** (open since R19).
 
 ### Earlier rounds (condensed)
-- **R21** camera fitted to the tray, ring fixed (it was a sunburst), dark dog +
-  lead, honest objective line, readable grid, walnut shelves, 70-71.
-- **R20** hound rig + walk cycle, night light, run score, 69. **R19** camera
-  FOV 24, hound telegraph + SLIP, cutter, 66-68. **R18** THE HOUND (leash),
-  63-65. **R17** plate/shelf value split, low lamp, 61-62. **R16** frame fitted,
-  brake, par bar, 59-60. **R15** board 1 rebuilt, THE NOTCH, 56-58.
-- **R14** skim, seesaws, 54-55. **R13** flippers, 51-53. **R12** light split,
-  ice, THE SWELL, 49-50. **R11** drive/drag, the vise, 47-48. **R10** mirror
-  glass, 45-46. **R9** magnet coils, medals, 42-44. **R8** mortars, 39-41.
+- **R22** leather blotter per palette, real normal maps, light rig, brass hole
+  collars, the cup as a cup, cleaner composition, grain layer, 72-73.
+- **R21** camera fitted to the tray, ring fixed, dark dog + lead, honest
+  objective line, walnut shelves, 70-71. **R20** hound rig + walk cycle, night
+  light, run score, 69. **R19** FOV 24, hound telegraph + SLIP, cutter, 66-68.
+- **R18** THE HOUND (leash), 63-65. **R17** plate/shelf value split, 61-62.
+- **R16** frame fitted, brake, par bar, 59-60. **R15** board 1 rebuilt, THE NOTCH,
+  56-58. **R14** skim, seesaws, 54-55. **R13** flippers, 51-53. **R12** light
+  split, ice, THE SWELL, 49-50. **R11** drive/drag, the vise, 47-48. **R10**
+  mirror glass, 45-46. **R9** magnet coils, medals, 42-44. **R8** mortars, 39-41.
 - **R7** rosette goal. **R6** grid fit. **R5** zone textures. **R4** pits,
   bridges, gates, wardens, wreckers, conveyors, sealed cups. **R3** bumpers,
   spinners, movers, ice, mud, gems, combos, audio, skins. **R1-2** the toy.
