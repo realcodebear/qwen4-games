@@ -4,93 +4,99 @@
 Chase-cam surfing on one long living wave. Carve the face (A/D), pump (W), stall/duck (S),
 launch off the lip with Space for spins/flips/grabs, duck into barrels, collect golden shells,
 thread RIBBON GATES, ride DOLPHINS out of the trough, skim hazards for CLOSE CALLS that fill
-FEVER, ride SET WAVE windows for x2, **fight out of RIP CURRENTS** and grab the rare **PEARL**.
+FEVER, ride SET WAVE windows for x2, fight out of RIP CURRENTS and grab the rare PEARL.
 **13 beaches + an endless Score Attack**, 1-3 stars, boards + wetsuits unlock, PRO mode,
 localStorage saves. `?all` / `#all` unlocks everything; `?lvl7` preselects, `?play` starts,
 `?auto` autoplays (the shot tool can only pass a query string — the fragment never arrives).
 
-## Rounds 1-11 (summary)
+## Rounds 1-13 (summary)
 - **R1** killed the dead attract mode, rebuilt the chase rig, sets and lulls, fixed the dead Space
   launch, re-based scoring, magnetised shells, bigger wipeout, HUD rework.
-- **R2** art direction: ripple normals, form shading, low side sun, procedural sand, softer swell.
-- **R3** camera re-aimed over the lip; SET WAVES (x2); driftwood logs; Score Attack; beaches 8-9.
-- **R4** CLOSE CALLS + FEVER; wave/curl rebuilt so the camera is never inside it; HUD contrast.
-- **R5** palette + light rebuild, camera rider-relative, solid white lip, bloom tamed, foam churn.
-- **R6** LOW BOARD CAM, sets that peel, sky/fog de-washed, water re-textured, night foam glow.
-- **R7** ocean palette, streaming foam trail, waves raised, instanced 3-tone clouds, radial blur.
-- **R8** RIBBON GATES, DOLPHINS, KELP, TRICK CHAIN, halo/spray/banner fixes.
-- **R9** RUN SECTIONS (4-7 per ride, own multiplier + objective + banner), PRO mode, live HUD.
-- **R10** content density; section envelopes drive the water; results panel stats.
-- **R11** THREE-QUARTER SURF CAM, faceFpAt() fixed the camera height clamp, WH_SCALE 0.62 -> 1.0,
-  the lip always throws, board and rider proportions, spray doubled, wipeout rig, opening arc.
-- **R12** ART DIRECTION round: face palette rebuilt dark-then-light with a turquoise core, fog
-  pushed to 900-2600 m and tinted with deep water, shells rebuilt as ribbed scallops with a water
-  ripple ring, near-field noise re-streaked, foam as churn, wake ribbon rewritten (finally
-  visible), four layered horizon landmasses + haze band, headland rebuilt, sea-glass HUD, dark
-  plates behind score pops, night palette no longer uses day clouds.
+- **R2-R3** art direction (ripple normals, form shading, low side sun, procedural sand); camera
+  re-aimed over the lip; SET WAVES (x2); driftwood logs; Score Attack; beaches 8-9.
+- **R4-R6** CLOSE CALLS + FEVER; wave/curl rebuilt so the camera is never inside it; palette +
+  light rebuild; solid white lip; bloom tamed; LOW BOARD CAM; night foam glow.
+- **R7-R8** ocean palette, streaming foam trail, instanced 3-tone clouds, radial blur;
+  RIBBON GATES, DOLPHINS, KELP, TRICK CHAIN.
+- **R9-R10** RUN SECTIONS (4-7 per ride, own multiplier + objective + banner), PRO mode, live HUD;
+  content density; section envelopes drive the water; results panel stats.
+- **R11** THREE-QUARTER SURF CAM, faceFpAt() camera-height fix, WH_SCALE 0.62 -> 1.0, the lip
+  always throws, board and rider proportions, spray doubled, wipeout rig.
+- **R12** ART DIRECTION round: face palette rebuilt, fog pushed and tinted, shells as ribbed
+  scallops, foam as churn, wake ribbon rewritten, four layered horizon landmasses, sea-glass HUD.
+- **R13** RIP CURRENT hazard + PEARL pickup/PEARL RUSH, THE CHANNEL section, beaches 12-13,
+  menu rebuilt to fit 720 px, `?all/?lvl/?play/?auto` debug switches.
 
-## Round 13 (this round) — NEW CONTENT
+## Round 14 (this round) — READABILITY, VERDICT, SOUND
 ### The 10 worst problems in the frames at the start of the round
-1. **No new content.** 12 rounds of polish on the same four hazards; nothing new to learn after
-   beach 6, so the ride flattens out.
-2. **The menu could not be used.** With the level grid at 4 rows the panel ran off a 720 px
-   screen: the title was cut and the RIDE button was unreachable at some window sizes.
-3. **Debug switches did not work through the screenshot tool** (`#all` never arrived), so
-   beaches 2-13 and every new mechanic could not be tested at all.
-4. **Nothing in the frame told you what was coming** on the beaches with gates/dolphins/rips —
-   the telegraph only knew about the six solid hazards.
-5. **Section objective text could print `UNDEFINED`** for any objective type not in the noun map.
-6. **`NEW BEST — BEAT 0`** printed on every first run.
-7. **The results panel had no idea the new content existed** (no rip/pearl stats).
-8. **Chips stayed lit over the results panel** after a run ended.
-9. **The rip was invisible** — a sheet lying on the face is viewed almost edge-on in this camera,
-   so it projected to a sliver and the hazard was undodgeable-by-surprise.
-10. **Rip spawn never set `o.x`**, so the whole band sat at x=0 in open water, off the face.
+1. **Score pops printed on top of each other.** "STOMPED SP360 265" was two pops at the same
+   random x offset — unreadable exactly when the run was peaking.
+2. **The combo was invisible.** x6 paid double but nothing showed how long you had before it
+   expired, so there was no reason to rush the next trick.
+3. **A run ended on a spreadsheet.** Twelve equal number boxes, no verdict, no "what next".
+4. **A wipeout told you nothing about how close you were.** Just the cause string.
+5. **The level grid was thirteen identical cream boxes.** No difficulty information at all, so
+   the curve down the grid was invisible and there was no reason to pick beach 7 over beach 5.
+6. **The rip churn was 78 boxes.** Down the line they read as foam, up close they were boxes.
+7. **The rip drag could still delete a player in ~2 s** (the R13 easing was never applied).
+8. **Every structural beat was silent.** Sections, set waves, rips, pearls, chains and stomps
+   all had visuals only, which is why a 90 s ride felt like it never changed.
+9. **The results panel sat on top of the level grid**, with the menu's own RIDE button glowing
+   through the panel behind it.
+10. **The results panel showed 14 stats**, six of which (shells/gates/rips/pearls/stomps/
+    sections) are collection counters, not ride quality — they drowned the eight that matter.
 
 ### What I changed
-- **RIP CURRENT (new hazard + new mechanic).** A band across the whole face, 26-46 m long. While
-  you are inside it drags you down the wall, eats 55 %/s of your speed, lifts the close-out wall
-  and tangles the board; you fight it by carving up (A). Get out the far side after 0.75 s for
-  **ESCAPED THE RIP +700 x combo**, sit in it 2.9 s (or get dragged below fp 0.10) and it takes
-  you. It has its own HUD chip with a countdown bar, its own telegraph
-  (`RIP CURRENT 40 m · CARVE UP`) and its own section.
-- **PEARL (new rare pickup + power-up).** A pink iridescent pearl, 3-5 per ride (endless: many).
-  Grabbing one starts **PEARL RUSH**: x3 points on top of everything for 10 s, fever pinned,
-  pearl spray off the board, banner, chime, HUD countdown chip. `pearlG/pearlMat/pearlHaloG`.
-- **THE CHANNEL section** (`SEC.rip`, obj ESCAPE 3 RIPS, mul 1.5) joins the section shuffle.
-  The churn fades out as you pass through it, so it never fills the lens with slabs.
-- **Two new beaches**: **12 Rip Channel** (rip-heavy, 2050 m) and **13 Big Wave Day** (20.5 m
-  wave, curl 1.9, everything at once, 2400 m, 2 lives) before Score Attack. Rips also run in
-  endless and in Score Attack's hazard mix.
-- **Menu rebuilt to fit**: tighter title/how-to/keys/cells, panel scrolls if it still does not
-  fit. 13 beaches + the bonus mode now all fit on one screen with RIDE visible.
-- **Debug switches**: `?all`, `?lvlN`, `?play`, `?auto` read from the query string as well as the
-  hash (the shot tool cannot deliver a fragment); `__surf.rip(n)` / `__surf.pearl(n)` spawn hooks.
-- **Polish**: section noun map completed (no more UNDEFINED), `FIRST RUN — score set` instead of
-  `beat 0`, `no score yet` in the endless HUD, rips-escaped + pearls rows in the results panel,
-  chips cleared on toMenu().
+- **POP COLUMN REWRITTEN.** Pops are now inserted into a reverse-flow stack, so a burst of events
+  pushes the older ones up instead of overprinting them. Three size tiers (the big ones are
+  auto-detected from the text: chains, stomps, barrels, pearls, sections, rips, dolphins), a
+  punch-in keyframe, and a cap of five on screen.
+- **COMBO FUSE BAR.** The combo chip now carries a draining bar that turns red under 30 %, so
+  the multiplier has a visible deadline and "one more trick before it drops" is a real decision.
+- **JUDGE GRADE (new meta reward).** Every run is scored 0-100 % from score vs target (46 %),
+  sections cleared (18 %) and STYLE (36 %: stomps, close calls, best chain, pearls, best combo)
+  and graded **S/A/B/C/D** on a coloured badge. The panel leads with the grade and a coaching
+  line that names the weakest third of your score. This is the number to beat on a re-ride.
+- **UNLOCK CALLOUT.** The panel now names anything the new stars just opened (board, kit or
+  beach), computed from the lock state captured before the save was written.
+- **FAIL PANEL TELLS YOU THE GAP.** "made it 62 % of the way · 2 tricks short · 31 % short on
+  score" instead of just the cause.
+- **RESULTS PANEL TIGHTENED.** Eight grade-relevant stats stay big; the six collection counters
+  drop to one quiet line. The level grid behind the panel is now hidden.
+- **LEVEL GRID RATED.** Each beach gets a coloured top stripe and five difficulty pips, computed
+  from wave size, hazard count, curl, gates, dolphins, night and length — then **ranked into
+  quintiles** so the spread is always visible (beach 1 reads easy, 12-13 read red).
+- **RIP CHURN IS NOW WATER.** 96 camera-facing soft puffs (THREE.Points + a painted radial foam
+  sprite) replace the boxes, in the same unit-face coordinates and given the group's transform
+  each frame (it lives outside the scaled group so the puffs stay round), with one draw call.
+- **RIP RE-BALANCED.** The pull eases in over the first second (0.18 -> 0.46), the speed bite is
+  0.42/s instead of 0.55, the close-out wall only starts climbing once you have had time to read
+  it, and the "dragged under" floor moved to fp 0.09 after 1.9 s.
+- **SOUND FOR EVERY BEAT.** New `sfx.sting(kind)` with seven cues: section (rising fifth +
+  impact), rip (descending alarm), rip-out (bright relief), pearl (five-note shimmer), chain,
+  set (low roll), stomp, level-up. Wired into enterSection, rip enter/exit, grabPearl, the trick
+  chain, SET WAVE and STOMPED.
 
 ### Verified with shot.mjs (zero console errors on every run)
-Menu with 13 beaches, Rip Channel at 3/4/8 s, a rip approaching and one you are inside of,
-pearl pickup + PEARL RUSH on Big Wave Day and in Score Attack, aerials over beach 4, the
-results panel, and the fail panel.
+Menu with the rated grid, beach 1 at 2/4/5 s, an aerial off the lip over the beach, the rip band
+approaching and being fought on Rip Channel, a wipeout, the win panel and the fail panel.
 
 ### Still weak — start the next round here (be honest)
-- **The rip churn is still boxes.** 78 small translucent white boxes read as foam flecks from
-  down the line, but up close they are boxes, not water. The right fix is camera-facing sprites
-  with a soft foam texture (the group is non-uniformly scaled, so they must live outside it or be
-  compensated), plus a darker "oil-slick" core.
-- **The rip sheet is barely doing anything.** It is a curved patch on the face at 0.55 opacity;
-  at this camera angle it contributes haze more than reading. Either give it real contrast
-  (dark + streaky enough to see) or delete it and let the churn + particles carry it.
-- **The rip drag can kill an auto-player instantly** (speed loss + wall rise stack). Balance pass
-  needed: maybe 0.35 pull and no wall rise for the first second.
-- **Composition is still face-dominated** (R11/R12 note): 55 % of the frame is wave face. The
-  CURVED reef line (lip x as a function of z) is still the single biggest remaining win.
-- **The beach is still a uniform strip of evenly spaced props**, the rider is still a dark blob
-  with no rim light or contact shadow, jellies still read as neon worms, the night water is still
-  too bright, and score pops still spawn at a fixed screen offset.
-- **No audio change with sections, fever, rips or pearl rush** — big moments are visual-only.
-- **PRO mode is still just a multiplier + a star.**
-- **Pearls have no telegraph until they spawn** (a banner fires when one appears, which is late);
-  they should be visible on the horizon or hinted by the water glowing.
+- **The grade is untested against real play.** `__surf.win()` and a 4 s autopilot were the only
+  ways to reach the panel this round; nobody has finished a beach legitimately, so the S/A/B/C
+  thresholds are guesses and "sections cleared" may be unreachable on some beaches.
+- **The frame still changes very little over a ride.** Sections, sets and rips are all announced
+  by HUD + sound, but the WATER, the light and the camera look the same at 10 s and 80 s. The
+  single biggest remaining win is a visible world event (the swell actually standing up, the sun
+  dropping, a squall line crossing the cove) tied to the section envelope.
+- **Hazards are still small dark specks** until they are 40 m away. They need a bright water
+  ring or a silhouette scale-up so the telegraph and the object agree.
+- **The trick readout on the left wraps and clips** at 720 px ("SPIN · FLIP · HOLD SPACE TO GRAB"
+  breaks over two lines against the screen edge).
+- **The rip chip and the banner collide** at the top-left when a section clears inside a rip.
+- **PRO mode is still only a multiplier + a star**, and the pearls still have no telegraph before
+  they spawn.
+- **Composition is still face-heavy** on the small-wave beaches; the curved reef line (lip x as a
+  function of z) from R11 is still not done.
+- **No daily / streak mode.** The grade gives a number to beat per beach but nothing links the
+  beaches together beyond stars.
