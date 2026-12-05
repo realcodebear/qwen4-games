@@ -2,115 +2,116 @@
 
 ## Pitch
 3/4 angled 3D melee arena crawler. Knight in a torch-lit crypt: WASD move, mouse aim, click/Space
-slash, Shift/RMB dash-roll with i-frames. Clear 3 WAVES -> portal opens -> ride it down.
+slash, Shift/RMB dash-roll with i-frames. Clear 3-4 WAVES -> portal opens -> ride it down.
 **20 hand-built depths** + Endless, 6 biome palettes, hazard terrain, an unlit-depth mode,
-17 foe families incl. ELITES with affixes, a between-depth boon draft, a relic altar, score +
-best-per-depth, stars, localStorage.
+17 foe families incl. ELITES with affixes, per-depth **BOUNTIES**, a between-depth boon draft, a
+relic altar, score + best-per-depth, stars, localStorage.
 `#all` = all unlocked, `#lvlN` jumps straight to a depth.
 
 ## Earlier rounds (compressed)
-- **R0-R1** skeleton (menu/select/play/win/lose, pooled particles, WebAudio, endless), floor+wall
-  texture, camera rebuild, sword-trail shader, telegraph rings, pause, combo, physical coins.
-- **R2 (art)** warm/cool rig with real brazier lights, colour-grade ShaderPass (**must run BEFORE
-  bloom** or the frame renders ~50% too dark), rebuilt hero and foes, contact shadows, gilded HUD.
-- **R3 (content)** 12 depths, 6 biomes with their own palettes and props, 4 new foes, relic altar
-  with 10 permanent relics, boss dais set piece.
-- **R4 (fun)** boon draft after every depth, spike traps + lava pools, full sound design + crypt
-  ambience, tighter camera, boss phase two, per-family death VFX, second wind.
-- **R5 (polish)** fixed the stuck rune circle, brighter menu, iron-grate traps, de-saturated biomes,
-  restyled the dash meter, legible locked cards, framed boss bar.
-- **R6 (feel)** ring-discipline AI (only 1-3 foes close in, the rest orbit), hero rebuild v1,
-  tighter/snappier camera, spawn waves, combat cadence.
-- **R7 (art)** killed every placeholder look: the floor re-relieved, a real S-curve grade, hero
-  rebuilt (capelet, crest, own key light), the 7-metre gold rune replaced by a pooled `flash()`,
-  architecture pulled two stops down.
-- **R8 (content)** BULWARK (frontal slashes BLOCKED, wall-bash = 1.7s stun, flank for 2.5x),
-  SPLITTER, BONEWRIGHT (kites, raises 3 skeletons), THE GRINDER, UNLIT DEPTHS, depths 13-16,
-  a teaching line for every new idea.
-- **R9 (fun)** WAVES (every depth is 3 companies), score + best-per-depth, a real economy, a
-  difficulty curve that is not flat, chain payouts, a wider camera, tamer bloom, magma under
-  crust, an audio bus with a generated stone-chamber reverb, a tell on the bone mill.
-- **R10 (art/length)** camera pitch 52->44 deg and the lens pulled in, the hero rebuilt against a
-  written silhouette test (bright steel top, angular pauldrons, oxblood only as the cape behind),
-  the unlit depth given a real moonshaft + drained floor, afterimages thinned, every depth made
-  3 waves with a 3.1x roster on 1-2, score re-weighted toward the fight, HUD plaque positions.
-- **R11 (feel)** lens 10.4 -> 8.85 m, fov 47, and a **screen-space solver** that keeps the knight in
-  a fixed box (he used to sit 72% down the frame). Widening is driven by the FARTHEST live foe.
-  The opening company spawns in an arc AHEAD of him. Slow-motion death beat, notched dash rune,
-  soft kill stains, pillars fade on the line of sight.
-- **R12 (art)** the floor was never a lighting problem — a 0.95-alpha "fake AO" gradient was. The
-  rig was inverted (fire is the key, four new sconce point lights, hemisphere 0.26), the floor was
-  darkened and wetted, the slash became a narrow streak of air, the apron fades into fog, the hero
-  got warm mid-value plate, the menu reframed on him, and the depth select got biome colour.
+- **R0-R3** skeleton (menu/select/play/win/lose, pooled particles, WebAudio, endless), floor+wall
+  texture, camera, sword-trail shader, telegraph rings, pause, combo, coins; warm/cool light rig +
+  colour grade (**grade must run BEFORE bloom** or the frame renders half dark); 12 depths, 6
+  biomes, relic altar, boss dais.
+- **R4-R6** boon draft, traps + lava, full sound design + reverb, boss phase two, per-family death
+  VFX, second wind; legibility pass (traps, dash meter, cards, boss bar); **ring-discipline AI**
+  (only 1-3 foes close in, the rest orbit) — the single best change to the fights.
+- **R7-R8** killed every placeholder look (floor relief, S-curve grade, hero rebuild, rune circle
+  -> pooled `flash()`, architecture pulled down); BULWARK (frontal block, flank for 2.5x),
+  SPLITTER, BONEWRIGHT, THE GRINDER, UNLIT DEPTHS, depths 13-16.
+- **R9-R10** WAVES (every depth is several companies), score + best-per-depth, economy, chain
+  payouts, stone-chamber reverb; camera 52->44 deg, hero rebuilt against a silhouette test,
+  3-wave roster on every depth.
+- **R11-R12** lens 8.85 m + a **screen-space solver** that keeps the knight in a fixed box;
+  the lighting rig was inverted (fire is the key), the floor darkened and wetted, the slash became
+  a narrow streak, pillars fade on line of sight.
+- **R13** SPITTER (acid pools), MIMIC (disguised chest), BURROWER (dives, erupts), **ELITES** with
+  FRENZIED / WARDEN / VOLATILE affixes, depths 17-20, pincer waves, boss-count fix.
 
-## Round 13 — NEW CONTENT: THREE NEW FAMILIES, ELITES, FOUR MORE DEPTHS
-Brief was content, so this round grew the game instead of repainting it. Shot the whole flow first
-(menu, depth 1/8/16/17/18/19/20/21, a win, a loss, the select screen) and then built.
+## Round 14 — FUN AND DEPTH: the crypt could not stay alive long enough to be a fight
+Brief was fun/depth/curve/rewards/juice. I shot the whole flow first (menu, depth 1 x4 beats,
+depth 3, depth 6, depth 12, win, lose) and the shots said the game was two bugs and a pacing
+problem, not a content problem.
 
 ### The 10 worst problems I saw
-1. **TWELVE ROUNDS OF NOTES AND NO NEW VERB.** R8 was the last content round; everything since was
-   art and camera. The roster had not grown, so depths 13-21 were the same six decisions.
-2. **BOSSES SPAWNED IN DUPLICATES.** `buildWaves` scaled the roster by 2.15x-3.1x and ROUNDED, so
-   `{colossus:1}` became TWO Colossi and `{slimeking:1}` two Kings — two boss bars fighting over
-   `bossE`, and a boss depth that was not a boss duel.
-3. **WAVES 2 AND 3 ONLY EVER ARRIVED FROM THE FAR HALF.** `spawnWaveFoes` non-opening branch picked
-   `z in [-hz, -0.1hz]` every time: the half of the room behind you was always safe, so the second
-   two thirds of every depth were the same fight you had already won.
-4. **NO VARIATION INSIDE A WAVE.** Every foe of a type was identical in every depth; nothing in a
-   room was worth prioritising and nothing was worth fearing.
-5. **THE FOUR NEW DEPTHS SAID "undefined"** on the select screen (`DESCS` had 16 entries).
-6. **THE NEW FAMILIES HAD NO ICONS** — `depthIcon` fell through to the default box for all three.
-7. **ACID POOLS BLOWED OUT TO WHITE** (0.85 opacity + bloom) — unreadable as floor, and it ate the
-   pixel the fight was happening on.
-8. **A QUIET ROOM HELD THE LENS AT MAX DISTANCE**, so the beat between waves was the emptiest frame
-   in the game: 40% bare stone, knight small in the middle.
-9. **COINS WERE FLAT YELLOW ELLIPSES** (`rotation.z=0.5` forever) — loot you could not see landing.
-10. **THE FIRST BURROWER MESH READ AS A WOODEN BARREL** from the 44-degree camera: a ribbed dome and
-    nothing else, no head, no limbs, no direction.
+1. **A DEPTH WAS ELEVEN SECONDS.** The autopilot cleared depth 1 with 0 hits in 11.4 s. Every foe
+   had 1-5 HP, the blade dealt 1-2 over a 130-degree arc that hit everything in it, so nothing
+   could live long enough to be scary, worth prioritising, or build a curve on.
+2. **UNCLAMPED POINT SPRITES.** `gl_PointSize=aSize*(62/-mv.z)` — any spark a metre from the lens
+   was a 280 px additive disc. Every hit near the knight was a featureless white bubble that ate
+   him. This is the "white blob" that has been in every round's shots.
+3. **THE SLASH WAS THE BRIGHTEST THING IN THE GAME.** A 3.15 m-radius, 2.05-rad crescent at 0.85
+   additive: a 300 px white sickle thrown over the hero and half the room.
+4. **IMPACT FLASHES WERE FILLED DISCS UP TO 12 m ACROSS** (death 4.4 r, chain 4.5 r, volatiles
+   5.4 r), additive, with bloom. The room went white exactly where the fight was.
+5. **THE CHAIN COUNTER WAS A 32 px GOLD WORD AT BOTTOM CENTRE**, sitting on top of the hint line at
+   the pixel you read the tutorial in.
+6. **THERE WAS NOTHING TO DO IN A ROOM BESIDES "KILL EVERYTHING".** One goal per depth, one
+   reward (a number). No reason to fight a depth any particular way.
+7. **YOU COULD NOT SEE THE FIGHT.** The lens frames the knight, so the pincer wave that arrives
+   behind you is simply not drawn; the ambush reads as unfair. There was no off-screen indicator
+   anywhere in the game.
+8. **THE DEPTH RAMP WAS TUNED FOR DEAD FOES.** hpMul 1+0.085/depth on top of a 2.5x health
+   retune would have made a depth-20 slime a 14-hit sponge.
+9. **THE QUIET ROOM SNAP-ZOOMED.** R13 pulled the lens 1.5 m in the instant a room emptied, so
+   every wave break was a zoom-punch and every wave start a zoom-out.
+10. **THE WIN PANEL NEVER MENTIONED WHAT YOU ACHIEVED** beyond one line of stats, and there was no
+    tally of anything you had chosen to chase.
 
 ### What I changed
-- **SPITTER (the bile toad)** — never closes; shells the floor. A ballistic glob (pooled, arcing,
-  trailing sparks) lands on a ring you can read and leaves a **hissing acid pool** for 4 s. The pool
-  burns you AND every foe in it, so luring a pack through your own acid is a tactic. A spitter you
-  kill ruptures and leaves a smaller pool where it stood.
-- **MIMIC (the chest)** — lands disguised: closed lid, a spill of gold, no movement, counts as a foe.
-  Walk within 3.2 m (or hit it) and the lid snaps, the throat and teeth appear, it screeches and
-  lunges for 2.5x contact damage. Kill it while it is still furniture and it pays "CHEST CRACKED".
-- **BURROWER (the grave crawler)** — dives (0.55 s tell), then travels **under the stone** as a dirt
-  mound: untargetable (the blade throws dirt and says UNDER), fast, churning dust. It erupts under
-  you with a shockwave. You cannot fight it buried — you have to bait the eruption.
-- **ELITES.** From depth 7 a rising chance (10% -> 42%, more in endless) crowns one foe per wave:
-  2.3x hp, 3x plunder, 1.18x size, a coloured rune ring + floating crown + floor pool, and one
-  affix — **FRENZIED** (1.55x speed, shells twice), **WARDEN** (frontal blows reduced to 34% and
-  bounced back, flank it), **VOLATILE** (detonates on death, hurting the pack and you). Announced
-  with a banner + a new sound; the win panel counts ELITES SLAIN.
-- **FOUR NEW DEPTHS (17-20)**: The Charnel Pit (mimics), The Acid Warren (spitters), The Underthing
-  (burrowers), The Vault of Kings (a golem boss in a mined vault). NDEPTH 16 -> 20, endless cards
-  for all three new families, select-screen descriptions, icons and threat ratings.
-- **PINCEr WAVES**: later companies now arrive in an arc around the knight, and the LAST company
-  comes in on two opposite bearings — the room behind you is no longer safe.
-- **BOSS COUNT FIXED**: `ETYPES[t].boss` types are always exactly one.
-- **POLISH**: the objective line turns orange and names the affix while an elite lives, acid pools
-  are a stain now (0.62 max alpha, 3.4 s), the lens pulls 1.5 m IN when no foe is
-  alive, coins spin on their axis and catch the torchlight, the burrower got a segmented abdomen,
-  a long drill snout and mandibles, `DBG.foes()` prints state/elite, `DBG.spawn/spawnAll/elites`
-  exist so the new families can be reviewed headlessly.
+- **COMBAT CURVE.** Fodder health is ~2.5x (slime/bat 3, skeleton/archer 4, knight 9, wraith/cultist
+  6, bulwark 16, necro 18, spitter 8, mimic 12, burrower 10), bosses ~1.6x (kings 30, golems 46,
+  colossus 56). A slime is two committed swings, a knight is eight. The depth ramp itself is now
+  gentler (1+0.048/depth) because difficulty comes from roster, elites and bounties, not a factor.
+- **ROSTER NEARLY DOUBLED** at the front (4.6x on depth 1, 3.6x on 2-3, 2.5x+ after), cap 26 -> 34
+  past depth 6, and **depths 10+ get a FOURTH company**. Measured: depth 1 is 21 s for a perfect
+  bot (was 11), depth 2 runs past 30 s with the bot taking 3 hits.
+- **BOUNTIES — a new goal system.** Two side goals per depth, picked deterministically from a pool
+  of 7 (CHAIN N IN ONE BREATH / BANK ◈N / FINISH UNDER Ns / CLEAVE N FOES / SLAY A CROWNED FOE /
+  NOT ONE SCRATCH), thresholds scale with the depth, elite bounties only unlock from depth 6.
+  They are chips under the objective bar, ticked live, turn green with a chime and pay plunder and
+  score the moment they land, and the win panel tallies them and names what you missed.
+- **THE WHITE BLOB IS DEAD.** Point size clamped to 54 px, the near plane pushed to 2.6 m, alpha
+  falls off with distance. Impact flashes are **shockwave rings** now (new `shockTex` annulus,
+  expanding instead of shrinking, radius hard-capped at 2.8 m) so the stone under the blow stays
+  readable. Slash crescent: 2.55 m radius, 0.34 peak, 0.20 s.
+- **CHAIN IS A HUD WIDGET** on the left rail: the number, the live score multiplier, and a bar that
+  drains to the next payout — so the chain is something you can *see running out*, not a word
+  lying on the floor.
+- **OFF-SCREEN THREAT PIPS.** Twelve pooled DOM chevrons on the frame edge point at every live foe
+  that is not in shot, fading with distance, gold for elites. The pincer wave is now readable as a
+  pincer instead of an ambush.
+- **CAMERA**: the quiet pull-in is 0.5 m instead of 1.5 m and the base lens is 9.15 m — the beat
+  between waves no longer snaps.
 
-Verified headlessly: menu, select (21 cards), depths 1/3/12/14/17/18/19/20/21, an autoplayed win,
-the death panel, an autoplayed elite wave. **Zero console errors, 60 fps.**
+### Verified headlessly
+menu, depth 1 (win), depth 2 (30 s, 3 hits), depth 3, depth 6 (fight + bounties + pips), depth 12,
+win panel, death panel. **Zero console errors, 60 fps** (one 43 fps frame with 34 foes alive).
 
-## What is still weak (honest, for round 14)
-- **THE NEW FAMILIES ARE NOT YET BALANCED.** The dumb autopilot still dies on depth 17 in ~17 s
-  (mimics bait it, acid punishes standing still). Reveal radius is down to 2.6 m, the first mimic
-  depth lost its bombers, and later waves get +0.35 s grace — but a human-tuned pass is wanted.
-- **THE BURROWER IS STILL A DOME FROM ABOVE.** It reads better than R13 but at 44 degrees you see
-  carapace, not creature. It needs a top-down-readable silhouette (spine ridge + visible wake).
-- **NO ELITE PORTRAIT OR TIMER** — the objective line now carries "ELITE WARDEN ·" in orange, but
-  there is no marker over the crowned foe itself when it is off-screen.
-- **THE FAR WALL IS STILL THE FLATTEST THING IN THE FRAME** (unchanged since R12): even mid-value
-  brick, no relief, no grime, no cornice.
-- **CORNER FRAMING IS STILL BAD** — the room clamp caps the solver, so depth 20 fights happen with
-  a wall across the left third. The honest fix is architectural.
-- **THE DEATH BEAT IS STILL A FREEZE** and the hero is still a stack of boxes (no outline pass).
-- **NO TOUCH OR GAMEPAD SUPPORT, NO DIFFICULTY OPTIONS** (unchanged since R11).
-- **DEPTH 1 IS STILL ~12 SECONDS** for a good player.
+## What is still weak (honest, for round 15)
+- **THE NEW HEALTH NUMBERS ARE UNTUNED BY HAND.** I scaled by eye and measured with a bot that
+  never misses. A human will feel the knight (9 HP) and the bulwark (16 HP) as sponges at depth 14
+  and the necro's raised skeletons as a stall. Every family needs a real pass.
+- **THE FRAMING IS STILL THE WORST THING IN THE GAME.** At 9.15 m the knight is a third of the
+  frame height, the room clamp lets a pillar or a wall take the left third (depth 6 shot), and in
+  a quiet room the bottom 40% is bare floor. This has been "the honest fix is architectural" since
+  R13 and nobody has done it.
+- **BOUNTIES ARE NOT YET A REWARD LOOP.** They pay plunder, but plunder is spent at the altar
+  between runs; there is no meta reward, no streak, no unlock tied to them, and the pick is
+  deterministic so you see the same two every retry. Rotate, and pay something permanent.
+- **NO DIFFICULTY OPTIONS, NO TOUCH OR GAMEPAD** (unchanged since R11). A player who loses at
+  depth 3 has only "retry" or "quit".
+- **THE FAR WALL IS STILL FLAT** (unchanged since R12): mid-value brick, no relief, no cornice.
+- **THE HERO IS STILL A STACK OF BOXES** and his sword is still longer than he is tall.
+- **THE DEATH BEAT IS STILL A FREEZE.**
+- **ELITES STILL HAVE NO OFF-SCREEN PORTRAIT** — the pips mark them in gold now, but the crowned
+  foe itself has no marker in the world when it is close.
+
+### R14b — the balance pass I could measure
+First pass made the late game *harder* than I found it (the bot died on depth 12 in 13 s both
+before and after, but a boss depth should not be a marathon). Second pass: boss health bumped only
+1.2x (kings 24, golems 36, colossus 42), **boss-depth escorts halved** (a boss is a duel plus a
+guard, not a duel plus a second depth), the fourth company only on NON-boss depths, and mercy
+invulnerability after a hit raised 1.25 s -> 1.75 s. Verified: depth 5 completes as BOSS SLAIN in
+28 s with the bounty tally on the panel, depth 1 wins in 21 s for a perfect bot, depth 2 runs past
+30 s, zero console errors on every route.
