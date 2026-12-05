@@ -6,7 +6,7 @@ approach, click the instant it STRIKES, then win a tension duel: hold to reel, e
 surges and RUNS, tap out weed snags, shoo the heron, chum your own line. Land it -> it thrashes
 in the net while the weigh-in card pays out. 21 trips, 15 species, 5 lures, endless session.
 
-## Rounds 1-14 (compressed)
+## Rounds 1-15 (compressed)
 - **R1 feel:** rod with a real reel + bend, per-state camera, readable fight, line durability,
   guaranteed biter, slow-mo catch. **R2 art:** procedural sky, water, bloom/grade, instanced
   trees, per-species models. **R3 content:** trips incl. ENDLESS, the HERON, WEED snags, trophy
@@ -24,80 +24,79 @@ in the net while the weigh-in card pays out. 21 trips, 15 species, 5 lures, endl
   fish rebuilt with painted skin maps + fin membranes + eyes, hairline line, forest wall.
 - **R13 content:** Mirror Carp DIVES, Mud Lurker AMBUSHES, Glass Darter, CHUM (E), RISING WATER
   bonus, the DIVE that inverts the duel, `set` goal type, trips 18-21.
-- **R14 goals/readability:** BONUS objective on every trip (+400, saved), visible rises
-  (slick + big ring + leaping fish), duel camera re-centred, angler repainted rust, level
-  select rebuilt as a scrolling flex column, HUD spacing.
+- **R14 goals/readability:** BONUS objective on every trip (+400, saved), visible rises, duel
+  camera re-centred, angler repainted rust, level select rebuilt, HUD spacing.
+- **R15 polish:** angler rebuilt as a person (arms/legs/hat/face), the fight camera became a
+  FIXED anchor so the angler is never lost, the tension gauge was rewritten (scale on the
+  TRACK + needle + live number), the level-select grid got the spare pixels, the trophy
+  close-up moved side-on, `#demo` actually plays, ENTER works on every panel.
 
-## Round 15 (this round) — FULL PLAYTHROUGH POLISH
-### The 10 worst problems, seen in screenshots (start, select, ready, charge, cast, wait,
-### strike, fight x3, dive, snag, trophy close-up, win, lose, trip 21, 20 s bot run)
-1. **The angler was the worst object in the game.** From the only camera you ever see him
-   from (behind) he was a rust capsule with two olive slabs taped on: a flat back plate wider
-   than his body, two horizontal strap slabs sticking out, no arms, no legs, egg head. He read
-   as a pile of furniture and he is in EVERY frame of the fight.
-2. **The duel camera lost the angler.** It was anchored to the lure direction, so every time
-   the fish changed lane the camera swung and the angler left the frame entirely — half of the
-   duels were framed on an empty pier.
-3. **The power / tension gauge was unreadable.** The gradient was painted on the FILL, so at
-   20 % it was green and at 90 % it was a full rainbow: the colour carried no information.
-   There was no needle (the `#bartick` element existed but was never updated) and the value
-   label sat outside a clipped container so it never rendered at all.
-4. **Level select wasted the screen.** The grid got ~155 px of 720 because the lure row and
-   the trophy shelf ate it; a card was always cut in half at the fold and the text was 8 px.
-5. **The trophy close-up was a top-down blimp.** Camera 40° above the net, 2.5 m out: the fish
-   filled a third of the frame as a featureless silver loaf, every fin hidden behind its own
-   back, blown out by the sun.
-6. **`#demo` did not demo anything.** It set `G.auto=true` but never started a trip, so the
-   page just sat on the title screen. Any CI/harness run proved nothing.
-7. **No keyboard entry point.** ENTER did nothing on the title, the select screen or the result
-   panels, and the title screen never mentioned a key at all.
-8. **The fight console's state word and the bar said the same thing twice** in two different
-   colours with no visual link, and the surge/run/dive states recoloured the fill with inline
-   styles that fought the gradient.
-9. **Popups were dark plates with dark text** over dark trees ("GOOD HOOKSET +75" was nearly
-   invisible at 20 m out).
-10. **The start screen was a wall of prose** with no hint that a mouse, a space bar or any key
-    would do anything.
+## Round 16 (this round) — BUGS, CONTROLS, CAMERA, GAME FEEL
+### The 10 worst problems, seen in screenshots (title, select, ready, aim, charge, cast,
+### wait x4, bite, fight x4, run, land-leap, trophy flop x3, weigh-in card, trip 16, 40 s bot runs)
+1. **A hard crash during every fight.** My own R16 edit introduced `S.size` inside
+   `updateFish` where only `SPECIES[f.sp]` exists: `ReferenceError: S is not defined` fired
+   every frame from the moment a fish was hooked, which froze the state machine, killed the
+   HUD and stopped the camera. Found only because the bot run prints page errors.
+2. **You could not see the fish you were dueling.** The hooked fish sat under an opaque water
+   surface with a 0.38-opacity silhouette; at 8-12 m the duel was played entirely blind on a
+   bar. There was no wake, no churn and no tell on the surface.
+3. **The first ten seconds showed nothing to aim at.** The target ring, the arc dots and the
+   metre label all appeared only AFTER the mouse went down. Before that: an empty lake, an
+   angler with his back to you and no idea what the mouse was for.
+4. **The ready camera stood 3.3 m behind the angler at chest height.** His back filled a third
+   of the frame and hid the exact water you were about to cast into.
+5. **Popup soup in the top right.** Combo chip + "NEW LAKE RECORD!" + "+190" + the weigh-in
+   card + the LINES row all occupied the same 400x250 px, unreadable and fighting each other.
+6. **The tension number was unreadable.** "46" and "81 !!" were bare dark text printed on top
+   of a bright green-to-red gradient — the single most-read number in the game was invisible.
+7. **There was no landing net in the reward shot.** The prop existed but was a 34 cm hoop 60 cm
+   behind the angler, at the wrong world position; the fish landed on bare planks in front of
+   a blown-out sun glare, which is why every trophy shot read as "green banana on decking".
+8. **Ripples blew out into a 300 px white crescent.** `fishWake` was a pure-white ADDITIVE
+   ring at 0.55 opacity growing to 1.18x its radius; one cast splash painted a hard white
+   hook shape across the lower right of the frame.
+9. **The fight camera still lost the angler.** A 32 % pier blend at fov 48 pushed him off the
+   LEFT edge of most duels, so half the fights were framed on an empty pier again.
+10. **The wind-up rod was a flagpole.** With the wider camera, ROD_BACK 0.55 rad stood the
+    2.3 m rod almost vertical out of the top of the frame while charging.
 
 ### What I changed
-- **Angler rebuilt as a person** (whole block rewritten): shoulders + collar, tapered flannel
-  torso, wader bib and braces (two narrow strips instead of slabs — the crate is gone), belt +
-  buckle, hip satchel, jointed arms (shoulder pivot -> upper arm -> elbow -> forearm -> cuff ->
-  hand) that now actually reach the rod grip and pump while reeling, wader legs with knees,
-  rounded boot toes, a neck, a shaped skull with a jaw, brows, nose and beard, and a brimmed
-  hat with a band. `ARM_R_REST/ARM_L_REST` drive the reel pump.
-- **Fight camera is now a FIXED anchor** on the right of the pier (px*3.55, y 3.05, z PIERZ+4.55,
-  fov 48) looking at a 32 % blend of fish and pier. The angler, the bent rod, the line, the fish
-  and the sunset are in every duel frame regardless of which lane the fish runs to.
-- **Gauge rewritten:** the scale is painted on the TRACK (`#barscale`, always readable), the fill
-  is a translucent wash that tints by verb (`hot` = surge, `cool` = run/dive), a glowing white
-  **needle** tracks the value, and a live **number** is printed on the bar (`MAX` / `!!` at the
-  red line). One `setBar(pct,hot)` writes all of it; the inline gradient overrides are gone.
-- **Level select:** panel 860 -> 1000 px and shorter, the trophy shelf moved UNDER the Back
-  button, cards 158 -> 215 px minimum (3 readable columns), goal text 8 -> 9 px, grid keeps
-  every spare pixel (min-height 180).
-- **Trophy close-up** is side-on at net height and pulled back (3.15 m, fov 40) — the fish reads
-  as a fish, not a blimp, and the net and the deck are in shot.
-- **`#demo` starts trip 1** so an unattended run actually plays.
-- **ENTER** starts / advances from the title, the trip list, the win panel and the lose panel;
-  SPACE on the title also casts off. A key legend line sits under CAST OFF.
-
-Verified with shot.mjs: zero console errors on load, `#all`, trips 1 / 8 / 21, level select,
-charge (needle), cast, wait + shadow meter, strike, fight, surge/run bar tint, trophy card,
-win panel, lose panel, and a 20 s `#demo` bot run.
+- **Fixed the crash** (`SPECIES[f.sp]` in the hooked-fish wake) and added `window.DBG`
+  (`auto/st/cast/hook/levels`) so shot.mjs can drive a real trip: `auto:<ms>,<level>,<every>`
+  now walks a level end to end and prints the state every 1.5 s. That is how the crash was caught.
+- **The fight is now readable.** A hooked fish emits a foam wake 16x/s, its surface silhouette
+  is forced to 0.60 opacity and 1.5x scale for the whole duel, and it rides at +0.17 instead of
+  +0.30 so its belly stays wet instead of hovering.
+- **The aim guide is always on.** In `ready` a dim ghost target ring sits on the water 15 m out
+  and slides with the mouse; charging tightens it (4 m annulus instead of a 9 m smudge),
+  brightens it to 0.85-1.0 and adds the arc + metre label.
+- **Ready/charge camera** pulled back over the right shoulder (3.05, 3.05, 52.2 / fov 58) —
+  the angler now sits on the left third and the whole casting lane is open.
+- **Popups** are capped at two and moved to a fixed lane on the LEFT third (x 190-470), clear
+  of the top chips, the card and the console.
+- **Gauge number** now rides in a dark pill with an amber border; the bar is 2 px taller.
+- **A real landing net** on the deck at the exact world point the fish lands: rubber rim,
+  a nearly transparent mesh bag (an opaque one HID the fish), a shaft and a grip lying back
+  along the planks. Both trophy cameras raised and eased back (fov 38).
+- **Ripples** are soft blue-white at 0.30 opacity growing 0.82x, and the fight churn is tinted.
+- **Fight camera** looks 44 % at the pier at fov 53: angler, rod, line and fish in one frame.
+- **ROD_BACK 0.55 -> 0.30.** The ghost ring also had to be lifted 0.34 m off the mean water
+  surface and warmed to cream — at the mean level the 0.3 m swell swallowed it completely
+  when you aimed straight down the lake, which is the DEFAULT aim.
 
 ### Still weak (start next round here)
-- **The weigh-in card is still text only** — no fish portrait, no size-vs-record bar. The
-  3-D hero shot and the flat card do not talk to each other.
+- **The leap camera is the worst shot in the game.** The landed fish arcs over the angler's
+  HEAD as a blown-out white blob against the sun. It needs its own framing that keeps the sun
+  behind the lens and the pier in the bottom of the frame.
+- **The trophy fish is still washed out.** Facing the low sun it renders as a silver pancake;
+  the species colour is gone. Needs a fill light or a less specular skin on the net shot.
 - **The wait is still one button.** No wind drift, no way to steer the lure toward a rise;
-  the rises are visible now but you still cannot swim your lure to them.
-- **No per-species fight personalities.** Every fish still runs the same surge/run/dive script
-  with different numbers; a pike that only surges in bursts and a carp that feints are the
-  obvious depth pass.
+  5-8 s of nothing with a 6 px bobber in the middle of the frame.
+- **The hint line goes stale.** "DEEP WATER — trophy species bite out here" survives from the
+  charge into the wait, because `update._deepHint` is only written in the charge branch.
+- **No per-species fight personalities.** Every fish runs the same surge/run/dive script.
+- **The HUD top row is still four disconnected chips** with dead space in the timer.
+- **The level-select cards are cramped** and the last visible row is cut mid-card.
 - **Star thresholds have never been traced** for trips 18-21 and the +400 bonus shifts them.
-- **The rise leaper is still a dark ellipsoid**, not a fish shape.
-- **Fish colour at distance** is still washed out for the darkest species (Mud Lurker).
-- **No records/stats screen** (totals, best trip, completion %) outside the select shelf.
-- **No music melody**; the pad is a drone shared by every trip.
-- **The HUD top row is still four disconnected chips**; a single unified console would read
-  better and free space for the bonus line.
+- **No records/stats screen**; the rise leaper is still a dark ellipsoid.

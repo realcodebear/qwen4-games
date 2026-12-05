@@ -164,7 +164,7 @@
      green and at 90% it was also a full rainbow — the number meant nothing. The scale
      is now painted on the TRACK (always readable), the fill is a translucent wash and
      a bright needle + live number marks the value. */
-  #barbg{height:21px;background:rgba(6,11,19,.9);border:1px solid rgba(255,190,110,.28);
+  #barbg{height:23px;background:rgba(6,11,19,.9);border:1px solid rgba(255,190,110,.28);
     overflow:hidden;position:relative;box-shadow:inset 0 2px 6px rgba(0,0,0,.7),0 4px 14px rgba(0,0,0,.4)}
   #barscale{position:absolute;inset:0;opacity:.55;
     background:linear-gradient(90deg,#2f7a3a 0%,#69d06e 34%,#ffd257 62%,#ff8a3c 80%,#ff3d2a 100%)}
@@ -184,10 +184,13 @@
     background:#fff8e0;border-radius:2px;box-shadow:0 0 10px #fff,0 0 20px rgba(255,190,90,.9);
     transition:left .04s linear}
   /* printed ON the bar: #barbg clips its overflow, so a label above it never showed */
+  /* R16 · the number sat as bare text on top of a bright gradient and vanished.
+     It now rides in a dark pill ABOVE the bar, riding the needle. */
   #barval{position:absolute;top:50%;left:0%;transform:translate(-50%,-50%);font-family:Verdana,sans-serif;
     font-size:10px;font-weight:bold;letter-spacing:1px;color:#fff8e0;
-    text-shadow:0 1px 2px #000,0 0 6px #000,0 0 3px #000;
-    transition:left .04s linear;white-space:nowrap}
+    background:rgba(4,9,16,.94);border:1px solid rgba(255,200,130,.55);border-radius:9px;
+    padding:1px 8px 2px;line-height:13px;
+    transition:left .04s linear;white-space:nowrap;z-index:3}
   #barval.danger{color:#ff8f7a}
   /* the STRIKE call: a compact lit plate pinned beside the bobber, not a giant
      gold word shouting across the horizon */
@@ -1519,15 +1522,6 @@ const ARM_R_REST=1.16,ARM_L_REST=.72;
   const latch=new THREE.Mesh(new THREE.BoxGeometry(.07,.07,.03),new THREE.MeshStandardMaterial({color:0xd8b45a,metalness:.7,roughness:.4}));
   latch.position.set(0,0,-.14); tbox.add(latch);
   tbox.position.set(-.72,.12,.30); tbox.rotation.y=.5; player.add(tbox);
-  // a landing net lying flat on the deck planks
-  const netM=new THREE.MeshStandardMaterial({color:0x6b5a3c,roughness:.9});
-  const hoop=new THREE.Mesh(new THREE.TorusGeometry(.17,.02,5,14),netM);
-  hoop.position.set(.62,.035,.62); hoop.rotation.x=Math.PI/2; player.add(hoop);
-  const mesh=new THREE.Mesh(new THREE.CircleGeometry(.165,12),
-    new THREE.MeshStandardMaterial({color:0x2c3a2a,roughness:1,transparent:true,opacity:.55}));
-  mesh.position.set(.62,.03,.62); mesh.rotation.x=-Math.PI/2; player.add(mesh);
-  const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,.5,5),netM);
-  shaft.position.set(.62,.035,1.02); shaft.rotation.x=Math.PI/2; player.add(shaft);
   player.traverse(o=>{if(o.isMesh)o.castShadow=true;});
   player.position.set(0,1.0,46.6);   // dock tip, facing lake centre (-z)
   player.rotation.y=0;               // model faces -z by construction
@@ -1535,7 +1529,10 @@ const ARM_R_REST=1.16,ARM_L_REST=.72;
 }
 /* rod: pivot at the hands, two segments that bend under load.
    rotation.x: -1.15 = out over the water, +0.35 = wound back over the shoulder */
-const ROD_REST=-1.15,ROD_BACK=0.55,ROD_FWD=-1.62;
+// R16 · the wind-up was 0.55 rad: with the wider camera the 2.3 m rod stood almost
+// vertical out of the top of the frame. 0.30 rad loads the rod back without it
+// becoming a flagpole.
+const ROD_REST=-1.15,ROD_BACK=0.30,ROD_FWD=-1.62;
 const rodPivot=new THREE.Group(); rodPivot.position.set(.34,1.18,-.18); player.add(rodPivot);
 const rodMat=new THREE.MeshStandardMaterial({color:0x3a2a1c,roughness:.55,metalness:.25});
 const rodSeg1=new THREE.Mesh(new THREE.CylinderGeometry(.028,.048,2.3,7),rodMat);
@@ -2039,7 +2036,9 @@ const ripples=[];
 let rNext=0;
 /* white churn that follows a hooked fish so it is never lost in the water */
 function fishWake(x,z,sc){
-  ripple(x,z,sc*1.45,.5,0xffffff);
+  // R16 · this was a pure-white additive ring: at scale it blew into a 300 px
+  // white crescent across the frame. Soft blue-white, and it grows less.
+  ripple(x,z,sc*1.05,.5,0xcfeaf5);
   if(Math.random()<.6)spawnP(x+rand(-.3,.3),.10,z+rand(-.3,.3),rand(-.3,.3),rand(.3,.9),rand(-.3,.3),0xeaf8fc,.30,.45,7);}
 function ripple(x,z,max=3,dur=1.1,color=0xcfe8f0){
   const r=ripples[rNext]; rNext=(rNext+1)%ripples.length;
@@ -2047,7 +2046,7 @@ function ripple(x,z,max=3,dur=1.1,color=0xcfe8f0){
   r.m.material.color.setHex(color); r.t=0;r.dur=dur;r.max=max;r.m.visible=true;}
 function updateRipples(dt){
   for(const r of ripples){ if(r.t<r.dur){ r.t+=dt; const k=r.t/r.dur;
-    r.m.scale.setScalar(Math.max(.05,(.18+k)*r.max)); r.m.material.opacity=.55*(1-k)*(1-k);
+    r.m.scale.setScalar(Math.max(.05,(.14+k*.82)*r.max)); r.m.material.opacity=.30*(1-k)*(1-k);
   } else r.m.visible=false; }}
 
 /* ---------- rain (storm) & fireflies (night) ---------- */
@@ -2387,6 +2386,10 @@ function updateFish(dt,t){
       let op=(f.state==='landed'?0:.38*k)+.04;
       // THE APPROACH IS THE GAME: a wandering fish is a hint, a fish coming for your
       // lure is a bold dark silhouette that grows as it closes.
+      // R16 · the hooked fish is the whole duel and its silhouette was the faintest
+      // thing on screen. While a fish is ON, its shadow is bold and it never fades.
+      if(f.state==='hooked'){op=.60;
+        if(Math.random()<dt*16)fishWake(f.x,f.z,1.1+SPECIES[f.sp].size*.35);}
       if(f.state==='attract'||f.state==='inspect'||f.state==='bite'||f.state==='lurk'){
         op=Math.max(op,f.state==='lurk'?.62:.26+.46*near);
         if(Math.random()<dt*7)spawnP(f.x+rand(-.5,.5),.05,f.z+rand(-.5,.5),0,rand(.1,.35),0,
@@ -2395,9 +2398,10 @@ function updateFish(dt,t){
       // fade it out and clamp its size so the water never turns into debris
       const dcamS=Math.hypot(f.x-camera.position.x,f.z-camera.position.z);
       op*=clamp((dcamS-4)/7,0,1);
-      f.sh.material.opacity=Math.min(op,.55);
+      f.sh.material.opacity=Math.min(op,.72);
       f.sh.visible=f.sh.material.opacity>.02;
-      const sw=SPECIES[f.sp].size*(f.state==='attract'||f.state==='inspect'||f.state==='bite'||f.state==='lurk'?1.35:1);
+      const sw=SPECIES[f.sp].size*(f.state==='attract'||f.state==='inspect'||f.state==='bite'||f.state==='lurk'?1.35:1)
+        *(f.state==='hooked'?1.5:1);
       f.sh.scale.set(3.4*sw,1,1.7*sw);
     }
     if(SPECIES[f.sp].glow){ // golden koi sparkle trail
@@ -2425,6 +2429,15 @@ const G={
   chum:2, riseHot:0, rises:0,
 };
 window.G=G; // debug
+/* ---------- test hooks: shot.mjs `auto:<ms>,<level>` and `eval:` drive these ---------- */
+window.DBG={
+  auto(on,lv){G.auto=!!on;if(lv!==undefined&&lv!=='')startLevel(+lv);},
+  st(){const F=G.fight;return G.mode+' '+G.state+' lv'+G.level+' score'+G.score+' caught'+G.caught+
+    ' time'+Math.round(G.timeLeft)+' lives'+G.lives+(F.sp?' ['+F.sp+' d'+F.dist.toFixed(1)+' t'+Math.round(F.tension)+']':'');},
+  cast(p){G.power=clamp(p,0,1);G.pwDir=0;},
+  hook(){hookFish();},
+  levels(){return LEVELS.length;}
+};
 
 /* palette apply */
 function applyPal(name){
@@ -2605,23 +2618,26 @@ const livePops=[];
 function popup(txt,wx,wy,wz,color){
   const t=G.t;
   for(let i=livePops.length-1;i>=0;i--)if(t-livePops[i].t>1.4)livePops.splice(i,1);
-  if(livePops.length>=3)return;                                // never a wall of text
+  // R16 · two at a time, and NEVER on the right: the weigh-in card lives there and
+  // the top-right is where the LINES / COMBO chips are. A pile of four plates over
+  // the HUD was the noisiest thing in the frame.
+  if(livePops.length>=2)return;
   _lp.set(wx,wy,wz).project(camera);
   const d=document.createElement('div');d.className='pop';d.textContent=txt;
   if(color)d.style.color=color;
   // world-anchored, but pushed clear of the centre where the fish swims, then
   // stacked downward until it clears every popup already on screen
   let sx=(_lp.x*.5+.5)*innerWidth, sy=(-_lp.y*.5+.5)*innerHeight;
-  const cx=innerWidth*.5;
-  if(Math.abs(sx-cx)<200) sx=cx+(sx>=cx?1:-1)*215;
-  sx=clamp(sx,140,innerWidth-140);
-  let sy2=clamp(sy-46,150,innerHeight-240);
+  // a fixed lane on the LEFT third of the frame: over open water and the pier, clear
+  // of the top chips, the weigh-in card on the right and the fight console below
+  sx=clamp(sx,190,Math.min(470,innerWidth*.42));
+  let sy2=clamp(sy-46,186,innerHeight-250);
   for(let pass=0;pass<5;pass++){
     let hit=false;
-    for(const p of livePops) if(Math.abs(p.y-sy2)<40&&Math.abs(p.x-sx)<230){hit=true;sy2+=44;}
+    for(const p of livePops) if(Math.abs(p.y-sy2)<46){hit=true;sy2+=52;}
     if(!hit)break;
   }
-  sy2=clamp(sy2,150,innerHeight-150);
+  sy2=clamp(sy2,186,innerHeight-190);
   livePops.push({x:sx,y:sy2,t});
   d.style.left=sx+'px'; d.style.top=sy2+'px';
   document.body.appendChild(d);
@@ -3119,6 +3135,36 @@ $('btnMenu2').onclick=()=>{AU.ui();$('lose').classList.add('hidden');showSelect(
 const PIERZ=46.6;
 /* the landing net on the deck: where every caught fish ends up, in front of you */
 const NETX=0.80,NETY=1.12,NETZ=47.85;
+/* R16 · there was no net in the reward shot at all — the old one was a 34 cm hoop
+   60 cm behind the angler, invisible at the camera distance the fish is filmed from.
+   A proper rubber landing net now lies flat exactly where the fish lands, so the
+   hero shot has a subject to sit in and the pier reads as a fished-from pier. */
+{
+  const net=new THREE.Group();
+  const rimM=new THREE.MeshStandardMaterial({color:0x2f3a34,roughness:.55,metalness:.35});
+  const hoop=new THREE.Mesh(new THREE.TorusGeometry(.52,.035,6,26),rimM);
+  hoop.rotation.x=Math.PI/2; hoop.position.y=.10; net.add(hoop);
+  // the bag: a shallow cone of dark mesh, open at the top
+  // R16 · an opaque bag HID the fish it was built to hold. The mesh is now a hint
+  // of netting: you see the fish lying in the hoop, not a brown bowl.
+  const bag=new THREE.Mesh(new THREE.CylinderGeometry(.51,.30,.26,22,1,true),
+    new THREE.MeshStandardMaterial({color:0x22302a,roughness:1,side:THREE.DoubleSide,
+      transparent:true,opacity:.24,depthWrite:false}));
+  bag.position.y=-.10; net.add(bag);
+  const base=new THREE.Mesh(new THREE.CircleGeometry(.30,20).rotateX(-Math.PI/2),
+    new THREE.MeshStandardMaterial({color:0x16211c,roughness:1,transparent:true,opacity:.5}));
+  base.position.y=-.23; net.add(base);
+  // a short handle lying back along the planks toward the angler
+  const han=new THREE.Mesh(new THREE.CylinderGeometry(.028,.032,.92,7),
+    new THREE.MeshStandardMaterial({color:0x5a4530,roughness:.85}));
+  han.rotation.x=Math.PI/2; han.position.set(0,.06,.96); net.add(han);
+  const grip=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.24,7),
+    new THREE.MeshStandardMaterial({color:0x241a12,roughness:.9}));
+  grip.rotation.x=Math.PI/2; grip.position.set(0,.06,1.32); net.add(grip);
+  net.position.set(NETX,NETY-.02,NETZ);
+  net.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  scene.add(net);
+}
 const camPos=new V3(2.2,3.2,52),camLook=new V3(0,1.2,38);
 const _wantPos=new V3(),_wantLook=new V3();
 let camFov=55,wantFov=55,camSnap=0,camLastSt='',camSnapWanted=false;
@@ -3135,8 +3181,10 @@ function updateCamera(dt){
     const kk=clamp(G.trophy.t/1.0,0,1);
     // R15: side-on at net height — the old top-down angle squashed the fish into a
     // blimp and hid every fin behind its own back.
-    setCam(_tmpA.set(NETX+3.15-kk*.25, NETY+1.00, NETZ+3.05),
-           _tmpB.set(NETX-.35,NETY+.02,NETZ-.20), 40);
+    // R16 · raised and eased back: at net height the deck planks filled the bottom
+    // half of the frame and the fish sat behind the rim of the net.
+    setCam(_tmpA.set(NETX+3.05-kk*.20, NETY+2.05, NETZ+2.45),
+           _tmpB.set(NETX-.45,NETY+.06,NETZ-.25), 38);
     const cut=camLastSt!=='trophy'; camLastSt='trophy'; if(cut)camSnap=1;
     camSnapWanted=cut;
     camPos.lerp(_wantPos,camSnap?1:1-Math.pow(.02,dt));
@@ -3171,8 +3219,14 @@ function updateCamera(dt){
     const aim=G.aimYaw||0;
     // while charging, tilt up and back so the wound-back rod NEVER leaves the frame
     const ch=(st==='charge')?G.power:0;
-    setCam(_tmpA.set(2.15+Math.sin(aim)*.6,2.62+ch*.22,49.9+ch*2.2),
-           _tmpB.set(-.55+Math.sin(aim)*7,1.45+ch*1.3,39.5-Math.cos(aim)*2),52+ch*9);
+    // R16 · pulled back over the angler's RIGHT shoulder and widened. The old anchor
+    // stood 3.3 m behind him at chest height, so his back filled a third of the frame
+    // and hid the exact water you are about to cast into. Now: the angler sits on the
+    // left third, the rod arcs across the frame and the whole casting lane is open.
+    // R16 · 3.45 instead of 3.05: at chest height the pier RAIL swallowed the ghost
+    // target ring whenever you aimed straight down the lake.
+    setCam(_tmpA.set(3.05+Math.sin(aim)*.7,3.45+ch*.26,52.2+ch*1.6),
+           _tmpB.set(-1.15+Math.sin(aim)*7,1.30+ch*1.1,37.0-Math.cos(aim)*2),58+ch*7);
   }else if(st==='cast'){
     setCam(_tmpA.set(2.8,3.6,52.4),_tmpB.set(lerp(0,lx,.45),lerp(2.6,1.1,clamp(G.castT*1.6,0,1)),lerp(42,lz,.5)),50);
   }else if(st==='wait'||st==='bite'){
@@ -3230,8 +3284,11 @@ function updateCamera(dt){
     // half the duels had no angler in shot at all. Fixed anchor = he is always there.
     const side=3.55+near*.20;
     const jit=(F.reeling&&!F.surging)?0.018:0;   // reel vibration in the lens
+    // R16 · the look target was 32% pier / 68% fish at fov 48, which pushed the
+    // angler off the LEFT edge of every duel. 44% pier + a wider lens keeps the
+    // whole angler, the bent rod and the fish in one frame.
     setCam(_tmpA.set(px*side+rand(-1,1)*jit, 3.05-near*.12+surge*.06+rand(-1,1)*jit, PIERZ+4.55),
-           _tmpB.set(lerp(lx,0,.32), 1.02+near*.06, lerp(lz,PIERZ,.32)), 48-near*5+surge*2);
+           _tmpB.set(lerp(lx,0,.44), 1.02+near*.06, lerp(lz,PIERZ,.44)), 53-near*5+surge*2);
   }else if(st==='land'){
     // THE PAYOFF: a low camera beside the deck that follows the leap and then holds
     // a close-up on the fish thrashing in the net — the reward moment shows THE FISH.
@@ -3240,8 +3297,8 @@ function updateCamera(dt){
           fz=G.land?G.land.fish.g.position.z:lz;
     if(G.land&&G.land.phase==='flop'){
       const kk=clamp(G.land.t/1.15,0,1);
-      setCam(_tmpA.set(NETX+2.55-kk*.25, NETY+.95, NETZ+2.40),
-             _tmpB.set(NETX-.20,NETY+.02,NETZ-.15), 40);
+      setCam(_tmpA.set(NETX+2.70-kk*.20, NETY+1.80, NETZ+2.20),
+             _tmpB.set(NETX-.25,NETY+.06,NETZ-.18), 38);
     }else{
       setCam(_tmpA.set(2.9-ux*1.0+px*2.4, 2.9, PIERZ-uz*1.0+pz*2.4+4.6),
              _tmpB.set(lerp(fx,NETX,.45),lerp(fy,1.7,.55),lerp(fz,NETZ,.45)),44);
@@ -3402,7 +3459,9 @@ function updateFight(dt){
   // the hooked fish rides at the surface, half out of the water, thrashing
   // rides HIGH at the surface, belly out — the water is 90% opaque, so a fish that
   // sits at the surface line is invisible and the fight reads as nothing
-  f.g.position.set(x,surf+.30+S.size*.11+leapH+(F.surging?.12:0),z);
+  // R16 · +0.30 floated the fish clear of the water like a hovered model; +0.17 keeps
+  // its flank out of the surface film while its belly stays wet
+  f.g.position.set(x,surf+.17+S.size*.09+leapH+(F.surging?.12:0),z);
   // THE FIGHT HAS TO BE READABLE: the model's head points along local +X, so the
   // heading is solved from the CAMERA every frame — the fish always presents its
   // flank to the lens (never a nose-on green ball) and only waggles ±0.42 rad.
@@ -3678,6 +3737,27 @@ function update(dt){
       G.aimYaw=lerp(G.aimYaw,clamp(G.mouseNX,-1,1)*.85,dt*6);
       rodPivot.rotation.x=lerp(rodPivot.rotation.x,ROD_REST+Math.sin(t*1.3)*.03,dt*5);
       rodBend.rotation.x=lerp(rodBend.rotation.x,Math.sin(t*1.1)*.02,dt*5);
+      // R16 · the target ring used to appear only AFTER you pressed the mouse, so the
+      // first ten seconds showed an empty lake and no idea where the lure would land.
+      // A dim ghost ring now marks a mid-distance cast and slides with the mouse.
+      if(aimRing2&&aimLabel){
+        const gt=castTarget(15,G.aimYaw);
+        const gr=Math.hypot(gt.x,gt.z-PIERZ);
+        if(gr>40){gt.x*=40/gr;gt.z=PIERZ+(gt.z-PIERZ)*40/gr;}
+        aimRing2.visible=true;
+        // +0.34 above the mean surface: the swell is ~0.3 m and a ring lying at the
+        // mean level disappears under the crests
+        aimRing2.position.set(gt.x,waterH(gt.x,gt.z,t)+.34,gt.z);
+        // R16 · a pale blue ring at 0.6 vanished against the sun-glitter water.
+        // Warm cream at full strength: the eye finds the cast lane instantly.
+        const gs=(1.15+Math.sin(t*2.4)*.05);
+        aimRing2.scale.set(gs,1,gs);
+        aimRing2.rotation.y=t*.35;
+        aimRing2.material.opacity=.88;
+        aimRing2.material.color.setHex(0xfff2d8);
+        aimLabel.visible=false;
+      }
+      if(aimRing)aimRing.visible=false;
       break;}
     case 'charge':{
       G.power+=G.pwDir*dt/0.85;
@@ -3703,8 +3783,10 @@ function update(dt){
         aimRing.material.color.setHex(G.power>.86?0xff8f6a:0xffd79a);
         aimRing2.visible=true;
         aimRing2.position.set(tgt.x,waterH(tgt.x,tgt.z,t)+.07,tgt.z);
-        const s2=(1.5+G.power*1.2)*(1+Math.sin(t*3)*.05);aimRing2.scale.set(s2,1,s2);
-        aimRing2.material.opacity=.55+.35*G.power;
+        // R16 · a 9 m ring read as a smudge on bright water; a tight 4 m annulus
+        // with a hard dark stroke is the thing your eye actually locks onto
+        const s2=(1.05+G.power*.42)*(1+Math.sin(t*3)*.05);aimRing2.scale.set(s2,1,s2);
+        aimRing2.material.opacity=.85+.15*G.power;
         aimRing2.rotation.y=t*.6;
         aimRing2.material.color.setHex(dist>15?0xbff4ff:0xffe0b0);
         const mDist=Math.round(dist);
@@ -3799,7 +3881,7 @@ function update(dt){
         if(k>.55&&Math.random()<dt*30)burst(new V3(f.g.position.x,f.g.position.y,f.g.position.z),1,0xffd257,.9,.35,.9,-1);
         if(k>=1){ // ---- IT IS LANDED: the flop, the spray, the shake of the net ----
           G.land.phase='flop'; G.land.t=0;
-          f.g.position.set(NETX,NETY,NETZ); f.g.rotation.set(0,0.95,0);
+          f.g.position.set(NETX,NETY+.11,NETZ); f.g.rotation.set(0,0.95,0);
           AU.splash(true); AU.tick();
           G.shake=.34; G.hitstop=.06; flash(.16);
           burst(new V3(NETX,NETY+.1,NETZ),30,0xdff2f8,2.6,.34,.8,8,1.3);
@@ -3810,7 +3892,7 @@ function update(dt){
         G.land.t+=dt;
         const s=Math.exp(-G.land.t*3.2), th=Math.sin(G.land.t*22)*s;
         f.g.scale.set(0.98+th*.10,0.98-th*.12,0.98+th*.08);
-        f.g.position.set(NETX+th*.05,NETY+Math.abs(th)*.05,NETZ);
+        f.g.position.set(NETX+th*.05,NETY+.11+Math.abs(th)*.05,NETZ);
         f.g.rotation.z=th*.22; f.g.rotation.y=0.95+th*.5;
         f.g.userData.tail.rotation.y=th*1.2;
         if(Math.random()<dt*22)burst(new V3(NETX+rand(-.3,.3),NETY-.05,NETZ+rand(-.3,.3)),1,0xcfe8f0,.7,.22,.6,7);
