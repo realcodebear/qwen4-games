@@ -53,9 +53,18 @@ canvas{display:block;position:fixed;inset:0}
   padding:3px 9px;border-radius:20px;border:2px solid rgba(255,196,110,.4);color:#ffd166;
   background:rgba(20,10,5,.6)}
 #bar{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);width:58%;max-width:680px;z-index:4}
-#track{height:15px;background:linear-gradient(rgba(20,10,5,.8),rgba(38,20,10,.8));
-  border:2px solid rgba(255,196,110,.55);border-radius:9px;overflow:hidden;position:relative;
-  box-shadow:0 3px 12px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,220,160,.18)}
+/* ROUND 12: the run bar was a bare orange strip. It is now a brass-railed progress rail
+   with the four stage gates marked on it, so you can always see how much of the run is
+   left and which stage you are in. */
+#track{height:18px;background:linear-gradient(rgba(16,8,4,.9),rgba(44,23,11,.9));
+  border:2px solid rgba(255,196,110,.6);border-radius:10px;overflow:hidden;position:relative;
+  box-shadow:0 4px 16px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,220,160,.25),
+  inset 0 -6px 10px rgba(0,0,0,.5)}
+#ticks{position:absolute;inset:0;pointer-events:none}
+#ticks i{position:absolute;top:-2px;bottom:-2px;width:3px;margin-left:-1px;
+  background:linear-gradient(180deg,#ffe6ad,#c98a2e);border-radius:2px;
+  box-shadow:0 0 6px rgba(255,200,110,.9),0 0 0 1px rgba(0,0,0,.5)}
+#ticks i:nth-child(1){left:25%}#ticks i:nth-child(2){left:50%}#ticks i:nth-child(3){left:75%}
 #track::after{content:'';position:absolute;inset:0;pointer-events:none;
   background:repeating-linear-gradient(90deg,rgba(0,0,0,.32) 0 2px,rgba(0,0,0,0) 2px 16px)}
 #fill{height:100%;width:0%;background:linear-gradient(90deg,#c2531a,#ff8b3d 55%,#ffd166);
@@ -81,7 +90,9 @@ canvas{display:block;position:fixed;inset:0}
   text-shadow:0 0 10px #000;display:none}
 .screen{position:fixed;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;
   justify-content:center;text-align:center;padding:20px;
-  background:radial-gradient(ellipse at 50% 36%,rgba(30,12,3,.34),rgba(12,5,1,.72) 62%,rgba(8,3,1,.9))}
+  /* ROUND 12: the menu scrim was so dark that the whole 3D key-art behind it was invisible —
+     the "cinematic backdrop" was just black. Lighter now; the panels carry their own cards. */
+  background:radial-gradient(ellipse at 50% 34%,rgba(26,10,2,.20),rgba(12,5,1,.52) 60%,rgba(8,3,1,.80))}
 .hidden{display:none!important}
 h1{font-size:54px;letter-spacing:5px;color:#ffd166;text-shadow:0 5px 0 #7a2d06,0 10px 24px rgba(0,0,0,.7)}
 /* ROUND 10: the menu content is pinned to the top so the bottom third of the frame is
@@ -156,6 +167,11 @@ button.sm{font-size:15px;padding:8px 16px}
 #pmeta{font-size:12.5px;letter-spacing:1.4px;color:#e6c79c;margin-top:3px}
 #pmeta b{color:#ffd166}
 .tag{display:inline-block;font-size:12px;letter-spacing:2px;color:#ffb060;margin-bottom:6px}
+/* ROUND 12: the scorecard was eight rows of plain text floating over the running train,
+   so the planks and the wagons showed straight through the numbers. It is a real card now. */
+#pstats{background:linear-gradient(rgba(26,13,6,.80),rgba(13,6,2,.88));
+  border:2px solid rgba(255,180,100,.30);border-radius:12px;padding:12px 22px;margin-top:8px;
+  box-shadow:0 10px 30px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,220,160,.16)}
 </style></head><body>
 <div id="vig"></div><div id="veil"></div><div id="flash"></div><div id="goldflash"></div><div id="dustbar"></div>
 <div id="pop"></div><div id="edge">&#10162;</div>
@@ -175,7 +191,7 @@ button.sm{font-size:15px;padding:8px 16px}
   <div id="starpip"><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span></div>
   <div id="sbar"><div id="sfill"></div></div>
   <div><span id="goalv"></span></div><div id="best"></div><div id="pace">CRUISE</div></div>
-<div id="bar"><div id="track"><div id="fill"></div><div id="train">&#128666;</div></div>
+<div id="bar"><div id="track"><div id="fill"></div><div id="ticks"><i></i><i></i><i></i></div><div id="train">&#128666;</div></div>
   <div id="barlbl"><span id="lname">LEVEL 1</span><span id="distV">0 / 700 m</span></div></div>
 <div id="hint"></div>
 
@@ -243,6 +259,7 @@ import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 const ONE=new THREE.Vector3(1,1,1);
 const clamp=(v,a,b)=>v<a?a:(v>b?b:v);
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -502,6 +519,17 @@ function buildPost(){
   }catch(e){composer=null;}
 }
 buildPost();
+/* ROUND 12 — EVERY METAL IN THE GAME WAS FLAT. gold, the tank bands, the coal, the oil
+   slick, the wheels and the chains all had metalness 0.25-0.9 with no environment to
+   reflect, and a metal with nothing to reflect renders as a dead matte slab. A PMREM'd
+   room gives them something to bounce; `environmentIntensity` is kept low so the art
+   direction (one hard sun, one cool fill) still owns the lighting. */
+try{
+  const pmrem=new THREE.PMREMGenerator(renderer);
+  scene.environment=pmrem.fromScene(new RoomEnvironment(),0.06).texture;
+  scene.environmentIntensity=0.30;
+  pmrem.dispose();
+}catch(e){}
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);if(composer)composer.setSize(innerWidth,innerHeight);});
 
@@ -560,14 +588,31 @@ function wallTex(){
      into striped wallpaper — the horizontal beds were the loudest thing in the frame.
      Fewer, softer beds, and the vertical staining now comes from the vertex colours and
      from bold dark seams cut into the tile itself. */
-  for(let b=0;b<13;b++){
-    const y0=rnd(0,N),h=rnd(22,66),amp=rnd(2.5,8.0),fr=rndi(0,2),ph=rnd(0,6.3),
-          dark=Math.random()<0.62,a=rnd(.05,.15);
+  /* ROUND 12: seen from the deck at a grazing angle the v axis is squashed, so every
+     horizontal bed in the tile collapsed into a long thin streak and the cliff turned into
+     brushed wood veneer — the single worst thing in the frame. The beds are now a faint
+     whisper; the read comes from VERTICAL columns and fractures, which survive the angle. */
+  for(let b=0;b<7;b++){
+    const y0=rnd(0,N),h=rnd(30,88),amp=rnd(3.0,10.0),fr=rndi(0,1),ph=rnd(0,6.3),
+          dark=Math.random()<0.62,a=rnd(.03,.075);
     for(const o of [-N,0,N])band(y0+o,h,amp,fr,ph,dark,a);
-    if(Math.random()<0.45){ // lit ledge lip with a shadow underneath
-      for(const o of [-N,0,N]){band(y0+o+h,h*0.2,amp,fr,ph,false,rnd(.09,.2));
-        band(y0+o+h*1.3,h*0.45,amp,fr,ph,true,rnd(.05,.14));}
+    if(Math.random()<0.40){ // lit ledge lip with a shadow underneath
+      for(const o of [-N,0,N]){band(y0+o+h,h*0.2,amp,fr,ph,false,rnd(.06,.12));
+        band(y0+o+h*1.3,h*0.45,amp,fr,ph,true,rnd(.03,.09));}
     }
+  }
+  /* ROUND 12: bold vertical columns — alternating bleached and stained panels running the
+     full height of the tile. At any camera angle these stay vertical, which is exactly the
+     cue a sandstone cliff needs and the one the old tile did not have. */
+  for(let i=0;i<11;i++){
+    const cw=rnd(26,84),cx=rnd(0,N);
+    const gg=x.createLinearGradient(cx,0,cx+cw,0);
+    const light=Math.random()<0.5;
+    const tn=light?'255,244,224,':'34,26,30,';
+    const a=rnd(.05,.16);
+    gg.addColorStop(0,'rgba('+tn+'0)');gg.addColorStop(.5,'rgba('+tn+a.toFixed(2)+')');
+    gg.addColorStop(1,'rgba('+tn+'0)');
+    x.fillStyle=gg;x.fillRect(cx-cw*0.2,0,cw*1.4,N);
   }
   // ROUND 7: far fewer, far bolder vertical fractures. 70 hairlines made the cliff look
   // like corduroy; a dozen dark seams make it look like sandstone.
@@ -580,12 +625,12 @@ function wallTex(){
     x.lineTo(sx+sw+rnd(-24,24),N);x.lineTo(sx+rnd(-24,24),N);x.closePath();x.fill();
   }
   for(let pass=0;pass<2;pass++){
-    for(let i=0;i<(pass?6:11);i++){
-      x.strokeStyle=pass?'rgba(255,246,228,'+rnd(.05,.13).toFixed(2)+')'
-                        :'rgba(38,32,42,'+rnd(.20,.46).toFixed(2)+')';
-      x.lineWidth=rnd(2.4,6.5);
-      x.beginPath();let px=rnd(0,N),py=rnd(-60,N);x.moveTo(px,py);
-      for(let j=0;j<9;j++){px+=rnd(-4,4);py+=rnd(20,60);x.lineTo(px,py);}
+    for(let i=0;i<(pass?10:20);i++){
+      x.strokeStyle=pass?'rgba(255,246,228,'+rnd(.05,.14).toFixed(2)+')'
+                        :'rgba(34,28,38,'+rnd(.24,.58).toFixed(2)+')';
+      x.lineWidth=rnd(pass?1.6:3.0,pass?3.4:8.5);
+      x.beginPath();let px=rnd(0,N),py=rnd(-80,N);x.moveTo(px,py);
+      for(let j=0;j<9;j++){px+=rnd(-5,5);py+=rnd(20,60);x.lineTo(px,py);}
       x.stroke();
     }
   }
@@ -602,6 +647,94 @@ function bedTex(){
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;return t;
 }
 const BEDTEX=bedTex();
+/* ROUND 12 — THE DECK WAS A FLAT COLOUR. Eleven rounds of art direction and the surface
+   the player looks at 90 % of the time was one solid orange fill. This is a real plank
+   deck: crosswise boards with dark seams, nail heads, splits, sun-bleached crown, oil
+   stains and rust bleed from the spikes. */
+function deckTex(){
+  const N=512;const c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d');
+  const PL=6;                       // 6 boards per tile
+  const bw=N/PL;
+  for(let b=0;b<PL;b++){
+    const y0=b*bw;
+    const base=[ '#8a5c38','#7a4e2f','#94663f','#6f4527','#8f6039','#75492c'][b%6];
+    x.fillStyle=base;x.fillRect(0,y0,N,bw);
+    // grain: long soft streaks along the board
+    for(let i=0;i<70;i++){
+      x.strokeStyle='rgba('+(Math.random()<.5?'52,32,18,':'190,150,105,')+rnd(.05,.22).toFixed(2)+')';
+      x.lineWidth=rnd(.7,2.6);
+      const yy=y0+rnd(3,bw-3);x.beginPath();x.moveTo(rnd(-40,N),yy);
+      let px=rnd(0,N),py=yy;
+      for(let k=0;k<7;k++){px+=rnd(20,70);py=yy+rnd(-2.2,2.2);x.lineTo(px,py);}
+      x.stroke();
+    }
+    // bleached crown + weathered ends
+    const g=x.createLinearGradient(0,y0,0,y0+bw);
+    g.addColorStop(0,'rgba(255,228,190,.16)');g.addColorStop(.5,'rgba(0,0,0,0)');
+    g.addColorStop(1,'rgba(30,16,8,.24)');
+    x.fillStyle=g;x.fillRect(0,y0,N,bw);
+    // butt joint somewhere along the board
+    const jx=rnd(0,N);
+    x.fillStyle='rgba(24,12,6,.55)';x.fillRect(jx,y0,2.5,bw);
+    x.fillStyle='rgba(255,224,186,.10)';x.fillRect(jx+2.5,y0,2,bw);
+    // seam shadow + highlight
+    x.fillStyle='rgba(18,9,4,.72)';x.fillRect(0,y0+bw-3,N,3.5);
+    x.fillStyle='rgba(255,226,186,.10)';x.fillRect(0,y0+N*0,bw*0+0+bw-6,N,2);
+    x.fillStyle='rgba(255,226,186,.09)';x.fillRect(0,y0,N,1.6);
+    // nail heads at both ends of the board
+    for(const nx of [jx-9,(jx+13)%N]){
+      for(const ny of [y0+bw*0.22,y0+bw*0.78]){
+        x.fillStyle='rgba(28,18,12,.85)';x.beginPath();x.arc(nx,ny,2.6,0,7);x.fill();
+        x.fillStyle='rgba(230,205,170,.35)';x.beginPath();x.arc(nx-0.7,ny-0.8,1.1,0,7);x.fill();
+      }
+    }
+    // splits
+    if(Math.random()<.55){
+      x.strokeStyle='rgba(20,10,5,.6)';x.lineWidth=rnd(1,2.2);
+      const sy=y0+rnd(6,bw-6);x.beginPath();let px=jx;
+      for(let k=0;k<6;k++){px+=rnd(18,48);x.lineTo(px,sy+rnd(-3,3));}x.stroke();
+    }
+  }
+  // tar / oil stains and rust bleed pooled on the deck
+  for(let i=0;i<26;i++){
+    const r=rnd(20,90),gx=rnd(0,N),gy=rnd(0,N);
+    const gg=x.createRadialGradient(gx,gy,0,gx,gy,r);
+    const tn=Math.random()<.5?'rgba(30,18,10,':'rgba(150,72,28,';
+    gg.addColorStop(0,tn+rnd(.10,.30).toFixed(2)+')');gg.addColorStop(1,tn+'0)');
+    x.fillStyle=gg;x.beginPath();x.arc(gx,gy,r,0,7);x.fill();
+  }
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
+}
+const DECKTEX=deckTex();
+/* rust + grime decal that lies on the planks: gives every wagon a different story */
+function stainTex(seed){
+  const N=128;const c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d');
+  const s=seed*13.7;
+  for(let i=0;i<20;i++){
+    const gx=(Math.sin(s+i*2.1)*0.5+0.5)*N,gy=(Math.sin(s*1.7+i*3.3)*0.5+0.5)*N;
+    const r=rnd(10,40),gg=x.createRadialGradient(gx,gy,0,gx,gy,r);
+    gg.addColorStop(0,'rgba(60,26,10,'+rnd(.22,.5).toFixed(2)+')');gg.addColorStop(1,'rgba(60,26,10,0)');
+    x.fillStyle=gg;x.beginPath();x.arc(gx,gy,r,0,7);x.fill();
+  }
+  for(let i=0;i<7;i++){
+    x.fillStyle='rgba(120,52,18,'+rnd(.12,.3).toFixed(2)+')';
+    const px=rnd(0,N),pw=rnd(3,12);
+    x.fillRect(px,0,pw,N);
+  }
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+}
+const STAINTex=[stainTex(1),stainTex(2),stainTex(3)];
+/* a decal plane geometry with UVs baked in world units, cached by size */
+const UVGC=new Map();
+function uvPlane(w,l,su,sv){
+  const k=w.toFixed(1)+'_'+l.toFixed(1)+'_'+su+'_'+sv;let g=UVGC.get(k);
+  if(!g){g=new THREE.PlaneGeometry(w,l);g.rotateX(-Math.PI/2);
+    const uv=g.attributes.uv;
+    for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*su,uv.getY(i)*sv);
+    uv.needsUpdate=true;UVGC.set(k,g);}
+  return g;
+}
 
 /* ---- lights ---- */
 const hemi=new THREE.HemisphereLight(0xbfd8ff,0x6b4a2f,0.65);scene.add(hemi);
@@ -610,8 +743,14 @@ const hemi=new THREE.HemisphereLight(0xbfd8ff,0x6b4a2f,0.65);scene.add(hemi);
 const fill=new THREE.DirectionalLight(0x9fc4ff,0.62);fill.position.set(-26,30,-6);scene.add(fill);
 const sun=new THREE.DirectionalLight(0xffe0b0,2.3);
 sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
-const sc=sun.shadow.camera;sc.near=1;sc.far=150;sc.left=-24;sc.right=24;sc.top=20;sc.bottom=-20;
-sun.shadow.bias=-0.0006;sun.shadow.normalBias=0.035;sun.shadow.radius=2;
+/* ROUND 12 — THE SHADOWS NEVER EXISTED. Eleven rounds of `castShadow` flags and a 2048 map
+   produced nothing at all, because the ortho shadow frustum was sized here and never
+   committed: three.js never calls updateProjectionMatrix() on a light's shadow camera, so
+   it kept the OrthographicCamera defaults (-1..1, 0.1..2000) — a 2x2 unit box floating at
+   the light. Everything rendered ambient-flat and every object floated off its surface. */
+const sc=sun.shadow.camera;sc.near=1;sc.far=170;sc.left=-30;sc.right=30;sc.top=36;sc.bottom=-36;
+sc.updateProjectionMatrix();
+sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.05;sun.shadow.radius=3;
 scene.add(sun);scene.add(sun.target);
 const rim=new THREE.DirectionalLight(0xffb98a,1.0);rim.position.set(-24,14,10);scene.add(rim);scene.add(rim.target);
 /* ROUND 10: the +x cliff was a near-black slab filling 40% of the frame. One fill from -x
@@ -705,6 +844,30 @@ function buildSky(pal){
     cy.position.y=90+i*70;
     G.add(cy);SKY.clouds.push({m,t,sp:0.0009+i*0.0007});
   }
+  /* ROUND 12 — THE SKY WAS AN EMPTY PALE WEDGE. Between the two cliffs the only thing in
+     the frame was a bare gradient, so the vanishing point had no depth and no horizon.
+     Three rings of hazy butte silhouettes sit just above the horizon line, each a different
+     distance and a different amount of atmospheric wash: the far wall of the whole world. */
+  SKY.ridges=[];
+  for(let ring=0;ring<3;ring++){
+    const R=430+ring*95,H=34+ring*26;
+    const seg=220,pos=[],idx=[];
+    for(let i=0;i<=seg;i++){
+      const a=i/seg*6.283185;
+      const n=fbm(i*0.09+ring*17)*1.0+fbm(i*0.31+ring*5)*0.42;
+      const top=Math.max(2,Math.round(n*3.2)/3.2*H*0.9+H*0.22);
+      const x=Math.cos(a)*R,z=Math.sin(a)*R;
+      pos.push(x,-30,z, x,top,z);
+    }
+    for(let i=0;i<seg;i++){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setIndex(idx);
+    const hazeC=new THREE.Color(pal.haze).lerp(new THREE.Color(pal.mid),0.25+ring*0.22);
+    const m=new THREE.MeshBasicMaterial({color:hazeC,side:THREE.DoubleSide,fog:false,
+      transparent:true,opacity:0.92-ring*0.16,depthWrite:false});
+    const q=new THREE.Mesh(g,m);q.renderOrder=-2+ring;G.add(q);SKY.ridges.push(q);
+  }
   return G;
 }
 const sunSprite=new THREE.Sprite(new THREE.SpriteMaterial({map:SOFT,color:0xffffff,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,opacity:0.8}));
@@ -734,6 +897,7 @@ function applyPal(pal){
   fill.intensity=night?0.95:1.25;fill.color.set(pal.hemiSky);
   fill2.intensity=night?0.55:0.95;fill2.color.set(pal.rimCol);
   pLamp.intensity=night?3.4:0;pLamp.distance=night?24:0;
+  scene.environmentIntensity=night?0.16:0.32;
   sunSprite.material.color.set(pal.sun);
   sunSprite.scale.setScalar(night?26:34);
   sunHalo.material.color.set(pal.hor);
@@ -875,20 +1039,88 @@ function updateSpeedLines(dt,cz,sp,danger){
   slGeo.attributes.position.needsUpdate=true;slGeo.attributes.color.needsUpdate=true;
 }
 
+/* ==================== ROUND 12: THE AIR WAS EMPTY ============================
+   Eleven rounds and the canyon had no atmosphere at all: no floating grit, no shafts of
+   light, nothing between the camera and the cliffs, so every frame read as two flat
+   surfaces with a train on them. This adds a pooled field of sunlit dust motes that the
+   rider tears through, plus a handful of additive light shafts raking down the gorge from
+   the sun. Both are recycled in a box that follows the player — no allocation, no cost. */
+const MOTES=520;
+const moGeo=new THREE.BufferGeometry();
+const moPos=new Float32Array(MOTES*3),moPh=new Float32Array(MOTES);
+for(let i=0;i<MOTES;i++){moPh[i]=rnd(0,6.283);moPos[i*3]=0;moPos[i*3+1]=-999;moPos[i*3+2]=0;}
+moGeo.setAttribute('position',new THREE.BufferAttribute(moPos,3));
+const moMat=new THREE.PointsMaterial({map:SOFT,color:0xffd9a8,size:0.19,transparent:true,
+  opacity:0.0,depthWrite:false,blending:THREE.AdditiveBlending,sizeAttenuation:true,fog:true});
+const motes=new THREE.Points(moGeo,moMat);motes.frustumCulled=false;scene.add(motes);
+function updateMotes(dt,cz,sp){
+  moMat.opacity=lerp(moMat.opacity,0.34,1-Math.exp(-dt/0.6));
+  const cx=camera.position.x,cy=camera.position.y+1.2;
+  for(let i=0;i<MOTES;i++){
+    const i3=i*3;
+    let x=moPos[i3],y=moPos[i3+1],z=moPos[i3+2];
+    if(y<-50||z<cz-14||z>cz+78||Math.abs(x-cx)>34||Math.abs(y-cy)>20){
+      // recycle: mostly ahead of the lens so the grit streams past you
+      x=cx+rnd(-26,26);y=cy+rnd(-9,13);z=cz+rnd(-10,74);
+      moPos[i3]=x;moPos[i3+1]=y;moPos[i3+2]=z;continue;
+    }
+    moPh[i]+=dt*1.7;
+    moPos[i3]=x+Math.sin(moPh[i])*dt*0.5-sp*dt*0.10;
+    moPos[i3+1]=y+Math.cos(moPh[i]*0.7)*dt*0.35-dt*0.22;
+    moPos[i3+2]=z-sp*dt*1.05;
+  }
+  moGeo.attributes.position.needsUpdate=true;
+}
+/* ---- light shafts: long additive quads raking down from the sun across the gorge ---- */
+const shafts=new THREE.Group();scene.add(shafts);
+const shaftList=[];
+(function buildShafts(){
+  const m=new THREE.MeshBasicMaterial({map:SOFT,color:0xffd9a0,transparent:true,opacity:0,
+    depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,fog:false});
+  for(let i=0;i<7;i++){
+    const q=new THREE.Mesh(new THREE.PlaneGeometry(1,1),m.clone());
+    q.scale.set(rnd(7,15),rnd(46,72),1);
+    q.rotation.z=rnd(-0.5,-0.24);q.rotation.y=rnd(-0.5,0.5);
+    shaftList.push({m:q,ph:rnd(0,6.283),sp:rnd(0.25,0.6)});
+    shafts.add(q);
+  }
+})();
+function updateShafts(dt,cz){
+  const k=SKY.shaft===undefined?1:SKY.shaft;
+  for(let i=0;i<shaftList.length;i++){
+    const s=shaftList[i],q=s.m;
+    q.position.set(-13+Math.sin(i*2.1)*8,17+Math.cos(i*1.7)*4,cz+30+i*26);
+    q.rotation.z=-0.36+Math.sin(S.t*s.sp+s.ph)*0.05;
+    q.material.opacity=(0.030+0.026*Math.sin(S.t*0.55+s.ph))*k;
+  }
+}
+
 /* ============================ MATERIALS / GEO ============================ */
 const M={
-  deck:new THREE.MeshStandardMaterial({color:0xb05c26,roughness:0.9}),
-  deckB:new THREE.MeshStandardMaterial({color:0x8a3f22,roughness:0.9}),
-  deckC:new THREE.MeshStandardMaterial({color:0x9c6a3a,roughness:0.9}),
+  /* ROUND 12: the deck was the same orange as the cliffs, so the frame was one hue from
+     edge to edge and the rider's cream coat barely separated from the planks. The wagon
+     bodies are now darker and cooler — weathered hardwood — which pushes the sunlit
+     sandstone, the gold loot and the rider forward in the picture. */
+  deck:new THREE.MeshStandardMaterial({color:0x8a5a3c,roughness:0.9}),
+  deckB:new THREE.MeshStandardMaterial({color:0x6d4229,roughness:0.9}),
+  deckC:new THREE.MeshStandardMaterial({color:0x9a6a42,roughness:0.9}),
+  deckTop:new THREE.MeshStandardMaterial({map:DECKTEX,color:0xe8dac8,roughness:0.94}),
+  stain:STAINTex.map(t=>new THREE.MeshBasicMaterial({map:t,transparent:true,opacity:0.5,
+    depthWrite:false,color:0x8a6a4e})),
+  deckTint:new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.16,depthWrite:false}),
   iron:new THREE.MeshStandardMaterial({color:0x3a2a26,roughness:0.72,metalness:0.4}),
-  rust:new THREE.MeshStandardMaterial({color:0x9c4520,roughness:0.85,metalness:0.2}),
+  /* ROUND 12: the telegraph masts were the loudest repeating shape in the frame — bright
+     red crosses every 25 m. They are oxidised iron now. */
+  rust:new THREE.MeshStandardMaterial({color:0x6e3a24,roughness:0.9,metalness:0.25}),
   tank:new THREE.MeshStandardMaterial({color:0x2f6d78,roughness:0.5,metalness:0.4}),
   // brass fittings on the loco and the tanks. Emissive is kept near zero: at a grazing
   // camera angle an emissive strip blooms into a lightsaber that read as a rendering bug.
   tankband:new THREE.MeshStandardMaterial({color:0xd8a24e,roughness:0.5,metalness:0.55,
     emissive:0xff9a28,emissiveIntensity:0.10}),
   // ROUND 6: a *painted* deck-edge stripe. Flat, matte, always legible, never blooms.
-  trim:new THREE.MeshStandardMaterial({color:0xf2dcab,roughness:0.95,metalness:0.0}),
+  /* ROUND 12: the curb stripe was near-white, so two blazing white lines ran the whole
+     length of the consist and pulled the eye off the action. It is a painted ochre now. */
+  trim:new THREE.MeshStandardMaterial({color:0xd0a86a,roughness:0.95,metalness:0.0}),
   crate:new THREE.MeshStandardMaterial({color:0xc88a3e,roughness:0.95}),
   crate2:new THREE.MeshStandardMaterial({color:0x8e5f22,roughness:0.95}),
   // the handrail: a polished rail caught the sun at a grazing angle and burned a white
@@ -970,7 +1202,7 @@ function hazTex(){
   const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');
   // ROUND 7: a weathered painted stripe, not caution-tape yellow. Desaturated ochre with
   // worn charcoal so it reads at speed without screaming.
-  x.fillStyle='#c8973c';x.fillRect(0,0,64,64);
+  x.fillStyle='#b28a3e';x.fillRect(0,0,64,64);
   for(let i=0;i<90;i++){x.fillStyle='rgba(70,50,28,'+rnd(.05,.2).toFixed(2)+')';
     x.fillRect(rnd(0,64),rnd(0,64),rnd(2,12),rnd(1,4));}
   x.strokeStyle='#241a12';x.lineWidth=9;
@@ -1078,11 +1310,16 @@ const Z0=-300,Z1=3050,WALLX=31;   // ROUND 11: 27 -> 31, a slice more sky over t
            buttress cores, pale bleached columns. Those are added here: two stain frequencies
            that depend almost entirely on z (so they run top to bottom) plus a per-column
            bleach term. This is the single biggest change to how the gorge reads. */
-        const stain=0.80+0.20*Math.sin(wz*0.63+fbm(wz*0.028+off)*9.0+q*1.6);
-        const fine=0.90+0.10*Math.sin(wz*2.55+fbm(wz*0.085+off*2)*15.0+q*0.9);
-        const bleach=0.88+0.24*fbm(wz*0.043+off*5.5);
-        const ao=0.66+0.34*Math.pow(clamp(q*2.4,0,1),0.55);      // contact darkening low down
-        const k=ao*(0.80+tone*0.22)*(0.90+0.10*cr)*(0.92+0.16*lip)*(0.96+0.10*q)
+        /* ROUND 12: the horizontal `cr` band term was still the loudest vertical-to-height
+           variation left on the face, so it is cut to a whisper; the buttress-core term
+           (a function of z only) takes over and carries the read. */
+        const stain=0.74+0.26*Math.sin(wz*0.63+fbm(wz*0.028+off)*9.0+q*1.6);
+        const fine=0.88+0.12*Math.sin(wz*2.55+fbm(wz*0.085+off*2)*15.0+q*0.9);
+        const bleach=0.80+0.34*fbm(wz*0.043+off*5.5);
+        const core=0.78+0.30*Math.pow(fbm(wz*0.12+off*7.1),1.4);  // dark buttress cores
+        const ao=0.62+0.38*Math.pow(clamp(q*2.4,0,1),0.55);       // contact darkening low down
+        const k=ao*(0.80+tone*0.22)*(0.95+0.05*cr)*(0.94+0.10*lip)*(0.96+0.10*q)
+          *core
           *stain*fine*bleach*1.16;
         // lit face warm, shaded face cool — the cheapest possible depth cue
         if(lit)col.push(k*1.06,k*0.985,k*0.90);else col.push(k*0.90,k*0.965,k*1.11);
@@ -1296,12 +1533,30 @@ function makeCar(kind,ci,plain){
   // deck + frame (per-car colour so the cars read as separate wagons)
   const skins=[M.deck,M.deckB,M.deckC];
   const sk=skins[ci%3];
+  /* ROUND 12: every plank surface gets a real textured top plate with world-scale UVs,
+     plus one or two rust/grime decals so no two wagons look identical. */
+  const deckPlate=(z0,z1,tint)=>{
+    const L=z1-z0;if(L<=0.05)return;
+    const m=new THREE.Mesh(uvPlane(halfW*2,L,1.35,L/3.1),M.deckTop);
+    m.position.set(0,0.014,(z0+z1)/2);m.receiveShadow=true;g.add(m);
+    const n=1+(ci%2);
+    for(let i=0;i<n;i++){
+      const st=new THREE.Mesh(new THREE.PlaneGeometry(rnd(2.4,4.4),rnd(2.4,5.2)),
+        M.stain[(ci+i)%3]);
+      st.rotation.x=-Math.PI/2;st.rotation.z=rnd(0,6.3);
+      st.position.set(rnd(-halfW+1.2,halfW-1.2),0.026,rnd(z0+1.2,Math.max(z0+1.3,z1-1.2)));
+      st.renderOrder=1;g.add(st);
+    }
+    if(tint){const t=new THREE.Mesh(uvPlane(halfW*2,L,1,L),M.deckTint);
+      t.position.set(0,0.008,(z0+z1)/2);t.renderOrder=-1;g.add(t);}
+  };
   if(kind==='trestle')addBox(g,M.tie,halfW*2,0.34,1.9,0,-0.17,0.95,false);
   else if(hole){
     addBox(g,sk,halfW*2,0.34,hole[0],0,-0.17,hole[0]/2,false);
     addBox(g,sk,halfW*2,0.34,len-hole[1],0,-0.17,(hole[1]+len)/2,false);
+    deckPlate(0,hole[0],1);deckPlate(hole[1],len,1);
   }
-  else if(kind!=='trestle')addBox(g,sk,halfW*2,0.34,len,0,-0.17,len/2,false);
+  else if(kind!=='trestle'){addBox(g,sk,halfW*2,0.34,len,0,-0.17,len/2,false);deckPlate(0,len,1);}
   // deep dark underframe so the wagon reads as a thick object, not a plank
   if(solidDeck){
     addBox(g,M.iron,halfW*2*0.96,1.15,len*0.985,0,-0.9,len/2,false);
@@ -2614,7 +2869,7 @@ function frame(now){
   camera.updateProjectionMatrix();
   // lights follow
   sun.position.set(P.x+SUN_DIR.x*52,SUN_DIR.y*52,P.z+SUN_DIR.z*52);
-  sun.target.position.set(P.x,0,P.z+6);sun.target.updateMatrixWorld();
+  sun.target.position.set(P.x,0,P.z+13);sun.target.updateMatrixWorld();
   // fill light trails the camera from behind so nothing in front of us is a black cut-out
   rim.position.set(P.x-18,13,P.z-16);rim.target.position.set(P.x,1,P.z+14);rim.target.updateMatrixWorld();
   fill2.position.set(P.x-15,7,P.z-16);fill2.target.position.set(P.x,2,P.z+14);fill2.target.updateMatrixWorld();
@@ -2632,7 +2887,9 @@ function frame(now){
     _pv.set(P.x+p.ox,P.y+2.05+p.t*0.55,P.z+5.0).project(camera);
     let sx=(_pv.x*0.5+0.5)*innerWidth, sy=(-_pv.y*0.5+0.5)*innerHeight;
     // a narrow band around the rider: never the sky, never under the progress bar
-    let ty=clamp(sy,innerHeight*0.40,innerHeight*0.58)-p.slot*32;
+    /* ROUND 12: clamped to the vertical middle, so every pop-up landed on the deck the
+       player was reading. They now sit in the upper third, over the far deck and the sky. */
+    let ty=clamp(sy,innerHeight*0.24,innerHeight*0.40)-p.slot*32;
     for(let tries=0;tries<6;tries++){
       let clash=false;
       for(const q of pops){if(q===p)continue;
@@ -2675,12 +2932,15 @@ function updateIdle(dt){
      the rider 36 deg off axis — he was half cut off by the right edge of the frame on every
      screen. The lens is now back on the centreline, further behind and a little higher, so
      he is a clean silhouette in the lower third with the whole consist running away. */
-  camera.position.set(pk?-5.2:7.8+Math.sin(t)*0.5,(pk?7.6:2.85)+Math.sin(t*0.7)*0.16,
-    P.z-(pk?15.5:10.4)+Math.cos(t)*0.5);
-  camera.lookAt(pk?-0.4:2.8,pk?0.6:1.25,P.z+(pk?30:22));
-  camera.fov=pk?60:62;camera.updateProjectionMatrix();
+  /* ROUND 12: the old menu rig put the rider under the LEVEls button at the right edge. He
+     now stands clear in the lower-left third with the whole consist running away behind
+     him, and the lens is a little lower so the canyon walls frame him. */
+  camera.position.set(pk?-5.2:-6.6+Math.sin(t)*0.5,(pk?7.6:2.35)+Math.sin(t*0.7)*0.16,
+    P.z-(pk?15.5:11.6)+Math.cos(t)*0.5);
+  camera.lookAt(pk?-0.4:-1.6,pk?0.6:1.55,P.z+(pk?30:26));
+  camera.fov=pk?60:58;camera.updateProjectionMatrix();
   camPos.copy(camera.position);
-  camLook.set(pk?-0.4:2.8,pk?0.6:1.45,P.z+(pk?30:22));
+  camLook.set(pk?-0.4:-1.6,pk?0.6:1.7,P.z+(pk?30:26));
   renderer.toneMappingExposure=1.34;
   sun.position.set(SUN_DIR.x*52,SUN_DIR.y*52,P.z+SUN_DIR.z*52);
   sun.target.position.set(0,0,P.z+6);sun.target.updateMatrixWorld();
@@ -2689,6 +2949,7 @@ function updateIdle(dt){
   S.dist=P.z-6;
   const dz=15*dt;
   placeSky(P.z,dz);
+  updateMotes(dt,camera.position.z,15);updateShafts(dt,camera.position.z);
   for(const d of decor)scrollDecor(d,P.z,dz);
   for(const c of cars)if(c.grp.userData.spin)for(const w of c.grp.userData.spin)w.rotation.x-=dz*1.4;
   // locomotive rides ahead of the player on the same train
@@ -3259,9 +3520,14 @@ function update(dt){
     it.mesh.rotation.y+=dt*2.2;
     const wz=c.z0+it.z,dx=P.x-it.x,dz=P.z-wz;
     // the beacon fades out as it whooshes past so it never smears across the lens
-    const near=clamp((wz-camera.position.z-3)/14,0,1);
+    /* ROUND 12: the fade started only 3 m out, so a bag the rider was about to collect sat
+       a metre from the lens with a full-strength halo on it — a huge additive disc that
+       bloomed into a yellow ring around the rider's hat. The beacon now stays off until the
+       item is well clear of the camera. */
+    const near=clamp((wz-camera.position.z-13)/16,0,1);
     it.beam.visible=near>0.02;it.beam.scale.setScalar(0.4+near*0.6);
-    it.halo.material.opacity=0.10+near*0.34;
+    it.halo.material.opacity=0.05+near*0.38;
+    it.halo.visible=near>0.02;
     if(dx*dx+dz*dz<1.5&&Math.abs(P.y+0.9-it.y)<1.5){
       it.taken=true;c.grp.remove(it.mesh);
       if(it.kind==='whisky'){
@@ -3401,6 +3667,7 @@ function update(dt){
   // car wheel spin
   for(const c of cars)if(c.grp.userData.spin)for(const w of c.grp.userData.spin)w.rotation.x-=dz*1.4;
   updateSpeedLines(dt,camera.position.z,sp*(pace0>1.1?1.25:1),S.danger);
+  updateMotes(dt,camera.position.z,sp);updateShafts(dt,camera.position.z);
   if(goalMesh)goalMesh.position.y=Math.sin(S.t*3)*0.12;
   // HUD refresh (cheap)
   $('fill').style.width=(L.endless?(S.dist%1000)/10:clamp(S.dist/L.dist,0,1)*100).toFixed(1)+'%';
