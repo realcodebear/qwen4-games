@@ -246,7 +246,7 @@ h2{font-size:30px;margin:0 0 10px;color:#ffd9a0}
   <canvas id="map" width="190" height="190"></canvas>
   <div id="alert"></div>
   <div id="hint"></div>
-  <div id="soak"><div id="soakLbl">SOPRING BLAZE</div><div id="soakBar"><div id="soakFill"></div></div></div>
+  <div id="soak"><div id="soakLbl">SOAKING BLAZE</div><div id="soakBar"><div id="soakFill"></div></div></div>
   <div id="waterWrap">
     <div id="waterBar"><div id="waterFill"></div></div>
     <div id="waterLbl"><span>WATER TANK</span><b id="waterPct">100%</b></div>
@@ -381,9 +381,9 @@ const grade = new ShaderPass({
   // R15: the old gamma was under 1, which LIFTS the midtones — the exact opposite of what a
   // dusk city needs. It is now an S-curve (gamma > 1) with a smaller lift and a stronger
   // vignette, so the shadows go properly deep and the fire / lit windows keep the highlights.
-  uniforms:{tDiffuse:{value:null}, lift:{value:new THREE.Vector3(0.002,0.003,0.010)},
-    gamma:{value:new THREE.Vector3(1.03,1.02,1.07)}, gain:{value:new THREE.Vector3(1.08,1.01,0.99)},
-    sat:{value:1.20}, vig:{value:0.42}, warm:{value:0.58}},
+  uniforms:{tDiffuse:{value:null}, lift:{value:new THREE.Vector3(0.006,0.010,0.022)},
+    gamma:{value:new THREE.Vector3(1.05,1.03,1.10)}, gain:{value:new THREE.Vector3(1.09,1.00,0.96)},
+    sat:{value:1.24}, vig:{value:0.42}, warm:{value:0.72}},
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:['uniform sampler2D tDiffuse;uniform vec3 lift,gamma,gain;uniform float sat,vig,warm;varying vec2 vUv;',
     'void main(){',
@@ -392,10 +392,13 @@ const grade = new ShaderPass({
     // lift/gamma/gain
     ' c=lift+(c-lift*0.35)*gain;',
     ' c=pow(clamp(c,0.0,4.0),gamma);',
-    // split tone: warm the highlights, cool the shadows
+    // split tone: warm the highlights, cool the SHADOWS hard. R16: the cool side used to
+    // be only -10% blue, which is why a peach key turned everything peach. Shadows are now
+    // properly cyan-blue and the highlights properly amber, so the fire and the sunlit
+    // concrete are the only warm things left on screen.
     ' float l=dot(c,vec3(0.299,0.587,0.114));',
-    ' vec3 hi=vec3(1.06,0.985,0.90), lo=vec3(0.90,0.96,1.10);',
-    ' c*=mix(lo,hi,smoothstep(0.18,0.85,l)*warm*2.0);',
+    ' vec3 hi=vec3(1.10,0.99,0.86), lo=vec3(0.78,0.93,1.22);',
+    ' c*=mix(lo,hi,smoothstep(0.10,0.78,l)*clamp(warm*1.7,0.0,1.0));',
     // saturation around the luma
     ' c=mix(vec3(l),c,sat);',
     // vignette keeps the corners out of the way of the HUD
@@ -570,9 +573,15 @@ sun.shadow.camera.near=10; sun.shadow.camera.far=320; sun.shadow.bias=-0.0006;
 scene.add(sun);
 const hemi = new THREE.HemisphereLight(0x8a93c9, 0x5a4433, 0.75);
 scene.add(hemi);
-// cool fill from the camera side so the shaded faces of the towers never go pure black
-const fill = new THREE.DirectionalLight(0x9fb6ff, 0.5);
-fill.position.set(-80, 60, -70); scene.add(fill);
+// R16: the cool counter-light. This is the single biggest change of the round: every
+// shaded face of the city now reads BLUE against the warm key, which is what gives a dusk
+// frame any colour at all. It sits opposite the sun so it rims the far side of every tower.
+const fill = new THREE.DirectionalLight(0x7fb0ff, 1.35);
+fill.position.set(-90, 52, -78); scene.add(fill);
+// a soft sky bounce from above-behind-the-camera: lifts the street and the shaded roofs so
+// they read as concrete in open shade instead of mud
+const bounce = new THREE.DirectionalLight(0x9fc4ff, 0.45);
+bounce.position.set(-20, 100, 30); scene.add(bounce);
 
 // ---------- particle pools ----------
 const dropTex = canvasTex(32,64,(g,w,h)=>{
@@ -1359,13 +1368,20 @@ function buildCity(L){
   // every tower came out the same pale lavender and the fire could not beat it. The key is
   // stronger and the two ambient terms are cut by a third, so the sunlit faces stay hot,
   // the shaded faces fall into real shadow, and the bloom has something to grab.
-  sun.color.setHex(p.sun).lerp(new THREE.Color(0xfff0dc), 0.26); sun.intensity = p.si*2.55;
+  // R16: THE ORANGE MONOCHROME FIX. R15 made everything bright but left every light warm:
+  // key 0xffab6a @ 2.55, a warm hemi ground, a fill lerped 72% towards 0xffd8b0 and a warm
+  // grade. The result was peach on concrete, peach on roofs, peach on tarmac — one hue.
+  // The key is desaturated and calmer, and the FILL is now a real COUNTER-LIGHT: a cold
+  // sky-blue directional from the anti-sun side, strong enough that every shaded face is
+  // genuinely blue. Orange and blue now play against each other instead of blending.
+  sun.color.setHex(p.sun).lerp(new THREE.Color(0xffeede), 0.52); sun.intensity = p.si*2.05;
   sun.position.set(90, 70, 55);
-  hemi.color.setHex(p.hemiS); hemi.groundColor.setHex(p.hemiG); hemi.intensity = p.hi*0.98 + p.night*0.72;
-  // R11: the fill used to be a cool blue copy of the sky light, so every shadow-side tower
-  // went navy. It is now a warm bounce off the sunset — the face away from the sun still
-  // catches colour, which is what makes a dusk city read as dusk instead of night.
-  fill.color.setHex(p.hemiS).lerp(new THREE.Color(0xffd8b0), 0.72); fill.intensity = 0.60 + p.night*0.42;
+  hemi.color.setHex(p.hemiS); hemi.groundColor.setHex(p.hemiG); hemi.intensity = p.hi*0.95 + p.night*0.66;
+  fill.color.setHex(p.hemiS).lerp(new THREE.Color(0x7fb0ff), 0.62); fill.intensity = 1.70 + p.night*0.55;
+  // a third, very cool bounce straight down from the sky keeps the shaded ground from
+  // going muddy brown under an orange key
+  bounce.color.setHex(p.hemiS).lerp(new THREE.Color(0x9fc4ff), 0.55);
+  bounce.intensity = 0.62 + p.night*0.34;
   // R15: exposure came down for the daylight palettes (they were clipping to white) and up
   // a touch for night, where the lit windows and the fires are the only things that matter.
   renderer.toneMappingExposure = 1.10 + p.night*0.30;
@@ -1385,7 +1401,7 @@ function buildCity(L){
   const farTex = keep(groundTex(p));
   farTex.wrapS = farTex.wrapT = THREE.RepeatWrapping; farTex.repeat.set(26,26); farTex.anisotropy = 4;
   const far = new THREE.Mesh(new THREE.PlaneGeometry(2600,2600), ownGeo(new THREE.MeshStandardMaterial({
-    map:farTex, color:new THREE.Color(p.fog).lerp(new THREE.Color(0x8a705a), 0.62).multiplyScalar(1.3), roughness:1,
+    map:farTex, color:new THREE.Color(p.fog).lerp(new THREE.Color(0x6e6a70), 0.66).multiplyScalar(1.25), roughness:1,
     // the far plane sits OUTSIDE the shadow camera, so with lighting alone it went darker
     // than the city and read as a hole in the ground. A little fog-coloured emissive keeps
     // it at the same value as the hazed ground beyond it.
@@ -1404,7 +1420,10 @@ function buildCity(L){
   // street grid now carries its own faint sodium bounce (emissive from the same texture),
   // which lifts the tarmac to a readable dark grey without washing out the lamp pools.
   const gm = keep(new THREE.MeshStandardMaterial({map:gtex, color:0xd2ccc2, roughness:0.86, metalness:0.08,
-    emissiveMap:gtex, emissive:0x8a7355, emissiveIntensity:0.05+p.night*0.34})); gm.__own = true;
+    // R16: the street bounce was a warm sodium colour, which painted the whole city floor
+    // peach at altitude. Cool blue-grey keeps the tarmac reading as tarmac; the warm comes
+    // from the lamp pools on top of it.
+    emissiveMap:gtex, emissive:0x5d6a86, emissiveIntensity:0.12+p.night*0.34})); gm.__own = true;
   const ground = new THREE.Mesh(ownGeo(new THREE.PlaneGeometry(gw, gd)), gm);
   ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; world.add(ground);
 
@@ -2210,7 +2229,9 @@ function tryBucket(){
   shockwave(bx, srfY+0.3, bz, 13, 0xbfe8ff, 0.42);
   popup('BUCKET DROP!', bx, by+6, bz, 'big');
   const dropH = Math.max(3, by - 1.6 - srfY);
-  for(let i=0;i<190;i++){
+  // the roof it lands on gets SOAKED: a 16 m wet sheet spreading out under the heli
+  floodPatch(bx, srfY, bz, 15, false);
+  for(let i=0;i<150;i++){
     const a=Math.random()*Math.PI*2, rr=0.8+Math.random()*3.4;
     const spd = 14+Math.random()*12;
     splash.spawn(bx+Math.cos(a)*rr, by-1.6-Math.random()*dropH*0.5, bz+Math.sin(a)*rr,
@@ -2240,6 +2261,7 @@ function tryBucket(){
     f.prog = Math.min(1, f.prog + 0.80*eff);
     f.heat = Math.max(0, f.heat - 0.26*eff);
     hits++;
+    floodPatch(f.x, f.y, f.z, 11, true);
     for(let i=0;i<14;i++){
       const a=Math.random()*Math.PI*2;
       steam.spawn(f.x+Math.cos(a)*2, f.y+0.6, f.z+Math.sin(a)*2,
@@ -2502,7 +2524,7 @@ function updateHud(force){
   if(soaking){
     soakEl.style.opacity='1';
     $('soakFill').style.width = (workFire.prog*100).toFixed(0)+'%';
-    $('soakLbl').textContent = 'SOPRING BLAZE · '+Math.round(workFire.prog*100)+'%';
+    $('soakLbl').textContent = 'SOAKING BLAZE · '+Math.round(workFire.prog*100)+'%';
     // the tutorial line is dead weight (and dead pixels) the moment you are actually doing it
     const h=$('hint'); if(h && h.style.opacity!=='0') h.style.opacity='0';
   } else soakEl.style.opacity='0';
@@ -2595,7 +2617,10 @@ function endLevel(win, reason){
   } else {
     const doneCount = bonus.filter(o=>o.done).length;
     t.textContent = endless ? 'SIEGE OVERRUN' : 'MISSION FAILED'; t.className='lose';
-    st.innerHTML = starsHtml(0);
+    // R16: three grey empty stars read as "you were RATED zero", which is a weird thing to
+    // show a player who has never seen a rating. It is now a one-line "how to earn one"
+    // prompt, which is the whole point of the fail screen — one more try.
+    st.innerHTML = '<span style="font-size:15px;letter-spacing:2.5px;color:#8fa2c4;font-weight:800">NO RATING EARNED · BEAT THIS MISSION TO UNLOCK THE NEXT</span>';
     sc.innerHTML = 'SCORE <b>'+score+'</b>'+(endless?' <span class="bestold">best '+(save.best[levelIdx]||0)+'</span>':'');
     row('FIRES DOUSED', out+' / '+tot, out===tot);
     if(civs.length) row('CIVILIANS RESCUED', resc+' / '+civs.length, resc===civs.length);
@@ -3099,6 +3124,63 @@ const fanMat = new THREE.ShaderMaterial({transparent:true, depthWrite:false, ble
 const fanGeo = new THREE.ConeGeometry(3.0, 1.9, 22, 1, true); fanGeo.translate(0,0.95,0);
 const jetFan = new THREE.Mesh(fanGeo, fanMat);
 jetFan.visible = false; jetFan.frustumCulled = false; scene.add(jetFan);
+// R16: THE IMPACT READ. The jet still did not say "water is hitting THAT" because nothing on
+// the ground reacted except a few white dots. A dark, glossy, wind-streaked WET PATCH with a
+// bright splash rim sits on the surface under the column while you spray: from any angle, any
+// distance, you can see exactly where the water is landing and whether you are on the blaze.
+const wetMat = new THREE.ShaderMaterial({transparent:true, depthWrite:false, side:THREE.DoubleSide,
+  blending:THREE.NormalBlending,
+  uniforms:{t:{value:0}, a:{value:0}, hot:{value:0}},
+  vertexShader:'varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'uniform float t;uniform float a;uniform float hot;varying vec2 vU;'+
+   'float h2(vec2 p){return fract(sin(dot(p,vec2(37.1,111.7)))*43758.5453);}'+
+   'void main(){'+
+   ' vec2 q=vU-0.5; float r=length(q)*2.0;'+
+   // irregular edge so it never reads as a clean disc
+   ' float wob=0.86+0.14*sin(atan(q.y,q.x)*7.0+t*2.0)+0.08*sin(atan(q.y,q.x)*13.0-t*3.0);'+
+   ' float body=smoothstep(wob, wob*0.35, r);'+
+   // concentric ripples running out from the impact
+   ' float rip=0.5+0.5*sin(r*22.0-t*13.0);'+
+   ' float rim=smoothstep(0.55,1.0,r)*smoothstep(1.05,0.86,r);'+
+   ' float sp=h2(floor(vU*26.0)+floor(t*9.0));'+
+   // wet asphalt is DARKER and glossier than dry; the splash collar is bright
+   ' vec3 c=mix(vec3(0.08,0.14,0.24), vec3(0.52,0.74,1.00), rim*0.50+rip*0.20+sp*0.14);'+
+   ' c=mix(c, vec3(1.0,0.62,0.30), hot*0.55*body);'+       // steaming over a live blaze
+   ' float al=a*(body*0.72+rim*0.55);'+
+   ' if(al<0.01) discard;'+
+   ' gl_FragColor=vec4(c, clamp(al,0.0,0.85));}'});
+const wetGeo = new THREE.CircleGeometry(1, 26); wetGeo.rotateX(-Math.PI/2);
+const wetPatch = new THREE.Mesh(wetGeo, wetMat);
+wetPatch.visible = false; wetPatch.renderOrder = 3; scene.add(wetPatch);
+// R16: pooled FLOOD patches — a big wet sheet that spreads and fades over ~1.4 s. Used by the
+// bucket drop, which until now was only a cloud of white dots with no water on the ground.
+const floodPool = [];
+for(let i=0;i<5;i++){
+  const mat = wetMat.clone();
+  const mesh = new THREE.Mesh(wetGeo, mat);
+  mesh.visible = false; mesh.renderOrder = 3; scene.add(mesh);
+  floodPool.push({mesh, mat, t:0, life:0, r:1});
+}
+function floodPatch(x, y, z, r, warm){
+  let p = null; for(const q of floodPool) if(q.life<=0){ p=q; break; }
+  if(!p) p = floodPool[0];
+  p.t = 0; p.life = 1.5; p.r = r;
+  p.mesh.position.set(x, y+0.07, z);
+  p.mat.uniforms.hot.value = warm?1:0;
+  p.mesh.visible = true;
+}
+function updateFlood(dt, t){
+  for(const p of floodPool){
+    if(p.life<=0) continue;
+    p.t += dt;
+    const k = p.t/p.life;
+    if(k>=1){ p.life=0; p.mesh.visible=false; continue; }
+    const s = p.r*(0.45+0.75*Math.sqrt(k));
+    p.mesh.scale.set(s, 1, s);
+    p.mat.uniforms.t.value = t;
+    p.mat.uniforms.a.value = 0.95*(1-k)*(1-k);
+  }
+}
 const retTex = canvasTex(256,256,(g,w)=>{
   const c=w/2; g.clearRect(0,0,w,w);
   g.strokeStyle='#ffffff'; g.lineWidth=4;
@@ -3128,7 +3210,7 @@ dropLine.geometry.translate(0,-0.5,0); scene.add(dropLine);
 const clock = new THREE.Clock();
 const fwd = new THREE.Vector3();
 const camF = new THREE.Vector3();
-let bumpCd = 0, tickAt = 99, lowCd = 0, dustAcc = 0, wasInRange = false, jetPress = 0, workFire = null, zoneT = 0;
+let bumpCd = 0, tickAt = 99, lowCd = 0, dustAcc = 0, wasInRange = false, jetPress = 0, workFire = null, zoneT = 0, lastTh = 0;
 const jetBend = new THREE.Vector2(0,0);
 function angDiff(a){ let d=a; while(d>Math.PI)d-=Math.PI*2; while(d<-Math.PI)d+=Math.PI*2; return d; }
 // ---- moving traffic: two instanced draws, no allocation ----
@@ -3194,6 +3276,23 @@ function update(dt){
   if(spdH > 17){ const k=17/spdH; heliVel.x*=k; heliVel.z*=k; }
   heliPos.addScaledVector(heliVel, dt);
   bob += dt;
+  // ---- R16: FIRST-10-SECONDS FEEL. Nothing used to happen the instant you touched a key:
+  // no dust, no sound, no camera answer. Every change of input now answers immediately with
+  // a rotor thump, a blast of downwash off whatever is under you, and a hard lift ring.
+  if(th !== lastTh){
+    if(th>0 || lastTh<0){
+      sfx.click();
+      shake = Math.max(shake, 0.10);
+      for(let i=0;i<14;i++){
+        const a=Math.random()*Math.PI*2, rr=1.5+Math.random()*2.6;
+        smoke.spawn(heliPos.x+Math.cos(a)*rr, heliPos.y-1.6, heliPos.z+Math.sin(a)*rr,
+          Math.cos(a)*(3+Math.random()*4), -1.5-Math.random()*2, Math.sin(a)*(3+Math.random()*4),
+          0.5, 0.9, 0.13,0.12,0.11);
+      }
+      shockwave(heliPos.x, heliPos.y-1.4, heliPos.z, 5.5, 0xbfd6ff, 0.30);
+    }
+    lastTh = th;
+  }
 
   // ---- bounds + surface ----
   const limX = cityW/2+3, limZ = cityD/2+3;
@@ -3266,6 +3365,15 @@ function update(dt){
     jetCore.position.copy(jet.position); jetCore.scale.copy(jet.scale);
     jetFan.position.set(heliPos.x, srf+0.05, heliPos.z);
     jetFan.scale.set(1.25+0.3*Math.sin(t*17), 0.75+0.25*Math.sin(t*13+1), 1.25+0.3*Math.sin(t*19+2));
+    // R16: the wet patch grows to the size of the splash and fades with pressure, so the
+    // impact point is unmistakable and the roof you are standing on visibly gets soaked.
+    wetPatch.visible = true;
+    wetPatch.position.set(heliPos.x+jetBend.x*0.35, srf+0.06, heliPos.z+jetBend.y*0.35);
+    const ws = 3.1+0.5*Math.sin(t*9);
+    wetPatch.scale.set(ws, 1, ws);
+    wetMat.uniforms.t.value = t;
+    wetMat.uniforms.a.value = 0.90*jetPress;
+    wetMat.uniforms.hot.value = (workFire && Math.hypot(heliPos.x-workFire.x, heliPos.z-workFire.z)<7) ? 1 : 0;
     // the stream is thrown forward by the speed you are flying at
     const bendK = Math.min(1.1, jetLen*0.055);
     jetBend.set(heliVel.x*0.055*bendK, heliVel.z*0.055*bendK);
@@ -3280,16 +3388,27 @@ function update(dt){
     // leaving the nozzle at real muzzle speed, spreading in a narrow cone as they fall,
     // so you can SEE the water travel instead of a solid cone hanging off the belly.
     const fall = Math.min(1.0, jetLen/16);
+    // R16: 9 drops/frame was a sparse sprinkle. 22 larger, brighter drops leaves a real
+    // curtain of water between the belly and the roof — the thing you actually look at
+    // when you decide whether the stream is landing on the fire.
+    for(let i=0;i<22;i++){
+      const a=Math.random()*Math.PI*2, rr=Math.random()*0.34;
+      const spd = 20+Math.random()*10;
+      splash.spawn(heliPos.x+Math.cos(a)*rr + jetBend.x*fall*0.5, jetTop-0.3, heliPos.z+Math.sin(a)*rr + jetBend.y*fall*0.5,
+        Math.cos(a)*(0.5+Math.random()*1.8) + heliVel.x*0.30 + jetBend.x*1.4,
+        -spd, Math.sin(a)*(0.5+Math.random()*1.8) + heliVel.z*0.30 + jetBend.y*1.4,
+        jetLen/(spd*0.85), 1.15+Math.random()*0.75, 0.50, 0.72, 1.0);
+    }
     // R14: FEWER, MUCH BIGGER droplets. 0.4 m drops at a 40 m standoff are 2 px, so from
     // anywhere you actually fight the fire from the only visible thing was the core thread
     // and the jet read as a laser. 0.9-1.4 m blobs are 6-9 px and read as a real cascade.
-    for(let i=0;i<9;i++){
-      const a=Math.random()*Math.PI*2, rr=Math.random()*0.30;
-      const spd = 18+Math.random()*8;
-      splash.spawn(heliPos.x+Math.cos(a)*rr + jetBend.x*fall*0.5, jetTop-0.35, heliPos.z+Math.sin(a)*rr + jetBend.y*fall*0.5,
-        Math.cos(a)*(0.6+Math.random()*2.2) + heliVel.x*0.35 + jetBend.x*1.4,
-        -spd, Math.sin(a)*(0.6+Math.random()*2.2) + heliVel.z*0.35 + jetBend.y*1.4,
-        jetLen/(spd*0.85), 0.95+Math.random()*0.55, 0.40, 0.66, 0.96);
+    for(let i=0;i<8;i++){
+      const a=Math.random()*Math.PI*2, rr=Math.random()*0.42;
+      const spd = 16+Math.random()*8;
+      splash.spawn(heliPos.x+Math.cos(a)*rr + jetBend.x*fall*0.5, jetTop-jetLen*0.45, heliPos.z+Math.sin(a)*rr + jetBend.y*fall*0.5,
+        Math.cos(a)*(0.8+Math.random()*2.6) + heliVel.x*0.35, -spd,
+        Math.sin(a)*(0.8+Math.random()*2.6) + heliVel.z*0.35,
+        jetLen*0.40, 0.85+Math.random()*0.5, 0.42, 0.68, 0.97);
     }
     for(let i=0;i<5;i++){
       const a=Math.random()*Math.PI*2, rr=Math.random()*0.5;
@@ -3317,7 +3436,7 @@ function update(dt){
     if(Math.random()<dt*70) steam.spawn(heliPos.x+(Math.random()-0.5)*3.4, srf+0.6, heliPos.z+(Math.random()-0.5)*3.4,
       (Math.random()-0.5)*3, 1+Math.random()*1.8, (Math.random()-0.5)*3, 0.9, 1.3, 0.66,0.74,0.82);
   } else {
-    jet.visible = jetCore.visible = jetFan.visible = false;
+    jet.visible = jetCore.visible = jetFan.visible = false; wetPatch.visible = false;
     jetMat.uniforms.a.value = coreMat.uniforms.a.value = fanMat.uniforms.a.value = 0;
     if(sprayGain) sprayGain.gain.setTargetAtTime(0, AC.currentTime, 0.08);
     // refill is SLOWER than the drain on purpose: one tank is roughly two blazes, so the
@@ -3396,8 +3515,12 @@ function update(dt){
     // opaque orange traffic cone that swallowed its tower. Fire is TALLER than it is wide
     // and never wider than the roof: half the width, and the hot core is a squat base
     // glow instead of a second tall cone stacked on top of the card.
-    const fw = (6.2 + f.heat*4.8) * (0.62+0.38*live) * flick * wk;
-    const fh = (7.4 + f.heat*9.2) * (0.52+0.48*live) * flick * wk;
+    // R16: on a 17 m block a 6-11 m card read as a CAMPFIRE, not a burning tower — you could
+    // fly past a blaze without believing it. The flame is now 25% bigger and reaches nearly
+    // the full roof width when it is fully involved, which is what "a building on fire" looks
+    // like from a helicopter.
+    const fw = (7.8 + f.heat*6.2) * (0.62+0.38*live) * flick * wk;
+    const fh = (9.2 + f.heat*11.4) * (0.52+0.48*live) * flick * wk;
     f.flame.visible = f.core.visible = f.shell.visible = f.plume.visible = live>0.02;
     f.flame.scale.set(fw, fh, 1);
     f.shell.scale.set(fw*2.05, fh*1.60, 1);
@@ -3433,7 +3556,7 @@ function update(dt){
     f.patch.scale.setScalar((0.80 + f.heat*0.55) * (0.5+0.5*live) * wk);
     // R12: the ground glow was the only thing tying the blaze to its roof and it was too
     // small and too faint — a 90% blaze now throws a big warm pool over the whole rooftop.
-    f.glow.scale.setScalar((8.0 + f.heat*11.0) * (0.4+0.6*live) * flick * wk);
+    f.glow.scale.setScalar((10.5 + f.heat*14.0) * (0.4+0.6*live) * flick * wk);
     f.glow.material.opacity = (0.46 + f.heat*0.42) * live;
     const crit = f.heat>0.72;
     f.glow.material.color.setHSL(crit ? 0.005+0.01*Math.sin(t*9) : 0.028 + 0.03*(1-live), 1.0, crit?0.44:0.40);
@@ -3634,6 +3757,7 @@ function update(dt){
   }
   // ============ PARTICLES / WEATHER ============
   updateCollapses(dt);
+  updateFlood(dt, t);
   flames.update(dt, 1.2); smoke.update(dt, 1.1); embers.update(dt, 0);
   splash.update(dt, 0); steam.update(dt, 1.4); debris.update(dt, 0); conf.update(dt, 0);
   updateRings(dt);
@@ -3663,7 +3787,13 @@ function update(dt){
   const hoverK = Math.max(0, 1 - spdH/5);
   const workK  = Math.max(hoverK*0.6, spraying ? 1 : 0);
   // the point we frame: the helicopter, pulled towards the blaze it is working
-  let aimX = heliPos.x + camF.x*7.0, aimZ = heliPos.z + camF.z*7.0, aimW = 0, aimFY = heliPos.y-6;
+  // R16: LOOK WHERE YOU ARE GOING. The frame used to be locked to the heli's nose, so at
+  // 17 m/s you were always looking 7 m ahead of a machine that was already 30 m further on —
+  // the flight felt like watching a toy. The aim point now leads along the actual velocity
+  // vector (up to 9 m) as well as the nose, and the camera swings round a touch faster.
+  const lead = Math.min(9.0, spdH*0.52);
+  const leadX = spdH>0.5 ? heliVel.x/spdH*lead : 0, leadZ = spdH>0.5 ? heliVel.z/spdH*lead : 0;
+  let aimX = heliPos.x + camF.x*6.0 + leadX, aimZ = heliPos.z + camF.z*6.0 + leadZ, aimW = 0, aimFY = heliPos.y-6;
   if(bestFire && !bestFire.out){
     const fd = Math.hypot(heliPos.x-bestFire.x, heliPos.z-bestFire.z);
     // the aim point leans towards the objective out to 75 m, so the blaze you are flying to
@@ -3683,10 +3813,13 @@ function update(dt){
   // the work happens ahead of it and stays visible
   // R13: 21.5 m put the airframe across a third of the frame at every altitude — the player
   // could not see the city they were flying through. Pulled back and higher.
-  const dist = 26.0 + Math.min(7.0, spdH*0.55) - workK*2.0 + Math.min(11, Math.max(0, heliPos.y-srf-12)*0.42);
+  // R16: the chase cam was 26-44 m back and up to 15 m up, which made the helicopter a
+  // 40-px speck and the city unreadable at the moment you were flying it. It is now 21 m
+  // at a hover and only pulls back for genuine speed, with a much softer altitude term.
+  const dist = 21.0 + Math.min(6.0, spdH*0.45) - workK*1.5 + Math.min(6, Math.max(0, heliPos.y-srf-14)*0.26);
   // working a blaze: climb and swing further round so the fire under the belly stays in shot
-  const hgt  = 9.6 + Math.min(3.0, spdH*0.2) + workK*4.5 + Math.min(6, Math.max(0, heliPos.y-srf-16)*0.30);
-  const side = 5.2 + workK*6.0;
+  const hgt  = 7.6 + Math.min(2.4, spdH*0.16) + workK*4.0 + Math.min(4, Math.max(0, heliPos.y-srf-18)*0.22);
+  const side = 4.4 + workK*6.0;
   tmpA.set(aimX - camF.x*dist - camF.z*side, aimY + hgt, aimZ - camF.z*dist + camF.x*side);
   // never let the camera sit inside a building: push it out of any roof box it lands in
   for(const B of buildings){
@@ -3704,7 +3837,9 @@ function update(dt){
   // the player and must never hide under the water bar or slide off the edge of the screen.
   // NB: the corrected look point lives in camLook and IS what lookAt() uses — writing it into
   // a scratch vector that gets overwritten afterwards threw the whole correction away.
-  camPos.lerp(tmpA, Math.min(1, dt*6.0));
+  // snappier while you are actually inputting: a laggy chase cam is the main reason a
+  // helicopter game feels like it is steering itself
+  camPos.lerp(tmpA, Math.min(1, dt*(5.4 + (turn?3.4:0) + th?2.6:0)));
   camLook.set(aimX + camF.x*3.0, aimY + 2.4 + Math.sin(bob*2.1)*0.09, aimZ + camF.z*3.0);
   {
     const hx2 = heliPos.x, hy2 = heliPos.y + Math.sin(bob*2.1)*0.09, hz2 = heliPos.z;
@@ -3712,7 +3847,10 @@ function update(dt){
       const ndc = heliNdc(camPos, camLook, hx2, hy2, hz2);
       // R11: the old -0.55..0.55 window still let the tail boom hang off the frame edge at
       // spawn, which is the first thing a player sees. Tighter box = heli always fully in.
-      if(ndc && ndc.x > -0.40 && ndc.x < 0.40 && ndc.y > -0.26 && ndc.y < 0.34) break;
+      // R16: -0.26..0.34 let the airframe drift to the very top of the frame while climbing,
+      // which is exactly when you need to see the roof you are coming down onto. Tighter box,
+      // and it is solved against the FINAL camera position so the correction is not lost.
+      if(ndc && ndc.x > -0.30 && ndc.x < 0.30 && ndc.y > -0.20 && ndc.y < 0.24) break;
       _sdv.set(hx2, hy2-0.8, hz2);
       camLook.lerp(_sdv, 0.55);                     // swing the frame onto the helicopter
       _sdv.copy(camPos).setY(0).sub(_hpv.set(hx2, 0, hz2));
@@ -3789,6 +3927,11 @@ function updateMarkers(best){
       if(!hit) break;
     }
     if(syp > H-150) continue;
+    // R16: the tag is a centred label ~70 px wide, so clamping the DIAMOND to the safe box
+    // still let the text hang off the right edge ("2 · 97m" was half off screen). The label
+    // is what you read, so the LABEL is what gets clamped.
+    sxp = Math.min(W-78, Math.max(78, sxp));
+    syp = Math.min(H-152, Math.max(136, syp));
     const d = Math.round(cd.d);
     // up close the ground reticle + drop line take over: never park a marker on the helicopter
     if(!off && cd.d < 30 && Math.hypot(sxp-hx, syp-hy) < 95) continue;
@@ -3809,7 +3952,9 @@ function updateMarkers(best){
       // R14: ROUTE NUMBERS. On a 7x6 map with 11 blazes, three diamonds and a distance each
       // told you nothing about the order to fly them. The nearest three are now numbered 1-3.
       const ord = cd.hot ? '' : (++order <= 3 ? order+' · ' : '');
-      el.tag.textContent = ord + (cd.hot ? '!! '+d+'m' : d+'m');
+      // R16: hovering directly over a blaze printed "1 · 0m", which reads like a bug. When
+      // you are on top of it the distance is meaningless — say what to do instead.
+      el.tag.textContent = ord + (cd.hot ? '!! '+(d<6?'ON IT':d+'m') : d<6 ? 'SPRAY IT' : d+'m');
       if(cd.prog>0.02){ el.bar.style.display='block'; el.fill.style.width=(cd.prog*100).toFixed(0)+'%'; }
       else el.bar.style.display='none';
     }
@@ -3980,7 +4125,7 @@ function frame(){
     }
     heli.userData.rotor.rotation.y += dt*24;
     heli.userData.tailRotor.rotation.x += dt*44;
-    jet.visible = jetCore.visible = jetFan.visible = false; dropLine.material.opacity = 0; reticle.material.opacity = 0;
+    jet.visible = jetCore.visible = jetFan.visible = false; wetPatch.visible = false; dropLine.material.opacity = 0; reticle.material.opacity = 0;
   }
   if(flashT>0){ flashT = Math.max(0, flashT - dt*2.6); flashEl.style.opacity = flashT.toFixed(2); }
   composer.render();

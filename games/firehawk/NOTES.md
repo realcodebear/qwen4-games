@@ -3,7 +3,7 @@
 ## Pitch
 Hover a rescue helicopter over a burning dusk city and soak every rooftop fire before the
 clock runs out or three buildings come down.
-Loop: see a blaze (flame + smoke column + numbered HUD marker) -> fly it -> hover and SOP it
+Loop: see a blaze (flame + smoke column + numbered HUD marker) -> fly it -> hover and soak it
 -> manage the tank and your bucket charges -> chain blazes for a combo -> beat the bonuses.
 
 ## Structure
@@ -19,93 +19,86 @@ instanced traffic. **R3** minimap, burning cars, winch rescues, gas cylinders, f
 economy, autopilot harness. **R6-R7** blaze billboards, lighting/fog pass, PLUME card.
 **R8** building COLLAPSE, WATER TENDER, EMBER STORMS, mission cards. **R9-R10** polish, balance
 rebuilt (the game had been UNWINNABLE), colour grade, results card. **R11** jet as droplets,
-fires resized, soak bar / minimap contrast fixed. **R2** street skirt, real facades, ambient
+fires resized, soak bar / minimap contrast fixed. **R12** street skirt, real facades, ambient
 cut, lit smoke, sun dropped for raking shadows. **R13** HELI-TACK BUCKET DROP, SMOKE BANKS,
 missions 14-15, CLEAN SWEEP bonus, camera pulled back. **R14** sun-core bloom fix, night
 ground, rescue beacon, smoke columns, HUD decluttered, 4 LIVERIES, route numbers, difficulty.
+**R15** THE WASH FIX (deeper fog palette, real S-curve grade, hotter key / colder ambient),
+water jet widened, bucket drop rebuilt as particles, RAIN rewritten as LineSegments streaks,
+soot smoke, mechanic chips in-mission, locked cards dimmed by saturate(), sky gradient fixed,
+rooftop tanks lightened.
 
-## Round 15 (this round) — focus: FULL PLAYTHROUGH POLISH
+## Round 16 (this round) — focus: BUGS, CONTROLS, CAMERA, GAME FEEL
 
 ### The 10 worst problems, as seen on screen
-1. **Every warm mission was pale pink-lavender MUD.** Sunset / Evening / Golden / Smoke Hell
-   all rendered as one flat desaturated wash: `sun.intensity = si*2.15` (5.4!) + hemi 1.5 +
-   fill 0.9 + a 1.24 exposure meant NO surface ever went dark, so the fire, the markers and
-   the heli had nothing to read against. This was the single biggest problem in the game.
-2. **The water jet — the core verb — was a 3 px white thread.** The sheet was 0.55 m wide,
-   alpha clamped to 0.34 with a 0.18 grain floor (effective 0.06), so spraying looked like
-   shooting a laser. You could not tell whether you were hitting the fire.
-3. **The bucket drop was a flat cyan ELLIPSE lying over the city.** Two 26 m / 40 m additive
-   rings at 0.9 opacity — the game's most expensive ability looked like a rendering bug, and
-   R14's "water load" droplets were invisible inside it.
-4. **Rain did not exist.** RAIN is a rule in five of the sixteen missions ("halves your
-   refill") and it was 700 point sprites at size 0.2 / opacity 0.42 — a few specks per
-   frame. The player had no way to know the mechanic was active.
-5. **The mission rules were not on screen during the mission.** The select cards advertise
-   RAIN / SMOKE BANK / GAS CYL / EMBER STORM, but the in-mission objective strip only showed
-   bonus objectives, so half the campaign's rules were invisible once you flew.
-6. **Smoke was pale fog, not soot.** The plume card topped out at 0.30 grey and the particle
-   puffs at 0.30, so every blaze threw a light grey CAULIFLOWER that sat on top of the fire
-   you were fighting and bleached the skyline. On the title screen it was a white smudge.
-7. **Locked mission cards were unreadable.** `opacity:.5` over a dark backdrop made the
-   mission NAME and the mechanic chips illegible — you could not see what you were working
-   towards, which kills the whole "one more try" loop.
-8. **The sky was a flat slab.** The horizon colour bled two thirds of the way up the frame
-   and the cloud band was a 0.3-wide slice, so dusk frames had an empty gradient and no
-   clouds; the sun band also blew out the top of the frame.
-9. **The searchlight was still a flat grey wedge** stapled under the heli in every night
-   mission (R14's gradient fix was not enough — a constant cone shows full width from
-   every angle, and it desaturated to grey against a dark sky).
-10. **Rooftop water tanks were near-black cylinders** in every shadowed roof — at a glance
-    they read as a hole punched in the building, right where you usually hover.
+1. **THE WHOLE CITY WAS ONE HUE.** Every warm mission was a peach monochrome: key light
+   0xffab6a @ si*2.55, a warm hemi ground colour, a fill lerped 72% towards 0xffd8b0, warm
+   street emissive and a warm grade on top. Concrete, roofs, kerbs and tarmac all came out the
+   same peach, so nothing separated from anything and the fire had nothing to beat.
+2. **"SOPRING BLAZE"** — a typo in the soak label, dead centre, at the exact moment you are
+   aiming the water. Visible in every single spray frame.
+3. **The water jet still did not say "water is hitting THAT".** Nothing on the ground reacted
+   except a few white dots, so from 15-25 m you could not tell if the stream was on the blaze.
+4. **Fires read as campfires.** A 6-11 m flame card on a 17 m block, with a small ground glow:
+   you could fly past a "burning" tower and not believe it was on fire.
+5. **The bucket drop was still a cloud of white balls** plus one flat ring — 35% of the tank
+   and a charge produced no water anywhere on the ground.
+6. **The camera felt like it was watching a toy.** Fixed 6 m nose lead regardless of speed, so
+   at 17 m/s the frame was always 30 m behind the airframe; the chase lerp was a constant
+   dt*6.0; and the heli NDC box (-0.26..0.34) let it drift to the top of the frame while
+   climbing, right when you need to see the roof you are coming down onto.
+7. **The chase cam was too far back** (26-44 m, up to 15 m up), which made the helicopter a
+   40-px speck and the city unreadable at the moment you were flying it.
+8. **Nothing answered the first key press.** No downwash, no rotor thump, no camera response —
+   the first three seconds of every mission felt dead.
+9. **Marker labels ran off the right edge** ("2 · 97m" half clipped — the diamond was clamped
+   but the centred label was not) and hovering over a blaze printed **"1 · 0m"**.
+10. **The fail screen showed three grey empty stars**, which reads as "you were RATED zero"
+    rather than "no rating yet", and gave no reason to press RETRY.
 
 ### What I changed
-- **THE WASH FIX (lighting + grade).** Key light `si*2.55`, hemi `hi*0.98+night*0.72`, fill
-  `0.60+night*0.42`, exposure `1.10+night*0.30`. The grade gamma went from a midtone LIFT
-  (0.98) to a real S-curve (1.03-1.07), lift down, sat 1.16->1.20, vignette 0.36->0.42.
-  Sunlit faces are hot, shaded faces fall into real shadow, and the fire is the brightest
-  thing on screen again. Verified on missions 1, 2, 3, 6, 13, 14 and ENDLESS.
-- **PALETTE.** Every fog colour re-tuned deeper and cooler (sunset 0x9c7c86 -> 0x5e4a60,
-  dusk 0x74546a -> 0x453048, firestorm 0x8a5450 -> 0x563026 …), horizon `bot` values
-  desaturated so the sun band stops clipping.
-- **SKY.** Gradient exponent 1.15 -> 0.72 (the horizon stops eating the frame), zenith
-  cool-down deeper, and the cloud deck is now two octaves covering the whole lower sky with
-  lit tops and under-lit bases.
-- **WATER JET** rebuilt for visibility: sheet 0.34/0.55 m -> **0.34/1.15 m**, grain floor
-  0.18 -> 0.42, alpha clamp 0.34 -> 0.46, core 0.08/0.26 -> 0.16/0.52, mist fan 0.085 ->
-  0.20, then the per-frame alphas backed off (0.92/0.34 -> 0.80/0.22) so the lower half does
-  not become an opaque white waterfall at night. It now reads as a real cascade from across
-  the map AND up close.
-- **BUCKET DROP** rebuilt. The two huge rings are gone (one 13 m, 0.42 s). The read is now a
-  190-drop curtain from the hatch to the roof, a 90-drop rebounding spray collar on the
-  surface, and 80 steam puffs boiling up.
-- **RAIN** rewritten as **LineSegments** — 1300 real vertical streaks, one draw call, falling
-  at 60 m/s and blown by the crosswind, plus a cold blue-grey screen veil. Point sprites can
-  only ever be round dots (it read as snow); lines cannot.
-- **SMOKE** is soot now: plume card 0.30 -> 0.145 with a lit top, shell 0.34 -> 0.215, and
-  the near-fire puffs 0.30 -> 0.175 with less lift, so the column rises out of the fire
-  instead of covering it.
-- **MECHANIC CHIPS** (RAIN · SLOW REFILL / GAS CYLINDERS / SMOKE BANKS / EMBER STORMS) now
-  sit at the front of the in-mission objective strip. Crosswind and fire spread are
-  deliberately NOT repeated (timer panel / flight brief already say them) to keep it 2 lines.
-- **LOCKED CARDS** dim by `saturate(.35)` instead of `opacity:.5` — text stays crisp.
-- **SEARCHLIGHT** warmer, `pow(vU.y,3.4)` so it is bright only at the lamp, x0.62.
-- **ROOFTOP TANKS** 0x6b5a4a -> 0x9a836c so they stop reading as holes in the roof.
+- **THE COUNTER-LIGHT (fixes 1).** The key is desaturated (lerp 0.52 to warm white) and calm
+  (`si*2.05`). `fill` is now a real COLD sky-blue directional (0x7fb0ff, intensity 1.35+night)
+  from the anti-sun side, plus a new third `bounce` light straight down from the sky. The
+  hemi ground colour is no longer warm, the street emissive went sodium-warm -> cool blue-grey
+  and the far ground plane lost its brown lerp. The grade's shadow tint went from -10% blue to
+  `lo = (0.78,0.93,1.22)` with `warm` 0.58 -> 0.72 and a lower highlight knee, so shadows are
+  genuinely cyan-blue and the ONLY warm things left are the fire and the sunlit faces.
+  Verified on missions 1 and 5 and the title screen — this is the biggest single change.
+- **WATER IMPACT READ (fixes 3).** New `wetPatch` shader: a dark, glossy, ripples-and-rim wet
+  sheet on the surface under the column, warm-tinted when it lands on a live blaze. Droplets
+  went 9+9 -> 22+8 per frame, larger and brighter.
+- **FIRES (fixes 4).** Flame card +25% (`7.8+heat*6.2` x `9.2+heat*11.4`), roof glow
+  8+11 -> 10.5+14 m. A fully involved blaze now nearly fills its roof.
+- **BUCKET DROP (fixes 5).** New pooled FLOOD system (5 wet-patch clones, spread + fade over
+  1.5 s): a 15 m sheet on the landing roof plus a warm-tinted 11 m sheet on every blaze it
+  hits, on top of the existing drop curtain / collar / steam.
+- **CAMERA (fixes 6, 7).** The aim point now LEADS along the actual velocity vector (up to
+  9 m) as well as the nose; the chase lerp speeds up while you are inputting (5.4 -> 8.8);
+  the heli NDC box tightened to x ±0.30, y -0.20..0.24; base distance 26 -> 21 m with a much
+  softer altitude term and a lower camera height.
+- **INPUT JUICE (fixes 8).** Every change of throttle fires a rotor click, a 0.10 camera
+  thump, 14 downwash puffs off the surface under the skids and a small shockwave ring.
+- **Small fixes (9, 10).** Marker labels clamped to the safe box (78 px margins) and a blaze
+  within 6 m now says "SPRAY IT" / "!! ON IT" instead of "0m". Fail screen shows
+  "NO RATING EARNED · BEAT THIS MISSION TO UNLOCK THE NEXT". "SOPRING" -> "SOAKING".
+- **MID-FRAME LIFT.** The counter-light initially pushed the shaded 40-120 m band almost to
+  black. The cold fill went 1.35 -> 1.70 and the grade's shadow lift up a third, so the middle
+  of the frame reads again without giving the orange monochrome back.
+- Verified end to end: the in-game autopilot still clears mission 1 with 3 stars / rank A /
+  5730 points; mission 5 (Blue Hour) and the fail screen checked; zero console errors; ~59 fps.
 
 ### Still weak (start the next round here)
-- **The dusk palettes are still too red.** After the wash fix the warm missions read as
-  "orange monochrome" — the towers are all the same hue. They want a cool shadow side
-  (a genuinely blue counter-light) so orange and blue play against each other.
-- **The city floor is still flat at altitude.** The streets read from low altitude but from
-  cruise height the ground between the block plates is a smooth plane; no kerb lines, no
-  crosswalks, no puddles, no wet reflection in the rain missions.
-- **Missions 2-15 have still never been flown by a human.** Only the autopilot has ever
-  cleared them. The real difficulty curve is unverified and the first five are probably easy.
-- **Liveries are still colour swaps only** — no tail number, decal or rotor-blur difference,
-  so the 12/27/40-star unlock still does not feel earned.
-- **No music, no heat shimmer, no rain-on-glass.** The audio is all one-shot SFX.
-- **The lose screen still lists numbers** instead of showing the city you failed to save
-  (the camera does orbit behind it, but the card covers all of it).
-- **Smoke banks are still only a vision penalty** — no hidden blaze inside, no heat spike,
-  no reward for working blind, even though the tip tells you to fly them.
-- **fpsLo dips to ~38** in headless Chrome during a bucket drop (270 pooled particles spawn
-  in one frame). Real hardware should be fine but the drop should be spread over 2-3 frames.
+- **Fires are bigger but still not on the BUILDING.** The flame card floats above the roof;
+  there is no scorched/burning facade, no window glow spreading up the tower as heat rises,
+  so a blaze still reads as "a fire on a roof" rather than "a building on fire".
+- **The jet sheet is still faint at long range.** The wet patch fixed the impact read but the
+  column between the belly and the roof is only obvious inside ~20 m.
+- **Missions 2-15 have still never been flown by a human.** Only the autopilot has cleared
+  mission 1. The real difficulty curve is unverified.
+- **No music, no heat shimmer, no rain-on-glass.** Audio is still all one-shot SFX + rotor.
+- **Liveries are still colour swaps only** — no tail number, decal or rotor-blur difference.
+- **The lose screen still hides the city** behind the card (it orbits, but you cannot see it).
+- **Smoke banks are still only a vision penalty** — no hidden blaze, no reward for flying them.
+- **The wet patch / flood sheet can z-fight or float** over sloped rubble and collapsing
+  buildings; it is placed on `surfaceBelow()` only.
