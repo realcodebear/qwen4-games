@@ -2,90 +2,113 @@
 
 ## Pitch
 3/4 angled 3D melee arena crawler. Knight in a torch-lit crypt: WASD move, mouse aim, click/Space
-slash, Shift/RMB dash-roll with i-frames. Clear the room -> portal opens -> ride it down.
-**16 hand-built depths** + Endless, 6 biome palettes, hazard terrain, an **unlit-depth** mode,
-a between-depth **boon draft**, a relic altar paid for with plunder, stars, localStorage. `#all` = all
-unlocked, `#lvlN` jumps straight to a depth.
+slash, Shift/RMB dash-roll with i-frames. Survive 2-3 WAVES -> portal opens -> ride it down.
+**16 hand-built depths** + Endless, 6 biome palettes, hazard terrain, an unlit-depth mode,
+a between-depth boon draft, a relic altar, score + best-per-depth, stars, localStorage.
+`#all` = all unlocked, `#lvlN` jumps straight to a depth.
 
 ## Earlier rounds (compressed)
-- **R0** skeleton: menu / level select / play / win / lose, pooled particles, WebAudio, endless, debug hooks.
-- **R1** floor+wall texture and fake AO, camera rebuild, sword-trail shader, telegraph rings, pause, combo,
-  physical coins, per-level disposal.
-- **R2 (art)** warm/cool rig with real brazier lights, colour-grade ShaderPass (**must run BEFORE bloom**
-  or the frame renders ~50% too dark), rebuilt hero and foes, contact shadows, gilded HUD.
-- **R3 (content)** 12 depths, 6 biomes with their own palettes and prop sets, 4 new foes, relic altar with
-  10 permanent relics, boss dais set piece, camera re-fit.
-- **R4 (fun)** boon draft after every depth, spike traps + lava pools, full sound design + crypt ambience,
-  lighting de-washed, tighter camera clamp, boss phase two, per-family death VFX, second wind.
-- **R5 (polish)** fixed the stuck rune circle, brightened the menu, re-framed the camera, iron-grate spike
-  traps, de-saturated biomes, restyled the dash meter, legible locked cards, framed boss bar.
-- **R6 (feel)** ring-discipline AI (only 1-3 foes close in, the rest orbit and take turns), hero rebuild v1,
-  menu diorama without pillars, tighter/snappier camera, noise reduced, spawn waves, combat cadence.
-- **R7 (art)** killed every placeholder look: floor pools cut and the slabs re-relieved, the grade shader
-  given a real S-curve + black crush, hero rebuilt (capelet, crest, own key light), the 7-metre gold kill
-  rune replaced by a pooled light `flash()`, the aim wedge turned into a small sheen, architecture pulled
-  two stops down, rubble/crystals/slimes de-toyed, the neon floor sigils replaced by worn inlays.
+- **R0-R1** skeleton (menu/select/play/win/lose, pooled particles, WebAudio, endless) then floor+wall
+  texture, camera rebuild, sword-trail shader, telegraph rings, pause, combo, physical coins.
+- **R2 (art)** warm/cool rig with real brazier lights, colour-grade ShaderPass (**must run BEFORE
+  bloom** or the frame renders ~50% too dark), rebuilt hero and foes, contact shadows, gilded HUD.
+- **R3 (content)** 12 depths, 6 biomes with their own palettes and props, 4 new foes, relic altar
+  with 10 permanent relics, boss dais set piece.
+- **R4 (fun)** boon draft after every depth, spike traps + lava pools, full sound design + crypt
+  ambience, tighter camera, boss phase two, per-family death VFX, second wind.
+- **R5 (polish)** fixed the stuck rune circle, brighter menu, iron-grate traps, de-saturated biomes,
+  restyled the dash meter, legible locked cards, framed boss bar.
+- **R6 (feel)** ring-discipline AI (only 1-3 foes close in, the rest orbit and take turns), hero
+  rebuild v1, tighter/snappier camera, spawn waves, combat cadence.
+- **R7 (art)** killed every placeholder look: the floor re-relieved, a real S-curve grade, hero
+  rebuilt (capelet, crest, own key light), the 7-metre gold rune replaced by a pooled `flash()`,
+  architecture pulled two stops down.
+- **R8 (content)** BULWARK (frontal slashes BLOCKED, wall-bash = 1.7s stun, flank for 2.5x),
+  SPLITTER (divides into two slimes on death), BONEWRIGHT (kites, raises 3 skeletons, killing it
+  breaks the rite), THE GRINDER (a rolling bone mill that hurts foes too), UNLIT DEPTHS, 4 new
+  depths (13-16), teaching lines for every new idea.
 
-## Round 8 — CONTENT: three new families, a new hazard, a new mode, four new depths
-Shot the whole flow again (menu, select, depths 1/13/14/15/16, endless, win). Then built content.
+## Round 9 — FUN AND DEPTH: waves, score, a real economy, a readable arena
+Shot the whole flow first (menu, select, depths 1/3/8/10/12/16, endless, win, lose) with a new
+in-page autopilot (`DBG.bot(on)`) so the game could actually be played headlessly and reviewed.
 
 ### The 10 problems I saw
-1. **The crypt had one idea repeated 12 times** — every foe either walked at you, dove at you or shot
-   you. Nothing made you change how you fought.
-2. **No foe could not be face-tanked.** The knight charges but you can just stand and swing.
-3. **Killing a foe always ended it.** There was no reason to keep swinging at a wounded thing.
-4. **Hazards were floor plates you stand on.** Nothing moved in the arena; the room was furniture.
-5. **Depth 12 was the end of the game** — the last third of the curve was just "more endless".
-6. **Every depth was lit exactly the same**; only the palette changed (flagged since R7, never fixed).
-7. **The gold rune ring under the hero** was still a big debug circle in every frame (R7 toned the
-   others down and left this one at 0.5 + a per-frame override to 0.32).
-8. **The hero's pauldrons were two blue balls** — from the play camera he still read as a toy.
-9. **The level select broke at 17 cards**: LOCKED badges sat on top of "DEPTH 14/15" and the
-   altar/back buttons were pushed off the bottom of a 720px screen.
-10. **Nothing taught the new things** — a new foe arriving with no line of text is just a bug.
+1. **A depth was over in FOUR SECONDS.** Depth 1 = 4 slimes, one blob, portal. There was no arc,
+   no tension, nothing to get good at. This was the whole game's problem in one line.
+2. **The economy was broken.** Par was a fixed 55s, so a 3.7s clear paid +102 of 108 gold. The
+   time bonus WAS the loot and the Relic Altar was decoration.
+3. **The difficulty curve was literally flat.** `hpMul`/`spdMul` were `1+k*0.12` where k is the
+   *endless* counter — so outside endless they were exactly 1 forever. A depth-15 knight had the
+   same 5 hit points as the one in depth 6.
+4. **You could not see the fight.** The lens was tight enough that a pack on the far side of the
+   room was not in frame, and standing in a corner swung the camera outside the crypt onto black
+   void past the wall.
+5. **Every kill flash clipped into a featureless white blob** over the knight (bloom 0.46 @ 0.85 +
+   a 0.5-opacity pooled flash), which is exactly where you need to see what you just hit.
+6. **The lava pool read as a HOLE in the floor** with a fire floating over it: a near-black disc +
+   an additive orange blob.
+7. **The chain did nothing.** A combo counter multiplied gold by at most 1.12x and then expired.
+8. **The audio had no bus.** Every oscillator hit `a.destination` raw; a boom + kill + three hits
+   in one frame clipped into a flat buzz, and the crypt had no space in it.
+9. **"The Grinding Dark" was not dark.** The brazier *lights* went cold but their additive flame
+   sprites did not, and the per-frame flicker re-captured the already-shrunk scale as its base.
+10. **No reason to replay a cleared depth.** No score, no best, nothing on the card you chase.
+    (Plus, from earlier rounds and still true: the hero is the weakest art in the game.)
 
 ### What I changed
-- **BULWARK** (`ETYPES.bulwark`, depth 14, endless mixes): an iron wall on legs with a curved slab
-  tower shield, rivets, a lit helm slit and a rusted crest. Frontal slashes are **BLOCKED** — sparks on
-  the shield, a clang, "BLOCKED" float text and the player is pushed back off it. It bashes on a
-  telegraph; if the bash hits a wall it is **stunned for 1.7s**, the shield drops to the floor, a star
-  crown spins over it, and slashes then do **2.5x**. Flank it any time (facing dot < 0.30 = clean hit).
-- **SPLITTER** (`depth 13`): a lumpy gelatinous ooze with a visible seed. On death it bursts and
-  **spawns two slimes** ("SPLIT!" float), each counted into `LV.total` so the portal waits for them.
-- **BONEWRIGHT / necro** (`depth 15`): a robed summoner with a floating skull staff and a spinning rune
-  ring. It never closes, kites, blinks away if you reach it, and **raises 3 skeletons every 5.4s**
-  (capped at 13 foes). Killing it **breaks the rite**: every risen skeleton crumbles in a staggered
-  wave. It is a priority target, not a damage sponge.
-- **THE GRINDER — rolling bone mill** (`addRoller`, depths 16 + endless): a spiked skull ball that rolls
-  the length of the room, **bounces off walls and pillars**, kicks up dust and sparks, and **damages
-  foes as well as you** (so you bait it into packs). Depth 16 runs two.
-- **UNLIT DEPTHS** (`dark:1`): the braziers go cold (0.10), hemi/sun drop, fog closes to 13/34, the
-  torch flames shrink and the knight's own lantern nearly doubles. Same foes, completely different fight.
-- **4 new depths (13-16)** each built on one new idea: Ooze Well / Iron Vigil / Chapel of the Bonewright /
-  The Grinding Dark. Endless moved to card 17 and its rotation now includes bulwarks, splitters,
-  necros and mills (`roll` is stripped out of the enemy map so it can never be spawned as a foe).
-- **Teaching lines**: every new idea gets one hint 3s into its depth (shields, dividing ooze,
-  bone-wright, mills, unlit).
-- Fixes 7/8/9 above: hero ring 0.5 -> 0.15 (and the per-frame override with it), pauldrons rebuilt as
-  flat dark-steel plates with a gilded lip, level-select grid tightened to fit 17 cards with the LOCKED
-  badge moved to the bottom-right corner.
+- **WAVES — the big one.** `buildWaves()` splits a depth's roster into 2-3 companies (boss depths
+  always 3), interleaved so no wave is "all archers", each heavier than the last, capped at 24
+  foes per room. Clearing a wave pays plunder (`WAVE 2 OF 3` banner, gold burst, +25/40), the
+  floor cracks and the next company climbs out after 1.5s. The objective bar is now per-wave and
+  reads `W2/3 · CLEAVE 5 / 10`. Depth 1 is 8 foes over 2 waves; depth 16 is ~24 over 3.
+- **Score, and a real economy.** `LV.score` (kill value x chain multiplier, +120+8n per chain,
+  +600 flawless, wave bonus x3, speed x2, best-chain x10) with a **best score per depth** in
+  localStorage, shown on the win panel, the lose panel and every level-select card. Par is now
+  derived from the depth you actually fought (`16 + foes*3.4 + (waves-1)*9`) and the speed bonus is
+  capped at ~3.5x the kill gold, so plunder comes from killing things again.
+- **Difficulty curve.** `hpMul = 1+idx*0.085`, `spdMul = 1+min(0.34, idx*0.021)`, both multiplied
+  by the endless factor. Plus a **THREAT rating** (1-5 gold pips) on every level-select card so the
+  curve is legible before you commit.
+- **Chain rewards.** Every 8 kills in one breath pays out: a heart if you are hurt, plunder if you
+  are not, with a chime, a flash and a shake. The new ETERNAL CHAIN relic makes it every 5.
+- **Camera.** Base distance 9.8 -> 11.2, elevation 0.80 -> 0.82, wider pack-tracking expansion, and
+  corner clamps that keep the frame on stone instead of on the void.
+- **Bloom + flashes.** 0.46/0.85 -> 0.34/0.95 and the pooled flash halved. Hits are readable now.
+- **Lava rebuilt** as a bed of magma under a cracked crust (a code-drawn vein/plate texture used as
+  both map and emissiveMap) ringed with broken rock, and it dims in unlit depths instead of blowing
+  out as the brightest thing in the room.
+- **Audio bus.** master gain -> compressor -> a code-generated stone-chamber impulse response
+  (1.9s decay + early slaps) at 30% wet. Every voice and the ambience go through it. Four new
+  voices: wave, chain, shieldBreak, mill, star.
+- **Unlit depths really are unlit** (`torchK` scales every flame/glow sprite, no embers, fog 11/30,
+  hemi 0.10, sun 0.16) and the base flame size is captured once at build time.
+- **The mill has a tell.** It now charges at the wall: it stops, the sockets fire, a groove of light
+  burns along the lane it is about to take, then it launches 28% faster. It is emissive so you can
+  see it in the dark.
+- **New answers for the R8 foes**: SUNDERING MAUL (3 frontal hits shred a bulwark guard -> GUARD
+  BROKEN + stun), MILLWRIGHT CHARM (mills ignore you and crawl), ETERNAL CHAIN, and two new boons
+  (EXECUTIONER, REAPERS TAKE).
+- **Hero + foes toned down for the play camera**: the mantle is now a flared oxblood cone with a
+  gilded rim instead of a box, the pauldrons are three stacked angular lames (spheres read as balls
+  from above), the crest is short, there is a tabard so the lower body is cloth not blue, and the
+  gunmetal is desaturated. Skeleton/archer bones went two stops darker and warmer.
 
-Verified with headless screenshots: menu, select (17 cards), depths 1/13/14/15/16, endless 1,
-stunned bulwark, splitting ooze, portal, win panel + boon draft. **Zero console errors.**
+Verified with headless screenshots: menu, select (threat + best score), depths 1/3/8/10/12/16,
+endless 1, win, lose, pause. **Zero console errors.**
 
-## What is still weak (honest, for round 9)
-- **The hero is still the weakest art in the game.** The pauldrons are better but he is still a
-  blue-and-red cone from the play camera. He needs a real cloak mesh and a helm with a brow ridge;
-  the crest should be shorter so the helm reads.
-- **Skeletons and archers are near-white** and blow out against the dark floor in the moss/void
-  biomes — they want the same two-stop darken the architecture got in R7.
-- **The mill has no tell.** It is fast and hurts, but there is no warning line before it arrives; a
-  floor groove or a dust plume showing its lane would make it fair instead of merely deadly.
-- **Only one dark depth.** The unlit mode is the most interesting new thing and it is used once;
-  it should be a modifier on 2-3 later depths, or its own endless variant.
-- **The bulwark's block is silent to a new player until it happens.** A shield-glint when it raises
-  into guard, and a distinct guard stance, would sell it before the first BLOCKED.
-- **No new boons/relics for the new foes** — e.g. a relic that breaks shields, or a boon that makes
-  your slash shove the mill off course.
-- Still no audio mixing/compressor, no gamepad/touch, and no full 16-depth run has been played
-  through in one sitting (levels 13-16 were only tested with the debug warp + god mode).
+## What is still weak (honest, for round 10)
+- **The hero is still the weakest art in the game.** Better, but from the play camera he is a red
+  cone with a gold hoop; the cape never reads because it hangs below the mantle. He needs a real
+  silhouette test at 90px tall, not at menu scale.
+- **Depth 1 is still short** (~40s for a human, 7s for the bot). The first two depths want a
+  scripted beat — a narrow corridor, a single elite — not just fewer foes.
+- **The bot is a much better player than a human** (perfect aim, no reaction time), so every
+  "length" number in these notes is an optimistic floor. Nobody has played 16 depths in a row.
+- **No touch/gamepad support**, and no difficulty options — a player who hates the ring discipline
+  has no way to ease in.
+- **The floor still washes to one hue in the void and ember biomes**; I cut the cold-shadow push in
+  half but the fire light is still the only value structure in those rooms.
+- **Waves announce themselves but do not vary their shape.** Every wave is "N foes from the far
+  half". A pincer, a corridor push, or a wave that spawns *around* you would add real variety.
+- **The endless card has no leaderboard of its own** beyond `save.eb`; there is no streak, no seed
+  and no daily, which is where the replay value of a roguelite usually lives.
