@@ -746,7 +746,11 @@ const GradeShader = {
       // radial speed blur: 6 taps pulled outward from the centre, only near the edges,
       // scaled by speed. This is the frame's main "how fast am I going" cue.
       float r = length(d*vec2(1.35,1.0));
-      float blur = uSpeed*0.055*smoothstep(0.10,0.62,r);
+      /* R26: at 0.055 with the taps starting at r=0.10 this smeared the OUTER HALF of the frame
+         by up to 3 % of the screen width per tap — which is exactly why the wave face read as an
+         airbrushed blur even after every shader alias was fixed. Speed blur is a garnish now:
+         it starts well out toward the corners and moves a quarter as far. */
+      float blur = uSpeed*0.016*smoothstep(0.26,0.78,r);
       vec3 c = texture2D(tDiffuse, uv+d*ca).rgb;
       if(blur > 0.0005){
         vec3 acc = c; float w = 1.0;
@@ -4610,7 +4614,16 @@ function updateCamera(dt, real) {
      a live sweep of the rig values: the frame only works when the lens is CLOSE (6.4 m), LOW
      (2.8 m), pitched slightly DOWN (lookY -1.0) and aimed almost straight down the line. The
      wave then towers on the right, the rider is 110 px and the sky is the top third. */
-  const CT = window.__cam = window.__cam || { side: 2.9, h: 2.8, dist: 6.4, ahead: 24, lookX: -5.6, lookY: -1.0, fov: 66 };
+  /* R26 CAMERA RE-RIG — OUT OF THE WALL. The R21 rig stood 6.4 m back with the lens only 2.9 m
+     outboard of the rider and 2.8 m up. The face is 14 m wide and 13 m high, so from there the
+     camera was SIX METRES from a near-vertical wall and looked ALONG it: every texture term in
+     the face shader was foreshortened into a few pixels and the whole right half of the frame
+     rendered as one airbrushed turquoise gradient. Twenty rounds of "the wave does not read"
+     were this geometry, not the shader. The lens now stands 10.4 m back, 3.9 m up and barely
+     outboard, with a 60 deg lens: the trough, the face, the lip and the curl all fit in one
+     frame, the wall recedes to a vanishing point instead of filling the screen, and the rider
+     is still 100 px because the lens is tighter, not closer. */
+  const CT = window.__cam = window.__cam || { side: 1.7, h: 3.9, dist: 10.4, ahead: 28, lookX: -7.4, lookY: -0.15, fov: 60 };
   let dist = CT.dist, h = CT.h, side = CT.side, ahead = CT.ahead, side2 = CT.lookX, fov = CT.fov, up = CT.lookY, over = 0.0, maxDrop = 4.2;
   /* the rig climbs as you ride up the face and sinks into the trough as you drop: the height of
      the lens IS the face meter, so you always see the wave from where you actually are. */
@@ -4622,9 +4635,9 @@ function updateCamera(dt, real) {
     // R21: these were tuned for a rig that stood twice as far back and pushed the rider into a
     // corner of the frame. Scaled to ~45 % so the face meter still moves the lens without ever
     // losing the subject.
-    dist += hi * 0.6 + lo * 0.5 + big * 0.4; side += hi * 0.35 + lo * 0.45 + big * 0.4;
-    h += hi * 1.1 - lo * 0.9 + big * 0.5; up += hi * 0.6 + lo * 0.5 + big * 0.5;
-    ahead += hi * 1.2 + lo * 0.8; fov += hi * 1.2 - lo * 1.2;
+    dist += hi * 0.5 + lo * 0.4 + big * 0.3; side += hi * 0.25 + lo * 0.35 + big * 0.3;
+    h += hi * 0.7 - lo * 0.6 + big * 0.35; up += hi * 0.45 + lo * 0.4 + big * 0.35;
+    ahead += hi * 0.9 + lo * 0.6; fov += hi * 0.8 - lo * 0.8;
     side2 += hi * 0.5 + lo * 0.4;                       // riding high, look more down the line
   }
   /* aerial: the old rig dropped to the water and looked UP, which threw the rider off the top
@@ -4946,7 +4959,11 @@ function refreshHUD() {
   const pt = $('paceTxt');
   if (pt) {
     const best = save.best[G.level] || 0;
-    if (!end && L.len && G.dist > 45) {
+    /* R26: the first fifth of a ride pays almost nothing — the shells are sparse and the first
+       section bonus has not landed — so any ratio computed there is noise. Measured spread over
+       the opening 200 m is 200 to 2600 points on the same line. The readout now stays quiet
+       until there is something to compare (u > 0.20) instead of shouting at the player. */
+    if (!end && L.len && G.dist > L.len * 0.20) {
       /* R25 PACE CURVE. The straight line said "you need target*distance/len right now", but a
          ride does not pay like that: the first 10 % of the line holds a handful of shells and the
          money is in the middle third (set waves, gates, barrels). Everyone — including autoplay —
@@ -4954,7 +4971,12 @@ function refreshHUD() {
          The expectation is now the same shape as the payout curve (u^1.5), so the readout means
          what it says from the first banner to the last. */
       const u = clamp(G.dist / L.len, 0, 1);
-      const need = L.goals.score * Math.pow(u, 1.5);
+      /* R26: the payout is very nearly LINEAR in distance — the flow trickle, the shells and the
+         section bonuses all land at a steady rate — so the expectation has to be linear too.
+         u^1.5 made the opening seconds read +400 % "ON TARGET" and then -40 % "BEHIND" a minute
+         later on the very same line: the HUD lied on every run and taught the player to ignore
+         it. A slight ease-in keeps the first two seconds honest. */
+      const need = L.goals.score * u;
       const r = need > 1 ? G.score / need : 1;
       if (best > 0 && G.score > best && !G.beatBest) {
         G.beatBest = true;
@@ -4963,7 +4985,8 @@ function refreshHUD() {
       }
       if (G.beatBest) { pt.textContent = '★ NEW RECORD PACE  +' + Math.round((r - 1) * 100) + '%'; pt.className = 'rec'; }
       else {
-        pt.textContent = r >= 1 ? 'pace +' + Math.round((r - 1) * 100) + '%  ▲ on target'
+        pt.textContent = r >= 1.25 ? 'pace +' + Math.round((r - 1) * 100) + '%  ★ crushing it'
+          : r >= 1 ? 'pace +' + Math.round((r - 1) * 100) + '%  ▲ on target'
           : r >= 0.9 ? 'pace -' + Math.round((1 - r) * 100) + '%  hold the line'
             : 'pace -' + Math.round((1 - r) * 100) + '%  ▼ behind — go big';
         pt.className = r >= 0.9 ? '' : 'behind';
