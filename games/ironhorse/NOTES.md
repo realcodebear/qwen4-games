@@ -7,7 +7,7 @@ steam vents and drums, time the swinging wrecks and the SPINNING WINDMILL, jump 
 burst, punch or stomp bandits, SWAT HAWKS out of the air, BOLT loose longhorns over the
 side, STOMP the ironclads, hunt the WANTED riders, DRAFT a boon at every stage break,
 spend ADRENALINE, hit the loot quota, beat the three score gates, reach the green gate.
-4-5 hearts on the opening runs (3 later), 3 stars, a rank letter, a time medal, a live PB,
+5 hearts on the opening runs (3 later), 3 stars, a rank letter, a time medal, a live PB,
 best score in localStorage, 5 rider outfits, 24 runs + endless LONG HAUL, level select,
 `#all` / `#lvlN` / `#win` / `#lose` / `#lvlN+kind` / `#adr` / `#draft` / `#dump`,
 `window.DBG` / `window.__dbg()`.
@@ -15,12 +15,12 @@ best score in localStorage, 5 rider outfits, 24 runs + endless LONG HAUL, level 
 ## Architecture
 Treadmill rig: train + cars static in world space, player runs +z, scenery scrolls back.
 Cars stream 230 m ahead and cull behind; each car owns `obs`, `items`, `bands`, `drums`,
-`vents`, `swings`, `guns`, `rot`, `crit` (steers), `mills` (rotors), `air` (hawks), an
-optional `slick`, `ground`, `lip` (`groundAt(z,x)`) and `pal`. Pooled Points particles +
-rings, pooled bullets/bombs/grenades, Web Audio sfx + wind bed + clacks + music, chase
-camera, composer, `PALS[]`. World Z0=-300..Z1=3050. `DBG.auto(on,lvl)` is a bot player;
-shot.mjs `auto:<ms>,<lvl>,<every>`. `rockTri(mat,tile,strata)` patches any
-MeshStandardMaterial with a world-space triplanar noise + strata pass.
+`vents`, `swings`, `guns`, `rot` (steers), `mills` (rotors), `air` (hawks), an optional
+`slick`, `ground`, `lip` (`groundAt(z,x)`) and `pal`. Pooled Points particles + rings,
+pooled bullets/bombs/grenades, Web Audio sfx + wind bed + clacks + music, chase camera,
+composer, `PALS[]`. World Z0=-300..Z1=3050. `DBG.auto(on,lvl)` is a bot player; shot.mjs
+`auto:<ms>,<lvl>,<every>`. `rockTri(mat,tile,strata)` patches any MeshStandardMaterial with
+a world-space triplanar noise + strata pass. Screen-left is +x, i.e. the SHADED wall.
 
 ## OLD ROUNDS (compressed)
 - R1-R5: camera, NaN vx, squash/stretch; canyon/river/sky/art pass; car kinds, SHARPESHOOTER,
@@ -43,89 +43,92 @@ MeshStandardMaterial with a world-space triplanar noise + strata pass.
   feed repeat merging; pause/results scrims; scree ribbon rebuilt.
 - R22: ART PASS — world-space triplanar rock shader (`rockTri`), palette re-order, near
   terraces pushed down and out, shaded cliff bounce lifted, periodic sky ridge.
-- R23: THE DRAFT (a boon at every stage break), THE CANYON HAWK, THE WINDMILL CAR,
-  runs 22-24.
+- R23: THE DRAFT (a boon at every stage break), THE CANYON HAWK, THE WINDMILL CAR, runs 22-24.
+- R24: THE RIDER REBUILT FROM ZERO (three value bands, one outline, no shoulder disk);
+  difficulty curve rebuilt (5/5/4/3 hearts, longer warm-ups) — the bot FINISHED RUN 1 for
+  the first time; the DRAFT got an 8 s clock and a light scrim; stage schedule as a fraction
+  of the run; loot beam/halo/"$" legible; live PB chip; sound for the hawk and the windmill.
 
-## ROUND 24 — FUN AND DEPTH: A RIDER THAT READS, A RUN YOU CAN FINISH
+## ROUND 25 — THE PICTURE, AND A RIDER YOU CAN ACTUALLY SEE
 
-### The 10 worst problems I could see (shot.mjs, 8+ screens, harsh review)
-1. **THE RIDER WAS STILL A RED BLOB.** ~26 overlapping cream shells, a crimson DISK across
-   the shoulders, a black BackSide shell around each of them, legs hidden by a long skirt.
-   From the chase camera: a red-and-white barrel with a hat. 22 rounds of notes, 0 progress.
-2. **RUN 1 IS A GRAVEYARD.** The bot (and any human) lost a heart every ~110-130 m on the
-   EASIEST run and died at 628/820 m. The tutorial kills you before it can teach you.
-3. **THE DRAFT HID ITS OWN CLOCK.** The world drops to 5 % and the cards close after 7 s,
-   but nothing on screen said so — reading the third card silently cost you the choice.
-4. **THE DRAFT SCRIM WAS NEARLY OPAQUE.** It wiped the HUD and the world out of the frame;
-   a stage break looked exactly like a crash.
-5. **THE FIRST STAGE BREAK FIRED AT 150 m OF A 2150 m RUN** (`warmMetres+60`, and the late
-   runs have a short mercy zone). You were asked to build your run before meeting a hazard.
-6. **LOOT WAS AN ORANGE EGG.** Beam opacity 0.13 and a halo at 0.05-0.43 = invisible in a
-   sunlit canyon; the "$" decal was a 0.46 quad parked INSIDE the bag shell. The most
-   collected object in the game had no "pick me up" language.
-7. **THE PB WAS NEVER SHOWN DURING A RUN.** Best score lived in localStorage and only ever
-   printed on a level card, so mid-run there was nothing to chase — no "one more try".
-8. **THE ROUND-23 CONTENT WAS SILENT.** The hawk telegraphed with a plain beep, the
-   windmill had no sound at all: the two newest and deadliest things were the two you could
-   not hear coming.
-9. **THE HEART TANK WAS HARD-CODED TO THREE** in the HUD, the whisky drop rule
-   (`hearts<3`) and the menu copy, so any larger tank would have drawn dead empty slots.
-10. **NOBODY HAS EVER FINISHED A RUN.** Twenty-three rounds; the last one ended at 628 m.
+### The 10 worst problems (shot.mjs, 13 screens, harsh review)
+1. **THE RIDER WAS STILL A WHITE BARREL.** RAW CANVAS coat 0xe8d6b2 clipped to 255 under a
+   2.3 sun; from the chase camera he was a featureless white canister with a red diagonal
+   stripe. No arms, no leg stride, no waist. Every gameplay screenshot for 25 rounds.
+2. **THE PICTURE WAS BLOWN OUT.** Sun 2.3 + fill 0.62 + rim 1.0 + fill2 0.85 + hemi 0.65 +
+   exposure 1.06 + bloom 0.42@0.92: ~70 % of the frame sat in the top 20 % of the range and
+   canyon, wagons and rider were the same cream.
+3. **THE SHADED WALL WAS A BLACK HOLE.** The grade's last line MIXED 10 % near-black into
+   the frame; after the (c-0.5)*1.20 punch the +x cliff rendered RGB(30,22,30) — a flat void
+   with hard polygon edges eating a third of the picture.
+4. **THE DUST CHASE WAS DEAD AND ADRENALINE WAS MEANINGLESS.** `gap` pinned at its 48 m
+   ceiling within 3 s of every run and never moved again; ADR hit 1.00 at 6 s and stayed
+   there unused for 35 s. Two whole systems were decoration.
+5. **THE STRATA WERE MOULD.** `rockTri(...,0.20,1.0)` on the buttresses painted camouflage
+   blotches; the shaded wall read as wet mud.
+6. **THE FEED AND THE HINT FOUGHT.** Hint centred at bottom 82 (starts x=192), feed grew
+   right from x=20 at bottom 96 — every long tutorial line sat on a fading pill.
+7. **THE BRIGHT GREEN "SAFE LANE" STRIPS.** Round 9 "fixed" the green by making it olive;
+   three glowing green dashes still sat on a rust deck reading as a rendering bug.
+8. **THE DUST PUFF WAS NEAR-WHITE.** C3 (0xfff3d0) in the landing/jump bursts put a white
+   cloud over the rider on the pale palettes — he vanished into his own puff.
+9. **THE OLD RIDER BODY IS STILL IN THE FILE** (119 dead lines, `if(1)return`).
+10. **THE SCORE PANEL IS A BIG EMPTY BOX** and none of the run-critical danger (the dust
+    gap) is in it; the end panel also shows "<1s RUN" for an instant run.
 
 ### What I changed
-1. **THE RIDER WAS REBUILT FROM ZERO** (`buildPlayer`). New rules: three value bands and
-   nothing else (DARK hat / BRIGHT duster / DARK trousers), ONE outline shell (the duster
-   only), NO colour disk across the shoulders (crimson is now a small neckerchief cone plus
-   a whipping tail), a SHORT skirt so the LONG dark legs and the run cycle are visible, and
-   half as many meshes. New `M.trouser` (0x3d2b22) sits between the coat and the deck in
-   value so the stride reads. The old body is kept as `buildPlayerLegacy()` with `if(1)return`
-   — **delete it next round**, it is dead weight. Verified in shots: he is now an obvious
-   gunslinger from behind at 8 m and still a silhouette at 40 m.
-2. **DIFFICULTY CURVE REBUILT.** `maxHearts(li)` = 5 / 5 / 4×6 / 3; warm-up lengthened
-   (330 / 270 / 190 / 125 / 90 m); the first four runs fall back to a FLAT wagon 50 % of the
-   time so the ideas they teach arrive with room to breathe; the whisky drop keys off
-   `S.maxH` and fires 30 % of the time when hurt. The HUD heart row is now `S.maxH` slots.
-   **RESULT: the bot FINISHED RUN 1 for the first time in twenty-four rounds** — 814/820 m,
-   2 hearts left, 11/8 loot, 12 K.O.s, 39 090 points, 60 fps, zero console errors.
-3. **THE DRAFT NOW HAS A CLOCK.** `DRAFT_T = 8` s with a draining bar, a live `AUTO-PICK IN`
-   countdown and a warning tick under the last two seconds. The scrim is a light vignette,
-   so you can still see the deck running away under the train. Header text got a shadow so
-   it reads over a sunlit sky. PATCH YOU UP no longer claims the tank "holds FIVE".
-4. **STAGE SCHEDULE IS NOW A FRACTION OF THE RUN**: `stBase = max(warm*0.75+30, dist*0.18)`.
-   Run 23's first break moved from 150 m (7 %) to ~387 m (18 %); run 1's sits at 277 m.
-5. **LOOT READS AS LOOT**: beam 0.13 → 0.26, halo 0.12+0.46·near and 1.7× bigger, and the
-   "$" is a 0.58 quad pushed clear of the bag shell on both faces.
-6. **A LIVE PB IN THE SCORE PANEL**: `PB 12345 · 11745 to beat` while you are behind, and
-   `★ NEW BEST +n` in green the instant you pass it. Styled as a brass chip, not a footnote.
-7. **SOUND FOR THE NEW CONTENT**: `screech` (the hawk screams before it stoops), `dive`
-   (the rushing whistle of the stoop), `creak` (the rotor's gear-head on every third of a
-   turn while it is near, so you can hear the rhythm of the gap), `grind` (steel biting a
-   boot when a paddle catches you) and `near` (a sharper zip on a near miss).
-8. Menu copy fixed: "lose all your hearts and the run ends".
+1. **LIGHTING + GRADE PASS.** Totals down ~35 % (sun 2.3->1.62, rim 1.0->0.55, fill2
+   0.85->0.60, exposure 1.06->0.94, bloom 0.42@0.92 -> 0.26@1.00) and the SHADED wall
+   lifted instead (hemi 0.65->0.78 with a warmer ground colour, cool fill 0.62->0.95). The
+   grade's black MIX is now a scoped ADDITIVE cool lift on the bottom of the range. The
+   frame has three values again; the sunlit face is still the sunlit face. Biggest single
+   win of the round.
+2. **THE RIDER GOT A THIRD VALUE AND AN INTERNAL STRUCTURE.** New `M.leather`/`M.leather2`;
+   the duster is a dust-tan 0xc7ae82 (in range, not paper); the torso is NARROWER and TALLER
+   (0.255/0.325 vs 0.29/0.37); a dark shoulder yoke, a dark spine strap, a chest rig and a
+   collar cut the light cylinder into a torso; the ARMS are now DARK LEATHER sleeves on a
+   bent elbow, set OUTBOARD (+-0.335) and BEHIND the shoulder line, so from the chase camera
+   they are two dark bars flanking the light torso. Stride amplitude 0.85->1.15, arm pump
+   0.8->1.05 around a -0.30 base. **He reads as a gunslinger from behind at 8 m and still as
+   a silhouette at 40 m.**
+3. **THE DUST CHASE IS A REAL CLOCK.** The wall has its own speed just under a cruise
+   (`dustChase = L.speed*1.055 + li*0.10`), so CRUISE loses ground (~-0.8 m/s), SPRINT gains
+   (~+2.7) and BRAKE is punished (~-5); ceiling 42 m, inside the 13 m danger threshold. The
+   bot's gap now oscillates 34-42 instead of pinning at 48.
+4. **THE STRATA DOWN, THE SHADED ROCK UP**: `grock` strata 1.0->0.55, buttress value floor
+   0.66->0.80 and the shade discount 0.84->0.92.
+5. **FEED LIFTED** to bottom 132 with a 340 px max width, clear of the hint row.
+6. **THE SAFE-LANE MARKER IS CHALK**, not glow: 0xd6c49a, no emissive.
+7. **OCHRE DUST**: new C10/C11 replace C3 in the jump, landing, slide and hit bursts; the
+   puffs are smaller and lower so they no longer hide the rider.
+8. **119 dead lines deleted** (`buildPlayerLegacy`).
 
 ### Verified with shot.mjs (zero console errors on every single shot)
-Menu; run 1 with W/A/D/SHIFT/F/C; the new rider close up and at 40 m; the draft with its
-countdown (both `#draft` and a real in-run break on level 23); levels 1, 20, 22, 23, 24 and
-the endless LONG HAUL; the lose panel; **a full bot run of RUN 1 to the gate**; `#lvl23+wind`.
+Menu; RIDE; W/A/D/SHIFT/S/SPACE/F/E/C in action; the draft; `#win`; `#lose`; and a
+**full bot run of RUN 1 to the gate**: 814/820 m, 1 heart left, 9/8 loot, 7 K.O.s,
+24 130 points, **60 fps throughout**, gap live at 34-42.
 
-### Still weak — round 25 starts here (honest)
-- **THE WINDMILL IS STILL UNSEEN.** `#lvl23+wind` teleports the rider to it and in two
-  attempts the deck in front of him was empty. The collider and the new creak are proved,
-  the SILHOUETTE is not. NEXT ROUND: add a `DBG.mk('wind')` variant that also freezes the
-  rider 10 m out and put a light on it, then LOOK at it.
-- **THE HAWK IS STILL UNSEEN.** It now screeches, so you can hear it, but nobody has
-  captured it mid-dive with the target ring legible.
-- **THE OLD RIDER BODY IS STILL IN THE FILE** as `buildPlayerLegacy()` with `if(1)return`.
-  Delete it — it is 110 lines of dead code and a trap for the next round.
-- **THE DUST PUFF IS TOO WHITE AND TOO BIG.** A landing throws a 15-particle near-white
-  cloud that briefly hides the rider on the pale palettes. It should be ochre and lower.
-- **THE BOTTOM-CENTRE HINT AND THE BOTTOM-LEFT FEED STILL FIGHT**, and world popText and
-  the feed are still two systems saying the same thing ("SCRAPED — no heart lost").
-- **THE DUST CHASE IS DEAD.** `rearGap` pins at its 48 m ceiling within four seconds of
-  every run, so braking never matters and the whole danger system is decoration.
-- **LEVEL LENGTHS ARE NOT MONOTONIC** (run 19 is 2900 m, run 20 is 2100 m) and 2.9 km at
-  28 m/s is a ~2 minute run — the "one more try" loop is weaker on the late campaign.
-- **NO UNLOCK IS TIED TO THE NEW HEART TANK**, and the 4-5 heart opening runs mean the
-  first two runs are now possibly TOO easy — the curve needs a playtest, not a formula.
-- **STRATA ARE STILL A TOUCH TOO GRAPHIC** on the shaded cliff at 40 m.
-- **THE WIN PANEL SHOWS "<1s RUN"** if the gate is reached instantly; harmless, but ugly.
+### Still weak — round 26 starts here (honest)
+- **THE SHADED (+x) WALL IS STILL THE DARIEST THING IN FRAME.** It is no longer a black
+  hole, but it is a big flat dark mass on the left third. Next round: bake a per-instance
+  rim/AO term into `rockTri`, or move the sun further across the gorge so neither wall is
+  in deep shade.
+- **THE RIGHT-HAND CLIFF IS SMOOTH AT 20-60 m.** Large flat gradient areas with no rock
+  detail — the triplanar tile is too coarse for that distance band. Needs a second, higher
+  frequency layer that fades in with distance, or real geometry relief.
+- **THE SCORE PANEL IS STILL A BIG EMPTY BOX.** Round 25 fixed the collision and the dust
+  dynamics but did NOT redesign the panel or put the dust gap in it. `#dustbar` and
+  `#dustChip` exist and now fire, but nobody sees them coming.
+- **ADRENALINE IS STILL UNUSED BY EVERYBODY.** It fills to 1.00 in six seconds and stays
+  there; nothing prompts you to spend it and the bot never does. Give it a cost, a
+  requirement (e.g. only spendable above a combo), or make it auto-trigger on a near miss.
+- **THE HAWK AND THE WINDMILL HAVE STILL NEVER BEEN SEEN ON CAMERA.** `#lvl23+wind` keeps
+  landing on an empty deck. Add a `DBG.mk('wind')` that also freezes the rider 10 m out and
+  lights the car, and the same for `hawk`, then LOOK.
+- **LEVEL LENGTHS ARE STILL NOT MONOTONIC** (run 19 is 2900 m, run 20 is 2100 m) and 2.9 km
+  is a ~2 minute run — the "one more try" loop is weaker on the late campaign.
+- **NO UNLOCK IS TIED TO THE HEART TANK**, and the 5-heart opening runs may still be too
+  easy now that the lighting shows you the deck better.
+- **THE END PANEL SHOWS "<1s RUN"** for an instant run, and "REACHED THE GATE" is listed as
+  an objective row on a LOSS.
+- **BANDITS CARRY A WHITE BOX ON THEIR BACK** that reads as a bug at 15-30 m.

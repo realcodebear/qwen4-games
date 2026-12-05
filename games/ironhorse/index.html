@@ -132,8 +132,12 @@ canvas{display:block;position:fixed;inset:0}
   border:1px solid rgba(255,190,110,.34);box-shadow:0 6px 18px rgba(0,0,0,.55)}
 /* ROUND 16 — the score feed. Small pills bottom-left, newest at the bottom, so the
    middle of the frame is left alone for the deck and the next obstacle. */
-#feed{position:fixed;left:20px;bottom:96px;z-index:4;display:flex;flex-direction:column;
-  align-items:flex-start;gap:5px;pointer-events:none}
+/* ROUND 25 — THE FEED AND THE HINT FOUGHT FOR THE SAME 130 px. The hint is centred at
+   bottom 82 with a 70 vw max-width, i.e. it starts at x≈192; the feed grew rightwards
+   from x=20 at bottom 96, so every long tutorial line sat on top of a fading pill. The
+   feed is lifted clear of the hint row and capped in width. */
+#feed{position:fixed;left:18px;bottom:132px;z-index:4;display:flex;flex-direction:column;
+  align-items:flex-start;gap:5px;pointer-events:none;max-width:340px}
 .fp{font-size:15px;font-weight:bold;letter-spacing:.6px;color:#ffd98a;padding:3px 11px 4px;
   border-radius:12px;white-space:nowrap;transform-origin:left center;
   background:linear-gradient(rgba(28,12,4,.82),rgba(12,5,2,.74));
@@ -728,7 +732,7 @@ const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-per
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.06;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=0.94;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 document.body.appendChild(renderer.domElement);
 const scene=new THREE.Scene();
@@ -767,7 +771,12 @@ const GradeShader={
      the range off instead of clipping it to white, which puts the shaded faces of the
      canyon back into the picture and gives the frame three values again. */
     '  c=mix(c,c/(1.0+max(c-0.80,0.0)*0.55),1.0);',
-    '  c=mix(vec3(0.030,0.026,0.036),c,0.90+0.10*smoothstep(0.0,0.30,l));',
+    /* ROUND 25 — THE SHADED WALL WAS A BLACK HOLE. This line MIXED 10 % of near-black
+       into the whole frame, which after the (c-0.5)*1.20 punch pushed the +x cliff to
+       RGB(30,22,30): a flat void with hard polygon edges eating a third of the picture.
+       It is an ADDITIVE cool lift scoped to the bottom of the range now, so shadow keeps
+       its hue and reads as lit-by-sky rock instead of a hole in the world. */
+    '  c+=vec3(0.052,0.048,0.070)*(1.0-smoothstep(0.0,0.36,l));',
     '  c*=1.0-r*0.55*uAmt;',
     // dither hard: without it the smooth sky gradient bands into coloured arcs at the frame edge
     '  float dz=hash(vUv*vec2(1280.0,720.0)+fract(uT)*1.37)-0.5;',
@@ -779,7 +788,7 @@ function buildPost(){
   try{
     composer=new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene,camera));
-    bloomPass=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.42,0.62,0.92);
+    bloomPass=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.26,0.55,1.00);
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
     gradePass=new ShaderPass(GradeShader);
@@ -1117,11 +1126,16 @@ function uvPlane(w,l,su,sv){
 }
 
 /* ---- lights ---- */
-const hemi=new THREE.HemisphereLight(0xbfd8ff,0x6b4a2f,0.65);scene.add(hemi);
+/* ROUND 25 — THE PICTURE WAS BLOWN OUT. Sun 2.3 + fill 0.62 + rim 1.0 + fill2 0.85 +
+   hemi 0.65 + exposure 1.06 + bloom 0.42@0.92 meant ~70 % of the frame sat in the top
+   20 % of the tonal range: canyon, wagons and rider were all the same cream. Totals are
+   down ~35 % and the SHADED wall is lifted instead (bigger, warmer sky bounce), so the
+   frame has three values again and the sunlit face still reads as the sunlit face. */
+const hemi=new THREE.HemisphereLight(0xa8c8f0,0x7a5436,0.78);scene.add(hemi);
 // cool sky bounce from the shaded side of the gorge, so the dark cliff never becomes
 // a black cut-out. It is aimed across the canyon at the wall the sun cannot reach.
-const fill=new THREE.DirectionalLight(0x9fc4ff,0.62);fill.position.set(-26,30,-6);scene.add(fill);
-const sun=new THREE.DirectionalLight(0xffe0b0,2.3);
+const fill=new THREE.DirectionalLight(0x9fc4ff,0.95);fill.position.set(-26,30,-6);scene.add(fill);
+const sun=new THREE.DirectionalLight(0xffe0b0,1.62);
 /* ROUND 20 — the frame rate dipped to 47-55 fps in the middle of a run, exactly when the
    big bursts fire. The shadow map is the largest single per-frame cost that buys nothing
    here (the frustum is 60x72 m, so 1536 is already 25 px per metre); dropping it and the
@@ -1136,11 +1150,11 @@ const sc=sun.shadow.camera;sc.near=1;sc.far=170;sc.left=-30;sc.right=30;sc.top=3
 sc.updateProjectionMatrix();
 sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.05;sun.shadow.radius=3;
 scene.add(sun);scene.add(sun.target);
-const rim=new THREE.DirectionalLight(0xffb98a,1.0);rim.position.set(-24,14,10);scene.add(rim);scene.add(rim.target);
+const rim=new THREE.DirectionalLight(0xffb98a,0.55);rim.position.set(-24,14,10);scene.add(rim);scene.add(rim.target);
 /* ROUND 10: the +x cliff was a near-black slab filling 40% of the frame. One fill from -x
    cannot touch a face whose normal points -x, so the gorge now has a second bounce coming
    from the warm side; it tracks the player like `rim` does. */
-const fill2=new THREE.DirectionalLight(0xffc39a,0.85);fill2.position.set(-15,7,-16);scene.add(fill2);
+const fill2=new THREE.DirectionalLight(0xffc39a,0.60);fill2.position.set(-15,7,-16);scene.add(fill2);
 scene.add(fill2.target);
 const pLamp=new THREE.PointLight(0xffb060,0,26,2);scene.add(pLamp);
 
@@ -1366,7 +1380,11 @@ const SPARK=makePS(520,THREE.AdditiveBlending);
 const DUST =makePS(520,THREE.NormalBlending);
 const C1=new THREE.Color(0xffd166),C2=new THREE.Color(0xff7a3c),C3=new THREE.Color(0xfff3d0),
       C4=new THREE.Color(0x9a6b45),C5=new THREE.Color(0xd8402a),C6=new THREE.Color(0x7ce38b),
-      C7=new THREE.Color(0x6ec6ff),C8=new THREE.Color(0x8e8880),C9=new THREE.Color(0xffb060);
+      C7=new THREE.Color(0x6ec6ff),C8=new THREE.Color(0x8e8880),C9=new THREE.Color(0xffb060),
+/* ROUND 25 — OCHRE DUST. C3 (0xfff3d0) in a ground burst put a near-WHITE cloud over the
+   rider on the pale palettes: on landing he vanished into his own puff. Grit dust is now
+   two ochres that sit under the deck's value, so the puff reads as dirt being thrown. */
+      C10=new THREE.Color(0xb0834e),C11=new THREE.Color(0x7d5a38);
 /* ROUND 6: pooled impact rings. A jump, a landing, a stomp and a hit all used to differ
    only by a particle count; a fast expanding ring on the deck gives every one of them a
    readable, satisfying "the world reacted" beat. */
@@ -1578,7 +1596,11 @@ const M={
   /* ROUND 9: the "safe lane" marker used to be the same blazing green as the finish gate,
      so a floating bright-green slab sat on the deck reading as a rendering bug. It is now
      a painted chevron strip: dim, warm, and clearly part of the planks. */
-  lane:new THREE.MeshStandardMaterial({color:0x4e7a4a,emissive:0x1d3a1c,emissiveIntensity:0.5,roughness:0.9}),
+  /* ROUND 25 — round 9 "fixed" this by turning the safe-lane marker olive green, which is
+     still the only green on a rust-and-sandstone deck: three glowing dashes of it sat on
+     the planks reading as a rendering bug rather than as paint. It is a chalked bone
+     chevron now — clearly a mark on the deck, inside the palette, never blooms. */
+  lane:new THREE.MeshStandardMaterial({color:0xd6c49a,roughness:0.98}),
   plank:new THREE.MeshStandardMaterial({color:0x7a5636,roughness:0.95}),
   // ---- round 3 content materials
   coal:new THREE.MeshStandardMaterial({color:0x3a3644,roughness:0.42,metalness:0.35}),
@@ -1647,7 +1669,11 @@ const SKINS=[
      cream canyon walls: the rider dissolved into the background at every distance. The
      default outfit is now two values — a bone duster over a DARK LEATHER skirt — so the
      figure keeps a silhouette against the brightest part of the palette. */
-  {n:'RAW CANVAS',coat:0xe8d6b2,coat2:0x8f6a42,hat:0x5a3220,band:0xd8402a,need:0},
+  /* ROUND 25: 0xe8d6b2 is PAPER. Under a 1.6 sun it clipped to 255,255,255 and the hero
+     rendered as a featureless white canister in every single screenshot of 25 rounds. The
+     duster is a dust-tan now: still clearly the brightest thing on the deck, but inside
+     the tonal range so the shading on it survives. */
+  {n:'RAW CANVAS',coat:0xc7ae82,coat2:0x7d5936,hat:0x4a2917,band:0xd8402a,need:0},
   {n:'MIDNIGHT',    coat:0x39404f,coat2:0x2b3140,hat:0x1d2230,band:0x8ad8ff,need:9},
   {n:'BLOOD SILK',  coat:0x8e2434,coat2:0x6f1a28,hat:0x2a1014,band:0xffc23c,need:21},
   {n:'SILVER SAGE', coat:0x9fb39a,coat2:0x86997f,hat:0x3d4a3a,band:0xffe08a,need:36},
@@ -1658,6 +1684,12 @@ M.pband=M.red.clone();     // the rider's own accent colour (see applySkin)
    the legs merged into the planks and the stride disappeared. They now have their own
    charcoal-brown material that sits BETWEEN the coat and the deck in value. */
 M.trouser=new THREE.MeshStandardMaterial({color:0x3d2b22,roughness:0.95});
+/* ROUND 25 — THE FOURTH VALUE. The rider was two values (light coat, dark trousers) and
+   the coat filled 60 % of his screen area, so from behind he was one light blob. Dark
+   leather — sleeves, shoulder yoke, back strap, chest rig — is the third value that
+   breaks the torso up and gives the silhouette an internal structure at 8 m and at 40 m. */
+M.leather=new THREE.MeshStandardMaterial({color:0x3a2418,roughness:0.72,metalness:0.12});
+M.leather2=new THREE.MeshStandardMaterial({color:0x54341f,roughness:0.8});
 let skinI=0;
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&typeof s.skin==='number')skinI=s.skin;}catch(e){}
 function skinUnlocked(i){return (campaign().stars)>=(SKINS[i]?SKINS[i].need:0);}
@@ -2024,8 +2056,10 @@ const Z0=-300,Z1=3050,WALLX=31;   // ROUND 11: 27 -> 31, a slice more sky over t
    world-space triplanar rock detail instead (see rockTri), so a 40 m slab finally has
    sandstone grain on it instead of three flat coloured triangles. Flat shading stays:
    it is what makes the slabs read as broken rock rather than clay. */
+/* ROUND 25: strata 1.0 painted a mould/camouflage blotch over every buttress — the shaded
+   wall read as wet mud rather than rock. Beds at 0.55 are a texture, not a pattern. */
 M.grock=rockTri(new THREE.MeshStandardMaterial({color:0xcfa377,roughness:1.0,
-  emissive:0x000000,flatShading:true}),0.20,1.0);
+  emissive:0x000000,flatShading:true}),0.20,0.55);
 TINT.push({m:M.grock,c:(n,p)=>new THREE.Color(p.rock).multiplyScalar(n?0.72:0.98).getHex()});
 M.far=new THREE.MeshStandardMaterial({color:0xb98d67,roughness:1.0,flatShading:true});
 /* ROUND 22: the mid-distance buttes were hazed to the SAME value as the sky, so the whole
@@ -2095,7 +2129,10 @@ function butteGeo(){
       D.updateMatrix();im.setMatrixAt(n,D.matrix);
       // value AND hue: some masses are cool shadowed sandstone, some are bleached lips.
       // Without this the whole gorge came out one flat cream colour.
-      const v=rnd(0.66,1.06)*(lit?1.0:0.84),cool=rnd(0.88,1.12);
+      /* ROUND 25: the shaded side got 0.66*0.84 = 0.55 of the rock colour before any
+         lighting, which after the grade was a flat dark mass filling the left of the
+         frame. Floor lifted and the shade discount halved. */
+      const v=rnd(0.80,1.06)*(lit?1.0:0.92),cool=rnd(0.90,1.10);
       im.setColorAt(n,col.setRGB(v,v*0.93,v*0.84*cool));
       n++;
     }
@@ -3292,21 +3329,31 @@ const P={grp:new THREE.Group(),x:0,y:0,z:6,vx:0,vy:0,grounded:true,slide:0,punch
     box(M.boot,0.25,0.20,0.37,0,-0.88,0.06,piv,true);
     g.userData['leg'+s]=piv;
   }
-  box(M.boot,0.44,0.20,0.34,0,0.99,0,g,true);                 // hips
-  /* DUSTER — one bright tapered cylinder and one outline. Everything else is an accent. */
-  const torso=new THREE.Mesh(new THREE.CylinderGeometry(0.29,0.37,0.72,10),M.coat);
-  torso.scale.z=0.82;torso.position.y=1.30;torso.castShadow=true;g.add(torso);
-  outline(torso,1.07);
-  const skirt=new THREE.Mesh(new THREE.CylinderGeometry(0.37,0.44,0.40,10,1,true),M.coat2);
-  skirt.scale.z=0.84;skirt.position.y=0.92;skirt.castShadow=true;g.add(skirt);g.userData.skirt=skirt;
-  box(M.coat,0.70,0.14,0.40,0,1.63,0,g,true);                 // shoulder yoke
-  box(M.boot,0.72,0.05,0.30,0,1.545,0,g,false);               // dark shoulder line
+  box(M.boot,0.42,0.20,0.32,0,0.99,0,g,true);                 // hips
+  /* DUSTER — NARROWER and TALLER than round 24. A 0.74 m wide cylinder seen from 8 m is a
+     barrel; 0.60 m with a shoulder line is a person. */
+  const torso=new THREE.Mesh(new THREE.CylinderGeometry(0.255,0.325,0.78,10),M.coat);
+  torso.scale.z=0.76;torso.position.y=1.33;torso.castShadow=true;g.add(torso);
+  outline(torso,1.08);
+  const skirt=new THREE.Mesh(new THREE.CylinderGeometry(0.325,0.42,0.42,10,1,true),M.coat2);
+  skirt.scale.z=0.80;skirt.position.y=0.90;skirt.castShadow=true;g.add(skirt);g.userData.skirt=skirt;
+  /* ROUND 25 — DARK SHOULDERS AND A DARK SPINE. The whole light area of the rider used to
+     be one unbroken cream cylinder. A leather yoke across the shoulders, a leather chest
+     rig on the front and a leather back-strap down the spine cut that cylinder into a
+     torso with a front, a back and two arms — which is the difference between "gunslinger
+     seen from behind" and "white canister with a hat on it". */
+  box(M.leather,0.60,0.17,0.36,0,1.655,0,g,true);             // shoulder yoke (dark)
+  box(M.leather,0.30,0.62,0.10,0,1.30,-0.235,g,false);        // spine strap, back
+  box(M.leather,0.34,0.10,0.30,0,1.52,0.02,g,false);          // collar
+  box(M.leather2,0.11,0.60,0.09,0.14,1.32,0.245,g,false);     // chest rig, front
+  box(M.leather2,0.11,0.60,0.09,-0.14,1.32,0.245,g,false);
+  box(M.gold,0.10,0.10,0.05,0,1.20,0.255,g,false);            // concho
   /* GUN BELT, buckle and holster — a hard dark line where a waist actually is. */
-  const belt=new THREE.Mesh(new THREE.CylinderGeometry(0.345,0.345,0.12,10),M.boot);
-  belt.scale.z=0.84;belt.position.y=1.03;g.add(belt);
-  box(M.gold,0.13,0.13,0.07,0,1.03,0.30,g,false);
-  box(M.boot,0.15,0.26,0.19,0.31,0.90,-0.02,g,false);
-  box(M.gold,0.09,0.10,0.10,0.31,1.03,0.00,g,false);
+  const belt=new THREE.Mesh(new THREE.CylinderGeometry(0.305,0.305,0.13,10),M.boot);
+  belt.scale.z=0.82;belt.position.y=1.00;g.add(belt);
+  box(M.gold,0.13,0.13,0.07,0,1.00,0.28,g,false);
+  box(M.leather,0.16,0.28,0.20,0.30,0.86,-0.02,g,false);
+  box(M.gold,0.09,0.10,0.10,0.30,1.00,0.00,g,false);
   /* HEAD — small, dark hat, crimson neckerchief, nothing else on it. */
   const hd=new THREE.Group();hd.position.y=1.62;g.add(hd);g.userData.head=hd;
   const h=new THREE.Mesh(G.sph,M.skin);h.scale.setScalar(0.40);h.position.y=0.17;h.castShadow=true;hd.add(h);
@@ -3323,14 +3370,19 @@ const P={grp:new THREE.Group(),x:0,y:0,z:6,vx:0,vy:0,grounded:true,slide:0,punch
   const shade=new THREE.Mesh(new THREE.CylinderGeometry(0.40,0.40,0.02,14),
     new THREE.MeshBasicMaterial({color:0x1a0e06,transparent:true,opacity:0.5,depthWrite:false}));
   shade.position.y=0.272;hd.add(shade);
-  /* ARMS — bright sleeve, dark glove; they swing against the duster. */
+  /* ARMS — ROUND 25: DARK LEATHER SLEEVES, set OUTBOARD and BEHIND the shoulder line so
+     that from the chase camera they are two dark bars flanking the light torso instead of
+     two cream slabs hidden inside it. A bent elbow at -0.30 rad makes the swing read as
+     an arm pumping rather than a hinge. */
   for(const s of [-1,1]){
-    const piv=new THREE.Group();piv.position.set(s*0.42,1.52,0);g.add(piv);
-    box(M.coat,0.18,0.30,0.20,0,-0.15,0,piv,true);
-    box(M.boot,0.19,0.09,0.21,0,-0.33,0,piv,false);
-    box(M.skin,0.15,0.22,0.17,0,-0.46,0,piv,false);
-    const hand=new THREE.Mesh(G.sph,M.boot);hand.scale.setScalar(0.16);
-    hand.position.y=-0.60;piv.add(hand);
+    const piv=new THREE.Group();piv.position.set(s*0.335,1.55,-0.04);g.add(piv);
+    piv.rotation.x=-0.30;
+    box(M.leather,0.165,0.30,0.185,0,-0.15,0,piv,true);
+    box(M.leather2,0.175,0.08,0.195,0,-0.32,0,piv,false);
+    const fore=new THREE.Group();fore.position.y=-0.34;fore.rotation.x=0.62;piv.add(fore);
+    box(M.skin,0.14,0.24,0.16,0,-0.12,0,fore,false);
+    const hand=new THREE.Mesh(G.sph,M.boot);hand.scale.setScalar(0.155);
+    hand.position.y=-0.27;fore.add(hand);
     g.userData['arm'+s]=piv;
   }
   /* COAT TAILS — two dark-hemed blades that trail behind and flap with speed. */
@@ -4191,7 +4243,7 @@ $('bPMenu').onclick=()=>{sfx('ui');setMode('menu');};
 function doJump(){
   P.vy=11.2*((S.boon&&S.boon.swift)?1.09:1);P.grounded=false;P.coyote=0;P.slide=0;P.stretch=0.22;sfx('jump');
   // a kicked-up ring of dust plus a fast ground puff: the deck answers every jump
-  burst(DUST,P.x,0.1,P.z,14,{s0:1.2,s1:4.2,u0:0.2,u1:1.6,r:0.25,z0:0.25,z1:0.6,l0:0.35,l1:0.65,g:1.6,d:1.6,cols:[C4,C3]});
+  burst(DUST,P.x,0.1,P.z,13,{s0:0.9,s1:3.4,u0:0.2,u1:1.4,r:0.25,z0:0.25,z1:0.6,l0:0.35,l1:0.65,g:1.6,d:1.6,cols:[C11,C10]});
   burst(SPARK,P.x,0.25,P.z,7,{s0:1,s1:3,u0:0,u1:1.2,r:0.15,z0:0.05,z1:0.13,l0:0.18,l1:0.32,g:5,d:1,cols:[C9,C3]});
   ring(P.x,P.z,1.5,0.30);
   S.shake=Math.min(1,S.shake+0.08);
@@ -4446,7 +4498,7 @@ function recoverFall(){
   P.z=Math.max(P.z,S.rearZ+9);
   let tries=0;while(!groundAt(P.z,0)&&tries++<80)P.z+=1.2;
   P.inv=Math.max(P.inv,1.6);
-  burst(DUST,P.x,0.4,P.z,18,{s0:1.5,s1:5,u0:0.5,u1:3,r:0.3,z0:0.3,z1:0.7,l0:0.5,l1:1.0,g:2,d:1.6,cols:[C4,C3]});
+  burst(DUST,P.x,0.4,P.z,18,{s0:1.2,s1:4.2,u0:0.5,u1:3,r:0.3,z0:0.3,z1:0.7,l0:0.5,l1:1.0,g:2,d:1.6,cols:[C11,C10]});
   S.ts=0.5;
 }
 function hurt(reason){
@@ -5475,7 +5527,7 @@ function update(dt){
       /* ROUND 16: the lens now takes the landing. A hop used to end in silence — the
          rider stopped and the frame did not move at all. The dip scales with the drop. */
       S.camDip=Math.min(0.75,0.18+P.airT*0.36);
-      burst(DUST,P.x,0.08,P.z,15,{s0:1.0,s1:4.4,u0:0.2,u1:1.7,r:0.25,z0:0.2,z1:0.5,l0:0.35,l1:0.7,g:1.8,d:1.7,cols:[C4,C3]});
+      burst(DUST,P.x,0.08,P.z,14,{s0:0.8,s1:3.2,u0:0.2,u1:1.5,r:0.25,z0:0.2,z1:0.5,l0:0.35,l1:0.7,g:1.8,d:1.7,cols:[C11,C10]});
       burst(SPARK,P.x,0.12,P.z,8,{s0:1.5,s1:5,u0:0,u1:1.4,r:0.12,z0:0.05,z1:0.12,l0:0.16,l1:0.3,g:7,d:1,cols:[C9,C3]});
       ring(P.x,P.z,2.1,0.42,0xffcf8a,0.30);
       S.shake=Math.min(1,S.shake+0.22);S.hitstop=0.022;
@@ -5492,7 +5544,7 @@ function update(dt){
   P.inv=Math.max(0,P.inv-dt);
   P.punch=Math.max(0,P.punch-dt);
   if(P.slide>0.5&&P.grounded&&Math.random()<dt*30)
-    burst(DUST,P.x,0.06,P.z-0.3,1,{s0:0.5,s1:2,u0:0.2,u1:1,r:0.1,z0:0.2,z1:0.5,l0:0.3,l1:0.6,g:1,d:2,cols:[C4,C3]});
+    burst(DUST,P.x,0.06,P.z-0.4,2,{s0:0.7,s1:2.8,u0:0.8,u1:2.6,r:0.1,z0:0.2,z1:1.1,l0:0.3,l1:0.7,g:1,d:2,cols:[C11,C10]});
   if(S.warm>0){S.warm=Math.max(0,S.warm-sp*dt);
     if(S.warm<=0){showHint('Warm-up over — from here every hit costs a heart');sfx('warn');
       waveBanner('NO MORE MERCY','#ff8a6a','THE TRAIN STARTS TO CARE');}}
@@ -5501,8 +5553,18 @@ function update(dt){
      the one key the whole game tells you to hold was quietly killing you, and it is why
      every automated "hold W" test died around 110 m. Corrected: sprint opens the gap,
      braking lets it eat you, and a small constant drain means you can never coast forever. */
-  S.rearGap+=(pace-1)*sp*dt*0.62-0.34*dt;
-  S.rearGap=clamp(S.rearGap,1.5,48);
+  /* ROUND 25 — THE DUST CHASE IS A REAL CLOCK NOW. The old rule compared your pace to
+     1.0, so ANY sprint opened the gap at +4.3 m/s and it pinned at the 48 m ceiling
+     within three seconds of every run and never moved again for the next 35: the whole
+     danger system, its veil, its dustbar and its chip were decoration. The wall now has
+     its own speed just under a cruise, so:
+       · CRUISE  slowly loses ground  (~ -0.8 m/s)  -> the run has a clock
+       · SPRINT  gains ground quickly (~ +2.7 m/s)  -> W is worth holding
+       · BRAKE   is punished hard     (~ -5.0 m/s)  -> the risky option really is
+     and the ceiling is 42 m, inside the 13 m danger threshold's reach. */
+  const dustChase=L.speed*(L.endless?(1.04+Math.min(0.09,S.dist*0.00005)):1.055)+S.li*0.10;
+  S.rearGap+=(sp*pace-dustChase)*dt*0.55-0.28*dt;
+  S.rearGap=clamp(S.rearGap,1.5,42);
   S.rearZ=P.z-S.rearGap;
   const dg=clamp((13-S.rearGap)/10,0,1);
   S.danger=lerp(S.danger,dg,1-Math.exp(-dt/0.12));
@@ -6043,11 +6105,15 @@ function update(dt){
   if(P.grp.userData.head)
     P.grp.userData.head.rotation.z=lerp(P.grp.userData.head.rotation.z,-lean*0.22,1-Math.exp(-dt/0.12));
   if(P.grp.userData.leg1){
-    const amp=P.grounded?(1-sq)*0.85:0.34;
-    P.grp.userData.leg1.rotation.x=run*amp-sq*1.15;
-    P.grp.userData['leg-1'].rotation.x=-run*amp-sq*0.75;
-    P.grp.userData.arm1.rotation.x=-run*amp*0.8-(P.punch>0?1.5:0);
-    P.grp.userData['arm-1'].rotation.x=run*amp*0.8+sq*1.5;
+    /* ROUND 25: the stride and the arm pump are both wider. At 0.85 rad the legs moved
+       about 20 px on screen at 8 m — you could not tell he was running. The base arm
+       pose is now -0.30 (a bent elbow) so the swing sits around the waist, not in front
+       of the face, and the amplitude is up to 1.15. */
+    const amp=P.grounded?(1-sq*0.8)*1.15:0.42;
+    P.grp.userData.leg1.rotation.x=run*amp-sq*1.35;
+    P.grp.userData['leg-1'].rotation.x=-run*amp-sq*0.85;
+    P.grp.userData.arm1.rotation.x=-0.30-run*amp*1.05-(P.punch>0?1.5:0);
+    P.grp.userData['arm-1'].rotation.x=-0.30+run*amp*1.05+sq*1.4;
     if(P.punch>0)P.grp.userData.arm1.rotation.x=-1.6;
     if(P.grp.userData.skirt)P.grp.userData.skirt.rotation.x=sq*0.9;
     /* ROUND 15: the coat tails trail and flap — the cheapest possible motion cue on the
