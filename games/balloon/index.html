@@ -318,7 +318,7 @@
 <div id="start" class="screen">
   <div class="card" style="text-align:center">
     <h1>EMBER WINDS</h1>
-    <div class="sub">a paper-cut balloon gauntlet &mdash; twenty canyons and one endless drift</div>
+    <div class="sub">a paper-cut balloon gauntlet &mdash; twenty-three canyons and one endless drift</div>
     <div class="keys">
       <div class="k"><kbd>SPACE</kbd><span>hold = burner &uarr;</span></div>
       <div class="k"><kbd>S</kbd><span>dump ballast &darr;</span></div>
@@ -547,7 +547,21 @@ const LEVELS = [
   {name:'THE CRUSH',     len:520, speed:10.0, ceiling:28, par:61, emb:14, amp:2.2, theme:'storm',
     tip:'Monoliths slam out of the deck on a beat. A burning ring marks where they land.'},
   {name:'THE LAST LIGHT',len:620, speed:10.4, ceiling:28, par:66, emb:16, amp:2.3, theme:'dusk',
-    tip:'The finale. Arcs, slabs, cinders, kilns and the BACKDRAFT — everything, to the end.'}
+    tip:'Arcs, slabs, cinders, kilns and the BACKDRAFT — everything, to the end.'},
+  /* ---- ROUND 23 — three new canyons and two new predators.
+     THE CINDER HOUND: a winged beast perched in the canyon. It watches you, it
+       locks your altitude, it GLOWS for half a second — then it charges straight
+       through the corridor at that altitude. You cannot out-fly it, you can only
+       not be there. The glow is the whole fight.
+     THE MAW: a floating void. It is not lethal at a distance, it is worse — it
+       PULLS. Every metre of the corridor bends toward it, so the burner has to
+       fight it, and the reward for flying close is the embers wrapped around it. */
+  {name:'HOUND RUN',     len:520, speed:10.1, ceiling:28, par:62, emb:14, amp:2.2, theme:'storm',
+    tip:'CINDER HOUNDS perch ahead, lock your altitude and CHARGE. When one glows — climb or drop.'},
+  {name:'THE MAW',       len:540, speed:10.0, ceiling:28, par:63, emb:14, amp:2.2, theme:'night',
+    tip:'The MAW pulls you in. Burn against it, skim its halo for the embers, never touch the core.'},
+  {name:'THE HUNTED',    len:660, speed:10.5, ceiling:28, par:68, emb:16, amp:2.35, theme:'amber',
+    tip:'The last hunt. Hounds, maws, arcs, slabs and the BACKDRAFT — everything the canyon has.'}
 ];
 // ENDLESS DRIFT — a separate mode: no beacon, no par, speed ramps the whole way.
 const ENDLESS = {name:'THE DRIFT', len:1150, speed:8.4, ceiling:27, amp:1.8, theme:'dusk',
@@ -1513,7 +1527,7 @@ function buildCourse(idx){
   const c = {idx, len:L.len, speed:L.speed, ceiling:L.ceiling, par:L.par, need:L.emb, theme:L.theme, amp:L.amp,
     seed: 7.7 + idx*3.19, boxes:[], circles:[], zones:[], embers:[], storms:[], checkpoints:[], decor:[],
     geysers:[], rotors:[], hoops:[], wisps:[], crows:[], kilns:[], shots:[], devils:[],
-    charms:[], rains:[], arcs:[], crushes:[], chase:false};
+    charms:[], rains:[], arcs:[], crushes:[], hounds:[], maws:[], chase:false};
   GC = c;
   const R = rnd(idx+11);
   const box = (x,y,hw,hh)=>c.boxes.push({x,y,hw,hh});
@@ -1596,6 +1610,24 @@ function buildCourse(idx){
     const lowY = Math.max(g+6.8, low==null ? g + 9.0 : low);
     c.crushes.push({x, hw:2.1+R()*0.5, per:per||(3.4+R()*1.4), ph:R()*(per||3.4),
       bot:c.ceiling, lowY, u:0, slam:0, warn:0});
+  };
+  /* ---- round 23 factories ----
+     hound : THE CINDER HOUND. It sits in the corridor like a hazard, then it
+             CHARGES. st 0 = perch/hover, 1 = aim (glow, locks your altitude),
+             2 = charge, 3 = spent (gliding back to its perch).
+     maw   : THE MAW. A void that pulls. r is the lethal core, reach is the
+             radius of its gravity. Skimming the halo pays; the core eats you. */
+  const hound = (x,y,spd)=>{
+    const g = groundY(x);
+    c.hounds.push({x0:x, y0:clamp(y, g+6.5, c.ceiling-6.0), x:x, y:clamp(y, g+6.5, c.ceiling-6.0),
+      st:0, t:0, lockY:0, spd:spd||(15.5+R()*3.0), ph:R()*6.28, dodged:false,
+      amp:2.0+R()*2.0, bob:0.55+R()*0.35});
+  };
+  const maw = (x,y,r)=>{
+    const g = groundY(x);
+    const rr = r||(2.4+R()*0.9);
+    c.maws.push({x, y:clamp(y, g+8.0, c.ceiling-8.0), r:rr, reach:rr*4.6,
+      pull:22+R()*8, spin:R()*6.28, ph:R()*6.28});
   };
 
   for(let i=0;i<c.len;i+=95) c.checkpoints.push(20+i);
@@ -1739,6 +1771,64 @@ function buildCourse(idx){
       emb(x+11, groundY(x)+7.0); emb(x+33, groundY(x)+7.0);
       charm(x+52, c.ceiling*0.6, 'mends');
     },
+    /* ---- round 23 beats: THE HOUND and THE MAW ---- */
+    houndb(x,k){                                // one hound on its perch: dodge the charge
+      hound(x+10, mid+(R()-0.5)*8, 15.5+k*3.5);
+      emb(x-9, groundY(x-9)+7.5);
+      emb(x+22, mid+(R()-0.5)*10);
+      if(k>0.5 && R()<0.5) hoop(x+34, groundY(x+34)+7.5, 3.1);
+    },
+    houndgate(x,k){                             // the charge comes in low: the gate is the way out
+      hound(x+12, groundY(x)+13.5, 16.0+k*3.5);
+      hoop(x, groundY(x)+7.0, 3.2); emb(x, groundY(x)+7.0);
+      emb(x+24, c.ceiling-7.0);
+    },
+    houndpair(x,k){                             // two hounds, one high and one low: pick a lane
+      hound(x+8,  groundY(x)+9.0,  16.0+k*3.0);
+      hound(x+30, c.ceiling-8.0, 16.5+k*3.0);
+      c.hounds[c.hounds.length-1].ph += 3.14;
+      emb(x+19, mid+(R()-0.5)*6);
+      if(R()<0.5) charm(x+42, mid, 'aegis');
+    },
+    houndrun(x,k){                              // a hunting pack over open ground
+      hound(x+6,  mid+6, 17.0+k*3.0);
+      hound(x+26, mid-6, 17.5+k*3.0);
+      hound(x+46, mid+6, 18.0+k*3.0);
+      c.hounds[c.hounds.length-1].ph += 2.1;
+      emb(x+16, groundY(x+16)+7.5); emb(x+36, c.ceiling-7.5);
+      if(R()<0.6) charm(x+56, mid, 'mends');
+    },
+    mawb(x,k){                                  // the void: embers wrapped around it
+      const y = mid+(R()-0.5)*8;
+      maw(x+10, y, 2.5+k*0.9);
+      const m = c.maws[c.maws.length-1];
+      emb(x+10 - m.reach*0.62, y); emb(x+10 + m.reach*0.62, y);
+      emb(x+10, y - m.reach*0.55);
+      charm(x+34, y+(R()-0.5)*6, R()<0.5?'aegis':'mends');
+    },
+    mawgate(x,k){                               // slingshot the maw and thread the gate behind it
+      const y = mid+(R()-0.5)*7;
+      maw(x+6, y, 2.6+k*0.8);
+      const m = c.maws[c.maws.length-1];
+      emb(x+6 + m.reach*0.7, y);
+      hoop(x+30, clamp(y, groundY(x)+6.5, c.ceiling-6), 3.3); emb(x+30, clamp(y, groundY(x)+6.5, c.ceiling-6));
+      emb(x-6, groundY(x-6)+7.5);
+    },
+    mawspire(x,k){                              // a maw hung between two spires: the narrow road
+      const y = mid+(R()-0.5)*6;
+      maw(x+14, y, 2.4+k*0.8);
+      gpillar(x-2, 2.2+R()*0.7, groundY(x-2)+9.5+k*3.5);
+      gpillar(x+30, 2.2+R()*0.7, groundY(x+30)+9.5+k*3.5);
+      emb(x+14, y + 6.5); emb(x-2+7, groundY(x+5)+7.5);
+      if(R()<0.45) gey(x+38, 3.4+R()*0.8);
+    },
+    huntmaw(x,k){                               // the two together: dodge, then fight the pull
+      hound(x+4, mid+7, 16.5+k*3.0);
+      maw(x+30, mid-4, 2.6+k*0.7);
+      const m = c.maws[c.maws.length-1];
+      emb(x+30, mid-4 - m.reach*0.5); emb(x+46, groundY(x+46)+8.0);
+      if(R()<0.5) charm(x+56, mid+4, 'aegis');
+    },
     run(x,k){                                   // the backdraft is closing: fly the high road
       c.chase = true;
       const hy = c.ceiling - 6.5;
@@ -1773,9 +1863,15 @@ function buildCourse(idx){
        backdraft chasing you home.                                            */
     ['arcw','arcw','arcgate','arch','spire','gate','lift','sink','mill'],          // 17 THE ARC WEAVE
     ['crushb','crushb','crushmill','arch','shelf','gate','vent','twins'],          // 18 THE CRUSH
-    ['arcfield','crushrun','arcgate','crushmill','cinders','kiln','flock','devilb','wisp','run','gate'] // 19 THE LAST LIGHT
+    ['arcfield','crushrun','arcgate','crushmill','cinders','kiln','flock','devilb','wisp','run','gate'], // 19 THE LAST LIGHT
+    /* ROUND 23 — three more canyons. HOUND RUN teaches the charge, THE MAW teaches
+       the pull, and THE HUNTED is the real finale: every predator in the game at
+       once, over a longer canyon, with the backdraft hunting the last third.    */
+    ['houndb','houndgate','arch','gate','spire','shelf','houndpair','sink','lift'],   // 20 HOUND RUN
+    ['mawb','mawgate','mawspire','arch','gate','lift','twins','mawb','sink'],         // 21 THE MAW
+    ['huntmaw','houndpair','arcfield','crushmill','mawgate','houndrun','cinderarch','kiln','flock','wisp','run','gate'] // 22 THE HUNTED
   ];
-  const STEP = [30, 23, 22, 20, 19, 13, 17, 16, 18, 21, 17, 17, 18, 16, 14, 16, 15, 17, 19, 15];
+  const STEP = [30, 23, 22, 20, 19, 13, 17, 16, 18, 21, 17, 17, 18, 16, 14, 16, 15, 17, 19, 15, 18, 18, 16];
 
   if(idx===0){                                   // MEADOW DAWN — pure altitude control
     emb(24, mid-3); emb(38, mid+2); emb(52, mid-1);
@@ -1824,6 +1920,13 @@ function buildCourse(idx){
   if(idx===16){ c.chase = true; charm(c.len*0.42, mid+3, 'mends'); charm(c.len*0.74, mid-2, 'aegis'); }
   // THE LAST LIGHT: clean for the first two thirds, then the backdraft wakes up
   if(idx===19){ c.chaseFrom = c.len*0.60; charm(c.len*0.34, mid+2, 'mends'); charm(c.len*0.62, mid-2, 'aegis'); }
+  /* ROUND 23 — every new canyon opens with ONE slow, generous specimen of its own
+     idea, well before the beat system starts, so the mechanic is readable before
+     it is ever dangerous. */
+  if(idx===20){ hound(76, mid+5, 14.5); emb(64, groundY(64)+7.5); emb(90, groundY(90)+8.0); }
+  if(idx===21){ maw(82, mid+3, 2.3); emb(82, mid+3 - 2.3*4.6*0.6); emb(82, mid+3 + 2.3*4.6*0.6); }
+  // THE HUNTED: the real finale — the pack, the void, and the wall at the end
+  if(idx===22){ c.chaseFrom = c.len*0.66; charm(c.len*0.30, mid+2, 'mends'); charm(c.len*0.56, mid-2, 'aegis'); }
   // every canyon that rains also gets one aegis lantern in its first third
   if(c.rains.length && !c.charms.length) charm(c.len*0.30, mid, 'aegis');
 
@@ -1997,14 +2100,15 @@ function buildCourse(idx){
    backdraft returns sooner and from leg 3 on, ARCS and CRUSHES join the mix.
    Distance is legOffset + P.x, so the run really is endless.                    */
 const DRIFT_LEGS = ['the old vocabulary','amber columns','windmills and vents','carrion flocks',
-  'kilns and dust devils','THE BACKDRAFT','cinder rain','THE ARC','THE CRUSH','everything at once'];
+  'kilns and dust devils','THE BACKDRAFT','cinder rain','THE ARC','THE CRUSH','cinder hounds',
+  'THE MAW','the hunted'];
 function buildDriftCourse(legNo){
   legNo = legNo|0;
   const L = ENDLESS;
   const c = {idx:-1, len:L.len, speed:L.speed, ceiling:L.ceiling, par:0, need:0, theme:L.theme, amp:L.amp,
     endless:true, seed:41.3 + legNo*17.13, legNo, boxes:[], circles:[], zones:[], embers:[], storms:[],
     checkpoints:[], decor:[], geysers:[], rotors:[], hoops:[], wisps:[], crows:[], kilns:[], shots:[],
-    devils:[], charms:[], rains:[], arcs:[], crushes:[], chase:false};
+    devils:[], charms:[], rains:[], arcs:[], crushes:[], hounds:[], maws:[], chase:false};
   GC = c;
   const R = rnd(777 + legNo*911);
   const box = (x,y,hw,hh)=>c.boxes.push({x,y,hw,hh});
@@ -2041,6 +2145,13 @@ function buildDriftCourse(legNo){
   const crush = (x,per,low)=>{ const g=groundY(x);
     c.crushes.push({x, hw:2.1+R()*0.5, per:per||(3.4+R()*1.4), ph:R()*(per||3.4),
       bot:c.ceiling, lowY:Math.max(g+6.8, low==null?g+9.0:low), u:0, slam:0, warn:0}); };
+  /* ROUND 23 — the two new predators join the drift too, from leg 4 on */
+  const hound = (x,y,spd)=>{ const g=groundY(x); const yy=clamp(y,g+6.5,c.ceiling-6.0);
+    c.hounds.push({x0:x,y0:yy,x:x,y:yy,st:0,t:0,lockY:0,spd:spd||(16+R()*3.5),ph:R()*6.28,dodged:false,
+      amp:2.0+R()*2.0,bob:0.55+R()*0.35}); };
+  const maw = (x,y,r)=>{ const g=groundY(x); const rr=r||(2.4+R()*0.8);
+    c.maws.push({x, y:clamp(y,g+8.0,c.ceiling-8.0), r:rr, reach:rr*4.6, pull:22+R()*8,
+      spin:R()*6.28, ph:R()*6.28}); };
   const mid = c.ceiling*0.5;
   for(let i=0;i<c.len;i+=88) c.checkpoints.push(20+i);
   emb(22, mid); emb(36, mid+3);
@@ -2066,9 +2177,10 @@ function buildDriftCourse(legNo){
     ['kilngate','highflock','vent','twins','storm','mill'],
     ['cinders','kiln','devilb','mill','gate'],
     ['cinderarch','kilngate','flock','vent','twins','mill'],
-    ['arcw','kilngate','cinderarch','devilb','mill'],
-    ['crushb','arcgate','kiln','storm','vent'],
-    ['arcfield','crushmill','cinders','kilngate','devilb','arcgate']
+    ['arcw','kilngate','cinderarch','devilb','mill','houndb'],
+    ['crushb','arcgate','kiln','storm','vent','mawb','houndb'],
+    ['arcfield','crushmill','cinders','kilngate','devilb','arcgate','houndpair','maub'],
+    ['huntmaw','houndrun','mawspire','arcfield','crushmill','houndpair','maugate']
   ];
   const LEGLEN = 190;
   let leg = 0;
@@ -2110,6 +2222,22 @@ function buildDriftCourse(legNo){
     else if(kind==='crushb'){ crush(x, 3.2+R()*1.0-k*0.6); emb(x+11, groundY(x)+8.5); }
     else if(kind==='crushmill'){ crush(x, 3.4+R()*0.8); rotor(x+15, 6.2, 1.05+k*0.4, 2);
       hoop(x+15, groundY(x)+7, 3.1); emb(x+15, groundY(x)+7); }
+    /* ROUND 23 — hounds and maws in the drift */
+    else if(kind==='houndb'){ hound(x+8, mid+(R()-0.5)*8, 15.5+k*4.0); emb(x+20, mid+(R()-0.5)*10); }
+    else if(kind==='houndpair'){ hound(x+6, groundY(x)+9.5, 16+k*3.5); hound(x+24, c.ceiling-8.5, 16.5+k*3.5);
+      emb(x+15, mid+(R()-0.5)*6); }
+    else if(kind==='houndrun'){ hound(x+6, mid+6, 16.5+k*4.0); hound(x+22, mid-6, 17+k*4.0);
+      emb(x+14, groundY(x+14)+7.5); }
+    else if(kind==='mawb'){ maw(x+10, mid+(R()-0.5)*7, 2.5+k*0.8);
+      const m = c.maws[c.maws.length-1];
+      emb(x+10 - m.reach*0.6, mid+(R()-0.5)*7); emb(x+10 + m.reach*0.6, mid+(R()-0.5)*7); }
+    else if(kind==='maugate'){ maw(x+5, mid+(R()-0.5)*6, 2.5);
+      hoop(x+26, groundY(x)+7.5, 3.2); emb(x+26, groundY(x)+7.5); }
+    else if(kind==='mawspire'){ maw(x+12, mid+(R()-0.5)*6, 2.4);
+      gpillar(x-2, 2.2, groundY(x-2)+9+k*3.5); gpillar(x+26, 2.2, groundY(x+26)+9+k*3.5);
+      emb(x+12, mid+6.0); }
+    else if(kind==='huntmaw'){ hound(x+5, mid+7, 16.5+k*4.0); maw(x+26, mid-4, 2.5);
+      emb(x+34, groundY(x+34)+8.0); }
     x += step*(0.85+R()*0.32);
   }
   // the drift gets a lantern every 300 m and the backdraft wakes at 620 m
@@ -3314,6 +3442,106 @@ function buildWorld(idx, ext){
     ring.instanceMatrix.needsUpdate = true;
   }
 
+  /* =============== ROUND 23: THE CINDER HOUND ===============
+     A winged ember beast. Charcoal hide, a lit seam down the spine, two eyes that
+     flare white-hot while it locks on, and a wing beat that is visible from the
+     moment it enters the frame. It is the only hazard in the game that MOVES
+     toward you, so it is built to read as alive: it breathes, it flaps, and it
+     screams light before it strikes.                                          */
+  if(course.hounds.length){
+    course.hounds.forEach(hd=>{
+      // ROUND 23 fix: at 1:1 the hound was a dark smudge against dark rock. It is
+      // now 1.5x, ink-outlined like every other lethal shape in the game, and its
+      // hide carries a hot seam so it silhouettes at any value.
+      const g = new THREE.Group(); g.position.set(hd.x, hd.y, 0); g.scale.setScalar(1.5);
+      const body = new THREE.Mesh(new THREE.IcosahedronGeometry(1.15, 1),
+        new THREE.MeshStandardMaterial({color:0x4a2c33, roughness:0.66, metalness:0.15, flatShading:true,
+          emissive:0x8a2a12, emissiveIntensity:0.34}));
+      body.scale.set(1.5, 0.92, 0.92); body.castShadow = true; g.add(body);
+      const bol = new THREE.Mesh(body.geometry, outlineMaterial(0.075));
+      bol.scale.copy(body.scale).multiplyScalar(1.03); g.add(bol);
+      // the jaw: a wedge pointing the way it flies (-x)
+      const head = new THREE.Mesh(new THREE.ConeGeometry(0.72, 1.7, 6),
+        new THREE.MeshStandardMaterial({color:0x3d222a, roughness:0.7, flatShading:true,
+          emissive:0xa02c12, emissiveIntensity:0.7}));
+      head.rotation.z = Math.PI*0.5; head.position.set(-1.5, -0.05, 0); head.castShadow = true; g.add(head);
+      const hol = new THREE.Mesh(head.geometry, outlineMaterial(0.09));
+      hol.rotation.z = head.rotation.z; hol.position.copy(head.position); hol.scale.setScalar(1.06); g.add(hol);
+      // the spine seam: a hot line of coals down the back
+      const seam = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.13, 0.34),
+        new THREE.MeshBasicMaterial({color:0xff8a3c}));
+      seam.position.y = 0.92; g.add(seam);
+      /* wings: a swept paper-cut triangle, not a rectangle. A PlaneGeometry wing
+         read as a red cardboard box pasted on the beast; a four-point swept shape
+         hinged at the shoulder reads as a wing in silhouette. */
+      const wingGeo = new THREE.BufferGeometry();
+      wingGeo.setAttribute('position', new THREE.Float32BufferAttribute([
+        0, 0.30, 0,   2.5, 1.15, 0,   3.5, 0.10, 0,
+        0, 0.30, 0,   3.5, 0.10, 0,   0.35, -0.62, 0], 3));
+      wingGeo.computeVertexNormals();
+      const wingMat = new THREE.MeshStandardMaterial({color:0x35262c, roughness:0.92, side:THREE.DoubleSide,
+        flatShading:true, emissive:0xff5a1c, emissiveIntensity:0.12});
+      // near wing in front of the body, far wing behind it — both hinged at the
+      // shoulder, both swept the same way, a little out of phase in the tick
+      const wl = new THREE.Mesh(wingGeo, wingMat), wr = new THREE.Mesh(wingGeo, wingMat);
+      wl.position.set(0.1, 0.42, 0.62); wr.position.set(0.1, 0.42, -0.62);
+      wl.rotation.y = 0.22; wr.rotation.y = -0.22;
+      g.add(wl); g.add(wr);
+      // tail: a tapering streamer
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.30, 2.2, 5),
+        new THREE.MeshStandardMaterial({color:0x3a2228, roughness:0.85, flatShading:true,
+          emissive:0xff5a1c, emissiveIntensity:0.25}));
+      tail.rotation.z = -Math.PI*0.5; tail.position.set(2.2, 0.1, 0); g.add(tail);
+      // eyes: the telegraph
+      const eyeMat = new THREE.MeshBasicMaterial({color:0xffd257});
+      const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), eyeMat); e1.position.set(-1.25, 0.30, 0.34);
+      const e2 = e1.clone(); e2.position.z = -0.34; g.add(e1); g.add(e2);
+      const halo = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6),
+        new THREE.MeshBasicMaterial({map:TEX.puff, color:0xff7a2c, transparent:true, opacity:0.22,
+          blending:THREE.AdditiveBlending, depthWrite:false}));
+      halo.position.z = 0.6; halo.renderOrder = 4; g.add(halo);
+      // the lock-on line drawn to the altitude it has stolen
+      const aim = new THREE.Mesh(new THREE.PlaneGeometry(1,1),
+        new THREE.MeshBasicMaterial({map:TEX.puff, color:0xffcf6a, transparent:true, opacity:0,
+          blending:THREE.AdditiveBlending, depthWrite:false}));
+      aim.position.set(-6, 0, 0.3); aim.scale.set(11, 0.5, 1); aim.renderOrder = 5; g.add(aim);
+      const lgt = new THREE.PointLight(0xff7a3c, 0, 26, 2); g.add(lgt);
+      world.add(g);
+      hd.mesh = {grp:g, body, head, wl, wr, halo, eyes:[e1,e2], eyeMat, aim, lgt, tail, seam};
+    });
+  }
+
+  /* =============== ROUND 23: THE MAW ===============
+     A hole in the world with a halo. A black core, a slow accretion ring, a
+     violet bleed and a point light that drags the whole colour grade with it. */
+  if(course.maws.length){
+    course.maws.forEach(mw=>{
+      const g = new THREE.Group(); g.position.set(mw.x, mw.y, 0);
+      const core = new THREE.Mesh(new THREE.IcosahedronGeometry(mw.r, 1),
+        new THREE.MeshStandardMaterial({color:0x0a0710, roughness:1, metalness:0.0, flatShading:true,
+          emissive:0x2a1250, emissiveIntensity:0.7}));
+      core.castShadow = false; g.add(core);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(mw.r*1.75, mw.r*0.16, 6, 26),
+        new THREE.MeshBasicMaterial({color:0xb98cff, transparent:true, opacity:0.85,
+          blending:THREE.AdditiveBlending, depthWrite:false}));
+      ring.rotation.x = 1.15; ring.renderOrder = 4; g.add(ring);
+      const ring2 = new THREE.Mesh(new THREE.TorusGeometry(mw.r*2.5, mw.r*0.09, 6, 30),
+        new THREE.MeshBasicMaterial({color:0x7a5ce0, transparent:true, opacity:0.45,
+          blending:THREE.AdditiveBlending, depthWrite:false}));
+      ring2.rotation.x = 1.35; ring2.rotation.z = 0.5; ring2.renderOrder = 4; g.add(ring2);
+      // ROUND 23 fix: the halo was a 22-unit purple wash that swallowed the frame.
+      // It is now a tight core glow, and the pull radius is only TOLD by the
+      // particles streaming inward — the corridor keeps its rock.
+      const halo = new THREE.Mesh(new THREE.PlaneGeometry(mw.r*4.2, mw.r*4.2),
+        new THREE.MeshBasicMaterial({map:TEX.puff, color:0x9a6cff, transparent:true, opacity:0.34,
+          blending:THREE.AdditiveBlending, depthWrite:false}));
+      halo.position.z = -0.5; halo.renderOrder = 3; g.add(halo);
+      const lgt = new THREE.PointLight(0x8a5cff, 9, mw.reach*1.5, 2); g.add(lgt);
+      world.add(g);
+      mw.mesh = {grp:g, core, ring, ring2, halo, lgt};
+    });
+  }
+
   /* ---- embers ---- */
   const eGeo = new THREE.OctahedronGeometry(0.72, 0);
   // ROUND 17: flat-shaded facets and a hotter core. The smooth-shaded octahedron
@@ -3838,7 +4066,7 @@ function startLevel(i, endless){
   P.leg = 0; P.driftRec = null; P.lastHit = null; P.legOff = 0; P.driftLeg = 0;
   /* ---- round 14 trackers that the bounties read ---- */
   P.nearMisses = 0; P.maxCombo = 0; P.hits = 0; P.minGap = null; P.charmsGot = 0; P.rainHits = 0;
-  P.skim = 0; P.wallT = 0;
+  P.skim = 0; P.wallT = 0; P.houndsDodged = 0; P.mawT = 0;
   resetBounty(course);
   BOUNTY_OF[levelIdx] = bounty.map(o=>o.short);
   /* ---- round 13 state ---- */
@@ -3875,6 +4103,12 @@ function startLevel(i, endless){
   state = 'play';
   toast(L.name, '#ffd9a0');
   if(levelIdx === 0) setTimeout(()=>{ if(state==='play' && levelIdx===0) toast('HOLD SPACE TO CLIMB', '#ffd257'); }, 1500);
+  /* ROUND 23: the two new predators get a one-off teaching line, because a charge
+     you did not understand is indistinguishable from an unfair death. */
+  if(levelIdx === 20 && mode!=='drift')
+    setTimeout(()=>{ if(state==='play' && levelIdx===20) toast('WHEN A HOUND GLOWS — CLIMB OR DROP', '#ffb04c'); }, 2200);
+  if(levelIdx === 21 && mode!=='drift')
+    setTimeout(()=>{ if(state==='play' && levelIdx===21) toast('THE MAW PULLS — BURN TO FIGHT IT', '#c8a8ff'); }, 2200);
   if(levelIdx === 0 && mode!=='drift')
     setTimeout(()=>{ if(state==='play' && levelIdx===0) toast('THREE BOUNTIES  ·  BANK THEM ALL FOR 3 STARS', '#8ff0d8'); }, 3600);
   // the control strip is a crutch: show it for the first seconds, then get out of
@@ -3981,25 +4215,30 @@ const OBJ = {
   lanterns: {lbl:'CATCH EVERY LANTERN',     short:'LANTERNS',  hud:'LANTERNS',     bonus:520},
   firebreak:{lbl:'KEEP THE FIRE 17 m BACK', short:'FIREBREAK', hud:'FIREBREAK',    bonus:680, goal:17},
   rainfree: {lbl:'NEVER TOUCH A FIRE POOL', short:'CINDERLESS',hud:'CINDER-FREE',  bonus:640},
+  // ROUND 23: canyons that carry HOUNDS ask you to slip past the pack unhit
+  hunter:   {lbl:'SLIP PAST THREE HOUNDS',  short:'HOUND',     hud:'HOUNDS DODGED',bonus:700, goal:3},
 };
 let bounty = [];
 function bountyFor(i, c){
   const hasGates = c.hoops.length>0, hasCharm = c.charms.length>0, chase = !!(c.chase||c.chaseFrom);
   const out = ['embers'];
+  const hasHounds = !!(c.hounds && c.hounds.length >= 3);
   // the second bounty is about what this canyon actually contains. A backdraft canyon
   // ALWAYS asks for the firebreak — the wall is the point of the level.
   if(chase){ out.push('firebreak'); out.push(hasGates ? 'gates' : 'flawless'); }
+  else if(hasHounds){ out.push('hunter'); out.push(hasGates ? 'gates' : 'flawless'); }
   else {
     out.push(hasGates ? 'gates' : 'flawless');
     if(c.rains && c.rains.length) out.push('rainfree');
   }
   // the third rotates so no two neighbouring canyons ask for the same discipline
   const rot = [
-    ['skim','chain','flawless','lanterns'],
-    ['chain','flawless','skim','lanterns'],
-    ['flawless','lanterns','chain','skim']][i%3];
+    ['skim','hunter','chain','flawless','lanterns'],
+    ['chain','hunter','flawless','skim','lanterns'],
+    ['flawless','hunter','lanterns','chain','skim']][i%3];
   for(const k of rot){
     if(k==='lanterns' && !hasCharm) continue;
+    if(k==='hunter' && !hasHounds) continue;
     if(out.includes(k)) continue;
     out.push(k); break;
   }
@@ -4038,6 +4277,7 @@ function bountyDone(o, c){
     case 'embers':   return P.emb >= (o.goal || c.need);
     case 'gates':    return c.hoops.length>0 && (P.gates||0) >= c.hoops.length;
     case 'skim':     return (P.nearMisses||0) >= o.goal;
+    case 'hunter':   return (P.houndsDodged||0) >= o.goal;
     case 'chain':    return (P.maxCombo||0) >= o.goal;
     case 'lanterns': return c.charms.length>0 && (P.charmsGot||0) >= c.charms.length;
     case 'pace':     return time <= LEVELS[levelIdx].par;
@@ -4057,6 +4297,7 @@ function bountyText(o, c){
     case 'embers':   return P.emb+'/'+c.need;
     case 'gates':    return (P.gates||0)+'/'+c.hoops.length;
     case 'skim':     return (P.nearMisses||0)+'/'+o.goal;
+    case 'hunter':   return (P.houndsDodged||0)+'/'+o.goal;
     case 'chain':    return 'x'+(P.maxCombo||0);
     case 'lanterns': return (P.charmsGot||0)+'/'+c.charms.length;
     case 'firebreak':return P.minGap!=null ? Math.max(0,Math.round(P.minGap))+'m' : '—';
@@ -4961,6 +5202,7 @@ function update(dt){
   hazardTick(dt, t, playing && !P.popping);
   cinderTick(dt, t, playing && !P.popping);
   backdraftTick(dt, t, playing && !P.popping);
+  hunterTick(dt, t, playing && !P.popping);
   // beacon pulse
   const bc = c.beacon;
   bc.ring.rotation.z += dt*0.5;
@@ -5633,6 +5875,177 @@ function cinderTick(dt, t, live){
    A wall of fire that follows. It is rubber-banded to the balloon: the gap you
    are given is a function of your altitude. Fly the high road and it falls
    behind; sink low into the embers and it eats the ground you were on.       */
+/* ================= ROUND 23: THE HOUND AND THE MAW =================
+   Two new predators, one tick.
+   HOUND  — perch -> aim (locks your altitude, glows, draws a line) -> charge
+            (straight through the corridor at that altitude) -> spent, glides home.
+            The charge is faster than the canyon wind, so the ONLY answer is the
+            half second of telegraph: climb or drop and let it pass under you.
+   MAW    — a gravity well. It bends your flight toward it inside `reach`, it is
+            lethal at the core, and it pays: skimming the halo feeds the chain. */
+function hunterTick(dt, t, live){
+  const c = course; if(!c) return;
+  const gy0 = groundY;
+  /* ---- HOUNDS ---- */
+  if(c.hounds.length && c.hounds[0].mesh){
+    /* ROUND 23 fairness rule: ONE hound may be live at a time. A pack beat used to
+       fire three charges down the same corridor at the same altitude — an
+       unavoidable wall of teeth. The pack now hunts in sequence. */
+    let liveCharge = 0;
+    for(const h2 of c.hounds) if(h2.st===1 || h2.st===2) liveCharge++;
+    for(const hd of c.hounds){
+      const m = hd.mesh;
+      const dx = P.x - hd.x;
+      const near = Math.abs(dx) < 60;
+      if(!live){ hd.st = 0; }
+      if(hd.st === 0){                                     // PERCH — breathe and watch
+        hd.y = hd.y0 + Math.sin(t*hd.bob*2.0 + hd.ph)*hd.amp*0.5;
+        hd.x = hd.x0 + Math.sin(t*0.5 + hd.ph)*2.2;
+        // ROUND 23: it locks on 58 m out, i.e. just as it enters the frame, and it
+        // holds the lock for 0.70 s — the whole dodge is readable, never a surprise
+        if(near && live && liveCharge === 0 && Math.abs(dx) < 58 && dx > -6){
+          liveCharge = 1;
+          hd.st = 1; hd.t = 0.70; hd.dodged = false;
+          hd.lockY = clamp(P.y, gy0(hd.x)+6.0, c.ceiling-5.5);
+          AU.tone(300, 0.30, 'sawtooth', 0.075, 150); AU.caw();
+          ring(hd.x, hd.y, '#ff8a3c', 0.5, 5.0, 0.42);
+        }
+      } else if(hd.st === 1){                             // AIM — locked on, glowing
+        hd.t -= dt;
+        hd.y += (hd.lockY - hd.y) * Math.min(1, dt*6.0);
+        if(Math.random() < 0.7)
+          burst(pAdd, hd.x - 1.2 + (Math.random()-0.5)*1.6, hd.y + (Math.random()-0.5)*1.4, (Math.random()-0.5), 1,
+            {cols:['#ffd257','#ff7a2c'], spd:1.6, size:0.5, life:0.42, drag:2.0, rad:0.5});
+        if(hd.t <= 0){
+          hd.st = 2;
+          AU.launch(); addShake(0.14);
+          burst(pAdd, hd.x - 1.5, hd.y, 0, 22, {cols:['#fff0cc','#ff8a3c','#ff5a2c'], spd:9, size:0.6, life:0.6, drag:1.5, rad:1.2});
+          ring(hd.x, hd.y, '#ffb04c', 0.9, 5.5, 0.4);
+        }
+      } else if(hd.st === 2){                             // CHARGE — straight at the old altitude
+        hd.x -= hd.spd*dt;
+        if(Math.abs(hd.x - camX) < 60){
+          burst(pAdd, hd.x + 1.6, hd.y + (Math.random()-0.5)*1.2, (Math.random()-0.5)*1.5, 2,
+            {cols:['#ffd257','#ff6a2c','#ff9a3c'], spd:2.4, size:0.75, life:0.5, drag:1.8, rad:0.6});
+          if(Math.random() < 0.25)
+            burst(pSoft, hd.x + 2.4, hd.y, (Math.random()-0.5)*2, 1,
+              {cols:['#3a2430','#57323a'], spd:1.6, size:1.5, life:0.9, drag:1.2, rad:0.9, depth:1});
+        }
+        if(live && Math.abs(P.x - hd.x) < 3.1 && Math.abs(P.y - hd.y) < 3.0 && !P.popping){
+          burst(pSoft, P.x, P.y, 0, 22, {cols:['#3a2430','#5a3a3a'], spd:8, size:1.0, life:0.8, drag:1.2, rad:1.0});
+          burst(pAdd, P.x, P.y, 0, 24, {cols:['#ffd257','#ff6a2c'], spd:9, size:0.6, life:0.6, drag:1.3, rad:1.0});
+          crash('CINDER HOUND');
+        }
+        // a hound that passes you without hitting you is a dodge — it pays
+        if(!hd.dodged && hd.x < P.x - 4.0){
+          hd.dodged = true;
+          const gap = Math.abs(P.y - hd.y);
+          if(gap < 5.5 && live){
+            P.houndsDodged = (P.houndsDodged||0) + 1;
+            P.nearMisses = (P.nearMisses||0) + 1;
+            P.comboT = Math.max(P.comboT, 1.9);
+            const pay = 90 + Math.min(200, P.combo*22);
+            addScore(pay);
+            floatText('DODGED  +'+pay, P.x, P.y+2.8, '#ffb04c');
+            ring(P.x, P.y, '#ffb04c', 0.7, 4.4, 0.42);
+            AU.tone(1180, 0.10, 'sine', 0.08, 1760);
+          }
+        }
+        if(hd.x < hd.x0 - 34) hd.st = 3;                  // spent: it turns for home
+      } else {                                            // SPENT — glide back to the perch
+        hd.x += (hd.x0 - hd.x) * Math.min(1, dt*1.4);
+        hd.y += (hd.y0 - hd.y) * Math.min(1, dt*1.6);
+        if(Math.abs(hd.x - hd.x0) < 2.5 && hd.st !== 0 && Math.abs(P.x - hd.x) > 52) hd.st = 0;
+        if(Math.abs(hd.x - hd.x0) < 2.5) hd.st = 0;
+      }
+      /* ---- pose ---- */
+      const flapSp = hd.st === 2 ? 16 : (hd.st === 1 ? 11 : 5.5);
+      const fl = Math.sin(t*flapSp + hd.ph);
+      m.wl.rotation.z = 0.10 + fl*0.55;
+      m.wr.rotation.z = 0.10 + Math.sin(t*flapSp + hd.ph + 0.5)*0.55;
+      const aimK = hd.st === 1 ? (1 - hd.t/0.70) : (hd.st === 2 ? 1 : 0);
+      m.halo.material.opacity = 0.18 + aimK*0.55 + (hd.st===2?0.30:0);
+      m.halo.scale.setScalar(0.85 + aimK*0.5);
+      m.lgt.intensity = aimK*90 + (hd.st===2?60:0);
+      m.eyeMat.color.setRGB(1, 0.55 + aimK*0.42, 0.20 + aimK*0.60);
+      m.eyes.forEach(e=>e.scale.setScalar(1 + aimK*1.1));
+      m.aim.material.opacity = hd.st === 1 ? 0.16 + aimK*0.26 : (hd.st === 2 ? 0.20 : 0);
+      // a canyon can carry 20+ hounds; only the ones in frame cost a draw call
+      m.grp.visible = Math.abs(hd.x - camX) < 100;
+      m.grp.position.set(hd.x, hd.y, 0);
+      m.grp.rotation.z = hd.st === 2 ? -0.16 : Math.sin(t*1.4 + hd.ph)*0.06;
+      m.grp.scale.set(1, 1 + fl*0.04, 1);
+      if(hd.st === 2 && Math.abs(hd.x-camX) < 55){
+        hd.hum = (hd.hum||0) - dt;
+        if(hd.hum <= 0){ hd.hum = 0.55; AU.rumble(); }
+      }
+    }
+  }
+  /* ---- MAWS ---- */
+  if(c.maws.length && c.maws[0].mesh){
+    for(const mw of c.maws){
+      const m = mw.mesh;
+      mw.spin += dt*0.9;
+      m.ring.rotation.z = mw.spin;
+      m.ring2.rotation.z = -mw.spin*0.62;
+      const pul = 1 + Math.sin(t*2.4 + mw.ph)*0.05;
+      m.core.scale.setScalar(pul);
+      m.core.rotation.y += dt*0.5; m.core.rotation.x += dt*0.3;
+      const dx = mw.x - P.x, dy = mw.y - P.y;
+      const d = Math.hypot(dx, dy) || 0.001;
+      const inField = live && d < mw.reach;
+      if(inField){
+        const k = 1 - d/mw.reach;
+        // ROUND 23 tuning: the first cut pulled at 30 m/s^2, which is more than the
+        // burner (27) — the maw could stop the run dead. It is now a force you can
+        // always fight with a clean burn, and it only bites hard in the last third.
+        const f = Math.min(15.0, mw.pull * k * k);
+        P.vy += (dy/d) * f * dt;
+        P.x  += (dx/d) * f * dt * 0.30;
+        // the halo brightens as it takes hold
+        m.halo.material.opacity = 0.34 + k*0.42;
+        m.lgt.intensity = 9 + k*46;
+        if(Math.abs(mw.x - camX) < 52){
+          // dust and embers streaming INTO the hole
+          const a = Math.random()*6.283, rr = mw.reach*(0.55 + Math.random()*0.45);
+          const px = mw.x + Math.cos(a)*rr, py = mw.y + Math.sin(a)*rr;
+          const spd = 6 + 14*k;
+          const inward = Math.atan2(mw.y - py, mw.x - px);
+          burst(pAdd, px, py, (Math.random()-0.5)*2, 1,
+            {cols:['#8a5cff','#c8a8ff','#5a3cc0'], dir:inward, spread:0.7,
+             spd:spd, size:0.55, life:0.55, drag:0.30, rad:0.5, depth:1});
+        }
+        if(live && d < mw.r + 1.6 && !P.popping){
+          burst(pAdd, P.x, P.y, 0, 26, {cols:['#b98cff','#7a5ce0','#2a1a4a'], spd:7, size:0.7, life:0.7, drag:1.2, rad:1.0});
+          crash('THE MAW');
+        } else if(d < mw.reach*0.42 && live){
+          // riding the pull edge is the risky line — it feeds the chain
+          P.mawT = (P.mawT||0) - dt;
+          if(P.mawT <= 0){
+            P.mawT = 0.85;
+            P.nearMisses = (P.nearMisses||0) + 1;
+            P.comboT = Math.max(P.comboT, 1.9);
+            const pay = 34 + Math.min(12, P.combo)*8;
+            addScore(pay);
+            floatText('ON THE EDGE  +'+pay, P.x, P.y+2.6, '#c8a8ff');
+            AU.tone(880, 0.10, 'sine', 0.05, 1320);
+          }
+        }
+      } else {
+        m.halo.material.opacity = 0.30 + Math.sin(t*1.7 + mw.ph)*0.05;
+        m.lgt.intensity = 11;
+      }
+      m.grp.visible = Math.abs(mw.x - camX) < 100;
+      m.grp.position.set(mw.x, mw.y, 0);
+      if(Math.abs(mw.x - camX) < 60 && Math.random() < 0.5){
+        const a = Math.random()*6.283, rr = mw.reach*(0.85 + Math.random()*0.25);
+        burst(pSoft, mw.x + Math.cos(a)*rr, mw.y + Math.sin(a)*rr, (Math.random()-0.5)*3, 1,
+          {cols:['#4a3a7a','#2a2048'], spd:3, size:0.9, life:1.0, drag:0.5, rad:0.7, depth:1});
+      }
+    }
+  }
+}
+
 function backdraftTick(dt, t, live){
   const c = course; if(!c || !c.wall) return;
   const active = c.chase || (c.chaseFrom && P.x > c.chaseFrom);
@@ -5920,7 +6333,8 @@ function renderLevels(){
   const g = $('lvgrid'); g.innerHTML='';
   const total = totalStars();
   const cl = $('canlbl'); if(cl) cl.textContent = 'THE ' + ['ZERO','ONE','TWO','THREE','FOUR','FIVE','SIX','SEVEN','EIGHT','NINE','TEN',
-    'ELEVEN','TWELVE','THIRTEEN','FOURTEEN','FIFTEEN','SIXTEEN','SEVENTEEN','EIGHTEEN','NINETEEN','TWENTY'][LEVELS.length] + ' CANYONS';
+    'ELEVEN','TWELVE','THIRTEEN','FOURTEEN','FIFTEEN','SIXTEEN','SEVENTEEN','EIGHTEEN','NINETEEN','TWENTY',
+    'TWENTY-ONE','TWENTY-TWO','TWENTY-THREE','TWENTY-FOUR','TWENTY-FIVE'][LEVELS.length] + ' CANYONS';
   $('lvtot').innerHTML ='<span>STARS <b>'+total+' / '+(LEVELS.length*3)+'</b></span>'+
     '<span>SKINS <b>'+SKINS.filter(s=>total>=s.need).length+' / '+SKINS.length+'</b></span>';
   LEVELS.forEach((L,i)=>{
