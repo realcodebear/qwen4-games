@@ -1,108 +1,128 @@
 # Sheepdog Round-Up - round notes
 
 ## Old rounds (kept in `history/`)
-- **R1** (`history/sheep_r02_index.html` is what R2 produced): voxel meadow, block
-  terrain, 12 flocking sheep, pen + open gate + race walls, bark/scatter, stamina,
-  chase camera, Web Audio, basic HUD.
-- **R2 - visual pass**: ACES tone mapping + bloom, gradient sky dome with sun disc,
-  voxel clouds and three hill bands, coherent-noise ground palette, patchy grass
-  tufts and flowers, crop fields / woodland / haystacks / barn / windmill, terrain-
-  hugging fences, gate beacon + PEN board, better dog and sheep models, glass HUD
-  with a live minimap, hearts / BAA / dust on penning. No levels, no fail state.
+- **R1/R2**: voxel meadow, block terrain, 12 flocking sheep, pen + gate + race
+  walls, bark/scatter, stamina, chase camera, Web Audio. R2 added ACES + bloom,
+  a sky dome, voxel clouds, hill bands, noise ground palette, tufts/flowers,
+  crop fields / woodland / haystacks / barn / windmill, glass HUD + minimap,
+  hearts / BAA / dust on penning.
+- **R3 - new content**: 10 levels with a curve (Sunny Meadow -> Grand Final),
+  rams (rear + charge, stun), crows (dive + panic, bark to drive off), wolves
+  (hunt/eat, bark to drive off), lambs that follow the dog, prize sheep, mud
+  patches, chain bonus, pen-as-a-transform, five time-of-day looks, wind sway,
+  hit-stop / shake / vignette / toasts, victory camera, `#all` unlock, save file.
+- **R4**: mostly tuning and bug-fixing on top of R3 (see `history/sheep_r05`);
+  the game was playable but flat, grey and hard to read.
 
-## Round 3 (this round) - focus: NEW CONTENT (levels, enemies, mechanics)
-Zero console errors, ~60 fps on the heaviest level in headless Chrome.
+## Round 5 (this round) - focus: full playthrough polish
+Zero console errors, 60 fps on the heaviest level (Grand Final, 15 head).
 
-### The 10 worst problems found this round
-1. **No levels, no progression, no fail state.** One endless round: no timer limit,
-   no stars, no unlocks, no reason to play twice. Biggest gap in the whole game.
-2. **The camera pointed the wrong way when play started.** The menu orbit left
-   `camYaw` facing away from the flock, so the first press of W ran the dog into
-   the outer fence, 40 m away from the sheep. Instantly "broken" feel.
-3. **The ground was a checkerboard of blocks with terrace steps.** Quantised 0.5 m
-   columns produced long step edges and self-shadow bands across the meadow.
-4. **The pen only existed in one place, axis-aligned.** Every level would look the
-   same; the goal could not be put anywhere else in the field.
-5. **The world beyond the fence vanished.** `buildDistantFarm`/`buildLandmarks`/
-   outer tufts were never called after the refactor of the static world - no barn,
-   no windmill, no crop fields, bare green plane to the horizon.
-6. **Fog swallowed the whole scene.** Near 70-80 m turned everything past the
-   first tree into white haze; the meadow read as a washed-out prototype.
-7. **Nothing in the world moved except the clouds.** No wind, no birds, no lantern;
-   the meadow felt frozen and the night/dusk levels were unreadably dark.
-8. **Sheep were one white mass.** All 12 identical, rams/crows/wolves did not exist,
-   so every round was the same 60 seconds of the same shapes.
-9. **The dog was unreadable.** A black saddle plus a black head from behind = a dark
-   blob; no ground marker, so the player lost track of themselves in tall grass.
-10. **HUD had no stakes.** Only "0/12" and an elapsed count-up: no limit, no threat
-    information, no score, no feedback for anything except penning.
+### The 10 worst problems I found this round
+1. **The whole game was grey.** ACES tone mapping + a white horizon band +
+   pale fog turned a "cheerful voxel farm" into a washed-out prototype: blue
+   sky nowhere, greens muddy, white wool reading as concrete.
+2. **The dog was unreadable.** An all-white box that looked like a washing
+   machine from behind, with a detached floating tail slab and rabbit ears.
+   At 2 m tall next to a 1.95 m fence it was also the wrong size.
+3. **Grass read as litter.** Tufts were tall, dark, randomly rolled boxes
+   scattered over the field, plus loose grey rocks and single pink cubes:
+   the meadow looked like it had been swept with confetti.
+4. **Sheep were grey boulders.** A weighted-random tint produced grey and
+   blue-grey animals with no faces visible; you could not tell a sheep from a
+   rock at 20 m, and half the flock looked identical.
+5. **Nothing in the 3D view pointed at the objective.** The HUD had a compass
+   and a minimap, but when the flock was behind a tree line there was no cue
+   at all, and the beacon over the gate was two floating yellow cards.
+6. **Bark and the dog marker looked like rendering bugs.** A 13 m wide pale
+   annulus on every bark, and a big soft cream disc under the dog that read
+   as a bald patch on the grass.
+7. **The camera was too low and popped trees.** Whole trees snapped out of
+   existence within an 18 m radius, and the dog filled a third of the screen.
+8. **Results cards were semi-transparent and the stars were missing.** The
+   pop-in animation started at opacity 0 and the star delays were long enough
+   that a screenshot (or a fast player) saw an empty panel with no score chips.
+9. **The game was silent.** No wind, no birds, one identical baa clip, no
+   tension under the clock. R3 flagged this and nothing had been done.
+10. **Rough edges in the loop.** "Best time!" compared remaining against
+    elapsed and could never fire; the head-count denominator dropped when the
+    wolf ate one (4/6 became 4/5); toasts, warnings and pops survived a
+    restart; the title camera orbited an empty field; no Enter/R shortcuts.
 
 ### What changed
-- **10 levels** with a real curve: Sunny Meadow, The Long Chute (race walls), Mud
-  Hollow, Lambs Abroad, Ram Territory, Crows Overhead, Wolf at the Fence, The Far
-  Corner, Dusk Round-Up, Grand Final (night). Each adds one new idea.
-- **New creatures / mechanics**
-  - **Rams**: wander, rear up with a red `!`, then charge; a hit stuns the dog
-    (1 s), costs 30 stamina, hits stop, screen shake, BONK pop, flock panic.
-    Dark wool + red band + horns so they are never mistaken for sheep.
-  - **Crows**: circle a target sheep, dive, and burst the flock apart; barking
-    near one drives it off for +100.
-  - **Wolves**: hunt the flock, eat a sheep if they reach one (objective drops,
-    red HUD dot, red vignette), but *sheep flee from wolves too* so they can be
-    used to drive the flock. The dog scares them off (+60); after a catch the wolf
-    stops to feed for 4 s - the window to run it off.
-  - **Lambs** follow the dog like ducklings (walk slowly, they trail you in, +150).
-  - **Prize sheep** with a blue ribbon and saddle: skittish, +250.
-  - **Mud**: dished ground, wet disc + puddles + crust + reeds; slows dog and
-    sheep by ~50 % and kicks up brown splashes.
-  - **Chain bonus**: penning within 7 s of the last sheep multiplies the score up
-    to x5, with a toast per sheep.
-- **Level flow**: title -> level select (stars, best times, hazard tags, locks) ->
-  briefing card (head count, time limit, par, hazard chips, tip) -> play ->
-  win (stars + score + Next/Retry/Levels) or fail (time up / flock eaten) ->
-  instant retry. Pause on Esc. `#all` unlocks everything. localStorage save.
-- **Pen is now a transform**: any position, any angle, gate on the local -X side;
-  walls, collision, funnel, minimap, ground flattening and the trodden trail all
-  follow it. The whole world (ground, tufts, trees, fence, pen, mud, animals) is
-  rebuilt per level and disposed afterwards.
-- **Ground**: one smooth vertex-coloured surface (168 segments) instead of 20 k
-  blocks - no terraces, no self-shadow bands, and the voxel identity now lives in
-  the props, fences and animals.
-- **Five time-of-day looks** (noon / morning / golden / dusk / night) drive the
-  sky, sun, fog, clouds, hill tint and exposure; night adds stars and a warm
-  **gate lantern** point light so the goal glows in the dark.
-- **Wind**: tufts and flowers sway in a travelling wave via a small
-  `onBeforeCompile` patch on the instanced materials.
-- **Feel**: dog ground ring, sprint FOV kick, hit-stop, hurt vignette, warning
-  banner, toasts, mud splashes, feather/wool/confetti bit pool (260 instanced,
-  coloured per particle), confetti on the win, chime that climbs with the count.
-- **HUD**: running score + chain multiplier, a blue FLOCK pill (distance + arrow,
-  because the gold pen arrow is useless when the sheep are behind you), lost
-  sheep shown as red dots, countdown bar that turns red under 15 s.
-- **Victory camera**: on win / fail the chase camera pulls back to 21 m, rises and
-  slowly circles the pen instead of staying inside the sheep pile.
-- **Herding retune**: fleeing sheep now arc instead of snapping (turn rate down),
-  sprint for ~2 s then tire, and the open gate pulls in scared *and* calm nearby
-  sheep. The dumb auto-bot in shot.mjs finishes round 1 with ~50 s to spare.
-- **shot.mjs**: the herd bot now reads the gate position from `__dbg`, uses
-  `target` instead of a hard-coded 12, sprints when far, and keeps pressing.
+- **Colour pipeline rewritten.** `NeutralToneMapping` instead of ACES, a real
+  blue sky gradient (the deep colour only starts above 26 deg now, so the
+  visible band is sky and not haze), a saturated ground palette, fog pushed
+  out to 210-620 m, and per-time-of-day light rebalanced. Night lifted so the
+  Grand Final is playable, and the hill bands got their brightness moved onto
+  the shared material colour so dusk/night actually go dark.
+- **The dog was rebuilt**: a long, low, narrow border collie - black saddle
+  and head, white ruff, belly, socks, haunches and tail brush, red collar with
+  a gold tag, folding ears, a two-segment curved tail, proper leg swing, a
+  forward lean into a sprint, squash-and-stretch on the bark, and a head that
+  idles and looks around. Scaled to 0.94 so it is a dog and not a fridge, and
+  it owns its materials so the cream picks up an emissive glow at dusk/night.
+- **Ground cover rewritten**: tufts are 3-5 thin upright blades leaning out of
+  one point, brighter than the ground, no random roll; rocks are fewer and
+  half-buried; flowers only in tight patches. Same instanced + wind shader.
+- **Sheep palette** is a weighted draw from six warm wool colours (cream,
+  fawn, moor grey, dark) with light/shade variation, and half the flock wears
+  a coloured saddle mark plus an ear tag so individuals read from behind.
+- **Guidance everywhere**: a golden light shaft + halo + spinning diamond over
+  the gateway that flares while a sheep is working in, a bobbing chevron over
+  the nearest loose sheep, and HUD arrows pinned to the rim of the screen for
+  the flock, the gate, wolves and charging rams.
+- **Bark** is now a fast thin shockwave plus a dust puff and a scatter of cut
+  grass; the dog's ground marker is a small dashed reticle that turns red when
+  it is stunned.
+- **Camera** pulled back and raised (12.9 m / 8.4 m, fov 62 -> 68 sprinting)
+  with more look-ahead, and trees now *fade* based on the distance from the
+  trunk to the dog-to-camera segment instead of popping.
+- **Results cards** are opaque from the first frame, show par / best / score
+  chips and a "New best time" line, the stars pop in 50 ms apart, and the
+  victory camera pushes the pen off-centre so the panel is not on top of it.
+- **Audio**: a looping filtered-noise wind bed whose tone follows the time of
+  day, random bird chirps by day, an occasional distant baa, and a low
+  heart-beat under the final ten seconds. Every baa varies in pitch, vibrato
+  and length (lambs squeak higher).
+- **Herding fixes** (the thing R3 said was still weak):
+  - a fleeing sheep **slides along a fence instead of pinning itself in a
+    corner** - this was the single biggest cause of stalled rounds;
+  - hard pressure when the dog is within 4.5 m;
+  - sheep tire much faster and are slower overall, so a walking dog can catch
+    one (sprint stamina 24 -> 17/s drain, 20 -> 26/s regen);
+  - a **stray heads back for the flock** after 14 m, and a sheep that has been
+    left alone for a few seconds walks **home to the gate** (faster and with a
+    higher top speed when only three or fewer are left), so a round can never
+    die in a far corner;
+  - the **gateway funnel works on both sides of the wall** - previously it
+    only pulled while the sheep was outside, so a calm ewe would stop dead in
+    the gateway and the round would not finish.
+- **Loop polish**: head count is the round's starting head count; restart
+  clears toasts, warnings, pops, chain and banners; Enter starts and R
+  restarts from any card; the title camera orbits the flock with the look-at
+  pushed sideways so the sheep sit beside the card; the title shows the next
+  round and its best time; the brief shows best time and best score; best
+  times are now stored as elapsed seconds (lower is better) under a new save
+  key.
 
-### Still weak (honest list for round 4)
-- **Herding is still fiddly.** A single sheep pinned in a corner takes ages; the
-  bot needed 90 s for 6 head. A "flank" assist (sheep pushed sideways when the dog
-  is beside them) or a stronger gate funnel would help more than more tuning.
-- **No on-screen (world-space) cue for the flock.** The HUD now has a FLOCK pill
-  with an arrow, but nothing in the 3D view points at them; a floating marker over
-  the nearest sheep when it is out of view would be the next step.
-- **Sheep silhouettes are still lumpy** from directly behind - the fluff bumps
-  merge into one blob at distance; they only read as individuals by colour now.
-- **Crows and rams are visually small** at chase-camera distance; a threat that
-  matters should read at 30 m (bigger, or a ground shadow telegraph).
-- **The camera can still clip into a tree canopy** on tight turns near the fence;
-  the occluder hysteresis radius is tuned for the old camera height.
-- **Levels are re-tuned by feel, not measured.** Times/pars come from dumb-bot runs;
-  a human will find round 1 too easy and round 10 possibly unfair.
-- **No music / ambience**; the Web Audio layer is event-only, and the sheep baa is
-  the same clip every time.
-- **The pen can hold 15 sheep and they overlap** - no crowd separation inside the
-  pen, so a full pen looks like one wool pile.
+### Still weak (honest list for round 6)
+- **The dumb bot in shot.mjs is still a bad player.** It wins round 1 in 19-30 s
+  on a good run and then spends a whole minute chasing one ewe from corner to
+  corner without ever getting behind it, so the times in this file are NOT a
+  measure of difficulty. It never lets a sheep settle, which also means the
+  new homing behaviour barely gets to fire in a bot run. Pars have not been
+  re-measured against a human.
+- **The dog model is boxy in close-up.** It reads well at chase distance and in
+  profile, but up close the block joints show and the ears are stiff.
+- **No crowd separation outside the pen.** Twelve fleeing sheep still merge
+  into one wool mass; only the penned ones keep personal space.
+- **Crows are still hard to see.** They are 1.7x bigger now but they are black
+  on a dark tree line at dusk; a shadow telegraph on the ground during a dive
+  would help more than scale.
+- **The light shaft over the gate is very strong up close** and washes out the
+  PEN board when you stand in the gateway.
+- **No music**, only ambience. The win/fail stings are arpeggios, not a theme.
+- **Levels 7-10 are unverified by a good player.** They were tuned against the
+  bot; a human may find the wolf + ram + crow combination unfair on 9.
+- **The minimap is 152 px and gets crowded** with 15 head plus hazards; it
+  could use a zoomed/outlined view when the pen is off it.
