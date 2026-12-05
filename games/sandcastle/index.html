@@ -722,14 +722,20 @@ const seaMat = new THREE.ShaderMaterial({
       // ---- surf. Every foam term here is deliberately NARROW: gaussian widths of
       // 1.1-2.7 on three rings at once covered the whole lagoon in white and the
       // island ended up sitting in a milky halo instead of on a beach.
+      // R13: the breakers used to be measured from uR (a circle around the middle of
+      // the island) and rolled in from 5 units offshore. Two perfect white rings
+      // floating on the open water read as a rendering artifact and covered a third
+      // of the frame. They now ride the REAL coastline (cr) and are warped hard by
+      // two noise octaves, so they read as surf breaking on the beach.
       float foam=0.0;
       for(int i=0;i<2;i++){
         float fi=float(i);
-        float s=fract(uT*0.075+fi*0.5);
-        float r=uR+WL+mix(5.0,0.0,s);
+        float s=fract(uT*0.085+fi*0.5);
+        float r=cr+WL+mix(3.0,0.0,s);
         float env=sin(3.14159*s);
-        float wb=(vn(vec2(ang*1.6+fi*3.1,uT*0.22))-0.5)*1.8;
-        foam=max(foam,band(d-r+wb,0.42+s*0.45)*env*0.62);
+        float wb=(vn(vec2(ang*2.3+fi*3.1,uT*0.20))-0.5)*2.8
+                +(vn(vec2(ang*5.7-fi*2.0,uT*0.13))-0.5)*1.3;
+        foam=max(foam,band(d-r+wb,0.5+s*0.5)*env*0.55);
       }
       // the wash running up the wet sand and sliding back
       float wash=0.5+0.5*sin(uT*0.95)+0.13*sin(uT*2.35+1.0);
@@ -1688,6 +1694,18 @@ const FOES={
           col:[0xff86e0,0xc07bff,0xbfe9ff]},
   // R08: keeps the pack alive. Heals everything near it, so it must be shot first.
   medic:{hp:74,  spd:1.45, dmg:5,  reward:18, r:.85, heal:true, col:[0x7ef0cf,0x39c9a4,0xdcb571]},
+  // ---- R13: three new kinds, all of them change how you LAYOUT a beach ----
+  // BOMBARDIER: stops outside your guns and lobs acid at the nearest tower. The
+  // first foe in the game that can kill your defences instead of walking into them.
+  spitter:{hp:88, spd:1.10, dmg:11, reward:20, r:.95, armor:.2, spit:{range:7.2,dmg:26,rate:2.6},
+           col:[0x9bd94a,0x5f9b23,0xdcb571]},
+  // BROODMOTHER: a fat shell carrying eggs. Kill it and four hatchlings burst out —
+  // killing it in a cannon's face is worse than letting it walk past.
+  brood: {hp:150, spd:1.15, dmg:12, reward:24, r:1.1, hatch:4,
+          col:[0xb07cf0,0x7a4fc0,0xdcb571]},
+  // SANDHOPPER: tiny, fast, arrives in floods. Punishes single-target guns and
+  // rewards area damage.
+  hopper:{hp:17,  spd:3.30, dmg:4,  reward:4,  r:.6, col:[0xffe27a,0xd8a53a,0xdcb571]},
 };
 const LEVELS=[
   // R11 retune: a first run lost the castle inside 40 seconds (7 crabs at 1.2s on
@@ -2109,6 +2127,50 @@ function makeCrabMesh(kind){
       g.scale.setScalar(2.0);
     }
     g.userData={claws,eyes,legs,mat:m,body};
+  }
+  // ---- R13 skins on the crab body ----
+  if(kind==='spitter'){
+    // bombardier: green carapace and a fat pressurised sac with a nozzle on its back
+    m.color.set(0x9bd94a); dark.color.set(0x4f7d1c);
+    const sac=new THREE.Mesh(SPH(.52,12,10),
+      new THREE.MeshStandardMaterial({color:0xd8f06a, roughness:.35, emissive:0x4f7d1c, emissiveIntensity:.35}));
+    sac.position.set(0,1.28,-.34); sac.scale.set(1,.92,1.1); sac.castShadow=true; g.add(sac);
+    const noz=new THREE.Mesh(CYL(.13,.2,.62,9),
+      new THREE.MeshStandardMaterial({color:0x3d5f14, roughness:.5}));
+    noz.position.set(0,1.66,-.16); noz.rotation.x=-.55; g.add(noz);
+    const lip=new THREE.Mesh(TOR(.15,.055,6,12),
+      new THREE.MeshStandardMaterial({color:0xc8e05a, roughness:.4}));
+    lip.position.set(0,1.94,-.06); lip.rotation.x=-.55+Math.PI/2; g.add(lip);
+    for(let i=0;i<4;i++){
+      const b=new THREE.Mesh(SPH(.09,6,5),
+        new THREE.MeshStandardMaterial({color:0xf0ff9a, emissive:0x6b8c1a, emissiveIntensity:.5}));
+      const a=(i-1.5)*.42;
+      b.position.set(Math.sin(a)*.5,1.05+Math.cos(a)*.28,-.55); g.add(b);
+    }
+    g.userData.sac=sac;
+  } else if(kind==='brood'){
+    // broodmother: purple shell studded with pale eggs that pulse before they hatch
+    m.color.set(0xb07cf0); dark.color.set(0x6d3fb0);
+    const eggs=[];
+    for(let i=0;i<7;i++){
+      const a=i/7*6.283+.4, rr=.34+(i%2)*.22;
+      const eg=new THREE.Mesh(SPH(.20,9,7),
+        new THREE.MeshStandardMaterial({color:0xfff2d6, roughness:.32, emissive:0xffb0d0, emissiveIntensity:.25}));
+      eg.position.set(Math.cos(a)*rr,1.22+(i%3)*.10,Math.sin(a)*rr-.22);
+      eg.castShadow=true; g.add(eg); eggs.push(eg);
+    }
+    const sack=new THREE.Mesh(SPH(.62,12,10),
+      new THREE.MeshStandardMaterial({color:0xffd9ec, roughness:.42, transparent:true, opacity:.62}));
+    sack.position.set(0,1.06,-.30); sack.scale.set(1.1,.7,1.0); g.add(sack);
+    g.userData.eggs=eggs;
+  } else if(kind==='hopper'){
+    m.color.set(0xffe27a); dark.color.set(0xc08a1e);
+    g.scale.setScalar(.62);
+    // long spring hind legs
+    for(const l of g.userData.legs){ l.scale.y=1.7; l.position.y=.42; }
+    const fin=new THREE.Mesh(CON(.16,.42,6),
+      new THREE.MeshStandardMaterial({color:0xfff6c8, roughness:.5}));
+    fin.position.set(0,1.1,-.5); fin.rotation.x=-1.1; g.add(fin);
   }
   return g;
 }
@@ -2582,20 +2644,22 @@ function addPips(b){
 
 // ============ SPAWN / WAVES ============
 const airOf=e=>!!(e.def.fly||e.def.float);
-function spawnEnemy(kind,bi,hpMul){
+function spawnEnemy(kind,bi,hpMul,at){
   const def=FOES[kind];
   const b=burrows.length?burrows[(bi!==undefined&&burrows[bi])?bi:((Math.random()*burrows.length)|0)]:null;
-  if(!b&&!def.sea) return null;
+  if(!b&&!def.sea&&!at) return null;
   const mesh=def.fly?makeGullMesh():def.tunnel?makeWormMesh():def.float?makeJellyMesh()
     :def.heal?makeMedicMesh():makeCrabMesh(kind);
   const ba=(b?Math.atan2(b.z,b.x):Math.random()*6.283)+(Math.random()-.5)*(def.sea?.7:.5);
   // sea-born foes wash ashore from the waterline instead of out of a burrow
   const br=def.sea?Math.max(BUILD_MAX+1,coastR(ba)-.5):BURROW_R+.4+Math.random()*1.2;
-  const x=Math.cos(ba)*br, z=Math.sin(ba)*br;
+  // `at` = spawn at a world position instead of a burrow (R13 broodmother hatchlings)
+  const x=at?at.x:Math.cos(ba)*br, z=at?at.z:Math.sin(ba)*br;
   const y0=def.fly?4.6:def.float?1.2:0;
   // sizes were 1.35 for every walker: twelve of them swallowed the castle whole.
   // Slightly smaller bodies + wider separation (below) keep the pack readable.
-  const s=(def.fly?1.0:def.float?.92:kind==='hermit'?.98:kind==='king'?1.2:1.14);
+  let s=(def.fly?1.0:def.float?.92:kind==='hermit'?.98:kind==='king'?1.2:1.14);
+  if(at) s*=.62;
   mesh.scale.multiplyScalar(s);
   mesh.position.set(x, y0, z);
   mesh.rotation.y=Math.atan2(-x,-z);
@@ -2935,6 +2999,25 @@ function updateEnemies(dt){
       if(e.atkT<=0){ e.atkT=1.0; e.wob=1;
         damageCastle(e.def.dmg, e.x*.9, e.z*.9); }
     } else {
+      // R13 BOMBARDIER: it stops outside your guns and lobs acid at the nearest
+      // tower. It only walks when nothing is in range, so a wall of guns gets shot
+      // apart from a distance unless you send something in to close the gap.
+      let halt=false;
+      if(e.def.spit){
+        const R=e.def.spit.range; let tgt=null,bd=1e9;
+        for(const b of buildings){ if(b.dead) continue;
+          const d=Math.hypot(b.pos.x-e.x,b.pos.z-e.z); if(d<R&&d<bd){ bd=d; tgt=b; } }
+        if(tgt){
+          halt=true;
+          const ta=Math.atan2(tgt.pos.x-e.x,tgt.pos.z-e.z);
+          let da=ta-Math.atan2(Math.sin(e.mesh.rotation.y),Math.cos(e.mesh.rotation.y));
+          while(da>Math.PI)da-=6.283; while(da<-Math.PI)da+=6.283;
+          e.mesh.rotation.y+=da*Math.min(1,dt*6);
+          e.atkT-=dt;
+          if(e.atkT<=0){ e.atkT=e.def.spit.rate; e.wob=1; fireGoo(e,tgt); }
+        }
+      }
+      if(!halt){
       const sp=e.spd*(1-e.slow)*(e.snare>0?.45:1)*(e.burrowed>0?1.22:1);
       e.x+=(-e.x/distC)*sp*dt; e.z+=(-e.z/distC)*sp*dt;
       if(e.burrowed>0){
@@ -2943,6 +3026,7 @@ function updateEnemies(dt){
           burst(e.x,.2,e.z,{n:3,colors:[0xf3dca8,0xe0bd82,0xd9b578],spd:2.2,life:.55,size:3.2,grav:4,drag:3.2,upY:2.2});
           if(Math.random()<.25) decal(e.x,e.z,.8,1.2,0xd8b072);
         }
+      }
       }
     }
     // separation so they don't stack in one line
@@ -3312,7 +3396,47 @@ function updateProjectiles(dt){
       }
     }
   }
+  updateGoos(dt);
 }
+// ---- R13: BOMBARDIER acid ---- a tiny pooled lob that hurts TOWERS, so the
+// defence has something to lose. Pooled: no allocation after the first few.
+const GOO_MAT=new THREE.MeshStandardMaterial({color:0xc8f04a, roughness:.3,
+  emissive:0x5f9b23, emissiveIntensity:.9});
+const gooPool=[];
+function fireGoo(e,b){
+  let g=gooPool.find(o=>!o.on);
+  if(!g){ g={on:false,mesh:null}; g.mesh=new THREE.Mesh(SPH(.3,10,8),GOO_MAT);
+    g.mesh.renderOrder=3; scene.add(g.mesh); gooPool.push(g); }
+  g.on=true; g.t=0; g.b=b; g.dmg=e.def.spit.dmg; g.col=e.def.col;
+  g.x0=e.x; g.z0=e.z; g.y0=2.1; g.mesh.visible=true; g.mesh.position.set(e.x,2.1,e.z);
+  burst(e.x,2.1,e.z,{n:7,colors:[0xc8f04a,0x9bd94a,0xffffff],spd:2.6,life:.4,size:2.4,upY:1.6});
+  tone(420,.12,'sawtooth',.05,-260); sfx.squeak();
+  if(e.mesh.userData.sac) e.mesh.userData.sac.scale.set(1.3,.8,1.3);
+}
+function updateGoos(dt){
+  for(const g of gooPool){
+    if(!g.on) continue;
+    if(!g.b||g.b.dead){ g.on=false; g.mesh.visible=false; continue; }
+    g.t+=dt/.8; const f=Math.min(1,g.t);
+    g.mesh.position.x=lerp(g.x0,g.b.pos.x,f);
+    g.mesh.position.z=lerp(g.z0,g.b.pos.z,f);
+    g.mesh.position.y=g.y0+(1.0-g.y0)*f+Math.sin(f*Math.PI)*3.6;
+    g.mesh.rotation.x+=dt*8;
+    g.mesh.scale.set(1+f*.4,1+f*.6,1+f*.4);
+    if(Math.random()<dt*40) burst(g.mesh.position.x,g.mesh.position.y,g.mesh.position.z,
+      {n:1,colors:[0xc8f04a,0x9bd94a],spd:.5,life:.4,size:2.2,grav:1.5,drag:3});
+    if(f>=1){
+      g.on=false; g.mesh.visible=false;
+      damageBuilding(g.b,g.dmg);
+      burst(g.b.pos.x,1.0,g.b.pos.z,{n:16,colors:[0xc8f04a,0x9bd94a,0xe8ffb0],spd:4.2,life:.6,size:2.8,upY:2.4});
+      ring(g.b.pos.x,g.b.pos.z,2.0,.45,0xc8f04a);
+      decal(g.b.pos.x,g.b.pos.z,1.2,5,0x9bd94a);
+      floatText('ACID',g.b.pos.x,2.2,g.b.pos.z,'#c8f04a',.9);
+      noiseHit(.14,.14,700); addShake(.10);
+    }
+  }
+}
+function clearGoos(){ for(const g of gooPool){ g.on=false; g.mesh.visible=false; } }
 function splashAway(p){
   burst(p.mesh.position.x,p.mesh.position.y,p.mesh.position.z,{n:4,colors:WATERC,spd:2,life:.3,size:1.8});
   scene.remove(p.mesh); projectiles.splice(i_del(p),1);
@@ -3653,6 +3777,7 @@ function showEnd(won){
 const camRig={dist:44, el:.645, az:0, focus:new THREE.Vector3(0,1.2,0), intro:0,
   zoom:1, zoomT:1};
 const fitPts=[]; for(let i=0;i<48;i++) fitPts.push(new THREE.Vector3());
+const fitLim=[]; for(let i=0;i<48;i++) fitLim.push(-.90);
 const _cp=new THREE.Vector3();
 function camPos(dist,el,target,out){
   out.set(target.x+Math.sin(camRig.az)*Math.cos(el)*dist,
@@ -3669,7 +3794,8 @@ function fitDistance(){
     let ok=true;
     for(let i=0;i<fitN;i++){
       _v.copy(fitPts[i]).project(camera);
-      if(_v.z>1||Math.abs(_v.x)>.985||_v.y>.54||_v.y<-.88){ ok=false; break; }
+      const lo=fitLim[i]!==undefined?fitLim[i]:-.90;
+      if(_v.z>1||Math.abs(_v.x)>.985||_v.y>.54||_v.y<lo){ ok=false; break; }
     }
     if(ok) hi=mid; else lo=mid;
   }
@@ -3688,8 +3814,13 @@ function updateCamera(dt){
     const a=i/36*6.283, sa=Math.sin(a);
     const rz = sa>0 ? 12.4 : 8.8;
     fitPts[fitN++].set(Math.cos(a)*14.0,.1,sa*rz);
+    // R13: the NEAR shore used to be allowed down to NDC y=-0.88, which put the
+    // bottom fifth of the island — and every foe walking up the south beach —
+    // underneath the build bar. The near rim now has to clear the HUD.
+    fitLim[fitN-1] = (i>0&&i<18) ? -.60 : -.90;
   }
   fitPts[fitN++].set(camRig.focus.x,camRig.focus.y+5.6,camRig.focus.z);
+  fitLim[fitN-1]=-.90;
   // focus drifts gently toward the action (kept small so the island never slides)
   let n=0,sx=0,sz=0;
   for(const e of enemies){ if(e.dead) continue; n++; sx+=e.x; sz+=e.z; }
