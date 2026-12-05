@@ -400,15 +400,32 @@
       <div class="keys">
         <span><kbd>W</kbd><kbd>S</kbd> drive</span>
         <span><kbd>A</kbd><kbd>D</kbd> steer</span>
+        <span><kbd>Space</kbd> brake</span>
         <span><kbd>E</kbd> unload at the barn</span>
         <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> camera</span>
+        <span><kbd>T</kbd> sky</span>
+        <span><kbd>wheel</kbd> zoom</span>
         <span><kbd>R</kbd> restart</span>
-        <span><kbd>Esc</kbd> fields</span>
+        <span><kbd>Esc</kbd> pause</span>
       </div>
       <div id="starBar"></div>
       <div class="btns">
         <button id="bStart">Start harvest</button>
         <button id="bWatch" class="ghost">Watch auto drive</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- R26: Esc used to throw you straight out of a run to the fields menu with
+       no warning - one stray keypress and a two-minute run was gone.  It now
+       pauses on a small panel; leaving is a deliberate second click. -->
+  <div id="pause" class="overlay hide">
+    <div id="card" style="width:auto;max-width:420px">
+      <h2>PAUSED</h2>
+      <p id="pauseMsg">The daylight is holding still.</p>
+      <div class="btns">
+        <button id="bResume">Resume</button>
+        <button id="bQuit" class="ghost">Back to fields</button>
       </div>
     </div>
   </div>
@@ -3842,10 +3859,38 @@ const padRing = new THREE.Mesh(new THREE.RingGeometry(7.4, 9.2, 40),
 padRing.rotation.x = -Math.PI / 2;
 padRing.position.set(UNLOAD.x, 0.16, UNLOAD.z);
 world.add(padRing);
-const beaconBeam = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.6, 90, 12, 1, true),
-  new THREE.MeshBasicMaterial({ color: 0xffd35a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
-beaconBeam.position.set(0, 45, BARN_Z + 6);
+/* R26: this was a 90-unit additive column, so with bloom it punched a hard
+   yellow line straight through the sky to the top of the frame from every
+   overview / sunset / night shot and read as a rendering artifact.  It is now a
+   short, soft, fading plume that sits over the silo and nothing else. */
+const texPlume = canvasTex(32, (c, s) => {
+  const g = c.createLinearGradient(0, s, 0, 0);
+  g.addColorStop(0, 'rgba(255,214,110,1)');
+  g.addColorStop(0.35, 'rgba(255,196,80,0.55)');
+  g.addColorStop(1, 'rgba(255,180,60,0)');
+  c.fillStyle = g; c.fillRect(0, 0, s, s);
+});
+const beaconBeam = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 0.7, 15, 14, 1, true),
+  new THREE.MeshBasicMaterial({ map: texPlume, color: 0xffd35a, transparent: true, opacity: 0,
+    side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+beaconBeam.position.set(0, 12, BARN_Z + 6);
+beaconBeam.frustumCulled = false;
 world.add(beaconBeam);
+
+/* R26: in the tactical (overview) camera the combine was a 12-pixel speck.  A
+   pulsing ground ring plus a short amber plume over the cab makes the machine
+   instantly findable from 150 units up without touching the follow view. */
+const tacRing = new THREE.Mesh(new THREE.RingGeometry(7.6, 9.6, 36),
+  new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+tacRing.rotation.x = -Math.PI / 2;
+tacRing.renderOrder = 3;
+world.add(tacRing);
+const tacPlume = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.2, 22, 8, 1, true),
+  new THREE.MeshBasicMaterial({ map: texPlume, color: 0xffe08a, transparent: true, opacity: 0,
+    side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+tacPlume.position.y = 13;
+tacPlume.renderOrder = 3;
+world.add(tacPlume);
 
 /* ============================== particle pools ============================== */
 function makePool(count, geom, mat) {
@@ -4504,10 +4549,15 @@ function beginGame(withAuto) {
   camMode = 'follow'; setCam('follow');
   /* level-start beat: the camera swoops down out of the sky into the chase rig
      while the level name and the goal are on screen, then the clock starts */
+  /* R26: the swoop used to start 62 units up with 2.0 s of frozen input - the
+     first thing a player did was press W and watch nothing happen.  It is now a
+     0.55 s drop from just above the chase rig, and the machine is drivable
+     (and cuttable) on frame one. */
   const sn = Math.sin(state.heading), cs = Math.cos(state.heading);
-  camPos.set(harv.position.x - sn * 78 + cs * 26, 62, harv.position.z - cs * 78 - sn * 26);
-  camLook.set(harv.position.x, 3.0, harv.position.z);
-  state.intro = 2.0;
+  camPos.set(harv.position.x - sn * 30 + cs * 11, 21, harv.position.z - cs * 30 - sn * 11);
+  camLook.set(harv.position.x, 2.6, harv.position.z);
+  camInit = false;
+  state.intro = 0.55;
   audio.init(); audio.resume();
   if (withAuto) setAuto(true);
   /* R16: three toasts stacked on top of each other while the HUD goal row and
@@ -4595,6 +4645,8 @@ function renderMenu() {
 }
 function openMenu() {
   state.started = false;
+  paused = false;
+  const pz = $('pause'); if (pz) pz.classList.add('hide');
   /* R19: the tagline used to be hard-coded "SIXTEEN FIELDS" while the game had
      21 - the count is now read from the level table. */
   const words = ['ZERO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT',
@@ -4612,6 +4664,18 @@ function openMenu() {
   setCam('cine');
 }
 
+/* ---- R26 pause ---- */
+let paused = false;
+function setPaused(on) {
+  if (on === paused) return;
+  paused = !!on && state.started && !state.over && !state.finished;
+  $('pause').classList.toggle('hide', !paused);
+  for (const k in keys) keys[k] = false;
+  if (paused) audio.engine(0, 0);
+}
+$('bResume') && ($('bResume').onclick = () => setPaused(false));
+$('bQuit') && ($('bQuit').onclick = () => { setPaused(false); openMenu(); });
+
 addEventListener('keydown', (e) => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].indexOf(e.code) >= 0) e.preventDefault();
   if (!keys[e.code]) {
@@ -4625,8 +4689,8 @@ addEventListener('keydown', (e) => {
       if (!state.started) beginGame(true);
       else $('bAuto').click();
     }
-    if (e.code === 'KeyR') { const i = state.lv; startLevel(i); beginGame(false); }
-    if (e.code === 'Escape' && state.started) openMenu();
+    if (e.code === 'KeyR') { const i = state.lv; setPaused(false); startLevel(i); beginGame(false); }
+    if (e.code === 'Escape' && state.started && !state.over && !state.finished) setPaused(!paused);
     if (menuOpen) {
       if (e.code === 'ArrowRight' || e.code === 'KeyD') selLv = Math.min(LEVELS.length - 1, selLv + 1), renderMenu();
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') selLv = Math.max(0, selLv - 1), renderMenu();
@@ -4707,9 +4771,13 @@ const looks = {
   sunset: { top: 0x2b2f86, hor: 0xff9a52, fog: 0xd9a288, near: 380, far: 1150,
          sun: 0xffb066, si: 1.66, hs: 0x6d7fc4, hg: 0x3d4a52, hi: 0.50, em: 0xf0a878,
          pos: [-250, 74, -70], glow: 2.0, expo: 0.96, tint: [1.0, 0.93, 0.85], rim: 0.66 },
-  night: { top: 0x03061a, hor: 0x111c40, fog: 0x0a1230, near: 190, far: 900,
-         sun: 0x9db8ff, si: 0.36, hs: 0x3f5c9e, hg: 0x1a1c16, hi: 0.38, em: 0x2b3760,
-         pos: [180, 120, 90], glow: 0.6, expo: 1.10, tint: [0.30, 0.36, 0.58], rim: 0.12 }
+  /* R26: night was unplayably dark - the field read as a black rectangle and
+     you could not see the crop, the fence or the headland you were aiming at.
+     Moonlight floor raised: the tint lift, a brighter hemi and a touch more
+     exposure keep the blue mood but the plot is now readable. */
+  night: { top: 0x050b26, hor: 0x1b2b5c, fog: 0x101a3c, near: 240, far: 980,
+         sun: 0xaec6ff, si: 0.58, hs: 0x5c7cc4, hg: 0x2c2f24, hi: 0.58, em: 0x36447a,
+         pos: [180, 120, 90], glow: 0.7, expo: 1.22, tint: [0.50, 0.57, 0.78], rim: 0.22 }
 };
 const SUN_OFF = new THREE.Vector3();
 function setSky(which) {
@@ -4801,7 +4869,12 @@ let cineAngle = 0, camFov = 58, camZoom = 1;
    looks just past the header: the machine sits a third below centre at four
    times the size, the header and the cut lane are both in shot, and the horizon
    is back in frame so you can see where you are going. */
-const CAM_Y = 12.2, CAM_D = 19.5, CAM_A = 14, CAM_X = 6.5;
+/* R26: the chase rig was 12.2 up and 19.5 back, which made the combine a small
+   toy in the middle of a wide shot with its header - the only part of the
+   machine that does anything - hidden behind the body.  It is now low, close
+   and looking further down the swath, so the reel, the cut line and the chaff
+   are the subject of every frame. */
+const CAM_Y = 12.0, CAM_D = 14.4, CAM_A = 6.5, CAM_X = 15.6;
 /* polar follow state (R17): azimuth around the machine, distance and height */
 let camAz = Math.PI, camDist = CAM_D, camHt = CAM_Y, camInit = false;
 const wantPos = new THREE.Vector3(), wantLook = new THREE.Vector3();
@@ -4881,12 +4954,17 @@ function updateCamera(dt) {
     camHt = damp(camHt, H, 4, dt);
     wantPos.set(harv.position.x + Math.sin(camAz) * camDist, camHt,
       harv.position.z + Math.cos(camAz) * camDist);
-    wantLook.set(harv.position.x + sn * A - cs * 3.0, 2.4, harv.position.z + cs * A + sn * 3.0);
+    wantLook.set(harv.position.x + sn * A - cs * 3.0, 2.9, harv.position.z + cs * A + sn * 3.0);
   } else if (camMode === 'over') {
-    /* an angled drone shot: straight down it was a minimap with no sky, no
-       horizon and no sense of scale, and the sunset button changed nothing */
-    wantPos.set(0, 106, 178);
-    wantLook.set(0, 8, -34);
+    /* R26: a FIXED 106-up shot put the machine at the very bottom edge as a
+       12-pixel speck underneath the guidance chips, and it did not follow the
+       player at all.  The overview is now a tactical drone that tracks the
+       machine (eased, so it never snaps) while keeping the whole plot and the
+       horizon in frame - you can plan your rows AND see where you are. */
+    wantPos.set(clamp(harv.position.x * 0.40, -30, 30), 88,
+      142 + clamp(harv.position.z * 0.28, -26, 26));
+    wantLook.set(clamp(harv.position.x * 0.26, -26, 26), 4,
+      clamp(harv.position.z * 0.24, -26, 26) - 22);
   } else {
     cineAngle += dt * 0.3;
     const r = 27;
@@ -4928,7 +5006,7 @@ function updateCamera(dt) {
      tank roof with the header off screen.  A hard minimum standoff, applied to
      every non-overview rig, guarantees the machine is always whole in frame. */
   if (camMode !== 'over' && !unloading) {
-    const MIN_D = 17, MIN_Y = 8.5;
+    const MIN_D = 10.5, MIN_Y = 6.0;
     let dx = camPos.x - harv.position.x, dz = camPos.z - harv.position.z;
     const d = Math.hypot(dx, dz);
     if (d < MIN_D) {
@@ -4940,6 +5018,16 @@ function updateCamera(dt) {
       camInit = false;                       // re-seed the polar rig from here
     }
   }
+
+  /* R26: tactical marker - only live in the overview camera */
+  const tacK = camMode === 'over' && state.started && !state.over && !state.finished ? 1 : 0;
+  tacRing.position.set(harv.position.x, 0.34, harv.position.z);
+  tacPlume.position.set(harv.position.x, 15 + Math.sin(clockT * 2.2) * 0.5, harv.position.z);
+  const tp = 0.5 + 0.5 * Math.sin(clockT * 3.2);
+  tacRing.material.opacity = damp(tacRing.material.opacity, tacK * (0.42 + 0.28 * tp), 6, dt);
+  tacPlume.material.opacity = damp(tacPlume.material.opacity, tacK * (0.26 + 0.18 * tp), 6, dt);
+  const rs = 1 + 0.10 * tp;
+  tacRing.scale.set(rs, rs, rs);
 
   shake = Math.max(0, shake - dt * 2.6);
   cutShake = Math.max(0, cutShake - dt * 3.4);
@@ -5097,7 +5185,7 @@ function harvestStep(now) {
   /* R16: cutting during the intro swoop silently banked a handful of cells the
      player never earned (the combine spawns half on the crop), so the goal bar
      started at 1% before a single key was pressed. */
-  if (!state.started || state.intro > 0 || state.finished || state.over) return;
+  if (!state.started || state.finished || state.over) return;
   const h = state.heading, cs = Math.cos(h), sn = Math.sin(h);
   const px = harv.position.x, pz = harv.position.z;
   let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
@@ -5408,7 +5496,8 @@ function unloadStep(dt) {
   const need = clamp((state.tank / state.tankCap - 0.45) / 0.35, 0, 1);
   const pulse = 0.5 + 0.5 * Math.sin(clockT * 3.4);
   padRing.material.opacity = need * (0.16 + 0.20 * pulse);
-  beaconBeam.material.opacity = need * (0.04 + 0.06 * pulse);
+  beaconBeam.material.opacity = need * (0.16 + 0.12 * pulse);
+  beaconBeam.scale.set(1 + 0.06 * pulse, 1, 1 + 0.06 * pulse);
   beacon.material.emissive.setRGB(need * pulse * 0.9, need * pulse * 0.45, 0);
 }
 
@@ -5602,7 +5691,8 @@ let exhaustT = 0, dustT = 0, clockT = 0, mudT = 0, lastSlosh = 0, skidT = 0, las
 let PLOT_BOX = [52, 52];
 function drive(dt) {
   PLOT_BOX = plotBox();
-  const active = state.started && !state.finished && !state.over && state.intro <= 0;
+  /* R26: drivable from frame one - the intro is a camera move, not a lock */
+  const active = state.started && !state.finished && !state.over;
   let thr = 0, steer = 0, brake = false;
   if (active) {
     if (keys.KeyW || keys.ArrowUp) thr += 1;
@@ -5948,9 +6038,17 @@ function updateHUD() {
     ui.goalFill.style.width = sp.toFixed(1) + '%';
     ui.goalGhost.style.width = sp.toFixed(1) + '%';
   } else {
+    /* R26: the old HUD never said how much grain was STILL STANDING, so a
+       player could cut the whole plot and still fail the tonnage goal without
+       any warning.  One small suffix now carries the honest remaining crop. */
+    const standing = Math.max(0, (needTotal - state.cut)) * TPC;
+    const shortBy = L.target - state.delivered - inTank - standing;
     ui.goalTxt.innerHTML = '<b style="color:#fff3c4">' + state.delivered.toFixed(1) + '</b> / '
       + L.target.toFixed(1) + ' t'
-      + (inTank > 0.05 ? ' <span style="color:#ffcf3a;font-size:11px">+' + inTank.toFixed(1) + ' in tank</span>' : '');
+      + (inTank > 0.05 ? ' <span style="color:#ffcf3a;font-size:11px">+' + inTank.toFixed(1) + ' in tank</span>' : '')
+      + (shortBy > 0.05
+        ? ' <span style="color:#ff8f6b;font-size:11px">&middot; SHORT ' + shortBy.toFixed(1) + 't</span>'
+        : ' <span style="color:#9be15d;font-size:11px">&middot; OK</span>');
     ui.goalPct.textContent = gpAll + '%';
     ui.goalLbl.innerHTML = 'GRAIN DELIVERED &middot; TARGET ' + L.target.toFixed(1) + ' T';
     ui.goalFill.style.width = gp + '%';
@@ -6530,6 +6628,13 @@ function tick() {
   requestAnimationFrame(tick);
   perf.t0 = performance.now();
   let dt = Math.min(clock.getDelta(), 0.05);
+  /* R26: a real pause - the whole simulation holds still and the clock stops */
+  if (paused) {
+    fps = fps * 0.93 + (1 / Math.max(dt, 0.0001)) * 0.07;
+    renderer.info.reset();
+    composer.render();
+    return;
+  }
   /* hit-stop: a few frames of near-freeze on hard impacts */
   if (hitStop > 0) { hitStop -= dt; timeScale = 0.12; }
   else timeScale = damp(timeScale, 1, 14, dt);
