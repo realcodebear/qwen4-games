@@ -11,120 +11,96 @@
   real sheaf models, cut milestones, swath snapped to the pass, drill rows, medal chips.
 - R12-R13 grade: crop regraded, real time-of-day tinting, sky rewritten, overview became
   an angled drone shot, cumulus clouds, contact shadows, HUD tightened.
-- R14 juice: cut VFX rebuilt (straw flung out of the header sides), off-field boundary
-  fixed to the visible headland, unload tower + dedicated unload camera, difficulty
-  curve raised, HUD restructured, medal chips named, end-game pressure, per-level
-  fastest finish, stars stagger in, chase camera pulled back.
-- R15 grade: crop re-registered (hue/lightness), windrow re-coloured so a finished pass
-  reads as straw-on-dark-soil, dust and chaff darkened so the machine stays visible,
-  HUD `.pop` class collision that ghosted the chain chip off-screen, rank derived from
-  stars, second hill ring, grain ears stopped casting shadows.
+- R14 juice: cut VFX rebuilt, off-field boundary fixed, unload tower + dedicated unload
+  camera, difficulty raised, HUD restructured, end-game pressure, stars stagger in.
+- R15 grade: crop re-registered, windrow re-coloured, dust/chaff darkened, HUD `.pop`
+  collision fixed, rank from stars, second hill ring, grain ears stopped casting shadows.
+- R16 bugs/feel: crop regraded twice (gold not olive), drill rows made structural,
+  three-quarter chase rig, HUD value order, message diet, delivery rebuilt as a moment,
+  ragged plot fringe, neighbour fields got real drill rows, intro-cutting bug fixed.
 
-## Round 16 (this round) - focus: bugs, controls, camera, game feel
-Played menu -> start -> GO -> straight pass -> turn -> overview -> cinematic ->
-sunset -> unload -> win, ~25 screenshots via shot.mjs (incl. an eval-driven unload rig)
-and read every PNG.
+## Round 17 (this round) - focus: VISUAL QUALITY & ART DIRECTION
+Shot the menu, first seconds, driving, turning, all three cameras, day/sunset/night,
+the yard approach and the overview; read every PNG as a harsh reviewer.
 
 ### The 10 worst problems found
-1. **The crop was olive moss, not wheat.** R15 pushed head lightness down to 0.48 to
-   fight an orange wash and landed on a dark desaturated khaki. Under a blue hemi +
-   2.05 sun + ACES it read as lichen, and the 4.5% "unripe" clumps were *green*, which
-   added an olive cast over the whole canopy.
-2. **No drill rows were visible from any camera.** The row band was `sin(x*0.52)*0.055`
-   in lightness - about 1/10 of what survives the tone curve - so the field was a flat
-   sheet of noise with no structure to line a pass up against.
-3. **You could never see the cutting.** The chase rig looked straight down the barrel
-   from behind at 34 degrees of pitch; the header was completely hidden by the body and
-   the swath appeared behind the machine, out of shot. The one thing the game is about
-   happened off-screen.
-4. **Cut ground had almost no contrast with uncut ground.** Cut soil was HSL light
-   0.135-0.21, the headland dirt was similar, so a finished pass was a barely-different
-   patch of brown. From the drone camera 7% of work was a 1-pixel yellow scratch.
-5. **The whole HUD said the same number three times** - label "22.7 T TO THE BARN",
-   value "0.0 t at barn + 2.2 t tank", plus a percentage - and it led with a zero.
-6. **Four messages stacked in the first five seconds**: the level banner, a "DELIVER
-   x t IN m:ss" toast, the permanent bottom hint, and the barn arrow, all over a HUD
-   that already said the goal. The CHAIN banner also fired on *every* chain-up on top
-   of the CHAIN chip in the panel.
-7. **The delivery was visually empty.** The grain tower stood at (0, -88.6), dead
-   centre of the barn doorway, so the combine hid it and the stream fell on a red wall;
-   14 kernels at 0.8-1.4 scale were a few specks; the camera snapped straight back to
-   the chase rig the instant the last kernel landed.
-8. **The plot edge was a razor-straight instanced-mesh cut** against the grass - the
-   field read as a decal, not a farm.
-9. **Neighbour fields were flat rectangles.** One shared row texture at repeat 7x7 over
-   a 200-300 unit patch put the rows ~35 units apart, i.e. invisible.
-10. **Nothing happened on GO.** The machine sat perfectly still for two seconds while a
-    toast said GO!, and worse, `harvestStep` ran during the intro so the combine (which
-    spawns half on the crop) silently banked ~5 cells and the goal bar opened at 1%.
+1. **The wheat was pale confetti on black soil.** 4096 tufts on a 2-unit grid leave
+   real gaps; from the chase camera you looked straight through them at near-black
+   tilled dirt, so the "field" was a scatter of bright specks, not a crop.
+2. **Everything was over-lit and washed out.** sun 2.05 + hemi 0.52 + fill 0.22
+   through ACES at 1.06 exposure clipped every gold surface to white. No contrast,
+   no shading, the classic flat tech-demo look.
+3. **The sky had no blue and no sun.** The gradient exponent (0.30) put the entire
+   visible dome within a hair of the horizon colour - a pale grey band. The sun was
+   never in shot and there was no warm side to the sky.
+4. **The fog greyed the whole world.** near 250 / far 780 turned the mountains into
+   flat white paper cutouts and left a featureless grey haze band on the horizon.
+5. **The pasture was a green tablecloth.** One 256 tile stretched over 21 world
+   units = no texture at all in frame, one flat saturated green, clashing with the
+   gold field and going fluorescent at sunset.
+6. **The dirt furrows read as corrugated metal.** At .30/.26 alpha the plough
+   striping came through every cut swath as rusty rails.
+7. **Sunset turned the wheat to mud and the grass to near-black.** The tint could
+   only desaturate the crop; with a low warm sun the canopy lost its gold entirely
+   while the sky stayed brilliant orange.
+8. **The chase camera fell off the machine in a turn.** It damped its world x/z, so
+   a fast turn lagged half a second and the combine slid off the bottom edge.
+9. **The barn approach - the climax of every level - framed a roof.** Camera y 24 vs
+   a 26-unit ridge: the last 40 m was a top-down view of shingles with a speck.
+10. **Bloom caught the clouds and the sun halo**, turning them into blown white
+    blobs (worst in the drone shot), and the HUD's hatched "in tank" bar read as
+    yellow/black caution tape.
 
 ### What changed
-- **Crop regraded for real, twice over.** Heads now HSL 0.118 / **sat 0.96** / light
-  **0.60**, stalks 0.112 / 0.72 / 0.315, and the green "unripe" clumps became pale
-  sun-bleached ones at 3.5%. The canopy is now the brightest, most saturated thing in
-  frame, which is what wheat at midday actually is.
-- **Drill rows made structural**: the row term is now `sign(s)*|s|^0.55 * 0.115`
-  (squarer profile, 2x amplitude) applied to both height and colour, so the field has
-  crisp ridges and troughs you can line a pass up against from every camera.
-- **Value order fixed again, harder**: standing crop = bright gold, windrow = pale gold
-  (light 0.615, sat 0.94), cut soil = near-black tilled brown (light 0.085-0.16). A
-  finished pass is now an obvious dark lane with a bright straw ridge in it.
-- **Chase camera rebuilt** to `CAM_Y 24 / CAM_D 21.5 / look-ahead 20 / look-y 1.8 /
-  CAM_X 8`: a raised rear-**three-quarter** rig at ~40 degrees of pitch. The header,
-  the wall of standing wheat in front of it and the swath laid down behind it are all
-  in shot at once, and the machine is ~20% of frame height instead of 30%+.
-- **Crop excluded from the time-of-day grade** (tint factor 0.30 vs 1.0 for scenery,
-  0.55 for the combine). Sunset used to turn the wheat to mud brown and night to
-  grey-blue; lighting and fog still do the time-of-day work.
-- **HUD goal row rewritten** as one score line: `0.0 / 22.7 t` with a small amber
-  `+2.2 in tank` suffix, label `GRAIN DELIVERED - TARGET 22.7 T`, percentage honest
-  (banked + tank). No leading zero, no triple statement.
-- **Message diet**: three level-start toasts became one banner carrying the goal
-  (`LEVEL 1 FIRST FURROW / DELIVER 22.7 t - 3:50 of daylight`); the crow line moved to
-  +4.2 s; the CHAIN banner now only fires at x4 and x6; the permanent WASD hint fades
-  out after 15 s of clean driving and returns the moment there is something to say;
-  the barn arrow hides inside 22 m so it stops fighting the "Press E" prompt.
-- **Delivery rebuilt as a moment.** The tower moved to (-13, -84), 1.4x scale, out of
-  the doorway, with a canvas "GRAIN POINT" sign and its own night lantern (plus a
-  collision circle and POUR_AT moved with it). The pad moved to (-8, -77). The pour
-  now throws 26 kernels at 1.5-2.6 scale - an unmistakable gold ribbon. On completion:
-  a grain burst out of the hopper, hit-stop, a bigger shake, and **1.6 s of unload
-  camera hold** so the player looks at what they did. The duplicate "GRAIN DELIVERED"
-  toast was removed (the banner already says it).
-- **Unload camera re-anchored** on the delivery point from the open side of the yard
-  (`(19, 11.5, POUR_AT.z+21)` looking at `(-6, 7.4, POUR_AT.z+2)`): combine, auger,
-  hopper and the barn as backdrop, all at readable size.
-- **Green-light moment**: on GO the reel spins up (`reelSpin`), the exhaust cracks,
-  the header kicks a fan of 30 straw + 8 dust puffs, the frame shakes and a warm
-  full-screen flash fires (`#flash`). The tank-full beat flashes too.
-- **Intro cutting bug fixed** - `harvestStep` now also returns while `state.intro > 0`,
-  so the goal starts at 0%.
-- **Ragged plot edge**: `buildFringe()` scatters up to 900 loose, leaning straw tufts
-  (shares `stalkGeo`, one InstancedMesh, rebuilt per level from the level's own shape)
-  on the outside of every boundary cell, so the crop frays into the headland.
-- **Neighbour fields given real drill rows**: each patch clones the row texture and
-  scales the repeat to its own size (~9 units per row), with a stronger row contrast.
+- **Canopy floor (the big one).** New `floorMesh`: one flat quad per cell at 45% of
+  plant height, tinted a shade darker and less saturated than the ears. The canopy
+  is now a continuous golden mass with visible drill rows instead of confetti on
+  dirt. Wired into paintWheat / setWheat / the tint list / every needsUpdate.
+- **Crop regrade #2**: heads HSL 0.122 / 0.93 / 0.505, stalks 0.108 / 0.82 / 0.235,
+  windrow 0.118 / 0.88 / 0.545 - true wheat gold that does not clip.
+- **Lighting rebalanced**: sun 1.72, hemi 0.42, exposure 0.98, plus a new warm
+  `rim` directional that follows the sky (day 0.36 / sunset 0.62 / night 0.12) so
+  props get an edge highlight and separate from the ground behind them.
+- **Final grade pass** (ShaderPass after OutputPass): saturation 1.10, contrast
+  1.06, warm-highlight / cool-shadow split tone and a soft vignette. Graded in
+  tone-mapped sRGB, not linear HDR, so nothing clips.
+- **Sky rewritten for depth**: gradient exponent 0.52 (real blue above), a warm
+  sun-side wash on the horizon, stronger layered haze. Fog pushed to near 420 /
+  far 1250 so the mountain rings keep their shape and colour.
+- **Pasture rebuilt**: 512 texture at a 3.7-unit tile with two-scale blade strokes,
+  dry drifts and clover specks, on a 120x120 subdivided plane carrying baked
+  vertex colour (dry/damp regions), so the ground has areas instead of one tone.
+- **Crop glow**: the four crop materials carry a small sky-driven emissive
+  (`CROP_MATS`), so the wheat stays gold at sunset and visible at night.
+- **Follow rig rewritten in polar space** (azimuth / distance / height damped
+  around the machine, shortest-arc): a turn now swings the camera around the
+  combine instead of falling behind it, and the machine cannot leave the frame.
+- **Yard rig**: inside 48 m of the delivery pad the chase camera eases down to
+  12.5 and swings to the side, framing the combine against the barn, silo,
+  windmill and GRAIN POINT sign. Verified by shooting the whole approach.
+- **Dirt furrows halved** in alpha and softened at the ends.
+- **Bloom threshold 0.86 -> 0.93**, cloud emissive toned down, headlight cones
+  dimmed 0.26 -> 0.15; goal-bar ghost hatch replaced by a soft gold wash.
 
 ### Verified
-- Zero console errors on every run, including `#all`, menu, all three cameras, all
-  three skies, unload, win. 60 fps steady through a 9-second straight pass; 58 fps in
-  the overview; the intro swoop dips to ~48 for two seconds.
+Zero console errors on every run (menu, `#all`, all cameras, day/sunset/night,
+yard approach, level 7). 60 fps in the field and in the yard, 50-57 in the
+overview and mid-turn.
 
 ### Still weak (start the next round here)
-- **Driving up to the barn still frames a roof.** The camera sits at y 24 and the barn
-  ridge is 26, so the last 20 m before the pad is a top-down view of shingles. It wants
-  a short "yard" rig that drops and swings to the side inside ~35 m of the barn.
-- **The header is still only half-visible.** The three-quarter rig shows it, but from
-  dead behind it disappears again. A brief camera swing to the header side for the
-  first second of every new pass would sell it.
-- **Auto drive was not exercised this round.** Its watchdog, its turn at the headland
-  and its behaviour when the tank fills are all still unverified.
-- **Balance still unverified by a real player.** Level 1 wants 22.7 t of 2704 cells in
-  3:50; measured cut rate is ~22 cells/s while driving straight, so it is achievable
-  but there is still no playtest data behind the star thresholds.
-- **The fringe is subtle from the chase camera** - it reads well from the drone shot
-  and barely at all from ground level. It probably needs to be taller and warmer.
-- **Sunset and night have not been re-shot since the crop regrade**; the tint factor
-  is a guess (0.30) and may now be too warm at night.
-- **Sound is still unverifiable headless**; the mix has never been heard.
-- **Perf measured headless only** (60 fps in the field); real hardware unknown.
+- **The crop is still noisy up close.** The floor fixed the mass, but individual
+  tufts are spiky boxes; a softer, rounder ear or a second, shorter "filler"
+  blade pass would close it further.
+- **Sky band is still pale from the chase camera.** The rig only ever shows the
+  bottom ~12 degrees of the dome, so the "nice" upper sky is never seen. The
+  horizon colour needs to carry the art direction, or the rig needs a higher
+  pitch for part of the time.
+- **The distant pasture still repeats.** Vertex colour regions help from above
+  but the tile is visible from the ground; it wants a second, larger-scale
+  texture or a world-space noise in the shader.
+- **The HUD is still a flat dark-green slab** with no material of its own; the
+  minimap is a plain yellow rectangle. Next round: real panel treatment.
+- **Balance is still unplaytested** - no human has finished a level; the star
+  thresholds are guesses.
+- **Auto drive has never been exercised** (watchdog, headland turn, tank-full).
+- **Sound has never been heard** (headless).

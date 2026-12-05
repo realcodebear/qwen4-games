@@ -37,9 +37,13 @@
     background-image: linear-gradient(180deg, rgba(255,255,255,.42), rgba(255,255,255,0) 46%) }
   /* the hatched part of the goal bar is grain already cut but not yet delivered,
      so the goal moves every second instead of sitting at 0% until the barn */
+  /* R17: at .9/.30 the diagonal hatch read as yellow-and-black caution tape
+     bolted to the HUD.  It is now a soft translucent gold wash with a faint
+     sheen - still clearly "not yet banked", but it belongs to the panel. */
   #goalGhost { position: absolute; left: 0; top: 0; height: 100%; width: 0%;
-    background-image: repeating-linear-gradient(45deg, rgba(255,232,150,.9) 0 4px, rgba(255,190,60,.30) 4px 9px);
-    transition: width .16s linear }
+    background-image: linear-gradient(180deg, rgba(255,240,190,.42), rgba(255,255,255,0) 55%),
+      repeating-linear-gradient(64deg, rgba(255,226,140,.34) 0 7px, rgba(255,205,96,.16) 7px 16px);
+    border-radius: 6px; opacity: .8; transition: width .16s linear }
   #tankFill { background-color: #ff9800; background-image: linear-gradient(180deg, rgba(255,255,255,.42), rgba(255,255,255,0) 46%), linear-gradient(90deg, #ffd54f, #ff8f00) }
   #fieldFill { background-color: #00b894; background-image: linear-gradient(180deg, rgba(255,255,255,.42), rgba(255,255,255,0) 46%), linear-gradient(90deg, #9be15d, #00b894) }
   #dayFill { background-color: #ffb300; background-image: linear-gradient(180deg, rgba(255,255,255,.42), rgba(255,255,255,0) 46%), linear-gradient(90deg, #ffe082, #ff8f00) }
@@ -359,6 +363,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /* ============================== constants ============================== */
@@ -466,10 +471,53 @@ scene.fog = new THREE.Fog(0xbfe4f7, 190, 620);
 const composer = new EffectComposer(renderer,
   new THREE.WebGLRenderTarget(innerWidth, innerHeight, { samples: 4, type: THREE.HalfFloatType }));
 composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.34, 0.55, 0.86);
+/* R17: threshold 0.86 caught the cloud tops and the sun halo and turned them
+   into blown white blobs, worst in the drone shot.  0.93 keeps bloom on the
+   genuinely hot things only. */
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.32, 0.6, 0.93);
 composer.addPass(bloomPass);
+/* R17: a final photographic grade.  Rendered output was flat and evenly lit -
+   the classic "tech demo" look.  One cheap pass adds contrast, a touch of
+   saturation, a warm highlight / cool shadow split and a soft vignette, which
+   is what makes a stylised scene read as art-directed instead of default. */
+const gradePass = new ShaderPass({
+  uniforms: {
+    tDiffuse: { value: null },
+    uVig: { value: 0.30 },
+    uSat: { value: 1.10 },
+    uCon: { value: 1.06 },
+    uWarm: { value: 0.06 }
+  },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: [
+    'uniform sampler2D tDiffuse; uniform float uVig; uniform float uSat; uniform float uCon; uniform float uWarm;',
+    'varying vec2 vUv;',
+    'void main() {',
+    '  vec3 c = texture2D(tDiffuse, vUv).rgb;',
+    '  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));',
+    '  c = mix(vec3(l), c, uSat);',                       // saturation
+    '  c = (c - 0.5) * uCon + 0.5;',                      // contrast around mid grey
+    /* split tone: warm in the highlights, cool in the shadows */
+    '  c += vec3(uWarm, uWarm * 0.45, -uWarm * 0.55) * smoothstep(0.35, 1.0, l);',
+    '  c += vec3(-0.012, 0.0, 0.030) * (1.0 - smoothstep(0.0, 0.45, l));',
+    /* vignette, gently */
+    '  vec2 q = vUv - 0.5;',
+    '  float v = 1.0 - uVig * pow(dot(q, q) * 1.9, 1.35);',
+    '  gl_FragColor = vec4(clamp(c * v, 0.0, 1.0), 1.0);',
+    '}'
+  ].join('\n')
+});
 composer.addPass(new OutputPass());
+/* after OutputPass: the buffer is now tone-mapped sRGB, which is the right
+   space to grade in (contrast and vignette on linear HDR just clip). */
+composer.addPass(gradePass);
 
+/* R17 lighting balance.  The scene used to be lit at sun 2.05 + hemi 0.52 +
+   fill 0.22 through ACES at 1.06 exposure: every golden surface clipped to
+   near-white, so the wheat read as pale confetti and the whole frame was a
+   flat, low-contrast wash.  Now the key is a little lower and warmer, the
+   ambient is cut so shadows keep their colour, and a warm rim light from
+   behind-left gives every prop an edge highlight. */
 const hemi = new THREE.HemisphereLight(0xbfe6ff, 0x5f7040, 0.7);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff3d4, 1.7);
@@ -488,6 +536,11 @@ scene.add(sun, sun.target);
 const fill = new THREE.DirectionalLight(0xa8c6f0, 0.22);
 fill.position.set(-90, 60, -70);
 scene.add(fill);
+/* R17: warm rim from behind the action - separates the combine, the fence and
+   the trees from the ground behind them instead of everything merging. */
+const rim = new THREE.DirectionalLight(0xffd9a0, 0.34);
+rim.position.set(-40, 26, 90);
+scene.add(rim);
 
 /* ---- gradient sky dome with a sun disc ---- */
 const skyUni = {
@@ -516,7 +569,12 @@ const sky = new THREE.Mesh(
       'void main() {',
       '  vec3 d = normalize(vDir);',
       '  float h = clamp(d.y, -1.0, 1.0);',
-      '  vec3 col = mix(uHor, uTop, pow(clamp(h, 0.0, 1.0), 0.30));',
+      /* R17: the exponent was 0.30, which put the whole sky within a hair of the
+         horizon colour - a pale grey band with no blue and no depth.  A taller
+         falloff plus a warm wash on the sun side gives the dome real volume. */
+      '  vec3 col = mix(uHor, uTop, pow(clamp(h, 0.0, 1.0), 0.52));',
+      '  float sunSide = pow(max(dot(normalize(vec3(d.x, 0.0, d.z)), normalize(vec3(uDir.x, 0.0, uDir.z))), 0.0), 2.0);',
+      '  col = mix(col, uSun, sunSide * exp(-max(h, 0.0) * 4.5) * 0.34);',
       /* night: a hashed star field twinkling above the horizon */
       '  if (uStars > 0.5 && h > 0.01) {',
       '    vec3 g = floor(d * 210.0);',
@@ -560,21 +618,37 @@ function canvasTex(size, draw, rx, ry) {
   t.anisotropy = 4;
   return t;
 }
-/* lush grass: layered noise blotches + tiny blade flecks */
-const texGrass = canvasTex(256, (c, s) => {
-  c.fillStyle = '#79b449'; c.fillRect(0, 0, s, s);
-  for (let i = 0; i < 900; i++) {
-    const x = Math.random() * s, y = Math.random() * s, r = 2 + Math.random() * 9;
-    const g = 150 + (Math.random() * 60 | 0);
-    c.fillStyle = 'rgba(' + (90 + Math.random() * 40 | 0) + ',' + g + ',' + (50 + Math.random() * 30 | 0) + ',' + (0.06 + Math.random() * 0.12) + ')';
+/* lush pasture.  R16 stretched one 256 tile over 21 world units, so the grass
+   was a flat sheet of green plastic with no texture at all in frame.  Now: a
+   much tighter tile (5.4 units), real blade strokes at two scales, dry summer
+   drifts and little clover specks so it reads as mown pasture up close. */
+const texGrass = canvasTex(512, (c, s) => {
+  c.fillStyle = '#6ea63f'; c.fillRect(0, 0, s, s);
+  /* R17: the drifts were high contrast, so the 5-unit tile repeated as an
+     obvious polka pattern across the pasture.  Softer, and the tile is finer. */
+  for (let i = 0; i < 260; i++) {
+    const x = Math.random() * s, y = Math.random() * s, r = 26 + Math.random() * 120;
+    const dry = Math.random() < 0.34;
+    c.fillStyle = dry ? 'rgba(172,174,98,.055)' : 'rgba(56,106,46,.06)';
     c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
   }
-  for (let i = 0; i < 1500; i++) {
-    const x = Math.random() * s, y = Math.random() * s;
-    c.fillStyle = Math.random() < 0.5 ? 'rgba(60,110,40,.25)' : 'rgba(190,230,130,.22)';
-    c.fillRect(x, y, 1.5, 3.5);
+  for (let i = 0; i < 5200; i++) {
+    const x = Math.random() * s, y = Math.random() * s, h = 4 + Math.random() * 9;
+    const l = Math.random();
+    c.strokeStyle = l < 0.4 ? 'rgba(46,92,34,.34)' : l < 0.8 ? 'rgba(126,180,72,.30)' : 'rgba(198,214,116,.24)';
+    c.lineWidth = 1.1;
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x + (Math.random() - 0.5) * 4, y - h); c.stroke();
   }
-}, 120);
+  for (let i = 0; i < 1400; i++) {
+    const x = Math.random() * s, y = Math.random() * s;
+    c.fillStyle = Math.random() < 0.5 ? 'rgba(38,80,30,.22)' : 'rgba(186,224,124,.20)';
+    c.fillRect(x, y, 2.2, 4.6);
+  }
+  for (let i = 0; i < 240; i++) {
+    c.fillStyle = Math.random() < 0.5 ? 'rgba(232,226,150,.30)' : 'rgba(226,236,190,.24)';
+    c.beginPath(); c.arc(Math.random() * s, Math.random() * s, 1.6, 0, 7); c.fill();
+  }
+}, 700);
 /* tilled soil bed with N-S furrow rows */
 const texDirt = canvasTex(1024, (c, s) => {
   /* dry, sun-bleached plough ground.  It was a dark chocolate brown, which
@@ -590,11 +664,14 @@ const texDirt = canvasTex(1024, (c, s) => {
   for (let i = 0; i < cols; i++) {
     const x = i * w;
     /* tilled ridge: lit crest, shaded trough */
+    /* R17: at .30/.26 the furrow stripes came through the cut swath as a row of
+       corrugated metal rails.  Halved, and softened at both ends, they now read
+       as plough furrows in the soil instead of hardware. */
     const g = c.createLinearGradient(x, 0, x + w, 0);
-    g.addColorStop(0, 'rgba(96,68,38,.30)');
-    g.addColorStop(0.35, 'rgba(242,216,168,.26)');
-    g.addColorStop(0.7, 'rgba(178,136,88,.06)');
-    g.addColorStop(1, 'rgba(96,68,38,.30)');
+    g.addColorStop(0, 'rgba(104,76,46,.15)');
+    g.addColorStop(0.35, 'rgba(226,200,158,.12)');
+    g.addColorStop(0.7, 'rgba(186,148,102,.04)');
+    g.addColorStop(1, 'rgba(104,76,46,.15)');
     c.fillStyle = g; c.fillRect(x, 0, w, s);
   }
   for (let i = 0; i < 5200; i++) {
@@ -669,7 +746,33 @@ function box(w, h, d, mat, x, y, z, parent, noCast) {
 const world = new THREE.Group();
 scene.add(world);
 
-box(2600, 2, 2600, matGrass, 0, -1, 0, world, true);                // ground (runs into the fog)
+/* R17: the pasture was one flat 2600-unit box in a single green.  It is now a
+   subdivided plane carrying baked vertex colour - dry summer drifts, damp
+   hollows and a slow hue wander - so the ground has regions, not one tone, and
+   the frame stops reading as a green tablecloth. */
+const matGrassV = matGrass.clone();
+matGrassV.vertexColors = true;
+{
+  const g = new THREE.PlaneGeometry(2600, 2600, 120, 120);
+  g.rotateX(-Math.PI / 2);
+  const pos = g.attributes.position;
+  const col = new Float32Array(pos.count * 3);
+  const c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    const n1 = 0.5 + 0.5 * Math.sin(x * 0.0092 + 1.3) * Math.cos(z * 0.0075 - 0.6);
+    const n2 = 0.5 + 0.5 * Math.sin(x * 0.031 - 2.1) * Math.cos(z * 0.027 + 0.9);
+    const n3 = 0.5 + 0.5 * Math.sin(x * 0.086 + 0.4) * Math.cos(z * 0.079 - 1.7);
+    const dry = clamp(n1 * 0.62 + n2 * 0.28 + n3 * 0.10, 0, 1);
+    c.setHSL(0.255 - dry * 0.055, 0.40 + (1 - dry) * 0.16, 0.30 + dry * 0.115);
+    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const ground = new THREE.Mesh(g, matGrassV);
+  ground.position.y = 0;
+  ground.receiveShadow = true;
+  world.add(ground);
+}
 /* tilled field bed - resized to the level's plot */
 const bedMesh = box(N * S + 5, 0.26, N * S + 5, matDirt, 0, -0.02, 0, world, true);
 
@@ -1404,6 +1507,27 @@ const windGeo = (() => {
      so a cut lane reads as "straw on dark soil" instead of "spill". */
   return mergeBlades(L, [0.40, 0.27, 0.10], [0.92, 0.72, 0.32], [1, 1, 1]);
 })();
+/* R17: the canopy floor.  4096 tufts on a 2-unit grid leave real gaps, and from
+   the chase camera you looked straight through them at black tilled soil, which
+   turned the wheat into a scatter of gold confetti on dirt.  One flat quad per
+   cell at mid-canopy height, tinted a shade darker than the ears, closes the
+   canopy into a continuous mass of wheat - it is the single biggest reason the
+   field now reads as a crop instead of a spill. */
+/* the four crop materials, so the time-of-day grade can give them a glow */
+const CROP_MATS = [];
+const floorGeo = (() => {
+  const g = new THREE.PlaneGeometry(2.35, 2.35);
+  g.rotateX(-Math.PI / 2);
+  return g;
+})();
+const floorMesh = new THREE.InstancedMesh(floorGeo,
+  new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x241703 }), COUNT);
+floorMesh.castShadow = floorMesh.receiveShadow = false;
+floorMesh.frustumCulled = false;
+world.add(floorMesh);
+const COL_FLOOR = new THREE.Color();
+CROP_MATS.push(floorMesh.material);
+
 const matHead = windMaterial({ emissive: 0x140c02, vertexColors: true });
 const stalkMesh = new THREE.InstancedMesh(stalkGeo, windMaterial({ vertexColors: true }), COUNT);
 const headMesh = new THREE.InstancedMesh(headGeo, matHead, COUNT);
@@ -1412,6 +1536,8 @@ const windMesh = new THREE.InstancedMesh(windGeo,
   M(0xffffff, { vertexColors: true, shininess: 3, specular: 0x120d05 }), COUNT);
 windMesh.castShadow = false; windMesh.receiveShadow = false;
 windMesh.frustumCulled = false;
+for (const m of [stalkMesh.material, headMesh.material, stubMesh.material, windMesh.material])
+  CROP_MATS.push(m);
 /* only the grain ears cast shadow: the stems are hidden inside the canopy and
    doubling the shadow pass for them cost 20 fps for nothing */
 /* R15: the grain ears used to cast shadows.  The canopy does not receive
@@ -1455,12 +1581,18 @@ function paintWheat(i) {
      most saturated thing in the frame: real wheat at midday is a strong
      golden yellow, and the blue hemisphere light drains it, so saturation is
      pushed to ~0.95 and lightness to ~0.60 with a wide row spread. */
-  COL_STALK.setHSL(ur ? 0.135 : 0.112 + g * 0.014, ur ? 0.60 : 0.72,
-    0.315 + g * 0.075 + jj * 0.016 + rowL * 1.15);
+  /* R17 crop regrade #2.  R16 chased saturation at lightness 0.60, but under a
+     1.7 sun + blue hemi + ACES that clips: the heads rendered almost white and
+     the field read as a bed of pale paper confetti.  The canopy now sits a step
+     darker and warmer (light ~0.50, hue 0.122 = true wheat gold) with a wider
+     row spread, so the sunlit ears are the brightest thing in the frame without
+     blowing out, and the shaded body of the crop is a readable mass of gold. */
+  COL_STALK.setHSL(ur ? 0.128 : 0.108 + g * 0.016, ur ? 0.55 : 0.82,
+    0.235 + g * 0.070 + jj * 0.014 + rowL * 1.30);
   COL_HEAD.setHSL(
-    (ur ? 0.130 : 0.118) + g * 0.012 + g2 * 0.008 + jj * 0.005,
-    (ur ? 0.78 : 0.96) + g2 * 0.04,
-    0.600 + g * 0.070 + g2 * 0.030 + jj * 0.020 + rowL * 1.5);
+    (ur ? 0.126 : 0.122) + g * 0.014 + g2 * 0.008 + jj * 0.005,
+    (ur ? 0.72 : 0.93) + g2 * 0.05,
+    0.505 + g * 0.075 + g2 * 0.032 + jj * 0.018 + rowL * 1.55);
   /* cut ground: dark tilled soil with a little straw, so a swath reads as a
      brown lane instead of more yellow noise.  R16: darker still - the old
      0.135-0.21 was close to the headland dirt, so a finished pass had almost
@@ -1470,9 +1602,13 @@ function paintWheat(i) {
   COL_CUT.setHSL(0.070 + c1 * 0.03, 0.42 + c1 * 0.18, 0.085 + c1 * 0.055 + (c2 < 0.4 ? -0.025 : 0.018));
   /* windrow straw: pale bright gold, clearly lighter than both the standing
      crop and the cut soil, so the swath is instantly readable */
-  COL_WIND.setHSL(0.122 + c1 * 0.014, 0.94 + c1 * 0.06, 0.615 + c1 * 0.08 + (c2 < 0.4 ? -0.06 : 0.04));
+  COL_WIND.setHSL(0.118 + c1 * 0.014, 0.88 + c1 * 0.08, 0.545 + c1 * 0.07 + (c2 < 0.4 ? -0.07 : 0.045));
+  /* the canopy floor: the shaded interior of the crop.  Darker and less
+     saturated than the ears so the bright tips still pop out of it. */
+  COL_FLOOR.setHSL(0.108 + g * 0.014, 0.52 + g * 0.10, 0.165 + g * 0.045 + rowL * 0.9);
   stalkMesh.setColorAt(i, COL_STALK);
   headMesh.setColorAt(i, COL_HEAD);
+  floorMesh.setColorAt(i, COL_FLOOR);
   stubMesh.setColorAt(i, COL_CUT);
   windMesh.setColorAt(i, COL_WIND);
 }
@@ -1486,6 +1622,7 @@ function setWheat(i) {
     headMesh.setMatrixAt(i, _m);
     stubMesh.setMatrixAt(i, _m);
     windMesh.setMatrixAt(i, _m);
+    floorMesh.setMatrixAt(i, _m);
     return;
   }
   const cut = isCut[i] === 1;
@@ -1500,6 +1637,7 @@ function setWheat(i) {
     stubMesh.setMatrixAt(i, _m);
     stalkMesh.setMatrixAt(i, ZERO_M);
     headMesh.setMatrixAt(i, ZERO_M);
+    floorMesh.setMatrixAt(i, ZERO_M);
     /* the windrow: a ridge segment lying along the pass that cut this cell, so
        consecutive cells join into one continuous line of straw */
     const wr = ((i * 2654435761) % 997) / 997;
@@ -1523,6 +1661,14 @@ function setWheat(i) {
   headMesh.setMatrixAt(i, _m);
   stubMesh.setMatrixAt(i, ZERO_M);
   windMesh.setMatrixAt(i, ZERO_M);
+  /* the floor sits at 45% of the plant height and follows the row ripple, so
+     the canopy has volume instead of one flat sheet */
+  _v.set(wx[i], GROUND_Y + 0.30 + sy * 0.42, wz[i]);
+  _e.set(0, wrot[i], 0);
+  _q.setFromEuler(_e);
+  _s.set(1.02 + wh[i] * 0.2, 1, 1.02 + wh[i] * 0.2);
+  _m.compose(_v, _q, _s);
+  floorMesh.setMatrixAt(i, _m);
 }
 
 /* deterministic rng so every level always looks the same */
@@ -1671,10 +1817,11 @@ function buildWheat(lv) {
   }
   stalkMesh.instanceMatrix.needsUpdate = true;
   headMesh.instanceMatrix.needsUpdate = true;
-  stubMesh.instanceMatrix.needsUpdate = windMesh.instanceMatrix.needsUpdate = true;
+  stubMesh.instanceMatrix.needsUpdate = windMesh.instanceMatrix.needsUpdate = floorMesh.instanceMatrix.needsUpdate = true;
   stalkMesh.instanceColor.needsUpdate = true;
   headMesh.instanceColor.needsUpdate = true;
   stubMesh.instanceColor.needsUpdate = true;
+  if (floorMesh.instanceColor) floorMesh.instanceColor.needsUpdate = true;
   if (windMesh.instanceColor) windMesh.instanceColor.needsUpdate = true;
   const bb = shapeBox(sh);
   /* a bare tilled headland all the way round the crop, so the field has a
@@ -1968,7 +2115,7 @@ function peckCell(cr) {
   headMesh.setColorAt(c, COL_CUT);
   stubMesh.setColorAt(c, COL_CUT);
   stalkMesh.instanceMatrix.needsUpdate = headMesh.instanceMatrix.needsUpdate =
-    stubMesh.instanceMatrix.needsUpdate = windMesh.instanceMatrix.needsUpdate = true;
+    stubMesh.instanceMatrix.needsUpdate = windMesh.instanceMatrix.needsUpdate = floorMesh.instanceMatrix.needsUpdate = true;
   stalkMesh.instanceColor.needsUpdate = headMesh.instanceColor.needsUpdate =
     stubMesh.instanceColor.needsUpdate = true;
   mapCell(c);
@@ -2245,9 +2392,10 @@ function locustStep(dt) {
       }
     }
     stalkMesh.instanceMatrix.needsUpdate = headMesh.instanceMatrix.needsUpdate =
-      stubMesh.instanceMatrix.needsUpdate = windMesh.instanceMatrix.needsUpdate = true;
+      stubMesh.instanceMatrix.needsUpdate = windMesh.instanceMatrix.needsUpdate = floorMesh.instanceMatrix.needsUpdate = true;
     stalkMesh.instanceColor.needsUpdate = headMesh.instanceColor.needsUpdate =
-      stubMesh.instanceColor.needsUpdate = windMesh.instanceColor.needsUpdate = true;
+      stubMesh.instanceColor.needsUpdate = windMesh.instanceColor.needsUpdate =
+      floorMesh.instanceColor.needsUpdate = true;
     if ((swarm.eaten & 15) === 0) audio.chop();
     /* a cloud of chaff and dust over the cloud: a swarm sitting in the crop is
        otherwise impossible to pick out of 4000 stalks */
@@ -3245,7 +3393,7 @@ const TINT_MATS = [];
          the one thing the whole game is about stopped reading as wheat.  The
          crop now takes only a fraction of the grade (lighting and fog still
          do the time-of-day work) while the combine keeps 0.55 as before. */
-      const isCrop = o === stalkMesh || o === headMesh || o === stubMesh || o === windMesh;
+      const isCrop = o === stalkMesh || o === headMesh || o === stubMesh || o === windMesh || o === floorMesh;
       TINT_MATS.push({ m, c: m.color.clone(), k: isCrop ? 0.30 : onHarv ? 0.55 : 1.0 });
     }
   });
@@ -3266,15 +3414,15 @@ let skyNow = 'day', skyNowNear = 150, skyNowFar = 620;
    change read as a time of day.  Without it the sun drops but the lawn stays
    noon-bright, and night looked like a black sky over a daylight field. */
 const looks = {
-  day: { top: 0x1f6ed6, hor: 0xbfe3f6, fog: 0xc2ddef, near: 250, far: 780,
-         sun: 0xfff2cf, si: 2.05, hs: 0x9ed2ff, hg: 0x7a6c3a, hi: 0.52, em: 0xdceaf7,
-         pos: [120, 96, 78], glow: 1.25, expo: 1.06, tint: [1, 1, 1] },
-  sunset: { top: 0x38459c, hor: 0xffab68, fog: 0xd8b189, near: 240, far: 780,
-         sun: 0xffbb72, si: 1.95, hs: 0xd4b79a, hg: 0x59552e, hi: 0.58, em: 0xf0b58a,
-         pos: [-250, 86, -70], glow: 1.8, expo: 1.0, tint: [1.0, 0.88, 0.74] },
-  night: { top: 0x04081a, hor: 0x141f42, fog: 0x0c142e, near: 110, far: 620,
-         sun: 0xa8c2ff, si: 0.40, hs: 0x4c69ad, hg: 0x23241a, hi: 0.46, em: 0x2b3760,
-         pos: [180, 120, 90], glow: 0.6, expo: 1.14, tint: [0.34, 0.40, 0.62] }
+  day: { top: 0x1667d8, hor: 0xa9d8f2, fog: 0xa7cbe6, near: 420, far: 1250,
+         sun: 0xffeec4, si: 1.72, hs: 0x8ec8ff, hg: 0x6d6335, hi: 0.42,
+         pos: [150, 104, 62], glow: 1.35, expo: 0.98, tint: [1, 1, 1], rim: 0.36, em: 0x9db3cc },
+  sunset: { top: 0x2e338f, hor: 0xff9a52, fog: 0xc99a86, near: 380, far: 1150,
+         sun: 0xffa858, si: 1.70, hs: 0xc79a8e, hg: 0x4a4426, hi: 0.46, em: 0xf0a878,
+         pos: [-250, 74, -70], glow: 2.0, expo: 0.94, tint: [1.02, 0.86, 0.70], rim: 0.62 },
+  night: { top: 0x03061a, hor: 0x111c40, fog: 0x0a1230, near: 190, far: 900,
+         sun: 0x9db8ff, si: 0.36, hs: 0x3f5c9e, hg: 0x1a1c16, hi: 0.38, em: 0x2b3760,
+         pos: [180, 120, 90], glow: 0.6, expo: 1.10, tint: [0.30, 0.36, 0.58], rim: 0.12 }
 };
 const SUN_OFF = new THREE.Vector3();
 function setSky(which) {
@@ -3286,7 +3434,15 @@ function setSky(which) {
   sun.color.setHex(L.sun);
   sun.intensity = L.si;
   fill.color.setHex(which === 'sunset' ? 0x9a8ce0 : 0xa8c6f0);
-  fill.intensity = which === 'sunset' ? 0.5 : 0.22;
+  fill.intensity = which === 'sunset' ? 0.42 : 0.20;
+  rim.color.setHex(which === 'sunset' ? 0xff9c4e : which === 'night' ? 0x6f86c8 : 0xffe0b0);
+  rim.intensity = L.rim;
+  /* R17: under a low warm sun the golden crop went muddy orange-brown, because
+     the tint could only desaturate it - it needed light of its own.  The crop
+     materials carry a small self-glow that follows the sky, so the wheat keeps
+     reading as gold at sunset and never disappears at night. */
+  const ce = which === 'sunset' ? 0x2e1a02 : which === 'night' ? 0x120c02 : 0x0a0600;
+  for (const m of CROP_MATS) m.emissive.setHex(ce);
   SUN_OFF.set(L.pos[0], L.pos[1], L.pos[2]);
   sun.position.copy(SHADOW_CENTRE).add(SUN_OFF);
   skyUni.uTop.value.setHex(L.top);
@@ -3348,8 +3504,11 @@ let cineAngle = 0, camFov = 58, camZoom = 1;
    and further ahead, so the pitch is ~40 degrees.  That shows the header, the
    wall of standing wheat in front of it and the swath laid down behind it,
    and it keeps the machine at ~22% of frame height instead of 30%+. */
-const CAM_Y = 24.0, CAM_D = 21.5, CAM_A = 20, CAM_X = 8.0;
+const CAM_Y = 22.5, CAM_D = 22.5, CAM_A = 23, CAM_X = 7.5;
+/* polar follow state (R17): azimuth around the machine, distance and height */
+let camAz = Math.PI, camDist = CAM_D, camHt = CAM_Y, camInit = false;
 const wantPos = new THREE.Vector3(), wantLook = new THREE.Vector3();
+const _yp = new THREE.Vector3(), _yl = new THREE.Vector3();
 
 const BLOCKERS = [
   { x0: -14, x1: 14, z0: BARN_Z - 11, z1: BARN_Z + 11, top: 26 },
@@ -3404,13 +3563,28 @@ function updateCamera(dt) {
     wantLook.set(-6, 7.4, POUR_AT.z + 2);
   } else if (camMode === 'follow') {
     const sp = Math.abs(state.speed);
-    /* pull back and open up with speed so the machine keeps its size in frame
-       while the view ahead stretches out - reads as speed without nausea */
+    /* R17: the rig used to damp its world x/z toward a point behind the machine.
+       In a fast turn that lags by half a second and the combine slides off the
+       bottom of the frame.  The camera is now damped in POLAR space around the
+       machine - azimuth, distance, height - so a turn swings the camera around
+       the machine instead of falling behind it, and the machine can never leave
+       the frame. */
     const D = (CAM_D + sp * 0.26) * camZoom;
+    const H = CAM_Y + sp * 0.075;
     const A = CAM_A + sp * 0.30;
-    wantPos.set(harv.position.x - sn * D + cs * CAM_X, CAM_Y + sp * 0.075,
-      harv.position.z - cs * D - sn * CAM_X);
-    wantLook.set(harv.position.x + sn * A - cs * 3.0, 1.8, harv.position.z + cs * A + sn * 3.0);
+    const az = Math.atan2(-sn, -cs) + Math.atan2(-CAM_X, D);  // 3/4 offset behind
+    /* shortest-arc damp on the azimuth */
+    let da = az - camAz;
+    while (da > Math.PI) da -= Math.PI * 2;
+    while (da < -Math.PI) da += Math.PI * 2;
+    if (!camInit) { camAz = az; camDist = D; camHt = H; camInit = true; }
+    const la = state.intro > 0 ? 3.2 : 5.5 + Math.min(3, Math.abs(da) * 2);
+    camAz += da * (1 - Math.exp(-la * dt));
+    camDist = damp(camDist, D, 4, dt);
+    camHt = damp(camHt, H, 4, dt);
+    wantPos.set(harv.position.x + Math.sin(camAz) * camDist, camHt,
+      harv.position.z + Math.cos(camAz) * camDist);
+    wantLook.set(harv.position.x + sn * A - cs * 3.0, 2.4, harv.position.z + cs * A + sn * 3.0);
   } else if (camMode === 'over') {
     /* an angled drone shot: straight down it was a minimap with no sky, no
        horizon and no sense of scale, and the sunset button changed nothing */
@@ -3423,6 +3597,24 @@ function updateCamera(dt) {
       harv.position.z + Math.cos(cineAngle) * r);
     wantLook.set(harv.position.x, 3.0, harv.position.z);
   }
+  /* R17 yard rig.  The last 40 m to the delivery pad used to be a top-down view
+     of barn shingles with the combine a tiny speck at the bottom edge - the
+     climax of every level framed worst.  Inside that range the chase rig now
+     eases down and swings to the side of the yard, so you watch the machine
+     pull up to the grain point with the barn and the tower as the subject. */
+  if (camMode === 'follow' && !unloading) {
+    const yd = Math.hypot(harv.position.x - UNLOAD.x, harv.position.z - UNLOAD.z);
+    const yard = clamp((48 - yd) / 24, 0, 1);
+    if (yard > 0.001) {
+      const side = harv.position.x < UNLOAD.x ? -1 : 1;
+      _yp.set(UNLOAD.x + side * 26 + (harv.position.x - UNLOAD.x) * 0.25, 12.5,
+        UNLOAD.z + 24 + (harv.position.z - UNLOAD.z) * 0.15);
+      _yl.set((harv.position.x + UNLOAD.x) * 0.5, 4.5, (harv.position.z + UNLOAD.z) * 0.5);
+      wantPos.lerp(_yp, yard);
+      wantLook.lerp(_yl, yard);
+    }
+  }
+
   const lam = state.intro > 0 ? 1.5 : unloading ? 2.2 : camMode === 'over' ? 2.6 : (camMode === 'follow' ? 7 : 3.4);
   camPos.x = damp(camPos.x, wantPos.x, lam, dt);
   camPos.y = damp(camPos.y, wantPos.y, lam, dt);
@@ -3468,7 +3660,7 @@ function updateCamera(dt) {
     const cd = Math.hypot(cx, cz) || 1;
     const face = (cx / cd) * fx + (cz / cd) * fz;      // 1 = camera dead in front
     const k = 1 - clamp((face - 0.15) / 0.6, 0, 1) * clamp(1 - (cd - 8) / 34, 0.25, 1);
-    headConeMat.opacity = 0.26 * k;
+    headConeMat.opacity = 0.15 * k;
     if (headLampPatch) headLampPatch.material.opacity = 0.55 * (0.4 + 0.6 * k);
   }
 
@@ -3642,7 +3834,7 @@ function harvestStep(now) {
   }
   stalkMesh.instanceMatrix.needsUpdate = true;
   headMesh.instanceMatrix.needsUpdate = true;
-  stubMesh.instanceMatrix.needsUpdate = windMesh.instanceMatrix.needsUpdate = true;
+  stubMesh.instanceMatrix.needsUpdate = windMesh.instanceMatrix.needsUpdate = floorMesh.instanceMatrix.needsUpdate = true;
   stalkMesh.instanceColor.needsUpdate = true;
   headMesh.instanceColor.needsUpdate = true;
   stubMesh.instanceColor.needsUpdate = true;
@@ -4444,10 +4636,11 @@ function startLevel(i) {
   auto.mode = 'rows'; auto.idx = 0; auto.rev = 0; auto.stuck = 0;
   setAuto(false);
   cineAngle = Math.PI;
+  camInit = false;                  // the follow rig snaps behind the new heading
   setSky(L.sky);
   stalkMesh.instanceMatrix.needsUpdate = true;
   headMesh.instanceMatrix.needsUpdate = true;
-  stubMesh.instanceMatrix.needsUpdate = windMesh.instanceMatrix.needsUpdate = true;
+  stubMesh.instanceMatrix.needsUpdate = windMesh.instanceMatrix.needsUpdate = floorMesh.instanceMatrix.needsUpdate = true;
   mapDraw();
   updateHUD();
 }
