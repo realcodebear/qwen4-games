@@ -2,12 +2,12 @@
 
 ## Pitch
 Dark foggy mansion, a brass SPIRIT LANTERN in your hand and a viewfinder. Aim, CLICK, the wisp
-bursts into sparks and "+100" floats up. **12 floors, 14 wisp species** + the house throwing
-furniture, per-floor CURSES, an interactive SEANCE TABLE, an endless Vigil, combos, bounties,
-the SPIRIT STORM, star-gated RELOADS, an S/A/B/C rank per floor, 3 hearts, 1-3 stars per floor,
-best scores saved. `#all` opens every floor.
+bursts into sparks and "+100" floats up. **13 floors, 15 wisp species**, per-floor CURSES, an
+interactive SEANCE TABLE, an endless Vigil, combos, bounties, the SPIRIT STORM, the SALT CIRCLE,
+star-gated RELOADS, S/A/B/C ranks, 3 hearts, 1-3 stars per floor, best scores saved. `#all`
+opens every floor.
 
-## Rounds 0-25 (summary — all still in the build)
+## Rounds 0-27 (summary — all still in the build)
 - **R0-R5** WASD + drag-look + click-snap, seeded floors, particle pool, Web Audio, level select
   with stars/locks, `#all`; pointer lock, sprint, spirit sense, pause; species table + endless Vigil.
 - **R6-R11** per-floor palettes, real wood/wall/stone/rug textures, brass UI; MIRROR echoes, SWORN
@@ -27,84 +27,81 @@ best scores saved. `#all` opens every floor.
   pile-up untangled, the floor-12 objective un-clipped, CSS tick boxes, lining figures, the danger
   vignette turned into a red RIM, wisp palette cooled, capture FX shrunk, the hand re-valued.
 - **R26 BUGS / CONTROLS / CAMERA**: the per-frame eye update was erasing the slits (every wisp had
-  round owl headlights for 24 rounds — now fixed); point-blank robe opacity floored; the
-  view-model's "golden banana" arm rebuilt as a dark coat that exits the frame; the storm banner
-  replaced with a real plate; floor clutter lifted out of black holes; floating eyes gated on the
-  body; floor 1 grace; the polaroid label un-clipped.
+  round owl headlights for 24 rounds — now fixed); point-blank robe opacity floored; the view-model's
+  "golden banana" arm rebuilt as a dark coat; the storm banner replaced with a real plate; floor
+  clutter lifted out of black holes; floating eyes gated on the body; floor 1 grace; polaroid label.
+- **R27 ART: LIGHT, MATERIALS, GROUNDING**: `renderer.shadowMap` turned on for the first time (the
+  single biggest change in 27 rounds — nothing had ever cast a shadow); every flat orange triangle
+  flame replaced with an additive gradient flame shader; the window rebuilt as an arched leaded
+  glight with moon, trees and oxblood drapes; the ceiling became coffered plaster; fielded walnut
+  wainscot; oil portraits instead of pale eggs; the moon floor decal toned to a hint; off-screen
+  wisp chips kept clear of the HUD; a baked contact-shadow decal under every prop; wall sconces
+  carrying the middle distance; the emissive partition slabs dropped to a floor value.
 
-## Round 27 — ART DIRECTION: LIGHT, MATERIALS, GROUNDING (this round)
-Focus: lighting / materials / colour / composition. Read 15 PNGs (menu, floor grid, floor 1 spawn,
-aim, snap, storm, window wall head-on, win card, pause, floor 12) as a hostile reviewer.
+## Round 28 — NEW CONTENT: THE SALT CIRCLE + THE HOUND + FLOOR 13 (this round)
+Focus: real new content, everything old kept working.
 
-### The ten worst things, and what I changed
-1. **NOTHING IN THE GAME CAST A SHADOW.** 26 rounds of "the furniture floats", "the books are
-   hovering tiles", "the room is a paper model" all came down to `renderer.shadowMap` never being
-   enabled. It is on now (PCFSoft) with the lantern spot casting: `mapSize 1024`, near .4 / far 26,
-   `normalBias .022`, radius 2.2, and every level mesh over a size threshold casts + receives.
-   Measured **60 fps** with it on, floor 1. This is the biggest single visual change of the round.
-2. **EVERY LIGHT SOURCE WAS A FLAT ORANGE PAPER TRIANGLE.** 40+ candle flames, every chandelier and
-   candelabra used one `MeshBasicMaterial({color:0xffa04a})`, so a flame was a hard-edged silhouette
-   that bloomed as a *triangle*. Replaced with a tiny additive gradient shader: white-hot at the
-   wick, amber body, dying transparent tip, hot core column. Every flame in the mansion is now a
-   flame. Cheapest huge win in the file.
-3. **THE WINDOW WAS A FLAT BLUE CARD WITH AN ORANGE STRIPE** — the "most unfinished asset" for ten
-   rounds, sitting in the brightest corner of the frame. It is now an **arched leaded-glight window**:
-   a real arch silhouette (ShapeGeometry, alpha), night sky + moon and halo, cloud banks, recursive
-   bare-tree branches, a diamond leaded lattice with solder highlights, heavy stone mullions, dust,
-   a warm candle smear at the sill, a stone reveal extruded into the wall, and two folded velvet
-   drapes hung either side. (The drapes first came out hot MAGENTA — the shared crimson fabric under
-   the 30 cd moon light — they have their own near-black oxblood material now.)
-4. **THE CEILING WAS A FLAT DARK GRID EATING THE TOP THIRD.** It was one colour with four straight
-   lines — graph paper. `ceilTex` is now a **coffered plaster ceiling**: recessed panels with a hard
-   shadow on the away-facing edges and a lit lip on the other two, a stepped moulding ring, a
-   plaster rosette key-stone in every coffer, rib lines, plaster grain, water staining and hairline
-   cracks. The top of the frame is architecture now, not a debug grid.
-5. **THE WAINSCOT WAS A FLAT ORANGE BAND WITH A HARD TOP EDGE** running the full width of every
-   wall. New `wainTex`: fielded walnut panels — recessed field, lit top-left lip, shadowed bottom
-   edge, stiles and a moulded cap — tinted from the floor palette per theme.
-6. **THE SEVEN PORTRAITS WERE PALE EGGS WITH TWO DOTS** on mauve (a cartoon face at 3 m). Rewritten
-   as oil portraits: a dark varnished ground, a rim-lit bust in a dark coat, hollow eyes with one
-   glint, a pale collar, craquelure, grime and a varnish vignette. 80% black, as they should be.
-7. **THE MOON FLOOR DECAL WAS A FLOODLIGHT.** The additive blue pool under each window (opacity
-   .28) washed the boards into a flat blue-grey sheet and killed the wood read. Now .13 — a hint.
-8. **OFF-SCREEN WISP LABELS PARKED ON TOP OF THE HUD.** The distance chips were clamped to the
-   screen but not to the panels, so "19m" printed over the bounty list. The safe box now keeps
-   clear of both top panels and the bottom bar cluster (MX 92 / TOP 208 / BOT -168).
-9. **NO CONTACT GROUNDING.** Real shadow maps go soft past ~10 m, so every prop also gets a baked
-   radial contact-shadow decal (one InstancedMesh over every partition box and prop spot), which is
-   what actually sells "it is resting on the boards" at 20 m.
-10. **THE NEAR FIELD AND MID DISTANCE HAD NO PRACTICALS.** Wall sconces exist in the build and read
-    beautifully once the flames were fixed (brass bracket + candle + bloom at 6-14 m), and they now
-    carry the middle distance instead of a global ambient lift.
-
-11. (bonus, found on the last pass) **THE PARTITION SLABS WERE FLAT BLUE CARDS.** A `.22` emissive
-    tinted 35% toward the moon colour made every free-standing wall in the room glow like a light
-    panel — the last "unfinished asset" read left. It is a barely-there floor value now (.07 / 10%).
+### The ten things that were wrong, and what I did
+1. **NO PLAYER MECHANIC BEYOND "AIM AND CLICK".** 27 rounds of one verb. Added **THE SALT CIRCLE**
+   (`R`): three per floor (two in the Vigil), a ring 2.3 m across spilled on the boards that burns
+   for 14 s. A wisp that steps inside is **HELD** — it cannot chase, cannot lunge, cannot hurt you —
+   and everything you snap inside it pays **x2**. It is the only thing in the game you *spend*.
+2. **THE SALT WAS INVISIBLE FOR THE WHOLE BUILD OF IT** (first playtest: I threw one and saw
+   nothing). `updateSalts` was never wired into the frame loop — the ring sat at opacity 0 forever.
+   Wired it next to `updateRings`; then re-valued it twice (the first working version was a
+   floodlight: disc .78 → .50, cage .40 → .22, cage height 1.5 → 1.15 m).
+3. **NO SPECIES LEFT THE AIM PUZZLE.** Every wisp in the game is caught by pointing at it. Added
+   **THE HOUND**: it lope → crouches (charge glow + scorch ring + `sCharge`) → **LUNGES** at 3.6x
+   for .5 s, and its hide is SHUT the rest of the time — a flash off a standing hound bounces with
+   "THE HIDE IS SHUT / WAIT FOR THE LUNGE · OR SPILL SALT", no score, no capture. A TIMING puzzle
+   in a game that only had an aim puzzle. Salt solves it too (a held hound never gets to lunge).
+4. **THE HOUND'S SHIELD TELL WAS AN EDGE-ON WHITE HOOPA HOOP.** First pass used near-vertical rings
+   (ringGeo lies in XY), which read as one bright hoop through the middle of the wisp. Re-tipped to
+   a flat halo + a 55° cage band so you always read two ellipses, scaled 1.05, opacity .30 pulsing,
+   spinning fast and going dark the instant it is in the air — that is the snap window, readable
+   at 25 m.
+5. **FLOOR 12 WAS THE END OF THE GAME.** Added **FLOOR 13 — THE CATACOMBS**: 16 real wisps across
+   three batches, THREE hounds, a screech to break your timing, a leech to jam the flash mid-lunge,
+   par 3:52, its own theme (wet bone / cold limestone, no wood, the only green-white light in the
+   house) and its own curse.
+6. **NO CURSE FOR THE LAST FLOOR.** `THE BONE TIDE`: hounds lunge a third faster (`hound: .62`),
+   score x2.4, everything at once — the hardest floor in the mansion.
+7. **THE HUD HAD NO ROOM FOR A NEW RESOURCE.** The right panel now carries a **SALT** row with
+   three grains of rock salt that go dark as you spend them (`[R]`). First attempt rendered one
+   grain instead of three — the `<span>` holding them was not a flex container; fixed.
+8. **THE ORDERS LIST WAS ALREADY SIX LINES DEEP AND I MADE IT EIGHT.** New bounties are capped:
+   a floor with hounds **swaps** its last bonus slot for `CULL n HOUNDS`; only hound-free big
+   floors get `CATCH 2 INSIDE SALT`. Never more than one new line.
+9. **NOTHING TOLD THE PLAYER THE NEW RULE.** The hound hint wins the objective slot on floor 13,
+   the menu how-to now explains salt in one line, the bestiary says "HOUND unshootable until it
+   lunges — salt it", the pause card lists `R`, and the Vigil prints the hint on the wave it
+   arrives.
+10. **THE VIGIL COULD NEVER MEET THE NEW CONTENT.** Hounds join the endless night from wave 16
+    (two from 22), and the Vigil pouch is two grains instead of three so the resource still bites.
 
 ### Verified this round
-Zero console errors on: the menu, the floor grid, floor 1 (spawn, walk, aim, snap, chain x2, bounty
-chip, polaroid strip, storm bar), the window wall head-on, the win card, pause, floor 12 THE ASYLUM,
-and **60 fps** with shadow maps on.
+Zero console errors on: the menu (new bestiary + salt line), the floor grid, floor 13 spawn and
+curse banner, the hound shield at 10 m, a salt throw on floor 1, a hound trapped and snapped inside
+salt (300 → **600**, "SALT-BOUND x2"), a rejected flash on a standing hound, floor 10 unchanged,
+and the win card with the new `CULL 3 HOUNDS` bounty row. 60 fps on floor 1.
 
 ## Still weak (start the next round here)
-- **THE WISP IS STILL A PALE BLOB.** This is now the #1 problem in the game. The body reads as a
-  bright pale-blue inflatable with two dark slits, and **the hem is a hard-cut tube hanging in the
-  air** — the lathe ends at a flat rim with no fade, so at 8-15 m it looks like a plastic bag on a
-  stick. Fix: (a) ramp the robe alpha to zero over the last .35 m of the profile so it dissolves
-  into mist, (b) drop the body value at hunting distance and let a cool RIM light carry the
-  silhouette instead of a flat fill, (c) add a soft floor pool / shadow under each wisp so it is
-  anchored, (d) the "captured" wisp that rises to the ceiling renders as a big dark navy egg.
-- **THE FLOOR STILL READS FLAT WHEN THE TORCH IS ON A WALL.** The boards only show grain inside the
-  beam; anywhere else the bottom third is a smooth grey-purple gradient. A cheap floor sheen /
-  roughness map (the specular streak from the candles) would fix it without more light.
-- **FLOOR 12 IS STILL THE FOYER IN A WARMER TINT.** `buildLevel` is ONE shared generator; per-floor
-  set dressing (asylum tile + iron bedframes + caged bulbs; nursery cribs; cellar barrels; crypt
-  sarcophagi; ballroom dance floor) is still the biggest missing FEATURE in the game.
-- **THE DRAPES ARE NOW FLAT DARK SLABS.** They lost the crimson and the fold shading reads as two
-  black boards. They need a lighter oxblood with a stronger fold normal (or a bump map).
-- **THE LANTERN FIST IS STILL A SHAPE** at the corner of the frame, and the sleeve is a black
-  diagonal stripe.
-- **THE STORM IS UNBALANCED** (fill rate is not scaled by floor size) and **THE DIFFICULTY CURVE IS
-  LINEAR IN COUNT** — no pressure ramp WITHIN a floor.
-- **THE SCREECH, VEIL AND SEANCE TABLE ARE STILL UNVERIFIED** visually in play.
-- **AUDIO IS ALL STINGS.** The procedural score (`musicTick`) has never been heard in a review.
+- **THE WISP IS STILL A PALE BLOB** and the captured wisp that rises to the ceiling is still a huge
+  dark egg. This is the #1 art problem and it has now survived two rounds: ramp the robe alpha to
+  zero over the last .35 m of the profile, drop the body value at hunting distance and let a cool
+  rim carry it, and shrink/fade the captured rise.
+- **FLOOR 13 IS THE FOYER IN A GREENER TINT.** `buildLevel` is still ONE shared generator; real
+  per-floor set dressing (catacomb niches + skulls, asylum beds, nursery cribs, cellar barrels) is
+  still the biggest missing FEATURE in the game.
+- **THE SALT IS A PURE DEFENCE.** It should also *burn* a hound (a held hound loses its hide and
+  can be shot from any angle), and a spent pouch should be refillable by a bounty — right now three
+  throws is the whole budget on a 16-wisp floor.
+- **THE HOUND HAS NO SOUND OF ITS OWN.** It uses `sCharge`; it needs a growl on the crouch and a
+  snarl on the lunge, or the timing tell is visual-only.
+- **THE FLOOR STILL READS FLAT** when the torch is on a wall — no sheen/roughness map, so the
+  specular streak from the candles is missing outside the beam.
+- **THE DRAPES ARE FLAT DARK SLABS**; the lantern fist is still a shape at the corner of the frame.
+- **THE STORM FILL RATE IS NOT SCALED BY FLOOR SIZE**, and the difficulty curve is linear in count
+  with no pressure ramp WITHIN a floor.
+- **THE SCREECH, VEIL AND SEANCE TABLE ARE STILL UNVERIFIED** visually in play, and the procedural
+  score (`musicTick`) has never been heard in a review.
