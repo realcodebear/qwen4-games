@@ -116,6 +116,13 @@ h2{font-size:30px;margin:0 0 10px;color:#ffd9a0}
 #hint b{color:#ffd9a0}
 #alert{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:26px;font-weight:800;color:#ff6a4a;text-shadow:0 0 18px rgba(255,60,20,.6),0 2px 6px #000;letter-spacing:2px;opacity:0;transition:opacity .2s}
 #flash{position:fixed;inset:0;pointer-events:none;z-index:12;opacity:0;background:radial-gradient(ellipse at 50% 50%,rgba(255,80,30,0) 40%,rgba(255,60,20,.55) 100%)}
+#danger{position:fixed;inset:0;pointer-events:none;z-index:11;opacity:0;background:radial-gradient(ellipse at 50% 50%,rgba(190,20,10,0) 42%,rgba(170,14,8,.62) 100%)}
+#zoneWarn{position:fixed;left:50%;top:120px;transform:translateX(-50%);z-index:13;pointer-events:none;opacity:0;
+  font-weight:800;letter-spacing:3px;font-size:14px;color:#ffd08a;text-shadow:0 0 14px rgba(255,150,40,.9),0 2px 6px #000;
+  background:rgba(48,26,4,.6);border:1px solid rgba(255,180,80,.4);border-radius:20px;padding:6px 16px}
+#dangerWarn{position:fixed;left:50%;top:78px;transform:translateX(-50%);z-index:13;pointer-events:none;opacity:0;
+  font-weight:800;letter-spacing:3px;font-size:15px;color:#ffb0a0;text-shadow:0 0 14px rgba(255,40,20,.9),0 2px 6px #000;
+  background:rgba(50,6,4,.55);border:1px solid rgba(255,90,60,.45);border-radius:20px;padding:6px 16px}
 #pause{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:18;background:rgba(6,9,15,.6)}
 #pause div{font-size:34px;font-weight:800;letter-spacing:6px;color:#ffd9a0;text-shadow:0 0 20px rgba(255,150,60,.4)}
 .pop{position:fixed;font-weight:800;font-size:19px;color:#8dffa0;text-shadow:0 2px 8px #000,0 0 14px rgba(0,0,0,.8);pointer-events:none;z-index:15;animation:popUp 1.3s ease-out forwards;white-space:nowrap;transform:translate(-50%,0)}
@@ -153,6 +160,9 @@ h2{font-size:30px;margin:0 0 10px;color:#ffd9a0}
 <div id="app"></div>
 <div id="vignette"></div>
 <div id="flash"></div>
+<div id="danger"></div>
+<div id="dangerWarn">LAST BUILDING STANDING — DO NOT LET IT FALL</div>
+<div id="zoneWarn">OUT OF THE FIRE ZONE — TURN BACK</div>
 <div id="marks"></div>
 <div id="hud" class="hidden">
   <div id="topleft" class="panel"><div id="lvlName"></div><div id="goal"></div><div id="objs"></div></div>
@@ -445,17 +455,32 @@ function makePool(n, additive, grav, drag, tex, pw){
   g.setAttribute('aAlpha', new THREE.BufferAttribute(alp,1));
   const m=new THREE.ShaderMaterial({transparent:true, depthWrite:false,
     blending: additive?THREE.AdditiveBlending:THREE.NormalBlending,
-    uniforms:{map:{value:tex||softTex}},
+    // The colours handed to spawn() were authored as sRGB-looking values but the shader
+    // writes them straight into a LINEAR buffer, so 0.115 "dark smoke" came out as a pale
+    // grey ball and every smoke column read as a cloud of ping-pong balls. Alpha-blended
+    // pools (smoke, steam, debris, confetti) now get a gamma correction; additive fire and
+    // water keep their tuned values.
+    uniforms:{map:{value:tex||softTex}, pmax:{value:70}, gam:{value: additive?1.0:2.2}},
     // A point sprite grows as 1/depth, so any puff that drifts within a few metres of the
     // lens became a screen-filling white balloon. Clamp the size AND fade the ones that get
     // close to the camera — that was the source of the "white balloons over the city".
+    // Two failure modes had to be killed: a puff that drifts into the lens became a
+    // screen-filling white balloon, and a puff whose natural size exceeded the hardware
+    // clamp stayed fully opaque at the clamp size (a hard 96 px disc). Both are gone now:
+    // the alpha fades out over exactly the range where the clamp kicks in, and anything
+    // inside ~22 m of the camera is faded to nothing so the plume never veils the city.
     vertexShader:'attribute float aSize;attribute float aAlpha;attribute vec3 aColor;varying float vA;varying vec3 vC;'+
+      'uniform float pmax;'+
       'void main(){vC=aColor;vec4 mv=modelViewMatrix*vec4(position,1.);'+
       'float dz=max(1.2,-mv.z);'+
-      'gl_PointSize=clamp(aSize*(300./dz),0.0,96.0);'+
-      'vA=aAlpha*smoothstep(2.5,15.0,dz);'+
+      'float nat=aSize*(300./dz);'+
+      'float px=min(nat,pmax);'+
+      'gl_PointSize=px;'+
+      'vA=aAlpha*smoothstep(3.0,20.0,dz)*(px/max(nat,0.001));'+
       'gl_Position=projectionMatrix*mv;}',
-    fragmentShader:'uniform sampler2D map;varying float vA;varying vec3 vC;void main(){vec4 t=texture2D(map,gl_PointCoord);gl_FragColor=vec4(vC,1.)*t*vA;if(gl_FragColor.a<0.01)discard;}'});
+    fragmentShader:'uniform sampler2D map;uniform float gam;varying float vA;varying vec3 vC;'+
+      'void main(){vec4 t=texture2D(map,gl_PointCoord);'+
+      'gl_FragColor=vec4(pow(max(vC,vec3(0.0)),vec3(gam)),1.)*t*vA;if(gl_FragColor.a<0.01)discard;}'});
   const pts=new THREE.Points(g,m); pts.frustumCulled=false; scene.add(pts);
   return {n,pos,vel,col,siz,alp,life,max,g,grav,drag,head:0,pw:pw||2,
     spawn(x,y,z,vx,vy,vz,lf,sz,r,gc,b){
@@ -755,6 +780,7 @@ function roofTile(){
     for(let i=0;i<5;i++){ const y=Math.random()*h; g.beginPath(); g.moveTo(0,y); g.lineTo(w,y+(Math.random()-0.5)*40); g.stroke(); }
   });
 }
+const AXY = new THREE.Vector3(0,1,0);
 // ---------- fire / hazard kit (built once, shared by every level and every new blaze) ----------
 let KIT = null;
 const NOISE = 'float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}'+
@@ -1051,7 +1077,21 @@ function buildCity(L){
   const acMat   = keep(new THREE.MeshStandardMaterial({color:0x9aa0a8, roughness:0.6, metalness:0.4})); acMat.__own=true;
   const tankM   = keep(new THREE.MeshStandardMaterial({color:0x6b5a4a, roughness:0.9})); tankM.__own=true;
   const antM    = keep(new THREE.MeshStandardMaterial({color:0xff5533, emissive:0xff3311, emissiveIntensity:1.1, roughness:0.5})); antM.__own=true;
-  const kerbMat = keep(new THREE.MeshStandardMaterial({map:ptex, color:0xc4bcac, roughness:1})); kerbMat.__own=true;
+  // ---- BLOCK PLATES: the single biggest read from cruise altitude ----
+  // One shared pale-grey kerb material made every block the same tone as the tarmac, so
+  // from 120 m up the city was a flat brown field with holes in it. Six distinct lot
+  // tones (light concrete, cool grey, brick, sand, dark gravel, soot) picked per block
+  // give the street grid a real checkerboard read from any height.
+  const kerbMats = [];
+  const LOT = [0xd9d2c2, 0x9aa0a4, 0xb08264, 0xcbb489, 0x6e6a66, 0x8c8478];
+  for(let i=0;i<LOT.length;i++){
+    const m = keep(new THREE.MeshStandardMaterial({map:ptex, color:LOT[i], roughness:0.97,
+      emissiveMap:ptex, emissive:new THREE.Color(p.fog), emissiveIntensity:0.05+p.night*0.10}));
+    m.__own = true; kerbMats.push(m);
+  }
+  const kerbMat = kerbMats[0];
+  // pale kerb band that sits 0.25 m proud of the lot and frames every block
+  const kerbBandMat = keep(new THREE.MeshStandardMaterial({color:0xe8e2d4, roughness:1})); kerbBandMat.__own=true;
   // four facade variants x three brightness tiers, so neighbouring towers never glow identically
   const bases = [];
   for(let i=0;i<FACADES.length;i++) for(let tier=0;tier<3;tier++){
@@ -1067,8 +1107,13 @@ function buildCity(L){
   const spots = [];
   for(let cx=0; cx<L.cols; cx++) for(let cz=0; cz<L.rows; cz++){
     const x = ox+cx*CELL, z = oz+cz*CELL;
-    const kerb = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(BLOCK+1.0, 0.34, BLOCK+1.0)), kerbMat);
+    // per-block lot tone: a deterministic pick so the same city always looks the same
+    let lm = kerbMats[Math.floor(rnd()*kerbMats.length)];
+    const kerb = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(BLOCK+1.0, 0.34, BLOCK+1.0)), lm);
     kerb.position.set(x, 0.17, z); kerb.receiveShadow = true; world.add(kerb);
+    // a bright kerb band round the lot edge: this is the line that draws the street grid
+    const band = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(BLOCK+1.5, 0.30, BLOCK+1.5)), kerbBandMat);
+    band.position.set(x, 0.155, z); band.receiveShadow = true; world.add(band);
     const park = rnd() < 0.11 && !(cx===0&&cz===0);
     if(park){
       const pk = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(BLOCK+1.6, 0.4, BLOCK+1.6)), parkMat);
@@ -1185,6 +1230,34 @@ function buildCity(L){
   poles.frustumCulled = false; heads.frustumCulled = false;
   poles.instanceMatrix.needsUpdate = true; heads.instanceMatrix.needsUpdate = true;
   world.add(poles); world.add(heads);
+  // ---- OUTSKIRTS: low-rise sprawl in the ring outside the play area ----
+  // Without this the city simply stopped and the heli flew over a flat brown field, which
+  // is where most of the "the ground is a flat brown mess" read came from.
+  {
+    const og = ownGeo(new THREE.BoxGeometry(1,1,1));
+    const om = keep(new THREE.MeshStandardMaterial({color:0x3f3831, roughness:1,
+      emissive:new THREE.Color(p.fog), emissiveIntensity:0.03+p.night*0.08}));
+    const cellsX = L.cols + EXT*2, cellsZ = L.rows + EXT*2;
+    const nOut = cellsX*cellsZ*2;
+    const out = new THREE.InstancedMesh(og, om, nOut);
+    out.castShadow = false; out.receiveShadow = true;
+    const q = new THREE.Quaternion(), sc = new THREE.Vector3(), pv = new THREE.Vector3();
+    let oi = 0;
+    for(let cx=-EXT; cx<L.cols+EXT; cx++) for(let cz=-EXT; cz<L.rows+EXT; cz++){
+      if(cx>=0 && cx<L.cols && cz>=0 && cz<L.rows) continue;         // play area already built
+      if(rnd() < 0.58) continue;                                     // leave gaps: parks, lots
+      for(let k=0;k<2;k++){
+        if(oi>=nOut) break;
+        const bx2 = ox+cx*CELL + (rnd()-0.5)*7, bz2 = oz+cz*CELL + (rnd()-0.5)*7;
+        const hh = 2.5 + rnd()*rnd()*10, ww = 5+rnd()*7, dd = 5+rnd()*7;
+        pv.set(bx2, hh/2+0.3, bz2); sc.set(ww, hh, dd);
+        q.setFromAxisAngle(AXY, (rnd()<0.5?0:Math.PI/2) + (rnd()-0.5)*0.1);
+        out.setMatrixAt(oi++, m4.compose(pv,q,sc));
+      }
+    }
+    out.count = oi; out.instanceMatrix.needsUpdate = true;
+    out.frustumCulled = false; world.add(out);
+  }
   // ---- light pools under every lamp ----
   // Emissive bulbs alone read as floating dots. A warm additive decal on the tarmac under
   // each one is what makes a night street look lit, and it costs one instanced draw.
@@ -1917,7 +1990,9 @@ function updateHud(force){
 }
 function endLevel(win, reason){
   if(state!=='play') return;
-  state='end';
+  state='end'; zoneT=0;
+  const zw=$('zoneWarn'); if(zw) zw.style.opacity='0';
+  const dg=$('danger'), dw2=$('dangerWarn'); if(dg) dg.style.opacity='0'; if(dw2) dw2.style.opacity='0';
   endCenter = heliPos.clone();
   hud.classList.add('hidden');
   for(const m of markPool) m.el.style.display='none';
@@ -2487,7 +2562,7 @@ dropLine.geometry.translate(0,-0.5,0); scene.add(dropLine);
 const clock = new THREE.Clock();
 const fwd = new THREE.Vector3();
 const camF = new THREE.Vector3();
-let bumpCd = 0, tickAt = 99, lowCd = 0, dustAcc = 0, wasInRange = false, jetPress = 0, workFire = null;
+let bumpCd = 0, tickAt = 99, lowCd = 0, dustAcc = 0, wasInRange = false, jetPress = 0, workFire = null, zoneT = 0;
 const jetBend = new THREE.Vector2(0,0);
 function angDiff(a){ let d=a; while(d>Math.PI)d-=Math.PI*2; while(d<-Math.PI)d+=Math.PI*2; return d; }
 // ---- moving traffic: two instanced draws, no allocation ----
@@ -2573,6 +2648,21 @@ function update(dt){
         for(let i=0;i<7;i++) splash.spawn(heliPos.x, heliPos.y, heliPos.z,
           (Math.random()-0.5)*4, Math.random()*2, (Math.random()-0.5)*4, 0.35, 0.3, 1.0,0.7,0.35); }
     }
+  }
+  // ---- FIRE ZONE BOUNDARY: a soft wall of wind + a warning, never a hard stop ----
+  {
+    const lim = Math.max(cityW, cityD)/2 + 26;
+    const ox2 = Math.max(0, Math.abs(heliPos.x)-lim), oz2 = Math.max(0, Math.abs(heliPos.z)-lim);
+    const out = Math.max(ox2, oz2);
+    if(out > 0){
+      const push = Math.min(1, out/22);
+      if(ox2>0) heliVel.x -= Math.sign(heliPos.x)*push*26*dt;
+      if(oz2>0) heliVel.z -= Math.sign(heliPos.z)*push*26*dt;
+      zoneT = Math.min(1.4, zoneT + dt);
+      if(bumpCd<=0){ bumpCd = 1.2; sfx.alarm(); }
+    } else zoneT = Math.max(0, zoneT - dt*2);
+    const zw = $('zoneWarn');
+    if(zw) zw.style.opacity = state==='play' ? Math.min(1, zoneT).toFixed(2) : '0';
   }
   // ---- heli visuals: pitch into the wind, bank into the turn, hover bob ----
   heli.position.set(heliPos.x, heliPos.y + Math.sin(bob*2.1)*0.09, heliPos.z);
@@ -2707,7 +2797,12 @@ function update(dt){
     f.plume.quaternion.copy(camera.quaternion);
     f.plume.material.uniforms.t.value = t*0.55 + f.seed;
     f.plume.material.uniforms.lean.value = windX*0.13;
-    f.plume.material.uniforms.k.value = 0.44*(0.40+0.60*live)*(0.45+f.heat*0.70);
+    // The plume card is 30-70 m wide. Up close it filled half the screen with a grey
+    // veil, so it now fades IN with distance: it is a long-range landmark, not foreground.
+    const pd = camera.position.distanceTo(f.plume.position);
+    f.plume.material.uniforms.k.value = 0.44*(0.40+0.60*live)*(0.45+f.heat*0.70)
+      * THREE.MathUtils.smoothstep(pd, 42, 105);
+    f.plume.visible = f.plume.visible && pd > 30;
     f.core.scale.set(fw*0.70, fh*0.52, fw*0.70);
     f.flame.quaternion.copy(camera.quaternion);
     f.shell.quaternion.copy(camera.quaternion);
@@ -2885,6 +2980,15 @@ function update(dt){
     if(timeLeft<=0){ endLevel(false,'Time ran out — the fire got the better of the city.'); return; }
   }
   if(alertT>0){ alertT -= dt; if(alertT<=0) $('alert').style.opacity='0'; }
+  // ---- LAST-BUILDING TENSION: one tower from a total loss changes the whole frame ----
+  {
+    const dl = $('danger'), dw = $('dangerWarn');
+    if(lives===1 && state==='play'){
+      const p = 0.42 + 0.30*Math.sin(t*5.4);
+      dl.style.opacity = p.toFixed(2); dw.style.opacity = (0.72+0.28*Math.sin(t*5.4)).toFixed(2);
+      if(t - (window.__lastBeep||0) > 1.6){ window.__lastBeep = t; sfx.alarm(); }
+    } else if(dl.style.opacity !== '0'){ dl.style.opacity='0'; dw.style.opacity='0'; }
+  }
   if(stormT>0){
     stormT -= dt;
     // a wind-driven rain of burning embers across the whole play area
