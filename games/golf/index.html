@@ -369,7 +369,7 @@
     <div class="kicker">LOW GRAVITY &middot; <span id="holecount">NINE HOLES</span></div>
     <h1>MOON<br>MINI GOLF</h1>
     <p class="sub"><b>Drag back from the ball</b> and release to putt. The dotted arc previews every shot. <b style="color:#ffcf6b">Roll over a moon shard and it takes a stroke off your score</b> &mdash; three on a hole is a sweep.</p>
-    <div class="chips"><span class="chip">3.6 m/s&sup2; GRAVITY</span><span class="chip">LOOP &middot; WINDMILL &middot; FERRY</span><span class="chip">ICE &middot; PADS &middot; WELLS &middot; RINGS</span><span class="chip">JETS &middot; ROGUE PODS &middot; RIFTS</span><span class="chip">◆ SHARD = &minus;1 STROKE MULLIGAN</span><span class="chip">6 BALLS WITH REAL PERKS</span><span class="chip">◆ MOON POINTS &middot; HOT STREAK MULTIPLIER &middot; 5 RANKS</span><span class="chip" id="parchip">PAR 30</span><span class="chip" id="bestchip">BEST &mdash;</span></div>
+    <div class="chips"><span class="chip">3.6 m/s&sup2; GRAVITY</span><span class="chip">LOOP &middot; WINDMILL &middot; FERRY</span><span class="chip">ICE &middot; PADS &middot; WELLS &middot; RINGS</span><span class="chip">JETS &middot; ROGUE PODS &middot; RIFTS</span><span class="chip">CRUMBLE BRIDGES &middot; GUST LANES</span><span class="chip">◆ SHARD = &minus;1 STROKE MULLIGAN</span><span class="chip">6 BALLS WITH REAL PERKS</span><span class="chip">◆ MOON POINTS &middot; HOT STREAK MULTIPLIER &middot; 5 RANKS</span><span class="chip" id="parchip">PAR 30</span><span class="chip" id="bestchip">BEST &mdash;</span></div>
     <div class="btnrow">
       <button class="btn" id="playbtn">TEE OFF &rarr;</button>
       <button class="btn ghost" id="rushbtn">◆ SHARD RUSH</button>
@@ -1461,6 +1461,7 @@ scene.add(courseGroup);
 const sceneryGroup = new THREE.Group();
 scene.add(sceneryGroup);
 let courseDispose = [];
+let gustList = [], crumbleList = [];
 let colBoxes = [], colSpheres = [], colLoops = [], moverList = [], pulsers = [], dynParts = [], sweepers = [];
 let flagGroup = null;
 // world-space points the camera must always keep in frame (course footprint)
@@ -1488,6 +1489,7 @@ function clearCourse() {
   colBoxes = []; colSpheres = []; colLoops = []; moverList = []; pulsers = []; dynParts = []; sweepers = [];
   sandZones = []; frostZones = []; padList = []; wells = []; sweepArms = []; portals = [];
   ventList = []; driftList = []; riftList = []; doorList = []; fieldList = [];
+  gustList = []; crumbleList = [];
   platRects = []; wallRects = []; shards = [];
   fitMarks = []; xrayMeshes = [];
   flagGroup = null; S.tallMark = null;
@@ -2892,6 +2894,204 @@ function liftField(x, y, z, r, opts = {}) {
   return f;
 }
 
+// ================= GUST FANS: a lane of moving air =================
+// R18 — NEW HAZARD. A vent is a point source you steer around; a gust is a WHOLE LANE of air
+// that pushes the ball sideways wherever it crosses, so the shot has to be aimed upwind and
+// the read has to be made while the ball is already in the stream.
+// a lane of moving air: four soft streaks per tile, tiled along the wind so the scroll
+// reads as a stream. Drawn with a bright core and a wide halo so it survives on pale turf.
+const gustTex = (() => {
+  const t = canvasTex(256, 128, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    for (let i = 0; i < 4; i++) {
+      const y = h * (0.14 + i * 0.24), a = 0.42 + (i % 2) * 0.3;
+      const g = ctx.createLinearGradient(0, y - 9, 0, y + 9);
+      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, `rgba(255,255,255,${a})`);
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, y - 9, w * (0.62 + (i % 2) * 0.3), 18);
+      ctx.fillStyle = `rgba(255,255,255,${a * 0.5})`;
+      ctx.fillRect(w * (0.5 + (i % 2) * 0.25), y - 5, w * 0.45, 10);
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(2, 1);
+  t.colorSpace = THREE.NoColorSpace;
+  return t;
+})();
+const streakGeo = (() => { const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); g.userData.keep = true; return g; })();
+function gustZone(cx, topY, cz, w, d, dx, dz, power, color = C.cyan) {
+  const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+  const yaw = Math.atan2(dx, dz);
+  const c = new THREE.Vector3(cx, topY, cz);
+  // flowing ground stripes: the only way to read "air is moving this way" from above
+  const sheetMat = new THREE.MeshBasicMaterial({ map: gustTex.clone(), color, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending });
+  sheetMat.map.wrapS = sheetMat.map.wrapT = THREE.RepeatWrapping;
+  sheetMat.map.repeat.set(Math.max(1, Math.round(Math.max(w, d) / 2.2)), 1);
+  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(w, d), sheetMat);
+  sheet.rotation.x = -Math.PI / 2; sheet.rotation.z = -yaw;
+  sheet.position.set(cx, topY + 0.03, cz);
+  courseGroup.add(sheet);
+  // a coloured floor wash so the lane reads as a zone even at a glance
+  const wash = new THREE.Mesh(new THREE.PlaneGeometry(w, d),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.09, depthWrite: false, blending: THREE.AdditiveBlending }));
+  wash.rotation.x = -Math.PI / 2;
+  wash.position.set(cx, topY + 0.02, cz);
+  courseGroup.add(wash);
+  // the lane boundary: a thin neon rectangle, so the hazard has an edge you can see
+  const edge = new THREE.Mesh(new THREE.RingGeometry(0, 1, 4), new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity: 0.0, depthWrite: false,
+  }));
+  edge.visible = false; courseGroup.add(edge);
+  for (const [px, pz, sx, sz] of [[cx, cz - d / 2, w, 0.05], [cx, cz + d / 2, w, 0.05], [cx - w / 2, cz, 0.05, d], [cx + w / 2, cz, 0.05, d]]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.03, sz), neon(color, 0.55));
+    bar.position.set(px, topY + 0.045, pz);
+    courseGroup.add(bar);
+  }
+  // arrow chevrons along the middle of the lane, pointing downwind
+  chevrons(cx - dx * w * 0.34, topY, cz - dz * d * 0.34, cx + dx * w * 0.34, cz + dz * d * 0.34, 4, color);
+  // housing: two fan pods on the upwind and downwind edges
+  for (const s of [-1, 1]) {
+    const pod = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.46, 20), matOf(C.hullLit, { metalness: 0.5, roughness: 0.4 }));
+    body.castShadow = true; pod.add(body);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.40, 0.045, 8, 26), neon(color, 1.1));
+    ring.rotation.x = Math.PI / 2; ring.position.y = 0.20; pod.add(ring);
+    const fan = new THREE.Group();
+    for (let i = 0; i < 5; i++) {
+      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.025, 0.10), matOf(color, { emissive: color, emissiveIntensity: 1.0, roughness: 0.3 }));
+      bl.position.set(Math.cos(i * 1.2566) * 0.20, 0.21, Math.sin(i * 1.2566) * 0.20);
+      bl.rotation.y = i * 1.2566;
+      fan.add(bl);
+    }
+    pod.add(fan);
+    const py = topY + 0.15;
+    pod.position.set(cx + dx * s * (w * 0.5 + 0.3), py, cz + dz * s * (d * 0.5 + 0.3));
+    courseGroup.add(pod);
+    dynParts.push({ obj: fan, y0: 0, spin: 9 * s, bob: s });
+  }
+  // the streaks themselves: one InstancedMesh, wrapped along the wind direction
+  const N = 22;
+  const im = new THREE.InstancedMesh(streakGeo, new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending,
+  }), N);
+  im.frustumCulled = false;
+  courseGroup.add(im);
+  const off = [];
+  for (let i = 0; i < N; i++) off.push({ u: Math.random() - 0.5, v: Math.random() - 0.5, s: 0.55 + Math.random() * 0.8, y: 0.10 + Math.random() * 0.45 });
+  const g = { c, w, d, f: new THREE.Vector3(dx, 0, dz), power, yaw, im, off, N, t: 0, sheet };
+  gustList.push(g);
+  return g;
+}
+const _gscale = new THREE.Vector3(), _gq = new THREE.Quaternion(), _gpos = new THREE.Vector3();
+function updateGusts(dt) {
+  for (const g of gustList) {
+    g.t += dt;
+    g.sheet.material.map.offset.x -= dt * 0.42;
+    const along = Math.max(g.w, g.d), across = Math.min(g.w, g.d);
+    for (let i = 0; i < g.N; i++) {
+      const o = g.off[i];
+      o.u += dt * (0.55 + o.s * 0.5);
+      if (o.u > 0.5) o.u -= 1;
+      _gpos.copy(g.c).addScaledVector(g.f, o.u * along);
+      _gpos.x += -g.f.z * o.v * across * 0.8;
+      _gpos.z += g.f.x * o.v * across * 0.8;
+      _gpos.y += o.y;
+      _gscale.set(0.06, 1, 0.34 + o.s * 0.5);
+      _gq.setFromAxisAngle(_YAXIS, g.yaw);
+      _dummy.position.copy(_gpos); _dummy.quaternion.copy(_gq); _dummy.scale.copy(_gscale);
+      _dummy.updateMatrix();
+      g.im.setMatrixAt(i, _dummy.matrix);
+    }
+    g.im.instanceMatrix.needsUpdate = true;
+  }
+}
+
+// ================= CRUMBLE TILES: a bridge that drops out from under you =================
+// R18 — NEW MECHANIC. Every other hazard moves; this one DISAPPEARS. Touch a tile and the
+// whole pad shakes, drops away and leaves a hole in the floor for a few seconds, then
+// reassembles. Cross fast, or do not cross twice.
+function crumblePad(cx, topY, cz, w, d, opts = {}) {
+  const { cols = 3, rows = 2, delay = 0.5, hold = 2.4, color = C.pink, trim = C.gold } = opts;
+  const tw = w / cols, td = d / rows;
+  const group = { tiles: [], t: 0, state: 'idle', delay, hold, color };
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const x = cx - w / 2 + tw * (c + 0.5), z = cz - d / 2 + td * (r + 0.5);
+    const mesh = new THREE.Mesh(new RoundedBoxGeometry(tw - 0.06, 0.26, td - 0.06, 2, 0.05),
+      matOf(0x6d6796, { metalness: 0.35, roughness: 0.45, emissive: color, emissiveIntensity: 0.10 }));
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.position.set(x, topY - 0.13, z);
+    courseGroup.add(mesh);
+    const top = new THREE.Mesh(new THREE.PlaneGeometry(tw - 0.18, td - 0.18),
+      new THREE.MeshBasicMaterial({ color: trim, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }));
+    top.rotation.x = -Math.PI / 2;
+    top.position.set(x, topY + 0.008, z);
+    mesh.add(top); top.position.set(0, 0.135, 0);
+    const ob = addBox(x, topY - 0.13, z, tw - 0.06, 0.26, td - 0.06, { noMesh: true, rest: 0.35, kind: 'crumble' });
+    ob.crumble = group;
+    group.tiles.push({ mesh, ob, x0: x, z0: z, y0: topY - 0.13, top, vy: 0, spin: 0, rx: 0 });
+  }
+  crumbleList.push(group);
+  return group;
+}
+function triggerCrumble(g) {
+  if (g.state !== 'idle') return;
+  g.state = 'wait'; g.t = 0;
+  for (const tl of g.tiles) tl.vy = 0;
+}
+function updateCrumble(dt) {
+  for (const g of crumbleList) {
+    g.t += dt;
+    if (g.state === 'idle') continue;
+    if (g.state === 'wait') {
+      // rattle: the tiles jitter and the pads glow before they let go
+      const k = Math.min(1, g.t / g.delay);
+      for (const tl of g.tiles) {
+        tl.mesh.position.x = tl.x0 + (Math.random() - 0.5) * 0.05 * k;
+        tl.mesh.position.z = tl.z0 + (Math.random() - 0.5) * 0.05 * k;
+        tl.top.material.opacity = 0.22 + 0.5 * k;
+      }
+      if (g.t >= g.delay) {
+        g.state = 'fall'; g.t = 0;
+        if (!B.silent) {
+          sndBounce(2.2); addShake(0.18);
+          puffs.burst(V(g.tiles[0].x0, g.tiles[0].y0 + 0.2, g.tiles[0].z0), dustColors, 14, 2.2, 1.5);
+        }
+        for (const tl of g.tiles) { tl.ob.off = true; tl.spin = (Math.random() - 0.5) * 3; }
+      }
+      continue;
+    }
+    if (g.state === 'fall') {
+      let low = 0;
+      for (const tl of g.tiles) {
+        tl.vy -= 7.5 * dt;
+        tl.mesh.position.y += tl.vy * dt;
+        tl.mesh.rotation.x += tl.spin * dt * 0.5;
+        tl.mesh.rotation.z += tl.spin * dt * 0.4;
+        if (tl.mesh.position.y < tl.y0 - 9) low++;
+      }
+      if (low === g.tiles.length || g.t > g.hold) { g.state = 'rise'; g.t = 0; }
+      continue;
+    }
+    // rise: the pad re-materialises from below, colliders snapping back on at the lip
+    const k = Math.min(1, g.t / 0.55);
+    for (const tl of g.tiles) {
+      tl.mesh.position.y = tl.y0 - 2.2 * (1 - k);
+      tl.mesh.rotation.x *= 0.8; tl.mesh.rotation.z *= 0.8;
+      tl.top.material.opacity = 0.22 + 0.4 * (1 - k);
+    }
+    if (k >= 1) {
+      g.state = 'idle'; g.t = 0;
+      for (const tl of g.tiles) {
+        tl.mesh.position.set(tl.x0, tl.y0, tl.z0);
+        tl.mesh.rotation.set(0, 0, 0);
+        tl.ob.off = false;
+      }
+      if (!B.silent) puffs.burst(V(g.tiles[0].x0, g.tiles[0].y0, g.tiles[0].z0), sparkColors, 10, 1.8, 1.2);
+    }
+  }
+}
+
 // ================= MOON SHARDS: the collectible on every hole =================
 // Three shards per hole, dropped automatically onto the turf of the hole that is being
 // built (no per-hole authoring: the placement reads the platform rectangles that plat()
@@ -2932,7 +3132,7 @@ const shardCoreMat = new THREE.MeshStandardMaterial({
 });
 // glass shell: fresnel rim only, so the crystal keeps its edges and looks like it has depth
 const shardShellMat = new THREE.ShaderMaterial({
-  uniforms: { col: { value: new THREE.Color(0xffe0a8) }, k: { value: 1.25 } },
+  uniforms: { col: { value: new THREE.Color(0xffe0a8) }, k: { value: 0.62 } },
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
   vertexShader: `varying vec3 vN; varying vec3 vV;
     void main(){ vN = normalize(mat3(modelMatrix)*normal);
@@ -3047,7 +3247,7 @@ function placeShards(tee, cup) {
     // three tiny orbiting glints: motion sells "gem" far better than a bloom halo
     const glints = [];
     for (let i = 0; i < 3; i++) {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex(0xfff0c0, true), color: 0xfff4d8, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex(0xfff0c0, true), color: 0xfff4d8, transparent: true, opacity: 0.34, depthWrite: false, blending: THREE.AdditiveBlending }));
       s.scale.setScalar(0.11);
       g.add(s); glints.push(s);
     }
@@ -3055,12 +3255,15 @@ function placeShards(tee, cup) {
     // R14: the light column was a 2.9 m opaque cone of light that swallowed the gem and read
     // as a flare. Shorter, fainter, narrower — it now just anchors the gem to its sigil.
     const col = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.19, 2.0, 14, 1, true),
-      new THREE.MeshBasicMaterial({ map: shaftTex, color: 0xfff0cc, transparent: true, opacity: 0.26, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      new THREE.MeshBasicMaterial({ map: shaftTex, color: 0xfff0cc, transparent: true, opacity: 0.11, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     col.position.y = -1.20;
     col.scale.y = 1.15;
     g.add(col);
-    const dec = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15),
-      new THREE.MeshBasicMaterial({ map: shardSigilTex, color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
+    // R18: the sigil was a 1.15 m ADDITIVE plate at 0.85 opacity. Three of them on one fairway,
+    // through bloom, is a white cloud over the middle of the green — the whole hole was unreadable
+    // while aiming. Now 0.8 m, non-additive and 38 % opacity: a painted mark, not a lamp.
+    const dec = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 0.82),
+      new THREE.MeshBasicMaterial({ map: shardSigilTex, color: 0xffffff, transparent: true, opacity: 0.38, depthWrite: false }));
     dec.rotation.x = -Math.PI / 2;
     dec.position.set(c.p.x, c.p.y + 0.03, c.p.z);
     courseGroup.add(dec);
@@ -3957,6 +4160,113 @@ const HOLES = [
       return { tee: V(0, BALL_R, -8.5), cup: makeCup(-0.6, 0, 8.2), marks: [V(0, 1.5, -5.4), V(0, 2.2, 0.4), V(0, 1.3, 6.6)] };
     },
   },
+  // ---------------- R18: three NEW holes on two NEW mechanics ----------------
+  {
+    name: 'BREAKING GROUND', par: 4, tip: 'The bridge only holds for a second — commit',
+    cam: { pitch: 0.50, angle: 0.56 },
+    build() {
+      plat(0, 0, -5.2, 4.6, 6.0, { trim: C.cyan });
+      wall(-2.15, 0, -5.2, 6.0, 0, { trim: C.cyan }); wall(2.15, 0, -5.2, 6.0, 0, { trim: C.cyan });
+      wall(0, 0, -8.1, 4.6, Math.PI / 2, { trim: C.pink });
+      startGate(0, 0, -7.0, 1.6, C.cyan);
+      chevrons(0, 0, -6.2, 0, -4.6, 3);
+      // the gap: a crumble bridge, then real void, then a second bridge to the green
+      crumblePad(0, 0, -1.4, 3.6, 1.8, { cols: 3, rows: 2, delay: 0.45, hold: 2.2, color: C.pink, trim: C.gold });
+      chevrons(0, 0, -2.6, 0, -2.0, 2, C.gold);
+      plat(0, -0.35, 1.2, 4.0, 1.6, { trim: C.lav });
+      wall(-1.9, -0.35, 1.2, 1.6, 0, { color: C.wallDeep, trim: C.lav });
+      wall(1.9, -0.35, 1.2, 1.6, 0, { color: C.wallDeep, trim: C.lav });
+      crumblePad(0, -0.35, 3.2, 3.2, 1.7, { cols: 4, rows: 2, delay: 0.40, hold: 2.0, color: C.gold, trim: C.pink });
+      plat(0, -0.7, 6.2, 5.0, 5.0, { trim: C.pink });
+      wall(-2.4, -0.7, 6.2, 5.0, 0, { color: C.wallDeep, trim: C.pink });
+      wall(2.4, -0.7, 6.2, 5.0, 0, { color: C.wallDeep, trim: C.pink });
+      wall(0, -0.7, 8.6, 5.0, Math.PI / 2, { color: C.wallDeep, trim: C.gold });
+      landTarget(0, -0.7, 5.4, 1.3, C.mint);
+      addSphere(-1.4, -0.4, 7.6, 0.4, { color: C.pink });
+      addSphere(1.4, 0.3, -4.4, 0.38, { color: C.cyan });
+      bunker(-1.3, 0, -5.6, 0.8);
+      frost(1.2, 0, -3.4, 0.85);
+      arcBeads(0, 0.5, -2.6, 0, -0.1, -0.4, 0.9, 6, C.gold);
+      arcBeads(0, 0.1, 1.9, 0, -0.4, 4.2, 0.9, 6, C.pink);
+      for (const s of [-1, 1]) { pylon(s * 2.6, -0.6, -6.6, 1.5, C.pink); pylon(s * 3.0, -1.2, 7.6, 1.8, C.gold); }
+      for (const z of [-7.2, -5.4, -3.6]) turfDressing(-1.8, 0, z, C.mint);
+      for (const z of [4.8, 6.6, 8.0]) turfDressing(-1.9, -0.7, z, C.cyan);
+      sceneryGround(-0.9, -0.34, 1.3, 'dome', C.cyan);
+      sceneryGround(0.9, -0.30, 1.2, 'lander', C.gold);
+      sceneryGround(-1.0, -0.08, 2.0, 'tower', C.mint);
+      teeMarker(0, 0, -7.0);
+      return { tee: V(0, BALL_R, -7.0), cup: makeCup(0, -0.7, 6.4), marks: [V(0, 1.2, -1.4), V(0, 1.2, 3.2)] };
+    },
+  },
+  {
+    name: 'CROSSWIND', par: 4, tip: 'Three gust lanes shove you sideways — aim upwind',
+    cam: { pitch: 0.48, angle: 0.58 },
+    build() {
+      plat(0, 0, 0, 8.0, 15, { trim: C.mint });
+      wall(-3.85, 0, 0, 15, 0, { color: C.wallDeep, trim: C.mint });
+      wall(3.85, 0, 0, 15, 0, { color: C.wallDeep, trim: C.mint });
+      wall(0, 0, 7.4, 8.0, Math.PI / 2, { trim: C.cyan });
+      wall(0, 0, -7.4, 8.0, Math.PI / 2, { trim: C.mint });
+      startGate(0, 0, -6.4, 1.7, C.mint);
+      chevrons(0, 0, -5.6, 0, -4.2, 2, C.mint);
+      // the lanes alternate: right, left, right. Fight each one and you land in a wall.
+      gustZone(-1.9, 0, -3.2, 3.6, 2.4, 1, 0, 5.4, C.cyan);
+      gustZone(1.9, 0, 0.4, 3.6, 2.4, -1, 0, 5.4, C.lav);
+      gustZone(-1.9, 0, 4.0, 3.6, 2.4, 1, 0, 5.8, C.cyan);
+      bunker(1.9, 0, -5.4, 0.9);
+      bunker(-2.4, 0, 2.2, 0.8);
+      frost(2.4, 0, -1.2, 1.0);
+      addSphere(2.6, 0.3, 2.6, 0.42, { color: C.gold });
+      addSphere(-3.0, 0.3, 5.6, 0.38, { color: C.pink });
+      addSphere(0.4, 0.3, -1.4, 0.36, { color: C.mint });
+      makeSweeper(2.4, 0, 5.6, 1.7, 1.15, 0.8);
+      landTarget(-1.4, 0, 6.2, 1.2, C.gold);
+      for (const s of [-1, 1]) { pylon(s * 4.4, -0.5, -6.0, 1.6, C.mint); pylon(s * 4.4, -0.5, 6.0, 1.6, C.cyan); }
+      for (const z of [-6.6, -4.4, -2.0, 0.6, 3.2, 5.8]) turfDressing(-3.5, 0, z, C.mint);
+      for (const z of [-5.6, -3.0, -0.6, 1.8, 4.4, 6.6]) turfDressing(3.5, 0, z, C.cyan);
+      sceneryGround(-0.86, -0.34, 1.4, 'solar', C.mint);
+      sceneryGround(0.9, -0.30, 1.25, 'tower', C.cyan);
+      sceneryGround(-1.02, -0.09, 2.0, 'dome', C.gold);
+      teeMarker(0, 0, -6.4);
+      return { tee: V(0, BALL_R, -6.4), cup: makeCup(-1.4, 0, 6.4), marks: [V(-1.9, 1.6, -3.2), V(1.9, 1.6, 0.4), V(-1.9, 1.6, 4.0)] };
+    },
+  },
+  {
+    name: 'EVENT HORIZON', par: 6, tip: 'Gusts, a crumbling span and a well — the last word',
+    cam: { pitch: 0.52, angle: 0.62 },
+    build() {
+      plat(0, 0, 0, 7.4, 20, { trim: C.lav });
+      wall(-3.55, 0, 0, 20, 0, { color: C.wallDeep, trim: C.lav });
+      wall(3.55, 0, 0, 20, 0, { color: C.wallDeep, trim: C.lav });
+      wall(0, 0, 9.9, 7.4, Math.PI / 2, { trim: C.gold });
+      wall(0, 0, -9.9, 7.4, Math.PI / 2, { trim: C.lav });
+      startGate(0, 0, -8.9, 1.8, C.lav);
+      chevrons(0, 0, -8.0, 0, -6.6, 2, C.lav);
+      blastDoor(0, 0, -6.4, 3.4, 1.1, 0.2);
+      gustZone(0, 0, -4.2, 7.0, 2.2, 0, 1, 4.6, C.mint);
+      crumblePad(0, 0, -1.2, 5.6, 1.8, { cols: 4, rows: 2, delay: 0.42, hold: 2.2, color: C.lav, trim: C.gold });
+      gravWell(2.1, 0.9, 1.8, 0.5, 7.0, 4.2);
+      arcBeads(-1.6, 0.6, 0.4, 1.4, 0.4, 2.6, 1.2, 6, C.lav);
+      vent(-3.4, 0, 3.4, 0.85, 1, 0, 4.2, C.cyan);
+      drifter(1.7, 0, 5.2, 0.5, 'x', 1.5, 1.2, 0.4);
+      rift(-1.9, 0, 6.6, 2.6, 1.4);
+      crumblePad(1.6, 0, 8.2, 3.0, 1.6, { cols: 3, rows: 2, delay: 0.40, hold: 2.0, color: C.gold, trim: C.pink });
+      bunker(-2.4, 0, -7.6, 0.85);
+      frost(2.2, 0, -2.6, 1.0);
+      addSphere(-2.6, 0.3, 0.2, 0.4, { color: C.gold });
+      addSphere(2.8, 0.3, 4.4, 0.38, { color: C.cyan });
+      addSphere(0, 0.3, -7.8, 0.4, { color: C.pink });
+      landTarget(-0.4, 0, 8.4, 1.3, C.gold);
+      for (const s of [-1, 1]) { pylon(s * 4.1, -0.5, -8.4, 1.7, C.lav); pylon(s * 4.1, -0.5, 8.4, 1.7, C.gold); }
+      for (const z of [-9.0, -6.8, -4.6, -2.2, 0.4, 2.8, 5.0, 7.4, 9.0]) turfDressing(-3.25, 0, z, C.lav);
+      for (const z of [-8.0, -5.8, -3.4, -1.0, 1.6, 4.0, 6.4, 8.6]) turfDressing(3.25, 0, z, C.mint);
+      sceneryGround(-0.92, -0.34, 1.4, 'tower', C.lav);
+      sceneryGround(0.92, -0.30, 1.3, 'lander', C.gold);
+      sceneryGround(-1.04, -0.09, 2.1, 'solar', C.cyan);
+      teeMarker(0, 0, -8.9);
+      return { tee: V(0, BALL_R, -8.9), cup: makeCup(-0.4, 0, 8.6), marks: [V(0, 1.6, -6.4), V(0, 1.2, -1.2), V(0, 1.2, 8.2)] };
+    },
+  },
 ];
 // ================= game state =================
 const S = {
@@ -4353,13 +4663,24 @@ function stepBall(b, dt) {
       f.in = 1;
     }
   }
+  // gust lanes: a steady sideways push wherever the ball is inside the stream
+  for (const g of gustList) {
+    const dx = b.pos.x - g.c.x, dz = b.pos.z - g.c.z;
+    if (Math.abs(dx) < g.w * 0.5 + 0.6 && Math.abs(dz) < g.d * 0.5 + 0.6 && b.pos.y < g.c.y + 1.3) {
+      const edge = Math.min(1, Math.min(g.w * 0.5 + 0.6 - Math.abs(dx), g.d * 0.5 + 0.6 - Math.abs(dz)) / 0.6);
+      b.vel.addScaledVector(g.f, g.power * (0.55 + 0.45 * edge) * dt);
+      if (!b.silent && Math.random() < dt * 16) puffs.burst(b.pos, dustColors, 1, 1.0, 0.9);
+    }
+  }
   b.vel.y -= G_MOON * dt;
   b.vel.multiplyScalar(1 - 0.02 * dt);
   b.pos.addScaledVector(b.vel, dt);
   b.grounded = false; b.groundOb = null;
-  for (const ob of colBoxes) collideBox(b, ob);
+  for (const ob of colBoxes) { if (!ob.off) collideBox(b, ob); }
   for (const ob of colSpheres) collideSphere(b, ob);
   if (b.grounded && b.groundOb && b.groundOb.vel.lengthSq() > 0) b.pos.addScaledVector(b.groundOb.vel, dt);
+  // a crumble tile under the ball starts the countdown (the aim preview never triggers one)
+  if (b.grounded && b.groundOb && b.groundOb.crumble && !b.silent) triggerCrumble(b.groundOb.crumble);
   // wormholes: roll onto a ring and you leave from its twin with the same speed
   if (b.grounded && b.tpCd <= 0) {
     for (const p of portals) {
@@ -4498,6 +4819,8 @@ function updateLoopAnim(dt) {
 // ================= dynamics =================
 const _axis = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 function updateDynamics(t, dt) {
+  updateGusts(dt);
+  updateCrumble(dt);
   if (S.windmill) {
     const wm = S.windmill;
     wm.angle += wm.speed * dt;
@@ -4673,7 +4996,16 @@ function updateHUD() {
     '<div class="row" style="margin-top:9px"><span class="tag gold">TO THE PIN <b>' + dist.toFixed(1) + ' m</b></span>' +
     '<span class="tag ' + (S.shards >= shards.length && shards.length ? 'und' : 'gold') + '">◆ SHARDS <b>' + S.shards + '/' + (shards.length || 3) + '</b>' + (S.shards ? '<i>&minus;' + Math.min(S.shards, SHARD_CREDIT) + '</i>' : '') + '</span>' +
     // in SHARD RUSH the clock already owns the points, so the second currency is hidden there
-    (S.mode === 'rush' ? '' : '<span class="tag ' + (S.streak ? 'gold' : '') + '">MOON PTS <b>' + S.pts.toLocaleString('en-US') + '</b>' + (S.streak ? '<i>×' + streakMul().toFixed(2).replace(/0$/, '') + '</i>' : '') + '</span>') +
+    // R18: MOON PTS used to be a dead readout — it only moved when a hole ended. It now shows the
+    // running total PLUS the points this hole is currently worth, so the number ticks on every shot.
+    (S.mode === 'rush' ? '' : (() => {
+      const net = Math.max(1, S.strokes - Math.min(S.shards, SHARD_CREDIT));
+      const proj = S.strokes > 0 ? holePoints(net, h.par, S.shards, S.falls).total : 0;
+      const tot = S.pts + proj;
+      return '<span class="tag ' + (S.streak || proj ? 'gold' : '') + '">MOON PTS <b>' + tot.toLocaleString('en-US') + '</b>' +
+        (proj ? '<i>+' + proj.toLocaleString('en-US') + ' live</i>' : '') +
+        (S.streak ? '<i>×' + streakMul().toFixed(2).replace(/0$/, '') + '</i>' : '') + '</span>';
+    })()) +
     '</div>' +
     '<div id="pinbar"><div id="pinfill" style="width:' + Math.max(3, Math.min(100, 100 - dist * 5)) + '%"></div></div>' +
     '</div>';
@@ -4965,7 +5297,7 @@ function camCollideDist(focus, dirv, len) {
     const tt = len * i / STEPS;
     _cc1.copy(focus).addScaledVector(dirv, tt);
     for (const ob of colBoxes) {
-      if (ob.kind === 'ground') continue;   // the camera sits over the green: never "collide" with the floor
+      if (ob.kind === 'ground' || ob.off) continue;   // the camera sits over the green: never "collide" with the floor
       _cc2.copy(_cc1).sub(ob.c).applyQuaternion(_ccq.copy(ob.q).invert());
       const m = 0.3;
       if (Math.abs(_cc2.x) < ob.e.x + m && Math.abs(_cc2.y) < ob.e.y + m && Math.abs(_cc2.z) < ob.e.z + m) {
@@ -6672,6 +7004,7 @@ window.__dbg = () => {
     })(),
   };
 };
+window.X = { scene, camera, bloom, S, aim, cam, B, crumbleList, gustList, get shards() { return shards; }, dial, landRing, stopRing, readyRing, aimDots, courseGroup, ballGlow, earthGroup };
 requestAnimationFrame(frame);
 </script>
 </body>
