@@ -245,15 +245,19 @@
   /* R17: the pops were grey rounded rectangles — they read as debug tooltips floating over the
      sea. A scoring game should shout in gold: no box, a hard dark stroke, a warm glow and a
      tilt so each pop feels thrown rather than printed. */
-  .pop{position:relative;white-space:nowrap;font-size:21px;font-weight:900;
+  /* R27: score pops were 21 px pale cyan on a bright wave — the single most important piece of
+     feedback in the game was the least readable thing on screen. They are 25 % bigger, the
+     pickup pop is gold like the money it is, and each new pop is nudged sideways so a stack of
+     three reads as three lines instead of one smear. */
+  .pop{position:relative;white-space:nowrap;font-size:26px;font-weight:900;
     letter-spacing:.04em;color:#ffe9a8;animation:popfx 1.15s ease-out forwards;
     font-variant-numeric:tabular-nums;
     text-shadow:0 0 3px #06202e,0 2px 0 #06202e,0 -2px 0 #06202e,2px 0 0 #06202e,-2px 0 0 #06202e,
       2px 2px 0 #06202e,-2px 2px 0 #06202e,0 6px 16px rgba(255,180,60,.55)}
-  .pop.big{font-size:31px;letter-spacing:.06em;color:#fff6d2;
+  .pop.big{font-size:38px;letter-spacing:.06em;color:#fff6d2;
     text-shadow:0 0 4px #06202e,0 3px 0 #06202e,0 -3px 0 #06202e,3px 0 0 #06202e,-3px 0 0 #06202e,
       3px 3px 0 #06202e,-3px 3px 0 #06202e,0 0 34px rgba(255,200,80,.9)}
-  .pop.small{font-size:15px;opacity:.96}
+  .pop.small{font-size:19px;opacity:.96}
   /* R15: a wipeout had no text at all where your eyes were — only a banner 35 % up the screen.
      Pops can now be red and wide so the loss is impossible to miss. */
   .pop.bad{font-size:27px;letter-spacing:.1em;color:#ffd0c4;
@@ -750,7 +754,10 @@ const GradeShader = {
          by up to 3 % of the screen width per tap — which is exactly why the wave face read as an
          airbrushed blur even after every shader alias was fixed. Speed blur is a garnish now:
          it starts well out toward the corners and moves a quarter as far. */
-      float blur = uSpeed*0.016*smoothstep(0.26,0.78,r);
+      /* R27: even at a quarter strength the smear started at r=0.26 and so still dragged the
+         bottom-left water into ribbons — the "motion blur everywhere" look. It is now a corner
+         effect only, and half as far again. */
+      float blur = uSpeed*0.008*smoothstep(0.42,0.92,r);
       vec3 c = texture2D(tDiffuse, uv+d*ca).rgb;
       if(blur > 0.0005){
         vec3 acc = c; float w = 1.0;
@@ -1144,11 +1151,22 @@ const oceanMat = new THREE.ShaderMaterial({
       // ---- base water colour: pale surf at the sand, jade face, deep blue channel ----
       vec3 col = mix(uShallow*0.74, uMid*0.94, smoothstep(${(SHORE_X).toFixed(1)}, -13.0, vW.x));
       col = mix(col, uDeep*0.92, smoothstep(-2.0, 38.0, vW.x));
-      col = mix(col, uDeep*0.80, smoothstep(80.0, 360.0, vW.x));
+      /* R27: this used to fade the whole offshore to uDeep*0.80 — near-black navy — so the left
+         half of the frame was the darkest thing in it while the SKY above it was the brightest.
+         Open water out past the break is deep but it is not ink; it is a lit blue that the haze
+         softens. */
+      col = mix(col, mix(uDeep, uMid, 0.42)*0.86, smoothstep(70.0, 400.0, vW.x));
       // FORM: the trough is the darkest water on screen so the wall and the foam can pop.
       float form = smoothstep(0.0, 0.74, vFace);
       float onFace0 = smoothstep(0.004, 0.06, vFace);
-      col *= 0.26 + 0.96*form;
+      /* R27 THE TROUGH SHADOW WAS EATING THE OCEAN. The old 0.26 multiplier applied to EVERYTHING with
+         vFace <= 0 — and vFace is 0 for the whole open sea, so the entire outboard two thirds of
+         the world was rendered at a quarter brightness. That is why the left half of every frame
+         was a dead navy slab with no detail in it at any distance. The shadow belongs to the
+         trough beside the wave and nowhere else: it now falls off within 30 m of the face and
+         the open sea keeps its own lit value. */
+      float shelf = 1.0 - smoothstep(3.0, 34.0, vW.x);
+      col *= mix(1.0, 0.26 + 0.96*form, shelf);
       /* R12 PALETTE. The face used to end up a pale washed cyan because every "structure" term
          added light on top of an already bright base and the foam terms then veiled it. The
          face is now built DARK and saturated first, and light is added only where water is thin
@@ -1288,6 +1306,30 @@ const oceanMat = new THREE.ShaderMaterial({
          stays but the water has grain, chop and rolling lumps at 5-40 m. */
       col *= 1.0 + (fbm(vec2(vW.x*2.1 + 7.0, zc*0.66 - uTime*1.15)) - 0.5) * 0.42 * onFace;
       col *= 1.0 + (fbm(vec2(vW.x*0.55 - 3.0, zc*0.17 - uTime*0.35)) - 0.5) * 0.30 * onFace;
+      /* ================= R27 THE FACE, SOLVED =================
+         Every striation ever added to this shader was keyed on world X. The chase cam looks at
+         the face from 8 degrees off its surface, so one metre ACROSS the face is two or three
+         pixels on screen: all of that detail was crushed into a smooth gradient before the
+         tonemap ever saw it, which is why twenty-six rounds of "deeper striations" changed
+         nothing. The one axis of the face the lens does NOT foreshorten is HEIGHT — vFace runs
+         0 at the trough to 1 at the lip across 13 m of near-vertical surface, and it is worth
+         300-600 pixels of frame. Everything below is keyed on vFace, so the sheets of water
+         sliding down the wall are resolvable at 5 m and at 200 m alike. */
+      float wob = fbm(vec2(zc*0.042, vFace*2.4)) - 0.5;             // slow wobble down the line
+      float sheetPh = vFace*7.0 + wob*3.4 + sin(zc*0.048 + vFace*1.7)*1.25;
+      float sheet = 0.5 + 0.5*sin(sheetPh*6.2831);
+      float sheetTop = smoothstep(0.52, 0.99, sheet);               // the sunlit crest of each fold
+      float sheetFoot = smoothstep(0.40, 0.03, sheet);              // the shadow under it
+      col *= 1.0 + sheetTop*0.26*onFace*(0.40 + 0.60*det);
+      col = mix(col, col*0.58 + uDeep*0.10, sheetFoot*0.42*onFace);
+      // thin bright runners: water that already peeled and is sliding down between the folds
+      float runPh = vFace*15.0 + wob*6.0 + sin(zc*0.085)*0.9;
+      float runner = smoothstep(0.88, 1.0, 0.5 + 0.5*sin(runPh*6.2831));
+      float runMask = smoothstep(0.52, 0.94, fbm(vec2(zc*0.26, vFace*3.4)));
+      col = mix(col, col*1.55 + vec3(0.03,0.11,0.12), runner*runMask*0.38*onFace*det);
+      // and a second, slower fold so the rhythm is not a perfect repeating comb
+      float fold = 0.5 + 0.5*sin((vFace*3.1 + wob*1.6 + sin(zc*0.021)*1.6)*6.2831);
+      col *= 1.0 + (fold - 0.5)*0.22*onFace;
       /* R21 THE BACK OF THE WAVE. Everything outboard of the lip — the whitewater slope, the
          lagoon and the shore break — has vFace < 0, so every face-detail term above switches
          OFF and the whole right half of the frame became one smooth turquoise sheet (it is what
@@ -1437,6 +1479,35 @@ const oceanMat = new THREE.ShaderMaterial({
          was multiplied away — that is why the right half of the frame stayed a smooth sheet no
          matter what was added. The boil pattern now CARVES channels back out of the foam on
          the back of the wave, leaving the lip edge itself solid. */
+      /* ============ R27 OFFSHORE SETS — the dead left half of the frame ============
+         Outboard of the trough (world x > 2) there is nothing but 600 m of flat deep water, and
+         because the camera looks down the line with the wave on the right, that empty water is
+         the entire LEFT HALF of every frame: no horizon interest, no scale, no depth. Real line
+        -ups are full of it — three or four swell lines standing out past the break, peeling one
+         after another. They are cheap (one noise field plus four Gaussians), they give the frame
+         a middle distance, and they make the wave you are riding read as ONE wave of many. */
+      float off = smoothstep(3.0, 20.0, vW.x);
+      float setWin = smoothstep(0.30, 0.78, fbm(vec2(zc*0.0060 + 4.0, uTime*0.035)));
+      float setWin2 = smoothstep(0.44, 0.86, fbm(vec2(zc*0.0035 - 9.0, uTime*0.022 + 2.0)));
+      float ridgeSum = 0.0, offFoam = 0.0;
+      for (int i = 0; i < 4; i++) {
+        float fi = float(i);
+        float rx = 24.0 + fi*fi*11.0 + fi*26.0;                 // 24, 61, 120, 201 m out
+        float wdt = 4.5 + fi*5.5;
+        float d = (vW.x - rx - sin(zc*0.006 + fi)*6.0)/wdt;
+        float ridge = exp(-d*d);
+        float gate = mix(setWin, setWin2, fi*0.28);
+        ridgeSum += ridge*(0.45 + 0.55*gate);
+        offFoam += ridge*gate*(0.75 - fi*0.14);
+      }
+      ridgeSum = clamp(ridgeSum, 0.0, 1.6);
+      // the seaward face of each ridge catches the low sun; the back of it is dark water
+      col = mix(col, uMid*0.50 + uDeep*0.52, off*clamp(ridgeSum, 0.0, 1.0)*0.42);
+      col += vec3(0.035, 0.105, 0.115)*off*clamp(ridgeSum, 0.0, 1.0)*0.55;
+      // scattered whitecaps where the set is firing
+      float wc = smoothstep(0.60, 0.88, fbm(vec2(vW.x*0.10 + 2.0, zc*0.045 - uTime*0.10)));
+      offFoam += wc*setWin*1.5;
+      foam = max(foam, clamp(offFoam, 0.0, 1.0)*off*0.80);
       float brk = clamp(0.10 + bA * 0.78 + bB * 0.52 + bC * 0.30 + ridgeH * 0.22, 0.0, 1.0);
       foam *= mix(1.0, brk, outb * smoothstep(0.03, 0.22, slopeT));
       float churnHi = smoothstep(0.36,0.68, bub*0.46 + bub2*0.30 + fine*0.24);
@@ -1446,6 +1517,13 @@ const oceanMat = new THREE.ShaderMaterial({
       col = mix(col, foamCol, clamp(foam,0.0,1.0)*0.96);
       float fog = smoothstep(uFogNear,uFogFar,vDist);
       col = mix(col, uFogCol, fog);
+      /* R27 AERIAL PERSPECTIVE. uFogNear is 420 m, so nothing in the playfield was ever hazed
+         and every depth cue in the frame came from size alone — the far water sat at the same
+         value as the water under the board. Water now fades into the horizon haze over 70-760 m
+         (and harder out to sea, where the eye expects it), which puts a middle distance and an
+         atmosphere between the rider and the horizon. */
+      float haze = smoothstep(70.0, 760.0, vDist)*(0.30 + 0.36*off);
+      col = mix(col, uFogCol, clamp(haze, 0.0, 0.88));
       gl_FragColor = vec4(col,1.0);
     }`
 });
@@ -2153,8 +2231,8 @@ const trailGeo = new THREE.BufferGeometry();
 const trail = new THREE.Mesh(trailGeo, new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, side: THREE.DoubleSide,
   uniforms: { uOpacity: { value: 1.0 }, uTime: { value: 0 }, uEdge: { value: 0 } },
-  vertexShader: 'attribute float aFade; attribute float aEdge; varying float vF; varying float vE; void main(){ vF=aFade; vE=aEdge; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} ',
-  fragmentShader: `varying float vF; varying float vE; uniform float uOpacity; uniform float uTime;
+  vertexShader: 'attribute float aFade; attribute float aEdge; varying float vF; varying float vE; varying float vD; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vF=aFade; vE=aEdge; vD=-mv.z; gl_Position=projectionMatrix*mv;} ',
+  fragmentShader: `varying float vF; varying float vE; varying float vD; uniform float uOpacity; uniform float uTime;
     float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
     float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);
       return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
@@ -2162,15 +2240,26 @@ const trail = new THREE.Mesh(trailGeo, new THREE.ShaderMaterial({
       // R12: the wake is a pair of bright rails with churn between them. It has to be
       // BRIGHT enough to read on turquoise water or it is not a wake at all.
       float c = n2(vec2(vF*26.0 - uTime*2.6, vE*4.0))*0.6 + n2(vec2(vF*70.0 - uTime*5.0, vE*9.0))*0.4;
-      float rail = smoothstep(0.52, 0.98, abs(vE));        // the two edges of the ribbon
-      float a = (1.0-vF)*(1.0-vF*0.55)*uOpacity;
+      /* R27: the rails used to be at their BRIGHTEST exactly where the ribbon geometry ends, so
+         the wake was drawn as a hard-edged white stick pointing out of the frame — a laser, not
+         foam. The ribbon now fades to nothing at its own edge and its brightest churn sits
+         inside it, and the alpha falls off with distance to the power 1.45 instead of 2. */
+      float rail = smoothstep(0.24, 0.72, abs(vE));
+      float edge = 1.0 - smoothstep(0.62, 1.0, abs(vE));
+      float a = pow(1.0-vF, 1.45)*uOpacity;
       a *= smoothstep(0.0,0.06,vF);                        // no hard quad by the board
       // R15: the two rails were fully opaque, so the wake read as a flat white ROAD laid on the
       // water. The churn now cuts through the rails as well and the whole ribbon is a step
       // lighter, so it reads as disturbed water instead of a painted stripe.
-      a *= mix(smoothstep(0.18,0.80,c)*0.62 + 0.26, 0.74, rail);
-      a = clamp(a*0.80, 0.0, 1.0);
-      vec3 col = mix(vec3(0.80,0.95,1.0), vec3(1.0,1.0,1.0), rail*0.7 + c*0.3);
+      a *= mix(smoothstep(0.18,0.80,c)*0.58 + 0.30, 0.80, rail);
+      a *= edge;
+      /* R27: the tail of the ribbon runs straight past the lens, and a ribbon 1.5 m wide two
+         metres from a 60-degree lens fills the bottom of the frame with a white bar. The wake
+         now dissolves as it approaches the camera, which is what a real wake does anyway. */
+      a *= smoothstep(3.5, 11.0, vD);
+      a *= 1.0 - smoothstep(0.42, 0.92, vF)*0.85;
+      a = clamp(a*0.62, 0.0, 1.0);
+      vec3 col = mix(vec3(0.86,0.96,1.0), vec3(1.0,1.0,1.0), rail*0.45 + c*0.3);
       gl_FragColor=vec4(col, a);
     }`
 }));
@@ -2190,7 +2279,7 @@ function updateTrail(px, py, pz, dirX, dirZ, width, dz) {
     const q = trailPts[Math.min(i + 1, TRAIL_N - 1)], r = trailPts[Math.max(i - 1, 0)];
     let tx = q.x - r.x, tz = q.z - r.z;
     const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
-    const w = width * (0.35 + (i / TRAIL_N) * 1.5);
+    const w = width * (1.5 + (i / TRAIL_N) * 2.6);
     pos[i * 6] = p.x - tz * w; pos[i * 6 + 1] = p.y + 0.06; pos[i * 6 + 2] = p.z + tx * w;
     pos[i * 6 + 3] = p.x + tz * w; pos[i * 6 + 4] = p.y + 0.06; pos[i * 6 + 5] = p.z - tx * w;
   }
@@ -2586,10 +2675,37 @@ const ripPuffGeo = (() => {
   g.setAttribute('position', new THREE.BufferAttribute(p, 3));
   return g;
 })();
-const ripPuffMat = new THREE.PointsMaterial({
-  map: ripPuffTex, size: 1.9, sizeAttenuation: true, transparent: true, opacity: 0.55,
-  depthWrite: false, color: 0xe8fbff, blending: THREE.NormalBlending,
-});
+/* R27 FOAM PUFFS THAT DO NOT TURN INTO BOKEH. Both foam clouds used THREE.PointsMaterial with
+   sizeAttenuation, so a puff 2 m from the lens was drawn as a 400 px soft white disc floating
+   over the wave — the "big soft white blobs" that have been in every frame since R19 and that no
+   one could identify. Points now go through a tiny shader that (a) clamps the on-screen size,
+   (b) fades a puff out completely inside 7 m of the lens, and (c) breaks the sprite up with a
+   noise so the mass reads as churned foam instead of an airbrushed dot. */
+function puffMaterial(tex, size, opacity, tint) {
+  return new THREE.ShaderMaterial({
+    uniforms: { map: { value: tex }, uSize: { value: size }, uOpacity: { value: opacity },
+      uTint: { value: new THREE.Color(tint) }, uPix: { value: innerHeight * 0.5 } },
+    transparent: true, depthWrite: false, blending: THREE.NormalBlending,
+    vertexShader: `
+      uniform float uSize, uPix; varying float vA;
+      void main(){
+        vec4 mv = modelViewMatrix*vec4(position,1.0);
+        float d = max(-mv.z, 0.1);
+        gl_PointSize = min(uSize*uPix/d, 96.0);
+        gl_Position = projectionMatrix*mv;
+        vA = smoothstep(2.5, 8.0, d);
+      }`,
+    fragmentShader: `
+      uniform sampler2D map; uniform float uOpacity; uniform vec3 uTint; varying float vA;
+      void main(){
+        vec4 t = texture2D(map, gl_PointCoord);
+        float a = t.a*uOpacity*vA;
+        if(a < 0.004) discard;
+        gl_FragColor = vec4(uTint*t.rgb, a);
+      }`,
+  });
+}
+const ripPuffMat = puffMaterial(ripPuffTex, 1.9, 0.55, 0xe8fbff);
 
 /* ---- PEARL: the rare pickup. Grab it and the wave turns on you: PEARL RUSH, triple points,
    the fever meter pinned full, and pearls spray out of every shell you take for the duration. ---- */
@@ -2728,10 +2844,7 @@ function surgePuffGeo(fp0, fp1, seed) {
 }
 const surgePuffHi = surgePuffGeo(0.36, 1.02, 61);
 const surgePuffLo = surgePuffGeo(-0.02, 0.60, 83);
-const surgePuffMat = new THREE.PointsMaterial({
-  map: ripPuffTex, size: 2.5, sizeAttenuation: true, transparent: true, opacity: 0.92,
-  depthWrite: false, color: 0xffffff,
-});
+const surgePuffMat = puffMaterial(ripPuffTex, 2.5, 0.92, 0xffffff);
 /* R19: the DANGER BAND — a striped glow painted on the water across exactly the part of the
    face the wall owns. The wall itself is edge-on half the time; the band is lying on the face,
    so from any angle you can see WHICH half is blocked before it arrives. */
@@ -4359,7 +4472,7 @@ function checkHits(dt0) {
       G.combo = Math.min(COMBO_MAX, G.combo + 1); G.comboT = 3.2;
       sparkle(o.x, o.y, o.z);
       addFever(7);
-      popText('+' + pts, '#9ef7ff');
+      popText('+' + pts, '#ffd98a');
       flashIt(0.06);
       sfx.bell(660 + Math.min(6, G.combo) * 90);
       updateChips();
@@ -4901,6 +5014,10 @@ function popText(txt, col, tier) {
   d.style.color = col || (t === 3 ? '#ffd0c4' : t === 2 ? '#fff6d2' : '#ffe9a8');
   /* R20: newest on top so a stomp landing on the same frame as the trick never collides with
      the trick's own number, and only 4 lines are kept on screen. */
+  /* R27: three pops landing on the same frame stacked into one unreadable column of grey text.
+     Each line is now shifted sideways by the number already on screen, so a burst fans out. */
+  const n = elPops.children.length;
+  d.style.marginLeft = (n ? (n % 2 ? -1 : 1) * (18 + n * 13) : 0) + 'px';
   elPops.appendChild(d);
   while (elPops.children.length > 4) elPops.firstChild.remove();
   setTimeout(() => d.remove(), 1200);
