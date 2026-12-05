@@ -5,15 +5,15 @@ Chase-cam surfing on one long living wave. Carve the face (A/D), pump (W), stall
 launch off the lip with Space, duck into barrels, collect GOLD RINGS, thread RIBBON GATES,
 ride DOLPHINS, skim hazards for CLOSE CALLS that fill FEVER, ride SET WAVE windows for x2,
 fight out of RIP CURRENTS, grab the PEARL, dodge the CLOSE-OUT wall, fight a HUNTER that
-follows your line, hit REEF KICKERS for double-trick air, and brace against GALE wind.
-**19 beaches + a bonus mode**, 1-3 stars, boards + wetsuits unlock, PRO mode, localStorage saves.
-`?all` / `#all` unlocks everything; `?lvl7` preselects, `?play` starts, `?win` results,
-`#nosea` / `#nolip` hide the ocean / lip.
-`window.__S.surge()`, `__S.jump()`, `__surf.dbg()`, `__surf.cam(...)`, `__surf.ramp/hunter/pod/
-gates/pearl/win/fail`, `__T` are the inspection toolkit. shot.mjs `auto:` needs `window.DBG`
-which this game does not have — use `?play` in the URL plus `wait:` / `eval:` actions.
+follows your line, hit REEF KICKERS for double-trick air, brace against GALE wind,
+**thread SKY HOOPS in the air** and **cross the pull of WATERSPOUTS**.
+**21 beaches + a bonus mode**, 1-3 stars, boards + wetsuits unlock, PRO mode, localStorage saves.
+`?all` / `#all` unlocks everything; `?lvl7` preselects, `?play` starts, `?win` results.
+`window.__S.surge/jump/win/end/start`, `__surf.dbg()`, `__surf.cam(...)`, `__surf.ramp/hunter/
+pod/gates/pearl/spout/hoops/win/fail`, `__T` are the inspection toolkit. shot.mjs `auto:` needs
+`window.DBG`, which this game does not have — use `?play` plus `wait:` / `eval:` actions.
 
-## Rounds 1-26 (condensed)
+## Rounds 1-27 (condensed)
 - **R1-R6** dead attract mode killed; chase rig rebuilt; sets and lulls; the dead Space launch
   fixed; scoring re-based; shells magnetised; bigger wipeout; HUD rework; art direction
   (ripple normals, low side sun, procedural sand); SET WAVES x2; driftwood; Score Attack;
@@ -36,9 +36,8 @@ which this game does not have — use `?play` in the URL plus `wait:` / `eval:` 
   every beach (TARGET_SCALE 1.5, STAR3_SCALE 2.15); pickups moved onto the water.
 - **R21** CAMERA RE-RIG (rider 45 px -> 115 px), the curl thinned, aliasing cut, FEVER/COMBO
   reined in, pops moved onto the rider. **62 fps.**
-- **R22** ART DIRECTION part 2: proved with a per-pixel vFace pass that the flat region was the
-  UPPER FACE; rebuilt it, re-banded the mesh, broke up the foam mask, low warm sun, readable
-  landing call, deep-sea locked cells, calmer sparkles.
+- **R22** ART DIRECTION part 2: rebuilt the upper face, re-banded the mesh, broke up the foam
+  mask, low warm sun, readable landing call, deep-sea locked cells, calmer sparkles.
 - **R23** NEW CONTENT: **THE HUNTER**, **REEF KICKERS**, **THE GALE**, four new beaches
   (16-19), three new section rhythms, three new HUD chips.
 - **R24** READABILITY + THE RACE: collision-proof HUD layout, PACE READOUT, "passing your best",
@@ -47,78 +46,82 @@ which this game does not have — use `?play` in the URL plus `wait:` / `eval:` 
   exponent relaxes with distance, near-field chop cut, pace curve, rocks lifted at the waterline.
 - **R26** CAMERA RE-RIG (further back, tighter lens, the whole wave in one frame), speed blur cut
   to a quarter, PACE MADE HONEST (`need = target*u`, quiet until u>0.20, a top CRUSHING tier).
+- **R27** THE FACE, SOLVED: the face striations were keyed on world X (foreshortened to 2 px) and
+  are now keyed on `vFace` (height); the trough shadow no longer darkens the whole open sea;
+  deep water is not navy ink; aerial haze from 70-760 m; the wake is foam again; offshore SETS
+  with whitecaps; foam puffs clamped. 75 fps.
 
-## Round 27 (this round) — THE FACE, SOLVED
-Focus: visual quality and art direction.
+## Round 28 (this round) — NEW CONTENT: THE AIR AND THE FUNNELS
+Focus: real new content — a new mechanic, a new enemy, two new beaches.
 
 ### The 10 worst problems at the start of the round
-1. **The wave face was still an airbrushed gradient.** Twenty-six rounds of "deeper striations"
-   did nothing because every striation was keyed on world **X** — and the chase cam looks at the
-   face 8 degrees off its surface, so a metre across the face is 2-3 pixels. The detail was
-   destroyed by projection before the tonemap ever saw it.
-2. **The trough shadow was eating the ocean.** `col *= 0.26 + 0.96*form` applied to everything
-   with `vFace <= 0` — which is *all* open sea — so the entire outboard two-thirds of the world
-   rendered at a quarter brightness. That, not "the left half is empty", was why the left half
-   was a dead navy slab with no detail at any distance.
-3. **Deep water went to near-black navy.** `mix(col, uDeep*0.80, ...)` past x=80 made the darkest
-   thing in the frame the water on the left while the sky above it was the brightest.
-4. **No aerial perspective anywhere.** `uFogNear` is 420 m, so nothing in the playfield was ever
-   hazed: the water 300 m away sat at exactly the same value as the water under the board. Every
-   depth cue in the frame came from size alone.
-5. **The wake was a laser.** The ribbon's rails were brightest exactly where the geometry ends,
-   so the wake drew as a hard-edged pure-white stick from the board to the bottom of the frame.
-6. **Score pops were the least readable thing on screen** (21 px pale cyan, stacking into one
-   column), for the single most important feedback in the game.
-7. **The speed blur still smeared the bottom-left water** into ribbons even at R26's quarter
-   strength, because the taps still started at r=0.26.
-8. **Foam puffs turned into bokeh discs.** Both foam clouds used `PointsMaterial` with
-   sizeAttenuation, so a puff 2 m from the lens drew as a 400 px soft white disc over the wave —
-   the "big soft white blobs" nobody had identified since R19.
-9. **Nothing out past the break.** No sets, no swell lines, no whitecaps between the wave and the
-   horizon: the middle distance did not exist.
-10. **The rider had no bright/dark partner.** The composition was one continuous mid-cyan field
-    from the trough to the horizon, so nothing in the frame separated.
+1. **The air was empty.** Twenty-seven rounds of aerials are all scored off the rider's own body
+   (spin/flip/grab). Nothing in front of him to fly AT, so a launch was a place to fidget and the
+   whole vertical axis of the game had no purpose beyond a trick counter.
+2. **Every hazard is a point you steer around.** There was no hazard with a FIELD: nothing in the
+   game could reach you, drag you, or change the line you had already chosen.
+3. **Nothing tall existed in the world.** The frame is one flat band of water from trough to
+   horizon; the offshore sets are a few pixels high from an 8.8 m lens, so the left half of the
+   frame has had no vertical content since R22 and never will.
+4. **The beach is a flat sand plane** with repeating palms, huts and parasols, no shoreline, and
+   it occupies half the frame on every beach where it is visible.
+5. **The menu no longer fit.** 20 cards already touched the bottom of a 720 px screen; adding
+   content pushed the last row, the kit selectors and the ride controls off-screen.
+6. **The rock's white-water collar was a hard torus** and at 15 m it drew as a big grey-white
+   CRESCENT lying on the face — the single most "what is that shape?" artifact in the game.
+7. **Foam puffs were still bokeh discs** (96 px cap, fade only inside 8 m): every splash was a
+   field of soft white circles over the wave.
+8. **"LAND IT" stayed on screen through a wipeout** — the landing call is only refreshed while
+   you are in the air, so a wipe mid-flight left it sitting over the splash for 2.3 s.
+9. **The banner was a 690 px slab** that swallowed the top of the frame and wrapped to two lines
+   on every teaching message.
+10. **No per-new-mechanic feedback**: nothing told you a hoop chain existed, how many were left,
+    or that you were being pulled.
 
 ### What I changed
-- **THE FACE IS NOW KEYED ON HEIGHT, NOT ON X (the big one).** A new block in the ocean fragment
-  shader builds the face out of `vFace` — the one axis the lens does not foreshorten, worth
-  300-600 px of frame — instead of world x: seven laminar sheets down the wall (sunlit crest of
-  each fold, shadowed foot), a second slower fold so the rhythm is not a comb, and thin bright
-  runners of already-peeled water sliding between them, masked by a slow noise so they break up.
-  These read at 5 m and at 200 m alike. This is the first round where the face has structure in
-  the screenshot rather than in the shader source.
-- **THE OCEAN IS NOT DARK ANY MORE.** The trough shadow now falls off within 34 m of the face
-  (`mix(1.0, 0.26+0.96*form, shelf)`), deep water is `mix(uDeep,uMid,0.42)` instead of navy ink,
-  and every surface fades into horizon haze from 70-760 m (harder out to sea). The frame finally
-  has a bright side and a dark side, and a middle distance.
-- **OFFSHORE SETS.** Four swell lines standing 24/61/120/201 m out past the break, each gated by
-  its own travelling set window, with whitecaps scattered where a set is firing, a lit seaward
-  face and dark water behind. One noise field plus four Gaussians.
-- **THE WAKE IS FOAM AGAIN.** The rails now peak *inside* the ribbon and fade to nothing at its
-  edge, the width profile is wider, the alpha falls off along its length and again as the tail
-  runs toward the lens.
-- **FOAM PUFFS CLAMPED.** Both clouds moved to a small shared `puffMaterial()` shader: 96 px size
-  cap, full fade inside 8 m of the lens, texture-tinted. The near-camera bokeh discs are gone.
-- **Speed blur is a corner effect** (`0.016 -> 0.008`, taps start at r=0.42).
-- **Score pops**: 26/38/19 px, the pickup pop is gold, and each new line is nudged sideways so a
-  burst fans out instead of stacking.
+- **SKY HOOPS (new mechanic).** Every launch lays a chain of glowing rings along the arc the
+  rider is *actually going to fly*: the world scrolls at `G.spd`, so a hoop placed at
+  `z = spd*t`, `y = y0 + vy*t - 10.5t²` arrives exactly `t` seconds from now. That is why every
+  hoop is reachable — they are the shape of your own jump drawn in the air. Thread all of them
+  for an AIR GAUNTLET bonus; miss some and you get `n/total`. New HUD chip with a per-chain
+  counter, new section rhythm **THE AIR GAUNTLET** (`obj: hoop`), a goal-row counter, a stats
+  line, and a teaching banner. Hoops and spouts are exempt from the near-lens cull (they were
+  vanishing 12 m out, exactly when they mattered).
+- **WATERSPOUTS (new enemy + new mechanic).** A 26 m funnel standing on the face with a dark
+  inner core, a spinning sheath, 150 orbiting droplets and a soft churn disc at its foot. It has
+  a **26 m suction field**: inside it, your line is dragged toward the funnel's own fp and your
+  speed is eaten; inside 2.7 m it takes the board. Crossing one clean pays SPOUT PASSED. New
+  chip (pull gauge), telegraph entry (`WATERSPOUT 45 M · CARVE UP`), section rhythm
+  **THE FUNNELS**, goal-row counter. It is also the tallest object in the game.
+- **Two new beaches** (20 Hoop Grand Prix — ramps + hoop chains; 21 Spout Alley — spouts, gale,
+  close-outs), both in the unlock chain before Score Attack, which now also has spouts and
+  hoops. Everything old still spawns exactly as before.
+- **Fixes**: rock collar is now a soft foam disc (the crescent is gone); puff cap 96 -> 58 px and
+  the near fade moved out to 13 m; `LAND IT` is cleared on every wipeout; the menu was tightened
+  ~100 px (title, how-to, keys, grid, cells) so all 22 cards + kit + PRO fit at 720 px; hoop and
+  gauntlet payouts re-based against the R20 economy (110 + 200+120n, not 200 + 420+260n);
+  the how-to line and the goal row now teach both new things.
 
 ### Verified with shot.mjs (zero console errors on every run)
-Menu; the opening seconds; pump; carve; aerial; 18 s of continuous play; barrel section; the win
-panel; the wipeout path. **75 fps** measured in headless Chrome at 1280x720 (the first real
-measurement since R21 — the ocean overdraw is fine).
+Menu (22 cards fit); beach 1 opening + carve + pump + aerial; the air gauntlet on beach 20 with
+hoops threading and the chain chip; spouts on beach 21 at 110 m, 45 m and contact; a wipeout and
+the fail path; the win panel; `checkNaN()` clean.
 
 ### Still weak — start the next round here (be honest)
-- **The mid-field of the face (15-60 m) is still soft.** The sheets read in the near and upper
-  face but between them and the crest the water is still a smooth turquoise wash. The next step
-  is probably a screen-space detail pass (derivative-keyed) rather than more world-space terms.
-- **The left half is better but not filled.** The offshore ridges are only a few pixels tall from
-  an 8.8 m lens, so surface detail there can never read. It needs TALL content: mist plumes on
-  the distant sets, a headland or island on that side, birds, other surfers down the line.
-- **The beach is a flat sand plane with repeating palms** and is only visible in some sections.
-- **The HUD is still three separate plates** with 6-9 px labels. It is legible but it reads as an
-  overlay, not as part of the game; it wants one composition, not three.
+- **The spout is still faint against a white lip.** The dark core helps but at 60 m it reads as a
+  smear, not a funnel. It needs a stronger silhouette (a wider torn base, a visible debris ring,
+  and maybe a dark shadow band painted on the water under it).
+- **The spout's pull is invisible until it is beside you.** The chip works, but you cannot see the
+  field. A ripple/curvature on the water inside 26 m would sell it.
+- **The beach is still a flat sand plane** with repeating palms and huts, no shoreline foam, no
+  wet sand, no surf line. It is the worst-looking part of the game and it is on screen half the
+  time on some beaches.
+- **The left half of the frame is still empty.** No headland, no island, no mist plumes, no
+  down-the-line surfers. The spout is the only tall thing in the game.
+- **The mid-field of the wave face (15-60 m) is still a smooth turquoise wash.**
+- **The HUD is still three separate plates** with 6-9 px labels; it reads as an overlay, not as
+  part of the game. The new hoop/spout chips make the left column longer and busier.
 - **Carving still reads weakly** — A/D moves the face meter and banks the horizon but the rider
   barely shifts on screen.
-- Barrel Jam / Score Attack are reskinned levels; no per-beach medals; difficulty is tuned on an
-  input-free run, not on a real beginner.
+- Difficulty of the two new beaches is tuned on an input-free run; a real beginner will lose all
+  three boards to rocks on Spout Alley before they ever see two spouts.
