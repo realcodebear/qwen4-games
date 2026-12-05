@@ -19,115 +19,107 @@
 - **R20**: light rig de-blued, screen-constant text pops, crowd rig + lens cull,
   beacon fade, the gateway is not blockable, THE SADDLE, tighter clocks, cohesion
   scales with head count, straw-gold palette, thinner bark waves.
-- **R21**: bugs / controls / camera / feel - the bark light stopped blowing the
-  dog out, one shockwave instead of six, the chase rig leans toward the animal
-  being worked, `camYaw` 6.5 -> 10.5 rad/s, the dog is now a solid animal
-  (position push-out), personal space 4.1 m, menu orbit anchored on the clear
-  side, leather coat, a CHAIN WINDOW bar.
+- **R21**: bugs / controls / camera / feel - bark light tamed, one shockwave,
+  the chase rig leans toward the animal, faster `camYaw`, the dog is a solid
+  animal, personal space 4.1 m, menu orbit, leather coat, a CHAIN WINDOW bar.
+- **R22**: visual / art direction - the grass litter (blade emissive was a third
+  of the sward), real shockwave texture, no ground marker, the dog reads,
+  trees rebuilt with tapering trunks and three-tone canopies, gauges as recessed
+  tracks, paper-notice cards.
 
-## Round 22 (this round) - focus: visual quality and art direction
-Shot log: title, brief card, 2 s of play, a bark, a 70 s autopilot round (9
-shots), the pause card, plus four diagnostic frames while hunting a pale patch
-under the dog. **Zero console errors in every pass.**
+## Round 23 (this round) - focus: NEW CONTENT
+Shot log: title, level select, 4 s of play on the new bale round, a sprint +
+bark, a 40 s autopilot drive, the fox round at 1 s / 10 s / 15 s / 17 s
+(lurk -> stalk -> carry -> den), a free-camera prop check, the last round,
+the win panel. **Zero console errors in every pass.**
 
 ### The 10 worst problems found this round
-1. **The meadow was covered in dark green litter.** A blade is a vertical quad,
-   so under a 45-degree sun `dot(N,L)` is ~0.25 where the ground gets ~0.8: every
-   one of the 15 000 clumps rendered at a THIRD of the value of the sward it
-   stands on. The `GRASS_EM` "self lift" was 0x1e3818 - a hint. The result was
-   thousands of dark arrow-shaped specks painted over the field, in every frame,
-   and it was the single most placeholder-looking thing in the game.
-2. **Bark waves were printed circles, not waves.** `ringGeo` was a
-   `RingGeometry(0.93, 1)` - a hard-edged 7%-thick annulus. Scaled to the CALL's
-   22 m reach that is a 1.5 m wide flat yellow band sweeping across the bottom of
-   the frame. Every CALL and every bark looked like a debug overlay.
-3. **The golden fleece had a solid white SQUARE under it.** Same geometry, and
-   the fleece's own ring material never carried a map at all once the geometry
-   became a quad - a 2 m additive white tile on the grass.
-4. **The dog's ground marker was a pale blob on the grass.** Twelve rounds of
-   re-solves (dashes -> soft halo -> disc) and every version painted a light
-   patch under the animal - the one thing a chase camera must never have.
-5. **The dog was still a hole in the picture.** `INK` was 0x33333f and `SOOT`
-   (ears, jaw, paws, spine - where the eye goes first) was 0x14151c. The camera
-   is always above and behind, so you see the animal's own shadow side: a cut-out
-   on a sunlit sward. And the saddle was 0xe8452f at full sun, the most saturated
-   pixel on screen, sitting on the player character like a fire-engine backpack.
-6. **Trees were placeholder broccoli.** ONE 0.8 m box for the trunk from ground
-   to canopy (a smooth pipe with a square flare), five near-identical saturated
-   greens, and a single bright 0x8acb4f "top" colour mixed in by height - so no
-   tree had an underside, a mid tone or a crown. A row of identical stickers.
-7. **The mid-paddock "young saplings" were 9 m slim firs** that capped the top of
-   every frame from the chase camera.
-8. **The stamina / bark gauges were debug meters**: two full-width gradient pills
-   (lime->yellow->orange, then ice blue) with white caps and no frame detail.
-9. **The menu / brief / pause cards were flat cream rectangles** with a 2 px
-   border - a web form floating over a farm, with no material, no frame and no
-   weight; they also had no separation from the meadow behind them.
-10. **The whole picture was one hue.** Ground, grass, tree canopy and distant
-    hills were all the same saturated green with no value range, so nothing read
-    as lit and nothing read as far.
+1. **Every bark painted a 10 m gold TILE on the grass.** R22's "soft" ring
+   texture still had a wide halo term (sigma 0.34) which left the QUAD EDGE at
+   ~25% alpha, so the additive quad showed its own square border: a rotated
+   gold slab under the dog, in every bark, every penning, every CALL.
+2. **The working ground was empty.** All the interest was on the fence line and
+   the tree band; the middle 40 m of every paddock was flat grass, so half of
+   every frame was dead and there was nothing to route the flock around.
+3. **The palette had no non-green anchor.** Meadow green -> grass green -> hill
+   green, everywhere, at every time of day (R22's own list, untouched).
+4. **The fox did not exist** and neither did any ground-level threat that
+   punished you for losing track of one sheep: the magpie drops over the fence,
+   the wolf is obvious, so there was no "I must watch my back" pressure.
+5. **Stamina was a lie.** Autopilot logged 100 for a whole round: 17/s out
+   against 26/s back means sprint is free forever, while a printed tip says
+   "stamina is your real limit".
+6. **The flock was one marshmallow.** 13 sheep at the gateway interpenetrated
+   into a single white blob with no individual readable, and the heap filled
+   the bottom of the frame.
+7. **The last head still dies against the fence** (R19-R22 note, still true):
+   the bot penned 3/6 then watched three ewes pin themselves in the 6 m gap
+   between the pen's back wall and the paddock fence for 50 s.
+8. **The windmill is a giant pale cylinder** in the top-right of half the
+   frames - featureless, clipped by the sky, the brightest object on screen.
+9. **Props read as cardboard**: the mud is a hard-edged brown blob, the pen
+   floor spills outside the pen with a polygon edge, and there were dark slabs
+   sitting half-sunk in the sward near the flock.
+10. **Nothing tells you a round has new rules.** The four new rounds needed the
+    player to discover bales and foxes by dying to them.
 
 ### What changed
-- **SWARD LIGHT (1).** `GRASS_EM` is now a real sky/ground bounce, not a hint
-  (noon 0x1e3818 -> 0x3d6a2b, and the same ratio at every time of day), and a
-  clump is lifted 26% towards the tuft palette (+0.02 lightness) instead of 10%,
-  because grass tips catch the light. The field reads as herbage again.
-- **REAL SHOCKWAVES (2, 3).** `ringGeo` is now a textured quad with a soft
-  radial falloff baked into a canvas (a bright core at r=0.82, feathered both
-  ways, plus a wide faint halo). The bark's two waves are additive, 11 m and
-  6.5 m, and gone in a third of a second. The CALL no longer paints a 22 m
-  circle at all - it is a small halo plus a fan of 14 gold motes thrown out
-  towards the flock. The fleece ring got its map back.
-- **NO GROUND MARKER (4).** The dog's ring is deleted; `u.ring` is an empty
-  Object3D so nothing else breaks, and the facing chevron behind the animal took
-  over the old pulse and the stun tint (and is 40% brighter). The dog is readable
-  on its own now that the coat is fixed.
-- **THE DOG READS (5).** `INK` 0x33333f -> 0x4c4d5c and `SOOT` 0x14151c ->
-  0x2b2c36: still black against the sward, but it keeps a lit top plane and the
-  ears/jaw/paws stop being holes. The saddle is a working leather copper
-  (0xa8542a / 0xc97a3e) with a CREAM PIPING edge - a bright thin line on a dark
-  back, which is what makes it read as equipment instead of a red box. The
-  neck collar came down to 0xb0402a.
-- **TREES REBUILT (6, 7).** `trunkParts()` builds a root flare, THREE tapering
-  six-sided trunk segments with a per-segment bark value, a lean, and two bare
-  limbs reaching up into the canopy. Five species palettes, each a real three-tone
-  set (shade / body / sun-lit crown) with per-tree hue jitter; a shade tree is now
-  a dome of low dark lobes with small bright crown lobes on top, so a canopy has
-  volume instead of one flat sticker. Inner "saplings" are 2.0-2.7 m instead of
-  9 m. (An amber species was tried and cut - at 11% it read as fallen croissants.)
-- **GAUGES (8).** Recessed dark tracks with a gold hairline, four etched tick
-  marks, a label scrim, a straw-and-ember stamina fill and a pale slate bark
-  fill; no more rainbow.
-- **CARDS (9).** Every card is now a paper notice: two crossed grain gradients
-  over a warm radial sheet, a double gold rule (an inner `::before` frame), a
-  deeper drop plus an inner bottom shadow so it sits on the meadow.
-- **CHAIN BAR (bonus).** The label sat inside a 9 px bar so CHAIN WINDOW overflowed
-  it and the bar read as a clipped strip under the score. It is 13 px now with a
-  dark track, a light label and 2 px more panel padding.
-- Verified: no console errors in all thirteen passes, including the diagnostic ones
-  and two 26-70 s autopilot rounds that penned 3-6 head.
+- **THE FOX (new enemy, new animal, new fail path).** A russet fox with a white
+  tail-tip and black stockings pads around a **DEN** (earth mound, black mouth,
+  gorse lobes, bones) placed on the far side of the field from the pen. State
+  machine: `lurk` (waits at the den, 13 s + 9 s per fox before it commits) ->
+  `stalk` (takes the sheep FURTHEST from the dog, same fairness rule the magpie
+  uses; slows to 45% if the dog closes inside 7.5 m) -> `carry` (runs for the
+  den at ~5.2 m/s, but it STOPS AND LOOKS if you close inside 11 m - that pause
+  is the player's window) -> `flee`. A bark inside 16 m makes it drop the sheep
+  (+250, "fox driven off the fold"); a sheep that reaches the den is **gone for
+  good** with a LOST! pop and a red toast. Sheep scent a fox inside 9 m and get
+  nervous before it arrives. On the minimap the den is a brown disc with an
+  amber rim and the fox is a hot dot (red while carrying).
+- **HAY BALES AND A STONE TROUGH (new solid obstacle + palette anchor).** Round
+  bales (cylinder, spiral end caps, three binding straps, straw gold) and a
+  stone water trough are scattered through the middle of the field on the new
+  rounds, clear of the pen, the race walls, mud, water, the flock and the dog
+  start. They are SOLID for the sheep (a steering force plus a positional
+  push-out), solid for the dog, solid for the fox, and drawn on the minimap -
+  so "pin a ewe against a bale" is a real tactic, and the straw gold and wet
+  grey stone are the first non-green anchors in the working ground.
+- **FOUR NEW ROUNDS (19-22), 22 rounds and 66 stars now.** *Bales in the Way*
+  (the idea round: six bales, a trough, no predators), *Fox at the Hedge* (the
+  fox round), *The Long Hedge* (two foxes + a bull + a gale at dusk), *The Den
+  Round* (the finale: sixteen head, two foxes, a bull, two wolves, magpies, a
+  gale, eight bales). Round counts, star totals and the title/sub lines are all
+  derived from `LEVELS.length`, so they updated themselves.
+- **THE GOLD TILE IS GONE (1).** The ring falloff is now a narrow band (r=0.78,
+  sigma 0.085), a 10% halo, and an explicit `cut` that drives alpha to zero
+  before r=0.94 - the quad border can no longer be seen at any scale.
+- **SPRINT IS NOW A RESOURCE (5).** 30/s out (a little over three seconds of
+  full tilt), 12/s back, and a dog that drops under 14 has to recover to 40
+  before it can tilt again.
+- **THE LEVEL SELECT STILL FITS.** 22 tiles at six columns ran off the bottom of
+  the card (the last row was half-hidden and unclickable). The grid is eight
+  columns and three rows now, the card is 940 px wide with tighter padding, and
+  the tile name box clips instead of overlapping the number.
+- **BRIEFS AND TAGS (10).** The round brief lists the foxes and the bales as
+  their own chips, and the level-select tags now lead with `fox` / `bales`.
 
-### Still weak (honest list for round 23)
-- **The palette is STILL green-dominant.** The lift fixed the litter but the
-  frame is meadow-green -> tree-green -> hill-green with only the wheat field and
-  the fence for warmth. It needs a real art-direction pass: warmer straw in the
-  dry drifts, a cooler blue-green in the far distance, and a couple of non-green
-  anchors (stone trough, red barn door, hay bales) placed in the working ground.
-- **Tree canopies are still lumpy-spherical.** They read better than R21 but a
-  broadleaf should have a flat-ish underside and an irregular outline; the lobes
-  are all the same size and all convex. Firs are still cones of stacked blobs.
-- **Sheep have no contact darkening.** They have real shadow-map shadows, but a
-  soft ambient-occlusion blob under each animal (and under the dog) would stop
-  the flock looking like it is hovering by a centimetre.
-- **The pause card still covers the dog** (R20 note, untouched) and the card is
-  now nicely styled but still dead-centre over the action.
-- **The sky is still a flat pale band** at the horizon and the distant farm still
-  reads as cardboard cut-outs with hard edges; there is no aerial perspective
-  gradient between the paddock, the tree line and the hills.
-- **The endgame corner bug is untouched** (R21): the last head still dies pinned
-  against the fence with the round timing out.
-- **The camera still cannot show a subject that is behind you** (R21).
-- **Grass may now be slightly too uniform** close to the camera - the near field
-  is a fairly even light green with little large-scale drift. A little more
-  macro colour variation would help.
-- **Stamina is still almost never spent** (R21): sprint may be too cheap to matter.
+### Still weak (honest list for round 24)
+- **The fox is not yet fair at long range.** With the dog 40 m away the first
+  theft can land before the player has any idea a den is on the field. It needs
+  a tell: a yelp / a tail-of-dust when it commits, or a slow "fox" marker on the
+  HUD compass for the first few seconds.
+- **Bales are only on four rounds.** Twelve of the twenty-two rounds still have
+  an empty middle. They should be scattered on most levels from round 6 on.
+- **The flock heap (6) is untouched.** Separation is 1.9 m positionally; a heap
+  of thirteen still reads as one blob at the gateway.
+- **The endgame fence-pin (7) is untouched** - the bot still parked three ewes
+  between the pen's back wall and the paddock fence. `gateAim` needs to prefer
+  the short way round when a rallied sheep is OUTSIDE the pen box.
+- **The windmill (8), the pen-floor spill and the hard-edged mud (9)** are all
+  still there; they are the three ugliest things left in a normal frame.
+- **The dog still reads as a grey donkey from behind** at night and in the
+  golden light - the R22 lift made it grey rather than black-and-white.
+- **No aerial perspective**: the paddock, the tree line and the hills are still
+  three flat bands with no haze gradient between them.
+- The fox has no sound of its own (it uses a generic tone) and no death/dispose
+  path other than `clearEntities`.
