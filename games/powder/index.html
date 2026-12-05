@@ -8,6 +8,9 @@ html,body{margin:0;padding:0;overflow:hidden;background:#0d1626;font-family:'Ari
 #flash{position:fixed;inset:0;pointer-events:none;z-index:7;background:#fff;opacity:0;transition:opacity .12s}
 #spdfx{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;transition:opacity .25s;
  background:radial-gradient(ellipse at 50% 58%,transparent 30%,rgba(150,205,255,.20) 72%,rgba(226,242,255,.46) 100%)}
+/* R18 BIG AIR: a cold gold vignette + a hairline scan of speed while the world is in slow motion */
+#slowfx{position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;transition:opacity .3s;
+ background:radial-gradient(ellipse at 50% 50%,transparent 60%,rgba(150,205,255,.09) 84%,rgba(196,228,255,.19) 100%)}
 .screen{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;
  background:radial-gradient(ellipse at 50% 34%,rgba(6,16,38,.30),rgba(3,8,22,.76) 80%);backdrop-filter:blur(1.5px) saturate(1.16)}
 /* R15: the menu copy sat directly on a bright snow slope and the small lines disappeared. */
@@ -164,13 +167,17 @@ html,body{margin:0;padding:0;overflow:hidden;background:#0d1626;font-family:'Ari
    off screen. Four columns and shorter cards fit a 720 px window with room to spare. */
 /* R13: 14 mountains no longer fit under the title in 720 px, so the grid scrolls inside its own
    box instead of pushing the header and the back button off screen. */
+/* R18: with 17 mountains the grid was being COMPRESSED to fit its max-height — every card lost
+   its stars and best-score line and the name was sliced in half by the row below. Rows are now
+   content-sized and packed to the top, so the box scrolls instead of squashing the cards. */
 #lvGrid{display:grid;grid-template-columns:repeat(4,182px);gap:6px;margin:6px 0;justify-content:center;
+ grid-auto-rows:max-content;align-content:start;align-items:start;
  max-height:min(58vh,470px);overflow-y:auto;overflow-x:hidden;padding:4px 8px;pointer-events:auto;
  scrollbar-width:thin;scrollbar-color:rgba(160,215,255,.5) transparent}
 #lvGrid::-webkit-scrollbar{width:7px}
 #lvGrid::-webkit-scrollbar-thumb{background:rgba(160,215,255,.45);border-radius:4px}
 .lv{background:linear-gradient(180deg,rgba(130,190,245,.22),rgba(8,18,40,.72));border:2px solid rgba(170,215,255,.42);border-radius:16px;
- padding:0 10px 9px;cursor:pointer;color:#fff;transition:transform .1s,box-shadow .1s;overflow:hidden;
+ padding:0 10px 9px;cursor:pointer;color:#fff;transition:transform .1s,box-shadow .1s;overflow:hidden;position:relative;
  box-shadow:0 10px 26px rgba(4,10,24,.5),inset 0 1px 0 rgba(255,255,255,.2)}
 .lv:hover{transform:translateY(-4px) scale(1.03);border-color:#ffd85e;box-shadow:0 16px 34px rgba(4,10,24,.6)}
 .lv.lock{opacity:.85;cursor:default;filter:saturate(.78) brightness(.8)}
@@ -267,6 +274,7 @@ html,body{margin:0;padding:0;overflow:hidden;background:#0d1626;font-family:'Ari
 </style></head>
 <body>
 <div id="c"></div><div id="vig"></div><div id="spdfx"></div><div id="hurt"></div><div id="flash"></div>
+<div id="slowfx"></div>
 <div id="mirror"><span id="mirLbl">&#9888; REAR VIEW</span><span id="mirDist">0m</span></div>
 <div id="hud">
   <div id="rail"><div id="railFill"></div><div id="railRiv"></div><div id="railDot"></div><div id="railFin">&#127937;</div></div>
@@ -309,6 +317,7 @@ html,body{margin:0;padding:0;overflow:hidden;background:#0d1626;font-family:'Ari
   <p style="margin:14px 0"><span class="kbd">&#8592;&#8594;</span>/<span class="kbd">A D</span> carve &nbsp; <span class="kbd">&#8593;</span>/<span class="kbd">W</span> tuck &nbsp; <span class="kbd">SPACE</span> hold = charge ollie<br>
   in the air: <span class="kbd">&#8592;&#8594;</span> spin &nbsp; <span class="kbd">&#8593;&#8595;</span> flip &nbsp; <span class="kbd">SHIFT</span> grab &nbsp; <span class="kbd">R</span> restart</p>
   <p style="color:#a8ccff;font-size:15px">Land square = points &amp; chain &middot; eat the <b style="color:#7ef0ff">flow orbs</b> &middot; clear the three <b style="color:#ffd23e">sector checkpoints</b> for +9 s</p>
+  <p style="color:#ffd9a0;font-size:14px;margin:2px 0 0"><b style="color:#ffd23e">&#9733; BIG AIR RAMPS</b> throw you into slow-mo &mdash; stack spins &nbsp;&middot;&nbsp; <b style="color:#8fd0ff">CREVASSES</b> end the run: ollie them or swing wide</p>
   <p style="color:#e6c8ff;font-size:14px;margin:2px 0 0">&#9876; <b>DUEL</b> mode: a rival races you to the flag &mdash; beat them for <b style="color:#ffd23e">+1500</b>. Duels won: <b id="dwins">0</b></p>
   <div id="startCareer"></div>
   <div class="modeRow" id="modeRow">
@@ -409,6 +418,18 @@ const LEVELS=[
  {name:'Night Gauntlet',  len:1650,slope:.39, time:112,halfW:16, gates:18, treeOn:.75,rockOn:.32, kick:7,powder:2,mogul:1,fog:1,night:1,t2:8200,t3:12200,
   logs:8,ice:6,rail:6,ring:5,boost:4,wind:5,ava:1,
   sky:0x080f22,snow:0xa6c0e8,top:0x01040b,hor:0x1a2f58,sun:0x8fb0ff,el:.3,az:.75,fogc:0x0f1a38,grade:[.96,.99,1.1]},
+ /* ---- R18 — three new mountains on top of two NEW mechanics:
+        CREVASSES (dark rifts torn across the piste — ollie them or swing wide) and
+        BIG AIR RAMPS (a gold launch that throws you 12 m up in slow motion to stack spins). ---- */
+ {name:'Powder Keg',      len:1450,slope:.36, time:100,halfW:20, gates:15, treeOn:.3, rockOn:.18, kick:6,powder:5,mogul:1,fog:0,night:0,t2:7200,t3:10800,
+  logs:3,ice:1,rail:2,ring:4,boost:3,crev:4,big:2,wind:0,ava:0,
+  sky:0x3f95ec,snow:0xffffff,top:0x1268cf,hor:0xa6d6ff,sun:0xffeed4,el:.36,az:-.66,fogc:0xb8daf8,grade:[1.02,1.01,1.0]},
+ {name:'Crevasse Field',  len:1550,slope:.38, time:106,halfW:17, gates:16, treeOn:.42,rockOn:.3, kick:5,powder:2,mogul:1,fog:0,night:0,t2:7800,t3:11400,
+  logs:6,ice:6,rail:3,ring:4,boost:3,crev:8,big:3,wind:2,ava:0,
+  sky:0x2b7ada,snow:0xf7fbff,top:0x0a4fb0,hor:0x93c9f6,sun:0xfff0da,el:.5,az:-.44,fogc:0xaed2f2,grade:[1.0,1.02,1.05]},
+ {name:'Death Ridge',     len:1750,slope:.40, time:118,halfW:16, gates:19, treeOn:.7, rockOn:.36, kick:7,powder:2,mogul:1,fog:1,night:1,t2:9200,t3:13400,
+  logs:9,ice:7,rail:6,ring:5,boost:4,crev:9,big:4,wind:6,ava:1,
+  sky:0x070d1e,snow:0xb4cbf0,top:0x01030a,hor:0x1c3360,sun:0x9cbcff,el:.36,az:.66,fogc:0x111d3c,grade:[.98,.99,1.08]},
 ];
 /* ---- R10 PACING PASS. Measured: mountain 1 is 900 m and the rider covers it in 26-30 s
    against a 72 s clock, so a full run ended with 40 s and a +528 time bonus still on the
@@ -423,7 +444,7 @@ for(const L of LEVELS){
  L.time=Math.round(L.len/26*1.16);
  /* keep feature DENSITY constant while the mountain grows */
  const s=L.len/oldLen;
- for(const k of['kick','powder','boost','ring','rail'])if(L[k])L[k]=Math.round(L[k]*1.25);
+ for(const k of['kick','powder','boost','ring','rail','crev','big'])if(L[k])L[k]=Math.round(L[k]*1.25);
  if(L.logs)L.logs=Math.round(L.logs*1.2);
  if(L.ice)L.ice=Math.round(L.ice*1.2);
  /* stars from the gate economy: 250 a gate, plus tricks, grinds and bonuses */
@@ -1056,13 +1077,15 @@ let logsArr=[],ringsArr=[],boostsArr=[],ices=[],catsArr=[];
 let orbsArr=[],orbsInst=null,orbsHalo=null,orbsGround=null,orbLines=[];
 /* R14 — SECTOR CHECKPOINTS: the mountain is now three acts with a gantry between them. */
 let cpsArr=[];
+/* R18 — CREVASSES and BIG AIR RAMPS. */
+let crevArr=[],bigArr=[];
 
 function disposeWorld(){
  world.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(m.map&&m.map!==SNOWTEX&&m.map!==SPRITE)m.map.dispose();m.dispose()})}});
  while(world.children.length)world.remove(world.children[0]);
  gateObjs=[];kickers=[];obstacles=[];powders=[];
  logsArr=[];ringsArr=[];boostsArr=[];ices.length=0;railsArr=[];catsArr=[];windsArr=[];
- orbsArr=[];orbLines=[];cpsArr=[];orbsInst=null;orbsHalo=null;orbsGround=null;
+ orbsArr=[];orbLines=[];cpsArr=[];orbsInst=null;orbsHalo=null;orbsGround=null;crevArr=[];bigArr=[];
  ava.wall=null;ava.z=-1e5;
 }
 function buildWorld(li){
@@ -1111,7 +1134,10 @@ function buildWorld(li){
  /* R15: the highlight tint was (1,.945,.855) — a 15 % blue cut on the brightest pixels, i.e.
     exactly the snow. Highlights are now almost neutral and the COOL side does the work. */
  gradePass.uniforms.uWarm.value.set(1.0,night?.985:.988,night?.975:.972);
- gradePass.uniforms.uCool.value.set(night?.78:.79,night?.92:.915,1.0);
+ /* R18: the cool split-tone was multiplying the shadow red channel by .79, which pushed every
+    shaded hillside to a saturated poster-paint navy. Softened — the shade still reads cool,
+    it is just no longer a different material from the snow. */
+ gradePass.uniforms.uCool.value.set(night?.84:.88,night?.94:.95,1.0);
  gradePass.uniforms.uTint.value.set(LV.grade[0],LV.grade[1],LV.grade[2]);
  gradePass.uniforms.uSat.value=LV.sat=night?1.24:(foggy?1.10:1.30);
  gradePass.uniforms.uVig.value=night?.78:(foggy?.58:.70);
@@ -1169,10 +1195,16 @@ function buildWorld(li){
  /* R15: lit snow was 0xfffdf3 (a warm cream) which, under the amber key, baked sand into the
     mesh before a single pixel was drawn. Lit snow is now a cool blue-white. */
  /* R16: shade/deep lifted ~35 % — baked dark AND lit dark made the banks pure black-blue. */
- const cSnow=new THREE.Color(night?0xa8c4ee:0xf4faff),cShade=new THREE.Color(night?0x27406e:0x8db2ea),
-       cDeep=new THREE.Color(night?0x121d38:0x4668b0),
+ /* R18 ART PASS — the shaded bank. Measured on screen: every pixel of a north-facing hillside
+    landed at one flat, over-saturated NAVY value, and with uSat 1.30 and the cool split-tone it
+    became a painted blue wall filling a third of every frame. Real snow in shade is lit by the
+    whole sky dome: it is LIGHT and only mildly blue. The shade/deep pair is lifted hard and
+    desaturated, so the bank keeps its form (the geometry octaves still shade it) without turning
+    into a slab of poster paint. */
+ const cSnow=new THREE.Color(night?0xa8c4ee:0xf4faff),cShade=new THREE.Color(night?0x33507f:0xb2cdf2),
+       cDeep=new THREE.Color(night?0x18263f:0x7e9ad2),
        cPow=new THREE.Color(night?0x2f5187:0x8fc0f0),cIce=new THREE.Color(night?0x3f6ea8:0x8fd0f2),
-       cRock=new THREE.Color(night?0x161f33:0x39435c),cRock2=new THREE.Color(night?0x2a3450:0x9aa3b8),
+       cRock=new THREE.Color(night?0x161f33:0x454e63),cRock2=new THREE.Color(night?0x2a3450:0x7b8398),
        _tc=new THREE.Color();
  /* large-scale sun/shade baking: a low sun rakes the rolls, so the piste gets real
     light and shadow bands instead of one flat white sheet */
@@ -1187,7 +1219,7 @@ function buildWorld(li){
   c.lerp(cDeep,clamp((.50-lit)*2.0,0,1)*.50);
   /* long soft ambient-occlusion bands: the piste is groomed between two banks, so the outer
      third of the corridor sits in shadow and the frame gains a natural vignette of snow */
-  c.lerp(cDeep,clamp((Math.abs(x)-LV.halfW*.62)/(LV.halfW*.85),0,1)*.15);
+  c.lerp(cDeep,clamp((Math.abs(x)-LV.halfW*.62)/(LV.halfW*.85),0,1)*.09);
   /* off-piste: a slow, wide cool-out so the boundary never reads as a seam */
   const out=clamp((Math.abs(x)-LV.halfW-8)/46,0,1);
   c.lerp(cShade,out*.28);
@@ -1341,6 +1373,53 @@ function buildWorld(li){
   const x=(rnd()*2-1)*LV.halfW*.5;
   if(nearGateOrKicker(x,z,2))continue;
   boostsArr.push(makeBoost(x,z));
+ }
+ /* ---- R18 NEW HAZARD: crevasses. Never in the first 25 % (learn the mountain first), never
+        on top of a gate, log, rail or kicker — the read must always be "one clean decision". ---- */
+ crevArr.length=0;
+ {
+  const n=LV.crev||0,z0=Math.max(230,LV.len*.25),span=LV.len-z0-150;
+  for(let i=0;i<n;i++){
+   let placed=false;
+   /* a crevasse only reads if the run-up is clean, so a rejected slot is RETRIED at a new z
+      instead of being dropped (the old one-shot version placed 1 of 5 on Powder Keg) */
+   for(let a=0;a<20&&!placed;a++){
+    const z=Math.round(z0+((i+rnd())/Math.max(1,n))*span);
+    const w=11+rnd()*5;
+    const lim=Math.max(0,LV.halfW-w*.5-1.5);
+    const x=Math.round((rnd()*2-1)*lim);
+    let ok=true;
+    for(const l of logsArr)if(Math.abs(z-l.userData.z)<16)ok=false;
+    for(const r of railsArr)if(z>r.userData.z0-16&&z<r.userData.z1+16)ok=false;
+    /* never under a sector gantry — R18 put one 2 m from a rift and the banner ate the frame */
+    for(const f of[.25,.5,.75])if(Math.abs(z-LV.len*f)<48)ok=false;
+    for(const gt of gateObjs)if(z<gt.userData.z+18&&z>gt.userData.z-14)ok=false;
+    for(const k of kickers)if(Math.abs(z-k.userData.z)<20)ok=false;
+    for(const b of bigArr)if(Math.abs(z-b.userData.z)<44)ok=false;
+    for(const c of crevArr)if(Math.abs(z-c.userData.z)<80)ok=false;
+    if(!ok)continue;
+    crevArr.push(makeCrevasse(x,z,w));placed=true;
+   }
+  }
+ }
+ /* ---- R18 NEW MECHANIC: big air ramps. Kept clear of the kicker line so they read as their
+        own feature, and always near the middle where there is room to spin. ---- */
+ bigArr.length=0;
+ for(let i=0;i<(LV.big||0);i++){
+  let placed=false;
+  for(let a=0;a<20&&!placed;a++){
+   const z=Math.round(210+((i+rnd())/Math.max(1,LV.big))*(LV.len-360));
+   let ok=true;
+   for(const k of kickers)if(z>k.userData.z-36&&z<k.userData.z+26)ok=false;
+   for(const gt of gateObjs)if(z<gt.userData.z+32&&z>gt.userData.z-26)ok=false;
+   for(const f of[.25,.5,.75])if(Math.abs(z-LV.len*f)<60)ok=false;
+   for(const c of crevArr)if(Math.abs(z-c.userData.z)<46)ok=false;
+   for(const b of bigArr)if(Math.abs(z-b.userData.z)<170)ok=false;
+   for(const r of railsArr)if(z>r.userData.z0-40&&z<r.userData.z1+40)ok=false;
+   if(!ok)continue;
+   const lim=Math.max(0,LV.halfW-11);
+   bigArr.push(makeBigAir(Math.round((rnd()*2-1)*lim),z));placed=true;
+  }
  }
  /* ---- R14 DIFFICULTY: SLALOM COMBI SECTIONS. Every mountain so far was one gate every 60-90 m,
     so the steering was constant and forgiving. From mountain 4 on, tight combi bands are cut
@@ -2546,6 +2625,110 @@ function makeKicker(x,z){
  }
  g.userData={x,z};world.add(g);return g;
 }
+/* ================= R18 NEW HAZARD — CREVASSES =================
+   Every obstacle so far is something you STEER AROUND (trees, rocks, logs) or TIME (snowcats,
+   wind). A crevasse is a rift torn across the piste: it is dark, it is thin in z, and the only
+   two answers are to swing wide or to COMMIT — hold SPACE and ollie it. It is the first hazard
+   that punishes coasting straight at it with no input, which is what a snowboarder actually
+   fears. Rendered as a terrain-conforming decal (bright torn lips, black-blue throat) plus real
+   3-D lip chunks so it still reads when the sun is behind you. */
+/* Built as opaque vertex-coloured GEOMETRY rather than a transparent decal: a textured quad had
+   to fight the terrain for depth and simply vanished at speed, and the ragged rift line is
+   better done with real vertices anyway. Four rows per column — snow lip, shadowed wall, black
+   throat, shadowed wall, snow lip — with the rift centre and width wandering along x. */
+const CREVCHUNK=new THREE.IcosahedronGeometry(1,0);
+const CREVM=new THREE.MeshStandardMaterial({color:0xe8f2ff,roughness:.85,flatShading:true});
+const CREV_RIM=new THREE.Color(0xeaf4ff),CREV_WALL=new THREE.Color(0x4d7cc0),CREV_DEEP=new THREE.Color(0x01050f);
+function makeCrevasse(x,z,w){
+ const g=new THREE.Group(),dz=7.2,N=18;
+ const pos=[],col=[],idx=[];
+ const rows=5;
+ const OFF=[-1,-.66,0,.66,1];
+ const cLine=[];
+ for(let i=0;i<=N;i++){
+  const t=i/N,cx=x+(t-.5)*w;
+  cLine.push(z+Math.sin(t*7.3+x)*.7+(rnd()-.5)*.7);
+ }
+ for(let i=0;i<=N;i++){
+  const t=i/N,cx=x+(t-.5)*w;
+  /* the rift tapers to nothing at both ends so it ends in snow, not in a rectangle */
+  const taper=Math.sin(Math.min(1,t*3.2)*Math.PI*.5)*Math.sin(Math.min(1,(1-t)*3.2)*Math.PI*.5);
+  const hw=(dz*.5)*(.72+.28*taper);
+  for(let r=0;r<rows;r++){
+   const cz=cLine[i]+OFF[r]*hw;
+   pos.push(cx,terrH(cx,cz)+.30,cz);
+   const c=[CREV_RIM,CREV_WALL,CREV_DEEP,CREV_WALL,CREV_RIM][r];
+   col.push(c.r,c.g,c.b);
+  }
+ }
+ for(let i=0;i<N;i++)for(let r=0;r<rows-1;r++){
+  const a=i*rows+r,b=a+1,c2=(i+1)*rows+r,d=c2+1;
+  idx.push(a,b,c2,b,d,c2);
+ }
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+ geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+ geo.setIndex(idx);geo.computeVertexNormals();
+ const dec=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,
+  polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6}));
+ dec.frustumCulled=false;
+ g.add(dec);
+ /* torn lip chunks on both sides — real geometry so the rift has a silhouette from the air */
+ for(const s of[-1,1])for(let i=0;i<5;i++){
+  const cx=x+(i/4-.5)*w*.9+(rnd()-.5)*.7,cz=z+s*(dz*.5+.1);
+  const m=new THREE.Mesh(CREVCHUNK,CREVM);
+  m.position.set(cx,terrH(cx,cz)-.1,cz);
+  m.scale.set(.34+rnd()*.4,.13+rnd()*.14,.26+rnd()*.3);
+  m.rotation.set(rnd()*.4,rnd()*6.28,rnd()*.4);m.castShadow=true;g.add(m);
+ }
+ /* a cold vapour line sitting in the throat: you can read it from 80 m at night */
+ const glow=new THREE.Mesh(new THREE.PlaneGeometry(w*.92,1.1),new THREE.MeshBasicMaterial({color:0x4fd8ff,
+  transparent:true,opacity:.22,depthWrite:false,blending:THREE.AdditiveBlending}));
+ glow.rotation.x=-Math.PI/2;glow.position.set(x,terrH(x,z)+.4,z);g.add(glow);
+ /* cold vapour standing UP out of the throat: a flat ground decal is almost edge-on from a chase
+    cam 40 m back, and this is what makes the rift readable before the lip is on you */
+ const vap=new THREE.Mesh(new THREE.PlaneGeometry(w*.88,1.7),new THREE.MeshBasicMaterial({color:0xa8e4ff,
+  transparent:true,opacity:.26,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));
+ vap.position.set(x,terrH(x,z)+.85,z);g.add(vap);
+ g.userData={x,z,w,dz,glow,vap};world.add(g);return g;
+}
+/* ================= R18 NEW MECHANIC — BIG AIR RAMPS =================
+   A gold launch ramp. Hit it and the mountain throws you 12 m up: the world drops into SLOW
+   MOTION, the camera pulls back, and the only thing left to do is stack spins and a cork before
+   the ground comes back. It is the one place in the game where the trick economy is the whole
+   level, and it turns every kicker into a decision instead of a free 200 points. */
+const BIGGEO=(function(){const g=rampGeo.clone();g.scale(1.62,1.5,1.62);return g})();
+function makeBigAir(x,z){
+ const g=new THREE.Group();const y=terrH(x,z)-.2;
+ /* R18: the ramp used to be baked near-white snow, so at speed it read as a blank wall filling
+    the frame. It is now a packed amber "park feature" with a visible wooden deck colour, which is
+    both readable from 80 m and clearly not part of the piste. */
+ const M=new THREE.MeshStandardMaterial({map:SNOWTEX,normalMap:SNOWNRM,normalScale:new THREE.Vector2(.4,.4),
+  color:0xe8b877,roughness:.72,side:THREE.DoubleSide});
+ const ramp=new THREE.Mesh(BIGGEO,M);ramp.position.set(x,y,z-6.8);ramp.castShadow=true;ramp.receiveShadow=true;g.add(ramp);
+ const wallM=new THREE.MeshStandardMaterial({color:0xb98a52,roughness:.9,flatShading:true});
+ for(const s of[-1,1]){
+  const w=new THREE.Mesh(new THREE.BoxGeometry(.7,2.0,12),wallM);
+  w.position.set(x+s*8.4,y+.75,z-6.8);w.rotation.x=.19;w.castShadow=true;g.add(w);
+ }
+ /* gold lip + approach chevrons + a light beam so it is findable from the crest */
+ const gold=new THREE.MeshStandardMaterial({color:0xffd76a,emissive:0xffa819,emissiveIntensity:2.2,roughness:.35});
+ const lip=new THREE.Mesh(new THREE.BoxGeometry(17.3,.24,.4),gold);lip.position.set(x,y+3.5,z+.04);g.add(lip);
+ for(const s of[-1,1]){const st=new THREE.Mesh(new THREE.BoxGeometry(.24,.2,13.6),gold);
+  st.position.set(x+s*8.2,y+1.85,z-6.8);st.rotation.x=-.21;g.add(st)}
+ for(let i=0;i<3;i++){
+  const ar=new THREE.Mesh(new THREE.PlaneGeometry(4.6,4.6),new THREE.MeshBasicMaterial({map:chevronTex,transparent:true,
+   color:0xffc84a,opacity:.8,depthWrite:false,blending:THREE.AdditiveBlending}));
+  ar.position.set(x,y+.14,z-15-i*5);ar.rotation.x=-Math.PI/2;g.add(ar);
+ }
+ const beam=new THREE.Mesh(new THREE.CylinderGeometry(.9,1.7,20,10,1,true),new THREE.MeshBasicMaterial({color:0xffc24a,
+  transparent:true,opacity:.07,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+ beam.position.set(x,y+10,z-6);g.add(beam);
+ const ringM=new THREE.Mesh(new THREE.RingGeometry(3.4,4.6,20),new THREE.MeshBasicMaterial({color:0xffd23e,
+  transparent:true,opacity:.45,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+ ringM.rotation.x=-Math.PI/2;ringM.position.set(x,y+3.62,z+.05);g.add(ringM);
+ g.userData={x,z,beam,ring:ringM,lip};world.add(g);return g;
+}
 function makeFinish(x,z,start=false){
  const g=new THREE.Group();const y=terrH(x,z);
  const stripe=(function(){const c=document.createElement('canvas');c.width=c.height=64;const q=c.getContext('2d');
@@ -2804,6 +2987,9 @@ function setMode(d){duelOn=d;
  $('playBtn').innerHTML=d?'&#9876; RACE &#9656;':'RIDE &#9656;';
 }
 let P=null,runT=0,shake=0,hitstop=0,goTimer=0,landT=0,hintT=9;
+/* R18: the big-air slow-motion clock. Counts down in REAL seconds; while it runs the physics
+   step is scaled so the rider hangs in the air and the spin stack becomes readable. */
+let slowT=0;
 let crashT=0,crashSpin=0,crashBounce=0;
 const camPos=new THREE.Vector3(),camLook=new THREE.Vector3(),_look=new THREE.Vector3(),_av=new THREE.Vector3();
 let camRoll=0,camInit=false,camKick=0,tuckFov=0;
@@ -2814,10 +3000,11 @@ function newRun(li){
     charge:0,charging:false,air:0,airMax:0,spin:0,flip:0,grabT:0,grabKey:'',spinV:0,flipV:0,
     score:0,gates:0,missed:0,combo:0,comboT:0,best:0,time:LV.time,finished:false,tricks:0,bails:0,maxCombo:0,
     prevZ:0,inv:0,pow:0,crest:0,wob:0,land:0,grind:null,rings:0,
-    orbs:0,orbStreak:0,orbBest:0,cp:0,cpTimes:[],sectorT:0};
+    orbs:0,orbStreak:0,orbBest:0,cp:0,cpTimes:[],sectorT:0,bigs:0,bigAir:false,bigT:0};
  P.y=terrH(0,0);
  runT=0;shake=0;hitstop=0;goTimer=1.5;landT=0;hintT=9;camInit=false;
  ava.z=-95;ava.t=0;ava.spd=0;ava.gap0=999;ava.gap=999;$('snowfx').style.opacity=0;
+ slowT=0;$('slowfx').style.opacity=0;
  if(ava.cloud){ava.cloud.position.set(0,terrH(0,-95)-2,-95);ava.cloud.visible=true}
  $('avaChip').style.display=LV.ava?'flex':'none';
  /* ---- R13 DUEL ---- */
@@ -2839,7 +3026,8 @@ function newRun(li){
  $('objBar').textContent=levelIdea(LV);
  /* R11: the idea banner sat at the bottom of the screen directly on top of the rider and the
     controls hint. It now sits under the score chips at the top, clear of everything. */
- $('objBar').style.top=(LV.ava?152:104)+'px';$('objBar').style.bottom='auto';
+ /* R18: the "new idea" banner was landing straight on top of the DUEL rival chip at top:96 */
+ $('objBar').style.top=((LV.ava||duelOn)?152:104)+'px';$('objBar').style.bottom='auto';
  $('objBar').style.opacity=1;clearTimeout(window._objT);
  window._objT=setTimeout(()=>$('objBar').style.opacity=0,4200);
  /* rail ticks for every gate */
@@ -2855,6 +3043,9 @@ function newRun(li){
  railsArr.forEach(r=>mk(r.userData.z0,'#7ef0ff'));
  logsArr.forEach(l=>mk(l.userData.z,'#ffd23e'));
  if(typeof catsArr!=='undefined')catsArr.forEach(c=>mk(c.z,'#ff8a3e'));
+ /* R18: crevasses get a dark blue tick, big air ramps a gold one, on the piste map */
+ crevArr.forEach(c=>mk(c.userData.z,'#2f7fff'));
+ bigArr.forEach(b=>mk(b.userData.z,'#ffd23e'));
  /* R14: sector checkpoints get wide amber posts labelled S1..S3 */
  cpsArr.forEach((c,i)=>{const u=c.userData,d=document.createElement('div');
   d.className='tick cp';d.id='cp'+i;d.style.left=clamp(u.z/LV.len,0,1)*100+'%';
@@ -2904,10 +3095,18 @@ function levelIdea(L){
  else if(L.ice)p.push('BLUE ICE patches — steer early');
  if(L.ring>=4)p.push('AIR RINGS — pop through them for style');
  else if(L.ring)p.push('RINGS on the piste — carve through them');
+ if(L.big)p.push('GOLD RAMPS = BIG AIR — slow-mo, stack spins');
+ if(L.crev>=6)p.push('CREVASSES — ollie them (SPACE) or swing wide');
+ else if(L.crev)p.push('CREVASSES ahead — do not ride into them');
  if(L.logs>=4)p.push('SNOWCATS CROSS THE PISTE — swing wide');
  if(L.boost)p.push('GREEN STRIPS = BOOST');
  if(L.mogul&&!p.length)p.push('MOGULS pop you into the air');
- return '◆ '+(p.length?p.slice(0,2).join('  ·  '):'CARVE · POP · CHAIN');
+ /* R18: the two new mechanics are the reason the new mountains exist, so they lead the banner
+    (the avalanche warning keeps the top slot because it is a fail condition). */
+ if(L.ava)p.unshift(p.splice(p.indexOf('THE MOUNTAIN IS COMING DOWN BEHIND YOU'),1)[0]);
+ const lead=p.filter(s=>/BIG AIR|CREVASSE/.test(s)),rest=p.filter(s=>!/BIG AIR|CREVASSE/.test(s));
+ const ord=lead.concat(rest);
+ return '◆ '+(ord.length?ord.slice(0,2).join('  ·  '):'CARVE · POP · CHAIN');
 }
 /* ---------- bonus objectives: three extra goals on every mountain ---------- */
 const BONUS_DEF=[
@@ -2920,6 +3119,8 @@ const BONUS_DEF=[
  {id:'boost',lbl:()=>'&#9654; ALL BOOSTS',get:pl=>boostsArr.length>0&&boostsArr.every(b=>b.userData.done),pts:500},
  {id:'rail',lbl:()=>'&#9644; ALL RAILS',get:()=>railsArr.length>0&&railsArr.every(r=>r.userData.done),pts:800},
  {id:'orbs',lbl:()=>'&#10022; FLOW: 80% OF ORBS',get:pl=>orbsArr.length>0&&(pl.orbs|0)>=Math.ceil(orbsArr.length*.8),pts:700},
+ /* R18: a mountain with gold ramps carries an explicit big-air objective */
+ {id:'big',lbl:()=>'&#9733; ALL BIG AIRS',get:pl=>bigArr.length>0&&(pl.bigs|0)>=bigArr.length,pts:900},
 ];
 let bonusEls=[];
 function setupBonus(){
@@ -2933,6 +3134,7 @@ function setupBonus(){
    .filter(b=>b.id!=='boost'||boostsArr.length>0)
    .filter(b=>b.id!=='rail'||railsArr.length>0)
    .filter(b=>b.id!=='orbs'||orbsArr.length>0)
+   .filter(b=>b.id!=='big'||bigArr.length>0)
    .sort((a,b)=>(b.id==='rail')-(a.id==='rail')))
   .slice(0,3);
  for(const b of list){
@@ -3065,7 +3267,7 @@ function trickNames(){
  return{parts,pts,spinDeg:sd,flipDeg:fd,n,nf};
 }
 function scoreLanding(){
- const pl=P,T=trickNames();
+ const pl=P,T=trickNames(),big=pl.bigAir;
  pl.spin=0;pl.flip=0;pl.grabT=0;pl.spinV=0;pl.flipV=0;pl.air=0;
  /* how square are we landing? */
  const res=((T.spinDeg%180)+180)%180,dev=Math.min(res,180-res);
@@ -3073,13 +3275,24 @@ function scoreLanding(){
  if((T.n>=1&&dev>72)||(T.nf>=1&&fDev>72)||(fRes>0&&fDev>110)){doCrash('BAILED!');return}
  const perfect=T.n>=1&&dev<=20&&(T.nf===0||fDev<=22);
  const sketchy=!perfect&&((T.n>=1&&dev>44)||(T.nf>=1&&fDev>40));
- if(!T.parts.length){pl.airMax=0;return}
+ /* R18: a BIG AIR landing pays for the hang time itself — 300 base plus 220 per half rotation
+    landed, so a 720 with a cork out of the ramp is worth more than four normal kickers. */
+ const bigBonus=big?(300+220*T.n+(T.nf?260:0)):0;
+ if(!T.parts.length){pl.airMax=0;
+  if(big){pl.score+=bigBonus;popText('BIG AIR  +'+bigBonus,pl.x,pl.y+2.6,pl.z,1);sfx.perfect()}
+  return}
  pl.combo=Math.min(pl.combo+1,12);pl.comboT=7;pl.tricks++;pl.maxCombo=Math.max(pl.maxCombo,pl.combo);
  const mult=Math.min(1+.2*(pl.combo-1),3);
- let pts=Math.round(T.pts*mult*(perfect?1.3:sketchy?.55:1));
+ let pts=Math.round(T.pts*mult*(perfect?1.3:sketchy?.55:1))+bigBonus;
  pl.score+=pts;pl.best=Math.max(pl.best,pts);
+ if(big){
+  ring(pl.x,pl.y,pl.z,9,0xffd23e,.7,1.1);ring(pl.x,pl.y,pl.z,14,0xffffff,.8,1.4);
+  spark.burst(pl.x,pl.y+.5,pl.z,40,7,1,.8,.3,.7,3,2);
+  $('flash').style.opacity=.24;setTimeout(()=>$('flash').style.opacity=0,110);
+  shake=Math.max(shake,.5);camKick=.7;sfx.perfect()}
  const nm=T.parts.join(' + ');
- landMsg((perfect?'PERFECT  ':'')+(sketchy?'SKETCHY  ':'')+nm+'  +'+pts,perfect?'#7dff9a':sketchy?'#ffd23e':'#fff');
+ landMsg((big?'★ BIG AIR ·  ':'')+(perfect?'PERFECT  ':'')+(sketchy?'SKETCHY  ':'')+nm+'  +'+pts,
+  big||perfect?'#7dff9a':sketchy?'#ffd23e':'#fff');
  popText('+'+pts,pl.x,pl.y+2.6,pl.z,1);
  if(perfect){ring(pl.x,pl.y,pl.z,2.6,0x7dff9a,.45,.5);sfx.perfect();hitstop=.05;camKick=.6}
  sfx.land(pl.airMax>.9);sfx.trick(Math.min(pl.combo,6));
@@ -3093,6 +3306,8 @@ function scoreLanding(){
 function doCrash(why){
  if(mode!=='play')return;
  mode='crash';crashT=.95;crashSpin=(rnd()<.5?-1:1)*10;P.bails++;P.grind=null;
+ /* R18: a bail in the middle of a big-air hang must not leave the world running at half speed */
+ P.bigAir=false;slowT=0;$('slowfx').style.opacity=0;
  $('airTrick').style.opacity=0;
  $('airTrick').style.opacity=0;$('dial').style.opacity=0;
  for(const b of bonusEls)if(b.def.id==='clean'&&!b.done)b.el.classList.add('lost');
@@ -3148,6 +3363,10 @@ function hitObstacle(pl){
  /* logs: low obstacles you clear with an ollie (or a kicker pop) */
  if(pl.y-gy<1.05)for(const l of logsArr){const u=l.userData;
   if(Math.abs(pl.z-u.z)<1.15&&Math.abs(pl.x-u.x)<u.len/2+.4){doCrash('LOG!');return true}}
+ /* R18: crevasses — a full-depth fall. Only the board counts: if you are anywhere above the lip
+    you are flying over it, which is exactly the skill the feature is testing. */
+ if(pl.y-gy<1.35)for(const c of crevArr){const u=c.userData;
+  if(Math.abs(pl.z-u.z)<u.dz*.5+.2&&Math.abs(pl.x-u.x)<u.w*.5-.4){doCrash('CREVASSE!');return true}}
  return false;
 }
 function update(dt){
@@ -3329,6 +3548,21 @@ function update(dt){
     mist.burst(pl.x,pl.y+.7,pl.z,10,3.5,.93,.96,1,.8,3,2);
     ring(pl.x,pl.y,pl.z,4,0x9fe8ff,.45,.8);shake=Math.max(shake,.3);
    }}
+  /* ---- R18 BIG AIR RAMP: the launch that puts the whole run in slow motion ---- */
+  for(const b of bigArr){const u=b.userData;
+   if(Math.abs(pl.x-u.x)<8.6&&pl.z>u.z-2.4&&pl.z<u.z+1.6&&pl.speed>10&&!P.bigAir){
+    pop(clamp(pl.speed*.92+9,20,34),'bigair');
+    pl.z+=1.2;pl.speed*=1.06;
+    P.bigAir=true;P.bigT=0;slowT=2.6;P.bigs=(P.bigs|0)+1;
+    sfx.jump(1);blip(180,760,.5,'sawtooth',.16);
+    spray.burst(pl.x,pl.y+.4,pl.z,60,10,1,1,1,.8,10,5);
+    mist.burst(pl.x,pl.y+1,pl.z,16,5,.93,.96,1,.9,4,3);
+    ring(pl.x,pl.y+.2,pl.z,7,0xffd23e,.6,1);ring(pl.x,pl.y+.2,pl.z,11,0xffffff,.7,1.2);
+    spark.burst(pl.x,pl.y+1.4,pl.z,26,6,1,.82,.35,.6,2,1.6);
+    shake=Math.max(shake,.6);camKick=.9;
+    showMsg('BIG AIR\nSTACK YOUR SPINS',1.2);
+    $('slowfx').style.opacity=1;
+   }}
   /* mogul crests pop you in the air */
   if(LV.mog&&pl.z>LV.mog[0]&&pl.z<LV.mog[1]&&pl.speed>15&&Math.abs(Math.cos(pl.x*.42))>.35){
    const f0=(pl.prevZ*MOGF-Math.PI/2)/(Math.PI*2),f1=(pl.z*MOGF-Math.PI/2)/(Math.PI*2);
@@ -3390,6 +3624,7 @@ function update(dt){
     spray.burst(pl.x,pl.y+.15,pl.z,10,3.2,1,1,1,.45,7,1.5);
    }
    pl.vy=0;pl.air=0;
+   if(P.bigAir){P.bigAir=false;slowT=0;$('slowfx').style.opacity=0}
   }
   /* live trick readout */
   const at=$('airTrick');
@@ -3738,6 +3973,7 @@ function endRun(win,how){
     top of the screen behind the result panel and looked like a rendering bug. */
  if(finishObj){finishObj.userData.banner.visible=false;finishObj.userData.glow.visible=false}
  $('snowfx').style.opacity=0;
+ slowT=0;$('slowfx').style.opacity=0;if(P)P.bigAir=false;
  $('landTxt').style.opacity=0;$('powder').style.opacity=0;
  $('airTrick').style.opacity=0;$('dial').style.opacity=0;$('gArrow').style.opacity=0;
  $('combo').style.opacity=0;
@@ -3799,6 +4035,9 @@ function endRun(win,how){
  musicStop();$('mirror').style.display='none';$('avaChip').style.display='none';
  const rows=[['GATES',P.gates+'/'+(LV.gateTotal||LV.gates)],['TRICKS',P.tricks],['BEST CHAIN','x'+P.maxCombo]];
  if(ringsArr.length)rows.push(['RINGS',(P.rings|0)+'/'+ringsArr.length]);
+ /* R18: the two new features report on the result panel like everything else does */
+ if(bigArr.length)rows.push(['BIG AIR',(P.bigs|0)+'/'+bigArr.length]);
+ if(crevArr.length)rows.push(['CREVASSES',crevArr.length]);
  if(orbsArr.length)rows.push(['ORBS',(P.orbs|0)+'/'+orbsArr.length]);
  if(boostsArr.length)rows.push(['BOOSTS',boostsArr.filter(b=>b.userData.done).length+'/'+boostsArr.length]);
  rows.push(['BAILS',P.bails]);
@@ -3921,6 +4160,8 @@ function toSelect(){
   const cap='--top:#'+new THREE.Color(L.top).getHexString()+';--sky:#'+new THREE.Color(L.sky).getHexString()+';--snow:#'+new THREE.Color(L.snow).getHexString();
   const tags=[];
   if(L.ava)tags.push('<span class="tg ava">&#9888; AVALANCHE</span>');
+  if(L.big)tags.push('<span class="tg">&#9733; BIG AIR</span>');
+  if(L.crev>=6)tags.push('<span class="tg ice">&#9698; CREVASSES</span>');
   if(L.wind>=4)tags.push('<span class="tg ring">&#8776; CROSSWIND</span>');
   if(L.rail>=4)tags.push('<span class="tg ring">&#9473; RAILS</span>');
   if(L.logs>=8)tags.push('<span class="tg">&#127794; LOG JAM</span>');
@@ -4032,8 +4273,13 @@ function loop(){
  if(mode==='menu'||mode==='select')menuCam(dt);
  else rider.visible=true;
  musicTick();
- update(dt);
- spray.update(dt);mist.update(dt);spark.update(dt);updatePops(dt);animSnow(dt);updateLift(dt);
+ /* R18 BIG AIR slow motion: physics runs at 45 % while the ramp clock burns real seconds, so
+    the hang time is genuinely longer and the spin is legible. UI, snowfall and the lift keep
+    real time so nothing else in the world looks like it is on pause. */
+ const sdt=slowT>0?dt*.45:dt;
+ if(slowT>0){slowT-=dt;if(slowT<=0)$('slowfx').style.opacity=0}
+ update(sdt);
+ spray.update(sdt);mist.update(sdt);spark.update(sdt);updatePops(dt);animSnow(dt);updateLift(dt);
  updateRings(dt);updateOrbMeshes(dt);
  /* R14: checkpoint gantries ghost out as the camera closes on them, exactly like gates */
  for(const c of cpsArr){const u=c.userData;
@@ -4069,6 +4315,15 @@ function loop(){
  }
  /* the next gate gets the beacon */
  if(mode==='play'){const g=nextGate();if(g&&!g.userData.beam.visible)g.userData.beam.visible=true}
+ /* R18: the new features animate on their own clock so they read from a distance */
+ for(const b of bigArr){const u=b.userData;
+  u.beam.material.opacity=.05+.03*(1+Math.sin(runT*2.2+u.z*.05));
+  u.beam.rotation.y=runT*.5;
+  u.ring.material.opacity=.3+.28*(1+Math.sin(runT*4.4))/2;
+  u.ring.scale.setScalar(1+.08*Math.sin(runT*3.2))}
+ for(const c of crevArr){const u=c.userData;
+  const pu=(LV.night?1.6:1)*(.75+.25*Math.sin(runT*2.6+u.z*.07));
+  u.glow.material.opacity=.30*pu;u.vap.material.opacity=(.20+.10*Math.sin(runT*1.7+u.z*.05))*pu}
  placeSun();
  /* R12: the title screen used the gameplay exposure, which is deliberately contrasty and dark
     in the shadows — behind a blurred overlay it read as a muddy purple slab. The menu shots
@@ -4090,6 +4345,7 @@ window.DBG={auto:false,get P(){return P},get mode(){return mode},LEVELS,get LV()
  st(){return{mode,score:P?P.score|0:0,gates:P?P.gates:0,missed:P?P.missed:0,bails:P?P.bails:0,
   z:P?P.z|0:0,len:LV?LV.len:0,t:P?+P.time.toFixed(1):0,spd:P?+(P.speed*3.6).toFixed(0):0,
   air:P?+P.air.toFixed(2):0,tricks:P?P.tricks:0,rings:P?P.rings:0,grind:P&&P.grind?1:0,
+  crev:crevArr.length,big:bigArr.length,bigs:P?P.bigs|0:0,slow:+slowT.toFixed(2),
   fps:+(1/Math.max(1e-3,dtAvg)).toFixed(0)}},
  addScore(n){if(P)P.score+=n},rect(id){const r=$(id).getBoundingClientRect();return[id,r.x|0,r.y|0,r.width|0,r.height|0]},
  cardRect(i){const c=document.querySelectorAll('.lv')[i];if(!c)return null;const r=c.getBoundingClientRect();return[r.x+r.width/2|0,r.y+r.height/2|0]},timeUp(){if(P)P.time=.2},start(i){hideScreens();newRun(clamp(i|0,0,LEVELS.length-1))},
@@ -4100,7 +4356,10 @@ window.DBG={auto:false,get P(){return P},get mode(){return mode},LEVELS,get LV()
  railsInfo(){return railsArr.map(r=>{const u=r.userData;return[Math.round(u.x),Math.round(u.z),u.len,u.done?1:0]})},
  catsInfo(){return catsArr.map(c=>[Math.round(c.z),+c.spd.toFixed(2)])},
  get ava(){return ava},
- get pow(){return powders},get world(){return world}};
+ get pow(){return powders},get world(){return world},
+ get crevs(){return crevArr},get bigr(){return bigArr},
+ tpCre(i){const c=crevArr[i];if(c&&P){P.z=c.userData.z-26;P.x=c.userData.x;P.prevZ=P.z;P.y=terrH(P.x,P.z)}},
+ tpBig(i){const c=bigArr[i];if(c&&P){P.z=c.userData.z-30;P.x=c.userData.x;P.prevZ=P.z;P.y=terrH(P.x,P.z)}}};
 buildWorld(0);
 loop();
 
