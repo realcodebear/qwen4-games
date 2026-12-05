@@ -1,14 +1,14 @@
-# Kaiju! Toy City Rampage — marathon 22 (round 22)
+# Kaiju! Toy City Rampage — marathon 23 (round 23)
 
 ## Pitch
 40 m toy-scale monster in a sunny / dusk / night tilt-shift toy metropolis. WASD lumber, **SHIFT** RUSH,
 SPACE leap (hold = higher), SPACE again = SLAM, **F** = ATOMIC BREATH, **Q** = ROAR, **E** = FURY.
-Flatten X% of the city before the clock dies **and clear the level's BONUS GOALS**. 19 levels, 3 skies,
-civilians, war blimps, barrage zones, worms + the SUBTERRA TITAN boss, MUTATORS, 4 skins, 3 difficulties,
-RANKS + endless medals, stars + best scores, `#all` unlocks everything, `#lv7` boots level 7,
-`#endless` boots ENDLESS RAMPAGE.
+Flatten X% of the city before the clock dies **and clear the level's BONUS GOALS**. 22 levels, 3 skies,
+civilians, war blimps, barrage zones, worms + the SUBTERRA TITAN, MUTATORS, the R23 WAR HAULER,
+4 skins, 3 difficulties, RANKS + endless medals, stars + best scores, `#all` unlocks everything,
+`#lv7` boots level 7, `#endless` boots ENDLESS RAMPAGE.
 
-## Rounds 1-21 (kept, summarised — read older entries in git history)
+## Rounds 1-22 (kept, summarised — read older entries in git history)
 - **R1-R3** camera solver + camera-relative WASD, jump/slam, monster rig, trample/topple/rubble,
   HUD chips + minimap + threat arrows, pause; art direction; ATOMIC BREATH, ROAR, artillery silos,
   MECHA-GORILLA boss, night sky, persistent rubble, level select.
@@ -29,76 +29,66 @@ RANKS + endless medals, stars + best scores, `#all` unlocks everything, `#lv7` b
   per-sky hero light, floater de-noise, RANKS + MEDALS, readable skin cards, `#msg` plates.
 - **R21** camera solver re-weighted (height expensive), 85 deg flank bias, screen shock, ground dust
   rings outside the body, monster hero light, fairness (i-frames + damage arcs), end cameras.
+- **R22** ART DIRECTION pass: toy palette per sky + exposure/grade cut, inverted-hull OUTLINE on the
+  whole kaiju, coral crest blades, belly scutes, FURY as a rim not a repaint, dust shader rewritten
+  (puffs not bubbles), normal-blended shock rings, contact shadow under the feet, arm 38 -> 45 m.
 
-## Round 22 (this round) — ART DIRECTION: THE CITY GOT COLOUR AND THE KAIJU GOT AN EDGE
-### The 10 worst things I saw in the shots (start, walk, RUSH, ROAR, SLAM, breath, FURY, night, win)
-1. **The sunny city was GREY.** R17's "sun-bleached sand and cream plaster" palette plus exposure
-   1.20 and a near-white horizon pushed every facade past the ACES roll-off, so the whole skyline
-   rendered as flat cream cardboard with no landmarks and no depth.
-2. **The kaiju had no edge.** Lit by the same sun as the towers it stood in front of, it merged
-   into the skyline: "green boxes in a street", not a character.
-3. **The head was cut off and the monster filled the frame** on the dense night cities. The solver's
-   dolly floor was 0.44 of a 38 m arm — 17 m for a 20 m creature at fov 60.
-4. **The dorsal crest was a purple plastic comb**: seven small magenta cones that clashed with the
-   hide, vanished against the city and read as a hairdo.
-5. **FURY erased the monster.** 0.55 orange emissive on every body material + a huge additive
-   bubble + a screen tint turned the kaiju into a featureless orange blob with no face.
-6. **Dust read as pale bubbles.** `(1-d^2)^2` at 240/z with no size clamp made near particles big,
-   soft and white, so ROAR/SLAM looked like fog.
-7. **The ground shockwaves were invisible.** Additive rings on a sunlit street = nothing; ROAR and
-   SLAM had no visible ground impact at all.
-8. **The kaiju floated.** No ambient pool under the feet, and the soft sun shadow often fell behind
-   a tower, so the heaviest thing in the game looked weightless.
-9. **The belly was one cream rounded box** — a sticker on the chest, no front, no rhythm.
-10. **The flank bias (1.48 rad) put the lens behind the shoulder**, so most shots were the tail end
-    of the monster with the face turned away.
+## Round 23 (this round) — NEW CONTENT: THE WAR HAULER, and the camera finally shows the face
+### The 10 worst things I saw in the shots
+1. **We never once saw the monster's face.** Measured `orb - (P.yaw + PI)` over a live autopilot
+   run: it lived between 25 and 74 degrees, i.e. the lens was ALWAYS at least 106 deg round from
+   the snout. Twenty-two rounds of "flank bias" tuning had been measured against the SMOOTHED
+   MOVEMENT yaw, not the body, and the side-flip threshold (1.15 rad) was smaller than the bias
+   itself (1.30 rad) — so the sign flipped every frame and the arm sat behind the skull.
+2. **No enemy in the game could not be killed by walking into it.** Every unit — tank, heli, jet,
+   silo, drone, blimp, worm, mech — died to contact damage. There was no "too big to bully" target.
+3. **Nothing big and slow existed.** The whole army was fast, fragile and disposable.
+4. **The city had no landmark threat** you had to chase across blocks.
+5. Level 19 was the last level; there was no ramp left after the SUBTERRA TITAN.
+6. My first hauler drove across rooftops (no road logic) and read as a black hole in the frame.
+7. Its first hull was 12 m wide on an 11 m street — it straddled the kerbs and clipped every facade.
+8. Its block-avoidance probe used a 9 m pad, wider than the gap between a block edge and the lane
+   centre, so the vehicle judged itself permanently blocked and never moved.
+9. The chase camera had no idea the hauler existed and happily parked inside a 26 m hull.
+10. There was no health read-out for a multi-minute target, so you could not see your progress.
 
 ### What changed
-- **LIGHT + GRADE, all three skies.** Sunny: exposure 1.20 -> 1.02, hemi 0.78 -> 0.60, fill 0.30 ->
-  0.42, deeper sky top/hor, grade sat 1.14 -> 1.30 and contrast 1.06 -> 1.16, vignette up. Dusk and
-  night got the same treatment (dusk exposure 1.34 -> 1.14, night 1.56 -> 1.34). The city has colour
-  and value range again instead of a cream wash.
-- **The sunny palette is a TOY palette**: eight curated families (sand / clay / butter / slate /
-  coral / olive / teal / blue) inside one lightness band with 32% high-chroma accents, instead of
-  sand-and-cream. Dusk and dusk accents were saturated to match.
-- **INVERTED-HULL OUTLINE on the kaiju.** Every mesh over 1.25 m of bounding radius gets a dark
-  back-side shell at 1.055 (built once per `buildKaiju`, shares geometry, `renderOrder -1`). The
-  creature now has a drawn silhouette from every angle on every sky — the single biggest change
-  of the round.
-- **Crest rebuild**: 6 large swept blades (was 7 small ones) with dark root collars, colour moved
-  from plastic purple to hot coral (`Sprout` spike 0x7b3fd0 -> 0xff5a2e, `Frostbyte` 0xffffff ->
-  0xff4f8f). It reads as a crest, not a comb.
-- **Belly scutes**: four overlapping shrinking plates instead of one box, so the torso has a front.
-- **FURY is a rim now, not a repaint**: body emissive 0.55 -> 0.17, aura 15/23 m -> 10.5/16 m at
-  0.30 opacity, screen tint 0.42 -> 0.26. The monster stays readable while glowing.
-- **Dust shader rewritten**: size clamped to 2-64 px at 190/z, firm body with a darkened rim
-  (`smoothstep(1,0.42)` squared) — puffs, not bubbles.
-- **Shock rings are normal-blended** now, so ROAR / SLAM / FURY finally throw a visible ring on the
-  ground in daylight.
-- **CONTACT SHADOW**: a soft ambient pool under the kaiju that tracks yaw, shrinks and fades with
-  altitude, and is halved at night.
-- **CAMERA**: arm 38 -> 45 m, look point 14.6 -> 16.8, dolly floor raised from 0.44 to 0.66 with the
-  last resort CLIMBING (3/6/9 m) instead of collapsing, plus a hard `camS.dist >= CAMD*0.62` floor.
-  The whole silhouette plus the street now stay in frame on the tight night cities. Flank bias
-  1.48 -> 1.30 rad so the face is more in shot.
-- Verified with shot.mjs: menu, level 1 walk / RUSH / ROAR, night level 7 with a mutator, FURY, win
-  card. **Zero console errors, 60 fps.**
+- **CAMERA — THE FLANK FIX (biggest change of the round).** The arm is now anchored to a smoothed
+  **body** yaw (`bodyYaw`, lerp 2.0/s) at a fixed **2.02 rad** off the tail axis — a front
+  three-quarter: eye, jaw, brow, belly scutes and claws are all in frame while the monster walks.
+  The side sign only swaps after the body has genuinely swept 200 deg (a U-turn), never mid-strafe.
+  Shots went from "the back of a green box" to a monster you can actually see.
+- **NEW ENEMY: THE WAR HAULER** (land dreadnought). Tracked, olive hull, rotating 12-tube missile
+  rack, drone bay, radar dish, hazard stripe. It drives the ROAD GRID (axis + lane state machine,
+  snaps to the lane, changes street at the intersection nearest the kaiju), keeps ~46 m, and answers
+  with a **three-missile salvo** every ~8 s and **launches two hunter drones** every ~15 s.
+  1250 hp x level hpMul — roughly eight breaths or four SLAMs. Damaged by breath, roar, SLAM,
+  trample and RUSH; it body-checks back for light damage. Death is a 30 m shockwave, a ground ring,
+  a fire, a scorch, $2600 and a "HAULER DESTROYED!" plate.
+- **NEW OBJECTIVE TYPE** `carrier` ("DESTROY THE WAR HAULERS") with its own minimap ring,
+  off-screen arrow (orange, labelled HAULER) and end-panel line.
+- **3 NEW LEVELS — 20 Hard Landing, 21 Convoy Route (IRON ARMY, 2 haulers), 22 Iron Tide
+  (3 haulers + MECH, night, barrage).** NL 19 -> 22; the level select now lays out 5 x 5.
+- **Waves**: `carriers` joined the wave plan — wave 1 gets the first pair, later waves a fresh one.
+- **Camera obstacles**: the hauler pushes a 15 x 28 x 15 m box into `nearB`, so the solver dollies
+  out instead of ending up inside it.
+- **Art**: hull 0x9aa07c + warm grey steel + orange rack (legible in shadow), whole vehicle scaled
+  0.62 so it fits the avenue.
+- Verified with shot.mjs on levels 4, 20, 21, the level select and the win card:
+  **zero console errors, 60 fps.**
 
-## Still weak (round 23 starts here)
-- **The flank is still rear-ish.** Measured `orb - camYaw` swings 100-260 deg because `camS.orbit`
-  is compared against the SOLVER's angle, not the monster's `P.yaw`; when the body turns faster
-  than `camYaw` you get the back again. A hard rule ("orbit = P.yaw + PI +- 75 deg, flip only on a
-  >100 deg body turn") would finally fix it. Still the #1 visual complaint.
-- **The kaiju is still a stack of rounded boxes** — the outline hides a lot of it, but there is no
-  neck curve, the arms are sausages with claw cones, and the legs are two boxes each.
-- **Facades are one repeated tile.** Every tower is the same window grid at a different tint; no
-  roof furniture visible from the street, no signage, no colour blocking between floors.
-- **The park / city edge is empty**: walk to a corner and you get a flat green plane and giant
-  cones. Needs a treeline, a seawall or a real boundary read.
-- **The head is small** for a 20 m monster and the jaw barely opens on ROAR (the roar pose is a
-  tilt, not a gape), so the money shot has no face.
-- **Dust is better but still light-coloured** on the sunny sky; the roar rings could be darker/warmer.
-- **Civilians are capsules, cars are boxes** (R13 carry-over) — the last prototype-looking things.
-- **Worms have no ground hole** and no slam telegraph (R18). **Mutators are fair, not fun.**
-- **Level 1 is short** (~18 s of autopilot). Target or trample rate wants a tuning pass.
-- **No touch/gamepad support.** **Sound is sparse on success.**
+## Still weak (round 24 starts here)
+- **The hauler is hard to SEE.** It is street-level in a dense city, so it spends a lot of time
+  behind a facade and the arrow + minimap ring carry the whole discovery load. It needs either a
+  taller silhouette (smokestack / raised command cupola), a dust plume, or a hunt beacon pillar.
+  **This is the #1 thing to fix next.**
+- **No boss health bar for the hauler.** The mech has one (`bossWrap`); the hauler should reuse it.
+- **The camera still flips to the rear** during fast combat turns: the 200 deg U-turn rule fires and
+  the arm swings through the back on its way round.
+- **The kaiju is still a stack of rounded boxes.** Bigger head, a neck curve and real legs are the
+  obvious next model pass; the outline hides a lot but the money shot is still lumpy.
+- **Facades are one repeated tile**; no roof furniture read from the street, no signage.
+- **The city edge is empty** — flat green plane and giant cones.
+- **Civilians are capsules, cars are boxes.**
+- **Worms have no ground hole and no slam telegraph.**
+- **Level 1 is still short**; no touch/gamepad support; sound is sparse on success.

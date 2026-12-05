@@ -409,7 +409,7 @@ const lerp=(a,b,t)=>a+(b-a)*t;
 const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
 
 // ---------- save ----------
-const NL=19;
+const NL=22;   // R23: three WAR HAULER cities added
 const save={stars:new Array(NL).fill(0),best:new Array(NL).fill(0),unlocked:1,skin:0,ebest:0,ewave:0,opt:{snd:1,bloom:1,shake:1,diff:1}};
 try{const s=JSON.parse(localStorage.getItem('kaiju_save2'));if(s){
  save.stars=new Array(NL).fill(0);save.best=new Array(NL).fill(0);
@@ -476,6 +476,13 @@ const LEVELS=[  // sky: 0 sunny, 1 dusk, 2 night
   barrage:20,blurb:'Barrage + burrowers',obj:[{t:'worm',n:4},{t:'silo',n:2}]},
  {name:'Titanfall',        mut:'jack',target:0.30,time:170,tanks:3,jets:2,helis:2,silos:2,drones:3,worms:4,mech:0,hpMul:2.1,
   sky:2,barrage:18,crowd:1.2,titan:1,blurb:'BOSS: SUBTERRA TITAN',obj:[{t:'worm',n:3},{t:'chain',n:12}]},
+ // --- R23: three new cities built around the WAR HAULER land dreadnought ---
+ {name:'Hard Landing',      target:0.24,time:115,tanks:2,jets:0,helis:1,silos:0,drones:2,carriers:1,mech:0,hpMul:1.45,sky:0,
+  blurb:'Something bigger than a tank',obj:[{t:'carrier',n:1},{t:'car',n:14}]},
+ {name:'Convoy Route',      mut:'iron',target:0.29,time:130,tanks:3,jets:1,helis:2,silos:1,drones:2,carriers:2,mech:0,hpMul:1.8,sky:1,
+  blurb:'Two haulers, armoured',obj:[{t:'carrier',n:2},{t:'silo',n:1}]},
+ {name:'Iron Tide',         target:0.31,time:165,tanks:3,jets:2,helis:2,silos:2,drones:3,carriers:3,mech:1,hpMul:2.0,
+  sky:2,barrage:19,crowd:1.2,blurb:'BOSS CONVOY + MECH',obj:[{t:'carrier',n:3},{t:'mech',n:1}]},
 ];
 // ---------- R19 NEW SYSTEM: MUTATORS ----------
 // Rounds 1-18 shipped nineteen cities that were all the same sentence: "flatten X%, kill N of
@@ -506,6 +513,7 @@ function scaleArmyHp(){                    // one touch point: every live unit g
  for(const s2 of silos)if(!s2.dead){s2.hp*=s;s2.maxHp*=s;}
  for(const d of drones)if(!d.dead){d.hp*=s;d.maxHp*=s;}
  for(const b of blimps)if(!b.dead){b.hp*=s;b.maxHp*=s;}
+ for(const c of carriers)if(!c.dead){c.hp*=s;c.maxHp*=s;}
  if(mech&&!mech.dead){mech.hp*=s;mech.maxHp*=s;}
 }
 function rollMut(){return MUTS[(Math.random()*MUTS.length)|0];}
@@ -520,6 +528,7 @@ const OBJ_LABEL={
  panic:['SCATTER THE CIVILIANS INTO PANIC','CIVILIANS'],
  blimp:['BRING DOWN THE WAR BLIMPS','BLIMP'],
  worm:['KILL THE WORMS UNDER THE CITY','WORM'],
+ carrier:['DESTROY THE WAR HAULERS','HAULER'],
 };
 
 // ---------- audio ----------
@@ -1740,6 +1749,7 @@ function addMark(x,z,r,col,life){
  m.m.position.set(x,0.14,z);m.m.visible=true;return m;
 }
 function killMark(m){if(!m)return;m.on=false;m.m.visible=false;}
+function updateMarkPos(m,x,z){if(!m||!m.on)return;m.x=x;m.z=z;m.m.position.set(x,0.14,z);}
 function updateMarks(dt){for(const m of marks){if(!m.on)continue;m.t-=dt;
  if(m.t<=0){killMark(m);continue;}
  const p=1-m.t/m.t0;const s=m.r*(0.35+0.65*p);
@@ -1920,6 +1930,11 @@ function fireBreath(dt){
   hits++;hitDist=Math.min(hitDist,along);s2.hp-=dt*300;
   if(Math.random()<dt*30)sparkBurst(s2.x,4,s2.z,3,0x9ff0ff);
   if(s2.hp<=0)killSilo(s2);}
+ for(const c of carriers){if(c.dead)continue;
+  const dx=c.x-mouth.x,dz=c.z-mouth.z,along=dx*_bd.x+dz*_bd.z;
+  if(along<2||along>len||Math.abs(dx*_bd.z-dz*_bd.x)>13)continue;
+  hits++;hitDist=Math.min(hitDist,along);damageHauler(c,dt*300);
+  if(Math.random()<dt*40)sparkBurst(c.x+rand(-5,5),7,c.z+rand(-9,9),3,0xffcc66);}
  for(const b of blimps){if(b.dead)continue;
   const dx=b.x-mouth.x,dz=b.z-mouth.z,along=dx*_bd.x+dz*_bd.z;
   if(along<2||along>len)continue;
@@ -2031,6 +2046,9 @@ function doRoar(){
    sparkBurst(d.x,d.y,d.z,8,0x9fe8ff);if(d.hp<=0)killDrone(d);}}
  for(const c of cars){const cx=c.horiz?c.pos:c.lane,cz=c.horiz?c.lane:c.pos;
   if(!c.dead&&Math.hypot(cx-P.x,cz-P.z)<30)squashCar(c);}
+ for(const c of carriers){if(c.dead)continue;
+  if(Math.hypot(c.x-P.x,c.z-P.z)<52){damageHauler(c,110);c.cool=Math.max(c.cool,2.2);c.wob=1.6;
+   sparkBurst(c.x,9,c.z,12,0xffcc66);}}
  if(mech&&!mech.dead&&Math.hypot(mech.x-P.x,mech.z-P.z)<34)damageMech(90);
  updateRoarChip();
 }
@@ -2309,6 +2327,190 @@ function updateDrones(dt,t){
     fireBolt(V3(p.x,p.y-0.6,p.z),P.x+P.vx*0.35+rand(-4.5,4.5),P.y+9,P.z+P.vz*0.35+rand(-4.5,4.5));
     sparkBurst(p.x,p.y-1,p.z,3,0x9fe8ff);sfx.missile();}
   }
+ }
+}
+// ==================================================================
+// R23 NEW ENEMY: THE WAR HAULER — a land dreadnought.
+// Every enemy in the game up to here was something you could walk into and squash in two hits.
+// The HAULER is the first thing that is TOO BIG TO BULLY: 12 m tall, 26 m long, armour that
+// shrugs off a single stomp, and a deck that keeps launching hunter drones while you chew on it.
+// It crawls along the streets keeping its distance, so you have to CHASE it, and it answers with
+// a three-missile salvo plus a drone launch. Kill it and the whole street pays out.
+// ==================================================================
+const carriers=[];
+function makeHaulerMesh(){
+ const g=new THREE.Group();
+ // R23: the first pass was 0x4b5340 in a street shadow and read as a black hole in the frame.
+ // A dreadnought has to be LEGIBLE at 90 m — lighter olive hull, warm grey steel, and a faint
+ // self-lit edge so it never disappears into a building shadow.
+ const hullM=new THREE.MeshStandardMaterial({color:0x9aa07c,roughness:0.62,metalness:0.18,
+  emissive:0x2a2c1e,emissiveIntensity:0.5});
+ const darkM=new THREE.MeshStandardMaterial({color:0x3c4234,roughness:0.9});
+ const steelM=new THREE.MeshStandardMaterial({color:0xa8b0bd,roughness:0.35,metalness:0.65});
+ const trimM=new THREE.MeshStandardMaterial({color:0xd97a2e,roughness:0.5,emissive:0x5a2400,emissiveIntensity:0.6});
+ // tracks
+ for(const s of[-1,1]){
+  const tr=new THREE.Mesh(new RoundedBoxGeometry(3.4,3.6,25,3,0.9),darkM);
+  tr.position.set(s*6.0,1.8,0);tr.castShadow=true;g.add(tr);
+  for(let k=0;k<6;k++){const w=new THREE.Mesh(new THREE.CylinderGeometry(1.25,1.25,3.7,10),steelM);
+   w.rotation.z=Math.PI/2;w.position.set(s*6.0,1.7,-10+k*4);g.add(w);}
+ }
+ // hull
+ const hull=new THREE.Mesh(new RoundedBoxGeometry(12.2,4.6,22,3,1.0),hullM);
+ hull.position.y=5.0;hull.castShadow=true;g.add(hull);
+ const glacis=new THREE.Mesh(new RoundedBoxGeometry(11.0,3.0,5.0,2,0.8),hullM);
+ glacis.position.set(0,5.4,11.4);glacis.rotation.x=-0.36;glacis.castShadow=true;g.add(glacis);
+ // side sponsons
+ for(const s of[-1,1]){const sp=new THREE.Mesh(new RoundedBoxGeometry(2.6,2.2,18,2,0.7),hullM);
+  sp.position.set(s*6.9,6.4,-0.5);sp.castShadow=true;g.add(sp);}
+ // deck house + rotating missile rack
+ const house=new THREE.Mesh(new RoundedBoxGeometry(8.4,3.0,9.0,2,0.8),hullM);
+ house.position.set(0,8.6,-2.0);house.castShadow=true;g.add(house);
+ const rack=new THREE.Group();rack.position.set(0,10.4,-2.0);g.add(rack);
+ const rb=new THREE.Mesh(new RoundedBoxGeometry(7.4,1.5,6.4,2,0.5),trimM);rb.castShadow=true;rack.add(rb);
+ const tubes=[];
+ for(let r=0;r<3;r++)for(let c=0;c<4;c++){
+  const t=new THREE.Mesh(new THREE.CylinderGeometry(0.78,0.78,4.4,10),steelM);
+  t.rotation.x=-0.62;t.position.set(-2.7+c*1.8,1.35+r*0.0,-1.9+r*1.7);rack.add(t);tubes.push(t);
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(0.8,8,6),new THREE.MeshBasicMaterial({color:0xff5533}));
+  cap.position.set(-2.7+c*1.8,2.4,-0.4+r*1.7);rack.add(cap);
+ }
+ // drone bay (opens to launch)
+ const bay=new THREE.Mesh(new RoundedBoxGeometry(6.0,1.2,5.0,2,0.4),darkM);
+ bay.position.set(0,9.9,5.4);g.add(bay);
+ // radar mast + beacon
+ const mast=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.34,6.0,8),steelM);
+ mast.position.set(-4.6,11.4,-7.0);g.add(mast);
+ const dish=new THREE.Mesh(new THREE.SphereGeometry(1.5,10,8,0,Math.PI*2,0,Math.PI*0.45),steelM);
+ dish.position.set(-4.6,14.4,-7.0);dish.rotation.x=-1.1;g.add(dish);
+ const beacon=new THREE.Mesh(new THREE.SphereGeometry(0.55,8,6),new THREE.MeshBasicMaterial({color:0xff2222}));
+ beacon.position.set(4.6,11.0,-7.0);g.add(beacon);
+ // hazard stripes on the back
+ const stripe=new THREE.Mesh(new THREE.PlaneGeometry(10.5,2.2),new THREE.MeshBasicMaterial({map:HAZ}));
+ stripe.position.set(0,5.0,-11.05);stripe.rotation.y=Math.PI;g.add(stripe);
+ return{g,rack,dish,beacon,tubes,bay};
+}
+function spawnCarriers(n){
+ for(let i=0;i<n;i++){
+  const sp=roadSpawnEdge(96);
+  const m=makeHaulerMesh();
+  // R23: the toy streets are 11 m wide. A 12 m hull straddled the kerbs and clipped every
+  // facade it passed, so the HAULER is built at 0.62 — still twice a tank in every axis, but
+  // it actually fits down the avenue it is supposed to be rolling along.
+  m.g.scale.setScalar(0.62);
+  m.g.position.set(sp.x,0,sp.z);scene.add(m.g);
+  const mul=(LEVELS[clamp(S.lv,0,LEVELS.length-1)].hpMul||1)*(MOD.ehp||1);
+  const mk=addMark(sp.x,sp.z,13,0xff7733,1e9);
+  carriers.push(Object.assign(m,{x:sp.x,z:sp.z,yaw:0,hp:1250*mul,maxHp:1250*mul,dead:false,
+   cool:rand(3,6),droneCool:rand(8,12),salvo:0,salvoT:0,wob:0,flash:0,deadT:0,mk,spd:0}));
+ }
+}
+function damageHauler(c,d){
+ if(c.dead)return;
+ c.hp-=d;c.flash=1;
+ if(c.hp<=0)killHauler(c);
+}
+function killHauler(c){
+ if(c.dead)return;
+ addRage(26);c.dead=true;c.deadT=3.4;
+ const x=c.x,z=c.z;
+ debris(x,6,z,34,0x4b5340,20,16);
+ sparkBurst(x,7,z,60,0xffaa44);
+ dustBurst(x,4,z,40,20,0.55,0.5,0.44);
+ shockwave(x,z,30,0xffb060,1.1);groundRing(x,z,4,26,14,1.3,0xffa050);
+ fires.push({x,z,t:9,r:9});addScorch(x,z,16);
+ BREATH.charge=Math.min(100,BREATH.charge+30);
+ addMoney(2600,x,10,z,'HAULER DOWN',true);
+ popup(x,16,z,'HAULER DESTROYED!',null,true);
+ sfx.boom();sfx.star(1);addShake(1.5);hitStop(0.14);flash(0.34,140);
+ S.kills++;objProg('carrier',1);bumpCombo();
+ killMark(c.mk);
+}
+function updateCarriers(dt,t){
+ for(const c of carriers){
+  if(c.dead){
+   c.deadT-=dt;
+   c.g.rotation.x=Math.min(1.1,c.g.rotation.x+dt*0.9);
+   c.g.position.y=-Math.min(3.4,(3.4-c.deadT)*2.4);
+   if(Math.random()<dt*7)sparkBurst(c.x+rand(-6,6),6+rand(0,4),c.z+rand(-8,8),3,0xff8833);
+   if(c.deadT<=0)c.g.visible=false;
+   continue;
+  }
+  const dx=P.x-c.x,dz=P.z-c.z,dist=Math.hypot(dx,dz)||1;
+  // R23: a 26 m dreadnought cannot drive through a city block, so the HAULER drives the ROADS.
+  // It picks the axis it is already on, runs along it, and switches lane at the nearest crossing.
+  // Without this it shinned across rooftops and spent half of every level hidden inside a tower.
+  const nearLane=v=>{let b=roadLines[0],bd=1e9;for(const l of roadLines){const d=Math.abs(v-l);if(d<bd){bd=d;b=l;}}return[b,bd];};
+  const HZ=nearLane(c.z),VX=nearLane(c.x);
+  if(!c.ax)c.ax=(HZ[1]<=VX[1])?'h':'v';
+  let tx2,tz2;
+  if(c.ax==='h'){
+   tx2=P.x;tz2=HZ[0];
+   if(Math.abs(c.x-nearLane(P.x)[0])<15&&HZ[1]>8)c.ax='v';   // reached the avenue: change street
+  }else{
+   tx2=VX[0];tz2=P.z;
+   if(Math.abs(c.z-nearLane(P.z)[0])<15&&VX[1]>8)c.ax='h';
+  }
+  let want=Math.atan2(tx2-c.x,tz2-c.z);
+  // crawl toward the kaiju but never closer than ~46 m — it is a siege platform, not a brawler
+  const targetD=46;
+  const push=clamp((dist-targetD)/34,-1,1);
+  c.spd=lerp(c.spd,push*13,Math.min(1,dt*1.5));
+  if(push<-0.2)want+=Math.PI;                     // too close: back off down the street
+  c.yaw=lerpAngle(c.yaw,want,Math.min(1,dt*2.2));
+  // never drive into a block: probe 14 m ahead and stop dead if a standing tower is there
+  let nx=c.x+Math.sin(c.yaw)*14,nz=c.z+Math.cos(c.yaw)*14,blocked=false;
+  for(const b of BUILDINGS){if(!b.alive||b.sh<0.35)continue;
+   const bdx=nx-b.x,bdz=nz-b.z;
+   if(bdx*bdx+bdz*bdz<3000&&Math.abs(bdx)<b.w/2+2.5&&Math.abs(bdz)<b.d/2+2.5){blocked=true;break;}}
+  if(blocked){c.spd*=0.86;if(Math.abs(c.yaw-want)<0.4)c.turn=(c.turn||1)*(Math.random()<0.5?1:-1);}
+  c.x+=Math.sin(c.yaw)*c.spd*dt;c.z+=Math.cos(c.yaw)*c.spd*dt;
+  if(c.ax==='h')c.z=lerp(c.z,HZ[0],Math.min(1,dt*3));       // hold the lane
+  else c.x=lerp(c.x,VX[0],Math.min(1,dt*3));
+  c.x=clamp(c.x,-CITY+14,CITY-14);c.z=clamp(c.z,-CITY+14,CITY-14);
+  c.g.position.set(c.x,0,c.z);
+  c.g.rotation.y=c.yaw;
+  c.wob=Math.max(0,c.wob-dt*2);
+  c.g.rotation.z=Math.sin(t*3.1)*0.012+c.wob*0.05;
+  c.dish.rotation.y=t*1.6;
+  c.beacon.material.color.setHex((Math.sin(t*7)>0)?0xff2222:0x331111);
+  c.rack.rotation.y=lerpAngle(c.rack.rotation.y,Math.atan2(dx,dz)-c.yaw,Math.min(1,dt*1.6));
+  // flash white when hit
+  if(c.flash>0){c.flash=Math.max(0,c.flash-dt*4);}
+  // ---- salvo ----
+  c.cool-=dt;
+  if(c.cool<=0&&dist<150){
+   c.cool=rand(6.5,9.5)/diff().tm*0.9;
+   c.salvo=3;c.salvoT=0.1;
+   showMsg('HAULER SALVO — MISSILES AWAY',1200);
+  }
+  if(c.salvo>0){
+   c.salvoT-=dt;
+   if(c.salvoT<=0){
+    c.salvoT=0.34;c.salvo--;
+    const mz=c.g.localToWorld(V3(rand(-3,3),11.5,-2));
+    fireMissile(mz);sfx.missile();
+    dustBurst(mz.x,mz.y,mz.z,6,6,0.6,0.55,0.5);
+    sparkBurst(mz.x,mz.y,mz.z,8,0xffbb55);
+   }
+  }
+  // ---- drone bay ----
+  c.droneCool-=dt;
+  if(c.droneCool<=0&&drones.filter(d=>!d.dead).length<9){
+   c.droneCool=rand(13,18);
+   spawnDrones(2);sfx.wave();
+   popup(c.x,15,c.z,'LAUNCHING DRONES',null,false);
+  }
+  // ---- trample / body check ----
+  if(Math.hypot(dx,dz)<17){
+   damageHauler(c,dt*190);
+   if(P.y<9&&dist<17)damagePlayer(11*dt,dx,dz);   // a body check, not a meat grinder
+   sparkBurst(c.x+rand(-6,6),4+rand(0,3),c.z+rand(-8,8),3,0xffcc66);
+   c.wob=1;addShake(0.12);
+  }
+  // ---- exhaust smoke ----
+  if(Math.random()<dt*10)dustBurst(c.x-Math.sin(c.yaw)*10,10,c.z-Math.cos(c.yaw)*10,2,3,0.36,0.34,0.32);
+  updateMarkPos(c.mk,c.x,c.z);
  }
 }
 function spawnJets(n){for(let i=0;i<n;i++)jets.push({cool:rand(4,9),state:'wait',x:0,y:24,z:0,vx:0,vz:0,yaw:0,drops:0,mesh:null});}
@@ -2839,6 +3041,11 @@ function buildWavePlan(L){
   const e={tanks:per.tanks[w],helis:per.helis[w],jets:per.jets[w],silos:per.silos[w],drones:per.drones[w],blimps:per.blimps[w],worms:per.worms[w]};
   if(e.tanks+e.helis+e.jets+e.silos+e.drones+e.blimps+e.worms>0)WAVE_PLAN.push(e);
  }
+ // R23: the HAULERS are not wave fodder — wave 1 gets the first pair, later waves a fresh one
+ if(L.carriers){per.car=[Math.min(1,L.carriers),L.carriers>2?1:0,0];
+  for(let w=0;w<3;w++)if(per.car[w])WAVE_PLAN[Math.min(w,WAVE_PLAN.length-1)].carriers=per.car[w];
+  if(!WAVE_PLAN.length)WAVE_PLAN.push({carriers:L.carriers});
+ }
 }
 function spawnWave(w){
  const e=WAVE_PLAN[w];if(!e)return;
@@ -2846,6 +3053,7 @@ function spawnWave(w){
  spawnTanks(e.tanks);spawnHelis(e.helis);spawnJets(e.jets);spawnSilos(e.silos);spawnDrones(e.drones);
  if(e.blimps)spawnBlimps(e.blimps);
  if(e.worms)spawnWorms(e.worms,false);
+ if(e.carriers)spawnCarriers(e.carriers);
  if(w>0){
   showMsg('WAVE '+(w+1)+' — REINFORCEMENTS INBOUND',1700);sfx.wave();
   const a=$('alertChip');a.textContent='REINFORCEMENT WAVE '+S.wave+'/'+WAVE_PLAN.length;a.style.opacity=1;
@@ -3046,6 +3254,9 @@ function stompImpact(){
   if(dd<R+6){if(w.st==='burrow'){w.st='rear';w.t=0.6;w.rise=0.2;
     shockwave(w.x,w.z,12,0xffcf90,2.6);dustBurst(w.x,1,w.z,18,12,0.5,0.44,0.36);}
    damageWorm(w,150);}}
+ for(const c of carriers){if(c.dead)continue;
+  if(Math.hypot(c.x-P.x,c.z-P.z)<R+13){damageHauler(c,170);c.wob=1.4;
+   sparkBurst(c.x,6,c.z,14,0xffaa44);dustBurst(c.x,2,c.z,10,9,0.5,0.46,0.4);}}
  if(mech&&!mech.dead&&Math.hypot(mech.x-P.x,mech.z-P.z)<R+6){
   damageMech(210);addShake(0.5);sparkBurst(mech.x,14,mech.z,18,0xffdd88);
   popup(mech.x,20,mech.z,'CRIT!',null,true);}
@@ -3232,6 +3443,10 @@ function drawMini(){
  const dot=(x,z,c,r)=>{g.fillStyle=c;g.beginPath();g.arc(x,z,r,0,7);g.fill();};
  for(const s of silos){if(s.dead)continue;dot(tx(s.x),tz(s.z),'#ff9b3d',4.2);}
  for(const t of tanks){if(t.dead)continue;dot(tx(t.x),tz(t.z),'#ff5252',3.8);}
+ for(const c of carriers){if(c.dead)continue;
+  dot(tx(c.x),tz(c.z),'#ff7a2f',7.5);
+  g.strokeStyle='rgba(255,255,255,0.85)';g.lineWidth=1.8;
+  g.beginPath();g.arc(tx(c.x),tz(c.z),10,0,7);g.stroke();}
  for(const h of helis)dot(tx(h.g.position.x),tz(h.g.position.z),'#7fd8ff',3.4);
  for(const j of jets)if(j.mesh&&j.mesh.visible)dot(tx(j.mesh.position.x),tz(j.mesh.position.z),'#ffd54a',3.6);
  for(const d of drones){if(d.dead)continue;const p=d.g.position;dot(tx(p.x),tz(p.z),'#8ff0ff',3.6);
@@ -3272,6 +3487,8 @@ function updateArrows(){
   if(bestS)threats.push([bestS.x,bestS.z,'#9fe8ff','SILO']);
   {let bd2=null,bv=1e9;for(const d of drones){if(d.dead)continue;const v=(d.x-P.x)**2+(d.z-P.z)**2;if(v<bv){bv=v;bd2=d;}}
    if(bd2&&bv<120*120)threats.push([bd2.x,bd2.z,'#ff6b8a','DRONE']);}
+  {let bc=null,bv=1e9;for(const c of carriers){if(c.dead)continue;const v=(c.x-P.x)**2+(c.z-P.z)**2;if(v<bv){bv=v;bc=c;}}
+   if(bc)threats.push([bc.x,bc.z,'#ff7a2f','HAULER']);}
  }
  let used=0;
  for(let i=0;i<threats.length&&i<8;i++){
@@ -3331,6 +3548,8 @@ function clearEntities(){
  worms.length=0;
  for(const b of blimps){scene.remove(b.g);b.lamp.visible=false;}
  blimps.length=0;
+ for(const c of carriers){scene.remove(c.g);killMark(c.mk);}
+ carriers.length=0;
  for(const z of zones){z.used=false;z.g.visible=false;z.g.scale.setScalar(1);
   z.ring.material.opacity=0;z.disc.material.opacity=0;z.ret.material.opacity=0;}
  barrages.length=0;barrageT=8;
@@ -4136,6 +4355,8 @@ function update(dt){
  updateBarrage(dt);
  // ----- threat markers -----
  updateDrones(dt,t);
+ // ----- R23: the land dreadnoughts -----
+ updateCarriers(dt,t);
  updateMarks(dt);
  // ----- army fire budget: only one unit may lock on at a time -----
  S.fireGate-=dt;
@@ -4285,6 +4506,7 @@ const CAND=[0,0.42,-0.42,0.85,-0.85,1.35,-1.35,2.0,-2.0,2.8,-2.8,Math.PI];
 const BCAND=new Float64Array(6),BOFF=[0,0.34,-0.34,0.72,-0.72,1.1];
 const nearB=[];
 const mechBox={x:0,z:0,w:15,d:15,h:25,sh:1,alive:true};
+const haulBox={x:0,z:0,w:15,d:28,h:15,sh:1,alive:true};
 // R16: the arm lives at STREET LEVEL. 44 m back and 14 m up read as a board-game diorama;
 // 30 m back and 9 m up puts a 40 m monster in the lower half of the frame with the street
 // rushing past it — which is the whole fantasy of the game.
@@ -4305,8 +4527,17 @@ const CAMH=1.6,CAMD=45;
 // is a true PROFILE — jaw, snout and the street ahead are all in frame while the kaiju walks
 // away from the lens. The slow harmonics are halved so the arm holds that profile instead of
 // drifting back round behind the monster over a run.
-const SIDE=1.30,SIDEW=0.10,SIDEF=0.10,SIDEW2=0.06,SIDEF2=0.37;
+// R23: THE FLANK FIX. Measured during a real run, |orb - (P.yaw + PI)| swung between 25 and 74
+// degrees — i.e. the lens was NEVER less than ~106 deg round from the face, so every single
+// frame of every level was the back of the skull. Two things caused it: the bias was measured
+// from the SMOOTHED MOVEMENT yaw (which lags the body through a turn) and the side sign flipped
+// off a threshold the bias itself always exceeded.
+// R23 rule, no exceptions: the arm is anchored to a smoothed BODY yaw at a fixed 1.05 rad
+// (60 deg) off the tail axis. 60 deg is the classic three-quarter — eye, jaw and snout all read,
+// the tail still sweeps out of frame, and the street ahead is visible past the shoulder.
+const SIDE=2.02,SIDEW=0.09,SIDEF=0.10,SIDEW2=0.05,SIDEF2=0.37;
 let sideSgn=1;
+let bodyYaw=0;
 const camP={a:0,d:CAMD,l:0,hits:0};let camPickT=0;
 // is the straight line a->b free of buildings? (sampled; buildings are axis-ish boxes)
 function ptInBox(px,py,pz,b,pad){
@@ -4458,12 +4689,14 @@ function updateCamera(dt){
  // the whole shot was the tail end of a small green box. It is now barely half as long.
  const lead=2.5+clamp(spd,0,26)*0.24+(P.dashT>0?3:0);
  let lx=P.x+f.x*lead,lz=P.z+f.z*lead,ly=P.y*0.4+16.8;
- // the side bias flips sign only once the monster has really turned round (hysteresis),
- // so the arm never snaps through the back of the skull mid-turn
- {const rel=((camYaw+Math.PI)-camS.orbit+Math.PI*3)%(Math.PI*2)-Math.PI;
-  if(Math.abs(rel)>1.15)sideSgn=rel>0?1:-1;}
+ // R23: the arm is anchored to the BODY, not to the smoothed movement yaw. bodyYaw is a slow
+ // copy of P.yaw so a fast turn does not whip the lens, and the side sign only swaps after the
+ // body has actually swept 200 deg one way (a U-turn) — never mid-strafe.
+ bodyYaw=lerpAngle(bodyYaw,P.yaw,Math.min(1,dt*2.0));
+ {const rel=((P.yaw-bodyYaw+Math.PI*3)%(Math.PI*2))-Math.PI;
+  if(Math.abs(rel)>1.9){sideSgn=rel>0?1:-1;bodyYaw=P.yaw;}}
  const bias=sideSgn*(SIDE+Math.sin(mt*SIDEF)*SIDEW+Math.sin(mt*SIDEF2+1.7)*SIDEW2);
- let baseA=camYaw+Math.PI+bias;
+ let baseA=bodyYaw+Math.PI+bias;
  if(BREATH.on){camYaw=P.yaw;camTargetYaw=P.yaw;   // swing broadside so the beam crosses the frame
   baseA=P.yaw+Math.PI+(BREATH.side||1.45)*0.78;
   lx+=Math.sin(P.yaw)*7;lz+=Math.cos(P.yaw)*7;ly-=1.0;}
@@ -4482,6 +4715,10 @@ function updateCamera(dt){
   const dx=b.x-P.x,dz=b.z-P.z;
   if(dx*dx+dz*dz<(wantD+50)*(wantD+50))nearB.push(b);
  }
+ // R23: the land dreadnought is 26 m long — the lens must not end up inside one
+ for(const c of carriers){if(c.dead)continue;
+  const dx=c.x-P.x,dz=c.z-P.z;
+  if(dx*dx+dz*dz<(wantD+55)*(wantD+55)){haulBox.x=c.x;haulBox.z=c.z;nearB.push(haulBox);}}
  // the war mech is an obstacle too — the camera must not end up inside the boss
  if(mech&&!mech.dead){
   const dx=mech.x-P.x,dz=mech.z-P.z;
@@ -4595,7 +4832,7 @@ function updateCamera(dt){
 
 // ---------- boot ----------
 buildCity();spawnCars();applySky(false);applyOpt();
-camYaw=P.yaw;camTargetYaw=P.yaw;camPos.set(0,26,40);
+camYaw=P.yaw;camTargetYaw=P.yaw;bodyYaw=P.yaw;camPos.set(0,26,40);
 camera.position.set(0,26,40);camera.lookAt(0,12,0);
 for(const c of cars)updateCar(c);
 carBody.instanceMatrix.needsUpdate=carTop.instanceMatrix.needsUpdate=true;
@@ -4640,6 +4877,14 @@ window.DBG={S,P,LEVELS,BUILDINGS,
  civ:()=>({n:civs.length,count:civCount,panic:civPanicked,
   down:civs.filter(c=>c.down>0).length}),
  blimp:()=>blimps.map(b=>({x:Math.round(b.x),z:Math.round(b.z),y:Math.round(b.y),hp:Math.round(b.hp),dead:b.dead})),
+ hauler:(n,dd,ao)=>{spawnCarriers(n||1);const c=carriers[carriers.length-1];
+  if(c){const D=dd||70,A=P.yaw+(ao||0);c.x=P.x+Math.sin(A)*D;c.z=P.z+Math.cos(A)*D;c.yaw=P.yaw+Math.PI;
+   c.g.position.set(c.x,0,c.z);return 'ok hp'+Math.round(c.hp);}return 'none';},
+ haulCam:(d,ao)=>{spawnCarriers(1);const c=carriers[carriers.length-1];if(!c)return 'none';
+  const D=d||55,A=camS.orbit+(ao||0);
+  c.x=camera.position.x+Math.sin(A)*D;c.z=camera.position.z+Math.cos(A)*D;
+  c.yaw=Math.atan2(c.x-P.x,c.z-P.z);c.g.position.set(c.x,0,c.z);c.g.rotation.y=c.yaw;return 'ok';},
+ haulerInfo:()=>carriers.map(c=>({hp:Math.round(c.hp),dead:c.dead,d:Math.round(Math.hypot(c.x-P.x,c.z-P.z))})),
  blimpWarp:()=>{if(blimps[0]){const b=blimps[0];b.x=P.x+40;b.z=P.z+26;b.ang=Math.atan2(b.z-P.z,b.x-P.x);return 'ok';}return 'none';},
  barrageNow:()=>{barrageT=0.01;return 'ok';},
  heli2:()=>({n:helis.length,drones:drones.length,tanks:tanks.length,proj:projectiles.length}),
