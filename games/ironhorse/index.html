@@ -68,8 +68,15 @@ canvas{display:block;position:fixed;inset:0}
 #hint{position:fixed;bottom:74px;left:50%;transform:translateX(-50%);z-index:4;font-size:15px;
   font-weight:bold;color:#ffe9c2;text-shadow:0 2px 4px #000;opacity:0;transition:opacity .3s}
 #pop{position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden}
-.pp{position:absolute;font-size:22px;font-weight:bold;color:#ffd166;
-  text-shadow:0 3px 0 #6b2b00,0 0 12px rgba(255,140,0,.7);white-space:nowrap;transform:translate(-50%,-50%)}
+/* ROUND 7: score pop-ups get a dark brass pill so they stay readable over a sunlit cliff
+   as well as over shadow, and a slight outward tilt so they read as stamped, not typed. */
+.pp{position:absolute;font-size:19px;font-weight:bold;color:#ffd98a;letter-spacing:.6px;
+  padding:2px 10px 3px;border-radius:14px;
+  background:linear-gradient(rgba(28,12,4,.80),rgba(12,5,2,.72));
+  border:1px solid rgba(255,190,110,.42);
+  text-shadow:0 2px 0 #4a1c00,0 0 10px rgba(255,140,0,.55);
+  box-shadow:0 3px 8px rgba(0,0,0,.5);
+  white-space:nowrap;transform:translate(-50%,-50%)}
 #edge{position:fixed;z-index:4;pointer-events:none;font-size:26px;color:#7ce38b;
   text-shadow:0 0 10px #000;display:none}
 .screen{position:fixed;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;
@@ -88,18 +95,20 @@ button{font-family:inherit;font-size:20px;font-weight:bold;letter-spacing:1px;co
 button:hover{filter:brightness(1.08)}
 button:active{transform:translateY(3px);box-shadow:0 2px 0 #7a2d06}
 button.sm{font-size:15px;padding:8px 16px}
-#lvls{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:14px 0;max-width:1000px}
-.lv{background:rgba(30,15,7,.85);border:3px solid #a8551f;border-radius:12px;padding:9px 6px;cursor:pointer}
+/* ROUND 7: the grid overflowed 720p and clipped row 3. Cards are now compact enough that
+   all fourteen fit without scrolling, and the star line reads as a plain target score. */
+#lvls{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:10px 0;max-width:1010px}
+.lv{background:rgba(30,15,7,.88);border:2px solid #a8551f;border-radius:10px;padding:7px 6px;cursor:pointer}
 .lv:hover{border-color:#ffd166}
 .lv .n{font-size:11px;letter-spacing:1px;color:#ffcf8f}
-.lv .t{font-size:14px;font-weight:bold;margin:2px 0 4px;color:#fff4de;line-height:1.15}
-.lv .st{font-size:16px;letter-spacing:2px;color:#ffd166}
+.lv .t{font-size:13.5px;font-weight:bold;margin:2px 0 3px;color:#fff4de;line-height:1.15}
+.lv .st{font-size:14px;letter-spacing:2px;color:#ffd166}
 .lv .st .off{color:#5c3a22}
 .lv.lock{opacity:.45;cursor:not-allowed}
 .lv.endless{border-color:#7ce38b;background:rgba(14,34,20,.9)}
 .lv.endless .t{color:#c9ffd4}
-.lv .tip{font-size:10px;line-height:1.35;color:#e0c39a;margin-top:5px;opacity:.85}
-#lvls{grid-template-columns:repeat(5,1fr);gap:8px;max-height:62vh;overflow-y:auto;padding:4px}
+.lv .tip{font-size:9.5px;line-height:1.3;color:#dcc09a;margin-top:4px;opacity:.9;
+  min-height:34px}
 #stars{font-size:58px;letter-spacing:10px;color:#ffd166;text-shadow:0 4px 0 #7a2d06,
   0 0 26px rgba(255,180,70,.55);margin:6px 0}
 #stars .off{color:#b08c58;text-shadow:0 3px 0 #2a1204;opacity:.85}
@@ -382,10 +391,17 @@ const GradeShader={
     '  c.r=texture2D(tDiffuse,vUv+d*ca).r;',
     '  c.g=texture2D(tDiffuse,vUv).g;',
     '  c.b=texture2D(tDiffuse,vUv-d*ca).b;',
-    // warm the highlights, cool the shadows a touch (a cheap split-tone)
+    /* ROUND 7: a real split-tone instead of "multiply everything warm". Highlights get the
+       sunset warmth, shadows get pushed to blue-slate, and an S-curve plus a saturation
+       lift give back the contrast the warm wash was eating. */
     '  float l=dot(c,vec3(0.299,0.587,0.114));',
-    '  c=mix(c,c*uWarm,smoothstep(0.45,1.1,l)*0.35);',
-    '  c=mix(vec3(l),c,1.04);',
+    '  float hi=smoothstep(0.42,1.05,l);',
+    '  float lo=1.0-smoothstep(0.0,0.42,l);',
+    '  c=mix(c,c*uWarm,hi*0.34);',
+    '  c=mix(c,c*vec3(0.80,0.90,1.16),lo*0.40);',
+    '  c=mix(vec3(l),c,1.16);',                                  // saturation
+    '  c=clamp(c,0.0,1.6);',
+    '  c=mix(c,c*c*(3.0-2.0*c),0.28);',                          // S-curve contrast
     '  c*=1.0-r*0.55*uAmt;',
     // dither hard: without it the smooth sky gradient bands into coloured arcs at the frame edge
     '  float dz=hash(vUv*vec2(1280.0,720.0)+fract(uT)*1.37)-0.5;',
@@ -441,40 +457,42 @@ const ROCKTEX=rockTex();
 function wallTex(){
   const N=512;const c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d');
   x.fillStyle='#9c8878';x.fillRect(0,0,N,N);
-  // pitted base: soft blotches at several scales (kept near-neutral so the
-  // per-level wallTint owns the hue and the warm train always separates from it)
-  for(let i=0;i<900;i++){
-    const r=rnd(2.5,30),g=x.createRadialGradient(0,0,0,0,0,r);
-    const tn=rndi(0,1)?'rgba(58,54,62,':'rgba(238,226,210,';
-    g.addColorStop(0,tn+rnd(.05,.18).toFixed(2)+')');g.addColorStop(1,tn+'0)');
+  /* ROUND 7: the old 900 big soft blobs turned every cliff into polished marble / wood
+     grain. Pitting has to be fine-grained and low contrast; the *strata* carry the read. */
+  for(let i=0;i<1500;i++){
+    const r=rnd(1.2,9),g=x.createRadialGradient(0,0,0,0,0,r);
+    const tn=rndi(0,1)?'rgba(58,54,62,':'rgba(240,230,216,';
+    g.addColorStop(0,tn+rnd(.03,.11).toFixed(2)+')');g.addColorStop(1,tn+'0)');
     x.save();x.translate(rnd(0,N),rnd(0,N));x.fillStyle=g;x.beginPath();x.arc(0,0,r,0,7);x.fill();x.restore();
   }
-  // wavy sedimentary beds — wavy edges + wrap copies kill the corduroy read
+  // ROUND 7: sedimentary beds. Nearly flat, wide and hard-edged — the old wavy version
+  // read as wood grain. Real strata are straight, thin, and stacked.
   const band=(y0,h,amp,fr,ph,dark,a)=>{
-    x.fillStyle=dark?'rgba(52,48,58,'+a.toFixed(2)+')':'rgba(246,236,220,'+a.toFixed(2)+')';
-    const yv=px=>y0+Math.sin(px/N*6.283*fr+ph)*amp+Math.sin(px/N*6.283*fr*2.7+ph*2.1)*amp*0.45;
+    x.fillStyle=dark?'rgba(46,42,52,'+a.toFixed(2)+')':'rgba(250,242,228,'+a.toFixed(2)+')';
+    const yv=px=>y0+Math.sin(px/N*6.283*fr+ph)*amp*0.5+Math.sin(px/N*6.283*fr*2.7+ph*2.1)*amp*0.22;
     x.beginPath();
     for(let px=0;px<=N;px+=8){if(px)x.lineTo(px,yv(px));else x.moveTo(px,yv(px));}
     for(let px=N;px>=0;px-=8)x.lineTo(px,yv(px)+h+Math.sin(px*0.11+ph)*1.6);
     x.closePath();x.fill();
   };
-  for(let b=0;b<34;b++){
-    const y0=rnd(0,N),h=rnd(5,30),amp=rnd(2,10),fr=rndi(1,3),ph=rnd(0,6.3),
-          dark=Math.random()<0.6,a=rnd(.07,.24);
+  for(let b=0;b<20;b++){
+    const y0=rnd(0,N),h=rnd(14,46),amp=rnd(1.5,5.0),fr=rndi(0,2),ph=rnd(0,6.3),
+          dark=Math.random()<0.62,a=rnd(.10,.28);
     for(const o of [-N,0,N])band(y0+o,h,amp,fr,ph,dark,a);
     if(Math.random()<0.45){ // lit ledge lip with a shadow underneath
       for(const o of [-N,0,N]){band(y0+o+h,h*0.2,amp,fr,ph,false,rnd(.09,.2));
         band(y0+o+h*1.3,h*0.45,amp,fr,ph,true,rnd(.05,.14));}
     }
   }
-  // vertical erosion fractures — what makes a cliff read as a cliff
+  // ROUND 7: far fewer, far bolder vertical fractures. 70 hairlines made the cliff look
+  // like corduroy; a dozen dark seams make it look like sandstone.
   for(let pass=0;pass<2;pass++){
-    for(let i=0;i<(pass?34:70);i++){
-      x.strokeStyle=pass?'rgba(255,244,224,'+rnd(.05,.16).toFixed(2)+')'
-                        :'rgba(34,30,40,'+rnd(.12,.36).toFixed(2)+')';
-      x.lineWidth=rnd(0.9,3.2);
-      x.beginPath();let px=rnd(0,N),py=rnd(-40,N);x.moveTo(px,py);
-      for(let j=0;j<9;j++){px+=rnd(-6,6);py+=rnd(12,46);x.lineTo(px,py);}
+    for(let i=0;i<(pass?6:11);i++){
+      x.strokeStyle=pass?'rgba(255,246,228,'+rnd(.05,.13).toFixed(2)+')'
+                        :'rgba(38,32,42,'+rnd(.20,.46).toFixed(2)+')';
+      x.lineWidth=rnd(2.4,6.5);
+      x.beginPath();let px=rnd(0,N),py=rnd(-60,N);x.moveTo(px,py);
+      for(let j=0;j<9;j++){px+=rnd(-4,4);py+=rnd(20,60);x.lineTo(px,py);}
       x.stroke();
     }
   }
@@ -616,6 +634,12 @@ function applyPal(pal){
   sunSprite.scale.setScalar(night?26:34);
   sunHalo.material.color.set(pal.hor);
   sunHalo.material.opacity=night?0.11:0.16;
+  /* ROUND 7: derive two rock colours from the level palette instead of one muddy tint
+     mirrored on both cliffs. The sun sits at -x, so the s=-1 face is the lit one: warm
+     sandstone pulled from `rock`, the shaded face pushed cool toward the sky bounce. */
+  const _rc=new THREE.Color(pal.rock),_warm=new THREE.Color(pal.rimCol),_cool=new THREE.Color(pal.hemiSky);
+  pal.wallLit=_rc.clone().lerp(_warm,0.34).multiplyScalar(0.74).getHex();
+  pal.wallShade=_rc.clone().lerp(_cool,0.44).multiplyScalar(0.70).getHex();
   for(const t of TINT)t.m.color.set(t.c(night,pal));
   if(gradePass)gradePass.uniforms.uWarm.value.set(pal.hor);
   if(M.rock)M.rock.color.set(pal.rock);
@@ -823,9 +847,13 @@ function woodTex(){
 const WOOD=woodTex();
 function hazTex(){
   const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');
-  x.fillStyle='#f2c033';x.fillRect(0,0,64,64);
-  x.strokeStyle='#2a1a10';x.lineWidth=11;
-  for(let i=-64;i<128;i+=26){x.beginPath();x.moveTo(i,0);x.lineTo(i+64,64);x.stroke();}
+  // ROUND 7: a weathered painted stripe, not caution-tape yellow. Desaturated ochre with
+  // worn charcoal so it reads at speed without screaming.
+  x.fillStyle='#c8973c';x.fillRect(0,0,64,64);
+  for(let i=0;i<90;i++){x.fillStyle='rgba(70,50,28,'+rnd(.05,.2).toFixed(2)+')';
+    x.fillRect(rnd(0,64),rnd(0,64),rnd(2,12),rnd(1,4));}
+  x.strokeStyle='#241a12';x.lineWidth=9;
+  for(let i=-64;i<128;i+=22){x.beginPath();x.moveTo(i,0);x.lineTo(i+64,64);x.stroke();}
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;return t;
 }
 M.haz.map=hazTex();
@@ -866,46 +894,55 @@ G.wheel.rotateZ(Math.PI/2);
 const SPAN=760;
 const decor=[];
 function addDecor(o){decor.push(o);scene.add(o);}
-const FLOOR=-58;
+const FLOOR=-40;
 /* deterministic value noise so the canyon relief is stable and organic */
 const nh=x=>{const s=Math.sin(x*127.1)*43758.5453;return s-Math.floor(s);};
 function vn(x){const i=Math.floor(x),f=x-i,u=f*f*(3-2*f);return nh(i)*(1-u)+nh(i+1)*u;}
 function fbm(x){return vn(x)*0.55+vn(x*2.7+11.3)*0.28+vn(x*6.1+31.7)*0.17;}
-const Z0=-300,Z1=1900,WALLX=64;
+const Z0=-300,Z1=1900,WALLX=27;
+/* ROUND 7: the gorge used to be 128 m wide, so from the deck the walls were two distant
+   smudges and the frame was an empty bowl. A canyon reads by *enclosure*: bring the faces
+   in to 20-34 m, cut real terraces into them, and light the two sides with different hues
+   (sun-warmed sandstone on the lit side, cool slate in the shade). The sun sits at -x so
+   the s=-1 face (screen right) is the lit one. */
 (function buildWorld(){
-  // ---- eroded canyon walls: a displaced heightfield ribbon with a ragged rim
-  const ROW=30;
+  const ROW=34;
   for(const s of [-1,1]){
-    const SEG=560,pos=[],uvs=[],idx=[],col=[];
+    const lit=s<0;                            // s=-1 faces the sun
+    const base=lit?WALLX:WALLX+7;
+    const SEG=620,pos=[],uvs=[],idx=[],col=[];
     for(let j=0;j<=SEG;j++){
       const t=j/SEG,wz=Z0+(Z1-Z0)*t;
       const off=s*3.7;
-      const rn=fbm(wz*0.010+off)*22+fbm(wz*0.048+off*2)*6;
-      const rim=24+Math.round(rn*3.2)/3.2+rn*0.28;      // terraced mesas, not dunes
-      const inset=fbm(wz*0.017+off*3)*11+fbm(wz*0.055+off)*3+
-                  Math.sin(wz*0.21+off)*1.2;
-      // a per-column tint so the wall never reads as one repeated sheet
-      const tone=0.80+fbm(wz*0.006+off*1.7)*0.34;
-      // crag profile: vertical gullies and buttresses carved into the face
-      const gul=fbm(wz*0.085+off*1.3)*3.4+fbm(wz*0.31+off*2.2)*1.3;
-      const gully=(q)=>gul*(0.35+0.65*q)*(1-0.5*Math.abs(Math.sin(q*3.1+wz*0.02)));
+      // rim: strong low-frequency mesas, quantised into flat cap-rock plateaus
+      const rn=fbm(wz*0.0075+off)*1.0+fbm(wz*0.033+off*2)*0.26;
+      const rim=30+Math.round(rn*3.4)/3.4*15+rn*7;
+      // how far the face bulges into the gorge at this z (buttress / alcove rhythm)
+      const inset=fbm(wz*0.021+off*3)*7.5+fbm(wz*0.072+off)*2.4+Math.sin(wz*0.17+off)*0.9;
+      const tone=0.86+fbm(wz*0.005+off*1.7)*0.28;
+      // vertical gullies: broad and few, so they read as buttresses, not corduroy
+      const gul=fbm(wz*0.052+off*1.3)*2.9+fbm(wz*0.17+off*2.2)*0.9;
+      const gully=q=>gul*(0.30+0.70*q)*(1-0.45*Math.abs(Math.sin(q*2.4+wz*0.017)));
       for(let i=0;i<=ROW;i++){
         const q=i/ROW;
-        const y=FLOOR-6+(rim-FLOOR+6)*q;
-        // face leans back a little at the top and flares into a talus at the bottom
-        const lean=q*q*4.5-Math.pow(1-q,3)*10;
-        const x=s*(WALLX+lean-inset*q*(0.55+0.45*q)-gully(q));
-        pos.push(x,y,wz);uvs.push(t*70+q*0.4,q*2.4);
-        // baked crevice shading: dark in the erosion channels, bright on the ledges
-        const cr=0.55+0.45*Math.abs(Math.sin(q*9.4+wz*0.035+inset*0.4));
-        const gk=clamp(1-gully(q)*0.15,0.55,1.12);
-        // ROUND 6: the old product tone*cr*gk bottomed out near 0.20 — the cliffs were
-        // black holes in the frame. Compress the range around a bright mean and keep the
-        // crevice detail as a *modulation*, never as a multiply of three dark numbers.
-        const k=(0.60+tone*0.32)*(0.82+0.18*cr)*(0.93+0.07*gk)*(0.94+0.12*q)*1.06;
-        // cool the whole face and hold the low beds back: the wall must sit behind
-        // the train in value, but it still has to read as rock, not a black cut-out
-        col.push(k*0.97,k*1.00,k*1.08);
+        const y=FLOOR+(rim-FLOOR)*q;
+        // ROUND 7: terraces. Quantise the height into 5 bands and push each band out by a
+        // step, so the silhouette has hard cap-rock ledges instead of a smooth dune slope.
+        const band=Math.min(4,Math.floor(q*5.0));
+        const bq=(q*5.0-band);
+        const step=(band*0.9+Math.min(1,bq*3.4)*1.5);   // snap then ease
+        const lean=(q*q*3.2-Math.pow(1-q,4)*7.0)+step*(1-q*0.55)*0.55;
+        const x=s*(base+lean-inset*Math.pow(q,0.75)-gully(q));
+        // ROUND 7: ~150 m x 55 m per texture tile. At the old 65x22 m the strata came out
+        // 40 cm thick and the cliff read as polished wood grain instead of sandstone.
+        pos.push(x,y,wz);uvs.push(t*15+q*0.2,q*1.5);
+        // baked strata shading: bright cap-rock ledge lips, dark recessed bands, AO at the foot
+        const lip=Math.pow(Math.max(0,Math.sin(bq*Math.PI)),0.6);
+        const cr=0.55+0.45*Math.abs(Math.sin(q*7.2+wz*0.028+inset*0.5));
+        const ao=0.42+0.58*Math.pow(clamp(q*3.1,0,1),0.7);       // contact darkening low down
+        const k=ao*(0.80+tone*0.22)*(0.86+0.14*cr)*(0.92+0.16*lip)*(0.96+0.10*q)*1.14;
+        // lit face warm, shaded face cool — the cheapest possible depth cue
+        if(lit)col.push(k*1.06,k*0.985,k*0.90);else col.push(k*0.90,k*0.965,k*1.11);
       }
     }
     for(let j=0;j<SEG;j++)for(let i=0;i<ROW;i++){
@@ -919,9 +956,10 @@ const Z0=-300,Z1=1900,WALLX=64;
     g.setIndex(idx);g.computeVertexNormals();
     const wt=WALLTEX.clone();wt.needsUpdate=true;wt.wrapS=wt.wrapT=THREE.RepeatWrapping;wt.repeat.set(1,1);
     const mm=new THREE.MeshStandardMaterial({color:0xffffff,map:wt,roughness:1,metalness:0,
-      bumpMap:wt,bumpScale:2.6,vertexColors:true,side:THREE.DoubleSide});
-    const w=new THREE.Mesh(g,mm);w.frustumCulled=false;scene.add(w);
-    TINT.push({m:mm,c:(n,p)=>p.wallTint||(n?0xcfc4d8:0xa8bccf)});
+      bumpMap:wt,bumpScale:1.5,vertexColors:true,side:THREE.DoubleSide});
+    const w=new THREE.Mesh(g,mm);w.frustumCulled=false;w.receiveShadow=false;scene.add(w);
+    // ROUND 7: two distinct rock colours instead of one muddy tint mirrored on both sides
+    TINT.push({m:mm,c:(n,p)=>lit?(p.wallLit||(n?0xb8aecb:0xe6c69a)):(p.wallShade||(n?0x6f7894:0x9aa6b8))});
   }
   // ---- canyon floor, gravel banks and the river far below
   const ft=ROCKTEX.clone();ft.needsUpdate=true;ft.wrapS=ft.wrapT=THREE.RepeatWrapping;ft.repeat.set(14,120);
@@ -929,24 +967,24 @@ const Z0=-300,Z1=1900,WALLX=64;
   const fl=new THREE.Mesh(new THREE.PlaneGeometry(200,Z1-Z0,1,1),floorM);
   fl.rotation.x=-Math.PI/2;fl.position.set(0,FLOOR,(Z0+Z1)/2);fl.receiveShadow=true;scene.add(fl);
   TINT.push({m:floorM,c:(n,p)=>p.water});
-  const riv=new THREE.Mesh(new THREE.PlaneGeometry(15,Z1-Z0),
+  const riv=new THREE.Mesh(new THREE.PlaneGeometry(9,Z1-Z0),
     new THREE.MeshStandardMaterial({color:0x4f86a8,roughness:0.12,metalness:0.62,
       emissive:0x0d2634,emissiveIntensity:0.7}));
-  riv.rotation.x=-Math.PI/2;riv.position.set(-30,FLOOR+0.5,(Z0+Z1)/2);scene.add(riv);
+  riv.rotation.x=-Math.PI/2;riv.position.set(-14.5,FLOOR+0.5,(Z0+Z1)/2);scene.add(riv);
   TINT.push({m:riv.material,c:(n,p)=>p.water});
   // a sun glitter strip on the water so it reads as liquid, not paint
   const glit=new THREE.Mesh(new THREE.PlaneGeometry(3.2,Z1-Z0),
     new THREE.MeshBasicMaterial({map:SOFT,color:0xffe6bb,transparent:true,opacity:0.30,
       blending:THREE.AdditiveBlending,depthWrite:false}));
-  glit.rotation.x=-Math.PI/2;glit.position.set(-29,FLOOR+0.72,(Z0+Z1)/2);scene.add(glit);
+  glit.rotation.x=-Math.PI/2;glit.position.set(-13.4,FLOOR+0.72,(Z0+Z1)/2);scene.add(glit);
   // scree banks: a sloping ribbon of rubble hugging the foot of each wall
   for(const s of [-1,1]){
     const SEG=150,pos=[],uvs=[],idx=[];
     for(let j=0;j<=SEG;j++){
       const t=j/SEG,wz=Z0+(Z1-Z0)*t;
       const w=fbm(wz*0.03+s*5)*5;
-      pos.push(s*(WALLX-18+w),FLOOR+0.15,wz);
-      pos.push(s*(WALLX-5+w*0.4),FLOOR+6+w*0.9,wz);
+      pos.push(s*(11+w),FLOOR+0.15,wz);
+      pos.push(s*(WALLX-1+w*0.4),FLOOR+7+w*0.9,wz);
       uvs.push(t*50,0,t*50,1);
     }
     for(let j=0;j<SEG;j++){const a=j*2;
@@ -962,7 +1000,7 @@ const Z0=-300,Z1=1900,WALLX=64;
   // ---- rock embankment under the train + rails (static, long)
   const LEN=Z1-Z0,MID=(Z0+Z1)/2;
   // a wide rock embankment: the train rides on a real causeway, not a plank over water
-  const bedM=new THREE.Mesh(new THREE.BoxGeometry(18,-FLOOR+16,LEN),M.bed);
+  const bedM=new THREE.Mesh(new THREE.BoxGeometry(13,-FLOOR+16,LEN),M.bed);
   bedM.position.set(0,-3.2-(-FLOOR+16)/2,MID);bedM.receiveShadow=true;scene.add(bedM);
   TINT.push({m:M.bed,c:(n,p)=>p.wallTint?new THREE.Color(p.wallTint).multiplyScalar(0.44).getHex():(n?0x22202e:0x464455)});
   for(const s of [-1,1]){
@@ -983,28 +1021,33 @@ const Z0=-300,Z1=1900,WALLX=64;
     const m=new THREE.Mesh(rockGeo,M.rock);
     const s=rnd(3,7.5);m.scale.set(s*rnd(.8,1.6),s*rnd(.6,1.2),s*rnd(.8,1.6));
     const sd=Math.random()<.5?-1:1;
-    m.position.set(sd*rnd(22,62),FLOOR+s*0.3,i*SPAN/40);
+    m.position.set(sd*rnd(10.5,20),FLOOR+s*0.3,i*SPAN/40);
     m.rotation.set(rnd(0,3),rnd(0,3),rnd(0,3));addDecor(m);
   }
   const mesaGeo=new THREE.CylinderGeometry(0.85,1.25,1,9,1);
   for(let i=0;i<14;i++){
     const m=new THREE.Mesh(mesaGeo,M.rock);
-    const s=rnd(8,20),h=rnd(16,40);m.scale.set(s,h,s);
+    // ROUND 7: far mesas, tall enough that their caps break the gorge rim — the
+    // silhouette above the walls is what sells "we are deep inside a canyon"
+    const s=rnd(14,34),h=rnd(46,104);m.scale.set(s,h,s);
     const sd=Math.random()<.5?-1:1;
-    m.position.set(sd*rnd(90,210),FLOOR+h/2,i*SPAN/14+rnd(0,20));addDecor(m);
+    m.position.set(sd*rnd(70,190),FLOOR+h/2-rnd(6,22),i*SPAN/14+rnd(0,20));addDecor(m);
   }
   // telegraph poles with a lit lantern: the rhythm cue that sells the speed
   const poleGeo=new THREE.BoxGeometry(0.24,4.6,0.24);
   const armGeo=new THREE.BoxGeometry(1.5,0.16,0.16);
   for(let i=0;i<26;i++){
     const g=new THREE.Group();
+    g.scale.setScalar(1.55);
     const p=new THREE.Mesh(poleGeo,M.rust);p.position.y=2.3;g.add(p);
-    const a=new THREE.Mesh(armGeo,M.rust);a.position.y=4.2;g.add(a);
+    const a=new THREE.Mesh(armGeo,M.rust);a.position.y=3.9;a.scale.set(1.5,1,1);g.add(a);
     const l=new THREE.Mesh(G.sph,M.lamp);l.scale.setScalar(0.42);l.position.set(0,3.95,0);g.add(l);
     const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:SOFT,color:0xffb060,
       blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:0.75}));
-    sp.scale.set(3.4,3.4,1);sp.position.copy(l.position);g.add(sp);
-    g.position.set((i%2?9.4:-10.2),FLOOR,i*SPAN/26);addDecor(g);
+    sp.scale.set(1.5,1.5,1);sp.material.opacity=0.55;sp.position.copy(l.position);g.add(sp);
+    // ROUND 7: on the causeway shoulder beside the track, not on the canyon floor —
+    // a pole that streaks past at eye level is the strongest speed cue in the game
+    g.position.set((i%2?7.4:-7.9),-3.2,i*SPAN/26);addDecor(g);
   }
   const cacGeo=new THREE.CylinderGeometry(0.42,0.5,4.6,7);
   const armG=new THREE.CylinderGeometry(0.3,0.34,2.2,6);
@@ -1017,7 +1060,7 @@ const Z0=-300,Z1=1900,WALLX=64;
       a.position.set(rnd(.7,1.1)*(Math.random()<.5?-1:1),rnd(2.4,3.4),0);a.rotation.z=rnd(0.3,0.9);g.add(a);
     }
     const sd=Math.random()<.5?-1:1;
-    g.position.set(sd*rnd(15,46),FLOOR,i*SPAN/26);addDecor(g);
+    g.position.set(sd*rnd(9.5,19),FLOOR,i*SPAN/26);addDecor(g);
   }
   // sleepers on the bed (fast motion cue)
   const slGeo=new THREE.BoxGeometry(4.2,0.3,0.72);
@@ -1350,8 +1393,8 @@ function makeItem(kind,x,y,z){
   }
   const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:SOFT,
     color:kind==='gold'?0xffe08a:(kind==='whisky'?0x7dffc0:(kind==='dyn'?0xff6a3a:0xffc23c)),
-    blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:0.42}));
-  halo.scale.setScalar(kind==='loot'?1.7:2.0);m.add(halo);
+    blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:0.26}));
+  halo.scale.setScalar(kind==='loot'?1.15:1.35);m.add(halo);
   // short vertical light shaft so loot is findable from 40 m away
   const beam=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.2,2.4,8,1,true),BEAM);
   beam.position.y=1.2;m.add(beam);
@@ -1453,7 +1496,7 @@ const P={grp:new THREE.Group(),x:0,y:0,z:6,vx:0,vy:0,grounded:true,slide:0,punch
   scene.add(g);
 })();
 const pShadow=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.5),
-  new THREE.MeshBasicMaterial({map:SOFT,color:0x1a0d06,transparent:true,opacity:0.42,depthWrite:false}));
+  new THREE.MeshBasicMaterial({map:SOFT,color:0x140a04,transparent:true,opacity:0.62,depthWrite:false}));
 pShadow.rotation.x=-Math.PI/2;scene.add(pShadow);
 const pAura=new THREE.Sprite(new THREE.SpriteMaterial({map:SOFT,color:0xff3a1e,
   blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:0}));
@@ -2593,18 +2636,22 @@ function update(dt){
     if(P.grp.userData.tail){P.grp.userData.tail.rotation.x=-0.3-Math.abs(P.vx)*0.06-air*0.5+sq*0.8;
       P.grp.userData.tail.rotation.z=Math.sin(S.t*11)*0.25;}
   }
-  // invulnerability reads as a red aura ring, never as the model vanishing
+  /* ROUND 7: the invulnerability tell used to be a 2.4 m additive red sprite that painted
+     a red spotlight on the deck — it read as a rendering bug, not as "you are flashing".
+     Now it is a tight white-hot rim flicker on the body itself: small, brief, readable. */
   if(pAura){
-    pAura.visible=P.inv>0;
-    if(P.inv>0){
-      const k=0.55+Math.sin(S.t*22)*0.25;
-      pAura.material.opacity=k;
-      pAura.scale.setScalar(2.4+Math.sin(S.t*22)*0.25);
-      pAura.position.set(P.x,1.0,P.z);
+    const on=P.inv>0&&P.inv<1.35;
+    pAura.visible=on;
+    if(on){
+      const f=Math.sin(S.t*30)>0?1:0.15;
+      pAura.material.opacity=0.30*f*(P.inv/1.35);
+      pAura.scale.setScalar(1.25);
+      pAura.position.set(P.x,1.15,P.z);
+      pAura.material.color.setHex(f>0.5?0xfff0d0:0xff8a5a);
     }
   }
   pShadow.position.set(P.x,0.02,P.z);
-  pShadow.material.opacity=clamp(0.42-P.y*0.12,0.05,0.42);
+  pShadow.material.opacity=clamp(0.62-P.y*0.16,0.08,0.62);
   pShadow.scale.setScalar(clamp(1-P.y*0.14,0.5,1));
   // ---- scroll world
   const dz=sp*dt;
