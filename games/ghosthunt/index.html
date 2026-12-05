@@ -8,7 +8,7 @@
   html,body{margin:0;height:100%;overflow:hidden;background:#05040a;font-family:Georgia,serif;color:var(--ink);user-select:none}
   #c{display:block;width:100%;height:100%}
   .ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:20;
-      background:radial-gradient(ellipse at 50% 42%, rgba(30,18,54,.42), rgba(4,2,9,.86) 80%)}
+      background:radial-gradient(ellipse at 50% 42%, rgba(30,18,54,.24), rgba(4,2,9,.70) 78%)}
   .hidden{display:none !important}
   #win,#lose{background:radial-gradient(ellipse at 50% 45%, rgba(8,5,16,.90), rgba(2,1,6,.97) 72%)}
   h1{font-size:58px;margin:0 0 4px;letter-spacing:7px;color:#d9c6ff;text-shadow:0 0 24px #7a4dff,0 0 64px #4a2a99}
@@ -260,12 +260,9 @@
   <h1>GHOSTHUNT</h1>
   <div class="sub">the mansion wisps are loose again</div>
   <div class="howto"><b>WASD</b> move &nbsp;&middot;&nbsp; <b>MOUSE</b> look &nbsp;&middot;&nbsp; <b>CLICK / SPACE</b> flash-snap &nbsp;&middot;&nbsp; <b>SHIFT</b> run &nbsp;&middot;&nbsp; <b>Q</b> spirit sense &nbsp;&middot;&nbsp; <b>P</b> pause<br>
-  Aim the viewfinder at a glowing wisp and snap its photo to capture it &mdash; one flash can catch several, so chain combos.
-  From floor 4 the mansion fights back: <b>MIRRORS</b> cast grey echoes (only the real one is violet and casts a shadow) and
-  <b>SWORN</b> pairs are chained &mdash; a chain eats one flash, so you must catch <b>both</b> at once.
-  Every floor posts <b>three bounties</b> (clear it, beat the clock, chain a combo) &mdash; each one you finish is a star.
-  Three touches and the hunt is over. Arrows on the edge of the screen point at the nearest wisps; <b>Q</b> reveals them all.
-  <br>Every floor is played under a <b>CURSE</b> — faster wisps, dead lamps, extra echoes — and each one pays a <b>score multiplier</b>. Stars unlock <b>RELOADS</b>: new gear for your viewfinder.</div>
+  Aim the viewfinder at a glowing wisp and <b>SNAP</b> its photo. One flash can take several &mdash; chain them for combos.
+  Every floor posts <b>three bounties</b>: clear it, beat the clock, chain a combo. Each one is a <b>STAR</b>, and stars unlock <b>RELOADS</b>.
+  Every floor runs under a <b>CURSE</b> that pays a <b>score multiplier</b>. Three touches and the hunt is over.</div>
   <div class="bestiary">
     <span><i style="background:#bdf2ff"></i><b>WISP</b> the standard catch</span>
     <span><i style="background:#ff4a5e"></i><b>SPRINTER</b> winds up, then dashes</span>
@@ -536,7 +533,7 @@ const renderer = new THREE.WebGLRenderer({canvas, antialias: true, powerPreferen
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.22;
+renderer.toneMappingExposure = 1.14;
 const scene = new THREE.Scene();
 const FOGC = 0x080a14;
 scene.background = new THREE.Color(FOGC);
@@ -616,13 +613,15 @@ addEventListener('resize', () => {
 //     rendered as the same desaturated blue-grey box. The new budget is a NIGHT INTERIOR:
 //     almost no ambient, one warm torch, a knee-high floor bounce, and the candles that are
 //     actually in the room do the shaping.
-const flash = new THREE.SpotLight(0xffd2a0, 340, 38, .56, .92, 1.48);
+// 340 cd blew every wall within 3 m out to flat orange — a torch that erases the room it is
+// lighting. 175 keeps a hot pool on the floorboards without clipping the walls behind it.
+const flash = new THREE.SpotLight(0xffd2a0, 235, 34, .58, .92, 1.55);
 flash.position.set(.14, -.08, .05);
 camera.add(flash);
 flash.target.position.set(0, 0, -8);
 camera.add(flash.target);
 // a warm bounce from the floorboards so the bottom third of the frame is never a black void
-const bounce = new THREE.PointLight(0xffb87a, 14, 13, 2);
+const bounce = new THREE.PointLight(0xffb87a, 11, 14, 2);
 bounce.position.set(0, -1.15, .4);
 camera.add(bounce);
 const lantern = new THREE.PointLight(0x6f93d8, 11, 26, 2);
@@ -655,7 +654,9 @@ function applyTheme(t) {
   stoneMat.emissive.setHex(t.amb); stoneMat.emissiveIntensity = .30;
   darkWoodMat.color.setHex(t.gnd).lerp(new THREE.Color(0x6a4a32), .62);
   darkWoodMat.emissive.setHex(t.amb); darkWoodMat.emissiveIntensity = .26;
-  woodMat.color.setHex(0xffffff).lerp(new THREE.Color(t.floor), .42);
+  // the shared prop wood was the brightest surface in the room — a table or a crate in the
+  // torch beam turned into a flat orange cardboard box. It is now a stop and a half darker.
+  woodMat.color.setHex(0xffffff).lerp(new THREE.Color(t.floor), .42).multiplyScalar(.60);
   fabricMat.color.setHex(t.rug);
 }
 // one reusable light for capture flashes
@@ -819,15 +820,30 @@ function wallTex(rx, ry, base) {
       gr.addColorStop(1, 'rgba(0,0,0,.24)');
       g.fillStyle = gr; g.fillRect(x, 0, 32, h);
     }
-    g.strokeStyle = 'rgba(206,178,104,.22)'; g.lineWidth = 1.5;
-    for (let y = 24; y < h; y += 64) for (let x = 16; x < w; x += 64) {
-      g.beginPath();
-      g.moveTo(x, y - 15); g.quadraticCurveTo(x + 12, y - 4, x, y + 15);
-      g.quadraticCurveTo(x - 12, y - 4, x, y - 15);
-      g.stroke();
-      g.beginPath(); g.arc(x, y, 3, 0, 7); g.stroke();
-      g.beginPath();
-      g.moveTo(x - 16, y + 20); g.quadraticCurveTo(x, y + 12, x + 16, y + 20); g.stroke();
+    // THE MOTIF. The old fleur read at a distance as a row of little keyholes, which is the most
+    // "generated texture" thing in the game. This is a proper half-drop damask: a diamond lattice
+    // with a quatrefoil rosette in every other cell, drawn on the 64 px grid so it tiles cleanly.
+    g.lineWidth = 1.2;
+    g.strokeStyle = 'rgba(206,178,104,.15)';
+    for (let i = -4; i <= 8; i++) {
+      g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64 + h, h); g.stroke();
+      g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64 - h, h); g.stroke();
+    }
+    g.strokeStyle = 'rgba(214,186,112,.26)';
+    for (let ry = 0; ry <= 4; ry++) for (let rx = 0; rx <= 4; rx++) {
+      const x = rx * 64 + (ry % 2 ? 32 : 0), y = ry * 64 + 32;
+      if (x > w + 32) continue;
+      // quatrefoil
+      for (let k = 0; k < 4; k++) {
+        const a = k * Math.PI / 2 + Math.PI / 4;
+        g.beginPath(); g.arc(x + Math.cos(a) * 9, y + Math.sin(a) * 9, 7.5, 0, 7); g.stroke();
+      }
+      g.beginPath(); g.arc(x, y, 3.4, 0, 7); g.stroke();
+      // little tendrils above and below, so the pattern runs vertically like real wallpaper
+      g.beginPath(); g.moveTo(x, y - 20); g.quadraticCurveTo(x + 6, y - 27, x, y - 32);
+      g.quadraticCurveTo(x - 6, y - 27, x, y - 20); g.stroke();
+      g.beginPath(); g.moveTo(x, y + 20); g.quadraticCurveTo(x + 6, y + 27, x, y + 32);
+      g.quadraticCurveTo(x - 6, y + 27, x, y + 20); g.stroke();
     }
     g.fillStyle = 'rgba(0,0,0,.22)';
     g.fillRect(0, h - 20, w, 20);
@@ -973,23 +989,23 @@ const ringGeo = new THREE.RingGeometry(.86, 1, 40); ringGeo.__shared = true;
 
 // spectre: a hooded robe that narrows into a wispy, tattered tail
 const bodyGeo = (() => {
-  // a hanging robe: wide ragged hem -> narrow waist -> shoulders -> a short neck that the
-  // cowl covers. No spike, no bottle neck: the silhouette must read as CLOTH on a figure.
-  const prof = [[.000, 2.02], [.085, 2.00], [.130, 1.95], [.150, 1.88], [.152, 1.80],
-    [.140, 1.72], [.150, 1.64], [.196, 1.55], [.268, 1.47], [.310, 1.38], [.322, 1.26],
-    [.300, 1.12], [.276, 0.98], [.276, 0.82], [.296, 0.64], [.336, 0.46], [.386, 0.28],
-    [.430, 0.13], [.452, 0.03], [.44, 0.0]];
+  // THE SILHOUETTE. The old profile was a smooth teardrop (a fat hem, a needle neck), so at every
+  // hunting distance the wisp read as a blue JELLYFISH. This one is a figure: narrow hem that
+  // dissolves into mist, a waist, a CHEST, wide SLEEEVE SHOULDERS at 1.44, then a short neck the
+  // cowl swallows. The shoulder step is the cue that says "a person in a robe".
+  const prof = [[.300, .00], [.352, .09], [.386, .20], [.372, .34], [.338, .50], [.302, .66],
+    [.272, .82], [.256, .96], [.258, 1.10], [.286, 1.22], [.336, 1.33], [.372, 1.42],
+    [.378, 1.48], [.330, 1.54], [.246, 1.60], [.170, 1.66], [.112, 1.74], [.060, 1.82], [.000, 1.86]];
   const pts = prof.map(p => new THREE.Vector2(p[0], p[1]));
   return new THREE.LatheGeometry(pts, 30);
 })();
 bodyGeo.__shared = true;
-// the cowl: a bell that flares from the crown down over the shoulders, so the head is a hood
+// the cowl: a tall pointed hood that flares out over the shoulders and shades a lightless face
 const hoodGeo = (() => {
-  // a pointed monk's cowl: a soft peak, then it flares out over the shoulders
-  const prof = [[.000, .50], [.055, .475], [.105, .42], [.155, .335], [.205, .235], [.255, .12],
-    [.295, .00], [.322, -.11], [.332, -.22], [.33, -.30]];
+  const prof = [[.000, .64], [.048, .605], [.098, .545], [.148, .455], [.198, .345], [.248, .220],
+    [.296, .085], [.342, -.060], [.378, -.200], [.392, -.330], [.386, -.400]];
   const pts = prof.map(p => new THREE.Vector2(p[0], p[1]));
-  return new THREE.LatheGeometry(pts, 22);
+  return new THREE.LatheGeometry(pts, 24);
 })();
 hoodGeo.__shared = true;
 const voidGeo = new THREE.SphereGeometry(.17, 12, 10); voidGeo.__shared = true;
@@ -1005,15 +1021,17 @@ const GHOST_VS = `
     vY = h;
     vAng = atan(p.z, p.x);
     float low = (1.0 - h) * (1.0 - h);
-    p.x += sin(uTime * 2.1 + uPhase + p.y * 1.9) * .13 * low * uAmp;
-    p.z += cos(uTime * 1.7 + uPhase * 1.3 + p.y * 1.6) * .10 * low * uAmp;
+    // gentle drift only. The old .13/.10 lateral wobble whipped the hem into TENTACLES, which is
+    // exactly what made every wisp look like a jellyfish instead of a robed figure.
+    p.x += sin(uTime * 1.5 + uPhase + p.y * 1.2) * .048 * low * uAmp;
+    p.z += cos(uTime * 1.2 + uPhase * 1.3 + p.y * 1.0) * .038 * low * uAmp;
     // vertical cloth folds — the single biggest cue that this is fabric, not glass
     float fold = sin(vAng * 9.0 + uPhase) * .5 + sin(vAng * 5.0 - uPhase * .7) * .5;
-    p.xz *= 1.0 + fold * .075 * smoothstep(1.15, .15, p.y);
-    // tattered hem: deep vertical rips that grow towards the tail
-    p.y -= (sin(vAng * 7.0 + uPhase * 2.0) * .5 + .5) * .15 * smoothstep(.30, .0, h);
-    p.y -= (sin(vAng * 13.0 + uPhase) * .5 + .5) * .06 * smoothstep(.20, .0, h);
-    p.y += sin(uTime * 3.3 + uPhase + vAng * 3.0) * .04 * smoothstep(.5, .0, h);
+    p.xz *= 1.0 + fold * .055 * smoothstep(1.20, .20, p.y);
+    // tattered hem: a few WIDE rips, so the bottom edge reads as torn cloth, not strands
+    p.y -= (sin(vAng * 5.0 + uPhase * 2.0) * .5 + .5) * .11 * smoothstep(.26, .0, h);
+    p.y -= (sin(vAng * 9.0 + uPhase) * .5 + .5) * .035 * smoothstep(.16, .0, h);
+    p.y += sin(uTime * 2.4 + uPhase + vAng * 3.0) * .03 * smoothstep(.5, .0, h);
     // shoulders sway a little
     p.x += sin(uTime * 1.3 + uPhase) * .035 * smoothstep(.55, 1.0, h);
     p.y *= uSquash;
@@ -1039,21 +1057,25 @@ const GHOST_FS = `
     float band = .84 + .16 * sin(vY * 20.0 - uTime * 1.7 + sin(vAng * 3.0) * 1.1);
     float up = smoothstep(.04, .92, vY);
     // the hem is a cold mist, the shoulders catch the light
-    vec3 cloth = mix(uDeep, uColor, .26 + .58 * foldSh) * band;
+    vec3 cloth = mix(uDeep, uColor, .16 + .66 * foldSh) * band;
     cloth = mix(cloth * .42, cloth, .26 + .74 * up);
     float rip = smoothstep(.015, .26, vY + .12 * sin(vAng * 7.0));
     float a;
     if (uMode < .5) {
       // a fake key from over the left shoulder: the robe needs VOLUME, not just an outline.
-      // before this every wisp read as a white paper cone drawn in marker pen.
-      float key = .52 + .48 * clamp(dot(n, normalize(vec3(-.34, .78, .52))), 0.0, 1.0);
-      vec3 c = cloth * key * 1.28;
-      // a wisp is a light source: the rim has to carry the silhouette on its own
-      c += uRim * (rim * .26 + pow(rim, 3.0) * .55);
-      c += uColor * .10;
+      float key = .34 + .66 * clamp(dot(n, normalize(vec3(-.34, .78, .52))), 0.0, 1.0);
+      // deep shadow under the shoulders / in the folds, so the robe has a lit side and a dark side
+      float occ = smoothstep(.30, .72, vY) * .22;
+      vec3 c = cloth * key * 1.10 * (1.0 - occ);
+      // a wisp is a light source: the rim has to carry the silhouette on its own, but a rim that
+      // is too hot turns the whole robe into a pale plastic bag you can see the room through
+      c += uRim * (rim * .20 + pow(rim, 3.0) * .55);
+      c += uColor * .05;
       c += uCharge * vec3(.85, .14, .18);
-      a = uOpacity * uHaze * (.78 + .22 * rim) * mix(.80, 1.0, foldSh) * rip;
-      a *= .92 + .08 * sin(uTime * 2.2 + vY * 7.0);
+      // the hem dissolves into mist instead of ending on a hard edge — no feet, no strands
+      float mist = smoothstep(.015, .30, vY);
+      a = uOpacity * uHaze * (.90 + .10 * rim) * mix(.84, 1.0, foldSh) * rip * mix(.06, 1.0, mist);
+      a *= .93 + .07 * sin(uTime * 2.2 + vY * 7.0);
       gl_FragColor = vec4(c, clamp(a, 0.0, 1.0));
     } else {
       // the aura shell. It used to be rim^2 on a 1.09-scaled copy of the robe, which drew a
@@ -1069,6 +1091,35 @@ const GHOST_FS = `
       a = uOpacity * uHaze * r2 * drift * soft * .55 * rip;
       gl_FragColor = vec4(c, clamp(a, 0.0, 1.0));
     }
+  }`;
+// THE COWL. The old hood was a flat MeshBasic in a colour between the species' near-black "hood"
+// and its body colour, so the head was the same value as the robe and disappeared: every wisp
+// was a featureless balloon with one amber blob for a face. This shader splits the cowl into a
+// LIT OUTSIDE (crown catches the light, flares over the shoulders) and a LIGHTLESS INSIDE
+// (gl_FrontFacing is false), which is the one thing that turns "a knob on a bottle" into a hood.
+const HOOD_VS = `
+  varying vec3 vN; varying vec3 vV; varying float vY;
+  void main(){
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vN = normalize(mat3(modelMatrix) * normal);
+    vV = normalize(cameraPosition - wp.xyz);
+    vY = position.y;
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }`;
+const HOOD_FS = `
+  uniform vec3 uCol; uniform vec3 uDeep; uniform vec3 uRim; uniform float uOpacity; uniform float uTime;
+  varying vec3 vN; varying vec3 vV; varying float vY;
+  void main(){
+    vec3 n = normalize(vN), v = normalize(vV);
+    float f = clamp(1.0 - abs(dot(n, v)), 0.0, 1.0);
+    float inside = gl_FrontFacing ? 0.0 : 1.0;
+    // cloth: the crown is lit, the flare over the shoulders falls into shadow
+    vec3 c = mix(uDeep, uCol, smoothstep(-.40, .45, vY) * .80 + .20);
+    c *= .78 + .42 * smoothstep(-.05, .55, vY);
+    c *= mix(1.0, .22, inside);                      // the inside of a hood is a void
+    c += uRim * pow(f, 2.4) * mix(.60, .28, inside); // a bright edge keeps the head readable
+    c *= .96 + .04 * sin(uTime * 2.0 + vY * 8.0);
+    gl_FragColor = vec4(c, uOpacity);
   }`;
 
 // ============================ level build ============================
@@ -1096,8 +1147,11 @@ function buildLevel(n) {
   const spawnZ = H - 5;
   const clearOfSpawn = (x, z, rad) => Math.hypot(x, z - spawnZ) > rad;
 
+  // the floorboards are the biggest surface in the room: at full brightness the lower half of
+  // every frame was a glowing orange plain. The colour is pulled down a stop so the boards read
+  // as waxed oak in a candlelit hall instead of a varnished gym floor.
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(S, S),
-    new THREE.MeshStandardMaterial({map: woodTex(S / 3.2, S / 3.2, theme.floor), roughness: .50, metalness: .04}));
+    new THREE.MeshStandardMaterial({map: woodTex(S / 3.2, S / 3.2, theme.floor), color: 0xa4a4a4, roughness: .62, metalness: .03}));
   floor.rotation.x = -Math.PI / 2; floor.material.__own = true;
   levelGroup.add(floor);
   // worn rugs break up the floorboards
@@ -1313,13 +1367,16 @@ function buildLevel(n) {
     propSpots.push([x, z]);
   }
   const kinds = ['table', 'shelf', 'table', 'fire', 'shelf', 'table'];
-  for (let i = 0; i < 6; i++) {
-    const s = freeSpot(rnd, S, 12, 40);
-    placeProp(s[0], s[1], rnd() * 6.28, kinds[i]);
+  for (let i = 0; i < 7; i++) {
+    // 12 m of clear floor around the spawn meant the bottom half of every opening frame was an
+    // empty plain of floorboards. Furniture now starts 8 m out, so there is always something in
+    // the middle distance to hunt between.
+    const s = freeSpot(rnd, S, i < 2 ? 13 : 8, 40);
+    placeProp(s[0], s[1], rnd() * 6.28, kinds[i % kinds.length]);
   }
-  // scattered chairs and crates
-  for (let i = 0; i < 6; i++) {
-    const s = freeSpot(rnd, S, 10, 24);
+  // scattered chairs and crates — some of them close to you, so the frame is never empty
+  for (let i = 0; i < 10; i++) {
+    const s = freeSpot(rnd, S, i < 3 ? 6.5 : 9, 24);
     const c = new THREE.Group(); c.position.set(s[0], 0, s[1]); c.rotation.y = rnd() * 6.28;
     const seat = new THREE.Mesh(chairSeat, woodMat); seat.position.y = .52; c.add(seat);
     const bk = new THREE.Mesh(chairBack, woodMat); bk.position.set(0, 1, -.3); c.add(bk);
@@ -1377,7 +1434,7 @@ function buildLevel(n) {
   for (let i = 0; i < 5; i++) {
     const x = (rnd() - .5) * (S - 10), z = (rnd() - .5) * (S - 10);
     if (Math.hypot(x, z) < 6 || !clearOfSpawn(x, z, 8)) continue;
-    addBox(x, z, 1.7, 1.7, 1.4 + rnd(), woodMat);
+    addBox(x, z, 1.7, 1.7, 1.4 + rnd(), darkWoodMat);
   }
 
   // chandeliers
@@ -1770,15 +1827,15 @@ function makeGhost(kind, x, z, scaleMul, bonus, echo) {
     chest.scale.setScalar(.7); chest.position.set(0, 1.10, .30);
     grp.add(chest); extras.push(chest); grp.userData.chest = chest;
   }
-  if (S.splits || kind === 'sprinter') {
-    // ragged sleeves so the robe is not a smooth cone
-    for (const sg of [-1, 1]) {
-      const arm = new THREE.Mesh(armGeo, mkBody(1, 1.25, 0));
-      arm.position.set(sg * .30, 1.36, 0);
-      arm.rotation.z = sg * .62;
-      arm.renderOrder = 5;
-      grp.add(arm); extras.push(arm);
-    }
+  // ---- SLEEVES. Every species wears them now: two arms hanging off the shoulder step are the
+  // cheapest possible cue that this is a figure in cloth and not a floating balloon.
+  for (const sg of [-1, 1]) {
+    const arm = new THREE.Mesh(armGeo, mkBody(1, 1.25, 0));
+    arm.position.set(sg * .335, 1.44, 0);
+    arm.rotation.z = -sg * (Math.PI - .34);
+    arm.scale.set(1.85, 1.06, 1.85);
+    arm.renderOrder = 5;
+    grp.add(arm); extras.push(arm);
   }
   if (kind === 'ember') {
     // a burning wick above the cowl plus a fuse ring on the floorboards: the ember's whole
@@ -1817,13 +1874,18 @@ function makeGhost(kind, x, z, scaleMul, bonus, echo) {
   // darker than anything else in a night interior: every wisp rendered as a black hole with two
   // eyes floating in it. It is now the hood colour pulled 50% back towards the robe colour, so
   // the head reads as cloth in shadow instead of a cut-out.
-  const hoodCol = new THREE.Color(C.hood).lerp(new THREE.Color(C.body), .50).multiplyScalar(1.25);
-  const hood = new THREE.Mesh(hoodGeo, new THREE.MeshBasicMaterial({color: hoodCol, transparent: true, opacity: .97, depthWrite: false, side: THREE.DoubleSide}));
+  const hoodCol = new THREE.Color(C.body).multiplyScalar(.42).lerp(new THREE.Color(C.rim), .13);
+  const hoodDeep = new THREE.Color(C.body).multiplyScalar(.09);
+  const hoodUni = {uCol: {value: hoodCol}, uDeep: {value: hoodDeep}, uRim: {value: new THREE.Color(C.rim)},
+    uTime: uni.uTime, uOpacity: {value: 1}};
+  const hood = new THREE.Mesh(hoodGeo, new THREE.ShaderMaterial({
+    uniforms: hoodUni, vertexShader: HOOD_VS, fragmentShader: HOOD_FS,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide}));
   hood.material.__own = true;
-  hood.scale.set(.95, 1.02, 1.00); hood.position.set(0, 1.62, -.03); hood.renderOrder = 6;
+  hood.scale.set(.98, 1.0, 1.02); hood.position.set(0, 1.58, -.04); hood.renderOrder = 6;
   grp.add(hood);
-  const cowlRim = new THREE.Mesh(hoodGeo, mkBody(1.5, .30, 1));
-  cowlRim.scale.set(.99, 1.06, 1.04); cowlRim.position.set(0, 1.62, -.03); cowlRim.renderOrder = 6;
+  const cowlRim = new THREE.Mesh(hoodGeo, mkBody(1.5, .22, 1));
+  cowlRim.scale.set(1.02, 1.02, 1.06); cowlRim.position.set(0, 1.58, -.04); cowlRim.renderOrder = 6;
   grp.add(cowlRim);
   // a lightless throat so you never see the inside of the skull through the crown
   const throat = new THREE.Mesh(voidGeo, new THREE.MeshBasicMaterial({color: 0x000000, transparent: true, opacity: .98, depthWrite: false}));
@@ -1837,23 +1899,25 @@ function makeGhost(kind, x, z, scaleMul, bonus, echo) {
   // the face reads as TWO EYES from across the room, which is the whole point of a face.
   const faceVoid = new THREE.Mesh(voidGeo, new THREE.MeshBasicMaterial({color: 0x000000, transparent: true, opacity: .97, depthWrite: false}));
   faceVoid.material.__own = true;
-  faceVoid.scale.set(.50, .58, .34); faceVoid.position.set(0, 1.78, .075); faceVoid.renderOrder = 7;
+  faceVoid.scale.set(.66, .60, .30); faceVoid.position.set(0, 1.79, .115); faceVoid.renderOrder = 7;
   grp.add(faceVoid);
   const eyeMat = new THREE.MeshBasicMaterial({color: C.eye, transparent: true});
   eyeMat.__own = true;
   const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
   const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
-  eyeL.position.set(-.070, 1.78, .128); eyeR.position.set(.070, 1.78, .128);
-  eyeL.scale.set(1.0, .74, .7); eyeR.scale.set(1.0, .74, .7);
-  eyeL.rotation.z = -.26; eyeR.rotation.z = .26;
+  eyeL.position.set(-.100, 1.80, .158); eyeR.position.set(.100, 1.80, .158);
+  eyeL.scale.set(.92, .66, .62); eyeR.scale.set(.92, .66, .62);
+  eyeL.rotation.z = -.30; eyeR.rotation.z = .30;
   eyeL.renderOrder = eyeR.renderOrder = 8;
   grp.add(eyeL); grp.add(eyeR);
   const eyeGlow = [];
   for (let i = 0; i < 2; i++) {
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: dotTex, color: C.eye, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .85}));
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: dotTex, color: C.eye, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .9}));
     sp.material.__own = true;
-    sp.scale.setScalar(.26);
-    sp.position.set(i ? .070 : -.070, 1.78, .165);
+    // small enough that the two eyes stay TWO eyes at 3 m — the old .26 sprites merged into one
+    // amber blob, which is why every wisp looked like a one-eyed balloon
+    sp.scale.setScalar(.17);
+    sp.position.set(i ? .100 : -.100, 1.80, .185);
     sp.renderOrder = 9;
     grp.add(sp); eyeGlow.push(sp);
   }
@@ -1880,7 +1944,7 @@ function makeGhost(kind, x, z, scaleMul, bonus, echo) {
   grp.position.set(x, 0, z);
   scene.add(grp);
   const stealth = !!S.stealth;
-  if (stealth) { uni.uOpacity.value = .08; hood.material.opacity = .18; }
+  if (stealth) { uni.uOpacity.value = .08; hoodUni.uOpacity.value = .18; }
   // an echo: cold eyes, no glow sprites, a slightly hollow body. It copies the shape and
   // nothing else — that is the whole puzzle.
   if (echo) {
@@ -1898,7 +1962,11 @@ function makeGhost(kind, x, z, scaleMul, bonus, echo) {
     kind, spec: S, hp: S.hp, maxhp: S.hp, stealth, armored: !!S.armored, splits: !!S.splits,
     bonus: !!S.bonus || !!bonus,   // a shard OR a mirror echo: never counts towards the floor
     isEcho: !!echo, twin: null, chained: false, echoT: Math.random() * 6,
-    lit: 1, scale, alive: true, shardsLeft: 0, fuse: (S.fuse || 0) * (rule.fuse || 1), fuseMax: (S.fuse || 0) * (rule.fuse || 1), tick: 0,
+    lit: 1, scale, alive: true, shardsLeft: 0,
+    // an ember under THE FUSE IS LIT used to reach you in 4 s from across a 56 m room — not a
+    // mechanic, a tax. The fuse never drops below 7 s, before the curse multiplier.
+    fuse: Math.max(S.fuse ? 7 : 0, (S.fuse || 0) * (rule.fuse || 1)),
+    fuseMax: Math.max(S.fuse ? 7 : 0, (S.fuse || 0) * (rule.fuse || 1)), tick: 0,
     state: 'idle', t: Math.random() * 5, phase: Math.random() * 9, stun: 0, moan: 0, trailT: 0,
     wind: 0, dash: 0, cycle: 0, kx: 0, kz: 0, flash: 0, target: new THREE.Vector3(x, 0, z), capT: 0,
     speedBase: 0, homeX: x, homeZ: z
@@ -1912,6 +1980,7 @@ let senses = maxSense, senseT = 0, senseRegen = 0, senseTick = 0, lockTarget = n
 const SENSE_REGEN = 13;   // seconds per recovered eye — the hunt must never stall on a dead sense
 // modes: 'hunt' = the 8 floors, 'vigil' = endless night
 let mode = 'hunt', waveN = 0, waveT = 0, waveBanner = 0, vigilBest = save.vigil || 0, endless = false;
+let waveSpd = 1;   // endless-mode difficulty ramp on wisp speed (see startWave)
 const player = {x: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, roll: 0};
 const keys = {};
 let dragging = false, dragDist = 0, lastMX = 0, lastMY = 0, pointerLocked = false;
@@ -2054,6 +2123,7 @@ function startLevel(n, isVigil) {
   player.vx = 0; player.vz = 0; player.roll = 0;
   const L = buildLevel(n);
   killGhosts();
+  clearDeco();
   applyMood(0);
   if (endless) scene.fog.density = LEVELS[n].fog;
   hearts = 3; elapsed = 0; score = 0; captured = 0; cd = 0; combo = 0; comboT = 0;
@@ -2083,6 +2153,21 @@ function startLevel(n, isVigil) {
   $('tc2').textContent = endless ? 'THE VIGIL' : NAMES[n];
   ui.titlecard.style.transition = 'none'; ui.titlecard.style.opacity = 1;
   setTimeout(() => { ui.titlecard.style.transition = 'opacity .9s'; ui.titlecard.style.opacity = 0; }, 1200);
+  // the CURSE is the whole identity of a floor and it used to live in a 10px HUD chip nobody
+  // reads. It now gets a full banner the moment the title card clears.
+  clearTimeout(startLevel.ct);
+  // floor 1 has no curse — announcing "CURSE · A QUIET HOUSE" would be a lie
+  if (!endless && RULES.indexOf(rule) > 0) startLevel.ct = setTimeout(() => {
+    $('wb1').textContent = 'THIS FLOOR IS PLAYED UNDER';
+    $('wb2').textContent = 'CURSE · ' + rule.n;
+    $('wb3').textContent = rule.note + (rule.pts > 1 && rule.note.indexOf('score') < 0
+      ? '   ·   score x' + rule.pts.toFixed(2).replace(/0$/, '') : '');
+    const b = $('waveb');
+    b.style.transition = 'none'; b.style.opacity = 1;
+    clearTimeout(showWaveBanner.t);
+    showWaveBanner.t = setTimeout(() => { b.style.transition = 'opacity .7s'; b.style.opacity = 0; }, 2600);
+    tone(196, .5, 'sawtooth', .07, 130);
+  }, 2250);
   // a dolly-in on every floor start: the lens opens wide and settles, which makes the first
   // second feel like a camera finding its subject instead of a static room
   camera.fov = 96; camera.updateProjectionMatrix();
@@ -2096,7 +2181,9 @@ function startLevel(n, isVigil) {
 function waveMix(n) {
   const m = [];
   const add = (k, c) => { for (let i = 0; i < c; i++) m.push(k); };
-  add('wisp', 3 + Math.min(4, Math.floor(n / 3)));
+  // wave 1 of the Vigil is a TUTORIAL, not an execution: two slow wisps and a long grace window.
+  // It used to throw three fast hunters at a player who had just clicked a menu button.
+  add('wisp', n === 1 ? 2 : 3 + Math.min(4, Math.floor(n / 3)));
   if (n >= 2) add('sprinter', 1 + Math.floor((n - 2) / 3));
   if (n >= 4) add('lurker', 1 + Math.floor((n - 4) / 4));
   if (n >= 6) add('splitter', 1 + Math.floor((n - 6) / 5));
@@ -2169,6 +2256,12 @@ function objectiveLine(L) {
 function startWave() {
   killGhosts();
   captured = 0; winDelay = 0;
+  // a grace ramp for the endless run: the first waves are slow and you are untouchable for a
+  // while, so the difficulty curve starts somewhere a human can stand
+  const ramp = Math.min(1, .58 + waveN * .085);
+  waveSpd = endless ? ramp : 1;
+  graceT = endless ? (waveN === 1 ? 8 : waveN === 2 ? 5 : 3.5) : graceT;
+  if (endless && waveN <= 2) invuln = Math.max(invuln, waveN === 1 ? 5 : 3);
   const mix = waveMix(waveN);
   spawnWave(mix, curSize, 14, waveN === 1);
   buildPips(Math.min(8, ghostTotal));
@@ -2207,7 +2300,7 @@ function applyMood(i) {
   amb.intensity = 1.12 * m.ai * (rule.amb || 1);
   amb.color.setHex(theme.amb);
   if (m.push !== undefined) amb.color.lerp(new THREE.Color(m.push), .55);
-  bounce.intensity = 14 * (m.ai * .6 + .4);
+  bounce.intensity = 11 * (m.ai * .6 + .4);
   return m;
 }
 function showWaveBanner(m) {
@@ -2456,9 +2549,11 @@ function hitEcho(g) {
 function emberBlast(g) {
   const p = g.grp.position;
   g.state = 'captured'; g.capT = 0; g.fuse = 0; g.blob.visible = false;
-  burst(p.x, p.y + 1.1, p.z, 0xff6a20, 70, 7.0, 2.6, .20);
-  burst(p.x, p.y + 1.1, p.z, 0xffe6a0, 26, 4.0, 3.2, .14);
-  burst(p.x, p.y + .3, p.z, 0x6a3a20, 22, 2.2, 1.2, .24);
+  // the blast used to spray 118 big star sprites over the whole frame — it looked like a
+  // sky full of red snowflakes and hid the room. Fewer, tighter, and mostly at the wisp.
+  burst(p.x, p.y + 1.1, p.z, 0xff6a20, 40, 4.6, 1.8, .15);
+  burst(p.x, p.y + 1.1, p.z, 0xffe6a0, 16, 2.8, 2.0, .11);
+  burst(p.x, p.y + .3, p.z, 0x6a3a20, 14, 1.6, .9, .17);
   ringFx(p.x, p.y + .9, p.z, 0xff7a30);
   ringFx(p.x, .05, p.z, 0xff7a30, true);
   fxLight.position.set(p.x, p.y + 1.2, p.z); fxLight.color.setHex(0xff8a30); fxLightT = .3;
@@ -2534,7 +2629,9 @@ function hitGhost(g, hitSet, cut) {
   suck(p.x, hy, p.z, col, 34, 5.5, .17);
   suck(p.x, hy, p.z, 0xffffff, 12, 3.4, .12);
   burst(p.x, hy, p.z, col, 58, 4.2, 1.7, .2);
-  burst(p.x, hy, p.z, 0xffffff, 22, 2.4, 2.6, .14);
+  // the white core burst used to throw 22 fast specks across the whole frame, which read as a
+  // snowfield rather than a wisp coming apart. It is now a tight, bright core.
+  burst(p.x, hy, p.z, 0xffffff, 14, 1.5, 1.3, .12);
   ringFx(p.x, hy, p.z, col);
   setTimeout(() => ringFx(p.x, .05, p.z, col, true), 60);
   fxLight.position.set(p.x, hy, p.z);
@@ -2861,7 +2958,7 @@ function updateGhosts(dt, t) {
     } else {
       const aggro = graceT > 0 ? 0 : (g.spec.fuse || rule.aggro ? 999 : (g.armored ? 34 : 14 + level * 1.1));
       const chasing = dist < aggro || g.state === 'chase';
-      const sp = (g.speedBase || (g.speedBase = L.speed * g.spec.spd)) * (g.rage ? 1.45 : 1);
+      const sp = (g.speedBase || (g.speedBase = L.speed * g.spec.spd)) * (g.rage ? 1.45 : 1) * waveSpd;
       let mul = .95, tx, tz;
       if (chasing && !(g.stealth && g.lit > .5)) {
         // ---- LURKER: it only moves while your beam is NOT on it, then it lunges
@@ -2964,11 +3061,14 @@ function updateGhosts(dt, t) {
     // the hood, the lightless throat and the eyes are separate meshes — they used to stay at
     // full opacity while the robe faded, which turned any wisp that got close into a giant
     // black cone with two eyes glued to your lens. Everything fades together now.
-    g.hood.material.opacity = .97 * vo;
+    g.hood.material.uniforms.uOpacity.value = .99 * vo;
     g.faceVoid.material.opacity = .97 * vo;
     g.throat.material.opacity = .98 * vo;
     g.eyeMat.opacity = vo;
     for (const e of g.eyeGlow) e.material.opacity = .62 * vo;
+    // the eyes go back to their species colour the moment Spirit Sense fades (nothing else
+    // repaints them every frame, so a stale white would stick forever)
+    if (senseT <= 0 && !g.isEcho && !g.chained) g.eyeMat.color.setHex(g.spec.col.eye);
     g.haze.visible = vo > .22;
     // an echo casts NO shadow on the floorboards — that is the tell that solves the mirror
     g.blob.visible = !g.isEcho && (!g.stealth || g.lit > .4) && near > .2;
@@ -2981,7 +3081,7 @@ function updateGhosts(dt, t) {
     }
     // lurkers flicker when the beam slides off them
     if (g.stealth) {
-      g.hood.material.opacity = (.10 + .82 * g.lit) * vis;
+      g.hood.material.uniforms.uOpacity.value = (.10 + .82 * g.lit) * vis;
       g.eyeMat.color.setHex(g.lit > .5 ? g.spec.col.eye : 0x223040);
       for (const e of g.eyeGlow) e.visible = g.lit > .35;
     }
@@ -3032,12 +3132,17 @@ function updateGhosts(dt, t) {
     // the through-wall aura must NOT become a white blindfold when a wisp is in your face.
     // Spirit Sense is the answer button for the mirrors, so the real one BLAZES and an echo
     // stays a flat, dull smudge.
+    // Spirit Sense has to be impossible to miss: while it is up every real wisp carries a blazing
+    // halo AND its eyes go cold-white, so a sweep of the room answers "where are they" instantly.
     g.aura.visible = senseT > 0;
     if (senseT > 0) {
       const af = THREE.MathUtils.clamp((dist - 2.6) / 3.6, 0, 1);
       const pul = .55 + .45 * Math.sin(t * 7 + g.phase);
-      g.auraMat.opacity = (g.isEcho ? .10 : .34 + .30 * pul) * Math.max(.35, af);
-      g.aura.scale.setScalar(((g.isEcho ? 1.2 : 2.5 + pul * .9)) * (.45 + .55 * af));
+      g.auraMat.opacity = (g.isEcho ? .08 : .55 + .40 * pul) * Math.max(.45, af);
+      g.aura.scale.setScalar(((g.isEcho ? 1.2 : 3.1 + pul * 1.1)) * (.5 + .5 * af));
+      g.haloMat.opacity = Math.max(g.haloMat.opacity, .30 + .35 * pul);
+      g.halo.scale.setScalar(Math.max(g.halo.scale.x, 2.3 + pul * .5));
+      if (!g.isEcho) g.eyeMat.color.setHex(0xffffff);
     }
     g.grp.lookAt(player.x, g.grp.position.y, player.z);
     // wisp trail
@@ -3175,11 +3280,11 @@ function loop(now) {
     camera.getWorldDirection(lookDir);
     camera.getWorldPosition(camPos);
     lantern.intensity = 6 + Math.sin(T * 3.3) * .6;
-    bounce.intensity = 14 + Math.sin(T * 2.1) * .8;
+    bounce.intensity = 11 + Math.sin(T * 2.1) * .8;
     // the pool slides a little ahead of you, the way a handheld lamp spills
     floorPool.position.set(player.x - Math.sin(player.yaw) * 2.6, .028, player.z - Math.cos(player.yaw) * 2.6);
     floorPool.material.color.setHex(theme.key).lerp(new THREE.Color(0xffffff), .45);
-    floorPool.material.opacity = .13 + Math.sin(T * 2.7) * .015;
+    floorPool.material.opacity = .20 + Math.sin(T * 2.7) * .02;
 
     updateGhosts(dt, T);
     updateChains(T);
@@ -3253,6 +3358,11 @@ function loop(now) {
     camera.lookAt(0, 1.5, 0);
     camera.fov += (76 - camera.fov) * .1; camera.updateProjectionMatrix();
     camPos.copy(camera.position);
+    // the backdrop wisps are not in the ghost list, so their cloth is animated by hand
+    for (const g of decoGhosts) {
+      g.uni.uTime.value = T * .55 + g.phase;
+      g.grp.position.y = .55 + Math.sin(T * 1.3 + g.phase) * .20;
+    }
     updateGhosts(0, T);
     updateDust(rdt, T, true);
     bloom.strength = .42;
@@ -3285,14 +3395,38 @@ function loop(now) {
 
 // ============================ boot ============================
 buildLevel(0);
+// The menu backdrop wisps used to be added straight to the scene, so they survived every
+// startLevel() and haunted the real floors as extra, uncapturable targets. They now live in
+// their own group and are destroyed the first time a floor starts.
+let decoGroup = null;
+const decoGhosts = [];
+function clearDeco() {
+  if (!decoGroup) return;
+  decoGroup.traverse(o => {
+    const m = o.material;
+    if (!m || m.__shared) return;
+    if (m.map && m.map !== dotTex) m.map.dispose();
+    m.dispose();
+  });
+  scene.remove(decoGroup);
+  decoGroup = null;
+}
 {
   // a couple of decorative wisps behind the menus
   player.x = 0; player.z = 15;
-  const deco = ['wisp', 'sprinter', 'lurker', 'splitter', 'warden'];
-  for (let i = 0; i < 5; i++) {
-    const a = i / 5 * 6.28, r = 17 + (i % 2) * 2;
-    const g = makeGhost(deco[i], Math.cos(a) * r, Math.sin(a) * r - 6);
-    g.uni.uOpacity.value = .5; g.stealth = false; g.uni.uOpacity.value = .55;
+  const deco = ['wisp', 'sprinter', 'lurker', 'splitter', 'warden', 'tether', 'ember'];
+  // the menu orbit is at r=11, so the wisps have to sit just OUTSIDE it to drift through frame:
+  // at r=17 they were three-pixel specks behind a nearly black backdrop.
+  decoGroup = new THREE.Group();
+  scene.add(decoGroup);
+  for (let i = 0; i < deco.length; i++) {
+    const a = i / deco.length * 6.28, r = 13.5 + (i % 2) * 1.6;
+    const g = makeGhost(deco[i], Math.cos(a) * r, Math.sin(a) * r - 4);
+    g.uni.uOpacity.value = .72; g.stealth = false; g.haloMat.opacity = .5;
+    g.uni.uAmp.value = 1.4;
+    scene.remove(g.grp); decoGroup.add(g.grp);
+    g.grp.rotation.y = Math.atan2(g.grp.position.x, g.grp.position.z);   // faces the orbiting camera
+    decoGhosts.push(g);
   }
   ghostTotal = 0;
 }
