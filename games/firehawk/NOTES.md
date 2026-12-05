@@ -18,92 +18,79 @@ best score, mechanic chips, 3 stars + localStorage, `#all` unlocks. ESC pause, R
   **R5** balance + water economy, autopilot as a test harness. **R6** blaze billboards, camera
   reframe. **R7** lighting/fog pass, incandescent fire heart, PLUME card, road tile rewrite.
   **R8** building COLLAPSE + rubble, the WATER TENDER refill route, EMBER STORMS, 2 missions,
-  mission cards with mechanic chips, wider jet. **R9** polish (tension beat, smoke, HUD).
-  **R10** balance rebuilt (the game was UNWINNABLE — a neglected blaze killed its tower in
-  23 s), fog/art pass, smoke border fix, hint+alerts moved off centre, markers capped, results
-  card + city orbit camera, copy fix, colour-grade ShaderPass.
+  mission cards with mechanic chips, wider jet. **R9** polish. **R10** balance rebuilt (the game
+  had been UNWINNABLE), fog/art pass, colour-grade ShaderPass, results card + orbit camera.
 
-## Round 11 (this round) — focus: bugs, controls, camera, game feel
-### The 10 worst problems found by playing it (shot.mjs, 20+ screenshots)
-1. **THE WATER JET WAS AN OPAQUE WHITE PLASTIC CONE.** `jetGeo` was a 0.42 -> 1.85 m
-   cylinder at up to 0.95 alpha with a fat additive core inside it. Spraying — the one verb
-   the whole game is built on — looked like hanging an ice-cream cone (and later an icicle)
-   off the belly. There was no droplet structure and no readable impact.
-2. **EVERY FIRE WAS A GIANT OPAQUE ORANGE TRAFFIC CONE.** `fh = 11.5 + heat*13` = up to
-   **24 m tall and 15 m wide on a 17 m block**, and on top of the flame card sat
-   `core`, an actual `ConeGeometry` at `fh*0.52` and additive — a second solid cone
-   stacked on the first. The blaze swallowed its whole tower and read as plastic.
-3. **A 70 px WHITE BALL FLOATING IN THE SKY, EVERY TIME YOU SPRAYED.** The particle pools
-   all shared a 70 px point-size clamp; a water droplet that got within ~10 m of the lens
-   clamped to a hard 70 px white disc parked over the city. Found by bisecting the pools
-   (hiding `splash` made it vanish).
-4. **THE SOAK BAR AND THE HINT STRIP OVERLAPPED.** `#soak` at bottom:96px (30 px tall) and
-   the two-line `#hint` at bottom:72px (44 px tall) occupied the same band — the collision
-   happened exactly while you were spraying, i.e. the only time both are alive.
-5. **THE CITY READ AS NIGHT, NOT DUSK.** Unlit window glass was painted `#141c2c` —
-   near-black NAVY covering ~34% of every facade — so no matter how much light was aimed at
-   a tower its shadow side went dark blue. The `fill` light was also a cool copy of the sky
-   light. Flagged in R7/R8/R9/R10 and never actually fixed at the source.
-6. **WATER ECONOMY WAS BRUTAL.** 13 %/s drain = a full tank in 7.7 s; one blaze cost
-   40-65% of it. Measured 100% -> 31% in five seconds. The loop was "spray, fly to the
-   tender, spray".
-7. **THE HELI COULD HANG OFF THE FRAME EDGE.** The reframe loop only demanded the heli be
-   inside NDC x -0.55..0.55, which still let the tail boom and rotor leave the screen at
-   spawn — the very first frame a player sees.
-8. **SCORE POPS WERE BARE TEXT OVER A BUSY SKYLINE.** "FIRE OUT! +150" was 19 px green with
-   a text-shadow, over a brown city: half unreadable, and it landed dead centre.
-9. **THE MINIMAP INVERTED ITS OWN HIERARCHY.** The city blocks were drawn *brighter* than
-   the fires, so the map read as a grid of pale blue tiles with a few orange specks on it.
-   The blazes — the only thing you need to find — were the least visible thing on it.
-10. **"PAUSED" WAS BARE TEXT DEAD CENTRE** over the helicopter, the exact thing R10 fixed
-    for the results panel but missed here.
+## Round 11 — bugs, controls, camera, game feel
+Water jet rebuilt as droplets (was an opaque white cone); fires reshaped from 24 m traffic cones
+to 14 m; per-pool point-size clamp killed a 70 px white ball in the sky; soak bar / hint overlap
+fixed; unlit glass changed from navy to a sky reflection; water drain 13 -> 8 %/s; camera reframe
+box tightened; score pops got dark pills; minimap contrast inverted; pause became a card.
+
+## Round 12 (this round) — focus: visual quality and art direction
+
+### The 10 worst problems, as seen on screen
+1. **THE GROUND OUTSIDE THE CITY WAS A BLACK VOID.** The horizon plane was one flat colour at
+   `fog*0.5` and the street skirt only ran 4 cells, so everything past ~110 m was near-black
+   dirt filling the bottom half of every frame. This was the loudest "unfinished level" tell.
+2. **THE RING OF BUILDINGS AROUND THE PLAY AREA WAS GREY PLACEHOLDER CUBES.** The `out`
+   instanced mesh used a flat `0x3f3831` material with no windows — dozens of untextured grey
+   boxes floating in the dark ring, closest to the camera of anything outside the play area.
+3. **EVERYTHING WAS WASHED FLAT BY AMBIENT.** `hemi` ran at ~2.9 and `fill` at ~1.5 on top of a
+   3.4 sun, so every surface got the same light: no face ever fell into shadow, no tower threw
+   a readable shadow, and the whole city was one mid-brown mud.
+4. **THE WATER JET WAS STILL A WHITE ICE-CREAM CONE.** Even after R11 it was a smooth 0.92 m
+   wide sheet at up to 0.26 alpha with a hard silhouette — the core verb still looked like
+   hanging a solid funnel off the belly.
+5. **SMOKE COLUMNS WERE NEAR-BLACK SMEARS.** Smoke colour 0.115 through the pool's 2.2 gamma
+   correction is 0.009 linear, so every plume was a dirty dark streak painted over the city.
+6. **FIRES LIT NOTHING.** The light pool was 4 point lights at range 34 m / decay 1.7 — a blaze
+   changed the colour of nothing around it, so fire read as a decal stuck on a roof.
+7. **BRIGHT WHITE OUTLINES ROUND EVERY BLOCK.** The kerb band was `0xe8e2d4`, which drew a
+   pale wireframe around every lot — literally debug-overlay looking.
+8. **EVERY ROOF WAS THE SAME FLAT TAN SLAB.** One shared roof material meant the biggest
+   surface in frame at heli altitude was a field of identical brown squares.
+9. **CARS AND TREES WERE TOY PRIMITIVES.** Cars were hard-edged boxes in saturated red/yellow/
+   white; trees were saturated green cones on saturated green plates.
+10. **THE SUN WAS OVERHEAD, SO DUSK HAD NO SHADOWS.** Sun at y=95 put every shadow under the
+    tower it came from; the single strongest "this is sunset" cue was missing.
 
 ### What I changed
-- **WATER JET REWRITTEN (1).** The sheet is now a *hint* of a body: geometry narrowed to
-  0.26 -> 0.92 m, alpha capped at 0.42 with a grain break-up term, additive core at 0.34.
-  The read is carried by **droplets**: 9 streaked drops a frame leaving the nozzle at
-  20-29 m/s in a narrow cone, a second mid-air break-up burst, and a 7-drop impact ring
-  thrown along the surface. `jetFan` is now a low wide mist skirt instead of a white cone.
-- **FIRES RESHAPED (2).** `fw` 15.2 -> 9.6 m, `fh` 24.5 -> 14.2 m; the additive core cone
-  went from `fh*0.52` to `fh*0.30` (a squat base glow, not a stacked cone); the flame mask
-  noise amplitude went 1.35 -> 2.05 with a crisper alpha ramp so it tears into separate
-  tongues with real gaps; the smoke shell is wider and stronger so the read is
-  "fire + smoke column" rather than "orange triangle". Menu hero blaze rescaled to match.
-- **POOL CLAMP IS NOW PER-POOL (3).** `makePool(..., pmaxPx)`; water uses 26 px. The sky
-  ball is gone (verified by screenshot before/after).
-- **HUD COLLISION FIXED (4).** `#soak` moved to bottom:112px and the hint now fades out the
-  moment the soak bar appears — you never see both.
-- **DUSK LIGHT FIXED AT THE SOURCE (5).** Unlit glass is now a vertical sky reflection
-  (warm near the horizon, cool at the roofline) instead of flat navy; the facade base
-  gradient lift went -0.42 -> -0.26; the fill light is a warm `0xffd8b0` bounce at 1.35
-  instead of a cool sky copy. The city finally reads as a sunset city with depth.
-- **ECONOMY (6).** Drain 13 -> 8 %/s (measured 8.5 %/s in-page). A tank now covers ~3-5
-  blazes with the tender as the fast route instead of a hard requirement.
-- **CAMERA (7).** Reframe box tightened to x -0.40..0.40, y -0.26..0.34: the heli is always
-  fully in frame, including the first frame of a mission.
-- **POPS (8).** Every pop is now a dark pill with a coloured rim; `.big` bumped to 24 px.
-- **MINIMAP (9).** Blocks darkened ~45% and desaturated, fire dots 18% bigger — the blazes
-  are now the only thing that pops.
-- **PAUSE (10).** On a card with a rim, and it carries the control list with it.
+- **GROUND REBUILT (1).** New `groundTex()` — mottled earth with patchwork blobs, grain and
+  field seams — on a 2600 m plane tinted to the local fog and given a fog-coloured emissive so
+  it can never go black outside the shadow camera. The street skirt went EXT 4 -> 6 cells.
+- **OUTER RING IS NOW REAL BUILDINGS (2).** That instanced mesh got a facade map + lit-window
+  emissive map and a warm concrete tone.
+- **LIGHTING REBALANCED (3).** Ambient cut to roughly half (`hemi` `p.hi*1.30 + night*0.70`,
+  `fill` `0.80 + night*0.40`), key up to `p.si*2.15`, exposure 1.18, grade vignette 0.42 -> 0.36
+  and saturation up. Facades now have a lit side, a shaded side, and the city has depth.
+- **JET FIXED PROPERLY (4).** Sheet narrowed to 0.17 -> 0.55 m, alpha cap 0.20, a high-contrast
+  grain breaks it into streaks, and the column now DISSOLVES as it falls instead of staying
+  solid. Droplets 9 -> 14 a frame with a 2.6 m/s fan-out so the stream visibly spreads; the
+  impact mist cone is much wider, much fainter, and the steam burst is 70/s.
+- **SMOKE IS LIT SMOKE (5).** Base colour 0.30 + heat*0.10 warm-grey instead of 0.115.
+- **FIRE LIGHT POOL (6).** 6 lights, range 62 m, decay 1.25, intensity `40 + heat*260`; the
+  rooftop glow disc went 5+6.5 -> 8+11 m at higher opacity, and the flame cards grew ~15%.
+- **KERB BAND (7)** is now `0x8e8779` concrete — it still draws the grid, it no longer glows.
+- **ROOFS (8).** Four roof families (light gravel, dark membrane, tar ballast, rusted deck)
+  picked per tower.
+- **CARS AND TREES (9).** RoundedBox shells with dark glass cabins and a desaturated 9-colour
+  paint list; trees are faceted icosahedron crowns in dark olive on a darker lawn.
+- **SUN (10).** y 95 -> 58 and pushed further out — long raking dusk shadows across the streets.
 
 ### Still weak (start the next round here)
-- **The jet still reads a little "cone"** at cruise distance — the droplets are small
-  enough that the sheet dominates again past ~25 m. It needs either a wider droplet spread
-  or a subtle spray-cone decal at the target.
-- **Fires are still too CLEAN.** I cut the size and added smoke, but a blaze at 90% heat
-  should throw embers, blacken its roof and light the neighbouring facades much harder.
-  The fire light pool is 4 lights and they are subtle; the towers next to a blaze barely
-  change colour.
-- **The ground outside the play area is a flat brown void** with sparse dark blocks. At the
-  city edge (visible on every mission) the right half of the screen can be empty dirt. The
-  suburbs ring needs roads and lit windows, or the play-area boundary needs a real edge.
-- **Camera occlusion is still a fudge**: it lifts the camera above any roof box it lands
-  in, which pops rather than slides, and at low altitude between towers it still clips.
-- **Difficulty is still only measured with the autopilot on mission 1.** Missions 2-13 have
-  never been played through end to end. With the new 8 %/s drain the early missions are
-  probably now too EASY; 12-13 (storms + spread + tender routing) are untested.
-- **No music**, no heat shimmer, no rain-on-glass, and the mission hints are still text.
-- **No "night report" on the lose screen** — it lists numbers rather than showing the city
-  you failed to save (the camera helps, the panel does not).
-- **The tender is still only a refill** (no crew, no hose, nothing to defend) and ember
-  storms are still a scripted timer that never reacts to how you are doing.
+- **The mid-ground ground plane is still the weakest surface.** It is textured now but it is a
+  huge, very dark, almost featureless band between the play area and the skyline. It wants
+  visible street continuation, parked-car clusters and more lamp pools out there.
+- **Roofts are still large empty planes at close range.** Four tones helped, but there is no
+  helipad marking, no roof-edge shadow, no per-building roof detail beyond 1-3 AC boxes.
+- **The sky is a flat gradient.** No volumetric cloud layer, no god rays, no sun shafts between
+  the towers; at dusk that is most of the backdrop.
+- **The camera is still too close at spawn** on some missions — the heli can fill a third of
+  the frame — and the occlusion lift still pops.
+- **Missions 2-13 have still never been played end to end.** This round changed lighting and
+  exposure globally; night/storm palettes (`blue`, `storm`, `laststand`) have NOT been checked
+  since the ambient cut and may now be too dark to play.
+- **No heat shimmer, no rain-on-glass, no music.** The lose screen still lists numbers instead
+  of showing the city you failed to save.
+- **The tender is still only a refill** and ember storms are still a scripted timer.

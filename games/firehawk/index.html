@@ -330,7 +330,7 @@ composer.addPass(bloom);
 const grade = new ShaderPass({
   uniforms:{tDiffuse:{value:null}, lift:{value:new THREE.Vector3(0.004,0.006,0.018)},
     gamma:{value:new THREE.Vector3(0.98,0.99,1.02)}, gain:{value:new THREE.Vector3(1.06,1.0,0.95)},
-    sat:{value:1.13}, vig:{value:0.42}, warm:{value:0.5}},
+    sat:{value:1.16}, vig:{value:0.36}, warm:{value:0.55}},
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:['uniform sampler2D tDiffuse;uniform vec3 lift,gamma,gain;uniform float sat,vig,warm;varying vec2 vUv;',
     'void main(){',
@@ -743,7 +743,9 @@ function rndSafe(){ _rs=(_rs*16807)%2147483647; return (_rs-1)/2147483646; }
 const scorchGeo = new THREE.CircleGeometry(2.6, 22);
 const scorchMat = new THREE.MeshBasicMaterial({color:0x0e0a08, transparent:true, opacity:0.8, depthWrite:false});
 const treeTrunkGeo = new THREE.CylinderGeometry(0.2,0.28,1.5,6);
-const treeTopGeo = new THREE.ConeGeometry(1.25,2.8,7);
+// R12: cones read as placeholder "debug trees". A low-poly faceted crown reads as a real
+// broadleaf from any altitude and costs the same.
+const treeTopGeo = new THREE.IcosahedronGeometry(1.55, 0); treeTopGeo.scale(1, 0.92, 1);
 const acGeo = new THREE.BoxGeometry(1.5,0.9,1.2);
 const tankGeo = new THREE.CylinderGeometry(0.9,0.9,1.7,10);
 const antGeo = new THREE.CylinderGeometry(0.06,0.09,4.2,6);
@@ -833,7 +835,7 @@ function roadTile(){
 // pavement slabs for the kerb / sidewalk plates
 function paveTile(){
   return canvasTex(256,256,(g,w,h)=>{
-    g.fillStyle='#6f675c'; g.fillRect(0,0,w,h);
+    g.fillStyle='#8a8172'; g.fillRect(0,0,w,h);
     for(let i=0;i<4500;i++){ const v=Math.random();
       g.fillStyle = v<0.5 ? 'rgba(255,235,205,'+(v*0.07)+')' : 'rgba(0,0,0,'+(v*0.13)+')';
       g.fillRect(Math.random()*w,Math.random()*h,2,2); }
@@ -847,6 +849,28 @@ function paveTile(){
     // faded paint + gutter stains so the pavement is never a clean grey slab
     for(let i=0;i<18;i++){ g.fillStyle='rgba(120,96,40,'+(0.03+Math.random()*0.05)+')';
       g.fillRect(Math.random()*w, Math.random()*h, 14+Math.random()*30, 4+Math.random()*8); }
+  });
+}
+// R12: the ground OUTSIDE the street skirt. It used to be one flat colour and read as a
+// black void; now it is mottled earth with dark patches, field seams and lighter dust so the
+// horizon still has texture when the camera is 130 m up looking at the edge of the map.
+function groundTex(p){
+  return canvasTex(256,256,(g,w,h)=>{
+    g.fillStyle='#786a5b'; g.fillRect(0,0,w,h);
+    for(let i=0;i<40;i++){
+      const x=Math.random()*w, y=Math.random()*h, r=(20+Math.random()*70);
+      const rg=g.createRadialGradient(x,y,0,x,y,r);
+      const warm=Math.random()<0.55;
+      rg.addColorStop(0, warm?'rgba(126,104,78,0.30)':'rgba(34,30,28,0.34)');
+      rg.addColorStop(1,'rgba(0,0,0,0)');
+      g.fillStyle=rg; g.beginPath(); g.arc(x,y,r,0,7); g.fill();
+    }
+    for(let i=0;i<5200;i++){ const v=Math.random();
+      g.fillStyle = v<0.5 ? 'rgba(226,204,170,'+(v*0.10)+')' : 'rgba(0,0,0,'+(v*0.16)+')';
+      g.fillRect(Math.random()*w,Math.random()*h,2,2); }
+    // faint field / lot seams so the ground is not a uniform wash at distance
+    g.strokeStyle='rgba(0,0,0,0.10)'; g.lineWidth=1.4;
+    for(let i=0;i<5;i++){ const y=Math.random()*h; g.beginPath(); g.moveTo(0,y); g.lineTo(w,y+(Math.random()-0.5)*24); g.stroke(); }
   });
 }
 // gravelled rooftop with tar patches, vents and drain stains
@@ -1131,23 +1155,42 @@ function buildCity(L){
   // near and mid city keeps its contrast and only the skyline dissolves.
   scene.fog = new THREE.Fog(p.fog, 190, 690);
   // keep the key light from turning every grey surface into red mud at dusk
-  sun.color.setHex(p.sun).lerp(new THREE.Color(0xfff0dc), 0.34); sun.intensity = p.si*1.35;
+  // R12: the whole city was washed flat because hemi was at ~2.9 and fill at ~1.5 on top of
+  // a 3.4 sun — every face got the same amount of light, so no surface ever fell into
+  // shadow and no tower threw a readable shadow. Ambient is now roughly HALF of what it
+  // was and the key is stronger: the sunlit faces are bright, the shaded faces go deep and
+  // cool, and the long dusk shadows across the streets come back.
+  sun.color.setHex(p.sun).lerp(new THREE.Color(0xfff0dc), 0.30); sun.intensity = p.si*2.15;
   sun.position.set(90, 70, 55);
-  hemi.color.setHex(p.hemiS); hemi.groundColor.setHex(p.hemiG); hemi.intensity = p.hi*1.9 + p.night*0.95;
+  hemi.color.setHex(p.hemiS); hemi.groundColor.setHex(p.hemiG); hemi.intensity = p.hi*1.30 + p.night*0.70;
   // R11: the fill used to be a cool blue copy of the sky light, so every shadow-side tower
   // went navy. It is now a warm bounce off the sunset — the face away from the sun still
   // catches colour, which is what makes a dusk city read as dusk instead of night.
-  fill.color.setHex(p.hemiS).lerp(new THREE.Color(0xffd8b0), 0.72); fill.intensity = 1.35 + p.night*0.7;
-  renderer.toneMappingExposure = 1.05 + p.night*0.3;
+  fill.color.setHex(p.hemiS).lerp(new THREE.Color(0xffd8b0), 0.72); fill.intensity = 0.80 + p.night*0.40;
+  renderer.toneMappingExposure = 1.18 + p.night*0.26;
   heli.userData.spot.intensity = 20 + p.night*260;
   const sh = sun.shadow.camera, ext = cityHalf+16;
   sh.left=-ext; sh.right=ext; sh.top=ext; sh.bottom=-ext; sh.far=420; sh.updateProjectionMatrix();
-  sun.position.set(cityHalf*0.9, 95, cityHalf*0.55);
+  // R12: lower sun = LONG dusk shadows raking across the streets, which is the single
+  // strongest "this is a real place at sunset" cue the scene was missing.
+  sun.position.set(cityHalf*1.15, 58, cityHalf*0.72);
   heli.userData.beam.material.opacity = Math.max(0, p.night-0.45)*0.055;
-  // ---- ground: dark plane to the horizon + tiled city block grid ----
-  const far = new THREE.Mesh(new THREE.PlaneGeometry(1600,1600), ownGeo(new THREE.MeshStandardMaterial({color:new THREE.Color(p.fog).multiplyScalar(0.5), roughness:1})));
+  // ---- ground: the horizon plane, then the tiled city floor ----
+  // R12: this used to be a flat 1600 m plane at fog*0.5 — i.e. near-black — and it filled
+  // the bottom HALF of every frame beyond the 4-cell street skirt. That brown void was the
+  // single loudest "unfinished level" tell in the game. It is now a real ground: mottled
+  // earth with faint field/street patchwork, tinted to the local fog value so it reads as
+  // sunlit ground receding into haze instead of a black hole.
+  const farTex = keep(groundTex(p));
+  farTex.wrapS = farTex.wrapT = THREE.RepeatWrapping; farTex.repeat.set(26,26); farTex.anisotropy = 4;
+  const far = new THREE.Mesh(new THREE.PlaneGeometry(2600,2600), ownGeo(new THREE.MeshStandardMaterial({
+    map:farTex, color:new THREE.Color(p.fog).lerp(new THREE.Color(0x8a705a), 0.62).multiplyScalar(1.3), roughness:1,
+    // the far plane sits OUTSIDE the shadow camera, so with lighting alone it went darker
+    // than the city and read as a hole in the ground. A little fog-coloured emissive keeps
+    // it at the same value as the hazed ground beyond it.
+    emissive:new THREE.Color(p.fog).multiplyScalar(0.55), emissiveIntensity:0.30+p.night*0.25})));
   ownGeo(far.geometry); far.rotation.x = -Math.PI/2; far.position.y = -0.06; far.receiveShadow = true; world.add(far);
-  const EXT = 4;   // streets keep going past the play area so the world never runs out
+  const EXT = 6;   // streets keep going past the play area so the world never runs out
   const gw = cityW + EXT*2*CELL, gd = cityD + EXT*2*CELL;
   const gtex = keep(roadTile());
   gtex.wrapS = gtex.wrapT = THREE.RepeatWrapping; gtex.repeat.set(L.cols+EXT*2, L.rows+EXT*2);
@@ -1155,7 +1198,7 @@ function buildCity(L){
   gtex.anisotropy = 8;
   // The asphalt gets almost no emissive: the street lighting comes from the lamp pools
   // below, which is what makes a night city read as a city instead of a flat slab.
-  const gm = keep(new THREE.MeshStandardMaterial({map:gtex, color:0x9c9ea6, roughness:0.86, metalness:0.08,
+  const gm = keep(new THREE.MeshStandardMaterial({map:gtex, color:0xd2ccc2, roughness:0.86, metalness:0.08,
     emissiveMap:gtex, emissive:0x6a5a44, emissiveIntensity:0.03+p.night*0.12})); gm.__own = true;
   const ground = new THREE.Mesh(ownGeo(new THREE.PlaneGeometry(gw, gd)), gm);
   ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; world.add(ground);
@@ -1164,10 +1207,22 @@ function buildCity(L){
   const ptex = keep(paveTile()); ptex.wrapS = ptex.wrapT = THREE.RepeatWrapping; ptex.repeat.set(4,4); ptex.anisotropy=4;
   const rtex = keep(roofTile()); rtex.wrapS = rtex.wrapT = THREE.RepeatWrapping; rtex.repeat.set(3,3); rtex.anisotropy=4;
   const walkMat = keep(new THREE.MeshStandardMaterial({color:0x8f8b84, roughness:0.95})); walkMat.__own=true;
-  const parkMat = keep(new THREE.MeshStandardMaterial({color:0x2b4a2c, roughness:1})); parkMat.__own=true;
-  const roofMat = keep(new THREE.MeshStandardMaterial({map:rtex, color:0x8e8e96, roughness:0.92, metalness:0.05})); roofMat.__own=true;
+  const parkMat = keep(new THREE.MeshStandardMaterial({color:0x25361f, roughness:1})); parkMat.__own=true;
+  // R12: roofs are the biggest single surface in frame at heli altitude and they were a flat
+  // mid-brown slab. Cooler, lighter gravel with a hint of sky bounce reads as a real roof.
+  // R12: roofs are the biggest single surface in frame at heli altitude and every one was
+  // the SAME flat tan slab, so the city read as a field of identical brown squares. Four
+  // roof families (light gravel, dark membrane, tar-and-ballast, rusted deck) picked per
+  // tower break that up for free.
+  const ROOF_TONES = [0xb4b6bc, 0x6f7378, 0x93867a, 0x8a8f96];
+  const roofMats = ROOF_TONES.map(c=>{
+    const m = keep(new THREE.MeshStandardMaterial({map:rtex, color:c, roughness:0.93, metalness:0.04}));
+    m.__own=true; return m; });
+  const roofMat = roofMats[0];
   const trunkMat= keep(new THREE.MeshStandardMaterial({color:0x503623, roughness:1})); trunkMat.__own=true;
-  const topMat  = keep(new THREE.MeshStandardMaterial({color:0x2f5c39, roughness:0.9})); topMat.__own=true;
+  // flat saturated green was the loudest "toy" tell in the scene; dusk foliage is dark
+  // olive with a cool underside
+  const topMat  = keep(new THREE.MeshStandardMaterial({color:0x2c4630, roughness:0.95, flatShading:true})); topMat.__own=true;
   const acMat   = keep(new THREE.MeshStandardMaterial({color:0x9aa0a8, roughness:0.6, metalness:0.4})); acMat.__own=true;
   const tankM   = keep(new THREE.MeshStandardMaterial({color:0x6b5a4a, roughness:0.9})); tankM.__own=true;
   const antM    = keep(new THREE.MeshStandardMaterial({color:0xff5533, emissive:0xff3311, emissiveIntensity:1.1, roughness:0.5})); antM.__own=true;
@@ -1184,8 +1239,10 @@ function buildCity(L){
     m.__own = true; kerbMats.push(m);
   }
   const kerbMat = kerbMats[0];
-  // pale kerb band that sits 0.25 m proud of the lot and frames every block
-  const kerbBandMat = keep(new THREE.MeshStandardMaterial({color:0xe8e2d4, roughness:1})); kerbBandMat.__own=true;
+  // Kerb band framing every block. It used to be near-white (0xe8e2d4) which drew a bright
+  // white OUTLINE round every lot — it read as a debug wireframe over the city. Now it is a
+  // warm concrete kerb, only just lighter than the lot it frames.
+  const kerbBandMat = keep(new THREE.MeshStandardMaterial({color:0x8e8779, roughness:1})); kerbBandMat.__own=true;
   // four facade variants x three brightness tiers, so neighbouring towers never glow identically
   const bases = [];
   for(let i=0;i<FACADES.length;i++) for(let tier=0;tier<3;tier++){
@@ -1258,7 +1315,7 @@ function buildCity(L){
       world.add(b);
       const topY = h+0.34;
       const clut = [];
-      const roof = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(w+0.5,0.55,d+0.5)), roofMat);
+      const roof = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(w+0.5,0.55,d+0.5)), roofMats[Math.floor(rnd()*roofMats.length)]);
       roof.position.set(bx, topY+0.27, bz); roof.castShadow = true; roof.receiveShadow = true; world.add(roof);
       // parapet lip so roofs read as real
       const lip = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(w+0.9,0.22,d+0.9)), kerbMat);
@@ -1335,8 +1392,11 @@ function buildCity(L){
   // is where most of the "the ground is a flat brown mess" read came from.
   {
     const og = ownGeo(new THREE.BoxGeometry(1,1,1));
-    const om = keep(new THREE.MeshStandardMaterial({color:0x3f3831, roughness:1,
-      emissive:new THREE.Color(p.fog), emissiveIntensity:0.03+p.night*0.08}));
+    // R12: these were flat 0x3f3831 boxes — grey placeholder cubes floating in the dark ring
+    // around the play area, and they were the most obvious "unfinished" thing on screen.
+    // They now use a real facade with lit windows, like the suburbs.
+    const om = keep(new THREE.MeshStandardMaterial({map:FACADES[3], emissiveMap:WINTS[3],
+      emissive:0xffffff, emissiveIntensity:0.12+p.night*0.55, color:0x8d8172, roughness:1}));
     const cellsX = L.cols + EXT*2, cellsZ = L.rows + EXT*2;
     const nOut = cellsX*cellsZ*2;
     const out = new THREE.InstancedMesh(og, om, nOut);
@@ -1380,11 +1440,15 @@ function buildCity(L){
 
   // ---- parked traffic along the kerbs (instanced body + cabin + tail lights) ----
   {
-    const carCols = [0xd8d3c8, 0x2b3550, 0x8c2b22, 0x3d4a3a, 0xb8892e, 0x1e2229, 0x7d8794];
-    const bodyGeo = ownGeo(new THREE.BoxGeometry(1.9, 0.85, 4.3));
-    const cabGeo  = ownGeo(new THREE.BoxGeometry(1.72, 0.62, 2.0));
-    const bodyMat = keep(new THREE.MeshStandardMaterial({color:0xffffff, roughness:0.35, metalness:0.55}));
-    const cabMat  = keep(new THREE.MeshStandardMaterial({color:0x1a2530, roughness:0.15, metalness:0.7}));
+    // desaturated, value-varied paint: pure red / yellow / white boxes were the toy look
+    const carCols = [0xb9b4aa, 0x28303f, 0x6e2a24, 0x33402f, 0x8a6a2c, 0x191c22, 0x69727d, 0x9a9285, 0x3d4652];
+    // R12: hard-edged boxes with a mirrored material read as coloured Lego bricks. Rounded
+    // shells with a dark glass cabin and a matte paint read as cars at 130 m.
+    const bodyGeo = ownGeo(new RoundedBoxGeometry(1.9, 0.82, 4.3, 2, 0.30));
+    const cabGeo  = ownGeo(new RoundedBoxGeometry(1.66, 0.66, 2.1, 2, 0.26));
+    const bodyMat = keep(new THREE.MeshStandardMaterial({color:0xffffff, roughness:0.42, metalness:0.35}));
+    const cabMat  = keep(new THREE.MeshStandardMaterial({color:0x141c26, roughness:0.12, metalness:0.85,
+      emissive:0x0a1420, emissiveIntensity:1}));
     trash.push(bodyMat, cabMat);
     const MAX = 120;
     const bodies = new THREE.InstancedMesh(bodyGeo, bodyMat, MAX);
@@ -2559,8 +2623,11 @@ function saveBest(){
 }
 const WETMAT = new THREE.MeshBasicMaterial({color:0x0d1620, transparent:true, opacity:0.55, depthWrite:false});
 // ---------- fire light pool ----------
-for(let i=0;i<4;i++){
-  const l = new THREE.PointLight(0xff7722, 0, 34, 1.7);
+for(let i=0;i<6;i++){
+  // R12: range 34 m / decay 1.7 meant a blaze lit NOTHING but its own rooftop — the towers
+  // next to a fire never changed colour, so fire looked like a decal. Bigger radius, softer
+  // falloff, and a warm-red second bounce.
+  const l = new THREE.PointLight(0xff6a1e, 0, 62, 1.25);
   scene.add(l); fireLights.push(l);
 }
 const fireOrder = [];
@@ -2618,15 +2685,21 @@ const jetMat = new THREE.ShaderMaterial({transparent:true, depthWrite:false, sid
    // WATER, not plastic: a deep blue body with only a little white in the foam and the
    // rim. Washing it to 45% white made the column read as a solid white funnel.
    ' vec3 body=mix(vec3(0.06,0.26,0.68),vec3(0.30,0.62,1.10),foam*0.70+grain*0.30);'+
-   ' vec3 c=mix(body,vec3(0.74,0.90,1.0),foam*0.26+rim*0.20);'+
+   ' vec3 c=mix(body,vec3(0.74,0.90,1.0),foam*0.34+rim*0.26);'+
    // R11: the sheet used to reach 0.95 alpha, which turned the whole column into a solid
    // white traffic cone. Water is a thin translucent sheet: the DROPLETS carry the read,
    // the sheet is only a hint of a body.
-   ' float a2=a*(0.10+0.15*foam+0.20*rim)*mix(0.35,1.0,smoothstep(0.0,0.35,y));'+
-   ' a2*=0.55+0.45*grain;'+
+   // R12: the sheet still read as a smooth white funnel because its alpha was a smooth
+   // function of the surface. Two changes kill that: a high-contrast grain breaks it into
+   // streaks, and the column now DISSOLVES as it falls (a real stream breaks up in mid-air)
+   // instead of staying solid all the way to the roof.
+   ' float a2=a*(0.09+0.14*foam+0.18*rim)*smoothstep(0.02,0.62,y);'+
+   ' a2*=0.18+0.82*pow(grain,1.4);'+
    ' if(a2<0.012) discard;'+
-   ' gl_FragColor=vec4(c, clamp(a2,0.0,0.42));}'});
-const jetGeo = new THREE.CylinderGeometry(0.26, 0.92, 1, 16, 12, true);
+   ' gl_FragColor=vec4(c, clamp(a2,0.0,0.20));}'});
+// R12: the sheet was STILL 0.92 m wide at the bottom, i.e. a visible white ice-cream cone
+// hanging off the belly from every angle. Narrowed hard — the read is the droplet spray.
+const jetGeo = new THREE.CylinderGeometry(0.17, 0.55, 1, 14, 12, true);
 jetGeo.translate(0,-0.5,0);
 const jet = new THREE.Mesh(jetGeo, jetMat);
 jet.visible = false; jet.frustumCulled = false; scene.add(jet);
@@ -2652,8 +2725,8 @@ const fanMat = new THREE.ShaderMaterial({transparent:true, depthWrite:false, ble
    'void main(){float y=vU.y;float r=0.55+0.45*sin(vU.x*40.0+t*9.0);'+
    'float sp=h2(vec2(floor(vU.x*24.0),floor(t*14.0+y*6.0)));'+
    'float f=pow(1.0-y,2.2)*(0.35+0.65*sp)*r*smoothstep(1.0,0.55,vU.y);'+
-   'gl_FragColor=vec4(vec3(0.50,0.72,0.98), a*f*0.34);}'});
-const fanGeo = new THREE.ConeGeometry(2.2, 1.5, 22, 1, true); fanGeo.translate(0,0.75,0);
+   'gl_FragColor=vec4(vec3(0.50,0.72,0.98), a*f*0.085);}'});
+const fanGeo = new THREE.ConeGeometry(3.0, 1.9, 22, 1, true); fanGeo.translate(0,0.95,0);
 const jetFan = new THREE.Mesh(fanGeo, fanMat);
 jetFan.visible = false; jetFan.frustumCulled = false; scene.add(jetFan);
 const retTex = canvasTex(256,256,(g,w)=>{
@@ -2834,13 +2907,15 @@ function update(dt){
     // leaving the nozzle at real muzzle speed, spreading in a narrow cone as they fall,
     // so you can SEE the water travel instead of a solid cone hanging off the belly.
     const fall = Math.min(1.0, jetLen/16);
-    for(let i=0;i<9;i++){
-      const a=Math.random()*Math.PI*2, rr=Math.random()*0.30;
+    for(let i=0;i<14;i++){
+      const a=Math.random()*Math.PI*2, rr=Math.random()*0.26;
       const spd = 20+Math.random()*9;
+      // R12: the fan-out is wider (2.6 m/s vs 1.6) so the stream visibly SPREADS into spray
+      // instead of staying a narrow rod — that spread is what makes it read as water.
       splash.spawn(heliPos.x+Math.cos(a)*rr + jetBend.x*fall*0.5, jetTop-0.35, heliPos.z+Math.sin(a)*rr + jetBend.y*fall*0.5,
-        Math.cos(a)*(0.5+Math.random()*1.6) + heliVel.x*0.35 + jetBend.x*1.4,
-        -spd, Math.sin(a)*(0.5+Math.random()*1.6) + heliVel.z*0.35 + jetBend.y*1.4,
-        jetLen/(spd*0.85), 0.42+Math.random()*0.20, 0.34, 0.60, 0.92);
+        Math.cos(a)*(0.7+Math.random()*2.6) + heliVel.x*0.35 + jetBend.x*1.4,
+        -spd, Math.sin(a)*(0.7+Math.random()*2.6) + heliVel.z*0.35 + jetBend.y*1.4,
+        jetLen/(spd*0.85), 0.40+Math.random()*0.24, 0.34, 0.60, 0.92);
     }
     // the water breaks up into spray halfway down: a second, slower, wider burst
     if(Math.random()<dt*70){
@@ -2859,7 +2934,7 @@ function update(dt){
       splash.spawn(heliPos.x+Math.cos(a)*0.9, srf+0.4, heliPos.z+Math.sin(a)*0.9,
         Math.cos(a)*1.4, 4+Math.random()*4, Math.sin(a)*1.4, 0.45, 0.55, 0.52, 0.74, 0.96);
     }
-    if(Math.random()<dt*30) steam.spawn(heliPos.x+(Math.random()-0.5)*3.4, srf+0.6, heliPos.z+(Math.random()-0.5)*3.4,
+    if(Math.random()<dt*70) steam.spawn(heliPos.x+(Math.random()-0.5)*3.4, srf+0.6, heliPos.z+(Math.random()-0.5)*3.4,
       (Math.random()-0.5)*3, 1+Math.random()*1.8, (Math.random()-0.5)*3, 0.9, 1.3, 0.66,0.74,0.82);
   } else {
     jet.visible = jetCore.visible = jetFan.visible = false;
@@ -2937,8 +3012,8 @@ function update(dt){
     // opaque orange traffic cone that swallowed its tower. Fire is TALLER than it is wide
     // and never wider than the roof: half the width, and the hot core is a squat base
     // glow instead of a second tall cone stacked on top of the card.
-    const fw = (5.4 + f.heat*4.2) * (0.62+0.38*live) * flick * wk;
-    const fh = (6.2 + f.heat*8.0) * (0.52+0.48*live) * flick * wk;
+    const fw = (6.2 + f.heat*4.8) * (0.62+0.38*live) * flick * wk;
+    const fh = (7.4 + f.heat*9.2) * (0.52+0.48*live) * flick * wk;
     f.flame.visible = f.core.visible = f.shell.visible = f.plume.visible = live>0.02;
     f.flame.scale.set(fw, fh, 1);
     f.shell.scale.set(fw*2.05, fh*1.60, 1);
@@ -2969,8 +3044,10 @@ function update(dt){
     f.shell.material.uniforms.k.value = 0.95*(0.35+0.65*live)*(0.45+f.heat*0.65);
     f.patch.material.emissiveIntensity = (0.25 + f.heat*1.5) * live * (0.8+0.2*Math.sin(t*9+f.seed));
     f.patch.scale.setScalar((0.80 + f.heat*0.55) * (0.5+0.5*live) * wk);
-    f.glow.scale.setScalar((5.0 + f.heat*6.5) * (0.4+0.6*live) * flick * wk);
-    f.glow.material.opacity = (0.34 + f.heat*0.30) * live;
+    // R12: the ground glow was the only thing tying the blaze to its roof and it was too
+    // small and too faint — a 90% blaze now throws a big warm pool over the whole rooftop.
+    f.glow.scale.setScalar((8.0 + f.heat*11.0) * (0.4+0.6*live) * flick * wk);
+    f.glow.material.opacity = (0.46 + f.heat*0.42) * live;
     const crit = f.heat>0.72;
     f.glow.material.color.setHSL(crit ? 0.005+0.01*Math.sin(t*9) : 0.028 + 0.03*(1-live), 1.0, crit?0.44:0.40);
     f.beam.material.uniforms.o.value = (0.022 + 0.028*Math.abs(Math.sin(t*1.7+f.seed))) * live * (0.5+f.heat);
@@ -2989,7 +3066,10 @@ function update(dt){
       f.sacc--;
       smoke.spawn(f.x+(Math.random()-0.5)*2.4*wk, f.y+1.6+f.heat*2, f.z+(Math.random()-0.5)*2.4*wk,
         (Math.random()-0.5)*1.6 + windX*1.1, 6+Math.random()*4, (Math.random()-0.5)*1.6 + windZ*1.1,
-        3.4+Math.random()*2.2, (1.9+Math.random()*1.2)+f.heat*1.8, 0.115, 0.105, 0.105);
+        // R12: 0.115 through the 2.2 gamma correction is 0.009 linear — the columns came out
+        // as near-black smears painted over the city. Dusk smoke is LIT: warm-grey at the
+        // base where the fire is, cool ash-grey as it rises.
+        3.4+Math.random()*2.2, (1.9+Math.random()*1.2)+f.heat*1.8, 0.30+f.heat*0.10, 0.255, 0.235);
     }
     if(f.heat>0.3 && Math.random()<dt*7){
       embers.spawn(f.x, f.y+1, f.z, (Math.random()-0.5)*3 + windX, 2+Math.random()*4, (Math.random()-0.5)*3 + windZ,
@@ -3054,7 +3134,7 @@ function update(dt){
     const l = fireLights[i], f = fireOrder[i];
     if(f && Math.abs(f.x-heliPos.x)<90 && Math.abs(f.z-heliPos.z)<90){
       l.position.set(f.x, f.y+2.0, f.z);
-      l.intensity = (28+f.heat*110)*(1-f.prog)*(0.82+0.22*Math.sin(t*13+i*2.1));
+      l.intensity = (40+f.heat*260)*(1-f.prog)*(0.82+0.22*Math.sin(t*13+i*2.1));
     } else l.intensity = 0;
   }
   if(fireGain && AC) fireGain.gain.setTargetAtTime(Math.min(0.13, anyNear*0.13), AC.currentTime, 0.3);
