@@ -66,6 +66,18 @@
   #hint{bottom:16px;left:50%;transform:translateX(-50%);font-size:11px;letter-spacing:.4px;color:#cddcf5;
     white-space:nowrap;transition:opacity .9s;padding:7px 18px;display:flex;gap:14px;align-items:center;
     border-radius:999px;background:linear-gradient(180deg,rgba(30,28,64,.62),rgba(12,11,30,.72))}
+  /* R19 — HOLE MAP. Bottom-right, out of the way of the ball, the pin and the power gauge. */
+  #mapwrap{bottom:16px;right:16px;width:196px;padding:8px 9px 9px;
+    opacity:0;transform:translateY(10px);transition:opacity .25s,transform .25s;pointer-events:none}
+  body:not(.menu):not(.modal) #mapwrap{opacity:1;transform:translateY(0)}
+  #mapwrap .mh{display:flex;justify-content:space-between;align-items:baseline;font-size:9px;
+    letter-spacing:2.6px;font-weight:700;color:#8fcfe8;margin-bottom:6px}
+  #mapwrap .mh em{font-style:normal;color:#7f88b4;letter-spacing:1.6px}
+  #minimap{display:block;width:178px;height:178px;border-radius:9px;
+    background:radial-gradient(120% 110% at 50% 30%,rgba(48,54,104,.55),rgba(10,10,26,.72));
+    box-shadow:inset 0 0 0 1px rgba(140,220,255,.14)}
+  body.modal #mapwrap,body.menu #mapwrap{opacity:0!important;transition:opacity .2s}
+
   #hint kbd{font-family:inherit;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.15);
     border-radius:5px;padding:1px 6px;font-size:10.5px;color:#e8f2ff;margin-right:2px}
 
@@ -88,6 +100,15 @@
     background:linear-gradient(90deg,#8ff3d0,#ffe3a4 58%,#ff8fc0);
     box-shadow:0 0 14px rgba(255,175,150,.5),inset 0 1px 0 rgba(255,255,255,.5)}
   #power .ticks{display:flex;justify-content:space-between;margin-top:5px;font-size:9px;letter-spacing:1.5px;color:#8fa2c8;font-weight:700}
+  /* R19 — the preview never trips a crumble bridge and never mentions the wind, so a shot that
+     ended on a bridge looked SAFER than it was. This names every hazard the line runs into. */
+  #hzwarn{margin-top:8px;display:none;gap:6px;flex-wrap:wrap}
+  #hzwarn.on{display:flex}
+  #hzwarn span{font-size:9.5px;letter-spacing:1.6px;font-weight:800;padding:3px 8px;border-radius:999px;
+    background:rgba(255,110,170,.14);border:1px solid rgba(255,140,190,.45);color:#ffb0d2;
+    animation:hwp .9s ease-in-out infinite}
+  #hzwarn span.c{background:rgba(140,220,255,.13);border-color:rgba(150,225,255,.45);color:#a9e6ff}
+  @keyframes hwp{0%,100%{opacity:.72}50%{opacity:1}}
 
   /* onboarding: an animated "drag back" ghost pinned to the ball until the first putt */
   #ghost{position:fixed;left:0;top:0;z-index:4;pointer-events:none;opacity:0;transition:opacity .3s}
@@ -204,7 +225,7 @@
   #endbody,#scbody,#lvscroll{overflow-y:auto;overscroll-behavior:contain;min-height:0;flex:1;margin:0 -14px;padding:0 14px;
     scrollbar-width:thin;scrollbar-color:rgba(150,225,255,.35) transparent}
   /* the grid fades out at the bottom edge so a clipped row reads as "scroll me", not "broken" */
-  #lvscroll{-webkit-mask-image:linear-gradient(180deg,#000 88%,rgba(0,0,0,.15));
+  #lvscroll,#scbody,#endbody{-webkit-mask-image:linear-gradient(180deg,#000 88%,rgba(0,0,0,.15));
     mask-image:linear-gradient(180deg,#000 88%,rgba(0,0,0,.15))}
   #endbody::-webkit-scrollbar,#scbody::-webkit-scrollbar,#lvscroll::-webkit-scrollbar{width:7px}
   #endbody::-webkit-scrollbar-thumb,#scbody::-webkit-scrollbar-thumb,#lvscroll::-webkit-scrollbar-thumb{background:rgba(150,225,255,.3);border-radius:4px}
@@ -233,7 +254,9 @@
   .card.wide{min-width:640px;max-width:min(1020px,95vw)}
   /* R15: 5 x 3 — 4 x 4 left holes 13-15 under a fade with no scrollbar in sight, so three
      fifths of the course was invisible on the screen whose job is to sell the course. */
-  .lvgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:12px}
+  /* R19: 5 columns made 18 holes into four rows, and the fourth row was sliced in half by the
+     gear strip. Six columns is three clean rows on any screen and the whole course fits. */
+  .lvgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin-top:12px}
   .lv{position:relative;min-width:0;background:rgba(255,255,255,.045);border:1px solid rgba(140,220,255,.16);
     border-radius:11px;padding:9px 7px 7px;cursor:pointer;text-align:left;transition:transform .12s,border-color .12s,background .12s}
   .lv:hover{transform:translateY(-3px);border-color:rgba(95,228,255,.55);background:rgba(95,228,255,.1)}
@@ -353,9 +376,18 @@
   <div class="lbl"><span>POWER <em id="locksnap">LANE LOCK</em></span><b id="powerval">0%</b></div>
   <div class="track"><div class="fill" id="powfill"></div></div>
   <div class="ticks"><span id="reach">REACHES 0.0 M</span><span id="pind">PIN 0.0 M</span></div>
+  <div id="hzwarn"></div>
 </div>
 
 <div id="streak" class="panel"><span class="l">HOT STREAK</span><span class="x" id="streakx">×1.0</span><div class="bar"><div class="fill" id="streakfill"></div></div></div>
+
+<!-- R19: hole overview. Every two-platform hole took a stroke to parse from the 3D view, and the
+     bottom-right quarter of the frame was empty regolith. This is a live top-down plan of the
+     hole: turf, hazards, shards, the cup and the ball, always oriented to the camera. -->
+<div id="mapwrap" class="panel">
+  <div class="mh"><span id="maptitle">HOLE MAP</span><em id="mapsub">PAR 2</em></div>
+  <canvas id="minimap" width="368" height="368"></canvas>
+</div>
 <div id="floats"></div>
 <div id="pinmark"><div class="arw" id="pinarw"></div><div class="pt" id="pintxt">PIN</div></div>
 <div id="ghost"><div class="rot" id="ghostrot"><div class="dot"></div></div><div class="lbl">DRAG BACK &amp; RELEASE</div></div>
@@ -2925,7 +2957,9 @@ function gustZone(cx, topY, cz, w, d, dx, dz, power, color = C.cyan) {
   const yaw = Math.atan2(dx, dz);
   const c = new THREE.Vector3(cx, topY, cz);
   // flowing ground stripes: the only way to read "air is moving this way" from above
-  const sheetMat = new THREE.MeshBasicMaterial({ map: gustTex.clone(), color, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending });
+  // R19: at 0.42 the lanes read as a faint smudge and the ball was the only thing moving. The
+  // floor sheet is now nearly double: a gust lane is a LANE hazard and it has to be visible at rest.
+  const sheetMat = new THREE.MeshBasicMaterial({ map: gustTex.clone(), color, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending });
   sheetMat.map.wrapS = sheetMat.map.wrapT = THREE.RepeatWrapping;
   sheetMat.map.repeat.set(Math.max(1, Math.round(Math.max(w, d) / 2.2)), 1);
   const sheet = new THREE.Mesh(new THREE.PlaneGeometry(w, d), sheetMat);
@@ -2934,7 +2968,7 @@ function gustZone(cx, topY, cz, w, d, dx, dz, power, color = C.cyan) {
   courseGroup.add(sheet);
   // a coloured floor wash so the lane reads as a zone even at a glance
   const wash = new THREE.Mesh(new THREE.PlaneGeometry(w, d),
-    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.09, depthWrite: false, blending: THREE.AdditiveBlending }));
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.20, depthWrite: false, blending: THREE.AdditiveBlending }));
   wash.rotation.x = -Math.PI / 2;
   wash.position.set(cx, topY + 0.02, cz);
   courseGroup.add(wash);
@@ -3031,6 +3065,7 @@ function crumblePad(cx, topY, cz, w, d, opts = {}) {
     ob.crumble = group;
     group.tiles.push({ mesh, ob, x0: x, z0: z, y0: topY - 0.13, top, vy: 0, spin: 0, rx: 0 });
   }
+  group.rect = { cx, cz, w, d };
   crumbleList.push(group);
   return group;
 }
@@ -4957,6 +4992,39 @@ const $ = id => document.getElementById(id);
 const hudEl = $('hud'), msgEl = $('msg'), hintEl = $('hint'), pipsEl = $('pips');
 const powerEl = $('power'), powFill = $('powfill'), powVal = $('powerval'), lockEl = $('locksnap');
 const reachEl = $('reach'), pinEl = $('pind');
+const hzEl = $('hzwarn');
+// R19 — walk the simulated path and name every hazard it runs into. Cheap (the path is ~40
+// points and there are a handful of hazards) and it turns the dotted line from a decoration into
+// a briefing: "CROSSWIND", "BRIDGE — IT DROPS", "RIFT", "SANDBOX".
+let hzLast = '';
+function previewHazards(land) {
+  const out = [];
+  const n = previewPts.length / 3;
+  let sawBridge = false, sawWind = false, sawSand = false, sawRift = false, sawIce = false;
+  for (let i = 0; i < n; i += 2) {
+    const x = previewPts[i * 3], z = previewPts[i * 3 + 2];
+    if (!sawBridge) for (const g of crumbleList) {
+      if (!g.rect || g.state !== 'idle') continue;
+      if (Math.abs(x - g.rect.cx) < g.rect.w / 2 && Math.abs(z - g.rect.cz) < g.rect.d / 2) { sawBridge = true; break; }
+    }
+    if (!sawWind) for (const g of gustList) {
+      if (Math.abs(x - g.c.x) < g.w / 2 && Math.abs(z - g.c.z) < g.d / 2) { sawWind = true; break; }
+    }
+    if (!sawSand && inSand(_hzV.set(x, 0, z))) sawSand = true;
+    if (!sawIce && inFrost(_hzV.set(x, 0, z))) sawIce = true;
+    if (!sawRift) for (const r of riftList) {
+      if (Math.abs(x - r.c.x) < r.w / 2 && Math.abs(z - r.c.z) < r.d / 2) { sawRift = true; break; }
+    }
+  }
+  if (previewFell) out.push(['✖ THE LINE LEAVES THE COURSE', '']);
+  if (sawRift) out.push(['⚠ RIFT ON THE LINE', '']);
+  if (sawBridge) out.push(['⚠ BRIDGE — IT DROPS UNDER YOU', '']);
+  if (sawWind) out.push(['≋ CROSSWIND — IT WILL DRIFT', 'c']);
+  if (sawSand) out.push(['▨ SAND — IT DIES THERE', 'c']);
+  else if (sawIce) out.push(['❄ ICE — IT KEEPS ROLLING', 'c']);
+  return out;
+}
+const _hzV = new THREE.Vector3();
 const fadeEl = $('fade'), flashEl = $('flash');
 const clockEl = $('clock'), clockT = $('clockt'), clockS = $('clocks'), clockFill = $('clockfill');
 
@@ -5015,6 +5083,10 @@ function updateHUD() {
     pips += '<div class="pip ' + cls + '"></div>';
   }
   pipsEl.innerHTML = pips;
+  const msub = $('mapsub');
+  if (msub) msub.textContent = 'PAR ' + h.par + ' · ' + (shards.length || 3) + ' ◆';
+  const mtitle = $('maptitle');
+  if (mtitle) mtitle.textContent = 'HOLE MAP';
   // the streak chip: only shown once a run is actually alive, so a cold round is not cluttered
   const st = $('streak');
   if (S.streak > 0 && S.state !== 'menu') {
@@ -5031,7 +5103,10 @@ const DIA = '◆', DIAE = '◇';
 function diamondStr(n) { let s = ''; for (let i = 0; i < 3; i++) s += i < n ? DIA : DIAE; return s; }
 function nPlayed(S) { let n = 0; for (let i = 0; i < HOLES.length; i++) if (S.scores[i] !== undefined) n++; return n; }
 function scorecardHTML(onlyPlayed) {
-  let rows = '', tp = 0, ts = 0, stars = 0, skipped = 0;
+  // R19: roundSh counters the shards THIS round scored, because the ◆ column mixed a saved
+  // lifetime total with a round total and the end card could say "11/54" in the rows and
+  // "0/54" underneath it.
+  let rows = '', tp = 0, ts = 0, stars = 0, skipped = 0, roundSh = 0;
   for (let i = 0; i < HOLES.length; i++) {
     const sc = S.scores[i];
     // R14: a five-hole round ended on a fifteen-row table of dashes. The round card lists the
@@ -5049,6 +5124,7 @@ function scorecardHTML(onlyPlayed) {
     const shn = Math.max(S.holeIdx === i ? S.shards : 0, rec ? rec.sh || 0 : 0);
     rows += '<tr><td>' + (i + 1) + '. ' + HOLES[i].name + '</td><td>' + HOLES[i].par + '</td><td' + cls + '>' + disp + '</td><td>' + st + '</td>' +
       '<td style="color:' + (shn >= 3 ? '#ffcf6b' : '#6d7ea3') + ';letter-spacing:1px;font-size:11px">' + diamondStr(shn) + '</td></tr>';
+    roundSh += shn;
     tp += HOLES[i].par;   // R10: the par column is the COURSE par, not "par of holes reached"
     if (sc !== undefined) ts += sc;
   }
@@ -5056,7 +5132,7 @@ function scorecardHTML(onlyPlayed) {
   return '<table class="sc"><tr><th>HOLE</th><th>PAR</th><th>SCORE</th><th>RATING</th><th>◆ CREDIT</th></tr>' + rows +
     // R09: "TOTAL 2" on a fresh round read as a bug — the par column only summed the holes you
     // had reached. Label it so the number means what it says.
-    '<tr class="tot"><td>TOTAL<span style="color:#6d7ea3;font-size:9px;letter-spacing:1.5px"> ' + (onlyPlayed ? nPlayed(S) + ' PLAYED' : HOLES.length + ' HOLES') + '</span></td><td>' + tp + '</td><td>' + (ts ? ts + (cur && nPlayed(S) < HOLES.length ? ' + ?' : '') : '—') + '</td><td style="color:#ffcf6b">' + stars + '/' + HOLES.length * 3 + '</td><td style="color:#ffcf6b">' + totalShards() + '/' + HOLES.length * 3 + '</td></tr></table>' +
+    '<tr class="tot"><td>TOTAL<span style="color:#6d7ea3;font-size:9px;letter-spacing:1.5px"> ' + (onlyPlayed ? nPlayed(S) + ' PLAYED' : HOLES.length + ' HOLES') + '</span></td><td>' + tp + '</td><td>' + (ts ? ts + (cur && nPlayed(S) < HOLES.length ? ' + ?' : '') : '—') + '</td><td style="color:#ffcf6b">' + stars + '/' + HOLES.length * 3 + '</td><td style="color:#ffcf6b">' + Math.max(totalShards(), roundSh) + '/' + HOLES.length * 3 + '</td></tr></table>' +
     (skipped ? '<div style="margin-top:8px;font-size:9.5px;letter-spacing:2px;color:#6d7ea3">' + skipped + ' UNPLAYED HOLES NOT SHOWN</div>' : '');
 }
 
@@ -5368,6 +5444,155 @@ function aimFocus(out) {
 const _pmv = new THREE.Vector3();
 const pinMarkEl = $('pinmark'), pinArrowEl = $('pinarw'), pinTxtEl = $('pintxt');
 let pinShown = false, pinLastTxt = '', pinLastW = 40;
+// ================= R19 — HOLE MAP =================
+// A live top-down plan of the hole, drawn to a small canvas in the bottom-right. Two problems at
+// once: a two-platform hole cost a stroke to parse from the 3D view, and the bottom-right quarter
+// of every frame was empty regolith. The map is oriented to the CAMERA (north = away from you),
+// so "ahead" on the map is "ahead" on screen and you can plan a line without orbiting.
+const mmCv = document.getElementById('minimap');
+const mmCtx = mmCv ? mmCv.getContext('2d') : null;
+const MM = 184;                       // logical canvas size (CSS px); the buffer is 2x for DPR
+let mmAcc = 0, mmScale = 3, mmOX = 0, mmOY = 0, mmYaw = 0, mmReady = false;
+const _mmR = new THREE.Vector3(), _mmF = new THREE.Vector3(), _mmP = new THREE.Vector3();
+function mmX(x, z) { return MM * 0.5 + ((x - mmOX) * _mmR.x + (z - mmOY) * _mmR.z) * mmScale; }
+function mmY(x, z) { return MM * 0.5 - ((x - mmOX) * _mmF.x + (z - mmOY) * _mmF.z) * mmScale; }
+function mmRect(cx, cz, w, d, fill, stroke) {
+  // a world-space axis-aligned rect, drawn through the map transform (it can be rotated)
+  const c = mmCtx;
+  c.beginPath();
+  for (let i = 0; i < 4; i++) {
+    const x = cx + ((i === 0 || i === 3) ? -w / 2 : w / 2), z = cz + (i < 2 ? -d / 2 : d / 2);
+    const px = mmX(x, z), py = mmY(x, z);
+    if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+  }
+  c.closePath();
+  if (fill) { c.fillStyle = fill; c.fill(); }
+  if (stroke) { c.strokeStyle = stroke; c.lineWidth = 1; c.stroke(); }
+}
+function mmDot(x, z, r, fill, ring) {
+  const c = mmCtx, px = mmX(x, z), py = mmY(x, z);
+  c.beginPath(); c.arc(px, py, r, 0, 6.2832); c.fillStyle = fill; c.fill();
+  if (ring) { c.strokeStyle = ring; c.lineWidth = 1.2; c.stroke(); }
+}
+function mmArrow(x, z, dx, dz, len, col) {
+  const c = mmCtx;
+  const ax = mmX(x - dx * len * 0.5, z - dz * len * 0.5), ay = mmY(x - dx * len * 0.5, z - dz * len * 0.5);
+  const bx = mmX(x + dx * len * 0.5, z + dz * len * 0.5), by = mmY(x + dx * len * 0.5, z + dz * len * 0.5);
+  c.strokeStyle = col; c.lineWidth = 1.4;
+  c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke();
+  const a = Math.atan2(by - ay, bx - ax);
+  c.beginPath(); c.moveTo(bx, by);
+  c.lineTo(bx - Math.cos(a - 0.5) * 5, by - Math.sin(a - 0.5) * 5);
+  c.lineTo(bx - Math.cos(a + 0.5) * 5, by - Math.sin(a + 0.5) * 5);
+  c.closePath(); c.fillStyle = col; c.fill();
+}
+function drawMiniMap(t) {
+  if (!mmCtx || !platRects.length || S.state === 'menu') return;
+  const c = mmCtx;
+  // camera basis on the ground plane
+  _mmR.set(-Math.cos(mmYaw), 0, Math.sin(mmYaw));
+  _mmF.set(-Math.sin(mmYaw), 0, -Math.cos(mmYaw));
+  // auto-fit on the BOUNDING BOX of every platform corner in map space, not on a radius: a
+  // 5 x 14 m lane fitted by radius used 30 px of a 158 px plate and the map was mostly empty.
+  let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+  const proj = (x, z) => [(x - B.pos.x) * _mmR.x + (z - B.pos.z) * _mmR.z,
+    (x - B.pos.x) * _mmF.x + (z - B.pos.z) * _mmF.z];
+  for (const p of platRects) {
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const q = proj(p.cx + sx * p.w / 2, p.cz + sz * p.d / 2);
+      u0 = Math.min(u0, q[0]); u1 = Math.max(u1, q[0]); v0 = Math.min(v0, q[1]); v1 = Math.max(v1, q[1]);
+    }
+  }
+  { const q = proj(S.cup.x, S.cup.z); u0 = Math.min(u0, q[0]); u1 = Math.max(u1, q[0]); v0 = Math.min(v0, q[1]); v1 = Math.max(v1, q[1]); }
+  const us = Math.max(2.5, u1 - u0), vs = Math.max(2.5, v1 - v0);
+  const cu = (u0 + u1) * 0.5, cv = (v0 + v1) * 0.5;
+  // shift the world origin so the bbox centre lands on the middle of the plate
+  mmOX = B.pos.x + (_mmR.x * cu + _mmF.x * cv);
+  mmOY = B.pos.z + (_mmR.z * cu + _mmF.z * cv);
+  const want = Math.min((MM - 20) / us, (MM - 20) / vs);
+  mmScale += (want - mmScale) * 0.10;
+  if (!mmReady) { mmScale = want; mmReady = true; }
+
+  c.setTransform(2, 0, 0, 2, 0, 0);
+  c.clearRect(0, 0, MM, MM);
+  c.save();
+  // clip to the rounded plate so nothing spills over the label
+  c.beginPath();
+  const rr = 9;
+  c.moveTo(rr, 0); c.lineTo(MM - rr, 0); c.quadraticCurveTo(MM, 0, MM, rr);
+  c.lineTo(MM, MM - rr); c.quadraticCurveTo(MM, MM, MM - rr, MM);
+  c.lineTo(rr, MM); c.quadraticCurveTo(0, MM, 0, MM - rr);
+  c.lineTo(0, rr); c.quadraticCurveTo(0, 0, rr, 0); c.closePath();
+  c.clip();
+
+  // --- turf platforms ---
+  for (const p of platRects) mmRect(p.cx, p.cz, p.w, p.d, 'rgba(126,214,168,0.30)', 'rgba(160,240,205,0.55)');
+  // --- bunkers: sand ---
+  for (const s of sandZones) mmDot(s.c.x, s.c.z, Math.max(2.4, s.r * mmScale), 'rgba(236,203,140,0.55)');
+  // --- rifts: black gaps ---
+  for (const r of riftList) mmRect(r.c.x, r.c.z, r.w, r.d, 'rgba(6,4,16,0.9)', 'rgba(255,140,200,0.5)');
+  // --- crumble bridges: dashed, they will not be there twice ---
+  for (const g of crumbleList) {
+    if (!g.rect) continue;
+    c.save(); c.setLineDash([3, 3]);
+    mmRect(g.rect.cx, g.rect.cz, g.rect.w, g.rect.d,
+      g.state === 'idle' ? 'rgba(255,150,200,0.20)' : 'rgba(255,150,200,0.05)', 'rgba(255,180,215,0.7)');
+    c.restore();
+  }
+  // --- bounce pads ---
+  for (const p of padList) mmDot(p.c.x, p.c.z, Math.max(2.2, p.r * mmScale), 'rgba(140,255,225,0.45)', 'rgba(180,255,240,0.7)');
+  // --- gravity wells: rings ---
+  for (const w of wells) {
+    const px = mmX(w.c.x, w.c.z), py = mmY(w.c.x, w.c.z);
+    c.strokeStyle = 'rgba(190,160,255,0.55)'; c.lineWidth = 1;
+    c.beginPath(); c.arc(px, py, Math.max(3, w.range * mmScale), 0, 6.2832); c.stroke();
+    c.beginPath(); c.arc(px, py, 2.4, 0, 6.2832); c.fillStyle = '#c9b4ff'; c.fill();
+  }
+  // --- gust lanes: an arrow showing which way the air pushes ---
+  for (const g of gustList) {
+    mmRect(g.c.x, g.c.z, g.w, g.d, 'rgba(120,215,255,0.16)', 'rgba(150,225,255,0.5)');
+    const ph = (t * 0.55) % 1;
+    for (let k = -1; k <= 1; k++) {
+      const o = k * 0.30 + ph * 0.30;
+      mmArrow(g.c.x + g.f.x * o * g.w, g.c.z + g.f.z * o * g.w, g.f.x, g.f.z, Math.min(g.w, g.d) * 0.34, 'rgba(180,240,255,0.85)');
+    }
+  }
+  // --- jet vents ---
+  for (const v of ventList) mmArrow(v.c.x, v.c.z, v.f.x, v.f.z, Math.max(5, v.r * mmScale * 2.4), 'rgba(160,235,255,0.9)');
+  // --- rogue pods ---
+  for (const d of driftList) mmDot(d.ob.c.x, d.ob.c.z, 3.0, 'rgba(255,150,190,0.85)');
+  // --- moon shards ---
+  for (const s of shards) {
+    if (s.got) continue;
+    const px = mmX(s.p.x, s.p.z), py = mmY(s.p.x, s.p.z);
+    const r = 3.0 + Math.sin(t * 3 + s.t) * 0.5;
+    c.beginPath(); c.moveTo(px, py - r); c.lineTo(px + r, py); c.lineTo(px, py + r); c.lineTo(px - r, py);
+    c.closePath(); c.fillStyle = '#ffd489'; c.fill();
+  }
+  // --- the cup: a pulsing ring + flag ---
+  {
+    const px = mmX(S.cup.x, S.cup.z), py = mmY(S.cup.x, S.cup.z);
+    const pr = 4.2 + Math.sin(t * 4) * 1.1;
+    c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 1.4;
+    c.beginPath(); c.arc(px, py, pr, 0, 6.2832); c.stroke();
+    c.beginPath(); c.arc(px, py, 2.2, 0, 6.2832); c.fillStyle = '#0d0b20'; c.fill();
+    c.strokeStyle = '#ff9ecb'; c.lineWidth = 1.6;
+    c.beginPath(); c.moveTo(px, py); c.lineTo(px, py - 11); c.stroke();
+    c.beginPath(); c.moveTo(px, py - 11); c.lineTo(px + 8, py - 8.4); c.lineTo(px, py - 5.8); c.closePath();
+    c.fillStyle = '#ff8fc0'; c.fill();
+  }
+  // --- the ball ---
+  {
+    const px = mmX(B.pos.x, B.pos.z), py = mmY(B.pos.x, B.pos.z);
+    c.beginPath(); c.arc(px, py, 6.4, 0, 6.2832);
+    c.fillStyle = 'rgba(255,255,255,0.16)'; c.fill();
+    c.beginPath(); c.arc(px, py, 3.1, 0, 6.2832);
+    c.fillStyle = '#ffffff'; c.fill();
+    c.strokeStyle = 'rgba(120,220,255,0.9)'; c.lineWidth = 1.2; c.stroke();
+  }
+  c.restore();
+}
+
 function updatePinMark() {
   if (!pinMarkEl) return;
   const hide = S.state === 'menu' || S.state === 'end' || paused ||
@@ -5443,7 +5668,10 @@ function updateCameraTarget(dt) {
     // half the frame as empty void.
     cam.tFocus.copy(S.cup); cam.tFocus.y = S.cup.y + 0.85;
     const sy2 = S.baseYaw + 0.34 + Math.sin(S.sinkT * 0.35) * 0.20;
-    cam.tDist = (7.4 + Math.min(1.4, S.sinkT * 0.5)) * view.distMul;
+    // R19: 7.4 m put the flag pole and the pin crystal across the whole frame and the
+    // celebration read as "one big grey tube". 9.6 m keeps the cup the subject and lets the
+    // confetti, the turf and the surrounding hazards stay in shot.
+    cam.tDist = (8.7 + Math.min(1.5, S.sinkT * 0.5)) * view.distMul;
     cam.tPitch = Math.min(1.0, h.cam.pitch + 0.16);
     cam.tYaw = sy2;
   } else if (!moving) {
@@ -5959,6 +6187,14 @@ function updateAimVisuals(dt) {
     reachEl.textContent = aimReach >= pinD + 0.35 ? 'PAST THE PIN ' + aimReach.toFixed(1) + ' M' : 'REACHES ' + aimReach.toFixed(1) + ' M';
     reachEl.style.color = aimReach >= pinD - 0.35 ? '#7ff0c4' : '#ffcf6b';
   }
+  // R19 — name the hazards on the line
+  const hzs = previewHazards(land);
+  const key = hzs.map(h => h[0]).join('|');
+  if (key !== hzLast) {
+    hzLast = key;
+    hzEl.classList.toggle('on', hzs.length > 0);
+    hzEl.innerHTML = hzs.map(h => '<span class="' + h[1] + '">' + h[0] + '</span>').join('');
+  }
   pinEl.textContent = 'PIN ' + pinD.toFixed(1) + ' M';
 }
 // ---- onboarding ghost: shows the drag gesture next to the ball until the first putt ----
@@ -6196,6 +6432,18 @@ function holeResult() {
     (S.shards >= 3 ? '<div style="margin-top:12px;font-size:11px;letter-spacing:2.4px;color:#ffcf6b">◆ SHARD SWEEP &mdash; EVERY SPECIMEN RECOVERED</div>' : '<div style="margin-top:12px;font-size:10.5px;letter-spacing:2px;color:#8494bb">' + (3 - S.shards) + ' SHARD' + (3 - S.shards > 1 ? 'S' : '') + ' LEFT ON THE COURSE &mdash; COME BACK FOR THEM</div>');
   $('lvbtn2').classList.remove('hidden');
   $('restartbtn').textContent = 'PLAY IT AGAIN';
+  // R19 — beat your own card and the game says so, loudly. A best score in a table nobody reads
+  // is not a reward; a gold banner, a fanfare and a second wave of confetti is.
+  const isNewBest = !best || sc < best.s;
+  if (isNewBest) {
+    $('endbody').innerHTML = '<div style="margin:-4px 0 12px;padding:9px 16px;border-radius:12px;font-size:11px;' +
+      'letter-spacing:3px;font-weight:800;color:#0b1020;background:linear-gradient(96deg,#ffe6a8,#ffcf6b 55%,#ff9ac8);' +
+      'box-shadow:0 0 26px rgba(255,200,110,.4)">' + (best ? '★ NEW PERSONAL BEST — ' + best.s + ' BEATEN' : '★ FIRST CLEAR RECORDED') + '</div>' + $('endbody').innerHTML;
+    addShake(0.2);
+    [0, 110, 220].forEach((d, i) => setTimeout(() => tone(520 * Math.pow(1.26, i), 0.15, 'triangle', 0.12, 780 * Math.pow(1.26, i)), d));
+    setTimeout(() => confetti.burst(V(0, 3.4, 0), confettiColors, 110, 4, 5.5), 260);
+    bloomBoost = 0.34;
+  }
   $('end').classList.remove('hidden');
   paused = true; document.body.classList.add('modal');
   confetti.burst(V(0, 3, 0), confettiColors, 140, 4, 4);
@@ -6343,7 +6591,9 @@ function endRound() {
     (nr ? '<div class="rd">' + nr.need.toLocaleString('en-US') + ' TO ' + nr.name + '</div>' : '<div class="rd">TOP RANK REACHED</div>') +
     '<div class="rs">BEST STREAK ×' + (1 + 0.25 * Math.min(S.bestStreak || 0, 8)).toFixed(2).replace(/0$/, '') + '</div></div>' +
     scorecardHTML(true) +
-    '<div style="margin-top:12px;font-size:11px;letter-spacing:2.2px;color:#8494bb">MOON SHARDS RECOVERED <b style="color:#ffcf6b">' + totalShards() + '/' + HOLES.length * 3 + '</b> &nbsp;·&nbsp; ★ <b style="color:#ffcf6b">' + totalStars() + '</b></div>';
+    // R19: this line used to print LIFETIME shard/star totals straight under a table of THIS
+    // round's numbers, so the card could claim 11/54 in one place and 0/54 in the next.
+    '<div style="margin-top:12px;font-size:11px;letter-spacing:2.2px;color:#8494bb">ALL-TIME&nbsp; ◆ <b style="color:#ffcf6b">' + totalShards() + '/' + HOLES.length * 3 + '</b> &nbsp;·&nbsp; ★ <b style="color:#ffcf6b">' + totalStars() + '</b> &nbsp;·&nbsp; GEAR <b style="color:#ffcf6b">' + GEAR.filter(gearUnlocked).length + '/' + GEAR.length + '</b></div>';
   $('lvbtn2').classList.remove('hidden');
   $('restartbtn').textContent = npl >= HOLES.length ? 'PLAY AGAIN' : 'REPLAY ROUND';
   $('end').classList.remove('hidden');
@@ -6914,6 +7164,8 @@ function frame(now) {
 
   updateCameraTarget(dt);
   updatePinMark();
+  mmAcc += rdt;
+  if (mmAcc > 0.05) { mmAcc = 0; mmYaw = S.baseYaw + view.yawOff; drawMiniMap(t); }
   anchorEarthSky();
   composer.render();
 }
@@ -7005,6 +7257,16 @@ window.__dbg = () => {
   };
 };
 window.X = { scene, camera, bloom, S, aim, cam, B, crumbleList, gustList, get shards() { return shards; }, dial, landRing, stopRing, readyRing, aimDots, courseGroup, ballGlow, earthGroup };
+// harness hooks: jump straight to a hole / force the celebration without a page reload
+window.__M = {
+  hole: i => { $('start').style.display = 'none'; document.body.classList.remove('menu'); loadHole(Math.max(0, Math.min(HOLES.length - 1, i | 0))); },
+  sink: () => sinkBall(), levels: () => openLevels(), card: () => $('scorecard').classList.toggle('hidden'),
+  mm: () => ({ state: S.state, plats: platRects.length, scale: Math.round(mmScale * 100) / 100, ready: mmReady }),
+  draw: t => { try { drawMiniMap(t); return 'ok'; } catch (e) { return 'ERR ' + e.message; } },
+  unlock: () => { const p = getProg(); p.unlocked = HOLES.length; setProg(p); },
+  rush: () => { $('start').style.display = 'none'; document.body.classList.remove('menu'); startRush(); },
+  st: () => ({ state: S.state, mode: S.mode, t: S.rush ? Math.round(S.rush.t * 10) / 10 : null, hole: S.holeIdx + 1, paused: paused, fps: fps, holeT: Math.round(S.holeT * 10) / 10 }),
+};
 requestAnimationFrame(frame);
 </script>
 </body>
