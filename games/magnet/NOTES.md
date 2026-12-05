@@ -19,83 +19,91 @@ rating with a saved record per shift.
   border + buffer posts + rebound), cool floor / warm scrap.
 * **R17** — the light rig measured instead of guessed; one deliberate grade; floor macro structure;
   scrap colour identity per family.
-* **R18** — THE GANTRY MOVED AGAIN (the working-limit `else` had bound to the wrong branch since
-  R16); the FLATBED mobile bay (x1.6 pay) + shifts 21-22; the floor back to dirt; `window.DBG`.
-* **R19** — THE SHOT SOLVED: a measured FIT + RECENTRE rig, the crane un-ghosted, a REAL SCORE with
-  an operator rating and saved records, the medal ladder re-measured, pop-up lanes + hard outlines.
-* **R20** — the lens backed off and unpinned (1.62 x 1.42 slice, 17-27 m), a `camWide` idle wide
-  shot, fog pulled to 62 m, two instanced debris fields + containers outside the fence, the load tag
-  clamped. Claimed camD 17-20 m.
+* **R18** — THE GANTRY MOVED AGAIN; the FLATBED mobile bay (x1.6 pay) + shifts 21-22; `window.DBG`.
+* **R19** — THE SHOT SOLVED: a measured FIT + RECENTRE rig, a REAL SCORE with an operator rating
+  and saved records, the medal ladder re-measured, pop-up lanes + hard outlines.
+* **R20** — the lens backed off and unpinned, a `camWide` idle wide shot, fog pulled to 62 m, two
+  instanced debris fields + containers outside the fence, the load tag clamped.
+* **R21** — bugs/controls/camera round: the payoff shot was dead code for four rounds and was
+  rewritten where it executes; camDist is authored per job (14.8-23.2) instead of pinned at 17.0;
+  the shift opens on a 1.15 s fly-in; the truck flares were killed; the rope is visible; the
+  weight ladder is scaled by kg; the briefing card yields to a key press.
 
-## Round 21 (this round) — FOCUS: BUGS, CONTROLS, CAMERA, GAME FEEL
+## Round 22 (this round) — FOCUS: VISUAL QUALITY + ART DIRECTION
 
-### The 10 worst problems I saw (from 20+ screenshots: title, board, intro, drop, haul, bay,
-### drive, pause, win, fail, endless, shift 13, plus two full autopilot playthroughs)
-1. **THE WIN/LOSE CAMERA WAS DEAD CODE FOR FOUR ROUNDS.** The "payoff shot" R19 and R20 both
-   rewrote lives in `updateCamera()`, whose `if(state!=='play')` branch the render loop NEVER
-   reaches — the loop returns early into its own `state==='win'` block. So every note about the
-   report camera was about a function that does not run. What actually ran was a 45-degree crane
-   down from 16.6 m looking at the bare deck: the shift ended on a bird's-eye of an empty wooden
-   floor with the panel parked on it. The reward was never on screen once in twenty-two shifts.
-2. **camDist was pinned on 17.0 in every frame of every shift** (R20 measured "17-20"; it was
-   17.0, always). The FIT solve wanted closer than its own 17 m floor because a 3 m magnet at 17 m
-   only occupies 0.21 of a 2.0-wide NDC frame, so the `clamp(...,17,27)` ate the whole answer.
-   The lens never changed: no push-in on a load, no pull-back at speed, no drama, ever.
-3. **THE SHIFT OPENED WITH A HARD CUT.** One frame of title yard, next frame of the working shot.
-4. **THE TRUCK WAS ON FIRE.** Chrome at roughness .18 / env 1.8 caught the sky and the key light
-   and bloomed into a white-orange fireball parked on the cab — the goal object looked like a
-   burning box in every single frame. The magnet's mirror-polished contact face did the same to
-   the hero object.
-5. **THE CABLE WAS A 1-px HAIRLINE.** .07 radius, dark texture: during a haul the machine was a
-   floating disc with no visible link to anything.
-6. **THE CARRIED LOAD HAD NO WEIGHT.** Every scrap prototype was cloned at a uniform 1.45 scale,
-   so a 30 kg CRT and a 520 kg coil looked identical in the heap, on the magnet and in the bed.
-7. **THE RIDGE RING READ AS TORN BLACK PAPER.** Flat-shaded icosahedra at 215-300 m with `fog:false`
-   put huge near-black wedges across the top of every frame — the ugliest thing in the game.
-8. **THE BRIEFING CARD BLOCKED THE DROP RETICLE FOR 2.6 s** — long enough to drive the first two
-   loads blind, and it never responded to the player.
-9. **THE TRUCK WAS A RED LUNCHBOX** — one rounded box, no silhouette (open since R20).
-10. **THE PAYOFF/LOSE PANEL SAT ON A FLAT BROWN PLANE** with no sky, no horizon and no subject.
+### The 10 worst problems I saw (from 16 screenshots: title, board, intro, drop, haul, bay, drive,
+### win, night shift 11, plus three autopilot playthroughs)
+1. **THE RIDGE RING WAS STILL PURPLE POTATOES.** Eleven rounds of re-tuning instanced icosahedra at
+   215-300 m; every variant was ugly (black torn paper, bright pyramids, smooth violet blobs) and
+   they filled the top of every frame.
+2. **THE TITLE SCREEN WAS A SURVEY FLIGHT.** The menu lens sat at 17.5 m looking down at the deck
+   centre: no sky, no horizon, the gantry cut off by the top edge, the whole yard a brown rectangle
+   behind a panel. The pitch picture had never once been on screen.
+3. **THE SCORE WAS A LABEL.** 11 px of text crammed to the right of the tonnage bar — in a game whose
+   entire loop is "beat that number".
+4. **THE CONTROL LEGEND WAS DEBUG OUTPUT.** A slab of 11 px uppercase text in a translucent box.
+5. **THE YARD HAD NO LIGHTS OF ITS OWN.** Twenty-one rounds of measured light rigs and not one mast,
+   lamp or pool of sodium: no vertical structure, no practicals, and the night look had nothing to
+   sell.
+6. **EVERY UNDERSIDE WAS A BLACK SLAB.** The bridge girder, the trolley skirt and the chassis were
+   lit by nothing, so the top 15% of the frame was a hard-edged black band in every single shot.
+7. **SHADOWS WERE MAUVE.** Sky bounce 0x7ea6de + a grey ambient meant the gantry's shadow across the
+   dirt was a flat violet wedge with a straight edge — the most obviously "rendered" thing in the
+   game (still visible bottom-left of the title shot).
+8. **THE AIR WAS VACUUM.** 150 dust motes at 0.03-0.10 world size are invisible at play distance;
+   golden hour had no atmosphere in it at all.
+9. **THE GRADE WAS BLEACH.** Contrast 1.14 / saturation +0.24 left one warm monochrome; nothing in
+   the yard had a colour of its own against the dirt.
+10. **THE GRAB POPUP PRINTED THE SAME "70 kg" AS THE LOAD TAG**, so two identical labels overlapped
+    over the magnet for a second on every lift.
 
 ### Changed
-- **THE REAL PAYOFF SHOT (1,10).** Rewritten where it actually executes: a lens just above the deck
-  line (y 6.6, r ~19 m) that looks slightly down across the pile, rides out with the truck as it
-  pulls away, and puts the loaded bed on the left third with the horizon and sunset behind it. The
-  dead branch in `updateCamera()` is still there but is now marked as dead in a comment.
-- **THE LENS IS AUTHORED, NOT SOLVED (2).** Distance now comes from the job — 18.8 m surveying an
-  empty hook, 15.4 m on a load, +4.4 when the yard is being read, +0.55 per m/s over 3.5 for speed,
-  clamped 14-30 — and the fit loop keeps only its RECENTRE and a one-way push-out safety. Measured
-  over two autopilot shifts camD now rides **14.8-23.2** instead of a constant 17.0.
-- **THE SHIFT OPENS ON A MOVE (3).** `camIntro` flies the lens in from the title pose over 1.15 s
-  (smoothstep) on every start, so the player is handed the machine instead of dropped into it.
-- **THE FLARES ARE OUT (4).** Chrome is brushed stainless (roughness .38, env .85), headlights are
-  dim, and the magnet's contact face is no longer a sky mirror (roughness .36, env .95).
-- **THE MACHINE READS (5).** The rope is .115 radius with an emissive warm core — the gantry,
-  trolley and hook are one connected object again while the cable runs.
-- **THE WEIGHT LADDER IS VISIBLE (6).** Scrap is scaled .78-1.63 by kg in the heap; the held load
-  bulks up a further 30% while it hangs and settles back when the magnet lets go, so a coil reads
-  as a monster on the cable and a TV as the trinket it is. The delivered bed pile follows the same
-  scale, which is why the 3-star run now ends on a heap of drums of different sizes.
-- **THE HORIZON IS A HAZE BAND (7).** Ridge rings are smooth-shaded, subdivided and a stop lighter
-  (0x544a5e / 0x635869) so they sit behind the sky instead of punching holes in it.
-- **THE BRIEFING CARD GETS OUT OF THE WAY (8).** Any key press cuts it to 0.45 s.
-- **THE TRUCK HAS A SILHOUETTE (9).** Swept roof deflector, sleeper bulge, mud flaps, side pods.
-- **Verified**: zero console errors across title, level board with `#all`, shift 1 intro/drop/haul/
-  bay/drive/pause, two full autopilot wins (1526 kg and 1562 kg, 3 stars, 34-46 s in hand), a
-  forced fail, endless night, and shift 13 (wind + coil heat + rival live).
+- **THE HORIZON IS A HEIGHTFIELD BAND, NOT A RING OF OBJECTS (1).** Deleted the instanced lumps.
+  `horizonBand()` builds three closed ribbons (168 / 246 / 340 m, 256 segments) whose top edge is a
+  sum of six periodic sines — a real ridge line with peaks and cols — unlit, with a vertex gradient
+  that hazes the base into the plain, and a tint computed FROM the current LOOK (each band pulls more
+  zenith colour and loses more value the further out it is). The ground plane went 500 -> 900 m so
+  nothing hangs under them. Fog now starts at 58 m and is gone by 215 m, so the flat sheet between
+  the fence and the horizon reads as haze instead of brown.
+- **THE TITLE IS A PICTURE NOW (2).** Low three-quarter on the sunlit side at 9.6 m, pitched down ~5°:
+  the horizon band across the top third, the gantry bridge crossing the upper third, the loaded-bed
+  truck on the right third, the magnet swinging through the middle, one metre of drift.
+- **THE PAYOUT READOUT (3).** New console plate: a machined bezel, a 25 px tabular total, the shift
+  record beside it and a graded badge that turns blue / gold / white-hot at B / A / S. The tonnage
+  bar keeps the kilos and the record; the score is no longer a footnote.
+- **KEYCAPS (4).** The legend is four rows of raised amber keycaps with the words beside them.
+- **SIX FLOODLIGHT MASTS (5).** Around the perimeter: mast, braced legs, a three-lamp bank facing
+  the yard, an additive halo sprite and a slow flicker; two real point lights put a warm pool on the
+  dirt under the near pair. They read at golden hour and they are the only reason shift 11 is
+  legible at night.
+- **GROUND BOUNCE (6).** A weak warm directional from below (0.46, dropped to 0.10 at night) gives
+  every underside a value; the black band across the top of the frame is gone.
+- **THE SHADOWS ARE DIRT NOW (7).** Sky bounce 0x7ea6de -> 0x9fb4d2 at 0.78 (was 0.98), ambient
+  grey -> warm 0x8a7458 at .44, and the grade's cool split-tone cut from 0.45 to 0.30.
+- **THE AIR HAS DUST (8).** 460 motes, three times the size, filling the whole 20 m of air, warm and
+  slow-drifting.
+- **THE GRADE HAS A SPINE (9).** Contrast 1.19, mid-weighted saturation 1.00+0.34.
+- **Verified**: zero console errors across the title, the level board with `#all`, shift 1 intro /
+  drop / haul / bay / drive, three autopilot playthroughs, the win panel and night shift 11.
 
-### Still weak (honest, for round 22)
-- **THE RIDGE RINGS ARE NOW SMOOTH PURPLE POTATOES.** The shards are gone but at 200-300 m with no
-  fog they are big soft violet blobs; the far ground under them is still a flat brown plane.
-- **THE MACHINERY STILL DROPS OUT OF FRAME WHILE HAULING.** The distance now breathes, but the fit
-  group is still only the hook + load — the trolley and bridge are context, never framed.
-- **`updateCamera()`'s whole `state!=='play'` block is dead code** (~50 lines) and will mislead the
-  next reader exactly as it misled R19 and R20. It should be deleted, not documented.
-- **The score is still invented arithmetic** (10 pts/kg, x260/s, grade cuts at 14/20/26). A 3-star
-  bot run scores 38.5k on shift 1; nothing has ever been calibrated against a human.
-- **Only shifts 1 and 13 were looked at this round.** 2-12, 14-22 are unverified end-to-end and the
-  bulldozer / shunter / rival beats have never been timed.
-- **The camera can still put foreground scrap between the lens and the hook** at the tight end of
-  the new range (camD 14.8 puts the lens near the heap rim); no occlusion fade on the debris fields.
-- Everything older that no round has touched: the golden-hour look is still warm-dominant, the spoil
-  heaps are still smooth dunes, and there is still no touch or gamepad input.
+### Still weak (honest, for round 23)
+- **THE PALETTE IS STILL WARM-ONLY.** The horizon bands and the floodlights gave the frame a cool
+  edge, but the yard itself is still one orange-brown family. Nothing cool-toned lives INSIDE the
+  fence: no painted steel, no glass, no water, no cold machine.
+- **THE BANDS ARE SMOOTH AND ONLY THREE TONES.** They read as distant hills, not as a scrap-and-slag
+  skyline; there is no detail on them (no tip heads, no conveyors, no stacks) and no second-order
+  haze layer between the near band and the yard.
+- **THE MID-DISTANCE GROUND IS STILL A SHEET.** The two instanced debris fields are sparse enough
+  that between 40 and 100 m the floor is one smooth tan plane in most frames.
+- **THE MAGNET IS STILL A BRIGHT SILVER BLOB.** Its drum is the most specular surface in the yard and
+  it blooms to white at the tight end of the lens; it needs a painted, worn body so the shape of it
+  reads instead of the highlight.
+- **MATERIALS ARE STILL UNTEXTURED.** No roughness map, no edge wear, no grunge anywhere except the
+  floor — every box, drum and beam is a flat MeshStandardMaterial, which is the single biggest
+  remaining "prototype" tell.
+- **THE DEAD `updateCamera()` BLOCK IS STILL THERE** (~50 lines in the `state!=='play'` branch that
+  the render loop never reaches for win/lose). It misled R19 and R20; it should be deleted.
+- **Only shift 1 and 11 were looked at this round.** 2-10 and 12-22 remain unverified end-to-end,
+  and the bulldozer / shunter / rival beats have never been timed.
+- The score is still invented arithmetic and has never been calibrated against a human player.
+- Still no touch or gamepad input; still no occlusion fade on the debris fields at the tight lens.
