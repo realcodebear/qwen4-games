@@ -243,8 +243,12 @@
   .lv.lock .num{opacity:.5}
   .lv .lockIco{position:absolute;right:6px;top:6px;font-size:12px;opacity:.7}
   .lv.done{border-color:#9dc878;background:linear-gradient(180deg,#fbfff2,#e6f3d0)}
-  .lv .tag{margin-top:4px;font-size:8px;font-weight:900;letter-spacing:.3px;line-height:1.25;
-    color:#fff;background:#c9822f;border-radius:6px;padding:2px 3px;text-transform:uppercase}
+  /* R16: the hazard tag wrapped to four lines, so every tile in a row came out a
+     different height and the grid looked shredded. Fixed two-line box, ellipsis
+     on overflow: every tile is now exactly the same size. */
+  .lv .tag{margin-top:4px;font-size:8px;font-weight:900;letter-spacing:.3px;line-height:1.2;
+    color:#fff;background:#c9822f;border-radius:6px;padding:2px 3px;text-transform:uppercase;
+    height:22px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   .card .row{display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap}
   .card button.alt{background:linear-gradient(180deg,#f6e7c8,#e2cda2);color:#5b4626;
     box-shadow:0 5px 0 #bfa375,0 10px 20px rgba(0,0,0,.16),inset 0 1px 0 #fff;font-size:14px;padding:11px 22px}
@@ -925,8 +929,12 @@ function applyTod(key) {
   sun.color.set(T.sun); sun.intensity = T.sunI;
   SUN_DIR.set(T.dir[0], T.dir[1], T.dir[2]).normalize();
   sunDiscScale = key === 'night' ? 0.55 : 1;
-  hemi.color.set(T.hemiS); hemi.groundColor.set(T.hemiG); hemi.intensity = T.hemiI;
-  fill.color.set(T.fill); fill.intensity = T.fillI;
+  /* R16: sun 3.9 against hemi 0.62 made every shadow a near-black scorch on the
+     saturated green sward, so tree shadows read as burnt patches rather than
+     shade. The sky bounce is lifted ~45%: shade is now a cool blue-green and the
+     lit face of a tree still separates from its shaded side. */
+  hemi.color.set(T.hemiS); hemi.groundColor.set(T.hemiG); hemi.intensity = T.hemiI * 1.45;
+  fill.color.set(T.fill); fill.intensity = T.fillI * 1.35;
   renderer.toneMappingExposure = T.exp;
   if (skyUniforms) {
     skyUniforms.uTop.value.copy(ZENITH);
@@ -2249,7 +2257,7 @@ function buildMud() {
 const WHITE = 0xf6f2e6, BLACK = 0x1a1d28;
 /* the fence is 1.95 m, so an animal model built around a 2.3 m body reads as a
    fridge. Everything living is scaled to a believable height against it. */
-const DOG_S = 1.42, ANIMAL_S = 0.88;
+const DOG_S = 1.28, ANIMAL_S = 0.88;
 /* A border collie: BLACK body with white socks, chest, blaze and tail tip.
    A dark dog on a green field reads instantly from the chase camera - the old
    all-white dog turned into a grey slab with no silhouette. Faces +Z. */
@@ -2265,8 +2273,8 @@ function buildDog() {
   /* R14: the old charcoal-in-charcoal coat was a black blob at dusk and night
      and a dark smudge by day. The coat is now a warm mid-chocolate with a much
      lighter soot, so the collie reads against both the grass and the dark. */
-  const INK = new THREE.MeshLambertMaterial({ color: 0x94663c });
-  const SOOT = new THREE.MeshLambertMaterial({ color: 0x66452a });
+  const INK = new THREE.MeshLambertMaterial({ color: 0x26262f });
+  const SOOT = new THREE.MeshLambertMaterial({ color: 0x14151c });
   const SNOUT = new THREE.MeshLambertMaterial({ color: 0xe8e1cf });
   const CREAM = new THREE.MeshLambertMaterial({ color: 0xfbf7ec });
   dogMats.cream = CREAM; dogMats.ink = INK; dogMats.soot = SOOT;
@@ -2277,33 +2285,41 @@ function buildDog() {
      pushed to the SIDES and the LOW legs (where a real collie's markings are),
      the back is one continuous dark mass with a raised spine, the tail is a
      slim tapering brush held out to one side, and the bandana is a thin V. */
-  const TAN = new THREE.MeshLambertMaterial({ color: 0xc98a4b });
-  const TAN2 = new THREE.MeshLambertMaterial({ color: 0xe0a765 });
-  dogMats.tan = TAN;
-  // narrow, long body: chest high at the withers, ribs tucked, hips low
-  rbox(0.92, 0.84, 1.18, INK, 0, 1.10, 0.34, torso);              // chest / ribs
-  rbox(0.82, 0.70, 0.94, SOOT, 0, 1.04, -0.42, torso);            // tucked barrel
-  rbox(0.78, 0.66, 0.62, INK, 0, 1.00, -0.96, torso);             // loin
-  rbox(0.86, 0.20, 1.9, SOOT, 0, 1.44, -0.16, torso);             // raised dark spine ridge
-  // tan markings live on the flanks and the haunches, NOT on the back
+  /* R16 REBUILD - "it does not read as a collie" has been on this list for four
+     rounds, and the cause was structural, not colour:
+       1. The body was 2.7 units long and 0.9 wide with the head barely above
+          the backline, so from the 35-degree chase camera you saw one long dark
+          slab with two pricks on top. That is a horse rump, not a dog.
+       2. The coat was warm chocolate - the SAME value as the trodden dirt trail
+          - so the dog vanished exactly when it stood on the path it had worn.
+       3. The tail brush sat flat against the rump and read as a grey box.
+     The new animal is a compact deep-chested border collie: short body, HIGH
+     head, a white ruff ring at the neck, a white blaze up the whole face, white
+     socks on all four legs and a fat white tail tip carried above the backline.
+     Black on green is the highest contrast the meadow allows and every marking
+     sits where a real collie's does, so the pattern reads at 20 m. */
+  // --- body: short, deep, haunches high ---
+  rbox(0.96, 0.94, 0.86, INK, 0, 1.04, -0.72, torso);             // haunches / rump
+  rbox(0.84, 0.88, 0.82, SOOT, 0, 1.06, -0.12, torso);            // tucked barrel
+  rbox(0.94, 0.92, 0.74, INK, 0, 1.10, 0.56, torso);              // deep chest
+  rbox(0.44, 0.16, 1.34, SOOT, 0, 1.54, -0.12, torso);            // narrow spine ridge
   for (const sx of [-1, 1]) {
-    rbox(0.16, 0.62, 0.80, TAN, sx * 0.45, 0.98, -0.80, torso);   // haunch tan
-    rbox(0.14, 0.34, 0.62, TAN2, sx * 0.44, 1.10, 0.36, torso);   // flank tan
+    rbox(0.14, 0.44, 0.56, CREAM, sx * 0.47, 0.80, -0.62, torso); // white on the flank
+    rbox(0.13, 0.30, 0.42, CREAM, sx * 0.46, 0.86, 0.48, torso);
   }
-  rbox(0.62, 0.20, 1.42, CREAM, 0, 0.66, -0.24, torso);           // white belly (low, hidden)
-  rbox(0.62, 0.30, 0.34, CREAM, 0, 0.88, 0.94, torso);            // chest blaze (front only)
-  rbox(0.60, 0.26, 0.42, SOOT, 0, 1.10, -1.24, torso);            // dock
-  // neck: a short rise from the shoulders to the head
-  const neck = new THREE.Group(); neck.position.set(0, 1.14, 0.84); neck.rotation.x = -0.16; torso.add(neck);
-  rbox(0.64, 0.72, 0.58, INK, 0, 0.28, 0.08, neck);
-  rbox(0.8, 0.34, 0.5, CREAM, 0, 0.06, 0.08, neck);              // ruff collar
+  rbox(0.66, 0.22, 1.24, CREAM, 0, 0.60, -0.10, torso);           // white belly
+  rbox(0.72, 0.54, 0.28, CREAM, 0, 1.00, 0.96, torso);            // chest blaze
+  // --- neck: a real rise, so the head stands clear of the shoulders ---
+  const neck = new THREE.Group(); neck.position.set(0, 1.30, 0.80); neck.rotation.x = -0.20; torso.add(neck);
+  rbox(0.62, 0.62, 0.54, INK, 0, 0.28, 0.06, neck);
+  rbox(1.26, 0.40, 0.74, CREAM, 0, 0.02, 0.04, neck);             // THE RUFF: white collar ring
   // red collar + gold tag: a bright band that reads from any angle
-  bx(0.82, 0.20, 0.56, 0xe0442f, 0, -0.06, 0.10, neck);
-  bx(0.20, 0.20, 0.12, 0xffcf4d, 0, -0.20, 0.28, neck);
+  bx(0.88, 0.16, 0.60, 0xe0442f, 0, -0.20, 0.08, neck);
+  bx(0.18, 0.18, 0.12, 0xffcf4d, 0, -0.32, 0.26, neck);
   // THE SIGNAL: a working dog's red bandana over the shoulders. From behind it
   // is a bright warm wedge right above the hip patches, so the player can always
   // find their own animal in a heap of sheep at 20 m.
-  const scarf = new THREE.Group(); scarf.position.set(0, 1.42, 0.50); torso.add(scarf);
+  const scarf = new THREE.Group(); scarf.position.set(0, 1.56, 0.40); torso.add(scarf);
   const RED = new THREE.MeshLambertMaterial({ color: 0xe8452f });
   const RED2 = new THREE.MeshLambertMaterial({ color: 0xff6a44 });
   dogMats.red = RED;
@@ -2319,46 +2335,47 @@ function buildDog() {
   rbox(0.20, 0.18, 0.20, RED2, 0, 0.06, 0.30, scarf);            // knot
   // tail: SLIM and tapered, held out and up, dark at the root with a cream
   // brush only on the last third - a tail, not a chair back
-  const tail = new THREE.Group(); tail.position.set(0, 1.36, -1.18); torso.add(tail);
-  const ta = new THREE.Group(); ta.rotation.x = 0.5; tail.add(ta);
-  rbox(0.19, 0.19, 0.56, INK, 0, 0, -0.26, ta);
-  const tb = new THREE.Group(); tb.position.set(0, 0, -0.50); tb.rotation.x = 0.34; ta.add(tb);
-  // R14: a fatter, longer cream brush - the tail is the strongest "that is a
-  // dog" cue from the chase camera and the old one was a toothpick
-  rbox(0.42, 0.40, 0.66, CREAM, 0, 0, -0.30, tb);
-  rbox(0.26, 0.24, 0.26, CREAM, 0, 0, -0.68, tb);
-  // head
-  const head = new THREE.Group(); head.position.set(0, 0.50, 0.30); neck.add(head);
-  rbox(0.74, 0.66, 0.74, INK, 0, 0, 0.06, head);
-  rbox(0.17, 0.13, 0.52, CREAM, 0, 0.31, 0.12, head);             // slim blaze over the skull
-  rbox(0.28, 0.72, 0.4, CREAM, 0, 0.02, 0.3, head);              // blaze up the muzzle
-  rbox(0.42, 0.32, 0.42, SNOUT, 0, -0.2, 0.48, head);
-  bx(0.18, 0.15, 0.13, 0x14161f, 0, -0.13, 0.72, head);          // nose
-  rbox(0.26, 0.1, 0.26, SOOT, 0, -0.35, 0.4, head);              // chin
-  const eL = new THREE.Group(); eL.position.set(-0.3, 0.3, -0.02); head.add(eL);
-  const eR = new THREE.Group(); eR.position.set(0.3, 0.3, -0.02); head.add(eR);
-  // pricked ears: tall, pointed and dark - the single strongest "dog" cue from
-  // above, next to the tail
-  const el = rbox(0.2, 0.46, 0.3, SOOT, 0, 0.16, 0, eL); el.rotation.z = 0.3; el.rotation.x = -0.22;
-  const er = rbox(0.2, 0.46, 0.3, SOOT, 0, 0.16, 0, eR); er.rotation.z = -0.3; er.rotation.x = -0.22;
-  const el2 = rbox(0.1, 0.2, 0.14, INK, 0, 0.38, 0.02, eL); el2.rotation.z = 0.3;
-  const er2 = rbox(0.1, 0.2, 0.14, INK, 0, 0.38, 0.02, eR); er2.rotation.z = -0.3;
+  /* R16: the tail has to curve UP AND OUT. Parked at back height it projected
+     straight onto the rump and read as a white box glued to the dog's back;
+     carried above the backline it reads as the classic collie hook and is the
+     single clearest "dog" cue from the chase camera. */
+  const tail = new THREE.Group(); tail.position.set(0, 1.34, -1.06); torso.add(tail);
+  const ta = new THREE.Group(); tail.add(ta);
+  rbox(0.20, 0.20, 0.38, INK, 0, 0.14, -0.14, ta);
+  const tb = new THREE.Group(); tb.position.set(0, 0.42, -0.30); ta.add(tb);
+  rbox(0.32, 0.32, 0.42, CREAM, 0, 0.04, -0.18, tb);
+  rbox(0.22, 0.22, 0.24, CREAM, 0, 0.06, -0.40, tb);
+  // head: high on the neck, with a long muzzle so it pokes out in front
+  const head = new THREE.Group(); head.position.set(0, 0.62, 0.18); neck.add(head);
+  rbox(0.68, 0.60, 0.62, INK, 0, 0, 0.02, head);
+  rbox(0.26, 0.13, 0.46, CREAM, 0, 0.28, 0.06, head);             // blaze over the skull
+  rbox(0.34, 0.52, 0.42, CREAM, 0, -0.02, 0.30, head);            // blaze up the muzzle
+  rbox(0.42, 0.32, 0.44, SNOUT, 0, -0.18, 0.50, head);
+  bx(0.20, 0.16, 0.13, 0x0e0f14, 0, -0.11, 0.74, head);           // nose
+  rbox(0.30, 0.10, 0.30, SOOT, 0, -0.36, 0.40, head);             // chin
+  const eL = new THREE.Group(); eL.position.set(-0.29, 0.28, -0.02); head.add(eL);
+  const eR = new THREE.Group(); eR.position.set(0.29, 0.28, -0.02); head.add(eR);
+  // semi-pricked ears: short, WIDE and angled out. Tall thin pricks read as horns.
+  const el = rbox(0.26, 0.34, 0.24, SOOT, 0, 0.12, 0, eL); el.rotation.z = 0.46; el.rotation.x = -0.16;
+  const er = rbox(0.26, 0.34, 0.24, SOOT, 0, 0.12, 0, eR); er.rotation.z = -0.46; er.rotation.x = -0.16;
+  const el2 = rbox(0.13, 0.16, 0.13, CREAM, -0.05, 0.26, 0.03, eL); el2.rotation.z = 0.46;
+  const er2 = rbox(0.13, 0.16, 0.13, CREAM, 0.05, 0.26, 0.03, eR); er2.rotation.z = -0.46;
   for (const sx of [-1, 1]) {
-    bx(0.17, 0.19, 0.09, 0xffffff, sx * 0.25, 0.09, 0.42, head);
-    bx(0.10, 0.11, 0.07, 0x14161f, sx * 0.26, 0.08, 0.46, head);
-    bx(0.05, 0.06, 0.05, 0xffffff, sx * 0.23, 0.13, 0.49, head);  // glint
+    bx(0.17, 0.19, 0.09, 0xffffff, sx * 0.24, 0.08, 0.36, head);
+    bx(0.10, 0.11, 0.07, 0x0e0f14, sx * 0.25, 0.07, 0.40, head);
+    bx(0.05, 0.06, 0.05, 0xffffff, sx * 0.22, 0.12, 0.43, head);  // glint
   }
   // legs: long and thin, black on the fronts, white breeches and socks on the hinds
   const legs = [];
   /* R12: the lower leg was a big cream block, so from behind the dog stood on
      four white feet that read as chair legs. Now: dark upper leg, a short white
      sock right above a small dark paw. */
-  for (const l of [[-0.34, 0.58, 0.26, INK], [0.34, 0.58, 0.26, INK],
-                   [-0.38, -0.80, 0.30, INK], [0.38, -0.80, 0.30, INK]]) {
+  for (const l of [[-0.33, 0.52, 0.28, INK], [0.33, 0.52, 0.28, INK],
+                   [-0.37, -0.72, 0.32, INK], [0.37, -0.72, 0.32, INK]]) {
     const p = new THREE.Group(); p.position.set(l[0], 1.02, l[1]); torso.add(p);
-    rbox(l[2] * 0.86, 0.66, l[2], l[3], 0, -0.30, 0, p);
-    rbox(l[2] * 0.78, 0.24, l[2] * 0.9, CREAM, 0, -0.72, 0.02, p);
-    rbox(l[2] * 0.9, 0.16, l[2] * 1.16, SOOT, 0, -0.94, 0.06, p);
+    rbox(l[2] * 0.88, 0.56, l[2], l[3], 0, -0.26, 0, p);
+    rbox(l[2] * 0.80, 0.26, l[2] * 0.92, CREAM, 0, -0.64, 0.02, p);
+    rbox(l[2] * 0.94, 0.18, l[2] * 1.18, SOOT, 0, -0.88, 0.06, p);
     legs.push(p);
   }
   /* R11 ground marker: the old one was a 2.5 m pale dashed disc, which read as a
@@ -2898,6 +2915,17 @@ function ring(x, y, z, color, life, grow) {
   pops.push({ o: m, t: 0, life, kind: 'ring', grow });
   return m;
 }
+/* R16: a pooled flash light so a bark throws real light over the grass it is
+   shouted across. One light, spiked and decayed - no allocation, no per-frame
+   garbage. */
+const barkLight = new THREE.PointLight(0xfff0c8, 0, 26, 2);
+barkLight.position.set(0, -50, 0);
+scene.add(barkLight);
+let barkLightT = 0;
+function barkFlash(x, y, z) {
+  barkLight.position.set(x, y + 1.6, z);
+  barkLightT = 1;
+}
 /* the bark: a thin shockwave, a puff of dust and a scatter of cut grass */
 function popWoof(x, z) {
   const y = terrainH(x, z);
@@ -2910,11 +2938,18 @@ function popWoof(x, z) {
   s.userData.sw *= 0.46; s.userData.sh *= 0.46;
   s.position.set(x + Math.sin(D.yaw) * 1.1, y + 3.3, z + Math.cos(D.yaw) * 1.1);
   scene.add(s);
-  pops.push({ o: s, t: 0, life: 0.5, vy: 2.4, kind: 'spr', fade: 2.4 });
-  // two quick tight waves instead of the old 15 m chalk circle drawn on the grass
-  ring(x, y + 0.16, z, 0xffd98a, 0.22, 3.6);
-  ring(x, y + 0.13, z, 0xfff4d8, 0.30, 2.0);
-  dust.spawn(x, y, z, 10, 4.2);
+  pops.push({ o: s, t: 0, life: 0.75, vy: 2.4, kind: 'spr', fade: 1.1 });
+  /* R16: the bark is the core verb and it had almost no on-screen weight - two
+     0.2 s rings that were gone before you finished the keypress. It now throws a
+     real shockwave out to the bark's actual reach (17 m), a second delayed wave,
+     a flash and a hard camera kick, so a bark you land FEELS like something. */
+  ring(x, y + 0.16, z, 0xfff0c0, 0.46, 17.5);
+  ring(x, y + 0.14, z, 0xffd98a, 0.34, 9.0);
+  ring(x, y + 0.13, z, 0xfffaf0, 0.24, 4.0);
+  ring(x, y + 0.15, z, 0xffb45a, 0.60, 17.5);
+  barkFlash(x, y, z);
+  shake = Math.max(shake, 0.42);
+  dust.spawn(x, y, z, 16, 5.4);
   bits.spawn(x, y + 0.1, z, { n: 14, spread: 5.5, up: 3.4, size: 0.12,
     color: [0x7ecb48, 0x63bd42, 0x93d94f, 0xd9cba6], life: 0.65, grav: 13 });
   hitStop = Math.max(hitStop, 0.045);
@@ -2933,6 +2968,10 @@ function popText(text, fill, x, y, z) {
   return s;
 }
 function updatePops(dt) {
+  if (barkLightT > 0) {
+    barkLightT = Math.max(0, barkLightT - dt * 3.4);
+    barkLight.intensity = barkLightT * barkLightT * 90;
+  }
   for (let i = pops.length - 1; i >= 0; i--) {
     const p = pops[i];
     p.t += dt;
@@ -2946,7 +2985,10 @@ function updatePops(dt) {
     if (p.kind === 'ring') {
       const s = 1 + smooth(k) * p.grow;
       p.o.scale.set(s, s, 1);
-      p.o.material.opacity = 0.9 * (1 - k) * (1 - k);
+      /* R16: the quadratic fade killed every long ring before it could be seen -
+         an additive gold ring at 0.27 opacity on sunlit green grass is invisible.
+         Linear fade keeps a big shockwave readable across its whole life. */
+      p.o.material.opacity = 0.95 * (1 - k);
     } else if (p.kind === 'heart') {
       p.o.position.y += p.vy * dt;
       p.vy *= 0.985;
@@ -3114,6 +3156,7 @@ function spawnEntities(cfg) {
       scare: 0, panic: 0, tired: 0, wanderT: Math.random() * 3, wx: 1, wz: 0, grazing: true,
       phase: Math.random() * TAU, headDown: 0, penned: false, lost: false, scale,
       follow: 0, splat: 0, baa: Math.random(), quiet: 8, homing: 0,
+      rally: 0, rallyT: 0, call: 0, bolt: 0, carried: false,
     });
   }
   for (let i = 0; i < (cfg.rams || 0); i++) {
@@ -3472,8 +3515,10 @@ function hazardChips(c, i) {
   if (c.mud && c.mud.length) chips.push('<div class="chip bad">mud: everything slows down</div>');
   return '<div class="chips">' + chips.join('') + '</div>';
 }
+let briefIdx = 0;
 function showBrief(i) {
   const c = LEVELS[i];
+  briefIdx = i;
   screen = 'brief'; running = false; over = false;
   showOverlay('<div class="wool"><i></i><i></i><i></i></div>'
     + '<h1>Round ' + (i + 1) + ': ' + c.name + '</h1>'
@@ -3625,7 +3670,14 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyR' && (screen === 'win' || screen === 'fail' || screen === 'pause')) {
     sfxClick(); startLevel(levelIndex); return;
   }
+  /* R16: Enter used to click the FIRST button on the card, so from the title you
+     had to press it twice (title -> round brief -> play) before the clock even
+     started, and a second Enter on the brief re-opened nothing. The first 10
+     seconds of a game should be the game: Enter / Space now drops you straight
+     into the round from the title screen too. */
   if (e.code === 'Space' || e.code === 'Enter') {
+    if (screen === 'menu') { startLevel(Math.max(0, firstUnfinished())); return; }
+    if (screen === 'brief') { startLevel(briefIdx); return; }
     const b = card.querySelector('button');
     if (b) b.click();
   }
@@ -3657,10 +3709,27 @@ function bark() {
       toast('<b>+50</b> sheep settled', 'good');
     }
   }
+  /* R16: with three or fewer loose, a bark is a CALL, not a scatter. */
+  if (looseCount() <= 3) {
+    let n = 0;
+    for (const s of sheep) {
+      if (s.penned || s.lost || s.carried) continue;
+      s.call = 2.8; n++;
+      ring(s.x, s.y + 0.2, s.z, 0x9fd8ff, 0.7, 6);
+      popText('COME ON!', '#cdeaff', s.x, s.y + 3.0, s.z);
+      dust.spawn(s.x, s.y, s.z, 6, 3.2);
+    }
+    if (n) {
+      toast('<b>CALL</b> &mdash; the last ' + n + ' are coming to you', 'good');
+      sfxChime(3);
+      ring(D.x, terrainH(D.x, D.z) + 0.2, D.z, 0x9fd8ff, 0.8, 22);
+      return;
+    }
+  }
   for (const s of sheep) {
     if (s.penned || s.lost) continue;
     const dx = s.x - D.x, dz = s.z - D.z, d = Math.hypot(dx, dz);
-    const reach = s.kind === 'lamb' ? 12 : 17;
+    const reach = s.kind === 'lamb' ? 15 : 21;   // R16: a bark that stopped dead at 17 m felt pointless
     if (d < reach) {
       s.scare = Math.min(1, s.scare + 0.8); s.panic = 1.5;
       const k = 6.2 * (1 - d / reach + 0.35) / (d || 0.001);
@@ -3760,6 +3829,7 @@ function collideWalls(px, pz, r) {
  * ================================================================== */
 const camPos = new THREE.Vector3(), lookAt = new THREE.Vector3();
 let camYaw = 0;
+const CAM_OFF = 0.36;      // radians the chase rig sits off the dog's back
 function updateDog(dt, t) {
   mapKeys();
   D.stun = Math.max(0, D.stun - dt);
@@ -3825,8 +3895,8 @@ function updateDog(dt, t) {
   u.torso.rotation.x = lerp(u.torso.rotation.x, (sprinting ? -0.12 : moving ? -0.05 : 0), 1 - Math.exp(-8 * dt));
   u.torso.position.y = Math.sin(D.phase * 2) * 0.035 * run;
   const wag = 7 + run * 9;
-  u.tail.rotation.y = Math.sin(D.phase * (wag / 6)) * (0.22 + run * 0.3);
-  u.tail.rotation.x = -0.15 + Math.sin(D.phase * 1.4) * 0.2 - run * 0.18;
+  u.tail.rotation.y = Math.sin(D.phase * (wag / 6)) * (0.12 + run * 0.16);
+  u.tail.rotation.x = 0.10 + Math.sin(D.phase * 1.4) * 0.14 + run * 0.10;
   u.head.rotation.x = D.stun > 0 ? 0.5
     : (D.barkFx > 0 ? -0.3 : moving ? Math.sin(D.phase) * 0.07 : Math.sin(t * 1.6) * 0.08);
   u.head.rotation.y = moving ? Math.sin(D.phase * 0.5) * 0.06 : Math.sin(t * 0.7) * 0.18;
@@ -3860,10 +3930,15 @@ function updateDog(dt, t) {
     elSpeed.style.opacity = '0';
   } else {
     const snap = camSnap;
-    if (snap) { camSnap = false; camYaw = D.yaw; }
-    // a tighter follow: at 3.2 the camera lagged half a second behind a turn and
-    // every direction change felt like steering through treacle
-    camYaw = lerpAngle(camYaw, D.yaw, 1 - Math.exp(-6.5 * dt));
+    if (snap) { camSnap = false; camYaw = D.yaw + CAM_OFF; }
+    /* R16 THREE-QUARTER RIG. Dead-behind-and-above is the worst angle a quadruped
+       can be drawn from: the head hides behind the shoulders and the tail lands
+       on the rump, which is why the dog kept reading as a horse for four rounds.
+       The camera now trails 20 degrees off the back. Movement stays exactly
+       camera-relative (camYaw IS the movement basis), so W is still "up the
+       screen", but you see the dog's side, head, muzzle, socks and tail - the
+       whole silhouette - every frame. */
+    camYaw = lerpAngle(camYaw, D.yaw + CAM_OFF, 1 - Math.exp(-6.5 * dt));
     // on the win / fail card the camera pulls back, circles slowly and looks at the pen
     const victory = screen === 'win' || screen === 'fail';
     if (victory) camYaw += dt * 0.16;
@@ -3875,7 +3950,12 @@ function updateDog(dt, t) {
        the view. The rig is now higher and further out (you look OVER the dog at
        the sheep you are working), and the eye point is pulled in along the boom
        whenever solid geometry is between it and the dog. */
-    const dist = victory ? 23 : 13.9 + D.spd * 1.6, hgt = victory ? 15 : 9.9 + D.spd * 0.6;
+    /* R16: 13.9 back / 9.9 up was a survey rig - the dog was 150 px tall, its own
+       body blocked the middle of the frame and the whole thing felt floaty. The
+       rig comes in and down to 11.8 / 7.7 so the dog is a CHARACTER on screen
+       rather than a chess piece, and the eye point is pulled in from 8.2 to 6.6 so
+       the dog sits lower-centre instead of jammed against the bottom edge. */
+    const dist = victory ? 23 : 11.8 + D.spd * 1.5, hgt = victory ? 15 : 7.7 + D.spd * 0.55;
     const tx = victory ? PEN.cx : D.x, tz = victory ? PEN.cz : D.z;
     let wx = clamp(tx - Math.sin(camYaw) * dist, -TERR + 8, TERR - 8);
     let wz = clamp(tz - Math.cos(camYaw) * dist, -TERR + 8, TERR - 8);
@@ -3889,9 +3969,9 @@ function updateDog(dt, t) {
     // sit right on top of the thing it is celebrating
     const vOff = victory ? -13 : 0;
     const vpx = victory ? Math.cos(camYaw) * vOff : 0, vpz = victory ? -Math.sin(camYaw) * vOff : 0;
-    lookAt.x = lerp(lookAt.x, tx + (victory ? vpx : Math.sin(camYaw) * 8.2), 1 - Math.exp(-6 * dt));
-    lookAt.y = lerp(lookAt.y, (victory ? 2.4 : D.y + 1.0), 1 - Math.exp(-6 * dt));
-    lookAt.z = lerp(lookAt.z, tz + (victory ? vpz : Math.cos(camYaw) * 8.2), 1 - Math.exp(-6 * dt));
+    lookAt.x = lerp(lookAt.x, tx + (victory ? vpx : Math.sin(camYaw) * 6.6), 1 - Math.exp(-6 * dt));
+    lookAt.y = lerp(lookAt.y, (victory ? 2.4 : D.y + 1.25), 1 - Math.exp(-6 * dt));
+    lookAt.z = lerp(lookAt.z, tz + (victory ? vpz : Math.cos(camYaw) * 6.6), 1 - Math.exp(-6 * dt));
     shake = Math.max(0, shake - dt * 1.6);
     const sk = shake * shake * 0.55;
     camera.position.set(
@@ -4219,23 +4299,39 @@ function updateSheep(dt, t) {
          they flee less far, they tire twice as fast and they walk towards the
          gate under a gold beacon, so the last thirty seconds are a run-in
          instead of a search. */
-      const rallyOn = looseCount() <= 2;
-      if (rallyOn && looseCount() > 0 && !rallyToast) { rallyToast = 1; toast('<b>LAST ' + looseCount() + '</b> &mdash; follow the gold beacon to the gate', 'good'); }
+      /* R16: the rally was still too weak - a 75 s autopilot run penned five and
+         then spent forty seconds watching the last ewe drift AWAY from the gate.
+         It now starts at three loose, ramps up three times faster and pulls at
+         nearly double the strength, so the endgame is a run-in. */
+      const rallyOn = looseCount() <= 3;
+      if (rallyOn && looseCount() > 0 && !rallyToast) { rallyToast = 1; toast('<b>LAST ' + looseCount() + '</b> &mdash; follow the gold beacon, or BARK to CALL them', 'good'); }
       if (!rallyOn) rallyToast = 0;
-      s.rally = rallyOn ? Math.min(1, (s.rally || 0) + dt * 0.5) : 0;
-      if (s.rally > 0 && gd > 9) {
-        const k = 4.3 * s.rally;
+      s.rally = rallyOn ? Math.min(1, (s.rally || 0) + dt * 1.4) : 0;
+      if (s.rally > 0 && gd > 6) {
+        const k = 8.6 * s.rally;
         desX += (gdx / (gd || 1)) * k; desZ += (gdz / (gd || 1)) * k;
         s.grazing = false; s.homing = Math.max(s.homing, s.rally);
         s.rallyT = (s.rallyT || 0) - dt;
         if (s.rallyT <= 0) { s.rallyT = 0.85; ring(s.x, s.y + 0.22, s.z, 0xffd24a, 0.9, 7); }
+      }
+      /* R16 THE CALL - the last-sheep stall was still the weakest point of the
+         loop after two rounds: one ewe standing 25 m away for half a minute.
+         A bark while three or fewer are loose now OVERRIDES every other steering
+         force and the whole loose flock trots straight to the dog to be taken
+         in, so the endgame becomes a run-in you can drive instead of a search. */
+      if (s.call > 0) {
+        s.call -= dt;
+        const cdx = D.x - s.x, cdz = D.z - s.z, cd = Math.hypot(cdx, cdz) || 1;
+        const k = (cd > 2.6 ? 11 : 0) / cd;
+        desX = cdx * k; desZ = cdz * k;
+        s.scare = 0; s.grazing = false; s.homing = 0;
       }
       ax += (desX - s.vx) * acc;
       az += (desZ - s.vz) * acc;
       s.vx += ax * dt; s.vz += az * dt;
       const mudMul = 1 - 0.5 * smooth(clamp(mudAt(s.x, s.z), 0, 1));
       const maxS = ((s.kind === 'lamb' ? 5.4 : 1.6 + 3.8 * Math.max(s.scare, s.panic > 0 ? 0.8 : 0))
-        * (1 - 0.58 * s.tired) * (1 + 0.9 * s.homing) * (1 - 0.3 * (s.rally || 0))) * mudMul;
+        * (1 - 0.58 * s.tired) * (1 + 0.9 * s.homing) * (1 + 0.55 * (s.rally || 0))) * mudMul;
       const sp = Math.hypot(s.vx, s.vz);
       if (sp > maxS) { s.vx *= maxS / sp; s.vz *= maxS / sp; }
       const np = collideWalls(s.x + s.vx * dt, s.z + s.vz * dt, 0.78);
@@ -4945,10 +5041,12 @@ function drawMap() {
   mctx.save();
   mctx.translate(cx, cy);
   mctx.rotate(camYaw - D.yaw);
-  mctx.beginPath(); mctx.moveTo(0, -13); mctx.lineTo(9, 11); mctx.lineTo(0, 6); mctx.lineTo(-9, 11);
+  /* R16: the notched "arrow" rendered at 26 px read as the letter A. It is a
+     solid black-and-white wedge now - you cannot misread a triangle. */
+  mctx.beginPath(); mctx.moveTo(0, -14); mctx.lineTo(10, 11); mctx.lineTo(-10, 11);
   mctx.closePath();
   mctx.fillStyle = '#1d2029'; mctx.fill();
-  mctx.lineWidth = 2.5; mctx.strokeStyle = '#fff'; mctx.stroke();
+  mctx.lineWidth = 3; mctx.strokeStyle = '#fff'; mctx.stroke();
   mctx.restore();
   mctx.beginPath(); mctx.arc(cx, cy, S / 2 - 3, 0, TAU);
   mctx.lineWidth = 4; mctx.strokeStyle = 'rgba(255,255,255,.35)'; mctx.stroke();
@@ -5062,7 +5160,11 @@ function pushMark(x, y, z, cls) {
   const W = innerWidth, H = innerHeight, px = W / 2, py = H / 2;
   let ox = sx * px, oy = -sy * py;
   if (Math.abs(ox) < 1e-3 && Math.abs(oy) < 1e-3) oy = -1;
-  const mx = px - 42, my = py - 46;
+  /* R16: the rim ellipse was inset only 42/46 px, so a marker for something
+     straight down-behind landed ON the stamina / bark HUD and read as a stray
+     glyph. The rim is now a taller ellipse pushed up the screen, clear of every
+     HUD panel. */
+  const mx = px - 92, my = py - 132;
   const k = Math.min(mx / Math.max(Math.abs(ox), 1e-3), my / Math.max(Math.abs(oy), 1e-3));
   const el = markPool[mkUsed++];
   el.className = 'mk ' + cls;

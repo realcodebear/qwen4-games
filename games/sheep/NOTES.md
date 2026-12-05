@@ -8,90 +8,101 @@
   mud, chain bonus, hit-stop / shake / vignette / toasts, `#all`, save. Neutral
   tone mapping, collie rebuild, ground rewrites, warm wool palette, real night,
   camera pull-back, rbox on every animal, five tree species, HUD panels.
-- **R8 - R10**: the **bull** (rear tell -> charge, bark to swerve), **golden
-  fleece** pickups, the **gale** (wind, rain, lightning), levels 11-13. Juice:
-  shake + hit-stop on penning, bulls pick a victim, danger rings, last-15 s
+- **R8 - R10**: the **bull**, golden fleece pickups, **the gale** (wind, rain,
+  lightning), levels 11-13. Shake + hit-stop on penning, danger rings, last-15 s
   tension audio. Sward grass, pen-floor decals, contact blobs, countable stars.
-- **R11 - R12**: ground detail moved into the FRAGMENT SHADER, chase camera
-  raised with a `camClear()` boom walk, warm reticle + chevron, prize-ewe
-  rosette. Art direction: the dog rebuilt for the back view, trees pushed to a
-  13 m band, two new species, time-of-day-aware grass lift, HUD recoloured to
-  warm timber glass.
-- **R13 - new content**: the **magpie** (circle -> dive -> carry -> flee, red
-  ground pulse, steal minigame, +250 for a bark-off), **the RALLY** (flock goes
-  home with <= 2 loose), levels 14-16, a 16-round level select.
-- **R14**: dog tail / coat pass, balance. (Round 14's notes were folded into 13.)
+- **R11 - R12**: ground detail in the FRAGMENT SHADER, `camClear()` boom walk,
+  warm reticle + chevron, prize-ewe rosette. Trees pushed to a 13 m band, two new
+  species, time-of-day-aware grass lift, HUD recoloured to warm timber glass.
+- **R13**: the **magpie** (circle -> dive -> carry -> flee, steal minigame),
+  **the RALLY**, levels 14-16, a 16-round level select.
+- **R14**: dog tail / coat pass, balance.
+- **R15**: full playthrough polish - the farm track can no longer enter the
+  paddock, night rebalanced, toasts capped and moved, warning-banner markup
+  fixed, the trail softened, challenge chips made readable, dev helpers
+  (`__ray`, `__look`, `__free`) kept for the harness.
 
-## Round 15 (this round) - focus: FULL PLAYTHROUGH POLISH
-Shot log (41 PNGs): title, brief, level select (16 rounds), the first seconds of
-round 1, a full `herd:` autopilot playthrough to the win card, level 16 (night,
-storm, bulls, magpies), the fail card, pause, a close inspect of the dog and of
-the ground, and six level-swaps back to back. **Zero console errors in every
-pass**, 60 fps held throughout (`__dbg().fps` = 60 while sprinting).
+## Round 16 (this round) - focus: BUGS, CONTROLS, CAMERA, GAME FEEL
+Shot log: title, brief, 8 play passes (run / sprint / turn / bark x2 / three-
+quarter inspect), a full 80 s `herd:` autopilot to the win card, the level
+select before and after the tile fix. **Zero console errors in every pass.**
 
 ### The 10 worst problems found this round
-1. **A 10 m wide brown slab lay across the meadow.** The decorative "winding
-   farm track" is an arc at radius 56 m shifted -10 in z, which swung a whole
-   stretch of it INSIDE the 38 m paddock. From the chase camera it filled a
-   quarter of the screen with a staircased brown boardwalk. (Hunted this one
-   down with a raycaster + material-swap probe: not the dirt shader, not the
-   vertex colours, not shadows, not the texture - it was an InstancedMesh, which
-   the raycaster was not reporting.)
-2. **Literal HTML on screen.** `warn()` is `textContent`, but the bolting-sheep
-   warning passed `<b>...</b> &mdash; ...`, so the banner printed
-   `<B> A SHEEP IS BOLTING </B> &MDASH; CLOSE IN...` in caps across the top of
-   the play area. (The same bug class was "fixed" in R13 for the magpie
-   warning only.)
-3. **The night rounds were unplayable.** sunI 0.62 / hemiI 0.52 / fillI 0.26 on
-   top of a 1.24 exposure: the fence, the mud, the bulls and the ground were a
-   black hole with floating white bricks in it.
-4. **The dog was the hardest thing on the field to find** - a small dark blob in
-   a heap of white sheep, 14 m back and 10 m up, with a 0.30-opacity ground ring.
-5. **Toasts collided with the warning banner** and each other (4 deep, unbounded
-   width, `white-space:nowrap`), covering the round-up panel and the timer.
-6. **The trodden trail was a hard-edged ribbon** with a saw-tooth border that
-   read as a plank walkway rather than a worn path.
-7. **Unearned challenges were invisible**: 42% opacity tan text on a cream card.
-8. **The level-select hazard tags** wrap to four lines, so the tiles are ragged.
-9. **The last-sheep stall is still the weak spot** of the core loop: in the
-   autopilot run 5 sheep went in 20 s and then the round took another 30 s
-   chasing one sheep that stood still 25 m away.
-10. **Sheep are still one silhouette family** (four rounds on this list).
+1. **The dog read as a horse**, fourth round running. Root cause was structural,
+   not colour: a 2.7-unit-long body with the head barely above the backline, so
+   from a dead-behind camera you saw one long slab with two pricks on top.
+2. **The coat was warm chocolate - the same value as the trodden dirt trail** -
+   so the dog vanished exactly when it stood on the path it had worn.
+3. **The camera was a survey rig** (13.9 back / 9.9 up, eye 8.2 ahead): the dog
+   was 150 px, its own body blocked the middle of the frame, everything felt
+   floaty and unresponsive.
+4. **Two presses before you could play**: Enter on the title opened the round
+   brief, Enter again started it. The first 10 seconds were menus.
+5. **The bark had no weight.** Two 0.2 s additive rings that were invisible on
+   sunlit green (the fade was quadratic AND additive), a WOOF sprite that faded
+   in a quarter second, and a 17 m reach that stopped dead in front of a 20 m
+   flock. Pressing the core verb produced nothing you could see.
+6. **The last-sheep stall** - measured, not guessed: an autopilot run penned 5
+   of 6 by t=30 s and then spent **45 s** watching the last ewe drift away from
+   the gate. The rally ramped at 0.5/s and pulled at 4.3, and *slowed* the sheep.
+7. **Tree shadows were near-black scorch patches** on the saturated sward
+   (sun 3.9 vs hemi 0.62), which read as rendering artifacts.
+8. **The minimap dog marker rendered as the letter "A"** at 26 px.
+9. **The flock edge marker landed on top of the stamina / bark HUD** and read as
+   a stray glyph clipped by the bottom of the screen.
+10. **Level-select tiles were ragged** - the hazard tag wrapped to four lines.
 
 ### What changed
-- **The farm track can no longer enter the paddock**: any instance inside
-  `|x| < FENCE+8 || |z| < FENCE+8` is skipped. The meadow is clean again and the
-  chase camera no longer stares at a brown slab.
-- **Night rebalanced** (sunI 0.92, hemiI 0.86, fillI 0.46, exposure 1.30, warmer
-  sky/fog/cloud). Still unmistakably night, but every hazard keeps a silhouette.
-- **The dog reads**: DOG_S 1.26 -> 1.42, the coat lifted from 0x7a5636 to
-  0x94663c, and the ground marker rebuilt as a 2.9 m bright gold collar at 0.52
-  opacity (was a 2.05 m ghost at 0.30). You now find your own animal instantly.
-- **Toasts**: capped at 3, moved to `top:198px` under the round panel, wrapped
-  instead of running off screen. **Warning banner markup fixed** (plain text).
-- **The trail** is now a soft 6 m falloff at 0.42 strength - a worn path, not a
-  plank bridge.
-- **Challenge chips** on the brief and win cards are readable (0.78 opacity,
-  warm ink, a faint tile behind each).
-- Dev helpers kept for the harness: `window.__ray(nx,ny)`, `window.__look()`,
-  `window.__free()` (they cost nothing and made this round's diagnosis possible).
+- **The dog was rebuilt from the render, not the code.** Compact deep-chested
+  border collie: short body, HIGH head on a real neck, a wide white RUFF ring at
+  the neck, a white blaze up the whole face, white socks on all four legs, a
+  slim tail carried UP in a hook above the backline, and a **near-black coat**
+  (0x26262f) instead of chocolate. Black on green is the highest contrast the
+  meadow allows and it no longer matches the dirt. DOG_S 1.42 -> 1.28 (it was
+  cow-sized, which is half of why it read as cattle).
+- **THREE-QUARTER chase rig.** `CAM_OFF = 0.36` rad: the camera trails 20 deg
+  off the dog's back instead of dead behind. Movement stays exactly
+  camera-relative (camYaw IS the movement basis) so W is still "up screen", but
+  you now see the side, head, muzzle, socks and tail every frame. This single
+  change did more for "does it read as a dog" than four rounds of model tweaks.
+- **Camera pulled in and down**: 13.9/9.9 -> 11.8/7.7, eye 8.2 -> 6.6 ahead,
+  look-at y 1.0 -> 1.25. The dog is a character on screen now, not a chess piece.
+- **One press to play.** Enter / Space on the title starts the round directly
+  (`briefIdx` remembers the brief's level); Enter on the brief starts it.
+- **The bark is loud now**: four shockwaves out to its real 21 m reach with a
+  LINEAR alpha fade (the quadratic one made every big ring invisible), a pooled
+  flash point-light, a harder camera kick, a longer WOOF, and the sheep reach
+  raised 17 -> 21 m so a bark lands on a flock you can actually see.
+- **THE CALL** - new mechanic that kills the stall: with three or fewer loose, a
+  bark overrides every other steering force and the loose flock trots straight
+  to the dog, with a blue ring, "COME ON!" pops and a chime. The rally was also
+  strengthened (starts at 3 loose, ramps 0.5 -> 1.4/s, pulls 4.3 -> 8.6, and now
+  *speeds the sheep up* instead of slowing them). Result: the same autopilot now
+  **finishes the round in 74.8 s** instead of failing to finish in 80 s.
+- **Lighting**: sky bounce x1.45 and fill x1.35. Shade is a cool blue-green
+  again instead of a burnt hole; lit faces still separate.
+- **Minimap marker** is a solid wedge (no notch to misread as an A).
+- **Edge markers** clamp to a taller rim ellipse pushed up the screen, clear of
+  every HUD panel.
+- **Level-select tags** are a fixed two-line clamped box: the grid is even.
 
-### Still weak (honest list for round 16)
-- **The dog still does not read as a collie from the chase camera.** It is a
-  brown-and-cream quadruped that reads closer to a calf. The rebuild needs to
-  happen from the actual render, not from the code: use `__look()` to frame the
-  dog from the real camera distance and iterate on the SILHOUETTE (rump, tail
-  carry, ear set) until it reads at 20 m. The R12/R14 note has been on this list
-  for three rounds.
+### Still weak (honest list for round 17)
+- **The endgame is still slow.** The autopilot finishes, but the last two ewes
+  mill around the dog for 30-40 s before the gate funnel catches them. The CALL
+  helps a human (who barks) but the automatic rally still only works when the
+  sheep happen to be roughly aligned with the gateway. The gateway funnel needs
+  to pull from ANY angle, not just when `gl[0] < -PEN.hw + 2`.
 - **No music**, still. The bed is birds + wind + an occasional baa.
-- **The last-sheep stall.** The rally helps at <= 2 loose but does nothing for
-  the 30 s where one sheep stands 25 m away. It needs a visible tall beacon and
-  a "call the flock" bark, not just ground rings.
-- **Sheep are one silhouette family** - no shorn / heavy-fleece variants, no
-  size range, faces never visible from the chase camera.
-- **Level-select tiles are ragged** because the hazard tag wraps to four lines;
-  they need a fixed height and a truncated tag.
-- **Occluder fade covers trees only.** A bush in front of the dog still eats it
-  (seen in the round-1 shot at the gate).
-- The pen's "PEN" board has a stray teal glyph artifact on its right edge.
-- Difficulty is still "more hazards"; only the rally changes a rule.
+- **The white tail tip still projects onto the rump** when the dog runs
+  straight away from the camera. It reads at the 3/4 angle but not dead-behind.
+- **Sprint has almost no feedback**: 17 stamina/s from 100 is invisible in one
+  second, and there are no speed lines or a real FOV punch.
+- **Sheep are one silhouette family** (five rounds on this list): no shorn /
+  heavy-fleece variants, no size range, faces never visible from the chase cam.
+- **Occluder fade covers trees only** - a bush still eats the dog.
+- **The pen's "PEN" board has a stray teal glyph** on its right edge (R15, still
+  there).
+- **Bark shockwaves are pure additive gold**, so on a bright day they read as a
+  white swoosh rather than a shout; a saturated non-additive ring would be
+  better.
+- Difficulty is still "more hazards"; only the rally and the CALL change a rule.
