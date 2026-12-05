@@ -127,11 +127,16 @@
   #threats u{align-self:center;font-size:8px;letter-spacing:.26em;padding-right:7px;margin-right:2px;
     border-right:1px solid rgba(160,110,255,.35);
     color:#c9a4ff;text-decoration:none;text-shadow:0 0 8px rgba(150,90,255,.9)}
-  #threats i{position:relative;width:34px;height:11px;background:rgba(96,58,168,.5);
-    box-shadow:inset 0 0 0 1px rgba(160,110,255,.28);
+  /* R17: an idle lane was a flat grey rectangle, so the strip read as a debug
+     bar. A clear lane is now a dark slot with a cyan hairline, matching the
+     lane markers on the road, so the strip looks like a map of the road. */
+  #threats i{position:relative;width:34px;height:11px;
+    background:linear-gradient(180deg,rgba(16,4,40,.92),rgba(4,0,16,.9));
+    box-shadow:inset 0 0 0 1px rgba(120,200,255,.22),inset 0 -3px 6px rgba(60,180,255,.10);
     transition:background .08s linear,box-shadow .08s linear;display:block}
   #threats i s{position:absolute;left:50%;top:-11px;transform:translateX(-50%);
-    font-size:8px;line-height:1;font-weight:800;color:#8a6ad0;text-decoration:none}
+    font-size:8px;line-height:1;font-weight:800;color:#6fd8ff;opacity:.75;text-decoration:none;
+    text-shadow:0 0 8px rgba(53,240,255,.7)}
   #threats i.w{background:linear-gradient(90deg,#ffb020,#ff6a2e);box-shadow:0 0 12px #ff8a00}
   #threats i.d{background:linear-gradient(90deg,#ff2038,#ff2e9a);box-shadow:0 0 16px #ff2038;
     animation:thr .22s steps(2,end) infinite}
@@ -216,7 +221,11 @@
   #banner .b1{font-size:11px;letter-spacing:.5em;color:#5ef2ff;text-shadow:0 0 14px #14d6ff}
   #banner .b2{font-size:32px;letter-spacing:.16em;font-weight:800;color:#fff;margin-top:2px;
     text-shadow:0 0 12px #ff2ea6,0 0 44px #ff2ea6}
-  #pops{position:absolute;left:50%;top:45%;width:0;height:0}
+  /* R17: pops fired at 45% of the screen height, which is exactly the horizon
+     line - every "COMBO x4" landed on top of the sun and the skyline and
+     turned into an unreadable orange smear. They now sit in the empty sky
+     band above the city, clear of the car and the road. */
+  #pops{position:absolute;left:50%;top:31%;width:0;height:0}
   /* R7: bare coloured text floating over the tarmac read as a debug label.
      Each pop is now a small chamfered neon plate so it belongs to the HUD. */
   .pop{position:absolute;left:0;transform:translate(-50%,0);white-space:nowrap;font-size:19px;font-weight:800;
@@ -231,13 +240,23 @@
     16%{opacity:1;transform:translate(-50%,0) scale(1.12)}
     100%{opacity:0;transform:translate(-50%,-64px) scale(1)}
   }
+  /* R17: the control hint and the sound toggle were plain grey boxes with a
+     1 px border - the only two rectangles in the HUD that did not look like
+     the rest of the design. Both are chamfered neon plates now. */
   #hint{position:absolute;left:50%;transform:translateX(-50%);bottom:16px;font-size:10px;letter-spacing:.3em;
-    opacity:0;color:#cbb8ee;transition:opacity .8s;padding:5px 14px;background:rgba(6,1,18,.55);
-    border:1px solid rgba(140,90,220,.24)}
-  #hint.on{opacity:.7}
+    opacity:0;color:#bff2ff;transition:opacity .8s;padding:6px 18px 7px;
+    background:linear-gradient(165deg,rgba(30,6,72,.80),rgba(4,0,18,.74));
+    box-shadow:inset 0 0 0 1px rgba(94,242,255,.34),0 8px 26px rgba(0,0,0,.5);
+    text-shadow:0 0 10px rgba(53,240,255,.6);
+    clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 100%,0 100%)}
+  #hint.on{opacity:.8}
   #mute{position:absolute;right:18px;bottom:14px;pointer-events:auto;cursor:pointer;
-    background:rgba(14,2,34,.66);border:1px solid rgba(94,242,255,.3);color:#5ef2ff;
-    font-family:inherit;font-size:9px;letter-spacing:.26em;padding:6px 12px}
+    background:linear-gradient(165deg,rgba(24,4,58,.82),rgba(4,0,18,.78));color:#5ef2ff;
+    box-shadow:inset 0 0 0 1px rgba(94,242,255,.32);
+    font-family:inherit;font-size:9px;letter-spacing:.26em;padding:6px 14px 7px;
+    text-shadow:0 0 10px rgba(53,240,255,.7);
+    clip-path:polygon(8px 0,100% 0,100% 100%,0 100%,0 8px)}
+  #mute:hover{color:#eafcff;box-shadow:inset 0 0 0 1px #5ef2ff,0 0 20px rgba(53,240,255,.3)}
   .ovl{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
     text-align:center;z-index:8;pointer-events:auto}
   #start{background:linear-gradient(180deg,rgba(3,0,10,.72) 0%,rgba(3,0,10,.20) 34%,rgba(3,0,10,.30) 62%,rgba(3,0,10,.80) 100%);
@@ -736,15 +755,30 @@ const sunMat = new THREE.ShaderMaterial({
   uniforms: { uTop: { value: new THREE.Color(0xffd85e) }, uBot: { value: new THREE.Color(0xff2d6f) }, uT: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
   fragmentShader: `varying vec2 vUv; uniform vec3 uTop,uBot; uniform float uT;
+    vec3 s2l(vec3 c){ return pow(c, vec3(2.2)); }
     void main(){
       vec2 p = vUv*2.0-1.0; float r = length(p);
       if(r > 1.0) discard;
-      float t = vUv.y;
-      vec3 col = mix(uBot, uTop, pow(t,0.72));
-      float band = vUv.y*13.0 - uT*0.16;
-      float thick = smoothstep(0.78, 0.0, t) * 0.62;
-      if(t < 0.78 && fract(band) < thick) discard;
-      gl_FragColor = vec4(col*0.95, smoothstep(1.0, 0.88, r));
+      float t = vUv.y;                 /* 0 bottom .. 1 top */
+      /* R17: the disc was a flat yellow-orange gradient with dark hairlines on
+         it, i.e. clip art. A real retro sun is three stops (deep red base,
+         orange middle, hot cream crown), a bright inner core, and scanline
+         gaps that WIDEN as they fall so the bottom of the disc dissolves. */
+      vec3 col = mix(s2l(uBot), s2l(uBot)*1.35 + s2l(vec3(1.0,0.42,0.10))*0.35, smoothstep(0.0,0.42,t));
+      col = mix(col, s2l(uTop), smoothstep(0.40,0.98,t));
+      /* R17c: at 0.55 the core blew the pale sectors (Redline, Singularity)
+         out into a white blob. The core is now a modest 0.26 and the whole
+         disc is scaled back a touch so bloom keeps the stripes readable. */
+      col += s2l(uTop) * pow(max(0.0, 1.0 - r*1.3), 3.0) * 0.26;       /* core */
+      col += s2l(uBot) * pow(smoothstep(0.55,0.0,t), 1.6) * 0.22;      /* hot base */
+      col *= 0.86;
+      float yy = 1.0 - t;                                               /* 0 top .. 1 bottom */
+      float gap = smoothstep(0.22, 0.95, yy);
+      float f = fract(yy * 19.0 - uT * 0.045);
+      if (yy > 0.20 && f < gap * 0.72) discard;
+      float rim = smoothstep(0.86, 1.0, r);
+      col += s2l(uTop) * rim * 0.25;
+      gl_FragColor = vec4(col, smoothstep(1.0, 0.955, r));
     }`
 });
 const sun = new THREE.Mesh(new THREE.CircleGeometry(210, 96), sunMat);
@@ -782,7 +816,13 @@ function ridgeMesh(width, peaks, hMin, hMax, seed, color, z, yBase, fillTop, fil
   for (let i = 0; i <= peaks; i++) {
     const x = -width / 2 + i * step;
     const t = 1 - Math.abs(x) / (width * 0.5);
-    pts.push(new THREE.Vector2(x, (hMin + rnd() * (hMax - hMin)) * (0.42 + t * 0.9)));
+    /* R17: the ridges were a black pyramid parked dead centre over the sun,
+       which for nine rounds read as a rendering glitch. Every range now dips
+       into a valley on the centre line, so the sun sets INTO a pass instead of
+       behind a wall, and the road runs straight up that valley. */
+    const c = clamp(Math.abs(x) / (width * 0.065), 0, 1);
+    const dip = 0.10 + 0.90 * (c * c * (3 - 2 * c));
+    pts.push(new THREE.Vector2(x, (hMin + rnd() * (hMax - hMin)) * (0.42 + t * 0.9) * dip));
   }
   const top = Math.max(...pts.map(p => p.y));
   const g = new THREE.Group();
@@ -841,6 +881,72 @@ let hzMat;
   }));
   hz.position.set(0, -30, -1370); sky.add(hz);
   hzMat = hz.material;
+}
+
+/* ---- R17: a distant city on the horizon ----
+   Everything within 200 m of the camera is modelled; past that the frame was
+   empty sky, so the skyline was a row of cardboard cut-outs standing next to
+   the road with nothing behind them. Two flat bands of procedural silhouette
+   sit on the horizon line: a far haze row and a nearer, brighter row that
+   parallax-drifts as you drive. They cost two draw calls and give the whole
+   composition a back wall. */
+function skylineTex(seed, tall, lit) {
+  const W = 2048, H = 256;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  let s = seed; const rnd = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
+  let px = 0;
+  while (px < W) {
+    const w = 18 + rnd() * 62;
+    const h = (26 + rnd() * (tall ? 190 : 120)) * (0.5 + rnd() * 0.8);
+    const y = H - h;
+    /* R17b: additive blending means a black tower body is invisible, so the
+       band was a field of floating window dots. Each tower is now a soft
+       purple mass that fades out at the roof, with a hot base line: distant
+       city reads as haze, not as confetti. */
+    const bg = x.createLinearGradient(0, y, 0, H);
+    bg.addColorStop(0, 'rgba(46,20,86,0.20)');
+    bg.addColorStop(0.55, 'rgba(64,28,116,0.52)');
+    bg.addColorStop(1, 'rgba(96,44,160,0.78)');
+    x.fillStyle = bg;
+    x.fillRect(px, y, w, h);
+    /* roof edge + a mast on the tall ones */
+    x.fillStyle = lit ? 'rgba(190,240,255,0.75)' : 'rgba(150,110,220,0.45)';
+    x.fillRect(px, y, w, 2.0);
+    x.fillStyle = 'rgba(120,70,190,0.55)';
+    x.fillRect(px, H - 5, w, 5);
+    if (rnd() < 0.3) { x.fillStyle = 'rgba(255,90,150,0.6)'; x.fillRect(px + w * 0.5, y - 10 - rnd() * 22, 1.6, 12 + rnd() * 22); }
+    /* windows: a sparse grid so it reads as a city, not confetti */
+    for (let wy = y + 7; wy < H - 8; wy += 9) {
+      for (let wx = px + 4; wx < px + w - 4; wx += 7) {
+        if (rnd() < (lit ? 0.16 : 0.09)) {
+          x.fillStyle = rnd() < 0.6 ? 'rgba(160,235,255,0.55)' : 'rgba(255,160,210,0.45)';
+          x.fillRect(wx, wy, 2.2, 2.6);
+        }
+      }
+    }
+    px += w + 2 + rnd() * 12;
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const farCity = [];
+{
+  const mk = (tex, w, h, y, z, op, tint, drift) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({
+      map: tex, transparent: true, opacity: op, depthWrite: false, fog: false,
+      blending: THREE.AdditiveBlending, color: tint
+    }));
+    m.position.set(0, y, z); sky.add(m);
+    farCity.push({ m, drift });
+    return m;
+  };
+  /* R17b: the ridge ranges are opaque and 2-4 km wide, so a band parked behind
+     them was completely hidden. These sit IN FRONT of the ranges, on the far
+     plain, which is where a real skyline reads from anyway. */
+  mk(skylineTex(20251, false, false), 6400, 340, 96, -660, 0.62, 0x9a7ae0, 0.0016);
+  mk(skylineTex(7717, true, true), 4200, 280, 74, -540, 0.95, 0xcfc0ff, 0.0034);
 }
 
 const gridMat = new THREE.ShaderMaterial({
@@ -1559,7 +1665,10 @@ scene.add(car);
 /* R9: the body was lit to mid-value, so against a bright road it was a grey
    lump with pink light on it. Almost black + hot trim is the synthwave read. */
 const hullMat = new THREE.MeshPhysicalMaterial({
-  color: 0x7d8ae0, metalness: 0.05, roughness: 0.34, envMap: ENV, envMapIntensity: 1.25,
+  /* R17: the bodywork was darker than the road around it, so the car was a
+     hole with lights on it. Two stops lighter with a harder clearcoat: it now
+     catches the horizon band and reads as painted metal. */
+  color: 0x9aa6f2, metalness: 0.05, roughness: 0.28, envMap: ENV, envMapIntensity: 1.5,
   clearcoat: 1.0, clearcoatRoughness: 0.05,
   emissive: 0x160f3c, emissiveIntensity: 0.50,
   flatShading: true, side: THREE.DoubleSide
@@ -1574,7 +1683,11 @@ const plateMat = new THREE.MeshStandardMaterial({
   /* R13: at 0xa9b4f5 the deck plate was the brightest surface on the car, so
      the top of it read as one flat lavender slab and the whole silhouette was
      lost. Dropped two stops so the neon trim is the brightest thing again. */
-  color: 0x5d68ad, metalness: 0.24, roughness: 0.30, envMap: ENV, envMapIntensity: 0.9, flatShading: true
+  /* R17: the centre spine was the SAME value as the haunches either side of
+     it, so the top of the car was one flat plane again. It is now a dark gloss
+     channel: light haunches / dark spine / light haunches is the three-value
+     read that makes a car's top read from above and behind. */
+  color: 0x252c60, metalness: 0.30, roughness: 0.24, envMap: ENV, envMapIntensity: 1.0, flatShading: true
 });
 const glassMat = new THREE.MeshPhysicalMaterial({
   color: 0x061424, metalness: 0.30, roughness: 0.06, envMap: ENV, envMapIntensity: 1.1,
@@ -1583,7 +1696,10 @@ const glassMat = new THREE.MeshPhysicalMaterial({
      roof - the single thing that kept reading as a bath tub with a jewel on
      it. It is now near-black tinted glass that only catches the environment
      and the cyan frame line, which is what real glass does. */
-  emissive: 0x0a3350, emissiveIntensity: 0.22,
+  /* R17: at 0.22 the canopy was a black hole in the middle of the car and the
+     eye had nothing to land on. Tinted glass with a real interior glow reads
+     as a cockpit instead of a void. */
+  emissive: 0x0e5f8c, emissiveIntensity: 0.55,
   flatShading: true, side: THREE.DoubleSide
 });
 /* every accent strip on the car registers here so a livery can recolour the
@@ -1672,11 +1788,15 @@ for (const sx of [-1, 1]) {
    shape. The rim is now a real 5 cm neon shell at full brightness: from the
    chase camera the whole car is outlined in cyan, which is the Tron read and
    the only thing that makes a dark vehicle legible on a dark road. */
+/* R17: at 0.80 the rim was a fat cyan HALO - bloom smeared it over the hull
+   and the car became a glowing bathtub again. A 1.5 cm rim at half strength is
+   a crisp drawn edge instead, which is what actually separates it from the
+   road. */
 const carOutline = new THREE.Mesh(hullGeo, new THREE.MeshBasicMaterial({
-  color: 0x7ff4ff, fog: false, side: THREE.BackSide, transparent: true, opacity: 0.80,
+  color: 0x7ff4ff, fog: false, side: THREE.BackSide, transparent: true, opacity: 0.42,
   depthWrite: false
 }));
-carOutline.scale.set(1.021, 1.030, 1.006);
+carOutline.scale.set(1.014, 1.020, 1.004);
 carBody.add(carOutline);
 /* a darker shell one step further out so the rim has a hard outer edge and
    does not bleed into the road. R10: R9 had this at 1.055/1.12 - on a 0.5 m
@@ -1685,8 +1805,38 @@ carBody.add(carOutline);
 const carRim = new THREE.Mesh(hullGeo, new THREE.MeshBasicMaterial({
   color: 0x0d0724, fog: false, side: THREE.BackSide, depthWrite: true
 }));
-carRim.scale.set(1.040, 1.052, 1.014);
+carRim.scale.set(1.028, 1.036, 1.010);
 carBody.add(carRim);
+
+/* ---- R17: HOVER PODS. Nine rounds of notes said "the hull is a blob" and
+   the reason was never the loft - it was that a car has four WHEELS and this
+   one had none, so every silhouette was a smooth loaf. Four dark pods hanging
+   outboard of the chines, each with a fender flare over it and a hot cyan
+   under-thruster, give the silhouette four corners and a stance. This is the
+   single change that makes it read as a vehicle from the chase camera. ---- */
+{
+  const podMat = new THREE.MeshStandardMaterial({
+    color: 0x0a0820, metalness: 0.55, roughness: 0.35, envMap: ENV, envMapIntensity: 0.9, flatShading: true
+  });
+  const flareMat = new THREE.MeshStandardMaterial({
+    color: 0x39407e, metalness: 0.20, roughness: 0.30, envMap: ENV, envMapIntensity: 1.1, flatShading: true
+  });
+  for (const sx of [-1, 1]) for (const pz of [[-1.42, 0.62], [1.46, 0.78]]) {
+    const z = pz[0], len = pz[1];
+    const pod = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.30, len), podMat);
+    pod.position.set(sx * 0.94, -0.10, z); pod.rotation.x = 0.0; carBody.add(pod);
+    /* the thruster slot under each pod: the light that sells "hovering" */
+    const thr = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.045, len * 0.74), neonMat(0x8ff8ff, 0.95));
+    thr.position.set(sx * 0.94, -0.245, z); carBody.add(thr);
+    const halo = glowQuad(0.62, len * 1.5, 0x39d8ff, 0.22);
+    halo.rotation.x = -Math.PI / 2; halo.position.set(sx * 0.94, -0.34, z); carBody.add(halo);
+    /* fender flare: a lighter arch over the pod, so the bodywork has corners */
+    const fl = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.20, len * 1.05), flareMat);
+    fl.position.set(sx * 1.00, 0.12, z); fl.rotation.z = sx * 0.30; carBody.add(fl);
+    const fle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.026, len * 1.0), neonMat(0x5fe6ff, 0.75));
+    fle.position.set(sx * 1.09, 0.20, z); carBody.add(fle);
+  }
+}
 
 /* ---- canopy: dark glass sitting in the deck, edged in cyan ---- */
 /* The canopy used to sit 0.50 up on a 0.56 deck with a hard break, so it read
@@ -1739,7 +1889,10 @@ carBody.add(canopyEdge);
      on a bathtub. It is now an integrated duck-tail: the blade sits directly
      on a raised rear mass, is WIDER than the tail so it cuts the silhouette,
      and its endplates are tall magenta fins that give the rear a hard T. */
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.055, 0.46), darkMat);
+  /* R17: the wing blade was pure darkMat, i.e. a black lump floating over the
+     deck - the single shape the eye kept reading as "something wrong on top".
+     It is bodywork now: the same value as the haunches, with a lit top edge. */
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.055, 0.46), hullMat);
   blade.position.set(0, 0.615, 2.06); blade.rotation.x = 0.13; carBody.add(blade);
   const bladeE = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.026, 0.05), neonMat(0xff4fa8, 0.85));
   bladeE.position.set(0, 0.645, 2.285); bladeE.rotation.x = 0.13; carBody.add(bladeE);
@@ -1819,8 +1972,14 @@ for (const sx of [-1, 1]) {
   const panel = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.54, 0.12),
     new THREE.MeshStandardMaterial({ color: 0x1b2050, metalness: 0.2, roughness: 0.55, envMap: ENV, envMapIntensity: 0.5, flatShading: true }));
   panel.position.set(0, 0.05, 2.58); carBody.add(panel);
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.115, 0.06), neonMat(0x9ff6ff));
-  bar.position.set(0, 0.135, 2.665); carBody.add(bar);
+  /* R17: the 11 cm cyan bar was the brightest rectangle in the frame - the
+     whole rear read as one glowing strip with a car around it. It is thinner,
+     split into two banks with a dark gap, so the tail is a GRAPHIC and not a
+     headlight. */
+  for (const sx of [-1, 1]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.075, 0.06), neonMat(0x9ff6ff, 0.92));
+    bar.position.set(sx * 0.33, 0.145, 2.665); carBody.add(bar);
+  }
   for (const sx of [-1, 1]) {
     const brake = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.075, 0.05), neonMat(0xff2f6a));
     brake.position.set(sx * 0.47, 0.135, 2.685); carBody.add(brake);
@@ -5375,6 +5534,8 @@ function frame() {
   gridMat.uniforms.uScroll.value = G.travel % 1700;
   gridMat.uniforms.uT2.value = elapsed;
   sunMat.uniforms.uT.value = elapsed;
+  /* the horizon city drifts a fraction of road speed: parallax depth */
+  for (const f of farCity) f.m.material.map.offset.x = (G.travel * f.drift) % 1;
 
   /* ---- camera: stay behind the car, look down the road tangent ---- */
   const carX = roadX(cs) + G.x;
