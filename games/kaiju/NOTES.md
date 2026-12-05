@@ -24,82 +24,84 @@ Flatten X% of the city before the clock dies **and clear the level's BONUS GOALS
   tail, coloured minimap, `#endCard` result card, paved spawn plaza.
 - **R8** HUNTER DRONES, levels 12-13, mech phase-2 OVERDRIVE, per-building facade variation + shopfronts,
   popup system rebuilt, score rebalance, compact level-select typescale.
-- **R9** RAMPAGE meter + KAIJU FURY, three-wave armyrollout, difficulty setting, camera re-grade
-  (CAMH 12.5→19), canyon escape tiers, audio motifs, drone minimap blips, popup clipping fixed.
+- **R9** RAMPAGE meter + KAIJU FURY, three-wave army rollout, difficulty setting, camera re-grade,
+  canyon escape tiers, audio motifs, drone minimap blips, popup clipping fixed.
+- **R10/R11** bug + game-feel round: camera re-framed to lead the run, `lensPart` (towers between lens and
+  monster sink out of the way, in play as well as on menus), neck + tapered tail, ATOMIC BREATH rebuilt
+  (fat beam, impact flare, embers, scorch, rumble), FURY given an identity (molten body, aura, scorch
+  rings, slow-mo), RUSH wake, SLAM crater + slabs, RAMPAGE BEACON + arrow, arrow keep-out zones.
 
-## Round 10 — what happened
-(kept the game working; this round's notes were folded into round 11 — no separate record.)
+## Round 12 (this round) — ART DIRECTION PASS
+Reviewed with 11 shot.mjs passes: start screen, level select, L1 walk (3 angles), L7 Neon Night (2 runs),
+plus menu diorama. Focus was purely visual: lighting, materials, colour, composition, effects, HUD.
 
-## Round 11 (this round) — BUGS, CONTROLS, CAMERA, GAME FEEL
-Reviewed with 20+ shot.mjs passes: start, level select, L1/L2/L5/L7/L9/L13, walk, rush, leap,
-slam, breath (day + dusk), roar, fury, pause, win card, fail card, plus DBG.cam()/probe() traces.
-
-### The 10 worst things found
-1. **The camera framed the monster's own back.** The look point was only 5 m ahead of the chest, so
-   40 m of back-and-tail sat in the middle of the screen and the block you were walking into was
-   hidden behind the head. Every screenshot was "green wall in the centre".
-2. **The kaiju had no head.** The head sat on the shoulder humps, so from the chase camera (95% of
-   play time) the silhouette was a green lump with a worm tail. No neck at all.
-3. **The tail was as wide as the hips** (r 2.05 at the base) — it read as a second creature.
-4. **TRAMPLE RUSH looked like walking.** The shockwave and dust all fired in the first 0.42 s and
-   nothing persisted: no wake, no trail, no FOV punch. The signature mobility move had no identity.
-5. **ATOMIC BREATH was a toothpick.** A 1.3 m core cylinder 60 m away is ~3 px wide, it ended in
-   nothing (no impact flare, no scorch, no embers, no rumble), so the marquee attack looked like a
-   laser pointer smear.
-6. **FURY was invisible.** The meter emptied, a banner said KAIJU FURY and the monster looked
-   *exactly* the same. Nothing on screen told you the 11 s was running.
-7. **The SLAM left no mark** — no crater, no thrown slabs, no grit wall; the heaviest action in the
-   game was the least visible one.
-8. **Threat / objective arrows landed on top of the HUD** — DRONE and SILO labels were drawn behind
-   the bottom hint bar and the RAMPAGE arrow ran off the right edge with half its text cut.
-9. **Nothing in the world said where to rampage.** The minimap showed the dense district, the world
-   showed nothing, so the first 10 s was "walk around until something breaks".
-10. **On the tight levels a single tower swallowed the monster** (L13 opening: screen was rooftops,
-   kaiju invisible) and the lens could end up hugging a wall face, which filled a third of frame.
+### The 10 worst things I saw (before the fixes)
+1. **The game had no sky and no horizon.** Every gameplay frame was 100% city + ground: the lens sat at
+   CAMH 24 over CAMD 52 and then climbed further with lift tiers up to +26 m, so it was a 35-45° top-down
+   view of rooftops. Nothing looked like a movie; it looked like a level editor.
+2. **Facades were flat coloured cardboard.** The wall tile was pale plaster with a small pale window, so a
+   40 m tower at chase distance was one saturated rectangle with a faint stripe. No value structure at all.
+3. **The streets were the brightest thing on screen.** Tan block pads (0xcfc7b4) + pale plaza + light
+   asphalt meant the ground out-lit the buildings and the monster sank into the composition.
+4. **The kaiju had no readable head.** A small round skull sitting on a thick neck merged into the shoulder
+   humps; from behind it was a green potato with two ear cones.
+5. **The dorsal ridge read as a purple zipper.** Cones were laid almost flat (rotation.x −1.4) and thin, so
+   from the chase camera they were a purple seam down the spine, not a monster ridge.
+6. **The tail was a fat segmented worm** (base radius 1.72, big joint balls) — as wide as the hips in
+   silhouette and it dragged along the ground.
+7. **The camera kept climbing to bird's-eye on every dense level.** `lensPart` only sank towers in a narrow
+   27 m / +5 m corridor, so any slightly-off tower forced the "climb out of the canyon" tiers.
+8. **Nearby rooftops sliced across the monster's shins.** The LOS solver weighted the feet 0.22, so a low
+   roof in the foreground was accepted and the kaiju looked like it was standing in a sandbank.
+9. **Night windows blew out.** The emissive tile used the full glass bay, so Neon Night was a wall of solid
+   yellow cheese with no piers, no slab bands, no reading of a building.
+10. **No atmosphere/depth cue.** Fog started at 240 m (outside the city), so distant blocks sat as hard
+    saturated shapes right up to the hill line; there was no aerial perspective anywhere.
 
 ### What changed
-- **Camera re-framed**: look point now LEADS the run (`5 + speed*0.68`, +6 while dashing) and sits
-  higher (CAMH 19→24, CAMD 41→52, look y 13.5), so the monster drops into the lower third and the
-  street ahead is readable. FOV base 59→57 with a +8 dash kick.
-- **NEW — the city parts for the kaiju in play** (`lensPart`): any standing tower that slides between
-  the lens and the monster sinks out of the way and rises again, the same trick the menu diorama
-  already used. The monster can no longer be hidden by a building.
-- **Camera wall-hug fix**: the safety net now shoves the lens out sideways as well as up, so it
-  never sits 2 m from a facade. Climb-out tiers cut from +22/30/40 m to +12/18/26 m (no more
-  bird's-eye rooftops on L13 now that occlusion is solved properly).
-- **Kaiju silhouette rebuilt**: real neck column (head lifted ~2 m clear of the shoulders), tapered
-  tail (base radius 2.05→1.72, longer segments), tighter shoulder humps, breath mouth moved to the
-  new jaw. It finally reads as a monster from behind.
-- **ATOMIC BREATH re-built**: beam radius ~3x (core 2.6 / sheath 4.4), brighter sheath, a real impact
-  flare that grows when it connects, continuous ember + steam at the impact point, scorch decals and
-  shockwave rings dropped at the hit, and a continuous low rumble while it burns.
-- **KAIJU FURY now has an identity**: molten emissive body + spines, a pulsing heat aura shell, a
-  gold point light, an expanding scorch ring rolling out across the street every 0.34 s, heat rings
-  of dust and embers, and a 0.55 s slow-mo on activation. Cleared on the result card.
-- **TRAMPLE RUSH has a wake**: a rolling trail of shockwave rings + grit bursts + thrown sparks
-  behind the heels for the whole dash, plus the FOV kick.
-- **SLAM lands like a bomb**: crater scorch, a third shockwave ring, a 14-puff grit wall and 8 thrown
-  slabs radiating from the impact, on top of the existing shake/hit-stop.
-- **RAMPAGE BEACON**: a pulsing gold column + ground ring marks the district worth flattening (the
-  minimap's target), plus a `RAMPAGE` off-screen arrow so the goal is findable from any angle.
-- **Arrow keep-out zones**: arrows are pushed out of the hint bar, vitals card, top chips and
-  minimap, then clamped inside the viewport so labels can never be cut.
-- **Dusk re-graded**: stronger, cooler fill + hemi and lower exposure so the monster and the
-  buildings separate instead of washing into one orange mass.
+- **Camera re-graded to a street-level chase**: CAMH 24→15.5, CAMD 52→46, look point y 13.5→11.0 and less
+  height-coupled, FOV 57→60, lift tiers cut (0/3/6 and 1.5/4/8/12 and 8/13/19) and lift is now scored at
+  −210 with a +420 bonus for staying at lift 0. Result: sky, horizon, hills and clouds are in frame and the
+  towers tower instead of lying down.
+- **`lensPart` corridor widened** (27→38 m reach, +5→+8 m perpendicular, sinks anything up to lens+18 m) and
+  the sink rate raised to 13/s, so the city parts *instead of* the camera climbing.
+- **Feet now weigh 0.85** (was 0.22) and the chest 0.7 (was 0.55) in the LOS score: no rooftop cuts the
+  monster's legs any more.
+- **Aerial perspective**: fog near/far tightened to 120/470 (day), 95/420 (dusk), 70/300 (night) — the far
+  city now washes into the sky instead of ending in a hard edge.
+- **Facade tile rebuilt with value structure**: pale vertical pier columns at both tile edges with a shadow
+  reveal, brighter slab band with a dark underside, wider recessed glass bay with a deeper blue/violet glass
+  gradient, head glint, stronger sill shadow, denser plaster grain. Emissive twin re-aligned to the new bay.
+- **Ground re-balanced darker**: asphalt base #6a6f7a→#43474f with tar patches and worn wheel ruts, block
+  pads tan→cool concrete (0xa9a596), parks and plaza rings desaturated. Buildings and monster now sit on
+  top of the frame value-wise instead of being swallowed by it.
+- **Kaiju silhouette rebuilt**: skull +15% with a longer, deeper snout, an under-jaw line, a heavier brow,
+  bigger eyes with a bright specular pip, nostrils; neck raised and pushed forward (y 8.5→9.1, z 1.1→1.7)
+  and thickened so the head clears the shoulders and juts ahead of them; arms +20% and moved outboard.
+- **Dorsal ridge is now a fin ridge**: 9 flattened (scale.z 0.42) triangular cones standing up at −0.5 rad
+  instead of lying flat, tallest at the shoulders, plus matching fins on the first four tail joints.
+- **Tail thinned and lengthened** (base radius 1.72→1.38, tip 0.28→0.20, segments longer) — it reads as a
+  tail again instead of a second creature.
+- **Night emissive inset** inside the glass bay so Neon Night keeps piers and slab bands; the city stops
+  blowing out to a yellow block.
 
-Verified: start → select → L1/L2/L5/L7/L9/L13, walk, dash, leap, slam, breath (day + dusk), roar,
-fury, pause, win card, fail card. **Zero console errors** in every pass.
+Verified: start → select → L1 (walk, three angles) and L7 Neon Night (two runs). **Zero console errors**
+in every pass.
 
-## Still weak (round 12 starts here)
-- **The streets are still dead**: no pedestrians, cars respawn instantly, plazas are empty. Instanced
-  fleeing civilians + a crowd bonus is still the loudest missing piece.
-- **The dusk/night grade is better but still monochrome**; the beam at dusk blows out to white and
-  the neon level needs its own bloom threshold.
-- **The camera still climbs on the densest levels** — occlusion is solved, but the LOS solver's
-  discrete angle search makes the orbit jump when it re-rolls every 0.22 s.
-- **No touch or gamepad support.**
-- **Waves are still "more of the same"** — no new idea per wave.
-- **Shopfronts are still flat boxes** (no door, no signage); roofs are bare.
-- **No combo that links goals together**, no goal-rush timer, no procedural goals.
-- **The beacon can point at a district 90 m away** through a canyon; it needs line-of-sight or a
-  closer fallback.
+## Still weak (round 13 starts here)
+- **The camera still climbs on the densest levels** (L7 spawn is still a high three-quarter shot). The
+  solver is a discrete 12-angle search re-rolled every 0.22 s; it needs a continuous/hysterised orbit and a
+  proper "no roof in the bottom third" constraint.
+- **The palette is still candy-chaos**: 14 saturated building colours at full chroma next to each other.
+  It needs a curated 3-family palette (warm sand / cool slate / accent) with per-sky remapping so the
+  monster is always the most saturated thing on screen.
+- **The minimap is confetti** — every building is a bright dot, so it reads as noise, not a city. Needs
+  footprints with height shading, road grid, and a goal ring.
+- **The streets are still dead**: no pedestrians, cars respawn instantly, plazas empty. Instanced fleeing
+  civilians + a crowd bonus is still the loudest missing piece.
+- **Rooftops are bare** (2 AC boxes + a cap). Water tanks, roof doors, parapets and helipads would sell the
+  toy-city read now that the camera is low enough to see them.
+- **Shopfronts are still flat boxes** (no door, no signage, no lit interior at night).
+- **No touch or gamepad support**; no combo that links goals together; waves are still "more of the same".
+- **The beacon column is a plain additive cylinder** — it should be a shaft with a scrolling gradient and a
+  ground glyph, and it must not be drawn through a canyon.

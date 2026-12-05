@@ -318,7 +318,7 @@ const isUnlocked=i=>ALL||i<save.unlocked;
 
 // ---------- levels ----------
 const SKINS=[
- {name:'Sprout',body:0x6fd455,spike:0x8a4fd0,belly:0xdcf5a6,eye:0xffe14a,need:0},
+ {name:'Sprout',body:0x5fc247,spike:0x7b3fd0,belly:0xd8f0a0,eye:0xffe14a,need:0},
  {name:'Grapezilla',body:0xa566ea,spike:0x2ee6c8,belly:0xecd8ff,eye:0x7dfcff,need:3},
  {name:'Mangomon',body:0xff8c3a,spike:0x274bcc,belly:0xffe8bd,eye:0x9dfcff,need:8},
  {name:'Frostbyte',body:0x63c8e8,spike:0xffffff,belly:0xe8fbff,eye:0xff6bd6,need:14},
@@ -553,7 +553,9 @@ function applySky(p){
  u.cSun.value.setHex(SKY.disc);u.glow.value=SKY.glow;
  u.sunDir.value.set(SKY.sunDir[0],SKY.sunDir[1],SKY.sunDir[2]).normalize();
  scene.fog.color.setHex(SKY.fog);
- scene.fog.near=SKY_IDX===2?120:(SKY_IDX===1?190:240);scene.fog.far=SKY_IDX===2?360:(SKY_IDX===1?520:620);
+ // R12: aerial perspective. Fog now starts inside the playable city, so the far blocks wash
+ // out into the sky instead of sitting as hard saturated shapes right up to the horizon.
+ scene.fog.near=SKY_IDX===2?70:(SKY_IDX===1?95:120);scene.fog.far=SKY_IDX===2?300:(SKY_IDX===1?420:470);
  sun.color.setHex(SKY.sun);sun.intensity=SKY_IDX===2?1.7:(SKY_IDX===1?3.4:3.3);hemi.intensity=SKY.hemi;hemi.groundColor.setHex(SKY.ground);
  hemi.color.setHex(SKY.hemiSky);
  fill.color.setHex(SKY.fill);fill.intensity=SKY.fillI;
@@ -602,10 +604,12 @@ let hills=null;
 // roads (asphalt with baked noise + edge lines)
 function asphaltTexture(){
  const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
- g.fillStyle='#6a6f7a';g.fillRect(0,0,128,128);
- for(let i=0;i<2600;i++){const v=rand(-26,26)|0;g.fillStyle='rgba('+(106+v)+','+(111+v)+','+(122+v)+',0.5)';
+ g.fillStyle='#43474f';g.fillRect(0,0,128,128);
+ for(let i=0;i<3200;i++){const v=rand(-20,26)|0;g.fillStyle='rgba('+(67+v)+','+(71+v)+','+(79+v)+',0.55)';
   g.fillRect(Math.random()*128,Math.random()*128,rand(1,3),rand(1,3));}
- g.fillStyle='rgba(40,44,52,0.35)';for(let i=0;i<10;i++)g.fillRect(0,rand(0,128),128,rand(1,2));
+ // faint tar patches + a worn wheel rut down the middle of the tile
+ g.fillStyle='rgba(28,30,36,0.30)';for(let i=0;i<10;i++)g.fillRect(0,rand(0,128),128,rand(1,2));
+ g.fillStyle='rgba(24,26,32,0.18)';g.fillRect(0,30,128,10);g.fillRect(0,88,128,10);
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
 }
 const ASPH=asphaltTexture();
@@ -662,28 +666,36 @@ const nightGrp=new THREE.Group();nightGrp.visible=false;scene.add(nightGrp);
 function wallTexture(dusk){
  const S=128,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d');
  g.fillStyle='#ffffff';g.fillRect(0,0,S,S);
+ // R12: the facade used to read as flat coloured cardboard from the chase camera. Everything
+ // below is value-structured: pale pier columns at the edges, a bright slab band, then a deep
+ // recessed glass bay with a bright sky reflection. The contrast is what makes a tower read.
  // plaster grain
- for(let i=0;i<1400;i++){const v=240+((Math.random()*15)|0);g.fillStyle='rgb('+v+','+v+','+v+')';
+ for(let i=0;i<1800;i++){const v=232+((Math.random()*22)|0);g.fillStyle='rgb('+v+','+v+','+v+')';
   g.fillRect(Math.random()*S,Math.random()*S,2,2);}
+ // vertical pier columns (left + right thirds of the tile) — the vertical rhythm of a facade
+ g.fillStyle='rgba(255,255,255,0.95)';g.fillRect(0,0,7,S);g.fillRect(S-7,0,7,S);
+ g.fillStyle='rgba(0,0,0,0.10)';g.fillRect(7,0,3,S);g.fillRect(S-10,0,3,S);
  // spandrel band under the window (floor slab)
- g.fillStyle='#dcdcdc';g.fillRect(0,S-15,S,15);
- g.fillStyle='#c2c2c2';g.fillRect(0,S-15,S,2);
+ g.fillStyle='#e8e8e8';g.fillRect(0,S-17,S,17);
+ g.fillStyle='#b8b8b8';g.fillRect(0,S-17,S,2);
+ g.fillStyle='rgba(0,0,0,0.14)';g.fillRect(0,S-3,S,3);
  // recessed window
- const x0=25,y0=16,x1=S-25,y1=S-27;
- g.fillStyle='#c3ccd4';g.fillRect(x0-3,y0-3,x1-x0+6,y1-y0+6);      // reveal
- g.fillStyle=dusk?'#6b5064':'#8fa8bd';g.fillRect(x0,y0,x1-x0,y1-y0);
+ const x0=17,y0=13,x1=S-17,y1=S-29;
+ g.fillStyle='#9aa4ad';g.fillRect(x0-4,y0-4,x1-x0+8,y1-y0+8);      // reveal
+ g.fillStyle=dusk?'#4a3348':'#5f7488';g.fillRect(x0-2,y0-2,x1-x0+4,y1-y0+4);
  // glass: sky gradient + reflection streak
  const gr=g.createLinearGradient(0,y0,0,y1);
- if(dusk){gr.addColorStop(0,'#ffd08a');gr.addColorStop(0.45,'#e08a4e');gr.addColorStop(1,'#7a5570');}
- else{gr.addColorStop(0,'#d3ecfb');gr.addColorStop(0.5,'#9cc4e2');gr.addColorStop(1,'#6f96b8');}
+ if(dusk){gr.addColorStop(0,'#ffc46e');gr.addColorStop(0.42,'#d0703c');gr.addColorStop(1,'#4c3350');}
+ else{gr.addColorStop(0,'#cfe9fb');gr.addColorStop(0.48,'#7ba6c9');gr.addColorStop(1,'#3f6285');}
  g.fillStyle=gr;g.fillRect(x0,y0,x1-x0,y1-y0);
- g.fillStyle=dusk?'rgba(255,240,200,0.45)':'rgba(255,255,255,0.30)';
- g.beginPath();g.moveTo(x0,y1);g.lineTo(x0+22,y0);g.lineTo(x0+38,y0);g.lineTo(x0+16,y1);g.closePath();g.fill();
+ g.fillStyle=dusk?'rgba(255,236,190,0.5)':'rgba(255,255,255,0.34)';
+ g.beginPath();g.moveTo(x0,y1);g.lineTo(x0+20,y0);g.lineTo(x0+34,y0);g.lineTo(x0+14,y1);g.closePath();g.fill();
+ g.fillStyle='rgba(255,255,255,0.16)';g.fillRect(x0,y0,x1-x0,4);   // head glint
  // mullion + frame highlight
- g.fillStyle='#f2f2f2';g.fillRect((x0+x1)/2-2,y0,4,y1-y0);
- g.fillStyle='#ffffff';g.fillRect(x0-3,y0-3,x1-x0+6,3);
+ g.fillStyle='#f4f4f4';g.fillRect((x0+x1)/2-2,y0,4,y1-y0);
+ g.fillStyle='#ffffff';g.fillRect(x0-4,y0-4,x1-x0+8,3);
  // sill shadow
- g.fillStyle='rgba(0,0,0,0.16)';g.fillRect(x0-4,y1+3,x1-x0+8,4);
+ g.fillStyle='rgba(0,0,0,0.22)';g.fillRect(x0-5,y1+3,x1-x0+10,5);
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;
  t.anisotropy=renderer.capabilities.getMaxAnisotropy?Math.min(8,renderer.capabilities.getMaxAnisotropy()):4;return t;
 }
@@ -712,7 +724,9 @@ function scorchTexture(){
 function windowTexture(warm){
  const S=128,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d');
  g.fillStyle='#000';g.fillRect(0,0,S,S);
- const x0=25,y0=16,x1=S-25,y1=S-27;
+ // R12: the lit window is inset inside the glass bay, so at night the facade keeps its piers
+ // and slab bands instead of turning into a solid wall of yellow cheese.
+ const x0=27,y0=22,x1=S-27,y1=S-36;
  const gr=g.createLinearGradient(0,y0,0,y1);
  gr.addColorStop(0,warm?'#ffd489':'#bfe4ff');gr.addColorStop(1,warm?'#ff9a3c':'#6fc0e8');
  g.fillStyle=gr;g.fillRect(x0,y0,x1-x0,y1-y0);
@@ -826,7 +840,7 @@ function buildCity(){
  for(const bx of blockCenters)for(const bz of blockCenters){
    if(Math.hypot(bx,bz)<14)continue;
    M2.compose(V3(bx,0.27,bz),Qp,V3(1,1,1));pads.setMatrixAt(pi,M2);
-   pads.setColorAt(pi,col.setHex(isPark({x:bx,z:bz})?0x6fae49:0xcfc7b4));pi++;
+   pads.setColorAt(pi,col.setHex(isPark({x:bx,z:bz})?0x5f9a41:0xa9a596));pi++;
  }
  pads.count=pi;pads.receiveShadow=true;scene.add(pads);
  if(window._pads){scene.remove(window._pads);window._pads.dispose();}
@@ -854,12 +868,12 @@ function buildCity(){
  if(!window._plaza){
    // the kaiju always wakes up here, so it gets a real paved plaza instead of bare grass
    const disc=new THREE.Mesh(new THREE.CircleGeometry(13.6,48).rotateX(-Math.PI/2),
-     new THREE.MeshStandardMaterial({color:0xc3baa4,roughness:0.95}));
+     new THREE.MeshStandardMaterial({color:0xa8a292,roughness:0.95}));
    disc.position.y=0.30;disc.receiveShadow=true;scene.add(disc);
    const inlay=new THREE.Mesh(new THREE.RingGeometry(5.2,6.1,40).rotateX(-Math.PI/2),
-     new THREE.MeshStandardMaterial({color:0xb9ac8c,roughness:1}));
+     new THREE.MeshStandardMaterial({color:0x9a9280,roughness:1}));
    inlay.position.y=0.33;inlay.receiveShadow=true;scene.add(inlay);
-   const pr=new THREE.Mesh(new THREE.RingGeometry(11.4,12.9,48).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0xe4dcc6,roughness:1}));
+   const pr=new THREE.Mesh(new THREE.RingGeometry(11.4,12.9,48).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0xd2cab4,roughness:1}));
    pr.position.y=0.335;pr.receiveShadow=true;scene.add(pr);window._plaza=pr;
  }
  // boundary hedge
@@ -1084,30 +1098,36 @@ function buildKaiju(skinIdx){
  // R11: a visible NECK COLUMN. The head used to sit right on the shoulder humps, so from the
  // chase camera (the view you see 95% of the time) the monster had no head at all — just a
  // green lump. Lifting it clear of the shoulders gives the silhouette a readable read.
- const neck=new THREE.Group();neck.position.set(0,8.5,1.1);torso.add(neck);kj.neck=neck;
- put(new THREE.CylinderGeometry(2.5,3.3,3.4,12),mBody,0,-1.4,-0.2,neck);
- put(RB(4.4,3.4,4.4,1.4),mBody,0,1.0,0,neck);
- const head=new THREE.Group();head.position.set(0,3.2,0.5);neck.add(head);kj.head=head;
- put(RB(6.2,4.6,5.8,1.7),mBody,0,0.4,0.4,head);
- put(RB(4.6,2.8,3.6,1.0),mBody,0,-0.5,3.6,head);                            // snout
- const jawPivot=new THREE.Group();jawPivot.position.set(0,-1.5,1.4);head.add(jawPivot);kj.jaw=jawPivot;
- put(RB(4.4,1.4,4.6,0.6),mBelly,0,-0.4,1.9,jawPivot);
- for(const s of[-1,1])for(let k=0;k<3;k++)put(new THREE.ConeGeometry(0.34,0.9,5),mWhite,s*(0.9+k*1.0),-1.0,3.4,jawPivot);
+ const neck=new THREE.Group();neck.position.set(0,9.1,1.7);torso.add(neck);kj.neck=neck;
+ put(new THREE.CylinderGeometry(2.9,3.6,3.6,14),mBody,0,-1.4,-0.2,neck);
+ put(RB(5.0,3.6,5.0,1.5),mBody,0,1.0,0,neck);
+ const head=new THREE.Group();head.position.set(0,3.3,0.6);neck.add(head);kj.head=head;
+ // R12: the skull got ~15% bigger with a longer, deeper snout and a heavier brow so the head
+ // finally out-scales the torso instead of sitting on it like a golf ball.
+ put(RB(7.0,5.0,6.2,1.8),mBody,0,0.5,0.3,head);
+ put(RB(5.2,3.1,4.6,1.1),mBody,0,-0.5,4.2,head);                            // snout
+ put(RB(4.4,1.5,2.2,0.7),mBelly,0,-1.6,5.2,head);                           // under-jaw line
+ const jawPivot=new THREE.Group();jawPivot.position.set(0,-1.7,1.6);head.add(jawPivot);kj.jaw=jawPivot;
+ put(RB(4.9,1.5,5.4,0.6),mBelly,0,-0.4,2.2,jawPivot);
+ for(const s of[-1,1])for(let k=0;k<3;k++)put(new THREE.ConeGeometry(0.38,1.05,5),mWhite,s*(1.0+k*1.1),-1.0,4.1,jawPivot);
  for(const s of[-1,1]){
-  put(new THREE.SphereGeometry(0.98,14,12),mWhite,s*2.0,1.15,2.75,head);
-  put(new THREE.SphereGeometry(0.52,12,10),mDark,s*2.15,1.1,3.45,head);
-  put(new THREE.SphereGeometry(0.19,8,6),mGlow,s*1.95,1.5,3.72,head);
-  const brow=put(RB(2.2,0.7,1.5,0.3),mSpike,s*2.1,2.3,3.1,head);brow.rotation.z=s*0.35;brow.rotation.x=-0.2;
-  put(new THREE.ConeGeometry(0.5,1.6,6),mBody,s*1.9,2.6,-1.2,head).rotation.x=-0.5;   // ears/horns
+  put(new THREE.SphereGeometry(1.06,14,12),mWhite,s*2.25,1.35,3.05,head);
+  put(new THREE.SphereGeometry(0.56,12,10),mDark,s*2.42,1.28,3.82,head);
+  put(new THREE.SphereGeometry(0.22,8,6),mGlow,s*2.2,1.72,4.06,head);
+  const brow=put(RB(2.5,0.85,1.8,0.3),mSpike,s*2.35,2.55,3.35,head);brow.rotation.z=s*0.38;brow.rotation.x=-0.2;
+  put(new THREE.ConeGeometry(0.6,2.0,6),mBody,s*2.1,2.9,-1.3,head).rotation.x=-0.5;   // ears/horns
+  put(new THREE.SphereGeometry(0.3,8,6),mDark,s*1.1,0.5,6.2,head);                    // nostrils
  }
- // --- back plates: a spike ridge sitting ON the back surface, neck down to the tail ---
- for(let k=0;k<8;k++){const t=k/7;
-  const p=put(new THREE.ConeGeometry(1.75-t*1.05,4.3-t*2.4,6),mSpike,0,7.9-t*5.2,-3.0-t*4.8,torso);
-  p.rotation.x=-1.4+t*0.55;kj.plates.push(p);}
+ // --- back plates: a DORSAL FIN RIDGE. R11 laid the cones almost flat (rotation -1.4 rad)
+ //     so from the chase camera they read as a purple zipper stuck to the spine. They now
+ //     stand UP as flattened triangular fins that sweep back, tallest at the shoulders. ---
+ for(let k=0;k<9;k++){const t=k/8;
+  const p=put(new THREE.ConeGeometry(1.55-t*0.72,3.5-t*1.5,4),mSpike,0,7.6-t*4.4,-2.3-t*3.9,torso);
+  p.rotation.x=-0.52+t*0.30;p.scale.z=0.42;p.rotation.y=Math.PI*0.25;kj.plates.push(p);}
  // --- tail: a sphere-swept taper. Every joint carries a ball of EXACTLY the radius the
  //     next cone starts at, so the silhouette is one unbroken curve — no stacked rings. ---
  let parent=torso;
- const TR=[1.72,1.42,1.14,0.86,0.56,0.28],TL=[3.2,2.9,2.5,2.2,1.9];
+ const TR=[1.38,1.12,0.88,0.62,0.38,0.2],TL=[3.4,3.1,2.7,2.3,2.0];
  for(let k=0;k<5;k++){
   const g=new THREE.Group();
   if(k===0)g.position.set(0,2.5,-4.0);else g.position.set(0,0,-TL[k-1]*0.94);
@@ -1118,7 +1138,8 @@ function buildKaiju(skinIdx){
   // cone from TR[k] down to TR[k+1], long enough to reach into the next ball
   const seg=put(new THREE.CylinderGeometry(TR[k+1],TR[k],TL[k]*1.16,16,1,true),mBody,0,0,-TL[k]*0.58,g);
   seg.rotation.x=Math.PI/2;
-  if(k<4){const sp=put(new THREE.ConeGeometry(TR[k]*0.46,1.5-k*0.16,5),mSpike,0,TR[k]*0.86,-TL[k]*0.42,g);sp.rotation.x=-0.5;}
+  if(k<4){const sp=put(new THREE.ConeGeometry(TR[k]*0.6,1.9-k*0.2,4),mSpike,0,TR[k]*0.9,-TL[k]*0.42,g);
+   sp.rotation.x=-0.5;sp.scale.z=0.42;sp.rotation.y=Math.PI*0.25;}
   else{const tip=put(new THREE.ConeGeometry(TR[5]*2.6,3.0,10),mBody,0,0,-1.2,g);tip.rotation.x=-Math.PI/2;}
   parent=g;kj.tail.push(g);
  }
@@ -1132,10 +1153,10 @@ function buildKaiju(skinIdx){
  }
  // --- arms (long + clawed so they read from behind) ---
  for(const s of[-1,1]){
-  const arm=new THREE.Group();arm.position.set(s*5.0,5.2,1.0);torso.add(arm);
-  put(RB(2.4,4.6,2.6,0.9),mBody,0,-2.1,0,arm);
-  const fore=new THREE.Group();fore.position.y=-4.2;arm.add(fore);
-  put(RB(2.1,3.8,2.2,0.8),mBody,0,-1.7,0.2,fore);
+  const arm=new THREE.Group();arm.position.set(s*5.3,5.4,1.0);torso.add(arm);
+  put(RB(2.9,5.0,3.0,1.0),mBody,0,-2.2,0,arm);
+  const fore=new THREE.Group();fore.position.y=-4.5;arm.add(fore);
+  put(RB(2.5,4.2,2.6,0.9),mBody,0,-1.8,0.2,fore);
   for(let c=0;c<3;c++)put(new THREE.ConeGeometry(0.36,1.4,5),mWhite,-0.6+c*0.6,-3.5,0.7,fore).rotation.x=2.1;
   arm.userData.fore=fore;kj.arms.push(arm);
  }
@@ -2929,7 +2950,7 @@ const CAND=[0,0.42,-0.42,0.85,-0.85,1.35,-1.35,2.0,-2.0,2.8,-2.8,Math.PI];
 const BCAND=new Float64Array(6),BOFF=[0,0.34,-0.34,0.72,-0.72,1.1];
 const nearB=[];
 const mechBox={x:0,z:0,w:15,d:15,h:25,sh:1,alive:true};
-const CAMH=24,CAMD=52;
+const CAMH=15.5,CAMD=46;
 const camP={a:0,d:35,l:0,hits:0};let camPickT=0;
 // is the straight line a->b free of buildings? (sampled; buildings are axis-ish boxes)
 function ptInBox(px,py,pz,b,pad){
@@ -3010,11 +3031,14 @@ function lensPart(dt){
   const vx=b.x-camera.position.x,vz=b.z-camera.position.z,vd=Math.hypot(vx,vz)||1;
   const along=(vx*dx+vz*dz)/dl;
   let hide=false;
-  if(along>1&&along<dl&&vd<27&&camera.position.y<b.h+10){
+  // R12: the corridor is wider and reaches further back, and it sinks anything taller than
+  // the lens — otherwise the solver keeps picking the high "climb out of the canyon" tier and
+  // the game spends half its time as a top-down rooftops view.
+  if(along>1&&along<dl&&vd<38&&camera.position.y<b.h+18){
    const perp=Math.abs((vx*dz-vz*dx)/dl);
-   if(perp<Math.max(b.w,b.d)*0.5+5)hide=true;}
+   if(perp<Math.max(b.w,b.d)*0.5+8)hide=true;}
   const tgt=hide?0.001:1,cur=b.shLens===undefined?1:b.shLens;
-  if(Math.abs(cur-tgt)>0.004){b.shLens=lerp(cur,tgt,Math.min(1,dt*(hide?10:4.5)));
+  if(Math.abs(cur-tgt)>0.004){b.shLens=lerp(cur,tgt,Math.min(1,dt*(hide?13:4.5)));
    if(Math.abs(b.shLens-tgt)<0.02)b.shLens=tgt;
    b.sh=b.shLens;writeBuilding(b);dirty=true;}
  }
@@ -3051,7 +3075,7 @@ function updateCamera(dt){
  // put 40 m of back-and-tail in the middle of the screen and hid the block you were walking
  // into; leading the lens pushes the monster into the lower third and shows the street ahead.
  const lead=5+clamp(spd,0,26)*0.68+(P.dashT>0?6:0);
- let lx=P.x+f.x*lead,lz=P.z+f.z*lead,ly=P.y*0.6+13.5;
+ let lx=P.x+f.x*lead,lz=P.z+f.z*lead,ly=P.y*0.45+11.0;
  let baseA=camYaw+Math.PI;
  if(BREATH.on){camYaw=P.yaw;camTargetYaw=P.yaw;baseA=P.yaw+Math.PI;   // behind, then swung broadside by BREATH.side
   lx+=Math.sin(P.yaw)*7;lz+=Math.cos(P.yaw)*7;ly-=1.0;}
@@ -3076,7 +3100,7 @@ function updateCamera(dt){
  if(BREATH.on){const sg=Math.sign(BREATH.side)||1;
   for(let i=0;i<6;i++)BCAND[i]=BREATH.side+sg*BOFF[i];
   offs=BCAND;nOff=6;}
- const DMS=[1,0.88,0.74,0.60],LFS=[0,3.5,7];
+ const DMS=[1,0.88,0.74,0.60],LFS=[0,3,6];
  let bestScore=-1e9,bestA=baseA,bestD=wantD,bestLift=0,bestHead=0;
  // graded: the HEAD is what the eye reads; chest and legs only matter a little.
  // craning to a top-down shot is the LAST resort - it destroys the street-level kaiju feel.
@@ -3086,11 +3110,13 @@ function updateCamera(dt){
   const headBad=segClear(nearB,lx,ly,lz,cx,cy,cz)?0:1;
   const chestBad=segClear(nearB,P.x,P.y+13,P.z,cx,cy,cz)?0:1;
   const feetBad=segClear(nearB,P.x,P.y+4,P.z,cx,cy,cz)?0:1;
-  const h=headBad*2.0+chestBad*0.55+feetBad*0.22;
+  // R12: the FEET count properly now — with a street-level lens a low rooftop used to slice
+  // across the monster's shins and it read as if it were standing in a sandbank.
+  const h=headBad*2.0+chestBad*0.7+feetBad*0.85;
   const refA=BREATH.on?(baseA+BREATH.side):camS.orbit;   // during breath: hold the broadside angle
   const da=Math.abs(((a-refA+Math.PI*3)%(Math.PI*2))-Math.PI);
   const pref=1/(1+da*(BREATH.on?3.4:1.9));
-  const sc=-h*2600-di*300-li*110+pref*950-Math.abs(o)*140+(lift===0?260:0);
+  const sc=-h*2600-di*300-li*210+pref*950-Math.abs(o)*140+(lift===0?420:0);
   if(sc>bestScore){bestScore=sc;bestA=a;bestD=d;bestLift=lift;bestHead=headBad;}
  };
  for(let ci=0;ci<nOff;ci++)
@@ -3100,13 +3126,13 @@ function updateCamera(dt){
  if(bestHead)
   for(let ci=0;ci<nOff;ci++)
    for(const dm of[0.62,0.48,0.36])
-    for(const lf of[1.5,5,10,16])tryCam(offs[ci],3,3,Math.max(15,wantD*dm),lf);
+    for(const lf of[1.5,4,8,12])tryCam(offs[ci],3,3,Math.max(15,wantD*dm),lf);
  // R9: still walled in after that? Climb OUT of the canyon — a clean high chase beats
  // being shoved into the gap with the monster half-hidden behind a tower face.
  if(bestHead)
   for(const ci of[0,1,nOff-1])
    for(const dm of[1,0.82])
-    for(const lf of[12,18,26])tryCam(offs[ci],0,3,wantD*dm,lf);
+    for(const lf of[8,13,19])tryCam(offs[ci],0,3,wantD*dm,lf);
  camP.a=bestA;camP.d=bestD;camP.l=bestLift;camP.hits=bestHead;
  }
  const bestA=camP.a,bestD=camP.d,bestLift=camP.l;
@@ -3134,7 +3160,7 @@ function updateCamera(dt){
  _look.set(lx,ly,lz);
  camera.position.copy(camPos);
  stars.position.set(camera.position.x,0,camera.position.z);
- const wantFov=57+(P.slamming?5:0)+(spd>16?3:0)+(P.dashT>0?8:0)+(S.furyT>0?2:0)+(S.won?6:0);
+ const wantFov=60+(P.slamming?5:0)+(spd>16?3:0)+(P.dashT>0?8:0)+(S.furyT>0?2:0)+(S.won?6:0);
  camS.fov=lerp(camS.fov,wantFov,Math.min(1,dt*6));
  if(Math.abs(camera.fov-camS.fov)>0.01){camera.fov=camS.fov;camera.updateProjectionMatrix();}
  camera.lookAt(_look);
