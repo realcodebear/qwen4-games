@@ -7,92 +7,90 @@ a best score per canyon, 4 balloon skins in localStorage. `#all` unlocks everyth
 a canyon, `#autoN` runs the dev autopilot (it prints WIN/LOSE). `window.__eb` exposes
 startLevel / P / course / scene / world / st for testing.
 
-## Round 1 — the game was unplayable; it became a real game
-Flight model, camera, warning language, levels verified winnable, first art pass, juice, HUD,
-skin selector, menus over a live attract camera.
+## Old rounds, summarised
+- **R1** — was unplayable; became a real game (flight model, camera, menus, juice, HUD, skins).
+- **R2** — art direction: rock system, valley floor, cloud ceiling, thermal shafts.
+- **R3** — new content: fire geysers, windmills, golden gates, hunting wisps; 11 canyons; pause.
+- **R4** — beat-based course generator (12 beats), parallax walls, score + rank, wind + music bed.
+- **R5** — colour/contrast pass: one warm sandstone tint, fog pulled in, dry vegetation,
+  de-quilted floor, mesa buttes drawn into the wall texture.
 
-## Round 2 — art direction pass
-Rock system (hash-jittered tapered columns + stratified sandstone), valley floor aerial perspective,
-cloud ceiling, mid-air clouds, thermal shafts, balloon 1.25x, foreground re-cut, HUD hierarchy.
-
-## Round 3 — new content
-Fire geysers, windmills, golden gates, hunting wisps; three new canyons (now 11); pause menu.
-
-## Round 4 — density, a real canyon, score and sound
-Beat-based course generator (12 beat types, one idea every 1.5-2.5 s, ember always on the safe
-line), two parallax rock walls, ochre valley floor, ragged cloud deck, score + rank + best score,
-wind that answers the flight, a pentatonic music bed, M to mute, sky banding fixed.
-
-## Round 5 (this round) — full playthrough polish: colour, contrast and depth
+## Round 6 (this round) — the canyon became real 3D, and the frame got fixed
 
 ### The 10 worst problems, all seen in screenshots
-1. **The obstacle stone was pale grey-pink** (`color:0xd6c8c4`) so every column, spire and arch
-   melted into the hazed background. In MEADOW DAWN you literally could not see the level.
-2. **The near "canyon wall" was a featureless pale slab** filling the middle third of the frame.
-   Its crest was drawn at 80% down a 512px texture on a 53-unit plane, i.e. ~31 world units — far
-   above the ceiling — so you never saw a ridge line, only flat strata.
-3. **No depth cue at all**: with the walls hidden the shot was a flat brown table under a blue sky.
-4. **Bright green farm trees** (round 4 note, still true) in a rocky gorge — saturated `T.grass`
-   crowns and conifers.
-5. **The valley floor was still a patchwork quilt** — 46 hard-edged rectangles plus "plough lines".
-6. **The far jagged range was a 60-unit-tall pale plane** at y=26 that covered the upper third with
-   dead light haze and pushed the horizon into the middle of the shot.
-7. **Fog (46→235) was far too bright and too far**, so the mid-ground washed to lilac and nothing
-   had value contrast; the embers and the gate had nothing to pop against.
-8. **The wall strata read as scanlines** — 34 perfectly horizontal bands at equal alpha, plus 50
-   vertical fissures that turned into a scratchy barcode once tiled.
-9. **No silhouette modelling on the ridge**: a ridge made of sine waves is a row of dunes.
-10. **The near ridge colour came from `T.hills[0]`**, which is green in the day theme — the one
-    band that fought every other colour in the palette.
+1. **The near "canyon wall" was one flat textured plane** with a razor-straight top edge. It filled
+   ~35% of the frame as a featureless brown slab. Six rounds of texture tweaks could not fix what
+   is a structural problem: a plane has one value and no silhouette depth.
+2. **The stone obstacles read as WOODEN CRATES.** `stoneTexture` drew 40+ full-width horizontal
+   bands — the definition of planks — and the UV scale (2.4 world units/tile) made them fine and
+   regular. Every pillar looked like plywood furniture.
+3. **`stoneTint` mixed `T.hills[0]` into the rock**, and the day/warm/amber themes carry GREEN and
+   grey hill colours. Every plateau and pillar came out grey-green or grey-blue — the mid-ground
+   literally looked like icebergs.
+4. **The mid plateaus were blown out to white.** `MeshLambertMaterial` under sun 2.4 + hemi 1.7 with
+   an albedo of 0.6 saturates to paper white, so the biggest shapes in the shot were valueless.
+5. **The camera wasted the top 40% of the frame** (`ceiling + 4.2` fit margin, `wantY` weighted only
+   0.72 toward the balloon, lookAt +2.6) so the flight lane sat in the bottom quarter.
+6. **A crash could erase the whole run.** Checkpoints are 95 m apart; if `clearSpot` failed within
+   26 m of `P.x-13`, `relocate()` teleported you back to the last checkpoint — 70 m lost, scenery
+   visibly rewound, and the progress bar went backwards.
+7. **Fog was a wash, not a depth cue** (38→196). Everything past z=-40 went pale lilac, including
+   the rock, so nothing had air separation.
+8. **The ground still read as a patchwork of tiles.** 22x3 repeat of a 512 px texture over 530 units
+   plus a bright blue "river" band that repeated three times as a straight bright line.
+9. **Vegetation was still green** in the day theme: `scrubCol` / `leafCol` / bush colours all lerped
+   18-22% toward `T.hills[1]` (green) and were only multiplied by 0.70-0.80, which the 2.4-intensity
+   sun undid.
+10. **Nothing conveyed speed.** The parallax planes are far away, so the first ten seconds of flight
+    felt static — no motion cue at all near the lens.
 
 ### What changed
-- **One warm sandstone tint for every canyon** (`stoneTint()`), night included, with a small
-  emissive so the columns never go muddy. Obstacles now read instantly against any sky.
-- **Canyon walls rebuilt with explicit world placement.** `mkWall` now takes a ridge *fraction*
-  and a base Y, and the code comments the arithmetic that turns a texture fraction into a world
-  height. Far range: pale, hazed, crest above the cloud deck. Near range: a dark warm ridge whose
-  crest crosses mid-corridor, pushed back to z=-36 so it silhouettes instead of smearing.
-- **`wallTexture` gained flat-topped mesa buttes** (14 wrap-around plateaus with near-vertical
-  walls) on top of the rolling ridge, a stronger warm rim light on the crest, half the fissures,
-  and strata/ledge highlights cut back so the wall stops reading as a barcode.
-- **A near-layer shadow rule**: any wall with `shade < 0.6` is pulled into a deep warm shadow
-  colour, and the mesh gets an explicit `nearTint` material colour derived from the theme, so the
-  band behind the balloon is a controlled dark value in every theme.
-- **Fog pulled in and deepened** (38→196, colour × 0.72). Mid-ground keeps its air but stops
-  washing out.
-- **All vegetation is dry**: conifers, broadleaf crowns and ground scrub now come from a khaki /
-  olive palette instead of `T.grass`. Conifers slimmed and shortened.
-- **Valley floor de-quilted**: hard rectangles replaced with soft radial blotches, plough lines
-  replaced with soft erosion gullies.
-- **Far jagged range toned down** (opacity 0.85→0.55, more sky-mixed, lifted to y=34) so the sky
-  breathes again and the horizon sits where it should.
-- `window.__eb` now also exposes `scene` and `world` (used to A/B the background layers while
-  diagnosing problem 3).
+- **The canyon is now real geometry.** New `mkMesas()` in `buildWorld` builds one eroded butte
+  (a 7-sided frustum, per-vertex hashed radius jitter, flared base, stepped ledges, flat cap) and
+  instances it in **three parallax layers**: hazed tall plateaus at z=-62, dark shoulders at z=-24,
+  a near dark skirt at z=-14. They are `MeshLambertMaterial` with the rock map, so the sun lights the
+  west faces and the east faces fall into shadow. The flat near wall plane is gone.
+- **`stoneTint` is now theme-independent** warm sandstone with explicit night (blue-lifted) and
+  storm (slate) branches, so no theme can turn the rock green or grey.
+- **Obstacles are deliberately the darkest, coolest thing in the mid-ground** (x0.26, lerped 42%
+  toward violet `#33203f`, emissive 0.55) against pale lit plateaus. A pillar now reads as a threat
+  instantly instead of blending into the background.
+- **`stoneTexture` rewritten**: mineral blotches, broken wavy strata (never full width), vertical
+  fractures, pitting and speckle. UV scale 2.4 → 4.2 world units/tile.
+- **Camera re-fit**: margin `ceiling + 1.6`, `wantY = P.y*0.80 + ceiling*0.11`, lookAt +1.4. The
+  corridor now fills the frame and the empty-sky band is gone.
+- **Crash setback is capped and smart**: `relocate()` now walks back from the death point in 1.5 m
+  steps up to 44 m and stops at the FIRST clear spot; the 95 m checkpoint is only a last resort.
+- **Fog is a depth cue** (52→250, x0.80): the flight lane is untouched, only the far plateaus haze.
+- **Ground de-tiled**: per-vertex large-scale value drift (two sine bands along x, ~150 m and ~450 m
+  wavelength) baked into the existing vertex-colour loop, repeat 22x3 → 11x2, river faded to a warm
+  sand bar at 0.17 alpha.
+- **All vegetation pulled to dry khaki/olive** (hills influence 0.05-0.06, multiplier 0.48-0.52).
+- **New speed streaks**: a pooled 40-instance additive `InstancedMesh` of thin quads that recycle in
+  a box ahead of the camera and whip past at 2.1x flight speed, opacity scaled by level speed.
+- **Night is playable**: `stoneTint` night branch lifted, obstacles get x0.60 + emissive 0.85, and
+  the near/skirt mesa layers get a 2.3x night boost so NIGHTFALL is no longer black-on-black.
 
 ### Verified this round
-Canyon 1 autopilot **WIN 37.4 s**, 6/7 embers, 1/1 gate, score 2320, rank S, **60 fps**, three
-stars, best score written to localStorage. Canyon 2 and canyon 10 played through the beat system,
-canyon 7 (NIGHTFALL) at 60 fps, level-select / win panel / RETRY / `#auto` all exercised.
-**Zero console errors** on every run.
+Canyon 1 autopilot **WIN 37.4 s**, 6/7 embers, 1/1 gate, score 2321, rank S, **60 fps**, three
+stars, best score written. Canyon 2 and canyon 7 (NIGHTFALL) played through; start screen, level
+select, attract camera, win panel and RETRY all exercised. **Zero console errors** on every run.
 
 ### Still weak (start the next round here — be blunt about it)
-- **The near ridge is still too flat.** It silhouettes now, but the mesa buttes barely read at
-  game scale and the body is one dark value with faint strata. It wants real 3D mesa silhouettes
-  (a few extruded/InstancedMesh buttes at z≈-30) rather than one textured plane, plus a lit
-  west-facing face so it is not a flat cut-out.
-- **The ground still shows tile seams.** `groundTexture` repeats 22×3 over ~530 units; the blotches
-  I added are soft but the *river* and the repeat boundary are still visible as straight lines.
-  Needs a seamless river or a much larger repeat with a second detail layer.
-- **The camera still leaves the top ~25% as empty sky** in the low-ceiling canyons, and the
-  lookAt `+2.6` offset pushes the whole flight lane into the bottom third. Re-fit the frame around
-  the corridor rather than around the balloon.
-- **~145 lines of dead legacy layout code** are still in the file behind `if(false&&idx===N)`.
-  Delete them.
-- **No endless / bonus mode.** Score and rank exist but a finished canyon still has no reason to
-  replay beyond the best score.
-- **The balloon is still a sphere + cylinder basket** with a single-cone flame; it is the one
-  object that has never been art-passed.
-- **Death feedback is thin** — the crash never says what hit you (vent? blade? wisp?).
-- **No geyser roar or wisp hum**; the wind and music bed arrived in round 4, the hazard voices did not.
-- **The cloud deck lip is still a soft white smear** with low value contrast; the collision line
-  at the ceiling is only implied by a faint additive strip.
+- **The palette is now too monochrome brown.** Every layer — floor, plateaus, pillars — is the same
+  warm hue at slightly different values. It reads better than round 5 but it needs ONE cool accent
+  (a blue-violet shadow tone in the plateaus, or a teal sky) to stop it being a brown soup.
+- **The butte texture reads as faint wood grain** at some angles. The rock map needs to be less
+  striated and more mottled, and the mesa UVs need to not align with the horizon.
+- **The obstacle "table" silhouette**: `gpillar`/`hang` add a wider cap box (`hw*1.32`) that makes a
+  rooted pillar look like a table or stool. Needs a proper eroded cap or none at all.
+- **The camera still leaves ~15% dead sky** in the low-ceiling canyons and the balloon sits left of
+  centre with a lot of empty lane ahead; a slight look-ahead bias and a lower fov would help.
+- **Difficulty is still harsh early**: the dev autopilot lost 2 hearts in the first 12 s of canyon 2.
+  The first 3 beats of every canyon should be free of hazards.
+- **Death feedback still never says what hit you** (vent? blade? wisp? stone?).
+- **The balloon is still a striped sphere + bucket** with one cone flame — the one object never
+  art-passed. No gores, no load-bearing cables, no downwash on the ground when you burn low.
+- **No geyser roar or wisp hum**; hazards are silent.
+- **No endless / bonus mode** — a finished canyon has no reason to replay beyond the best score.
+- **~145 lines of dead legacy layout code** are still behind `if(false&&idx===N)`. Delete them.
