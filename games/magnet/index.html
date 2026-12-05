@@ -482,7 +482,10 @@ renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.24;
 const scene=new THREE.Scene();
 // a cool dusty haze far out, so the yard stays crisp and only the skyline goes soft
-scene.fog=new THREE.Fog(0xb0805e,135,340);
+// ROUND 20: fog started at 135 m, which is way outside the yard — so everything between the fence
+// and the horizon rendered as one flat, detail-free sheet of brown to the top of the frame. The
+// haze now starts just past the working area, which turns that dead band into depth.
+scene.fog=new THREE.Fog(0xb0805e,62,250);
 const camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.1,400);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 
@@ -622,7 +625,7 @@ function applyLook(i){
  rim.intensity=L.night?1.15:0.80;rim.color.setHex(L.night?0x7a90e8:0xffa274);
  rim.position.copy(skyUniforms.uSun.value).multiplyScalar(-40).setY(6);
  scene.fog.color.setHex(L.fog);
- scene.fog.near=L.dust?70:135;scene.fog.far=L.dust?230:340;
+ scene.fog.near=L.dust?34:62;scene.fog.far=L.dust?150:250;
  renderer.toneMappingExposure=L.exp;
  scene.environmentIntensity=L.night?0.42:0.72;
  bloom.strength=L.night?0.52:0.30;
@@ -968,6 +971,53 @@ const LIM={x0:YARD.x0-2,x1:TRUCK_X-4.3,z:15};
  const bim=new THREE.InstancedMesh(barG,barM,bp.length);
  bp.forEach((p,i)=>{d.position.set(p[0],p[1],p[2]);d.rotation.set(0,0,Math.random()<.2?1.5:0);d.updateMatrix();bim.setMatrixAt(i,d.matrix);});
  bim.castShadow=true;scene.add(bim);}
+
+// ROUND 20 — THE DEAD BAND. Half of every frame was empty, texture-less dirt between the fence and
+// the horizon: the yard was an island floating in a brown sheet. This scatters two instanced fields
+// of debris across the outer 20-90 m ring (flattened crushed lumps + tilted steel slabs) so the
+// ground keeps reading as a scrapyard all the way to the haze, and puts a handful of stacked
+// containers and a derelict tipper trailer just outside the fence for mid-distance silhouettes.
+// DARKER and cooler than the yard: the first attempt used pale albedo and the low key turned every
+// slab into the brightest thing in frame, littering the play area with bright paper.
+{const lumpM=new THREE.MeshStandardMaterial({color:0x4b423c,roughness:1,flatShading:true});
+ const slabM=new THREE.MeshStandardMaterial({color:0x574a41,roughness:.95,metalness:.15,flatShading:true});
+ const lg=new THREE.IcosahedronGeometry(1,0),sg=new THREE.BoxGeometry(1,1,1);
+ const ln=110,sn=66;
+ const lim=new THREE.InstancedMesh(lg,lumpM,ln),sim=new THREE.InstancedMesh(sg,slabM,sn);
+ const d=new THREE.Object3D();
+ // hard exclusion: NOTHING lands inside the working yard. The first pass scattered right over the
+ // play area and the magnet could not reach the floor under a slab.
+ const place=(o,r)=>{for(let t=0;t<30;t++){const a=Math.random()*Math.PI*2,rr=r+Math.random()*48;
+  const x=Math.cos(a)*rr*1.25-3,z=Math.sin(a)*rr*.95;
+  if(Math.abs(x)<28&&Math.abs(z)<19)continue;
+  o.position.set(x,o.scale.y*.35,z);return;}
+  o.position.set(-46,o.scale.y*.35,-34);};
+ for(let i=0;i<ln;i++){d.rotation.set(Math.random()*.7,Math.random()*3,Math.random()*.7);
+  d.scale.set(1.1+Math.random()*2.6,.5+Math.random()*.9,1.1+Math.random()*2.2);
+  place(d,24);d.updateMatrix();lim.setMatrixAt(i,d.matrix);}
+ for(let i=0;i<sn;i++){d.rotation.set((Math.random()-.5)*.5,Math.random()*3,(Math.random()-.5)*.5);
+  d.scale.set(1.4+Math.random()*2.4,.35+Math.random()*.5,.9+Math.random()*1.6);
+  place(d,26);d.updateMatrix();sim.setMatrixAt(i,d.matrix);}
+ d.scale.set(1,1,1);d.rotation.set(0,0,0);
+ lim.castShadow=sim.castShadow=true;scene.add(lim,sim);
+ // containers + a derelict tipper: mid-distance silhouettes that break the flat horizon line
+ const contM=[0x7a3f2e,0x3f5a6b,0x6b6a3a,0x5a3a52].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.85,metalness:.25}));
+ const cg=new THREE.BoxGeometry(6.1,2.6,2.5);
+ const cp=[[-30,17,.4],[-33,23,-.3],[-27,-24,.9],[24,22,-.6],[30,-19,.2],[6,-27,1.5],[-8,28,-.2]];
+ cp.forEach((p,i)=>{const m=new THREE.Mesh(cg,contM[i%contM.length]);
+  m.position.set(p[0],1.3+i%2*2.55,p[1]);m.rotation.y=p[2];m.castShadow=m.receiveShadow=true;scene.add(m);});
+ {const g=new THREE.Group();
+  const bm=new THREE.MeshStandardMaterial({color:0x5a4a3a,roughness:.9,metalness:.3});
+  const tub=new THREE.Mesh(new THREE.BoxGeometry(5.4,1.5,8.2),bm);tub.position.y=2.1;tub.rotation.x=-.22;g.add(tub);
+  const cab=new THREE.Mesh(new THREE.BoxGeometry(3.0,2.0,2.6),bm);cab.position.set(0,2.0,-5.4);g.add(cab);
+  const ch=new THREE.Mesh(new THREE.BoxGeometry(4.6,.6,13),new THREE.MeshStandardMaterial({color:0x2a2420,roughness:.95}));
+  ch.position.y=.8;g.add(ch);
+  for(const w of [[-1.9,-5.2],[1.9,-5.2],[-1.9,3.4],[1.9,3.4]]){
+   const wl=new THREE.Mesh(new THREE.CylinderGeometry(.78,.78,.55,12),new THREE.MeshStandardMaterial({color:0x181818,roughness:.95}));
+   wl.rotation.z=Math.PI/2;wl.position.set(w[0],.78,w[1]);g.add(wl);}
+  // well clear of the gantry's working limit at x=-23
+  g.position.set(-36,0,-4);g.rotation.y=.35;
+  g.traverse(o=>{if(o.isMesh)o.castShadow=true;});scene.add(g);}}
 
 // ---------- gantry crane ----------
 // hazard stripe texture (yellow/black) used on the end trucks and the trolley skirt
@@ -2277,8 +2327,10 @@ function updateLoadTag(){
  const sub=(t.tag?t.tag+' — ':'')+(t.fragile?'CARRY GENTLY':t.haz?'TO THE SKIP':t.gold?'PRIZE':'TO THE TRUCK');
  if(l2.textContent!==sub)l2.textContent=sub;
  v3.set(G.magX,G.magY+1.5,G.magZ).project(camera);
- tagEl.style.left=((v3.x*.5+.5)*innerWidth)+'px';
- tagEl.style.top=((-v3.y*.5+.5)*innerHeight)+'px';
+ // ROUND 20: the tag was unclamped, so every time the hook ran high it parked on top of the timer
+ // plate and got cut off by the top edge. It now lives inside a box that clears every HUD plate.
+ tagEl.style.left=THREE.MathUtils.clamp((v3.x*.5+.5)*innerWidth,150,innerWidth-150)+'px';
+ tagEl.style.top=THREE.MathUtils.clamp((-v3.y*.5+.5)*innerHeight,150,innerHeight-190)+'px';
 }
 function edgeArrow(el,x,y,z,hw,hd){
  if(state!=='play'){el.style.display='none';return;}
@@ -3324,8 +3376,12 @@ const DIR_LOAD =new THREE.Vector3(-.66,.46,.66).normalize();
 // (Camera sits SOUTH-WEST of the hook, so the truck at +X is always ahead and to the right.)
 // pitch is deliberately shallow (27 deg) — steeper than that the horizon leaves the frame entirely
 // and the whole game becomes a map of brown dirt with no sky and no sun in it.
-const CAM_DIR_EMPTY=new THREE.Vector3(-.63,.40,.66).normalize();
-const CAM_DIR_LOAD =new THREE.Vector3(-.67,.33,.68).normalize();
+// ROUND 20 — the lens was 19 degrees above the hook, which put the horizon at the very top edge:
+// every frame was a wall of brown dirt with the scrap heaps as blurry blobs across the top. The
+// pitch is steeper (24-27 deg) so there is sky, sun and skyline in the shot, and the load is still
+// seen side-on because the subject sits above the lens target, not below it.
+const CAM_DIR_EMPTY=new THREE.Vector3(-.63,.41,.66).normalize();
+const CAM_DIR_LOAD =new THREE.Vector3(-.67,.36,.68).normalize();
 // ROUND 16: at 21 m the magnet, the load and the tag together were under a tenth of the frame and
 // the horizon + ridge ring ate the top 40 %. The rig is a third closer — the hook is now the
 // subject and the yard still reads around it.
@@ -3336,7 +3392,7 @@ const _cdir=new THREE.Vector3();
 const camDir=DIR_EMPTY.clone();
 const _fit=new THREE.Vector3(),_pts=[],_fp=new THREE.Vector3();
 for(let i=0;i<6;i++)_pts.push(new THREE.Vector3());
-let camDist=20,camInit=false,camRoll=0;
+let camDist=20,camInit=false,camRoll=0,camWide=0;
 const _rt=new THREE.Vector3(1,0,0),_up=new THREE.Vector3(0,1,0);
 function camRefresh(){camera.updateMatrixWorld();camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
  const e=camera.matrixWorld.elements;_rt.set(e[0],e[1],e[2]);_up.set(e[4],e[5],e[6]);}
@@ -3368,14 +3424,17 @@ function updateCamera(dt){
    camFocus.lerp(_fit.set(1.0,6.6,-4.5),1-Math.pow(.05,dt));
    camera.position.copy(camPos);camera.lookAt(camFocus);
    shake=Math.max(0,shake-dt*1.4);return;}
-  // ROUND 15: the payoff shot is now a close three-quarter on the LOADED bed, not a wide orbit
-  // over an empty yard. The truck fills the left two thirds and the report panel owns the right.
-  const a=.55+Math.sin(cineT*.22)*.16;
-  const r=21;
+  // ROUND 20 — the payoff shot. It used to stand 24 m back at a flat angle, which framed a wall of
+  // empty dirt in the bottom-left with the truck small in the corner. It is now a low, close
+  // three-quarter that TRACKS the truck as it pulls away: the loaded bed fills the left half, the
+  // gantry and the sun sit behind it, and the report panel owns the clean right half.
+  const a=.70+Math.sin(cineT*.20)*.12;
+  const r=15.5;
   const tx=truck.position.x+truckBed.x-3;   // follow the truck as it pulls away
-  const want=_fp.set(tx-Math.cos(a)*r*.92,7.4+Math.sin(cineT*.3)*.5,truckBed.z+Math.abs(Math.sin(a))*r*.62+8.5);
+  const want=_fp.set(tx-Math.cos(a)*r,4.6+Math.sin(cineT*.3)*.35,truckBed.z+Math.sin(a)*r+5.0);
   camPos.lerp(want,1-Math.pow(.02,dt));
-  camFocus.lerp(_fit.set(tx+1.2,2.5,truckBed.z),1-Math.pow(.02,dt));
+  // the focus is pushed to the RIGHT of the truck so the truck itself lands on the left third
+  camFocus.lerp(_fit.set(tx+4.6,2.9,truckBed.z),1-Math.pow(.02,dt));
   camera.position.copy(camPos);camera.lookAt(camFocus);
   shake=Math.max(0,shake-dt*1.4);return;}
  cineT=0;xrayU.fade.value+=(1-xrayU.fade.value)*Math.min(1,3.0*dt);
@@ -3411,7 +3470,11 @@ function updateCamera(dt){
   // NDC space runs -1..1 with 0 = screen centre, and the full frame is 2.0 wide — so FRAME_* is
   // the fraction of the frame the subject may use, and CX/CY is where its centre lands (a hair
   // above centre, clear of the prompt bar at the bottom).
-  const FRAME_W=1.30,FRAME_H=1.20,CX=0,CY=.06;
+  // ROUND 20 — the subject slice was 1.30 x 1.20 of a 2.0-wide frame, i.e. the magnet was ALLOWED
+  // to fill two thirds of the screen, and with the 12 m floor the solve just pinned there forever.
+  // The hook + load + tag now own about half the frame width, and the floor is high enough that
+  // the yard around it reads (heaps, fence, truck, wind) instead of filling the frame with dirt.
+  const FRAME_W=1.62,FRAME_H=1.42,CX=0,CY=.02;
   const bayT=THREE.MathUtils.clamp((G.bx-5)/13,0,1);
   const dir=(_cdir.copy(G.held?CAM_DIR_LOAD:CAM_DIR_EMPTY).lerp(CAM_DIR_BAY,bayT*.78)).normalize();
   // aim: the hook, pulled a little toward the bay you are carrying to
@@ -3440,6 +3503,13 @@ function updateCamera(dt){
   addP(G.magX-1.5,G.magY-.2,G.magZ);
   np=G.held?5:4;
   // ---- solve distance and recentre together ----------------------------------
+  // ROUND 20 — "read the yard" moments. When the hook is stowed, empty and the gantry has stopped,
+  // the shot eases out to a wide three-quarter so you can plan the next run; the instant you drop
+  // the magnet it snaps back to the working shot. (R19's floor pinned the lens 12 m off the hook
+  // forever, so the game had no wide shots at all.)
+  const idle=!G.held&&G.len<3.4&&Math.hypot(G.vx,G.vz)<2.6&&G.mode!=='down';
+  camWide+=((idle?1:0)-camWide)*Math.min(1,(idle?1.6:7)*dt);
+  const FW=FRAME_W+camWide*1.5,FH=FRAME_H+camWide*1.3;
   const tanH=Math.tan(camera.fov*Math.PI/360),aspect=innerWidth/Math.max(1,innerHeight);
   let d=camDist;
   for(let pass=0;pass<3;pass++){
@@ -3458,7 +3528,7 @@ function updateCamera(dt){
    camFocus.z+=_rt.z*ox+_up.z*oy;
    camFocus.y=THREE.MathUtils.clamp(camFocus.y,2.2,13.5);
    // and pull in or back until the group occupies its fixed slice of the frame
-   d=THREE.MathUtils.clamp(d*(.35+.65*Math.max((mxx-mnx)/FRAME_W,(mxy-mny)/FRAME_H)),12.0,24.0);
+   d=THREE.MathUtils.clamp(d*(.35+.65*Math.max((mxx-mnx)/FW,(mxy-mny)/FH)),17.0,27.0);
   }
   camDist+=(d-camDist)*Math.min(1,2.4*dt);
   const want=_fp.set(camFocus.x+dir.x*camDist,camFocus.y+dir.y*camDist,camFocus.z+dir.z*camDist);
