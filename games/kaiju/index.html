@@ -361,7 +361,7 @@ const lerp=(a,b,t)=>a+(b-a)*t;
 const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
 
 // ---------- save ----------
-const NL=16;
+const NL=19;
 const save={stars:new Array(NL).fill(0),best:new Array(NL).fill(0),unlocked:1,skin:0,ebest:0,ewave:0,opt:{snd:1,bloom:1,shake:1,diff:1}};
 try{const s=JSON.parse(localStorage.getItem('kaiju_save2'));if(s){
  save.stars=new Array(NL).fill(0);save.best=new Array(NL).fill(0);
@@ -418,6 +418,13 @@ const LEVELS=[  // sky: 0 sunny, 1 dusk, 2 night
   sky:1,barrage:22,blurb:'War blimps + barrage',obj:[{t:'blimp',n:1},{t:'drone',n:2}]},
  {name:'Blackout Finale',  target:0.34,time:155,tanks:3,jets:2,helis:2,silos:2,drones:3,blimps:1,mech:1,hpMul:2.1,
   sky:2,barrage:17,crowd:1.3,blurb:'EVERYTHING AT ONCE',obj:[{t:'mech',n:1},{t:'blimp',n:1},{t:'panic',n:40}]},
+ // --- R18: three new cities built around the SUBTERRA WORM nest ---
+ {name:'Worm Hollow',      target:0.24,time:115,tanks:2,jets:0,helis:1,silos:0,drones:1,worms:4,mech:0,hpMul:1.5,sky:0,
+  blurb:'Something is under the streets',obj:[{t:'worm',n:3},{t:'car',n:12}]},
+ {name:'Sink City',        target:0.28,time:125,tanks:3,jets:1,helis:2,silos:2,drones:2,worms:5,mech:0,hpMul:1.85,sky:1,
+  barrage:20,blurb:'Barrage + burrowers',obj:[{t:'worm',n:4},{t:'silo',n:2}]},
+ {name:'Titanfall',        target:0.30,time:170,tanks:3,jets:2,helis:2,silos:2,drones:3,worms:4,mech:0,hpMul:2.1,
+  sky:2,barrage:18,crowd:1.2,titan:1,blurb:'BOSS: SUBTERRA TITAN',obj:[{t:'worm',n:3},{t:'chain',n:12}]},
 ];
 const OBJ_LABEL={
  silo:['WRECK THE ARTILLERY SILOS','SILLO'],
@@ -429,6 +436,7 @@ const OBJ_LABEL={
  chain:['BUILD A DESTRUCTION CHAIN','CHAIN'],
  panic:['SCATTER THE CIVILIANS INTO PANIC','CIVILIANS'],
  blimp:['BRING DOWN THE WAR BLIMPS','BLIMP'],
+ worm:['KILL THE WORMS UNDER THE CITY','WORM'],
 };
 
 // ---------- audio ----------
@@ -779,6 +787,23 @@ function wallTexture(dusk){
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;
  t.anisotropy=renderer.capabilities.getMaxAnisotropy?Math.min(8,renderer.capabilities.getMaxAnisotropy()):4;return t;
 }
+// R18: plaza paving — concentric joint rings, radial spokes, worn patches and cracks
+function pavingTexture(){
+ const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');
+ x.fillStyle='#b8b1a0';x.fillRect(0,0,512,512);
+ for(let i=0;i<2600;i++){x.fillStyle='rgba('+(150+Math.random()*60|0)+','+(145+Math.random()*55|0)+','+(130+Math.random()*50|0)+',.5)';
+  x.fillRect(Math.random()*512,Math.random()*512,3+Math.random()*7,3+Math.random()*7);}
+ x.strokeStyle='rgba(96,90,80,.55)';x.lineWidth=2;
+ for(let r=32;r<256;r+=30){x.beginPath();x.arc(256,256,r,0,6.283);x.stroke();}
+ for(let i=0;i<24;i++){const a=i/24*6.283;x.beginPath();x.moveTo(256+Math.cos(a)*32,256+Math.sin(a)*32);
+  x.lineTo(256+Math.cos(a)*256,256+Math.sin(a)*256);x.stroke();}
+ x.strokeStyle='rgba(70,64,56,.5)';x.lineWidth=1.4;               // cracks
+ for(let i=0;i<14;i++){let px=Math.random()*512,py=Math.random()*512,a=Math.random()*6.283;
+  x.beginPath();x.moveTo(px,py);
+  for(let k=0;k<7;k++){a+=rand(-0.7,0.7);px+=Math.cos(a)*22;py+=Math.sin(a)*22;x.lineTo(px,py);}x.stroke();}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2,2);
+ t.anisotropy=4;return t;
+}
 function softTexture(pow){
  const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
  const rg=g.createRadialGradient(32,32,1,32,32,31);
@@ -980,15 +1005,51 @@ function buildCity(){
  }
  // spawn plaza ring
  if(!window._plaza){
-   // the kaiju always wakes up here, so it gets a real paved plaza instead of bare grass
+   // the kaiju always wakes up here, so it gets a real paved plaza instead of bare grass.
+   // R18: it was still a blank cream disc in every opening shot — it now has paving joints,
+   // a worn centre medallion, cracks, and a few props (bollards, lamps, benches, a fountain)
+   // so the first thing the player sees is a PLACE, not a hole in the ground.
    const disc=new THREE.Mesh(new THREE.CircleGeometry(13.6,48).rotateX(-Math.PI/2),
-     new THREE.MeshStandardMaterial({color:0xa8a292,roughness:0.95}));
+     new THREE.MeshStandardMaterial({color:0xb4ad9c,roughness:0.95,map:pavingTexture()}));
    disc.position.y=0.30;disc.receiveShadow=true;scene.add(disc);
    const inlay=new THREE.Mesh(new THREE.RingGeometry(5.2,6.1,40).rotateX(-Math.PI/2),
-     new THREE.MeshStandardMaterial({color:0x9a9280,roughness:1}));
+     new THREE.MeshStandardMaterial({color:0x8f8878,roughness:1}));
    inlay.position.y=0.33;inlay.receiveShadow=true;scene.add(inlay);
-   const pr=new THREE.Mesh(new THREE.RingGeometry(11.4,12.9,48).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0xd2cab4,roughness:1}));
+   const pr=new THREE.Mesh(new THREE.RingGeometry(11.4,12.9,48).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0xcdc4ad,roughness:1}));
    pr.position.y=0.335;pr.receiveShadow=true;scene.add(pr);window._plaza=pr;
+   // ---- props ----
+   const stone=new THREE.MeshStandardMaterial({color:0x9d968a,roughness:0.9});
+   const metal=new THREE.MeshStandardMaterial({color:0x4a5568,roughness:0.4,metalness:0.6});
+   const wood=new THREE.MeshStandardMaterial({color:0x8a5f3a,roughness:0.9});
+   const glow=new THREE.MeshBasicMaterial({color:0xffe9a8});
+   // central fountain: a stepped basin + a spout column
+   const b1=new THREE.Mesh(new THREE.CylinderGeometry(3.4,3.7,0.7,20),stone);b1.position.y=0.65;b1.castShadow=true;scene.add(b1);
+   const wat=new THREE.Mesh(new THREE.CylinderGeometry(3.0,3.0,0.2,20),
+     new THREE.MeshStandardMaterial({color:0x5fa8d8,roughness:0.15,metalness:0.35}));wat.position.y=1.0;scene.add(wat);
+   const spout=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.6,2.6,10),stone);spout.position.y=2.2;spout.castShadow=true;scene.add(spout);
+   const bowl=new THREE.Mesh(new THREE.CylinderGeometry(1.5,0.7,0.4,14),stone);bowl.position.y=3.5;scene.add(bowl);
+   window._fountain=wat;
+   for(let i=0;i<10;i++){                          // bollards around the rim
+    const a=i/10*6.283;
+    const b=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.42,1.5,8),stone);
+    b.position.set(Math.cos(a)*12.2,1.0,Math.sin(a)*12.2);b.castShadow=true;scene.add(b);
+   }
+   for(let i=0;i<4;i++){                           // lamp posts
+    const a=i/4*6.283+0.78;
+    const p=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.22,6,8),metal);
+    p.position.set(Math.cos(a)*9.4,3.3,Math.sin(a)*9.4);p.castShadow=true;scene.add(p);
+    const l=new THREE.Mesh(new THREE.SphereGeometry(0.55,10,8),glow);
+    l.position.set(Math.cos(a)*9.4,6.5,Math.sin(a)*9.4);scene.add(l);
+   }
+   for(let i=0;i<4;i++){                           // benches
+    const a=i/4*6.283+1.57;
+    const g2=new THREE.Group();g2.position.set(Math.cos(a)*7.6,0.35,Math.sin(a)*7.6);
+    g2.rotation.y=-a;
+    const seat=new THREE.Mesh(new THREE.BoxGeometry(3.0,0.24,0.9),wood);seat.position.y=0.75;seat.castShadow=true;g2.add(seat);
+    const back=new THREE.Mesh(new THREE.BoxGeometry(3.0,0.7,0.18),wood);back.position.set(0,1.15,-0.4);g2.add(back);
+    for(const s of[-1.2,1.2]){const leg=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.75,0.8),metal);leg.position.set(s,0.37,0);g2.add(leg);}
+    scene.add(g2);
+   }
  }
  // boundary hedge
  if(!window._hedge){
@@ -1612,6 +1673,10 @@ function dashStep(dt){
  for(const c of cars){if(c.dead)continue;
   const cx=c.horiz?c.pos:c.lane,cz=c.horiz?c.lane:c.pos;
   if(Math.hypot(cx-P.x,cz-P.z)<11)squashCar(c);}
+ // RUSH straight through a burrowing worm and you gut it before it can surface
+ for(const w of worms){if(w.dead)continue;
+  if(Math.hypot(w.x-P.x,w.z-P.z)<13){damageWorm(w,dt*260);
+   sparkBurst(w.x,2,w.z,5,0xffbb55);dustBurst(w.x,1,w.z,4,7,0.55,0.48,0.4);}}
  if(mech&&!mech.dead&&Math.hypot(mech.x-P.x,mech.z-P.z)<13)damageMech(dt*120);
  // ground streak + dust: a rolling wake of grit and rings behind the heels, so the rush
  // reads as a CHARGE and not as a slightly faster walk
@@ -1644,8 +1709,10 @@ const beamGlow=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,16,1,true),
  new THREE.MeshBasicMaterial({color:0x1f6fff,transparent:true,opacity:0.20,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false,toneMapped:false}));
 const beamLight=new THREE.PointLight(0x7fe8ff,0,140,2);
 beamCore.rotation.x=Math.PI/2;beamGlow.rotation.x=Math.PI/2;beamHot.rotation.x=Math.PI/2;      // geometry along +Z
-const muzzle=new THREE.Mesh(new THREE.SphereGeometry(1,14,12),
- new THREE.MeshBasicMaterial({color:0xbdf6ff,transparent:true,opacity:0.85,blending:THREE.AdditiveBlending,depthWrite:false}));
+// R18: the muzzle was a solid white BALL that swallowed the kaiju's head at close range.
+// It is a thin expanding RING now — the mouth stays readable while the beam fires.
+const muzzle=new THREE.Mesh(new THREE.TorusGeometry(1,0.17,8,20),
+ new THREE.MeshBasicMaterial({color:0xbdf6ff,transparent:true,opacity:0.8,blending:THREE.AdditiveBlending,depthWrite:false}));
 beamGrp.add(beamCore);beamGrp.add(beamGlow);beamGrp.add(beamHot);beamGrp.add(beamLight);beamGrp.add(muzzle);
 const beamTip=new THREE.Mesh(new THREE.SphereGeometry(1,12,10),
  new THREE.MeshBasicMaterial({color:0xd8fbff,transparent:true,opacity:0.9,blending:THREE.AdditiveBlending,depthWrite:false}));
@@ -1676,7 +1743,7 @@ function fireBreath(dt){
  beamTip.position.set(0,0,-len*0.5+impLen);
  beamTip.scale.setScalar(r1*(hits?2.5:1.5)+Math.sin(mt*25)*0.9);
  beamTip.material.opacity=hits?1:0.5;
- muzzle.position.set(0,0,-len*0.5);muzzle.scale.setScalar(r0*1.5+Math.sin(mt*31)*0.6);
+ muzzle.position.set(0,0,-len*0.5);muzzle.scale.setScalar(r0*1.35+Math.sin(mt*31)*0.5);
  beamLight.position.set(mouth.x+_bd.x*impLen*0.55,mouth.y-2,mouth.z+_bd.z*impLen*0.55);
  beamLight.intensity=24+Math.sin(mt*30)*6;
  if(S.furyT<=0)BREATH.charge=Math.max(0,BREATH.charge-26*dt);
@@ -1722,6 +1789,12 @@ function fireBreath(dt){
   hits++;hitDist=Math.min(hitDist,along);b.hp-=dt*200;b.wob=1;b.flash=0.2;
   if(Math.random()<dt*34)sparkBurst(b.x+rand(-4,4),b.y+rand(-3,3),b.z+rand(-4,4),3,0xffcc66);
   if(b.hp<=0)killBlimp(b);}
+ for(const w of worms){if(w.dead||w.rise<0.25)continue;
+  const dx=w.x-mouth.x,dz=w.z-mouth.z,along=dx*_bd.x+dz*_bd.z;
+  if(along<2||along>len||Math.abs(dx*_bd.z-dz*_bd.x)>4+w.sc*3)continue;
+  hits++;hitDist=Math.min(hitDist,along);damageWorm(w,dt*300);
+  if(Math.random()<dt*34)sparkBurst(w.x+rand(-2,2),w.H*w.rise*0.5,w.z+rand(-2,2),3,0xffcc66);
+ }
  for(const d of drones){if(d.dead)continue;
   const dx=d.x-mouth.x,dz=d.z-mouth.z,along=dx*_bd.x+dz*_bd.z;
   if(along<2||along>len||Math.abs(dx*_bd.z-dz*_bd.x)>5)continue;
@@ -2084,6 +2157,199 @@ function makeJetMesh(){
  g.visible=false;scene.add(g);return g;
 }
 
+// ---------- R18 NEW ENEMY: SUBTERRA WORMS ----------
+// The city is not just a target, it is a nest. Worms travel UNDER the streets: a plume of
+// dust and a moving red marker chases you, then the ground bursts open and a 30 m segmented
+// horror rears up to slam you. They cannot be out-run for long, they can be breathed,
+// slammed and rushed — and level 19 sends a TITAN one with a boss bar that spits boulders.
+const worms=[];
+const wormBoxes=[];
+const WORM_SEG=10;
+const _wM=new THREE.Matrix4();
+function makeWormMesh(sc,boss){
+ const g=new THREE.Group();
+ const hull=new THREE.MeshStandardMaterial({color:boss?0x5a3a72:0x6b533c,roughness:0.62,metalness:0.18,
+  emissive:new THREE.Color(boss?0x240a34:0x150c06),emissiveIntensity:1});
+ const plate=new THREE.MeshStandardMaterial({color:boss?0xd8a6ff:0xd9c6a2,roughness:0.72,metalness:0.12});
+ const ring=new THREE.MeshStandardMaterial({color:boss?0x2a1436:0x2e2418,roughness:0.85,metalness:0.1});
+ const jawM=new THREE.MeshStandardMaterial({color:boss?0xe05ac0:0xc25c26,roughness:0.45,metalness:0.28,
+  emissive:new THREE.Color(boss?0x4a0c38:0x3a1404),emissiveIntensity:1});
+ const geo=new THREE.SphereGeometry(1,12,9);
+ const segs=[];
+ for(let i=0;i<WORM_SEG;i++){
+  const k=1-i/(WORM_SEG+1.4),r=(0.42+k*0.95)*sc;
+  // R18: strong ALTERNATING banding (dark chitin / pale armour) — without it the body reads
+  // as one smooth orange log from the chase camera and you cannot see the segments move.
+  // NB: per-segment GEOMETRY, never mesh.scale — the head's children (jaw, eyes, spikes)
+  // would inherit that scale a second time and the head would balloon to 20x its size.
+  const m=new THREE.Mesh(geo.clone().scale(r,r,r),i%2?plate:hull);
+  m.userData.r=r;m.castShadow=true;g.add(m);segs.push(m);
+  if(i>=1&&i<WORM_SEG-1){                       // armoured collar + a spike crown near the head
+   const col=new THREE.Mesh(new THREE.TorusGeometry(r*0.9,r*0.24,5,10),ring);
+   col.rotation.x=Math.PI/2;col.position.y=-r*0.3;m.add(col);
+   if(i<4)for(const s of[-1,0,1]){
+    const sp=new THREE.Mesh(new THREE.ConeGeometry(r*0.15,r*0.55,5),ring);
+    sp.position.set(s*r*0.6,r*0.66,-r*0.3);sp.rotation.z=-s*0.45;m.add(sp);}
+  }
+ }
+ // head: jaw ring, mandibles, two eyes
+ const head=segs[0],hr=head.userData.r;
+ const jaw=new THREE.Mesh(new THREE.TorusGeometry(hr*0.8,hr*0.24,6,12),jawM);
+ jaw.rotation.x=Math.PI/2;jaw.position.z=hr*0.5;head.add(jaw);
+ for(const s of[-1,1]){
+  const mand=new THREE.Mesh(new THREE.ConeGeometry(hr*0.26,hr*1.5,6),jawM);
+  mand.position.set(s*hr*0.62,hr*0.2,hr*1.0);mand.rotation.set(1.1,0,-s*0.5);head.add(mand);}
+ const eyeM=new THREE.MeshBasicMaterial({color:boss?0xff3ca0:0xffe14a});
+ for(const s of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(hr*0.24,8,6),eyeM);
+  e.position.set(s*hr*0.5,hr*0.45,hr*0.62);head.add(e);}
+ g.visible=false;scene.add(g);
+ return{g,segs,jaw,eyeM};
+}
+function spawnWorms(n,boss){
+ for(let i=0;i<n;i++){
+  const a=rand(0,6.28),r=boss?52:rand(40,86);
+  const x=clamp(P.x+Math.cos(a)*r,-CITY+12,CITY-12),z=clamp(P.z+Math.sin(a)*r,-CITY+12,CITY-12);
+  const sc=boss?6.2:rand(3.2,3.7);
+  const mm=makeWormMesh(sc,boss);
+  const mul=(LEVELS[clamp(S.lv,0,LEVELS.length-1)].hpMul||1);
+  const hp=(boss?1500:230)*mul;
+  const mk=addMark(x,z,boss?15:9,boss?0xff5ad0:0xff8833,1e9);
+  worms.push({g:mm.g,segs:mm.segs,jaw:mm.jaw,eyeM:mm.eyeM,x,z,yaw:rand(0,6.28),
+   rise:0,st:'burrow',t:0,hp,maxHp:hp,boss:!!boss,sc,mk,dead:false,deadT:0,wob:0,
+   cool:rand(1.5,4),dustT:0,spit:0,spd:boss?14:rand(17,23),H:boss?58:30,segGap:boss?9.5:4.8,
+   ph:rand(0,6.28),hitT:0});
+  if(boss){showMsg('SUBTERRA TITAN IS COMING!',2000);sfx.alarm();addShake(0.5);}
+ }
+}
+function killWorm(w){
+ if(w.dead)return;
+ w.dead=true;w.deadT=2.2;w.st='dead';w.rise=1;
+ killMark(w.mk);addRage(w.boss?42:11);
+ const y=w.H*0.6;
+ debris(w.x,y,w.z,w.boss?26:14,w.boss?0x6d4a86:0x8a6a4a,15,16);
+ sparkBurst(w.x,y,w.z,30,0xffbb44);
+ dustBurst(w.x,2,w.z,34,15,0.48,0.42,0.34);
+ shockwave(w.x,w.z,w.boss?34:16,0xffaa55,2.0);
+ for(let i=0;i<14;i++)sparkSys.spawn(w.x+rand(-4,4),rand(1,y),w.z+rand(-4,4),
+  rand(-9,9),rand(3,12),rand(-9,9),0.5,rand(2,4),1.4,0.9,0.4,0,0);
+ addScorch(w.x,w.z,w.boss?11:6);addRubble(w.x,w.z,w.boss?12:7,w.boss?12:7,0x6b543c);
+ addMoney(w.boss?3200:650,w.x,y+6,w.z,w.boss?'TITAN':'WORM',true);
+ popup(w.x,y+8,w.z,w.boss?'TITAN SLAIN!':'WORM SLAIN!',null,true);
+ sfx.boom();sfx.crash();addShake(w.boss?1.3:0.55);hitStop(0.09);flash(0.18,90);
+ if(w.boss){S.slowmo=1.0;$('bossWrap').classList.remove('on');}
+ BREATH.charge=Math.min(100,BREATH.charge+(w.boss?45:14));
+ S.kills++;objProg('worm',1);bumpCombo();
+}
+function damageWorm(w,d){
+ if(w.dead)return;
+ w.hp-=d;w.wob=1;
+ if(Math.random()<d*0.03)sparkBurst(w.x,w.H*w.rise*0.6,w.z,3,0xffcc66);
+ if(w.boss)$('bossFill').style.width=Math.max(0,w.hp/w.maxHp*100)+'%';
+ if(w.hp<=0)killWorm(w);
+}
+function updateWorms(dt,t){
+ wormBoxes.length=0;
+ for(let i=worms.length-1;i>=0;i--){const w=worms[i];
+  if(w.dead){                                   // the corpse sinks back into the hole it came from
+   w.deadT-=dt;w.rise=Math.max(0,w.rise-dt*0.9);
+   if(Math.random()<dt*20)dustBurst(w.x+rand(-3,3),0.7,w.z+rand(-3,3),2,5,0.5,0.44,0.36);
+   if(w.deadT<-1.2){scene.remove(w.g);worms.splice(i,1);continue;}
+  }else if(w.hold){
+   // DBG pose hold: freeze the state machine so a worm can be inspected on screen
+   w.rise=w.holdRise===undefined?1:w.holdRise;
+  }else{
+   const dx=P.x-w.x,dz=P.z-w.z,dist=Math.hypot(dx,dz);
+   const want=Math.atan2(dx,dz);
+   w.yaw=lerpAngle(w.yaw,want,Math.min(1,dt*(w.st==='burrow'?2.2:5)));
+   if(w.wob>0)w.wob-=dt*2.4;
+   if(w.st==='burrow'){
+    const s=w.spd*dt*(dist>10?1:0);
+    w.x=clamp(w.x+Math.sin(w.yaw)*s,-CITY+10,CITY-10);
+    w.z=clamp(w.z+Math.cos(w.yaw)*s,-CITY+10,CITY-10);
+    w.rise=Math.max(0,w.rise-dt*3);
+    w.dustT-=dt;
+    if(w.dustT<=0){w.dustT=0.055;
+     dustSys.spawn(w.x+rand(-2,2),0.5,w.z+rand(-2,2),rand(-1,1),rand(2,5),rand(-1,1),
+      rand(0.9,1.6),rand(2.5,5),0.55,0.48,0.4,0,1.2);
+     if(Math.random()<0.4)debris(w.x,0.6,w.z,1,0x6b543c,6,3);}
+    w.mk.m.visible=true;w.mk.m.position.set(w.x,0.16,w.z);
+    w.mk.m.scale.setScalar((w.boss?15:9)+Math.sin(t*9)*1.4);
+    w.mk.m.material.opacity=0.5;w.mk.m.material.color.setHex(w.boss?0xff5ad0:0xff8833);
+    if(dist<(w.boss?34:24)&&!P.dead&&!S.won){
+     w.st='rear';w.t=0;sfx.roar();addShake(0.5);
+     shockwave(w.x,w.z,w.boss?24:14,0xffcf90,2.4);
+     dustBurst(w.x,1,w.z,26,14,0.5,0.44,0.36);
+     debris(w.x,1,w.z,10,0x6b543c,12,14);
+     addScorch(w.x,w.z,w.boss?8:4);
+     if(w.boss){const bar=$('bossWrap');bar.classList.add('on');bar.classList.remove('rage');
+      $('bossLbl').textContent='SUBTERRA TITAN';$('bossFill').style.width='100%';
+      $('bossFill').style.background='linear-gradient(180deg,#e6a6ff,#b45cff 45%,#6a1fb0)';}
+    }
+   }else if(w.st==='rear'){                     // bursts up, jaws open, telegraphs the slam
+    w.t+=dt;w.rise=Math.min(1,w.rise+dt*2.2);
+    w.mk.m.visible=true;w.mk.m.position.set(w.x,0.16,w.z);
+    w.mk.m.scale.setScalar((w.boss?17:10)*(1+w.t*0.5));
+    w.mk.m.material.opacity=0.65;w.mk.m.material.color.setHex(0xff3322);
+    if(w.boss){w.spit-=dt;
+     if(w.spit<=0&&w.t>0.5){w.spit=1.5;S.fireGate=S.fireGap;
+      fireShell(V3(w.x,w.H*0.85,w.z),P.x+P.vx*0.6+rand(-5,5),P.z+P.vz*0.6+rand(-5,5),38);
+      sparkBurst(w.x,w.H*0.85,w.z,8,0xff8ad0);}}
+    if(w.t>(w.boss?1.5:1.05)){w.st='slam';w.t=0;w.hit=false;sfx.slamFall();}
+   }else if(w.st==='slam'){                     // the whole body crashes back down on you
+    w.t+=dt;const k=Math.min(1,w.t/0.5);
+    w.rise=Math.max(0.12,1-k*k);
+    if(!w.hit&&w.t>0.34){w.hit=true;
+     shockwave(w.x,w.z,w.boss?30:17,0xffb060,2.2);
+     dustBurst(w.x,1.5,w.z,30,16,0.52,0.45,0.37);
+     addShake(w.boss?1.0:0.5);
+     if(Math.hypot(P.x-w.x,P.z-w.z)<(w.boss?34:19)){
+      damagePlayer(w.boss?20:11);
+      P.vx+=(P.x-w.x)*0.6;P.vz+=(P.z-w.z)*0.6;}
+     if(w.boss){for(let k2=0;k2<6;k2++){const a=rand(0,6.28),r=rand(8,24);
+      incomingShell(clamp(w.x+Math.cos(a)*r,-CITY+10,CITY-10),clamp(w.z+Math.sin(a)*r,-CITY+10,CITY-10));}}
+    }
+    w.mk.m.visible=false;
+    if(w.t>0.75){w.st=w.boss&&Math.random()<0.5?'burrow':'sink';w.t=0;
+     if(!w.boss||w.st==='sink')w.spit=rand(2,4);}
+   }else if(w.st==='sink'){
+    w.t+=dt;w.rise=Math.max(0,w.rise-dt*1.4);
+    if(Math.random()<dt*18)dustSys.spawn(w.x+rand(-3,3),0.6,w.z+rand(-3,3),0,rand(2,5),0,1,3,0.5,0.44,0.36,0,1);
+    if(w.rise<=0){w.st='burrow';w.cool=rand(2.5,4.5);}
+   }
+   if(!w.dead&&w.st==='burrow'&&w.cool>0)w.cool-=dt;
+  }
+  // R18: a risen worm must never park between the lens and the kaiju. The solver alone was not
+  // enough (in a tight street every angle is blocked), so a worm that drifts into the camera's
+  // lap slides back out at a walking pace — it reads as the thing shifting in the dust.
+  if(w.rise>0.2&&!w.dead){
+   const cx=w.x-camera.position.x,cz=w.z-camera.position.z,cd=Math.hypot(cx,cz);
+   if(cd<34){const k=(34-cd)*Math.min(1,dt*2.6)/(cd||1);
+    w.x=clamp(w.x+cx*k,-CITY+12,CITY-12);w.z=clamp(w.z+cz*k,-CITY+12,CITY-12);}}
+  // R18: a risen worm is a camera obstacle too — the chase arm used to end up INSIDE the
+  // body and half the frame went solid chitin.
+  if(w.rise>0.25&&!w.dead){const hr2=w.segs[0].userData.r*1.6;
+   wormBoxes.push({x:w.x,z:w.z,w:hr2*2,d:hr2*2,h:w.H*w.rise,sh:1,alive:true});}
+  // ---- pose: a curve of segments rising out of the street ----
+  const g=w.g;
+  g.position.set(w.x+(w.wob>0?Math.sin(t*44)*w.wob*0.5:0),0,w.z);
+  g.rotation.y=w.yaw;
+  const rise=w.rise;
+  g.visible=rise>0.02;
+  if(g.visible){
+   const wig=Math.sin(t*3.4+w.ph),hs=w.segs[0].userData.r;
+   for(let s=0;s<w.segs.length;s++){
+    const m=w.segs[s],k=1-s/WORM_SEG;
+    // the head punches up to H, the body arches back down into the hole it came from
+    const y=rise*(w.H+s*hs*0.5-s*w.segGap*1.02)-(1-rise)*17;
+    const bend=s*s*0.013*rise;
+    m.position.set(Math.sin(t*4.2+s*0.7+w.ph)*rise*(1.2+s*0.5)*w.sc*0.35,y,
+     -bend*w.segGap*4-s*w.segGap*rise*0.45-hs*0.3);
+    m.rotation.set(-0.14*rise+Math.sin(t*3+s*0.5)*0.12,wig*0.35*k,Math.sin(t*3.6+s*0.5)*0.3*k);
+   }
+   w.jaw.rotation.z+=dt*(w.st==='rear'?7:1.5);
+  }
+ }
+}
 // ---------- projectiles ----------
 const shellGeo=new THREE.SphereGeometry(0.55,8,6);
 const bombGeo=new THREE.SphereGeometry(0.9,8,6);
@@ -2258,14 +2524,30 @@ function popBombAt(x,y,z,vx,vz){
 // Levels with `barrage:N` mark a grid square every N seconds: a red zone paints the
 // street, a klaxon sounds for 3.4 s, then five shells fall in it. Standing still is
 // death, so the rampage keeps moving instead of camping one corner.
+// R18: the barrage zone was a plain ring with nothing in it. It is a HATCHED danger plate
+// now (diagonal hazard stripes on a canvas texture) with a spinning inner reticle.
+function hazardTexture(){
+ const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+ x.clearRect(0,0,256,256);
+ x.save();x.beginPath();x.arc(128,128,126,0,6.283);x.clip();
+ x.fillStyle='rgba(255,70,30,.20)';x.fillRect(0,0,256,256);
+ x.strokeStyle='rgba(255,150,60,.55)';x.lineWidth=13;
+ for(let i=-256;i<512;i+=42){x.beginPath();x.moveTo(i,0);x.lineTo(i+256,256);x.stroke();}
+ x.restore();
+ const t=new THREE.CanvasTexture(c);return t;
+}
+const HAZ=hazardTexture();
 const zones=[];
 for(let i=0;i<3;i++){
  const g=new THREE.Group();
  const ring=new THREE.Mesh(new THREE.RingGeometry(0.88,1,44).rotateX(-Math.PI/2),
   new THREE.MeshBasicMaterial({color:0xff4422,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
  const disc=new THREE.Mesh(new THREE.CircleGeometry(0.88,36).rotateX(-Math.PI/2),
-  new THREE.MeshBasicMaterial({color:0xff5522,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false}));
- g.add(ring);g.add(disc);g.position.y=0.22;g.visible=false;scene.add(g);zones.push({g,ring,disc,used:false});
+  new THREE.MeshBasicMaterial({color:0xffffff,map:HAZ,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false}));
+ const ret=new THREE.Mesh(new THREE.RingGeometry(0.30,0.36,4,1).rotateX(-Math.PI/2),
+  new THREE.MeshBasicMaterial({color:0xffd06a,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+ ret.position.y=0.03;
+ g.add(ring);g.add(disc);g.add(ret);g.position.y=0.22;g.visible=false;scene.add(g);zones.push({g,ring,disc,ret,used:false});
 }
 let barrages=[],barrageT=0;
 function incomingShell(tx,tz){
@@ -2295,12 +2577,17 @@ function updateBarrage(dt){
   b.zn.g.position.set(b.x,0.22,b.z);
   b.zn.g.scale.setScalar(b.r*(0.55+0.45*k));
   const pulse=0.35+0.45*Math.abs(Math.sin(b.t*11));
-  b.zn.ring.material.opacity=pulse;b.zn.disc.material.opacity=0.10+0.14*k;
+  b.zn.ring.material.opacity=pulse;b.zn.disc.material.opacity=0.42+0.3*Math.abs(Math.sin(b.t*7));
+  b.zn.ret.material.opacity=0.5+0.4*Math.abs(Math.sin(b.t*9));
+  b.zn.ret.rotation.y+=dt*2.2;                      // the reticle spins as the clock runs down
+  // R18: a countdown the player can read from across the map
+  const cd=Math.ceil(b.t);
+  if(cd!==b.cd){b.cd=cd;if(cd<=3)popup(b.x,10,b.z,String(cd),'#ff9a5a',true);}
   if(Math.random()<dt*24)sparkSys.spawn(b.x+rand(-b.r,b.r)*0.8,0.6,b.z+rand(-b.r,b.r)*0.8,0,rand(2,6),0,0.5,rand(1,2),2.4,0.7,0.3,0,0);
   if(b.t<=0){
    for(let k2=0;k2<b.n;k2++)incomingShell(b.x+rand(-b.r*0.8,b.r*0.8),b.z+rand(-b.r*0.8,b.r*0.8));
    sfx.missile();sfx.crash();
-   b.zn.g.visible=false;b.zn.used=false;b.zn.ring.material.opacity=0;b.zn.disc.material.opacity=0;
+   b.zn.g.visible=false;b.zn.used=false;b.zn.ring.material.opacity=0;b.zn.disc.material.opacity=0;b.zn.ret.material.opacity=0;
    barrages.splice(i,1);
   }
  }
@@ -2361,11 +2648,11 @@ function updateRageHUD(){
 let WAVE_PLAN=[];
 function buildWavePlan(L){
  WAVE_PLAN=[];
- const keys=['tanks','helis','jets','silos','drones','blimps'],per={};
+ const keys=['tanks','helis','jets','silos','drones','blimps','worms'],per={};
  for(const k of keys){const n=L[k]||0,a=Math.ceil(n*0.5),b=Math.ceil(n*0.3);per[k]=[a,b,Math.max(0,n-a-b)];}
  for(let w=0;w<3;w++){
-  const e={tanks:per.tanks[w],helis:per.helis[w],jets:per.jets[w],silos:per.silos[w],drones:per.drones[w],blimps:per.blimps[w]};
-  if(e.tanks+e.helis+e.jets+e.silos+e.drones+e.blimps>0)WAVE_PLAN.push(e);
+  const e={tanks:per.tanks[w],helis:per.helis[w],jets:per.jets[w],silos:per.silos[w],drones:per.drones[w],blimps:per.blimps[w],worms:per.worms[w]};
+  if(e.tanks+e.helis+e.jets+e.silos+e.drones+e.blimps+e.worms>0)WAVE_PLAN.push(e);
  }
 }
 function spawnWave(w){
@@ -2373,6 +2660,7 @@ function spawnWave(w){
  S.wave=w+1;
  spawnTanks(e.tanks);spawnHelis(e.helis);spawnJets(e.jets);spawnSilos(e.silos);spawnDrones(e.drones);
  if(e.blimps)spawnBlimps(e.blimps);
+ if(e.worms)spawnWorms(e.worms,false);
  if(w>0){
   showMsg('WAVE '+(w+1)+' — REINFORCEMENTS INBOUND',1700);sfx.wave();
   const a=$('alertChip');a.textContent='REINFORCEMENT WAVE '+S.wave+'/'+WAVE_PLAN.length;a.style.opacity=1;
@@ -2547,6 +2835,12 @@ function stompImpact(){
   const dd=Math.hypot(d.x-P.x,d.z-P.z);
   if(dd<R+7&&d.y<34){d.hp-=85;d.wob=1.5;d.flash=0.2;sparkBurst(d.x,d.y,d.z,10,0x9fe8ff);
    if(d.hp<=0)killDrone(d);}}
+ // a SLAM right on the hole shakes the worm out of the ground and cracks its armour
+ for(const w of worms){if(w.dead)continue;
+  const dd=Math.hypot(w.x-P.x,w.z-P.z);
+  if(dd<R+6){if(w.st==='burrow'){w.st='rear';w.t=0.6;w.rise=0.2;
+    shockwave(w.x,w.z,12,0xffcf90,2.6);dustBurst(w.x,1,w.z,18,12,0.5,0.44,0.36);}
+   damageWorm(w,150);}}
  if(mech&&!mech.dead&&Math.hypot(mech.x-P.x,mech.z-P.z)<R+6){
   damageMech(210);addShake(0.5);sparkBurst(mech.x,14,mech.z,18,0xffdd88);
   popup(mech.x,20,mech.z,'CRIT!',null,true);}
@@ -2816,10 +3110,12 @@ function clearEntities(){
  for(const m of marks)killMark(m);
  for(const s of silos){scene.remove(s.g);killMark(s.mk);}
  for(const d of drones)scene.remove(d.g);
+ for(const w of worms){scene.remove(w.g);killMark(w.mk);}
+ worms.length=0;
  for(const b of blimps){scene.remove(b.g);b.lamp.visible=false;}
  blimps.length=0;
  for(const z of zones){z.used=false;z.g.visible=false;z.g.scale.setScalar(1);
-  z.ring.material.opacity=0;z.disc.material.opacity=0;}
+  z.ring.material.opacity=0;z.disc.material.opacity=0;z.ret.material.opacity=0;}
  barrages.length=0;barrageT=8;
  drones.length=0;droneGate=6.5;   // a grace window at the start of every level
  silos=[];
@@ -2849,6 +3145,7 @@ function startLevel(n){
  spawnCars();spawnCivilians();spawnWave(0);
  barrageT=L.barrage?Math.max(9,L.barrage*0.55):1e9;
  if(L.mech)setTimeout(()=>{if(S.lv===n&&S.mode==='play')spawnMech();},9000);
+ if(L.titan)setTimeout(()=>{if(S.lv===n&&S.mode==='play'&&!worms.some(w=>w.boss))spawnWorms(1,true);},14000);
  applySky(L.sky||0);
  camYaw=P.yaw;camTargetYaw=P.yaw;camS.orbit=P.yaw+Math.PI;camS.dist=CAMD;camS.lift=0;
  camPos.set(P.x+Math.sin(camS.orbit)*CAMD,10.5+CAMH,P.z+Math.cos(camS.orbit)*CAMD);
@@ -2966,6 +3263,7 @@ function endlessWave(){
  if(blimps)spawnBlimps(blimps);
  if(n>=7&&n%3===1&&!mech)spawnMech();
  if(n>=3&&n%3===0)barrageT=Math.min(barrageT,3);
+ if(n>=2&&n%2===0)spawnWorms(Math.min(3,1+((n/2)|0)),false);   // R18: the nest wakes up in endless too
  S.fireGap=Math.max(0.55,1.5-n*0.06);
  // reward for surviving: cash, charge, a patch-up and a shout
  const pay=400+n*260;
@@ -3556,6 +3854,8 @@ function update(dt){
   else fireBreath(dt);
   if(P.dead)endBreath();
  }
+ // ----- R18: the worms under the streets -----
+ updateWorms(dt,t);
  // ----- R13: crowd, blimps, off-map barrage -----
  updateCivilians(dt,t,spdNow);
  updateBlimps(dt,t);
@@ -3679,7 +3979,7 @@ const mechBox={x:0,z:0,w:15,d:15,h:25,sh:1,alive:true};
 // R16: the arm lives at STREET LEVEL. 44 m back and 14 m up read as a board-game diorama;
 // 30 m back and 9 m up puts a 40 m monster in the lower half of the frame with the street
 // rushing past it — which is the whole fantasy of the game.
-const CAMH=14.5,CAMD=46;
+const CAMH=11.0,CAMD=38;   // R18: closer and lower — 46/14.5 still framed rooftops
 const camP={a:0,d:CAMD,l:0,hits:0};let camPickT=0;
 // is the straight line a->b free of buildings? (sampled; buildings are axis-ish boxes)
 function ptInBox(px,py,pz,b,pad){
@@ -3819,13 +4119,17 @@ function updateCamera(dt){
  // put 40 m of back-and-tail in the middle of the screen and hid the block you were walking
  // into; leading the lens pushes the monster into the lower third and shows the street ahead.
  const lead=4+clamp(spd,0,26)*0.5+(P.dashT>0?5:0);
- let lx=P.x+f.x*lead,lz=P.z+f.z*lead,ly=P.y*0.45+13.6;
+ let lx=P.x+f.x*lead,lz=P.z+f.z*lead,ly=P.y*0.45+15.4;
  let baseA=camYaw+Math.PI;
  if(BREATH.on){camYaw=P.yaw;camTargetYaw=P.yaw;   // swing broadside so the beam crosses the frame
   baseA=P.yaw+Math.PI+(BREATH.side||1.45)*0.78;
   lx+=Math.sin(P.yaw)*7;lz+=Math.cos(P.yaw)*7;ly-=1.0;}
  const wantD=BREATH.on?56:CAMD+(P.grounded?0:4)+(P.slamming?3:0)+(S.won?12:0)+(P.dashT>0?3:0);
  nearB.length=0;
+ // R18: risen worms join the camera's obstacle list (kept out of nearB so the building
+ // sinker never touches them) — the lens now swings or dollies out of a worm instead of
+ // ending up inside it with half the screen filled with chitin.
+ const camObs=wormBoxes.length?nearB.concat(wormBoxes):nearB;
  for(const b of BUILDINGS){
   // R15: a COLLAPSED block still leaves a waist-high slab and a rubble mound on the street, and
   // those blocked the lens just as well as a standing tower — the solver did not know about them
@@ -3858,11 +4162,11 @@ function updateCamera(dt){
   let d=0,lift=0;
   for(let k=0;k<5;k++){                       // 1.00 -> 0.60 of the ideal distance
    const dd=wantD*(1-k*0.10);
-   if(segClear(nearB,ax,ay,az,ax+hx*dd,ay+CAMH,az+hz*dd)){d=dd;break;}
+   if(segClear(camObs,ax,ay,az,ax+hx*dd,ay+CAMH,az+hz*dd)){d=dd;break;}
   }
   if(!d)for(const L of[3,6,9]){               // last resort: a small lift, never a bird's eye
    const dd=wantD*0.6;
-   if(segClear(nearB,ax,ay,az,ax+hx*dd,ay+CAMH+L,az+hz*dd)){d=dd;lift=L;break;}
+   if(segClear(camObs,ax,ay,az,ax+hx*dd,ay+CAMH+L,az+hz*dd)){d=dd;lift=L;break;}
   }
   if(!d){d=wantD*0.55;lift=8;}
   const da=Math.abs(((a-camS.orbit+Math.PI*3)%(Math.PI*2))-Math.PI);
@@ -3879,12 +4183,12 @@ function updateCamera(dt){
  const hx=Math.sin(camS.orbit),hz=Math.cos(camS.orbit);
  _want.set(lx+hx*camS.dist,ly+CAMH+camS.lift,lz+hz*camS.dist);
  // if smoothing would drag the camera through a wall, snap instead of sliding
- const snap=segClear(nearB,lx,ly,lz,_want.x,_want.y,_want.z)?Math.min(1,dt*9):Math.min(1,dt*26);
+ const snap=segClear(camObs,lx,ly,lz,_want.x,_want.y,_want.z)?Math.min(1,dt*9):Math.min(1,dt*26);
  // hard safety net: never leave the camera inside a building, and never let it HUG a wall
  // face (a tower 3 m from the lens used to fill a third of the frame on the tight levels)
  // R16: shove the lens OUT sideways instead of lifting it over the roof — lifting was what
  // turned the chase cam into a survey plane.
- const fixY=v=>{for(const b of nearB){
+ const fixY=v=>{for(const b of camObs){
    const hw=b.w/2+2.5,hd=b.d/2+2.5,top=b.h*b.sh+3;
    const dx=v.x-b.x,dz=v.z-b.z;
    if(Math.abs(dx)<hw&&Math.abs(dz)<hd&&v.y<top){
@@ -3965,6 +4269,12 @@ window.DBG={S,P,LEVELS,BUILDINGS,
  blimpWarp:()=>{if(blimps[0]){const b=blimps[0];b.x=P.x+40;b.z=P.z+26;b.ang=Math.atan2(b.z-P.z,b.x-P.x);return 'ok';}return 'none';},
  barrageNow:()=>{barrageT=0.01;return 'ok';},
  heli2:()=>({n:helis.length,drones:drones.length,tanks:tanks.length,proj:projectiles.length}),
+ worm:(n,boss)=>{spawnWorms(n||1,!!boss);return worms.length;},
+ wormNow:()=>{const w=worms.find(v=>!v.dead);if(!w)return 'none';
+  w.x=P.x+Math.sin(P.yaw)*72;w.z=P.z+Math.cos(P.yaw)*72;w.st='rear';w.t=0;w.rise=1;w.hold=1;
+  w.g.visible=true;return w.st+' hp'+Math.round(w.hp);},
+ wormInfo:()=>worms.map(w=>({st:w.st,rise:+w.rise.toFixed(2),hp:Math.round(w.hp),d:Math.round(Math.hypot(w.x-P.x,w.z-P.z)),boss:w.boss})),
+ titan:()=>{spawnWorms(1,true);const w=worms[worms.length-1];w.x=P.x+Math.sin(P.yaw)*95;w.z=P.z+Math.cos(P.yaw)*95;w.st='rear';w.t=0;w.rise=1;w.hold=1;return 'ok';},
  fps:()=>Math.round(fpsAvg),
  squash:n=>{let k=0;for(const b of BUILDINGS){if(!b.alive)continue;if(Math.hypot(b.x-P.x,b.z-P.z)>90)continue;damageBuilding(b,1e6);if(++k>=(n||6))break;}return k;},
  mesh:(k,v)=>{const m={b:bMesh,r:rMesh,pod:podMesh,ao:aoMesh,shop:shopMesh,awn:awnMesh,deb:debMesh,rub:rubMesh,sc:scorchMesh}[k];
