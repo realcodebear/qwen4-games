@@ -56,12 +56,14 @@ button.ghost{background:rgba(255,255,255,.07);color:#e8dcc0;box-shadow:none;bord
 #selWallet,#totStars{text-shadow:0 2px 6px #000}
 /* R8: 17 cards no longer fit under the header, and the LOCKED badge collided with "DEPTH 14".
    The grid is tighter and the badge sits clear of the label. */
-.lgrid{display:grid;grid-template-columns:repeat(5,206px);gap:6px;margin-top:4px}
+/* R18: 24 depths is FIVE rows plus the endless card, and the sticky footer was eating the bottom
+   of the last row. The grid tightens by a few pixels so the whole crypt fits a 720 px window. */
+.lgrid{display:grid;grid-template-columns:repeat(5,206px);gap:4px;margin-top:2px}
 /* R15: the 21-card grid pushed the button row below the fold — the select screen had NO visible way
    into a depth without knowing to click a card. The footer is sticky now and the cards are 8 px
    shorter so five rows plus the footer fit a 720 px window. */
 #selFoot{position:sticky;bottom:0;z-index:2;display:flex;gap:10px;align-items:center;justify-content:center;
- padding:12px 0 10px;margin-top:8px;background:linear-gradient(rgba(4,3,8,0),rgba(4,3,8,.92) 45%,rgba(3,2,7,.99))}
+ padding:8px 0 6px;margin-top:4px;background:linear-gradient(rgba(4,3,8,0),rgba(4,3,8,.92) 45%,rgba(3,2,7,.99))}
 #selFoot button{margin:0}
 .lv{position:relative;background:linear-gradient(#2a211d,#141017);border:1px solid rgba(240,199,94,.22);border-radius:5px;padding:3px 9px 3px 12px;cursor:pointer;transition:transform .12s,border-color .12s,box-shadow .12s;display:flex;gap:9px;align-items:center;text-align:left;box-shadow:0 4px 16px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,220,150,.08)}
 /* R12: the biome stripe. A card is now identifiable by colour alone before you read a word. */
@@ -207,7 +209,10 @@ button.ghost{background:rgba(255,255,255,.07);color:#e8dcc0;box-shadow:none;bord
 /* R17: the quest plate is one panel now and it is TALLER than the three loose strips it replaced,
    so the boss bar at 96 px landed on top of the bounty row and hid it. It clears the plate now and
    is narrower, so it reads as the boss's own bar rather than a second HUD. */
-#bossbar{position:fixed;top:150px;left:50%;transform:translateX(-50%);width:400px;z-index:6;pointer-events:none;text-align:center;
+/* R18: the boss plaque sat at 150 px, dead across the top of the arena — the thing it was
+   measuring was behind it. Boss bars live at the BOTTOM now (souls convention): the fight is in
+   the middle of the frame and nothing is covered. */
+#bossbar{position:fixed;bottom:104px;top:auto;left:50%;transform:translateX(-50%);width:400px;z-index:6;pointer-events:none;text-align:center;
  padding:7px 12px 9px;background:linear-gradient(#160f18ee,#0b0810ee);border:1px solid rgba(240,199,94,.4);border-radius:4px;
  box-shadow:0 6px 24px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,220,150,.12)}
 #bossName{font-size:14px;letter-spacing:5px;color:#f0c75e;margin-bottom:6px;text-shadow:0 2px 5px #000,0 0 14px #000}
@@ -783,18 +788,21 @@ const trailMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:
    float a=uOp*endFade*(band*(0.40+0.90*rim)+inner);
    if(a<0.004)discard;
    vec3 c=mix(uCol,vec3(1.0,0.98,0.94),0.60*rim);
-   gl_FragColor=vec4(c*(0.78+0.95*rim),a*0.50);}`});
+   /* R18: two rounds of turning the wake DOWN left the core action with no visual weight — a
+      swing was a 1 px thread of white. It comes back up a third: still an edge, but an edge you
+      can see over a torch-lit floor. */
+   gl_FragColor=vec4(c*(0.82+1.05*rim),a*0.70);}`});
 const trails=[];
 /* R14: the crescent was a 3.15 m-radius, 2.05-rad additive band at 0.50 — at this camera distance
    it was a 300 px white sickle thrown over the knight and half the room, brighter than anything
    else on screen. It is a blade wake now: shorter, narrower, and dim enough that the FOE under it
    is still readable. */
-for(let i=0;i<8;i++){const m=new THREE.Mesh(crescentGeo(1.00,2.04,30,1.50),trailMat.clone());
+for(let i=0;i<8;i++){const m=new THREE.Mesh(crescentGeo(1.00,2.10,30,1.66),trailMat.clone());
  m.rotation.order='YXZ';m.position.y=0.8;m.visible=false;scene.add(m);trails.push({m,t:0,dir:1,yaw:0});}
 function swingTrail(x,z,yaw,dir){let t=null;for(const o of trails){if(o.t<=0){t=o;break;}}if(!t)t=trails[0];
  t.m.position.set(x,0.82,z);t.dir=dir;t.yaw=yaw;t.p=0;
  t.m.rotation.y=yaw+dir*0.8;t.m.rotation.x=0.16;
- t.m.scale.set(1.0,1,1.0);t.m.material.uniforms.uOp.value=0.26;t.m.visible=true;t.t=0.20;}
+ t.m.scale.set(1.0,1,1.0);t.m.material.uniforms.uOp.value=0.34;t.m.visible=true;t.t=0.22;}
 
 /* ---------- shared textures: soft glow, contact shadow, rune ring, slash arc ---------- */
 const SHARED=new Set();
@@ -1755,7 +1763,15 @@ const ETYPES={
  // mimic: a chest that is not a chest. Paranoia: you cannot trust the floor.
  mimic:{hp:12,gold:46,r:0.6,clr:0xb07838},
  // burrower: it dives under the stone and erupts beneath you. Untargetable while buried — dodge.
- burrower:{hp:10,gold:30,r:0.55,clr:0x8a6a4a}
+ burrower:{hp:10,gold:30,r:0.55,clr:0x8a6a4a},
+ /* ---- R18: three new families. Each one breaks a rule the player has learned by depth 15 ----
+    totem:    ROOTED and harmless — and it MENDS everything around it. Fight it or the room heals.
+    ballista: it does not chase. It PLANTS, draws a line down the room and fires a rail bolt that
+              crosses the arena in a fifth of a second. Sidestep the line, never run along it.
+    chainmaul:it REELS YOU IN with a chain hook, then swings a slow overhead maul at your face. */
+ totem:{hp:14,gold:44,r:0.6,clr:0x6fdc9e},
+ ballista:{hp:11,gold:38,r:0.62,clr:0xb07c3a},
+ chainmaul:{hp:15,gold:50,r:0.68,clr:0x8874b8}
 };
 // R13: elite affixes. A handful of foes per depth come back WRONG — bigger, crowned, and one idea
 // bolted on. They pay triple and they change how you open the room.
@@ -2086,6 +2102,86 @@ function buildEnemyMesh(t){
   for(const sx of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(0.075,6,6),eM);
    e.position.set(0.17*sx,0.6,0.34);g.add(e);}
   addHpBar(g,1.35,0.85);
+ }else if(t==='totem'){
+  /* R18: BONE TOTEM — a stack of vertebrae slabs with a lit skull on top and a mending ember
+     turning above it. It never moves, so the silhouette has to say "I am the reason they live". */
+  contactShadow(g,0.66,0.026);
+  const bm=mat(0x8c8368),dm=mat(0x5f5744);
+  const plinth=new THREE.Mesh(new THREE.CylinderGeometry(0.52,0.62,0.22,8),dm);plinth.position.y=0.11;plinth.castShadow=true;g.add(plinth);
+  for(let i=0;i<4;i++){const s=0.46-i*0.055;
+   const slab=new THREE.Mesh(new THREE.BoxGeometry(s*1.7,0.3,s*1.35),i%2?bm:dm);
+   slab.position.y=0.36+i*0.32;slab.rotation.y=i*0.42;slab.castShadow=true;g.add(slab);
+   // ribs jutting out of the stack
+   for(const sx of[-1,1]){const rb=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.03,0.5,5),bm);
+    rb.position.set(0.42*sx*s*2,0.36+i*0.32,0);rb.rotation.z=Math.PI/2+0.35*sx;g.add(rb);}}
+  const skull=new THREE.Mesh(new THREE.SphereGeometry(0.27,10,8),mat(0xcfc7ac));
+  skull.position.y=1.66;skull.scale.set(1,0.9,1.1);skull.castShadow=true;g.add(skull);
+  const jm=mat(0x2a2620);
+  for(const sx of[-1,1]){const ey=new THREE.Mesh(new THREE.SphereGeometry(0.075,7,6),new THREE.MeshBasicMaterial({color:0x7bffc0}));
+   ey.position.set(0.1*sx,1.7,0.24);g.add(ey);}
+  const jaw=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.1,0.2),mat(0xb9b19a));jaw.position.set(0,1.46,0.1);g.add(jaw);
+  const ember=new THREE.Mesh(new THREE.OctahedronGeometry(0.19,0),new THREE.MeshStandardMaterial({color:0x8fffc4,emissive:0x2fd089,emissiveIntensity:1.4,roughness:0.2}));
+  ember.position.y=2.22;g.add(ember);g.userData.ember=ember;
+  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0x4fe8a4,transparent:true,opacity:0.55,depthWrite:false,blending:THREE.AdditiveBlending}));
+  halo.scale.setScalar(4.2);halo.position.y=2.22;g.add(halo);g.userData.halo=halo;
+  // the totem is rooted and easy to miss in a crowd: it lays a faint green ring on the floor
+  const fld=new THREE.Mesh(new THREE.RingGeometry(5.6,6.2,40),new THREE.MeshBasicMaterial({color:0x4fe8a4,
+   transparent:true,opacity:0.10,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  fld.rotation.x=-Math.PI/2;fld.position.y=0.05;g.add(fld);g.userData.field=fld;
+  addHpBar(g,2.75,0.95);
+ }else if(t==='ballista'){
+  /* R18: SIEGE BALLISTA — a torsion engine on a wheeled bed. It reads as machinery from above:
+     a heavy prod, a wound bow, a winch and a rail groove pointing where it will fire. */
+  contactShadow(g,0.78,0.026);
+  const wood=mat(0x5a3a20),iron=new THREE.MeshStandardMaterial({color:0x5c6270,roughness:0.5,metalness:0.5});
+  const bed=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.2,1.5),wood);bed.position.y=0.42;bed.castShadow=true;g.add(bed);
+  for(const sx of[-1,1])for(const sz of[-1,1]){
+   const w=new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.24,0.12,10),mat(0x4a3018));
+   w.position.set(0.34*sx,0.24,0.55*sz);w.rotation.z=Math.PI/2;w.castShadow=true;g.add(w);}
+  const post=new THREE.Mesh(new THREE.BoxGeometry(0.24,0.85,0.24),wood);post.position.y=0.9;post.castShadow=true;g.add(post);
+  const prod=new THREE.Mesh(new THREE.BoxGeometry(1.5,0.11,0.16),wood);prod.position.set(0,1.24,0.1);prod.castShadow=true;g.add(prod);
+  const bowM=mat(0x3e2a16);
+  for(const sx of[-1,1]){const limb=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.1,0.72),bowM);
+   limb.position.set(0.72*sx,1.24,-0.12);limb.rotation.y=0.5*sx;g.add(limb);}
+  const stringM=new THREE.MeshBasicMaterial({color:0xd8c9a0});
+  const str=new THREE.Mesh(new THREE.BoxGeometry(1.42,0.02,0.02),stringM);str.position.set(0,1.24,-0.32);g.add(str);
+  const boltM=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,1.1,6),iron);
+  boltM.position.set(0,1.3,0.3);boltM.rotation.x=Math.PI/2;g.add(boltM);g.userData.loaded=boltM;
+  const tip=new THREE.Mesh(new THREE.ConeGeometry(0.11,0.3,5),iron);tip.position.set(0,1.3,0.9);tip.rotation.x=Math.PI/2;g.add(tip);
+  const winch=new THREE.Mesh(new THREE.TorusGeometry(0.17,0.045,5,10),iron);winch.position.set(0,0.66,-0.62);winch.rotation.y=Math.PI/2;g.add(winch);
+  const shieldM=mat(0x53493c);
+  for(const sx of[-1,1]){const sh=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.44,0.7),shieldM);
+   sh.position.set(0.32*sx,0.66,0.36);sh.rotation.y=0.2*sx;g.add(sh);}
+  addHpBar(g,2.05,0.95);
+ }else if(t==='chainmaul'){
+  /* R18: GRIM CHAINMAUL — a hunched iron brute. The maul is bigger than he is, and a coil of
+     chain hangs off the hip because the hook is the first thing that happens to you. */
+  contactShadow(g,0.76,0.026);
+  /* R18: the first pass rendered as a pale lilac marshmallow — metalness under the room
+     environment lifts a mid-grey to the brightest value in the room. Dark iron, less metal. */
+  const iron=new THREE.MeshStandardMaterial({color:0x3c3a46,roughness:0.56,metalness:0.42});
+  const cloth=mat(0x2b2236);
+  const body=new THREE.Mesh(new THREE.BoxGeometry(0.74,0.8,0.5),cloth);body.position.y=1.0;body.castShadow=true;g.add(body);
+  const plate=new THREE.Mesh(new THREE.BoxGeometry(0.8,0.34,0.56),iron);plate.position.y=1.26;plate.castShadow=true;g.add(plate);
+  for(const sx of[-1,1]){const p=new THREE.Mesh(new THREE.SphereGeometry(0.24,9,7),iron);p.position.set(0.48*sx,1.3,0);g.add(p);}
+  const helm=new THREE.Mesh(new THREE.SphereGeometry(0.26,10,8),iron);helm.position.y=1.66;helm.scale.set(1,0.86,1.05);helm.castShadow=true;g.add(helm);
+  const vis=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.09,0.1),new THREE.MeshBasicMaterial({color:0xffa03c}));vis.position.set(0,1.66,0.24);g.add(vis);
+  const hornM=mat(0xcfc3a2);
+  for(const sx of[-1,1]){const h=new THREE.Mesh(new THREE.ConeGeometry(0.08,0.36,6),hornM);
+   h.position.set(0.24*sx,1.86,0);h.rotation.z=-0.7*sx;g.add(h);}
+  // the maul: a shaft in the right hand, a spiked head
+  const arm=new THREE.Mesh(new THREE.BoxGeometry(0.18,0.6,0.18),iron);arm.position.set(0.5,1.0,0.16);arm.rotation.x=-0.5;g.add(arm);
+  const shaft=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,1.15,6),mat(0x4a3520));
+  shaft.position.set(0.56,1.2,0.42);shaft.rotation.x=-0.9;shaft.castShadow=true;g.add(shaft);
+  const head=new THREE.Mesh(new THREE.BoxGeometry(0.46,0.46,0.46),iron);head.position.set(0.56,1.62,0.86);head.castShadow=true;g.add(head);
+  for(let i=0;i<4;i++){const a=i/4*6.283;const sp=new THREE.Mesh(new THREE.ConeGeometry(0.08,0.26,5),iron);
+   sp.position.set(0.56+Math.cos(a)*0.2,1.62,0.86+Math.sin(a)*0.2);sp.rotation.set(Math.PI/2,0,-a);g.add(sp);}
+  g.userData.maul=head;
+  // the chain coil at the hip
+  for(let i=0;i<3;i++){const c=new THREE.Mesh(new THREE.TorusGeometry(0.16-i*0.02,0.032,5,9),iron);
+   c.position.set(-0.42,0.86-i*0.13,0.1);c.rotation.x=Math.PI/2+i*0.3;g.add(c);}
+  for(const sx of[-1,1]){const l=new THREE.Mesh(new THREE.BoxGeometry(0.22,0.55,0.22),iron);l.position.set(0.22*sx,0.28,0);g.add(l);}
+  addHpBar(g,2.2,1.0);
  }else{ // skeleton, archer, knight — humanoid
   const big=1;const skel=t==='skeleton'||t==='archer';
   /* R12: a skeleton was 0xd8d2c0 — BRIGHTER than the knight's plate in every biome, so the Bone
@@ -2161,7 +2257,7 @@ function spawnEnemy(t,x,z,hpMul,spdMul,delay,elite){
   spd0:(t==='knight'?2.4:t==='golem'?1.7:t==='archer'?3:t==='skeleton'?3.2:t==='slimeking'?3:
       t==='wraith'?3.9:t==='bomber'?2.3:t==='cultist'?3.2:t==='colossus'?2.1:
       t==='bulwark'?2.0:t==='splitter'?2.7:t==='necro'?3.0:t==='spitter'?2.5:t==='mimic'?4.2:
-      t==='burrower'?3.3:4.4)*spdMul*(aff&&aff.id==='frenzied'?1.55:1),
+      t==='burrower'?3.3:t==='totem'?0:t==='ballista'?2.8:t==='chainmaul'?2.7:4.4)*spdMul*(aff&&aff.id==='frenzied'?1.55:1),
   spd:0,burn:0,chill:0,burnAcc:0,lavaT:0,phased:false,guard:false,
   state:'walk',st:rnd(0.1,0.5),flash:0,hop:rnd(0,6.28),atkCd:rnd(1.4,2.8),spawnT:0.9+(delay||0),contactR:def.r,dead:false,
   dir:new THREE.Vector2(0,-1),hitCd:0,stagger:0,tel:0,telMax:1,mark:null,blinkCd:0,boomed:false,
@@ -2194,11 +2290,45 @@ const bolts=[];
   halo.scale.setScalar(1.5);halo.visible=false;grp.add(halo);
   bolts.push({mesh:grp,arrow,orb,halo,vel:new THREE.Vector3(),life:0});}
 }
-function fireBolt(x,z,tx,tz,spd,hexy){for(const b of bolts){if(b.life>0)continue;
+/* R18: the rail line and the chain hook. Both are long thin tells lying on the floor; they are
+   pooled once and reused by the ballista and the chainmaul. */
+const railTex=cvTex(128,(g,S)=>{const gr=g.createLinearGradient(0,0,S,0);
+ gr.addColorStop(0,'rgba(255,255,255,0)');gr.addColorStop(0.12,'rgba(255,255,255,0.85)');
+ gr.addColorStop(0.88,'rgba(255,255,255,0.85)');gr.addColorStop(1,'rgba(255,255,255,0)');
+ g.fillStyle=gr;g.fillRect(0,S*0.34,S,S*0.32);
+ g.globalAlpha=0.9;g.fillStyle='#ffffff';g.fillRect(0,S*0.47,S,S*0.06);});
+const railPool=[];
+for(let i=0;i<8;i++){
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:railTex,color:0xff5a2a,
+  transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+ m.rotation.x=-Math.PI/2;m.visible=false;m.renderOrder=3;scene.add(m);
+ railPool.push({m,t:0,dur:1,x:0,z:0,ang:0,len:10,w:0.6});}
+function addRail(x,z,ang,len,w,clr,dur){
+ for(const r of railPool){if(r.t>0)continue;
+  r.t=dur;r.dur=dur;r.x=x;r.z=z;r.ang=ang;r.len=len;r.w=w||0.6;
+  r.m.material.color.setHex(clr||0xff5a2a);r.m.visible=true;return r;}
+ return null;}
+function updateRails(dt){
+ for(const r of railPool){if(r.t<=0)continue;r.t-=dt;
+  r.m.position.set(r.x+Math.sin(r.ang)*r.len/2,0.07,r.z+Math.cos(r.ang)*r.len/2);
+  r.m.rotation.z=-r.ang;
+  const k=r.t/r.dur;
+  r.m.scale.set(r.w,r.len,1);
+  r.m.material.opacity=(0.30+0.34*Math.abs(Math.sin(nowT*0.026)))*Math.min(1,k*3);
+  if(r.t<=0){r.m.visible=false;r.m.material.opacity=0;}}}
+// R18: the chainmaul hooks you. The reel is short and you keep aiming, but you cannot walk away.
+const PULL={t:0,x:0,z:0,src:null};
+function hookPlayer(e){PULL.t=0.42;PULL.x=e.pos.x;PULL.z=e.pos.z;PULL.src=e;
+ shake=Math.max(shake,0.34);floatText('HOOKED',P3.pos.x,2.0,P3.pos.z,'#c8a8ff');sfx.tele();}
+function fireBolt(x,z,tx,tz,spd,hexy,big){for(const b of bolts){if(b.life>0)continue;
  const d=new THREE.Vector3(tx-x,0,tz-z).normalize();
  b.arrow.visible=!hexy;b.orb.visible=!!hexy;b.halo.visible=!!hexy;
  b.mesh.position.set(x,1.1,z);b.mesh.lookAt(x+d.x,1.1,z+d.z);b.mesh.rotateX(Math.PI/2);
  b.mesh.visible=true;b.vel.copy(d).multiplyScalar(spd||9.5);b.life=hexy?3:3;if(hexy)b.hex=true;else b.hex=false;
+ /* R18: a ballista rail bolt is a spear, not an arrow — heavier, faster, longer-lived, and it
+    leaves a wake of sparks so you can read the lane it is travelling down. */
+ b.big=!!big;b.mesh.scale.setScalar(big?2.4:1);
+ if(big){b.life=4;b.vel.multiplyScalar(1);b.mesh.position.y=1.15;}
  if(hexy)burst(sparks,x,1.1,z,6,{r:1.1,g:0.4,b:1.5,sp0:1,sp1:3,sz0:1.2,sz1:2.8,l0:0.15,l1:0.35,grav:1});
  return;}}
 /* ---------- R13: bile globs and the pools they leave ----------
@@ -2340,6 +2470,37 @@ const trapTellTex=cvTex(128,(g,S)=>{const R=S/2,gr=g.createRadialGradient(R,R,0,
  gr.addColorStop(0.74,'rgba(255,255,255,0.85)');gr.addColorStop(0.88,'rgba(255,255,255,0.22)');
  gr.addColorStop(1,'rgba(255,255,255,0)');
  g.fillStyle=gr;g.fillRect(0,0,S,S);});
+const spearBedTex=cvTex(128,(g,S)=>{g.clearRect(0,0,S,S);
+ const gr=g.createLinearGradient(0,0,0,S);
+ gr.addColorStop(0,'rgba(255,120,40,0)');gr.addColorStop(0.5,'rgba(255,150,60,0.85)');gr.addColorStop(1,'rgba(255,120,40,0)');
+ g.fillStyle=gr;g.fillRect(0,0,S,S);});
+// signed distance from a point to a spear lane (the lane runs along h.ang through h.x,h.z)
+function distToLane(h,x,z){const dx=x-h.x,dz=z-h.z;return dx*Math.cos(h.ang)-dz*Math.sin(h.ang);}
+function addSpearLine(hx,hz,i,n){
+ const hor=Math.random()<0.5;                        // a lane along x, or along z
+ const ang=hor?Math.PI/2:0;
+ const len=Math.min(hx,hz)*(hor?1.55:1.5);
+ const off=rnd(-0.45,0.45);
+ const cx=hor?rnd(-hx*0.35,hx*0.35):off*hx*0.7;
+ const cz=hor?off*hz*0.7:rnd(-hz*0.35,hz*0.35);
+ const g=new THREE.Group();g.position.set(cx,0,cz);g.rotation.y=ang;world.add(g);
+ // the groove: a dark slot in the stone with iron lips
+ const slot=new THREE.Mesh(new THREE.PlaneGeometry(0.62,len),new THREE.MeshStandardMaterial({color:0x2b2622,roughness:0.85,metalness:0.3}));
+ slot.rotation.x=-Math.PI/2;slot.position.y=0.035;g.add(slot);
+ const lipM=new THREE.MeshStandardMaterial({color:0x5c5348,roughness:0.6,metalness:0.6});
+ for(const sx of[-1,1]){const lip=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.1,len),lipM);
+  lip.position.set(0.36*sx,0.05,0);lip.receiveShadow=true;g.add(lip);}
+ // the tell: a long soft heat glow down the groove (light, not a vector shape — R17)
+ const tell=new THREE.Mesh(new THREE.PlaneGeometry(2.0,len),new THREE.MeshBasicMaterial({map:spearBedTex,
+  color:0xff8a3c,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
+ tell.rotation.x=-Math.PI/2;tell.position.y=0.075;g.add(tell);
+ const sm=new THREE.MeshStandardMaterial({color:0x6d7480,roughness:0.46,metalness:0.62,flatShading:true});
+ const spikes=[];const NS=9;
+ for(let k=0;k<NS;k++){const s=new THREE.Mesh(coneGeoHz,sm);
+  s.position.set(rnd(-0.12,0.12),0.02,(k/(NS-1)-0.5)*len*0.94);
+  s.scale.set(1.5,0.3,1.5);s.rotation.set(rnd(-0.08,0.08),rnd(0,6),rnd(-0.08,0.08));
+  s.castShadow=true;g.add(s);spikes.push(s);}
+ hazards.push({kind:'spear',x:cx,z:cz,ang,len,r:0.85,g,tell,spikes,t:rnd(1.4,3.6),state:'idle',hitP:false,hitF:[],phase:i*0.7});}
 function addSpikeTrap(x,z){
  const g=new THREE.Group();g.position.set(x,0,z);world.add(g);
  const rim=new THREE.Mesh(rimGeo,new THREE.MeshStandardMaterial({color:0x5c5348,roughness:0.55,metalness:0.7}));
@@ -2524,6 +2685,11 @@ function buildHazards(hx,hz,n){
   // the ember biome is full of open lava; everywhere else the traps are mechanical
   if(BIO.id==='ember'&&i%2===0)addLavaPool(s.x,s.z);else addSpikeTrap(s.x,s.z);}
  }
+ /* R18: GRAVE SPEARS — a LINE trap. Every other hazard in the crypt is a disc you can walk around
+    from any side; a spear bed is a groove in the floor that erupts along its whole length, so the
+    room gets lanes you have to cross rather than islands you orbit. */
+ const spn=(LV.def&&LV.def.sp)|0;
+ for(let i=0;i<spn;i++)addSpearLine(hx,hz,i,spn);
  // R8: rolling mills (levels marked with `roll`)
  const rl=LV.def&&LV.def.roll?LV.def.roll:0;
  for(let i=0;i<rl;i++){
@@ -2547,6 +2713,38 @@ function updateHazards(dt){
      if(e.lavaT<=0){e.lavaT=1.4;hurtEnt(e,1,rnd(-0.3,0.3),rnd(-0.3,0.3));}}}
    continue;}
   if(h.kind==='roller'){updateRoller(h,dt);continue;}
+  /* R18: GRAVE SPEARS. Same three-beat language as the plate traps (idle -> glowing warn -> erupt)
+     but along a lane, so the danger is a line you must cross, not a disc you must circle. */
+  if(h.kind==='spear'){
+   h.t-=dt;
+   const near=Math.abs(distToLane(h,P3.pos.x,P3.pos.z));
+   if(h.state==='idle'){
+    h.tell.material.opacity=0.06+0.05*Math.sin(h.t*3+h.phase);
+    for(const s of h.spikes)s.scale.y=Math.max(0.30,s.scale.y-dt*2.2);
+    if(h.t<=0){h.state='warn';h.t=0.72;h.hitP=false;h.hitF.length=0;sfx.tele();}
+   }else if(h.state==='warn'){
+    const k=1-Math.max(0,h.t)/0.72;
+    h.tell.material.opacity=0.40+0.45*Math.abs(Math.sin(h.t*24));
+    h.tell.scale.x=0.7+0.5*k;
+    for(const s of h.spikes)s.scale.y=0.30+k*0.22;
+    if(h.t<=0){h.state='up';h.t=0.34;sfx.spike();shake=Math.max(shake,0.2);
+     for(let q=0;q<7;q++){const f=(q/6-0.5)*h.len*0.9;
+      const px=h.x+Math.sin(h.ang)*f,pz=h.z+Math.cos(h.ang)*f;
+      burst(puffs,px,0.2,pz,3,{r:0.32,g:0.29,b:0.26,sp0:1,sp1:3.5,sz0:2,sz1:4,l0:0.22,l1:0.45,grav:3});
+      if(q%2)sparks.spawn(px,0.3,pz,rnd(-1,1),rnd(1,3),rnd(-1,1),1.6,0.8,0.2,rnd(1.2,2.4),rnd(0.2,0.45),5);}}
+   }else if(h.state==='up'){
+    h.tell.material.opacity=0.85;
+    for(const s of h.spikes)s.scale.y=Math.min(1.9,s.scale.y+dt*11);
+    if(near<h.r&&!h.hitP){h.hitP=true;damagePlayer(h.x,h.z);}
+    for(const e of ents){if(e.dead||e.spawnT>0||e.def.boss||h.hitF.indexOf(e)>=0)continue;
+     if(Math.abs(distToLane(h,e.pos.x,e.pos.z))<h.r+e.contactR*0.5){h.hitF.push(e);hurtEnt(e,1,rnd(-0.4,0.4),rnd(-0.4,0.4));}}
+    if(h.t<=0){h.state='down';h.t=0.55;}
+   }else{
+    h.tell.material.opacity=Math.max(0,h.tell.material.opacity-dt*2);
+    for(const s of h.spikes)s.scale.y=Math.max(0.30,s.scale.y-dt*1.8);
+    if(h.t<=0){h.state='idle';h.t=rnd(2.6,5.2)-Math.min(1.6,LV.idx*0.1);}
+   }
+   continue;}
   // spike trap: idle -> warn (ring fills) -> erupt (hurts) -> retract
   h.t-=dt;
   if(h.state==='idle'){
@@ -2653,7 +2851,12 @@ function levelDef(i){ // i is 0-based
   {n:'The Charnel Pit',e:{mimic:3,skeleton:4}},
   {n:'The Acid Warren',e:{spitter:3,slime:4,archer:2}},         // it shells the ground: keep moving
   {n:'The Underthing',e:{burrower:3,bat:4,wraith:2}},           // it goes under the stone
-  {n:'The Vault of Kings',e:{golem:1,mimic:2,spitter:2,bomber:2},boss:1} // a golem, and the vault is mined
+  {n:'The Vault of Kings',e:{golem:1,mimic:2,spitter:2,bomber:2},boss:1}, // a golem, and the vault is mined
+  /* ---- R18: four more depths, each one built around a NEW family and a NEW rule ---- */
+  {n:'The Chained Choir',e:{chainmaul:2,skeleton:4,bat:3}},      // something drags you into the swing
+  {n:'The Siege Yard',e:{ballista:3,knight:2,bulwark:2},sp:3},   // lanes across the yard + grave spears
+  {n:'The Mending Vault',e:{totem:2,knight:3,archer:2}},         // kill the totems or nothing stays dead
+  {n:'The Iron Choir',e:{chainmaul:2,ballista:2,totem:1,bomber:2},sp:2} // everything at once
  ];
  if(i<L.length)return L[i];
  const k=i-L.length+1;
@@ -2666,13 +2869,18 @@ function levelDef(i){ // i is 0-based
   // R13: the new families join the endless rotation
   {mimic:2+(k>>2),skeleton:3+k,bomber:k%2,spitter:1+(k>>1)},
   {spitter:2+(k>>1),slime:4+k,archer:2+(k>>1),burrower:k%2},
-  {burrower:2+(k>>1),bat:3+k,wraith:2+(k>>1),mimic:k%2}],
+  {burrower:2+(k>>1),bat:3+k,wraith:2+(k>>1),mimic:k%2},
+  // R18: the new families join the endless rotation, and so do the grave spears
+  {chainmaul:1+(k>>2),totem:k%2,skeleton:4+k,bat:2+(k>>1),sp:k%2},
+  {ballista:2+(k>>1),bulwark:2+(k>>1),knight:k>>1,sp:k%2?1:0},
+  {totem:1+(k>>2),ballista:k%2,chainmaul:k%2,necro:k%3===0?1:0,archer:2+(k>>1),sp:k%3===0?1:0}],
  c=Object.assign({},mix[k%mix.length]);
  const roll=c.roll|0;delete c.roll;         // `roll` is a level flag, never an enemy type
+ const sp=c.sp|0;delete c.sp;               // R18: grave-spear traps are a level flag too
  for(const key in c)if(!c[key])delete c[key];
- return {n:'Endless Depths '+k,e:c,boss:c.golem||c.colossus?1:0,endless:k,roll};
+ return {n:'Endless Depths '+k,e:c,boss:c.golem||c.colossus?1:0,endless:k,roll,sp};
 }
-const NDEPTH=20;   // hand-built depths; NDEPTH+1 is the endless card
+const NDEPTH=24;   // hand-built depths; NDEPTH+1 is the endless card
 /* ---------- R9: WAVES ----------
    A depth used to be one blob of foes that died in four seconds. Now every depth is a sequence
    of 2-3 WAVES: the room empties, the floor cracks open, and a bigger, mixed company comes up out
@@ -3171,7 +3379,8 @@ function depthIcon(cv,types){
  const g=cv.getContext('2d');const W=cv.width,H=cv.height;g.clearRect(0,0,W,H);
  const cols={slime:'#58c83c',slimeking:'#38a8d8',bat:'#a878f0',skeleton:'#e8e2d0',archer:'#4aa868',knight:'#d05540',golem:'#c0a880',
   wraith:'#9ec6ff',bomber:'#e08a2a',cultist:'#b070f0',colossus:'#f0e8cc',
-  bulwark:'#8b98a8',splitter:'#9fe04a',necro:'#7fe0b0',spitter:'#9ec832',mimic:'#c98a3c',burrower:'#a8825a'};
+  bulwark:'#8b98a8',splitter:'#9fe04a',necro:'#7fe0b0',spitter:'#9ec832',mimic:'#c98a3c',burrower:'#a8825a',
+  totem:'#6fdc9e',ballista:'#c99450',chainmaul:'#a494d8'};
  const n=Math.min(3,types.length);
  types.slice(0,3).forEach((t,i)=>{
   const x=W*(i+1)/(n+1),y=H*0.56,c=cols[t]||'#fff';
@@ -3207,6 +3416,22 @@ function depthIcon(cv,types){
    g.strokeStyle='#3a2c18';g.lineWidth=1.6;
    for(let i=-1;i<2;i++){g.beginPath();g.moveTo(x+i*5,y-6);g.lineTo(x+i*5,y+8);g.stroke();}
    g.fillStyle='#e0d0a8';g.beginPath();g.moveTo(x,y-2);g.lineTo(x+13,y+1);g.lineTo(x,y+4);g.closePath();g.fill();g.fillStyle='#0a0812';}
+  else if(t==='totem'){ // R18 icon: a stack of bone slabs with a lit ember above
+   g.fillStyle='#8c8368';for(let i=0;i<3;i++)g.fillRect(x-8+i,y+8-i*6,16-i*2,5);
+   g.fillStyle='#cfc7ac';g.beginPath();g.arc(x,y-9,6,0,6.3);g.fill();
+   g.fillStyle='#0a0812';g.fillRect(x-3,y-10,2,3);g.fillRect(x+1,y-10,2,3);
+   g.fillStyle='#7bffc0';g.beginPath();g.moveTo(x,y-16);g.lineTo(x+4,y-13);g.lineTo(x,y-10);g.lineTo(x-4,y-13);g.closePath();g.fill();g.fillStyle='#0a0812';}
+  else if(t==='ballista'){ // R18 icon: a prod on a bed with a bolt along it
+   g.fillStyle='#6b4526';g.fillRect(x-11,y+2,22,5);g.fillRect(x-2,y-6,4,9);
+   g.strokeStyle='#3e2a16';g.lineWidth=2.4;g.beginPath();g.moveTo(x-10,y-6);g.lineTo(x+10,y-6);g.stroke();
+   g.strokeStyle='#d8c9a0';g.lineWidth=1.2;g.beginPath();g.moveTo(x-10,y-6);g.lineTo(x,y+1);g.lineTo(x+10,y-6);g.stroke();
+   g.fillStyle='#c8ccd8';g.fillRect(x-1,y-12,2,8);}
+  else if(t==='chainmaul'){ // R18 icon: a horned helm with a spiked maul head
+   g.fillStyle='#5d5a68';g.beginPath();g.arc(x-3,y+1,8,0,6.3);g.fill();
+   g.fillStyle='#ffa03c';g.fillRect(x-9,y-1,12,3);
+   g.fillStyle='#cfc3a2';g.beginPath();g.moveTo(x-10,y-4);g.lineTo(x-13,y-11);g.lineTo(x-6,y-6);g.closePath();g.fill();
+   g.beginPath();g.moveTo(x+4,y-4);g.lineTo(x+7,y-11);g.lineTo(x+12,y-6);g.closePath();g.fill();
+   g.fillStyle='#8a8494';g.fillRect(x+6,y+2,9,9);g.fillStyle='#0a0812';}
   else{g.fillRect(x-5,y-6,10,13);g.beginPath();g.arc(x,y-10,5,0,6.3);g.fill();
    if(t==='archer'){g.strokeStyle='#6b4a26';g.lineWidth=2;g.beginPath();g.arc(x+8,y-2,7,-1.2,1.2);g.stroke();}
    if(t==='knight'){g.fillStyle='#8a2e20';g.beginPath();g.moveTo(x-6,y-13);g.lineTo(x,y-20);g.lineTo(x+6,y-13);g.closePath();g.fill();}}
@@ -3218,7 +3443,10 @@ const DESCS=['Hopping oozes. Learn the arc.','Bats dive from above — watch the
  'Hexers fan out purple bolts. Move sideways.','Bloats detonate. Killing one still sets it off.','Wraiths blink behind you. Keep moving.','Everything at once. Chain kills.','Knights, bloats and hexers together.','The final master of the crypt.',
  'Oozes divide when killed. Two come out of every one.','Shield wall. Slash the flank or the recoil.','A bone-wright raises the dead. Kill it first.','Bone mills roll the floor. Dodge and bait.',
  /* R13: the new depths, each named after the family that makes it */
- 'Chests that bite. Bait them, or walk around them.','Toads shell the floor with acid. Keep moving.','Crawlers dive under the stone and erupt. Do not stand still.','A stone golem, and a vault full of traps.'];
+ 'Chests that bite. Bait them, or walk around them.','Toads shell the floor with acid. Keep moving.','Crawlers dive under the stone and erupt. Do not stand still.','A stone golem, and a vault full of traps.',
+ /* R18: the four new depths */
+ 'Something hooks you and drags you into the maul. Dash breaks the chain.','Ballistas draw a lane and fire through it. Grave spears split the yard.',
+ 'A totem mends everything near it. Break the totems or nothing stays dead.','Hooks, rail lanes, mending totems and bombs — the crypt at its worst.'];
 /* R9: a threat rating per depth, so the curve is legible on the select screen and you can see
    which depth is a step up from the last one. */
 function threat(i){
@@ -3330,6 +3558,7 @@ function tryDash(){
  const [ix,iz]=moveInput();
  if(ix||iz){P3.dashYaw=Math.atan2(ix,iz);}else{P3.dashYaw=P3.yaw;}
  P3.dashT=DASH_T;P3.dashCd=DASH_CD*MOD.dashCd;P3.inv=Math.max(P3.inv,0.3);P3.atkCd=Math.min(P3.atkCd,0.06);
+ if(PULL.t>0){PULL.t=0;floatText('BROKE FREE',P3.pos.x,2.1,P3.pos.z,'#9fe8ff');}
  fovKick=1;
  sfx.dash();shake=Math.max(shake,0.12);
  burst(puffs,P3.pos.x,0.4,P3.pos.z,12,{r:0.30,g:0.28,b:0.26,sp0:1,sp1:4,sz0:2.2,sz1:4.5,l0:0.25,l1:0.45,grav:2});
@@ -3487,6 +3716,15 @@ function killEnt(e){
  LV.kills=(LV.kills|0)+1;      // R14: bounty counter
  if(e.t==='bomber'&&e.state==='fuse')FUSING=Math.max(0,FUSING-1);
  e.dead=true;e.m.visible=false;if(e.mark){e.mark.t=0;e.mark.m.visible=false;e.mark=null;}
+ /* R18: whatever lane it was drawing dies with it — a rail line from a dead ballista must not
+    keep promising a shot that will never come. */
+ if(e.rail){e.rail.t=0;e.rail=null;}
+ PULL.t=0;
+ if(e.t==='totem'){ // the whole room feels the totem break
+  burst(sparks,e.pos.x,1.4,e.pos.z,34,{r:0.4,g:1.8,b:1.0,sp0:2,sp1:8,sz0:1.4,sz1:4,l0:0.3,l1:0.8,grav:5});
+  burst(puffs,e.pos.x,0.4,e.pos.z,18,{r:0.34,g:0.32,b:0.28,sp0:1,sp1:5,sz0:2.4,sz1:5,l0:0.3,l1:0.7,grav:5});
+  flash(e.pos.x,e.pos.z,4.5,0x6fffc0,0.35);shake=Math.max(shake,0.45);
+  floatText('TOTEM BROKEN',e.pos.x,2.4,e.pos.z,'#7bffc0',1);}
  /* R13: the VOLATILE elite goes off when it dies — and the blast hurts the pack as well as you,
     so a careless kill in a crowd is the dangerous thing. */
  if(e.elite&&e.elite.id==='volatile'){
@@ -3934,6 +4172,65 @@ function updateEnt(e,dt){
     burst(sparks,c.x,1,c.z,14,{r:0.4,g:1.3,b:0.9,sp0:1,sp1:4,sz0:1.4,sz1:3.4,l0:0.2,l1:0.5,grav:1});}
    else e.blinkCd=1;}
   if(e.blinkCd>0)e.blinkCd-=dt;
+ }else if(t==='totem'){ // R18: ROOTED. It cannot chase, cannot flee, and cannot be ignored.
+  mvx=0;mvz=0;
+  const ud=e.m.userData;
+  if(ud.ember){ud.ember.rotation.y+=dt*(e.tel>0?7:1.8);ud.ember.rotation.x+=dt*0.9;
+   ud.ember.position.y=2.22+Math.sin(nowT*0.004+e.hop)*0.1;
+   ud.ember.scale.setScalar(e.tel>0?1.5+0.3*Math.sin(e.tel*26):1);}
+  if(ud.halo)ud.halo.material.opacity=(e.tel>0?0.85:0.5)+0.14*Math.sin(nowT*0.005);
+  if(ud.field){ud.field.rotation.z+=dt*0.5;
+   ud.field.material.opacity=(e.tel>0?0.34:0.10)+0.05*Math.sin(nowT*0.004+e.hop);}
+  e.atkCd-=dt;
+  if(e.tel<=0&&e.atkCd<=0){
+   // only bother mending if there is something worth mending nearby
+   let worth=0;for(const o of ents){if(o.dead||o===e||o.spawnT>0)continue;
+    if(Math.hypot(o.pos.x-e.pos.x,o.pos.z-e.pos.z)<6.2&&o.hp<o.maxhp)worth=1;}
+   if(worth){e.atkCd=3.4;sfx.summon();e.telColor=0x36e08a;e.tel=0.85;e.telMax=0.85;e.pending='mend';
+    e.mark=groundMark(e.pos.x,e.pos.z,12,0x4fe8a4,0.85);e.mark.owned=true;
+    hint('THE TOTEM IS MENDING THE DEAD — BREAK IT',1100);}
+   else e.atkCd=0.8;}
+ }else if(t==='ballista'){ // R18: SIEGE. It plants, draws a lane down the room and fires through it.
+  e.hop+=dt;
+  const ud=e.m.userData;
+  if(ud.loaded)ud.loaded.position.z+=(((e.tel>0)?-0.05:0.3)-ud.loaded.position.z)*Math.min(1,dt*8);
+  // it keeps its distance and sidesteps: you have to close on it or stand off the lane
+  if(pd<7){const s=steer(e,-ux,-uz,pd);mvx=s[0]*e.spd;mvz=s[1]*e.spd;}
+  else if(pd>12){const s=steer(e,ux,uz,pd);mvx=s[0]*e.spd*0.7;mvz=s[1]*e.spd*0.7;}
+  else{mvx=-uz*e.spd*0.5*e.orbit;mvz=ux*e.spd*0.5*e.orbit;}
+  if(e.state==='plant'){ // frozen while the lane is drawn
+   mvx=0;mvz=0;
+   e.m.rotation.y+=(((e.aimAng!==undefined?e.aimAng:e.m.rotation.y))-e.m.rotation.y)*Math.min(1,dt*6);
+   if(e.rail){e.rail.t=e.rail.dur;}   // keep the lane lit for the whole wind-up
+  }else e.m.rotation.y+=((Math.atan2(ux,uz))-e.m.rotation.y)*Math.min(1,dt*4);
+  if(e.tel<=0&&e.state!=='plant'&&e.atkCd<=0&&pd>3.2&&pd<17){
+   e.atkCd=rnd(3.4,4.8);e.state='plant';e.pending='rail';
+   e.aimAng=Math.atan2(ux,uz);
+   e.telColor=0xff5a2a;e.tel=1.05;e.telMax=1.05;
+   e.mark=groundMark(e.pos.x+ux*1.4,e.pos.z+uz*1.4,3.0,0xff7a3a,1.05);e.mark.owned=true;
+   e.rail=addRail(e.pos.x,e.pos.z,e.aimAng,26,0.62,0xff5a2a,99);
+   sfx.tele();hint('RAIL LINE — STEP OFF IT',900);}
+ }else if(t==='chainmaul'){ // R18: the hook. It drags you into the swing of a maul.
+  e.hop+=dt*2;
+  const ud=e.m.userData;
+  if(ud.maul)ud.maul.rotation.y+=dt*(e.tel>0?2.5:0.4);
+  if(pd>4.2){const s=steer(e,ux,uz,pd);mvx=s[0]*e.spd;mvz=s[1]*e.spd;}
+  else{mvx=-uz*e.spd*0.4*e.orbit;mvz=ux*e.spd*0.4*e.orbit;}
+  e.m.rotation.y+=((Math.atan2(ux,uz))-e.m.rotation.y)*Math.min(1,dt*5);
+  if(e.state==='wind'){ // reeled in: it winds the overhead swing while you are glued to it
+   mvx=0;mvz=0;
+   if(ud.maul)ud.maul.position.y=1.62+Math.min(0.5,(1-e.tel/Math.max(0.01,e.telMax))*0.5);
+   if(e.tel<=0){e.state='walk';if(ud.maul)ud.maul.position.y=1.62;
+    spawnWave(e.pos.x+ux*1.5,e.pos.z+uz*1.5);
+    burst(puffs,e.pos.x+ux*1.5,0.25,e.pos.z+uz*1.5,16,{r:0.4,g:0.35,b:0.3,sp0:2,sp1:6,sz0:2.4,sz1:5,l0:0.3,l1:0.6,grav:6});
+    shake=Math.max(shake,0.5);sfx.hit();}
+  }
+  if(e.tel<=0&&e.state!=='wind'&&e.atkCd<=0&&pd>3.4&&pd<13){
+   e.atkCd=rnd(4.4,6.2);e.pending='hook';
+   e.telColor=0xc0a0ff;e.tel=0.62;e.telMax=0.62;
+   e.aimAng=Math.atan2(ux,uz);
+   e.rail=addRail(e.pos.x,e.pos.z,e.aimAng,Math.min(14,pd+2),0.4,0xb090ff,99);
+   sfx.tele();hint('CHAINMAUL — THE HOOK PULLS YOU IN',1000);}
  }else if(t==='spitter'){ // R13: the bile toad. It never closes: it shells the floor you stand on.
   e.hop+=dt*2;
   if(pd<5.5){const s=steer(e,-ux,-uz,pd);mvx=s[0]*e.spd;mvz=s[1]*e.spd;}
@@ -4156,7 +4453,44 @@ function onTelDone(e){
   e.dir.set(Math.sin(e.m.rotation.y),Math.cos(e.m.rotation.y));
   burst(puffs,e.pos.x,0.3,e.pos.z,6,{r:0.36,g:0.34,b:0.3,sp0:1,sp1:3,sz0:2.2,sz1:4.4,l0:0.2,l1:0.45,grav:3});}
  else if(p==='charge'){e.state='charge';e.st=0.55;e.dir.set(Math.sin(e.m.rotation.y),Math.cos(e.m.rotation.y));sfx.tele();}
- else if(p==='slam'){
+ /* ---- R18: the three new attacks ---- */
+ else if(p==='mend'){
+  // a mending pulse: every foe in the ring knits back together, visibly
+  let n=0;
+  for(const o of ents){if(o.dead||o===e||o.spawnT>0||o.def.boss)continue;
+   const d=Math.hypot(o.pos.x-e.pos.x,o.pos.z-e.pos.z);
+   if(d>6.2||o.hp>=o.maxhp)continue;
+   o.hp=Math.min(o.maxhp,o.hp+2);n++;
+   setTint(o,0x4fe8a4,0.9);after(0.35,()=>{if(!o.dead&&o.flash<=0&&o.tel<=0)setTint(o,null);});
+   burst(sparks,o.pos.x,0.9,o.pos.z,10,{r:0.4,g:1.6,b:0.9,sp0:0.6,sp1:2.6,sz0:1.2,sz1:3,l0:0.25,l1:0.6,grav:-2});
+   floatText('+2',o.pos.x,1.7,o.pos.z,'#7bffc0');}
+  if(n){hint('THE TOTEM MENDED '+n+' FOE'+(n>1?'S':''),1200);sfx.chain(4);}
+  // R18: the first pass flashed the WHOLE ROOM green for a third of a second. The pulse is local
+  // to the totem now; the ring and the healed foes carry the read.
+  flash(e.pos.x,e.pos.z,4.0,0x4fe8a4,0.22);
+  burst(sparks,e.pos.x,1.4,e.pos.z,20,{r:0.4,g:1.7,b:1.0,sp0:2,sp1:6,sz0:1.4,sz1:3.4,l0:0.3,l1:0.7,grav:-3});
+  e.atkCd=1.2;
+ }else if(p==='rail'){
+  e.state='walk';e.atkCd=rnd(3.2,4.4);
+  const a=e.aimAng!==undefined?e.aimAng:Math.atan2(ux0(e),uz0(e));
+  const mx=e.pos.x+Math.sin(a)*1.1,mz=e.pos.z+Math.cos(a)*1.1;
+  fireBolt(mx,mz,e.pos.x+Math.sin(a)*26,e.pos.z+Math.cos(a)*26,19,false,true);
+  if(e.rail){e.rail.t=0.16;}   // the lane snaps out with the shot
+  burst(sparks,mx,1.15,mz,14,{r:2.0,g:1.2,b:0.5,sp0:2,sp1:7,sz0:1.3,sz1:3.2,l0:0.12,l1:0.4,grav:4});
+  flash(mx,mz,2.6,0xffb060,0.22);shake=Math.max(shake,0.3);sfx.spike();
+  const ld=e.m.userData.loaded;if(ld)ld.position.z=0.3;
+ }else if(p==='hook'){
+  const a=e.aimAng!==undefined?e.aimAng:Math.atan2(ux0(e),uz0(e));
+  const dx=Math.sin(a),dz=Math.cos(a);
+  // is the player standing in the lane? then the chain takes hold
+  const rx=P3.pos.x-e.pos.x,rz=P3.pos.z-e.pos.z;
+  const along=rx*dx+rz*dz,lat=Math.abs(rx*(-dz)+rz*dx);
+  if(along>0&&lat<1.25&&P3.inv<=0){hookPlayer(e);e.state='wind';e.tel=0.72;e.telMax=0.72;
+   setTint(e,0xffa040,0.4);after(0.72,()=>{if(!e.dead&&e.tel<=0)setTint(e,null);});}
+  else floatText('MISS',e.pos.x,2.0,e.pos.z,'#c8b8ff');
+  if(e.rail)e.rail.t=0.2;
+  sfx.hit();
+ }else if(p==='slam'){
   e.state='walk';e.atkCd=3.6;e.st=0;e.m.position.y=0;sfx.hit();shake=Math.max(shake,0.6);spawnWave(e.pos.x,e.pos.z);
   burst(puffs,e.pos.x,0.3,e.pos.z,16,{r:0.4,g:0.33,b:0.25,sp0:2,sp1:5,sz0:2.8,sz1:5.5,l0:0.4,l1:0.8,grav:6});
  }
@@ -4320,7 +4654,7 @@ function updateCam(dt){
     wall 1.9 m from the lens axis — a flat pale slab down the left third of every frame fought in a
     corner. The aim point now keeps 4.2 m of air on each side; the screen-space solver only nudges
     within that, and the off-screen pips cover anything the tighter clamp drops out of shot. */
- camTarget.x=clamp(camTarget.x,-room.hx+4.2,room.hx-4.2);
+ camTarget.x=clamp(camTarget.x,-room.hx+3.0,room.hx-3.0);
  camTarget.z=clamp(camTarget.z,-room.hz+1.6,room.hz-1.6);
  // ---- screen-space framing: measure where the knight lands and pull the aim point back ----
  _fcam.aspect=innerWidth/innerHeight;
@@ -4334,7 +4668,7 @@ function updateCam(dt){
   const _dx=(_nax-_n0x)/0.5,_dz=(_nby-_n0y)/0.5;
   if(Math.abs(_dx)>0.004)camTarget.x+=clamp(_gx/_dx,-1.4,1.4);
   if(Math.abs(_dz)>0.004)camTarget.z+=clamp(_gy/_dz,-1.4,1.4);
-  camTarget.x=clamp(camTarget.x,-room.hx+4.2,room.hx-4.2);
+  camTarget.x=clamp(camTarget.x,-room.hx+3.0,room.hx-3.0);
   camTarget.z=clamp(camTarget.z,-room.hz+0.2,room.hz-0.2);
  }
  // the solver may never let the aim point wander more than a stride away from the knight
@@ -4425,6 +4759,13 @@ function loop(){
     if(cl2){cl2.rotation.x=sw*0.82;cl2.rotation.z=Math.sin(P3.runT*0.8+0.4)*0.12;}}
    P3.vel.x*=Math.max(0,1-dt*8);P3.vel.z*=Math.max(0,1-dt*8);
    P3.pos.x+=(ix/il*spd+P3.vel.x)*dt;P3.pos.z+=(iz/il*spd+P3.vel.z)*dt;
+   /* R18: the chainmaul's hook reels the knight in. Short, loud, and it costs you the escape —
+      a dash breaks it (below). */
+   if(PULL.t>0){PULL.t-=dt;
+    const dx=PULL.x-P3.pos.x,dz=PULL.z-P3.pos.z,k=Math.min(1,dt*7.5);
+    P3.pos.x+=dx*k;P3.pos.z+=dz*k;
+    if(Math.random()<0.7)sparks.spawn(P3.pos.x+rnd(-0.4,0.4),0.5,P3.pos.z+rnd(-0.4,0.4),rnd(-1,1),rnd(0,1.4),rnd(-1,1),
+     1.4,0.7,0.2,rnd(0.8,1.6),rnd(0.4,0.9),-1);}
    if(moving&&Math.random()<dt*9)burst(puffs,P3.pos.x,0.12,P3.pos.z,1,{r:0.26,g:0.24,b:0.22,sp0:0.2,sp1:0.9,sz0:2,sz1:4,l0:0.2,l1:0.4,grav:1});
   }
   P3.yaw+=(aimYaw-P3.yaw)*Math.min(1,dt*22);
@@ -4483,6 +4824,7 @@ function loop(){
   runTimers(dt);
   updateHazards(dt);
   updateGlobs(dt);updatePools(dt);   // R13: bile in the air, acid on the floor
+  updateRails(dt);                   // R18: rail lanes and chain lanes
   // enemies
   countAggro();
   for(const e of ents)updateEnt(e,dt);
@@ -4496,12 +4838,17 @@ function loop(){
   for(const b of bolts){if(b.life<=0)continue;
    b.life-=dt;b.mesh.position.addScaledVector(b.vel,dt);
    b.mesh.rotateZ(dt*14);
+   /* R18: rail bolts drag a wake so the lane reads at 60 fps */
+   if(b.big&&Math.random()<0.9)sparks.spawn(b.mesh.position.x+rnd(-0.2,0.2),b.mesh.position.y,b.mesh.position.z+rnd(-0.2,0.2),
+    rnd(-0.4,0.4),rnd(-0.2,0.4),rnd(-0.4,0.4),1.7,0.8,0.22,rnd(1.2,2.2),rnd(0.3,0.7),-1.5);
    const p=b.mesh.position;
    let dead=Math.abs(p.x)>room.hx||Math.abs(p.z)>room.hz;
    if(!dead)for(const pl of pillars){if(Math.hypot(p.x-pl.x,p.z-pl.z)<pl.r){dead=true;break;}}
    if(dead){burst(sparks,p.x,p.y,p.z,4,{r:1.4,g:1.1,b:0.4,sp0:1,sp1:3,sz0:1.2,sz1:3,l0:0.1,l1:0.3,grav:6});
     b.life=0;b.mesh.visible=false;continue;}
-   if(Math.hypot(p.x-P3.pos.x,p.z-P3.pos.z)<(b.hex?0.75:0.62)){if(b.hex)HEXES--;damagePlayer(p.x-b.vel.x,p.z-b.vel.z);b.life=0;b.mesh.visible=false;continue;}
+   if(Math.hypot(p.x-P3.pos.x,p.z-P3.pos.z)<(b.hex?0.75:b.big?0.95:0.62)){if(b.hex)HEXES--;damagePlayer(p.x-b.vel.x,p.z-b.vel.z);
+    if(b.big){shake=Math.max(shake,0.4);burst(sparks,p.x,p.y,p.z,16,{r:1.9,g:1.2,b:0.5,sp0:2,sp1:7,sz0:1.4,sz1:3.6,l0:0.15,l1:0.45,grav:6});}
+    b.life=0;b.mesh.visible=false;continue;}
    if(b.life<=0){if(b.hex)HEXES--;b.mesh.visible=false;}}
   // shockwaves
   for(const w of waves){if(w.t<=0)continue;
