@@ -425,6 +425,18 @@ const LEVELS=[
  {name:'Flatbed Run',  target:17400, time:126, wind:3.6, boxes:13, scrap:50, heavy:5, flat:1, dozer:1, copper:3, gold:2, ctr:['freight','chain']},
  {name:'Night Freight',target:21500, time:142, wind:4.8, boxes:15, scrap:56, heavy:5, flat:1, train:1, cycle:14, rival:1, rivalSteal:1,
   dozer:2, haz:4, fragile:3, jam:2, copper:4, beams:6, heat:1, ctr:['freight','cop']},
+ // ---- ROUND 23: four new shifts built around THE DEMOLISHER and the CAR WRECK ----
+ // Shift 23 introduces the swinging ball on its own. 24 puts it on the shunter line. 25 brings a
+ // SECOND jib so both sides of the yard are swept. 26 is everything at once.
+ {name:'Demolition',  target:17500, time:128, wind:4.0, boxes:13, scrap:52, heavy:5,
+  wrecker:1, cars:2, dozer:1, copper:3, gold:2, ctr:['wreck','loads']},
+ {name:'Crush Hour',  target:18600, time:132, wind:4.4, boxes:14, scrap:54, heavy:5,
+  wrecker:1, cars:3, train:1, cycle:13, jam:2, fragile:2, copper:3, ctr:['cars','wreck']},
+ {name:'Two Jibs',    target:20600, time:138, wind:4.8, boxes:14, scrap:56, heavy:5,
+  wrecker:2, cars:3, train:1, cycle:12, rival:1, rivalSteal:1, heat:1, beams:6, ctr:['cars','coil']},
+ {name:'Scrapfall',   target:23600, time:150, wind:5.0, boxes:15, scrap:60, heavy:5,
+  wrecker:2, cars:4, train:1, cycle:11, rival:1, rivalSteal:1, dozer:2, haz:4, fragile:3,
+  jam:3, copper:4, beams:8, heat:1, flat:1, ctr:['cars','wreck']},
  // round 14 also re-seasons the middle of the campaign: the coil / iron / smelter / last shifts
  // now carry copper and jammers, so shifts 13-16 are not the same yard with a bigger number.
 ];
@@ -463,6 +475,11 @@ const CTR={
  cop   :{lab:'HAUL THREE COPPER BUNDLES',       f:s=>(s.cop||0)>=3, short:'3 COPPER', p:s=>Math.min(3,s.cop||0)+'/3'},
  line  :{lab:'CLEAR THE LINE 5 TIMES',          hold:1, f:s=>(s.lineClear||0)>=5, short:'5 CLEAR', p:s=>Math.min(5,s.lineClear||0)+'/5'},
  freight:{lab:'FLATBED FREIGHT — 3 LOADS',      f:s=>(s.flat||0)>=3, short:'3 FLATBED', p:s=>Math.min(3,s.flat||0)+'/3'},
+ // ROUND 23 — the demolisher and the car wrecks each get their own contract, so the new content is
+ // worth scoring as well as dodging.
+ wreck :{lab:'NEVER STRUCK BY THE DEMOLISHER',  hold:1, f:s=>(s.wreckerHits||0)===0,
+                                       short:'UNTOUCHED', p:s=>'HITS '+(s.wreckerHits||0)},
+ cars  :{lab:'HAUL TWO CAR WRECKS',             f:s=>(s.wrecks||0)>=2, short:'2 WRECKS', p:s=>Math.min(2,s.wrecks||0)+'/2'},
  race  :{lab:'OUT-HAUL THE GRUBBER',            hold:1, f:s=>s.delivered>s.rivalKg,
                                        short:'BEAT RIVAL', p:s=>'V '+(s.delivered|0)+' / R '+(s.rivalKg|0)},
 };
@@ -1682,6 +1699,116 @@ function addDozers(n){
   dozers.push({g,x:lane[0],z:lane[1]>0?-15:15,dir:lane[1],spd:4.2+i*.9,lamp:g.userData.lamp,light:g.userData.light,cd:0});}}
 function clearDozers(){for(const d of dozers)scene.remove(d.g);dozers.length=0;}
 
+// ================= ROUND 23 — NEW CONTENT: THE DEMOLISHER =================
+// A wrecking ball on a jib that sweeps the middle of the yard on a pendulum. Unlike the shunter
+// (a ground crossing you time with the chip) and the bulldozer (a slow lane you walk around), the
+// ball is at CARRY HEIGHT: it knocks the load off the cable mid-flight, kills the chain and shoves
+// the heaps out of shape. It is the first obstacle that attacks the payload instead of the driver.
+// Everything is readable from the lens: a painted sweep arc on the dirt, a red strobe on the ball
+// and a chain you can see coming.
+// The lanes are placed on the NORTH side of the yard on purpose: the play camera lives SOUTH-WEST of
+// the hook, so a tower at +Z would stand between the lens and the subject (round 23 caught exactly
+// that — the first draft parked the ball two metres from the camera on shift 23). At -Z the jib is a
+// background silhouette and the ball still swings through the carrying lane.
+const WRK_LANES=[{x:-7.0,z:-8.2,amp:.86,len:6.6,spd:.90},{x:6.4,z:-3.0,amp:.78,len:6.2,spd:1.12}];
+const WRK_PIVOT=8.5, WRK_BALL_R=1.5;
+const wreckers=[];
+let wrkArcMat=null;
+function buildWrecker(i){
+ const L=WRK_LANES[i%WRK_LANES.length];
+ const g=new THREE.Group();g.position.set(L.x,0,L.z);
+ const towerM=new THREE.MeshStandardMaterial({color:0x55606b,roughness:.60,metalness:.55,envMapIntensity:1.0});
+ const capM=new THREE.MeshStandardMaterial({map:hazardTex,roughness:.62,metalness:.28});
+ // braced tower
+ for(const sx of [-1,1])for(const sz of [-1,1]){
+  const leg=new THREE.Mesh(new THREE.BoxGeometry(.30,WRK_PIVOT,.30),towerM);
+  leg.position.set(sx*.95,WRK_PIVOT*.5,sz*.95);leg.castShadow=true;g.add(leg);}
+ for(let y=1.8;y<WRK_PIVOT;y+=2.4){
+  for(const sz of [-1,1]){const b=new THREE.Mesh(new THREE.BoxGeometry(2.1,.13,.13),towerM);
+   b.position.set(0,y,sz*.95);g.add(b);
+   const d=new THREE.Mesh(new THREE.BoxGeometry(.11,2.4,.11),towerM);
+   d.position.set(0,y+1.2,sz*.95);d.rotation.z=.72;g.add(d);}}
+ const cap=new THREE.Mesh(new THREE.BoxGeometry(2.6,.45,2.6),capM);cap.position.y=WRK_PIVOT+.35;cap.castShadow=true;g.add(cap);
+ // the pendulum: one pivot at the head, chain + ball hanging off it
+ const arm=new THREE.Group();arm.position.set(0,WRK_PIVOT,0);g.add(arm);
+ const chain=new THREE.Mesh(new THREE.CylinderGeometry(.10,.10,L.len,6),railMat);
+ chain.position.y=-L.len*.5;arm.add(chain);
+ const ball=new THREE.Mesh(new THREE.IcosahedronGeometry(WRK_BALL_R,1),
+  new THREE.MeshStandardMaterial({color:0x3d3a38,roughness:.44,metalness:.86,envMapIntensity:1.3,map:wearTex}));
+ ball.position.y=-L.len;ball.castShadow=true;arm.add(ball);
+ // the studs that make it read as a demolition ball, not a boulder
+ const studM=new THREE.MeshStandardMaterial({color:0x8d8377,roughness:.35,metalness:.9});
+ for(let k=0;k<9;k++){const a=k*.698,y=(k%3-1)*.86,r=Math.sqrt(Math.max(.05,WRK_BALL_R*WRK_BALL_R-y*y));
+  const s2=new THREE.Mesh(new THREE.ConeGeometry(.24,.5,6),studM);
+  s2.position.set(Math.cos(a)*r,y,Math.sin(a)*r);
+  s2.lookAt(0,y,0);s2.rotateX(-Math.PI/2);s2.position.multiplyScalar(1.06);arm.add(s2);}
+ const band=new THREE.Mesh(new THREE.TorusGeometry(WRK_BALL_R*1.01,.13,6,18),capM);
+ band.rotation.x=Math.PI/2;band.position.y=-L.len;arm.add(band);
+ const beacon=new THREE.Mesh(new THREE.SphereGeometry(.24,10,8),
+  new THREE.MeshStandardMaterial({color:0xff5a3a,emissive:0xff2a10,emissiveIntensity:3.0,roughness:.25}));
+ beacon.position.set(0,-L.len+WRK_BALL_R+.28,0);arm.add(beacon);
+ const bl=new THREE.PointLight(0xff4020,0,14,2);bl.position.copy(beacon.position);arm.add(bl);
+ // the sweep band painted on the dirt — the single thing that makes the threat learnable. The ball
+ // swings in the X-Y plane, so its footprint is a band across X, not a circle.
+ if(!wrkArcMat){wrkArcMat=new THREE.MeshBasicMaterial({color:0x3a2213,transparent:true,opacity:.34,depthWrite:false});}
+ const half=L.len*Math.sin(L.amp)+WRK_BALL_R;
+ const sweep=new THREE.Mesh(new THREE.PlaneGeometry(half*2,WRK_BALL_R*2.4),wrkArcMat);
+ sweep.rotation.x=-Math.PI/2;sweep.position.set(0,.05,0);g.add(sweep);
+ const edgeM=new THREE.MeshBasicMaterial({color:0xffb020,transparent:true,opacity:.5,depthWrite:false});
+ for(const sz of [-1,1]){const e=new THREE.Mesh(new THREE.PlaneGeometry(half*2,.16),edgeM);
+  e.rotation.x=-Math.PI/2;e.position.set(0,.07,sz*WRK_BALL_R*1.2);g.add(e);}
+ g.userData={arm,ball,beacon,light:bl};
+ return g;}
+function addWreckers(n){
+ for(let i=0;i<n;i++){const L=WRK_LANES[i%WRK_LANES.length];const g=buildWrecker(i);scene.add(g);
+  wreckers.push({g,arm:g.userData.arm,ball:g.userData.ball,beacon:g.userData.beacon,light:g.userData.light,
+   x:L.x,z:L.z,len:L.len,amp:L.amp,spd:L.spd,t:i*2.1,hitCd:0,dust:0});}}
+function clearWreckers(){for(const w of wreckers)scene.remove(w.g);wreckers.length=0;}
+function wreckersOn(){return wreckers.length>0;}
+let wrkHits=0;
+function stepWreckers(dt){
+ for(const w of wreckers){
+  w.t+=dt*w.spd;w.hitCd=Math.max(0,w.hitCd-dt);
+  const a=Math.sin(w.t)*w.amp;
+  w.arm.rotation.z=a;
+  const bx=w.x+Math.sin(a)*w.len, by=WRK_PIVOT-Math.cos(a)*w.len, bz=w.z;
+  // a red strobe so it is never mistaken for scenery
+  const strobe=(Math.sin(w.t*7)>0.2)?1:0;
+  w.beacon.material.emissiveIntensity=1.2+strobe*3.4;
+  w.light.intensity=strobe*2.6;
+  // dust off the dirt at the bottom of the swing
+  w.dust-=dt;
+  if(by-WRK_BALL_R<2.6&&w.dust<=0){w.dust=.22;
+   burst(bx,.25,bz,7,[.72,.60,.44],3.4,.9,.9,1.4);}
+  if(state!=='play')continue;
+  // ---- what it can hit -----------------------------------------------------
+  const R=WRK_BALL_R+1.25;
+  const hitMag=Math.hypot(G.magX-bx,G.magY-by,G.magZ-bz)<R;
+  const ly=G.magY-1.7;
+  const hitLoad=G.held&&Math.hypot(G.magX-bx,ly-by,G.magZ-bz)<R+.35;
+  if((hitMag||hitLoad)&&w.hitCd<=0){
+   w.hitCd=2.6;
+   shake=1.0;hitStop=.08;flashAmt=Math.max(flashAmt,.6);
+   sndBump();sndHorn();sndSlam();
+   burst(bx,by,bz,44,[1,.78,.34],12,.5,.6,7);
+   burst(bx,by,bz,22,[.42,.38,.34],8,1.4,1.3,1.0);
+   ringWave(bx,.2,bz,0xff5a28,11);
+   ST.wreckerHits=(ST.wreckerHits||0)+1;wrkHits++;
+   timeLeft-=2;
+   floatText(G.held?'DEMOLISHED!  LOAD LOST  -2 s':'WRECKER!  -2 s',G.magX,G.magY+2.4,G.magZ,'#ff7a52');
+   if(G.chain){G.chain=0;G.chainT=0;document.getElementById('combo').style.display='none';}
+   if(G.held)releaseHeld(true);
+   G.pvx+=(G.magX-bx)*2.2;G.pvz+=(G.magZ-bz)*2.2;}
+  // it also shoves the heaps: scrap inside the sweep is pushed along the swing
+  for(const s of scrap){
+   if(s.held||s.delivered||s.falling)continue;
+   const p=s.mesh.position;
+   if(Math.abs(p.z-bz)>2.4)continue;
+   const dx=p.x-bx;
+   if(Math.abs(dx)<2.2&&by<3.6){p.x=THREE.MathUtils.clamp(p.x+Math.cos(a)*w.spd*.42,YARD.x0+1.5,YARD.x1-1.5);
+    p.y=.55+Math.random()*.06;
+    if(Math.abs(dx)<.9&&w.dust<=0){w.dust=.16;burst(p.x,.5,p.z,4,[.7,.58,.42],2.6,.7,.6,1.6);}}}}}
+
 // ================= ROUND 13 — NEW CONTENT =================
 // ---------- 1. THE THROUGH ROAD + THE SHUNTER: a freight train that runs the yard ----------
 // The gantry has to cross this track on almost every trip, so the train is a timing obstacle you
@@ -2146,6 +2273,10 @@ const SPECIAL_TYPES=[
  // ROUND 14: two brand-new payloads, so the yard has new DECISIONS and not just new threats.
  {id:'copper',kg:90, col:0xe07b2c, rough:.28,metal:.92,pay:2,tag:'x2 PAY'},   // copper bundle — pays double
  {id:'jam',  kg:210, col:0x59606e, rough:.45,metal:.72,jam:1,tag:'JAMMER'},   // dead electromagnet — drags the gantry
+ // ROUND 23: a crushed car. The heaviest single piece in the yard and the only one that is worth
+ // MORE than a steel coil per trip, because it is awkward: it snags, it swings wide and the
+ // demolisher's sweep arc runs right over the wreck heaps.
+ {id:'car',  kg:480, col:0x9c3742, rough:.55,metal:.42,heavy:1,tag:'CAR WRECK'},
 ];
 const SCRAP_TYPES=BASE_TYPES.concat(SPECIAL_TYPES);
 const T_BY_ID={};for(const t of SCRAP_TYPES)T_BY_ID[t.id]=t;
@@ -2240,6 +2371,28 @@ function buildScrap(type){
   const arc=new THREE.Mesh(new THREE.SphereGeometry(.2,10,8),
    new THREE.MeshStandardMaterial({color:0xff6a4a,emissive:0xff3018,emissiveIntensity:3.0,roughness:.2}));
   arc.position.set(0,-.62,0);g.add(arc);g.userData.lamp=arc;}
+ else if(type.id==='car'){ // a crushed car: squashed body, caved roof, one wheel, shattered glass
+   const body=new THREE.Mesh(new THREE.BoxGeometry(2.5,.72,1.25),m);body.position.y=.1;g.add(body);
+   const roof=new THREE.Mesh(new THREE.BoxGeometry(1.25,.5,1.15),m);
+   roof.position.set(-.12,.66,0);roof.rotation.z=.14;roof.scale.y=.7;g.add(roof);
+   const glassM=new THREE.MeshStandardMaterial({color:0x9fd6e8,roughness:.1,metalness:.4,envMapIntensity:1.7});
+   const ws=new THREE.Mesh(new THREE.BoxGeometry(.06,.42,1.0),glassM);ws.position.set(.55,.62,0);ws.rotation.z=-.4;g.add(ws);
+   const rs=ws.clone();rs.position.x=-.78;rs.rotation.z=.5;g.add(rs);
+   const hood=new THREE.Mesh(new THREE.BoxGeometry(.8,.16,1.2),m);hood.position.set(1.0,.5,0);hood.rotation.z=-.32;g.add(hood);
+   const trkM=new THREE.MeshStandardMaterial({color:0x1a1a1c,roughness:.95});
+   for(const sx of [-1,1])for(const sz of [-1,1]){
+    if(sx>0&&sz>0)continue;                        // the front wheel is gone
+    const w=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.28,10),trkM);
+    w.rotation.x=Math.PI/2;w.position.set(sx*.85,-.3,sz*.62);g.add(w);}
+   const bump=new THREE.Mesh(new THREE.BoxGeometry(.16,.3,1.3),
+    new THREE.MeshStandardMaterial({color:0xb8bcc2,roughness:.4,metalness:.8}));
+   bump.position.set(-1.28,.12,0);g.add(bump);
+   const plate=new THREE.Mesh(new THREE.BoxGeometry(.05,.22,.55),
+    new THREE.MeshStandardMaterial({color:0xdcd6c4,roughness:.7}));
+   plate.position.set(-1.36,.1,0);g.add(plate);
+   const gl=new THREE.Mesh(new THREE.OctahedronGeometry(.17,0),
+    new THREE.MeshStandardMaterial({color:0xff9a8a,emissive:0xff3a2a,emissiveIntensity:1.6,roughness:.2}));
+   gl.position.set(0,1.05,0);g.add(gl);g.userData.spark=gl;}
  else{const a=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,2.4,8),m);a.rotation.z=Math.PI/2;g.add(a);
    const d1=new THREE.Mesh(new THREE.CylinderGeometry(.6,.6,.25,10),m);d1.rotation.z=Math.PI/2;d1.position.x=-1;g.add(d1);
    const d2=d1.clone();d2.position.x=1;g.add(d2);}
@@ -2627,6 +2780,7 @@ function spawnScrap(){
  for(let i=0;i<(L.beams||0);i++)pool.push(T_BY_ID.coil);   // rolled steel superloads
  for(let i=0;i<(L.copper||0);i++)pool.push(T_BY_ID.copper); // ROUND 14: x2-pay copper bundles
  for(let i=0;i<(L.jam||0);i++)pool.push(T_BY_ID.jam);       // ROUND 14: gantry-jamming dead magnets
+ for(let i=0;i<(L.cars||0);i++)pool.push(T_BY_ID.car);      // ROUND 23: 480 kg crushed car wrecks
  hazLeft=pool.filter(t=>t.haz).length;
  // pile the scrap into heaps so the yard reads as a scrapyard and the trips have a rhythm
  // ROUND 15 — AUTHORED HEAPS. Six flat, evenly-spread clouds of the same six meshes were visual
@@ -2673,7 +2827,7 @@ function spawnScrap(){
   pile[3]++;};
  // the specials go down first so the prize / hazard heaps are guaranteed their own mound
  const special=[];
- for(const sid of ['gold','coil','copper','jam','haz','tv'])
+ for(const sid of ['car','gold','coil','copper','jam','haz','tv'])
   while(fams[sid]&&fams[sid].length)special.push(fams[sid].pop());
  for(let i=0;i<special.length;i++)place(special[i],i%6);
  for(const fid of famIds){
@@ -2696,7 +2850,7 @@ function startLevel(i,isEndless){
  applyLook(isEndless?7:(LOOK_MAP[i%LOOK_MAP.length]!==undefined?LOOK_MAP[i%LOOK_MAP.length]:5));
  timeLeft=L.time;target=L.target;delivered=0;score=0;wave=1;wind=L.wind;windPhase=0;
  hazLeft=hazDone=0;care=1;gustWarn=0;gustMul=1;gustNext=L.gust?9+Math.random()*6:1e9;gustT=0;
- ST={loads:0,drops:0,maxChain:0,gold:0,big:0,bigMax:0,crt:0,haz:0,hazStart:0,burns:0,bull:0,trainHits:0,rivalKg:0,delivered:0,cop:0,lineClear:0};playT=0;milestone=1;
+ ST={loads:0,drops:0,maxChain:0,gold:0,big:0,bigMax:0,crt:0,haz:0,hazStart:0,burns:0,bull:0,trainHits:0,rivalKg:0,delivered:0,cop:0,lineClear:0,wreckerHits:0,wrecks:0};playT=0;milestone=1;
  resetTrain(L.train||0);
  resetRival(L.rival||0);
  resetFlat(L.flat||0);
@@ -2712,6 +2866,7 @@ function startLevel(i,isEndless){
  ctrList=(L.ctr||[]).map(id=>({id,done:false,el:null}));
  for(const c of containers)scene.remove(c.mesh);containers.length=0;
  clearDozers();addDozers(L.dozer||0);
+ clearWreckers();addWreckers(L.wrecker||0);
  heapGroup.clear();
  addContainers(L.boxes);
  spawnScrap();
@@ -2758,6 +2913,8 @@ function levelBrief(L){
  if(L.fragile)bits.push('CRTs shatter if you swing them');
  if(L.haz)bits.push('gas bottles go in the ORANGE skip, not the truck');
  if(L.dozer)bits.push('a bulldozer is working the yard');
+ if(L.wrecker)bits.push('the DEMOLISHER swings here — do not carry under it');
+ if(L.cars)bits.push('CAR WRECKS = 480 kg each');
  if(L.heat)bits.push('THE COIL COOKS — lift early, it browns out');
  if(L.beams)bits.push('rolled steel coils = 520 kg superloads');
  if(L.train)bits.push('THE SHUNTER runs the track — watch the crossing lamps');
@@ -3441,7 +3598,7 @@ function deliver(s,pad){
   if(t.pay){kg*=t.pay;ST.cop=(ST.cop||0)+1;}
   kg=Math.round(kg*mult*pMul);delivered+=kg;ST.loads++;
   if(bull){ST.bull++;timeLeft+=1.5;slowT=Math.max(slowT,.26);}
-  if(t.gold)ST.gold++;if(kg>=300)ST.big++;if(t.fragile)ST.crt++;
+  if(t.gold)ST.gold++;if(kg>=300)ST.big++;if(t.fragile)ST.crt++;if(t.id==='car')ST.wrecks=(ST.wrecks||0)+1;
   ST.bigMax=Math.max(ST.bigMax,kg);
   burst(truckBed.x,truckBed.y+1,truckBed.z,22,t.gold?[1,.85,.35]:[.3,1,.5],5.5,.4,.5,5);
   ringWave(truckBed.x,truckBed.y+.15,truckBed.z,t.gold?0xffd24a:0x7aff9a);
@@ -3880,7 +4037,7 @@ function loop(now){
   if(slow!==1)dt*=slow;
   if(hitStop<=0){
    const sub=3;for(let i=0;i<sub;i++)stepPhysics(dt/sub);
-   stepTrain(dt);stepRival(dt);stepFlat(dt);
+   stepTrain(dt);stepRival(dt);stepFlat(dt);stepWreckers(dt);
    timeLeft-=dt;playT+=dt;
    {const ts=Math.ceil(timeLeft);            // countdown ticks in the last 10 s
     if(ts<=10&&ts!==lastTick){lastTick=ts;if(ts>0)sndTick(ts);}}
@@ -4119,6 +4276,9 @@ requestAnimationFrame(loop);
   m.position.set(-19+Math.random()*30,.55,-13+Math.random()*26);m.rotation.y=Math.random()*6;
   scene.add(m);}}
 
+// ROUND 23: the title shot now has the demolisher in it — a jib and a studded ball against the
+// sunset is the picture of a demolition scrapyard, and it teaches the new obstacle before you play.
+addWreckers(1);
 applySkin(THREE.MathUtils.clamp(save.skin||0,0,SKINS.length-1));
 applyLook(5);   // the title screen sits in the golden hour the pitch was painted in
 showScreen('menu');
