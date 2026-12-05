@@ -19,72 +19,83 @@ par time and two bonus contracts per shift.
 * **R8** — coil heat mechanic, 4 new late shifts, magnet skins, contact shadows / oil decals / ruts.
 * **R9** — precision bullseye drops, magnet paints, auto-framing camera, curve rebuilt from measured
   bot rates, medal rating, HUD declutter, cinematic end shot.
+* **R10** — the bed finally fills with real scrap clones under a work-lamp; camera tight on the load;
+  footprint-tested edge arrows; win/lose push-in that rides with the truck; every screen keyboard
+  drivable; grade lifted out of the mud; light wire rope.
+* **R11** — bullseye ring and scoring zone made the same ellipse; hint legend fades after 14 s;
+  slow-mo + hit-stop on the final load; plates lie flat in the bed; scrap wear map no longer bleached.
 
-## Round 10 (this round) — FOCUS: full playthrough polish
+## Round 12 (this round) — FOCUS: visual quality and art direction
 
-### The 10 worst problems (screenshots + a bot playthrough of shifts 1, 3, plus win/lose/pause)
-1. **The bed load was invisible again.** R9's "3x3 grid of coloured bricks" was 0.35 units in a
-   6.2 x 9.6 m bed — the truck still looked empty at 60%. The prototype group is authored at scale
-   1.45 and the drop code overwrote that scale, so every delivered kilo was a third of its size.
-2. **The bed was a black pit.** The drop sides block the key light, so even when something landed in
-   there it was pure shadow. Nothing in the game's main feedback loop was lit.
-3. **The camera fitted the delivery pad.** The moment you picked anything up the rig pulled back to
-   ~40 m to keep the bay in frame, so the load you were hauling shrank to a speck and the shot read
-   as a map. The old .74 elevation also looked straight down: a flat diorama, no crane, no horizon.
-4. **Half-cut targets got no arrow.** `edgeArrow` only fired when the *centre* of the bay left the
-   screen, so a bed half off the right edge gave you no help at all.
-5. **The end cinematic swung the lens through the cab.** R9's orbit ended the shift inside a red
-   wall with the loaded bed in shadow, and the win panel sat dead centre on top of it anyway.
-6. **The truck froze at the win.** `truckLeaving` only advanced inside the play branch, so the
-   "pulls away" beat stopped dead the instant the panel appeared.
-7. **The grade was mud.** Vignette .20 + desaturate + a hard S-curve crushed every shadow to one
-   brown-grey; the yard had no light in it and the scrap had no metal in it.
-8. **The cable was a black stick** diagonally across the frame — a thin dark cylinder at metalness
-   .6 has nothing to reflect from that angle, and it was the single loudest line in every shot.
-9. **Panels were mouse-only.** A one-button game that makes you hunt for the mouse on the end screen
-   is not a one-button game; SPACE/ENTER on the shift board did nothing either.
-10. **No debug visibility into the bed**, which is how problems 1 and 2 survived a whole round.
+### The 10 worst problems (seen in shots of the menu, of play, and of a full bot shift + win/lose)
+1. **The delivered pile was invisible.** The bed work-lamp ran at 26 units with decay 1.6 over a 20 m
+   radius, so it blew the deck out to a flat yellow plate and ERASED the scrap sitting on it. The
+   single most important feedback in the game — "look, my haul" — was a washed-out rectangle.
+2. **Every piece of metal was black.** The whole yard is metalness .45-.95, the IBL was at .55, and
+   the base scrap colours were 1-2 stops too dark for a sunlit sky. Drums, doors and the magnet drum
+   all rendered as silhouettes; the delivered heap was literally dark.
+3. **No light in the scene.** A 1.55 hemisphere + 3.9 key + 1.22 exposure gave one value everywhere:
+   ground, crane, truck and sky all sat in the same brown band with no highlight anywhere.
+4. **The camera was a solver, not a lens.** Every frame it binary-searched a distance that fitted a
+   set of world points. Result across four consecutive test shots: a map at 34 m, then the bay out
+   of frame, then the hook clipped by the top edge, then the truck filling the screen. No two shots
+   had the same composition, and none of them were good.
+5. **The aim point trailed the hook by half a second**, which at 12.5 m/s of gantry travel shoved the
+   magnet to the frame edge every time you drove — the object you are controlling left the shot.
+6. **The horizon was never in frame.** At the old elevations the top of the frame was 10-20 degrees
+   below horizontal, so the game was a map of dirt: no sky, no sun, no atmosphere, ever.
+7. **The distant ridge ring filled the top half of the screen** with bright saturated red boulders at
+   170 m, and the mauve fog tinted everything they touched.
+8. **A cold blue counter-rim light** (added for silhouette separation) turned the plate girder — 6 m
+   from the camera — into a pale blue beam slashing diagonally across the middle of every shot.
+9. **The end cinematic shot the back of the cab.** Eye-level pitch, the truck driving out of frame at
+   5.5 m/s three seconds in, and half the panel a photograph of empty dirt. The loaded bed — the
+   thing the player earned — was never actually shown.
+10. **HUD collisions.** The chain readout sat dead centre-top, exactly where every world-space score
+    popup and the held-load tag land, so "CHAIN x6 PAY x1.96" printed straight through "110 kg /
+    TO THE TRUCK".
 
 ### Fixed
-- **The bed now fills with real scrap.** Every delivery drops a scaled clone of the very object you
-  hauled (drum, door, engine, coil, CRT…) into a 3x4x2 slot grid inside the deck, tinted and
-  tumbled at random, sized from its kg, and *measured with a Box3 so it sits ON the deck* instead of
-  guessing. Slots recycle past 16 so late shifts stay a heap, not a spill. Materials are disposed on
-  recycle and on restart.
-- **The bay is lit.** A warm work-lamp hangs over the truck bed and swells with the load
-  (16 → 42 intensity); the deck plate went from 0x2a2622 to 0x4e483e. You can now watch the pile
-  build, which is the whole point of the game.
-- **Camera: tight on the load, not on the map.** The pad is out of the fit set — it is now a soft
-  26% pull on the focus plus the arrow. Elevation dropped .74 → .60 for a three-quarter view where
-  the crane and truck have silhouettes again, the safe box widened, and the distance clamp is
-  11-21 m instead of 15.5-44. A heavy carry gets a tighter shot than an empty magnet.
-- **Arrows test the footprint.** All four corners of the bay are projected; a half-cut bay raises
-  the arrow now.
-- **Win/lose shot rewritten** as a fixed three-quarter push-in that *rides along with the truck* as
-  it leaves (the truck keeps rolling and throwing exhaust dust during the panel), and the panel moved
-  to the right third so the loaded truck stays in shot. Verified on a win and on a loss.
-- **Every screen is keyboard-drivable**: SPACE/ENTER advances (menu → shift, end → retry or next,
-  shift board → play), R restarts from anywhere, N takes NEXT, ESC walks back out.
-- **Grade lifted out of the mud**: vignette .20 → .15, desaturate removed, a value S-curve added,
-  shadows kept cool but no longer crushed; sun 3.2 → 3.9, hemi 1.25 → 1.55.
-- **Cable** is light wire rope now (0xcfc6b6, metalness .25, no shadow).
-- `DBG.stack()` reports every delivered item's scale, position and world height — the tool that
-  would have caught problem 1 in R9.
+- **Bed lamp rebuilt as a pool, not a floodlight**: 8 units, 17 m range, decay 1.7, hung at 5.6 m, and
+  it swells 11 → 24 as the load fills. The deck is a mid warm grey and the drop sides are a lit olive
+  instead of near-black, so the pile has both light and contrast to read against.
+- **Lighting re-rigged.** Key 3.9 → 5.4 hot amber, hemi dome 1.55 → 1.05 and much cooler (it is sky
+  fill now, not a second sun), ambient down, warm back-rim 1.25 → 2.1. IBL .55 → 1.05 so the metals
+  finally have a sky to reflect. Exposure 1.22 → 1.16 and a filmic highlight shoulder in the finish
+  pass, so bright surfaces roll off to warm white instead of clipping to flat yellow.
+- **Scrap palette authored at road-vehicle brightness** (can/drum/door/fridge/engine/axle/CRT all
+  lifted), delivered tints now multiply UP (1.00-1.26) instead of down, and the ground texture is
+  warm iron-ore dust with broad tonal drift instead of neutral static at 58x tiling.
+- **The auto-framing solver is GONE.** `updateCamera` now runs a hand-authored rig: one fixed
+  three-quarter angle (27 deg empty / 19 deg carrying), a fixed distance that breathes only with the
+  cable drop and tightens on heavy loads, a fixed 34% aim bias toward the delivery bay, and a lean
+  into the drive. Same composition every single time.
+- **The aim point is nearly locked on** (11*dt instead of a 0.00002 exponential) — the hook stays in
+  the middle of the frame while you drive.
+- **Pitch dropped to 27 deg and the FOV set to 50**, so the horizon, the sun haze and the ridge line
+  are in every shot. Fog pulled back to 135-340 m and warmed to 0xb0805e.
+- **Ridge ring**: cooler, lower, pushed out to 215/300 m so the haze eats it and the crane is the
+  subject again.
+- **Blue counter-rim deleted**; the girder fade now kicks in twice as fast from the trolley.
+- **Win/lose shot rewritten** as a high three-quarter crane shot that looks DOWN into the bed, and
+  the truck now eases away (1.1 m/s rising to 3.5) instead of bolting, so the loaded bed is the
+  subject for the whole time the results are read. Confetti is 2.4x bigger and thrown from over the
+  bed plus a ground-level burst; the panel moved to the right edge.
 
-## Still weak (honest, for round 11)
-- **The bullseye ring lies.** The gold ring is a circle of radius 1.32 but the real sweet spot is a
-  rectangle of half-extents .87 x 1.34. The bot still scores 0 bullseyes in 11 runs, so the headline
-  precision mechanic is effectively dead content. Match the ring to the zone (or make the zone an
-  ellipse) and make it reachable.
-- **The camera is still a top-down-ish crane cam.** The three-quarter drop helped, but with a 12 m
-  cable the drum is 6 m above the aim point and the rig still has to stand far back. A slight
-  camera roll / dolly-in on the carry would sell the weight more than any shader.
-- **The yard is still procedurally scattered** — six random mounds, no authored layouts, nothing to
-  learn. Two or three hand-placed heaps per shift would add real mastery.
-- **Delivered clones read as flat cards** when the type is a door or a panel (thin plate, small
-  tumble). Bias the rotation so plates lie at an angle instead of standing in a slot.
-- **Curve is still calibrated to a bot, not a human**, and shifts 2-9, 11-13 are interpolated rates.
-- **The bottom of the screen still stacks five widgets** (bar / prompt / coil / care / hint) and the
-  briefing toast lands mid-screen. Merge them into one cluster.
-- **No hit-stop or slow-mo on the final load**, and the music still does not react to the clock.
+## Still weak (honest, for round 13)
+- **The plate girder still crosses the frame.** It fades by distance and by |x - trolleyX|, but from
+  the new low camera it is a big rust slab through the upper third. It should probably be raised, or
+  faded out entirely beyond ~10 m and replaced with the ground shadow trace.
+- **The operator cab is a floating orange box** at the top of the frame with a white glass slab. It
+  has no relationship to the girder and reads as a stray prop; it needs a proper cab frame or to go.
+- **Delivered scrap is still dark** relative to the newly bright ground piles — the clones get the
+  tint but sit in the bed's shadow. A second small fill light inside the bed, or a slight emissive
+  lift on the deck, would finish the job.
+- **The HUD bottom is still three widgets** (progress bar / prompt / fading legend) and the top is
+  four plates. Nothing overlaps now, but there is no single visual family — one clustered console
+  would look designed rather than assembled.
+- **The sky is barely used.** At 27 deg it is a 15% strip of pale peach. Clouds, sun shafts through
+  the gantry, or birds would give the top of the frame something to say.
+- **The ground still has no authored layout** — six random mounds, no learnable landmarks per shift.
 - **No touch / gamepad.** Keyboard only.
+- **Curve is still calibrated to a bot, not a human**, and shifts 2-9, 11-13 are interpolated rates.

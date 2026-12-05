@@ -49,15 +49,22 @@ html,body{margin:0;padding:0;overflow:hidden;background:#120a06;font-family:'Tre
    coil gauge and the toast for the bottom of the screen. It is now a small dim block in the corner. */
 #hint{position:fixed;bottom:10px;left:14px;right:auto;width:216px;text-align:left;color:#a8845e;font-size:10px;letter-spacing:.6px;line-height:1.55;
  text-shadow:0 2px 3px #000;display:none;z-index:5;pointer-events:none;text-transform:uppercase;transition:opacity 1.2s}
-#combo{position:fixed;top:96px;left:50%;transform:translateX(-50%);font-size:24px;font-weight:bold;color:#8fffb0;
+/* ROUND 12: the chain readout used to sit dead centre at the top, right where every world-space
+   score popup and the held-load tag land. It now hangs off the right edge, under the sound toggle,
+   so the middle of the screen belongs to the yard again. */
+#combo{position:fixed;top:52px;right:16px;left:auto;transform:none;text-align:right;font-size:22px;font-weight:bold;color:#8fffb0;
  letter-spacing:2px;text-shadow:0 2px 0 #123f22,0 4px 14px #000;display:none;z-index:5;pointer-events:none}
 .windArrow{display:inline-block;transition:transform .3s;color:var(--amber)}
 /* round 10: the win panel used to sit dead centre, on top of the beauty shot of the loaded truck.
    It now parks on the right so the truck it is talking about stays visible. */
-#endScr .panel{align-self:flex-end;margin-right:6vw}
+#endScr .panel{align-self:flex-end;margin-right:2vw;padding:24px 34px 20px}
 @media (max-width:900px){#endScr .panel{align-self:center;margin-right:0}}
 .scr{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;
- background:radial-gradient(ellipse at 50% 40%,rgba(70,32,10,.25),rgba(8,4,2,.85));z-index:10;backdrop-filter:blur(2px)}
+ /* ROUND 12: the menu scrim was an 85%-opaque black wash over a 2px blur, so the yard behind the
+   title was an unreadable brown smear. The yard is the pitch — it now shows through, held back only
+   by a soft gradient behind the panel itself. */
+background:radial-gradient(ellipse at 50% 45%,rgba(30,14,6,.30),rgba(6,3,1,.62));z-index:10;backdrop-filter:blur(1px) saturate(1.1)}
+.scr .panel{box-shadow:0 24px 70px rgba(0,0,0,.85),0 0 0 200vmax rgba(10,5,2,.28),inset 0 1px 0 rgba(255,220,170,.25)}
 .panel{position:relative;background:linear-gradient(180deg,rgba(56,31,15,.96),rgba(22,12,6,.97));
  border:1px solid rgba(255,170,80,.45);border-radius:6px;padding:30px 48px 26px;text-align:center;color:#ffe6c4;
  box-shadow:0 24px 70px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,220,170,.25);
@@ -325,11 +332,11 @@ const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),anti
 renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.22;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.16;
 const scene=new THREE.Scene();
 // a cool dusty haze far out, so the yard stays crisp and only the skyline goes soft
-scene.fog=new THREE.Fog(0x8d7f86,120,420);
-const camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,.1,400);
+scene.fog=new THREE.Fog(0xb0805e,135,340);
+const camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.1,400);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 
 const SUN_DIR=new THREE.Vector3(-.62,.42,.44).normalize();
@@ -385,20 +392,28 @@ function skyMat(){
  const tex=new THREE.CanvasTexture(cv);tex.mapping=THREE.EquirectangularReflectionMapping;tex.colorSpace=THREE.SRGBColorSpace;
  const pm=new THREE.PMREMGenerator(renderer);pm.compileEquirectangularShader();
  scene.environment=pm.fromEquirectangular(tex).texture;
- scene.environmentIntensity=.55;
+ // ROUND 12: the metals were nearly black — every steel surface in this game is metalness .5-.95,
+ // so with a dim IBL there was nothing for them to reflect and the magnet read as a black blob.
+ scene.environmentIntensity=1.05;
  tex.dispose();pm.dispose();}
 
 // three-point rig with real colour separation: warm low key, cold sky dome, blue rim from behind
-const hemi=new THREE.HemisphereLight(0x9dc4f0,0x6d5844,1.55);scene.add(hemi);
-const amb=new THREE.AmbientLight(0x60769c,.5);scene.add(amb);
-const sun=new THREE.DirectionalLight(0xffd2a0,3.9);
+// ROUND 12 — the yard had no light IN it: a flat 1.55 dome plus a 3.9 key gave one value everywhere.
+// The dome is now much dimmer and cooler (it is sky fill, not a second sun), the key is hotter and
+// more directional, and a hard blue back-rim picks the silhouettes out of the dust.
+const hemi=new THREE.HemisphereLight(0x8fb6ef,0x6a503a,1.05);scene.add(hemi);
+const amb=new THREE.AmbientLight(0x566c92,.42);scene.add(amb);
+const sun=new THREE.DirectionalLight(0xffc890,5.4);
 sun.position.copy(SUN_DIR).multiplyScalar(70);sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
 const sc=sun.shadow.camera;sc.left=-52;sc.right=52;sc.top=44;sc.bottom=-44;sc.near=5;sc.far=170;
 sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.02;
 scene.add(sun);
-const fill=new THREE.DirectionalLight(0x6f9fe8,1.5);fill.position.set(34,24,-26);scene.add(fill);
-const rim=new THREE.DirectionalLight(0xff9a5a,1.25);rim.position.set(-10,4,-46);scene.add(rim);
+const fill=new THREE.DirectionalLight(0x5f8fe0,0.85);fill.position.set(34,24,-26);scene.add(fill);
+const rim=new THREE.DirectionalLight(0xff8a46,2.1);rim.position.set(-12,5,-46);scene.add(rim);
+// NOTE: a cool counter-rim was tried here. It looked good on the scrap but it turned the plate
+// girder — which is only 6 m from this camera — into a pale blue beam slashing across the frame,
+// so the counter-light comes from the env map and the rim above instead.
 
 // ---------- post-processing: bloom + graded finish (vignette, split-tone, grain, aberration) ----------
 const composer=new EffectComposer(renderer);
@@ -438,9 +453,18 @@ const finish=new ShaderPass({
   // them, and give the mid-tones the contrast that makes scrap read as metal.
   c=mix(c,vec3(dot(c,vec3(.33))),.02);
   c=mix(c,c*vec3(1.06,1.00,.94)+.012,1.-smoothstep(.0,.34,l));
-  c=mix(c,vec3(.035,.040,.058),1.-smoothstep(.0,.09,l)); // blacks lift into blue, never pure black
-  c=(c-.5)*1.28+.5;                                       // contrast back
-  c=mix(c,vec3(smoothstep(.02,.86,dot(c,vec3(.299,.587,.114)))),.10); // gentle S-curve on value
+  c=mix(c,vec3(.030,.038,.062),1.-smoothstep(.0,.10,l)); // blacks lift into blue, never pure black
+  // ROUND 12 — a real filmic shoulder. The old chain multiplied contrast twice and clipped every
+  // bright surface to one flat yellow, which is why the truck deck and the sunlit dirt looked like
+  // painted card. Highlights now roll off toward warm white instead of blowing out.
+  c=max(c,0.0);
+  float lum=dot(c,vec3(.2126,.7152,.0722));
+  float knee=smoothstep(.62,1.35,lum);
+  c=mix(c,c*(1.0-.34*knee)+vec3(.055,.038,.020)*knee,knee*.85);
+  c=(c-.5)*1.34+.5;                                       // contrast
+  c=mix(c,vec3(smoothstep(.015,.88,dot(c,vec3(.299,.587,.114)))),.13); // S-curve on value
+  // a touch of teal in the deep shadows only — gives the dust some depth without going monochrome
+  c=mix(c,vec3(.055,.085,.115),pow(1.-smoothstep(.0,.30,dot(c,vec3(.299,.587,.114))),2.)*.35);
   gl_FragColor=vec4(c,1.);}`});
 composer.addPass(finish);
 addEventListener('resize',()=>{composer.setSize(innerWidth,innerHeight);bloom.setSize(innerWidth,innerHeight);});
@@ -449,12 +473,19 @@ let flashAmt=0;
 // ground texture (canvas dirt)
 function dirtTexture(){
  const S=512;const cv=document.createElement('canvas');cv.width=cv.height=S;const x=cv.getContext('2d');
- x.fillStyle='#5d5b5c';x.fillRect(0,0,S,S);
+ // ROUND 12: the ground was a neutral #5d5b5c with 58x58 tiling, so under the grade it read as
+ // purple-grey television static and the yard had no floor to stand on. It is now warm iron-ore
+ // dust with far bigger, softer patches, so the eye sees ground and not noise.
+ x.fillStyle='#6a5c4e';x.fillRect(0,0,S,S);
+ for(let i=0;i<26;i++){ // very broad tonal drift — large forms beat fine speckle at 25 m
+  x.globalAlpha=.07+Math.random()*.10;
+  x.fillStyle=Math.random()<.5?'#7d6a55':'#4c4438';
+  x.beginPath();x.ellipse(Math.random()*S,Math.random()*S,60+Math.random()*150,45+Math.random()*120,Math.random()*3,0,7);x.fill();}
  // big tonal patches: cool grey, warm grit, and a couple of oil-dark stains so the ground has hue
- for(let i=0;i<44;i++){
-  x.globalAlpha=.10+Math.random()*.18;
+ for(let i=0;i<40;i++){
+  x.globalAlpha=.09+Math.random()*.15;
   const r=Math.random();
-  x.fillStyle=r<.4?'#3d3f44':r<.7?'#8e887c':'#2e2a2c';
+  x.fillStyle=r<.4?'#4a4640':r<.7?'#9a8a72':'#332b26';
   x.beginPath();x.ellipse(Math.random()*S,Math.random()*S,16+Math.random()*90,12+Math.random()*60,Math.random()*3,0,7);x.fill();}
  for(let i=0;i<26;i++){ // rust-coloured grit drifting in from the scrap heaps
   x.globalAlpha=.07+Math.random()*.10;x.fillStyle=Math.random()<.5?'#8a5a34':'#6b4a38';
@@ -471,11 +502,11 @@ function dirtTexture(){
   x.globalAlpha=.13;x.strokeStyle='#413527';x.lineWidth=6+Math.random()*8;
   x.beginPath();const y0=Math.random()*S;x.moveTo(-20,y0);
   x.bezierCurveTo(S*.3,y0+(Math.random()-.5)*70,S*.7,y0+(Math.random()-.5)*70,S+20,y0+(Math.random()-.5)*50);x.stroke();}
- const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(34,34);
- t.repeat.set(58,58);
+ const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;
+ t.repeat.set(30,30);
  t.anisotropy=8;t.colorSpace=THREE.SRGBColorSpace;return t;}
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),
- new THREE.MeshStandardMaterial({map:dirtTexture(),roughness:.96,metalness:.03,color:0xe0d3c4}));
+ new THREE.MeshStandardMaterial({map:dirtTexture(),roughness:.95,metalness:.04,color:0xbfae97}));
 ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
 
 // yard layout constants
@@ -537,14 +568,17 @@ const TROLLEY_Y=RAIL_Y+2.75;
 // two haze-layered ridge rings built from overlapping lumps (never cones — cones read as
 // placeholder geometry) plus an industrial skyline. Cool dusty violet so the warm yard is the subject.
 {const ridgeG=new THREE.IcosahedronGeometry(1,1);
- const near=new THREE.MeshStandardMaterial({color:0x41323f,roughness:1,flatShading:true});
- const far=new THREE.MeshStandardMaterial({color:0x5f4a5e,roughness:1,flatShading:true});
+ // ROUND 12: the ridge ring was bright, saturated and only 170 m out, so from the new low camera it
+ // filled the top half of every frame with red boulders. Cooler, lower, further out, and the haze
+ // eats them so the sky and the crane stay the subject.
+ const near=new THREE.MeshStandardMaterial({color:0x4b3f52,roughness:1,flatShading:true});
+ const far=new THREE.MeshStandardMaterial({color:0x6b5c70,roughness:1,flatShading:true});
  const dd=new THREE.Object3D();
  for(let ring=0;ring<2;ring++){
-  const R=ring?250:170,n=ring?20:15;
+  const R=ring?300:215,n=ring?20:15;
   const im=new THREE.InstancedMesh(ridgeG,ring?far:near,n*3);let k=0;
   for(let i=0;i<n;i++){const a=(ring?i/n*Math.PI*2+.2:i/n*Math.PI*2)+(Math.random()-.5)*.1;
-   const w=(ring?54:38)+Math.random()*40, h=(ring?10:12)+Math.random()*(ring?10:14);
+   const w=(ring?60:44)+Math.random()*44, h=(ring?11:13)+Math.random()*(ring?9:11);
    for(let j=0;j<3&&k<im.count;j++){          // three overlapping lumps make a ridge, not a spike
     const off=(j-1)*w*.40+(Math.random()-.5)*w*.2;
     const hh=h*(j===1?1:.5+Math.random()*.35);
@@ -652,8 +686,10 @@ function fadeMat(base,near,far,along){
 // dark rusted iron, not bright construction yellow: at this camera the whole web fills the top of
 // the frame, and a saturated ochre slab up there reads as an orange boat, not a crane.
 const girderSteelM=new THREE.MeshStandardMaterial({color:0x6a4a33,roughness:.74,metalness:.5,envMapIntensity:.7});
-const girderM=fadeMat(girderSteelM,1.6,5.2,[1.4,3.4]);
-const girderHazM=fadeMat(hazM,1.6,5.2,[1.4,3.4]);
+// ROUND 12: the girder was still a solid slab through the middle of the shot. It now fades out
+// twice as fast away from the trolley, so the crane reads where you are working and vanishes else.
+const girderM=fadeMat(girderSteelM,1.5,4.6,[1.0,2.5]);
+const girderHazM=fadeMat(hazM,1.5,4.6,[1.0,2.5]);
 const RAILX=[YARD.x0-3.5,TRUCK_X+3.5];
 { // runway rails along Z + support legs at both ends
  const railG=new THREE.BoxGeometry(.7,.45,46);
@@ -875,8 +911,10 @@ bedGlow.rotation.x=-Math.PI/2;bedGlow.position.set(truckBed.x,truckBed.y+.05,tru
 // ROUND 10 — the bed was a dark pit: the drop sides block the key light, so every kilo you haul
 // landed in shadow and the truck looked empty no matter what the HUD said. A warm work-lamp over
 // the bay now lights the pile as it builds, and it swells with the load.
-const bedLamp=new THREE.PointLight(0xffd7a0,26,20,1.6);
-bedLamp.position.set(truckBed.x,7.2,truckBed.z);scene.add(bedLamp);
+// ROUND 12: at 26 units the lamp blew the deck out to a flat yellow plate and ERASED the scrap
+// sitting on it — the whole reward of the game was invisible. Dimmer, tighter, and the pile reads.
+const bedLamp=new THREE.PointLight(0xffd0a0,13,17,1.7);
+bedLamp.position.set(truckBed.x,5.6,truckBed.z);scene.add(bedLamp);
 // tall beacon column over the bed: a soft volumetric shaft that fades with height and at the silhouette edge
 const beamUniforms={uT:{value:0}};
 const beacon=new THREE.Mesh(new THREE.CylinderGeometry(2.2,4.2,17,28,1,true),
@@ -1065,10 +1103,11 @@ const truck=new THREE.Group();scene.add(truck);
  for(let i=0;i<7;i++){rr.position.set(truckBed.x,2.06,-bedW.d/2+.9+i*(bedW.d-1.8)/6);rr.updateMatrix();ribs.setMatrixAt(i,rr.matrix);}
  truck.add(ribs);
  const deck=new THREE.Mesh(new THREE.PlaneGeometry(bedW.w-.15,bedW.d-.15),
-  new THREE.MeshStandardMaterial({color:0x4e483e,roughness:.92,metalness:.22}));
+  new THREE.MeshStandardMaterial({color:0x6b6355,roughness:.88,metalness:.30,envMapIntensity:.8}));
  deck.rotation.x=-Math.PI/2;deck.position.set(truckBed.x,2.065,0);deck.receiveShadow=true;truck.add(deck);
- // painted teal-green drop sides — the truck keeps its identity without being a green mat
- const wallM=new THREE.MeshStandardMaterial({color:0x253b2c,roughness:.80,metalness:.28,envMapIntensity:.5});
+ // Painted olive drop sides with a rust-primed lower band. ROUND 12: at 0x253b2c the bed was a
+ // black pit against the dust, so the delivered pile had no contrast to read against.
+ const wallM=new THREE.MeshStandardMaterial({color:0x44603f,roughness:.72,metalness:.34,envMapIntensity:.9});
  const mkWall=(w,h,d,x,y,z)=>{const m=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,2,.06),wallM);
   m.position.set(x,y,z);m.castShadow=true;truck.add(m);return m;};
  mkWall(.3,1.35,bedW.d+.6,truckBed.x-bedW.w/2-.16,2.6,0);
@@ -1118,17 +1157,21 @@ const truck=new THREE.Group();scene.add(truck);
 
 // ---------- scrap items ----------
 // the weight ladder (unchanged order/indices so old levels keep their difficulty) …
+// ROUND 12: every one of these was 1-2 stops too dark for a sunlit yard — under the golden-hour
+// key the whole heap read as black shards, including everything you had already paid for. They are
+// now authored at road-vehicle brightness so the pile in the bed and the piles on the ground both
+// read as painted, rusted metal.
 const BASE_TYPES=[
- {id:'can',  kg:30,  col:0x8d9aa6, rough:.52,metal:.55},
- {id:'drum', kg:70,  col:0x7c4526, rough:.74,metal:.28},
- {id:'door', kg:110, col:0x35606d, rough:.56,metal:.40},
- {id:'fridge',kg:170,col:0x6f7d70, rough:.68,metal:.16},
- {id:'engine',kg:240,col:0x49525f, rough:.55,metal:.72},
- {id:'axle', kg:320, col:0x86612e, rough:.52,metal:.78},
+ {id:'can',  kg:30,  col:0xa9b6c2, rough:.46,metal:.62},
+ {id:'drum', kg:70,  col:0xa25c2e, rough:.66,metal:.34},
+ {id:'door', kg:110, col:0x51889b, rough:.50,metal:.46},
+ {id:'fridge',kg:170,col:0x93a08f, rough:.60,metal:.22},
+ {id:'engine',kg:240,col:0x6b7688, rough:.48,metal:.78},
+ {id:'axle', kg:320, col:0xac8038, rough:.46,metal:.84},
 ];
 // … plus special scrap that changes the rules of a shift
 const SPECIAL_TYPES=[
- {id:'tv',   kg:95,  col:0x30363f, rough:.26,metal:.30,fragile:1,tag:'FRAGILE'},  // CRT — shatters if swung
+ {id:'tv',   kg:95,  col:0x4b5462, rough:.26,metal:.34,fragile:1,tag:'FRAGILE'},  // CRT — shatters if swung
  {id:'haz',  kg:150, col:0xff8a1e, rough:.40,metal:.55,haz:1,tag:'HAZMAT'},       // gas bottle — skip only!
  {id:'gold', kg:300, col:0xffc93a, rough:.14,metal:1.0,gold:1,tag:'PRIZE'},       // brass prize, +2 s chain fuel
  // SUPERLOAD: a rolled steel coil. Worth a fortune and it swings like a wrecking ball —
@@ -1795,11 +1838,16 @@ function confettiBurst(x,y,z,n){
   spawnP(x+(Math.random()-.5)*2,y,z+(Math.random()-.5)*2,
    (Math.random()-.5)*7,3+Math.random()*5,(Math.random()-.5)*7,c[0],c[1],c[2],.45,1.6,5,.99);}}
 function confetti(){
+ const cols=[[1,.83,.24],[.98,.42,.2],[.4,.85,.5],[.9,.9,.95],[.5,.75,1]];
  for(let i=0;i<120;i++){
-  const cols=[[1,.83,.24],[.98,.42,.2],[.4,.85,.5],[.9,.9,.95],[.5,.75,1]];
   const c=cols[i%cols.length];
-  spawnP(G.magX+(Math.random()-.5)*10,10+Math.random()*5,G.bz+(Math.random()-.5)*10,
-   (Math.random()-.5)*4,-Math.random()*2,(Math.random()-.5)*4,c[0],c[1],c[2],.5,2.2,4,.99);}}
+  // ROUND 12: these were 0.5 px sprites falling over the yard and read as dust. They are now big
+  // bright paper strips thrown from over the bed, and they get thrown again as the panel settles.
+  spawnP(truckBed.x+(Math.random()-.5)*13,9+Math.random()*7,truckBed.z+(Math.random()-.5)*13,
+   (Math.random()-.5)*5,-Math.random()*2,(Math.random()-.5)*5,c[0],c[1],c[2],1.15,3.0,3.4,.99);}
+ for(let i=0;i<40;i++){const c=cols[i%cols.length];
+  spawnP(truckBed.x+(Math.random()-.5)*7,3.4+Math.random()*2,truckBed.z+(Math.random()-.5)*7,
+   (Math.random()-.5)*9,6+Math.random()*6,(Math.random()-.5)*9,c[0],c[1],c[2],.95,2.0,6,.98);}}
 
 const screens={menu:'menu',select:'select',end:'endScr',pause:'pauseScr'};
 function showScreen(name){
@@ -2173,10 +2221,10 @@ function deliver(s,pad){
   // pile of pale cardboard boxes. Now the clone is tinted toward rust or steel instead of toward
   // white, so the heap keeps its metal in it.
   const tint=new THREE.Color().lerpColors(new THREE.Color(0xffffff),
-   new THREE.Color(Math.random()<.5?0xd08a52:0x9fb0c4),.20+Math.random()*.28);
+   new THREE.Color(Math.random()<.5?0xd08a52:0x9fb0c4),.16+Math.random()*.24);
   mini.traverse(o=>{if(o.isMesh&&o.material&&o.material.color){
    o.material=o.material.clone();
-   o.material.color.multiply(tint).multiplyScalar(.86+Math.random()*.30);
+   o.material.color.multiply(tint).multiplyScalar(1.00+Math.random()*.26);
    o.material.roughness=Math.min(1,o.material.roughness+.12);}});
   // NOTE: the prototype group is authored at scale 1.45, so `k` here is a multiplier on that.
   const k=.92+Math.min(.40,kg/1700);
@@ -2224,8 +2272,18 @@ const camFocus=new THREE.Vector3(0,2,0);
 // The elevation CHANGES with the job. Empty: high, so you can read the yard and plan a route.
 // Hauling: low and level, so the load is seen SIDE-ON instead of vanishing behind the drum, and so
 // the gantry, the cable and the load all get silhouettes instead of sitting on flat dirt.
-const DIR_EMPTY=new THREE.Vector3(-.56,.62,.56).normalize();
-const DIR_LOAD =new THREE.Vector3(-.60,.40,.62).normalize();
+// ROUND 12 — the shot was a top-down diorama: the crane, the cable and the load were all small
+// because the rig stood 30 m back at a 38-degree elevation. Both angles are now low three-quarters
+// (27 deg empty, 17 deg while carrying) so the gantry has a silhouette against the sky.
+const DIR_EMPTY=new THREE.Vector3(-.62,.60,.62).normalize();
+const DIR_LOAD =new THREE.Vector3(-.66,.46,.66).normalize();
+// ROUND 12 — the art-directed rig: one fixed three-quarter angle, two distances, one aim bias.
+// (Camera sits SOUTH-WEST of the hook, so the truck at +X is always ahead and to the right.)
+// pitch is deliberately shallow (27 deg) — steeper than that the horizon leaves the frame entirely
+// and the whole game becomes a map of brown dirt with no sky and no sun in it.
+const CAM_DIR_EMPTY=new THREE.Vector3(-.63,.40,.66).normalize();
+const CAM_DIR_LOAD =new THREE.Vector3(-.67,.33,.68).normalize();
+const CAM_D_EMPTY=21.0,CAM_D_LOAD=19.0,CAM_PAD_PULL=.34;
 const camDir=DIR_EMPTY.clone();
 const _fit=new THREE.Vector3(),_pts=[],_fp=new THREE.Vector3();
 for(let i=0;i<6;i++)_pts.push(new THREE.Vector3());
@@ -2238,7 +2296,7 @@ function fitScore(d,fx,fy,fz,n){
  for(let i=0;i<n;i++){const p=_pts[i];_fit.copy(p).project(camera);
   if(_fit.x<mnx)mnx=_fit.x;if(_fit.x>mxx)mxx=_fit.x;
   if(_fit.y<mny)mny=_fit.y;if(_fit.y>mxy)mxy=_fit.y;}
- const w=(mxx-mnx)/1.58,h=(mxy-mny)/1.30,cy=(mny+mxy)*.5;
+ const w=(mxx-mnx)/1.46,h=(mxy-mny)/1.24,cy=(mny+mxy)*.5;
  // plus: no crowding the timer plate up top, and nothing under the bottom HUD cluster
  return Math.max(w,h,Math.max(0,cy-.18)/.55,Math.max(0,-.16-cy)/.55);}
 let cineT=0;
@@ -2256,6 +2314,58 @@ function updateCamera(dt){
   camera.position.copy(camPos);camera.lookAt(camFocus);
   shake=Math.max(0,shake-dt*1.4);return;}
  cineT=0;
+ // ============================================================================
+ // ROUND 12 — the auto-framing rig is REPLACED by a hand-authored one.
+ //
+ // Fitting a set of world points every frame meant the shot changed character every time the
+ // magnet moved: sometimes a map at 34 m, sometimes the bay out of frame, sometimes the hook clipped
+ // by the top edge. A film has a consistent lens, so this does too. The rig hangs off the magnet at
+ // a FIXED angle and a fixed distance that only breathes with the load, aims a fixed fraction of
+ // the way toward the delivery bay, and adds a lean into the drive. Same composition, every time.
+ // ============================================================================
+ {
+  const dir=G.held?CAM_DIR_LOAD:CAM_DIR_EMPTY;
+  // distance breathes with the cable: the further the hook drops, the further back you sit
+  const drop=THREE.MathUtils.clamp((ANCHOR_Y-G.magY)/12,0,1);
+  let dist=(G.held?CAM_D_LOAD:CAM_D_EMPTY)+drop*2.6;
+  // a heavy coil gets a tighter shot — mass reads as closeness
+  if(G.held)dist*=1-Math.min(.13,G.held.kg/4200);
+  // aim: the hook carries most of the frame, the bay pulls the rest so you can always see the target
+  const pad=G.held?(G.held.type.haz&&PADS[1].on?PADS[1]:PADS[0]):null;
+  const pull=pad?CAM_PAD_PULL:0;
+  let tx=G.magX+(pad?(pad.x-G.magX)*pull:0);
+  let tz=G.magZ+(pad?(pad.z-G.magZ)*pull:0);
+  // The old .62 weight put the hook on the top edge whenever it was hauled up to full cable —
+  // the hero object of the game was clipped. It is now nearly locked on vertically.
+  let ty=G.magY*.80+1.15;
+  if(!camInit){camFocus.set(tx,ty,tz);camTgt.copy(camFocus);camInit=true;}
+  const kf=1-Math.pow(.0009,dt);
+  camFocus.x+=(tx+G.vx*.10-camFocus.x)*kf;
+  camFocus.z+=(tz+G.vz*.10-camFocus.z)*kf;
+  camFocus.y+=(ty-camFocus.y)*Math.min(1,5*dt);
+  camDist+=(dist-camDist)*Math.min(1,2.2*dt);
+  const want=_fp.set(camFocus.x+dir.x*camDist,camFocus.y+dir.y*camDist,camFocus.z+dir.z*camDist);
+  want.x=THREE.MathUtils.clamp(want.x,-27,TRUCK_X+20);
+  want.z=THREE.MathUtils.clamp(want.z,-24,26);
+  // ROUND 12: the aim point used to trail the hook by half a second, which at 12.5 m/s of gantry
+  // travel pushed the magnet to the edge of the frame every time you drove. It is nearly locked on
+  // now, with only a hint of easing so fast direction changes do not snap.
+  camTgt.lerp(camFocus,Math.min(1,11*dt));
+  shake=Math.max(0,shake-dt*1.5);
+  const sh=shake*shake;
+  camera.position.set(want.x+(Math.random()-.5)*sh,Math.max(3.2,want.y)+(Math.random()-.5)*sh,
+   want.z+(Math.random()-.5)*sh);
+  camera.lookAt(camTgt);
+  // lean into the drive, and a touch more while a heavy load swings
+  const lat=(G.vx+G.vz)*.7071;
+  const wantRoll=THREE.MathUtils.clamp(-lat*.0050,-.05,.05)
+   +(G.held?THREE.MathUtils.clamp(-G.pvx*.0035,-.028,.028):0);
+  camRoll+=(wantRoll-camRoll)*Math.min(1,4*dt);
+  camera.rotateZ(camRoll);
+  camPos.copy(camera.position);
+  girderFocus.value=G.bx;
+  return;
+ }
  // ---- the lens leans with the job ----------------------------------------------
  camDir.lerp(G.held?DIR_LOAD:DIR_EMPTY,Math.min(1,3.0*dt)).normalize();
  // ---- points that must stay on screen ------------------------------------------
@@ -2279,7 +2389,10 @@ function updateCamera(dt){
  let fx=0,fy=0,fz=0;
  for(let i=0;i<n;i++){const w=(i<2)?2.4:1;fx+=_pts[i].x*w;fy+=_pts[i].y*w;fz+=_pts[i].z*w;}
  fx/=wsum;fy/=wsum;fz/=wsum;
- if(pad){const k=THREE.MathUtils.clamp(1-Math.hypot(pad.x-fx,pad.z-fz)/40,0,1)*.30;
+ // ROUND 12: at .30 the bay left the frame the moment you picked a load up — you were carrying
+ // scrap toward a target you could not see. The pad now pulls the shot almost half way while you
+ // carry, and the magnet stays in frame because it is still a hard fit point.
+ if(pad){const k=THREE.MathUtils.clamp(1-Math.hypot(pad.x-fx,pad.z-fz)/46,0,1)*.52;
   fx+=(pad.x-fx)*k;fz+=(pad.z-fz)*k;}
  fy=THREE.MathUtils.clamp(fy,2.6,11.0);
  // a little lead in the direction of travel so fast driving does not run out of frame
@@ -2289,10 +2402,10 @@ function updateCamera(dt){
  camFocus.z+=(fz+G.vz*.13-camFocus.z)*k;
  camFocus.y+=(fy-camFocus.y)*Math.min(1,3.5*dt);
  // ---- solve the distance that fits everything ----------------------------------
- let lo=12,hi=46;
+ let lo=10,hi=40;
  for(let i=0;i<9;i++){const d=(lo+hi)/2;if(fitScore(d,camFocus.x,camFocus.y,camFocus.z,n)>1)lo=d;else hi=d;}
- hi=THREE.MathUtils.clamp(hi*(G.held?.95:1.0),12,28);
- camDist+=(hi-camDist)*Math.min(1,2.4*dt);
+ hi=THREE.MathUtils.clamp(hi*(G.held?.92:1.0),11,24);
+ camDist+=(hi-camDist)*Math.min(1,3.0*dt);
  // keep the lens out of the dirt and inside the yard fence
  const want=_fp.set(camFocus.x+camDir.x*camDist,Math.max(5.0,camFocus.y+camDir.y*camDist),
    camFocus.z+camDir.z*camDist);
@@ -2389,7 +2502,7 @@ function loop(now){
     if(Math.random()<.55)spawnP(dz.x+(Math.random()-.5)*3,.5,dz.z-dz.dir*2,
      (Math.random()-.5)*2,.8+Math.random(),(Math.random()-.5)*2,.5,.42,.34,.9,.9,-.4,.96);
     if(Math.abs(dz.z-G.bz)<5&&Math.abs(dz.x-G.bx)<9&&Math.random()<dt*1.2)sndHorn2();}
-   bedLamp.intensity=16+Math.min(26,delivered/Math.max(1,target)*30)+Math.sin(now*.005)*2;
+   bedLamp.intensity=11+Math.min(13,delivered/Math.max(1,target)*15)+Math.sin(now*.005)*.8;
    bedUniforms.uT.value=now*.001;
    bedUniforms.uOp.value=.20+Math.sin(now*.005)*.06;
    // delivered lumps squash and stretch as they land in the bed (round 9)
@@ -2480,16 +2593,24 @@ function loop(now){
   arrowEls.truck.style.display=arrowEls.haz.style.display='none';
   document.getElementById('gust').style.display='none';
   reticle.visible=blob.visible=false;
-  truck.position.x+=dt*5.5;   // the truck keeps rolling out of the yard while we watch it
+  // ROUND 12: at 5.5 m/s the truck was out of shot three seconds into the panel and the "beauty
+  // shot" was a photograph of empty dirt. It now eases away slowly, so the loaded bed is still the
+  // subject for the whole time the player reads the results.
+  truck.position.x+=dt*(1.1+Math.min(2.4,cineT*.55));
   for(const w of truck.userData.wheels)w.rotation.x-=dt*9;
   if(Math.random()<.5)spawnP(TRUCK_X-4+truck.position.x,1.1,(Math.random()-.5)*2,.4,1.1,(Math.random()-.5),.36,.36,.36,.9,1.1,-.4,.98);
   // ROUND 10 beauty shot: the old orbit swung the lens straight through the cab and ended the
   // shift inside a red wall. Now it is a slow push-in on a fixed three-quarter angle, framed so the
   // loaded bed sits in the LEFT third (the panel is on the right) and the gantry is behind it.
+  // ROUND 12: the old push-in ended at 9.4 m with a 13-degree pitch, i.e. at eye level with the
+  // cab — the loaded bed was edge-on, half the frame was empty dirt and the ridge ring filled the
+  // sky. It is now a high three-quarter crane shot that looks DOWN into the bed you just filled,
+  // which is the only picture worth ending a shift on.
   const cx=truck.position.x+TRUCK_X;           // world x of the bed — the rig rides along with it
-  const push=Math.min(1,cineT*.30);
-  camera.position.set(cx-14+push*3.4,9.4-push*1.6+Math.sin(t*.7)*.45,16.5-push*2.6);
-  camera.lookAt(cx-1.0,2.9,-.4);
+  const push=Math.min(1,cineT*.26);
+  const e=1-Math.pow(1-push,3);                // ease-out so it settles instead of drifting
+  camera.position.set(cx-16.5+e*4.4,15.6-e*2.8+Math.sin(t*.7)*.3,12.4-e*2.2);
+  camera.lookAt(cx+1.6,3.0+e*.3,-.6);
   magnet.userData.ring.material.emissive.setHex(0x000000);
   magnet.userData.coneU.uOp.value=0;magnet.userData.disc.material.opacity=0;
   magnet.userData.focal.intensity=0;
