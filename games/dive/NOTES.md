@@ -7,99 +7,94 @@ the jet, ride updrafts, dodge crows / storms / whirlwinds, pop the chute, stick 
 beacon pad. 10 drops + endless SKY RUN, 1-3 stars + S/A/B/C rank, 4 suits, endless top-3 leaderboard,
 `#all` unlocks all.
 
-## Round 6 — focus was bugs / controls / camera / feel in the first 10 seconds
+## Round 7 — focus was art direction: lighting, materials, colour, composition
 
-The 10 worst things I saw (start screen, first 3 s, mid-fall, hazards, chute, win, SKY RUN):
+### The 10 worst things I saw (start screen, first 10 s, mid-fall, finale)
 
-1. **THE PLAYER WAS UNFINDABLE.** In 4 of 8 review frames I could not locate the character. At
-   PSC 1.72 he was a 30 px dark speck on a green field, and the camera put him at y=296 — dead
-   centre, exactly under the DROP banner, the combo chip and the warning chip.
-2. **"LINE UP — YOU'LL MISS THE GATE" fired in the FIRST SECOND of every drop.** The prediction was
-   `p + v*t` 1.25 s ahead; at t=0 the velocity is zero, so it is always outside the rim. The game
-   accused the player of failing before he had done anything, on every level, every time.
-3. **PERFECT! and +2000 x22 spawned as two stacked floats AT the gate** — i.e. exactly where the
-   player had just been. The most important moment of the game blanked the middle of the screen.
-4. **Crows were 7 m-wide black monsters** filling a quarter of the frame. The 30 m lens guard never
-   fired, because the chase camera already sits 35 m behind the player.
-5. **Storms were 20 m-wide dark grey boulders** with a 6 m kill radius, so a rock twice the size of
-   the danger crushed you and looked like a rendering error.
-6. **Gust corridors were 12 opaque white additive bars, 9 m long**, sprayed across the frame. It
-   read as scratches on the lens. The "speed streaks" were still drizzle over green fields.
-7. **The gate column was an overlapping orange slinky.** All 30 gates rendered at full strength at
-   ~1.2 radii apart; you could not tell which gate was next, and the popped gate scaled to 1.55x
-   right in front of the camera.
-8. **A real BUG: a giant pale ring floated in the sky over every landing.** `const bp=V.set(...)`
-   aliased the scratch vector, so each following `V.set(bp.x,bp.y+n,bp.z)` read the already-modified
-   y. The confetti marched up to 27 m and the 22 m shockwave ended up 29 m in the air.
-9. **The finale was a pale wash.** The pad beacon was a 26 m-wide, 460 m-tall translucent tube at
-   .17 opacity, and the mown clearing was a 76 m pale disc with concentric rings — a spotlight stain.
-10. **"OFF THE PAD · 114 m" while hovering directly over the pad.** The chute crosswind (3.4 m/s²)
-    over a 5 s fall pushed the predicted touchdown off screen, so the reticle you were told to read
-    was not in frame.
+1. **EVERY OBJECT WAS BACKLIT.** The chase camera always sits at −z looking toward +z; the sun was
+   at **+z**. So the ground, the trees, the turbines and the balloons all showed their shaded side.
+   This is why six rounds of "the world looks flat and muddy" never went away — it was never the
+   palette, it was the key light being on the wrong side of the lens.
+2. **Fog was a white wall in the middle of the frame.** `far = 1050+1.15y`, `near = 10% of far`, so
+   anything past ~400 m dissolved into one pale wash. Round 6 read "fog must bite" correctly and
+   then over-did it: the entire mid-ground was grey-green soup and the sky/ground join was a seam.
+3. **The ground was a green spreadsheet.** Axis-aligned rectangles, near-identical value, every crop
+   stripe horizontal, 1 km texture tiles (so close-up the fields were 250 m slabs), and flat
+   pale-blue ellipses for ponds that read as spilled paint.
+4. **The gates were 18 m orange doughnuts.** Fat tube, five of them rendered at full strength, all
+   of them stacked in the bottom of the frame; the next gate was not distinguishable from the pile.
+5. **Four cream cones on the gate rim** read at 40 m as loose scraps of paper floating in the sky.
+6. **The hot-air balloons were dark muddy eggs** — a real bug (see below) that made every palette
+   round since round 1 pointless, because the colour never reached the screen.
+7. **A 14 m additive halo around the character** (two rim sprites at .2/.1 opacity, 6 units wide on
+   a 2.3-scaled kid) made a glowing BUBBLE around him. Round 6's "findability" fix over-shot.
+8. **Zero depth cue between the kid and the ground.** With the fog wall gone (and before that, with
+   everything fogged) there was no way to tell how high he was.
+9. **The finale camera looked 45° straight down.** The most important eight seconds of every run
+   were a top-down view of grass: no sky, no horizon, no pad in frame.
+10. **Turbines were 78 m grey tubes with the rotor out of frame** — two of them stood next to the
+    drop and read as chimneys. Plus HUD collisions (OFF-LINE chip on the ALTITUDE caption, bare
+    "JET PACK" text unreadable over bright fields) and a combo chip parked exactly on the canopy.
 
-## What I changed
+### What I changed
 
-- **Camera + character (the big one).** PSC 1.72 → 2.3 and the rig flattened: lookY −10 → −7,
-  back 31 → 29. The player now sits just below frame centre with sky above and the fall line below,
-  and the HUD centre column is empty. Added a two-layer rim-glow sprite (depthTest off, .2/.1
-  opacity — the first attempt at .55 washed him into a white smudge).
-- **The warning is now driven by the thing the player controls**: it fires only if BOTH the velocity
-  projection AND the aim point are outside the rim, only after a 1.6 s grace, and with a .35 s
-  hysteresis so the chip cannot flicker. Moved from top-centre to a compact pulsing chip under the
-  score, top-right. Text: "OFF LINE — STEER INTO THE GATE".
-- **One float per gate**, merged (`PERFECT +800 ×4`) and thrown 150 px right / 120 px up so it never
-  lands on the character.
-- **Crows scaled to .42 with a red hazard ring**; lens guard 30 → 62 m. **Storms scaled to .62**,
-  lightened to cloud grey, given the same hazard ring; lens guard 34 → 95 m. Both now read as
-  "threat marker", not as objects.
-- **Updrafts rebuilt**: four fat cyan torus rings read exactly like gates. Now six thin ribbon rings
-  (r 3.4, tube .1) in a rising spiral — unmistakably lift, not a gate. This was the single biggest
-  readability win in SKY RUN.
-- **Whirlwind shrunk** (funnel 11x34 → 6.5x22, warn ring 15 → 9.5, halo 30 → 20, ribs re-spaced).
-- **Gates**: only the next six exist (`r.mesh.visible=ahead<=5`); pop scale 1.55 → 1.22.
-- **Ground**: palette rewritten for VALUE not detail (deep woodland → bright straw → dark ploughed
-  soil), every field now gets a hard dark hedgerow plus a light inner edge, crop rows darkened.
-  Fog bites: near = 10% of far (was 22%), far = 1050+1.15*y. This is the first round the ground
-  stopped reading as one flat green sheet.
-- **Litter gone**: hay bales 90 → 16, pushed to 420 m+; near-path cloud puffs pushed from 46-90 m to
-  78-148 m out (at 46 m they filled a corner of the frame with a hard-edged pale slab).
-- **Pad beacon** 26 m → 9 m wide, opacity .17 → .02-.07 and it now FADES as you approach instead of
-  strengthening. Mown clearing 38 → 24 m and matched to the field value.
-- **Speed streaks are OFF** (`lLines.visible=false`). Four rounds tried; every version read as rain.
-  Speed now sells through the jet flame, trail, FOV kick and vignette.
-- **Chute crosswind** 3.4+.55/level → 1.9+.34/level, so the whole finale stays in frame and the
-  reticle is always on screen.
-- **Balloons**: brighter palette (no purple — it washed to eggplant), 2.1-3.4 m, hung 135-245 m off
-  the line instead of 78-168.
-- **SKY RUN thinned** (3/3/3/3 hazards → 2/2/2/2) and start invulnerability 1.4 → 2.6 s. The
-  autopilot went from CRASHED at 16 s to 33 s / 1160 points.
-- **endLevel vector-aliasing bug fixed** with a dedicated scratch vector; stale shockwaves are
-  cleared when the cinematic starts.
+- **Sun moved over the camera's shoulder** (`-110,+300,-120`), cloud shader `sunDir` matched,
+  hemisphere light re-tuned (`.82`, lighter ground bounce). Everything is lit from the side we see.
+  **This one change is 60% of the round's improvement.**
+- **Fog: `far = 3000+1.9y`, `near = 52% of far`.** Only the last stretch before the horizon hazes.
+  Sky shader got a wide soft horizon haze band (`pow(1-h*3.4, 2.6)`) so the join is a gradient.
+- **Ground texture rewritten.** Value-ranged palette (deep woodland → pasture → straw → ploughed
+  soil), 135 ROTATED rounded fields with furrows that follow each field's own angle, hedgerow TREE
+  CLUMPS instead of a 5 px line, canopy-textured woodland blocks, pale farm tracks, a river with a
+  sandy bank + deep water + current, 3 dark low-contrast ponds. `repeat 9 → 14`, anisotropy 16.
+- **Far hills rebuilt with vertex colours** (horizon colour at the base, ridge tint at the crest)
+  and lowered to 60-190 m at 1.7-3.6 km. Round 7's first attempt made them 470 m tall — a white
+  paper wall across the top of the frame. Now they are three layers of real aerial perspective.
+- **Gates**: radius 9.0/8.3/7.7/7.2/6.8 → **7.6/7.2/6.9/6.6/6.3**, tube .115 → .075, a cyan inner
+  lip, no nubs, only **four** exist and gates 3-4 are at 45% opacity. The column now recedes.
+- **BALLOON BUG FIXED**: the lathe profile was ordered bottom→top, which winds the faces
+  inside-out — the envelope rendered as a dark muddy egg whatever colour it was given. Profile is
+  now top→bottom AND onion-shaped (narrow mouth, full shoulders) instead of an egg that is wider
+  at the bottom. Scale 2.1-3.4 → 5.2-8.6, basket is bigger and hangs lower, light gore palette.
+  They finally read as balloons.
+- **Player**: two tight offset warm/cyan rim sprites instead of one giant bubble; **plus a contact
+  shadow on the grass** that shrinks and fades with altitude — the single best depth cue in the game.
+- **Shadow rig fixed**: the box was ±110 m, which clipped out the shadow of a player 260 m up, so
+  the one shadow that mattered never rendered. Now ±175, and **gate hoops no longer cast** (they
+  were painting black ellipse outlines on the grass 150 m from anything).
+- **Finale rig**: 45°-down → shallow again, and it aims 34% of the way toward the PAD, so the
+  landing site is in frame during the whole descent.
+- **Turbines**: 34-50 m, white, with a nacelle and a visible hub, pushed out to 420-980 m.
+- **HUD**: chips share one instrument language (navy border, coral rule under the label, soft
+  drop); OFF-LINE chip no longer collides with ALTITUDE; JET PACK and ALTITUDE captions are real
+  pills; combo moved from top-centre (on the canopy) to bottom-centre; hint is a proper dark pill.
+- Near-path cloud puffs: 22 → 10, pushed to 125-210 m and clamped above 150 m so they stop reading
+  as smoke on the fields.
 
-## Still weak (start the next round here)
+### Still weak (start the next round here)
 
-- **Levels 1-3 are a pushover and the scoring is silly.** The autopilot threads 16/16 for ~30 k
-  points with S rank and never touches a coin ("Coins 0" on every run). Level 1 should teach, not
-  hand out 3 stars, and the numbers should not be 30000 when SKY RUN's 3-star target is 7000.
-- **No coins were ever collected in any test run.** The jet economy is still unproven; coins sit
-  near the line but the autopilot never needs the jet.
-- **The gate column still overlaps a little** at the bottom of frame. I cut it from 30 gates to 6
-  but the vertical gap is still ~1.2 radii, so consecutive rings touch when seen at a shallow angle.
-  Reducing the gate radius is the real fix and I did not dare, because it makes 7-10 harder.
-- **Ground close-up is coarse**: at 20-60 m one field texture tile is 1 km, so the landing zone is a
-  few enormous flat blocks with 2 m crop stripes. A second, finer ground detail texture near the pad
+- **The gate pile at the bottom of the frame still overlaps.** Four gates at ~19 m apart with a
+  15 m diameter still touch when seen at a shallow angle from 29 m behind. The real fix is a
+  bigger vertical gap (fewer gates, or a taller column) — I did not dare, it changes difficulty.
+- **The popped gate is still a pale ring** for ~0.16 s. Better (it snaps now) but a mint FLASH +
+  shards would read better than a shrinking ring.
+- **I never proved 60 fps.** The ground texture is now much heavier (135 fields + 34 woods + tree
+  clumps) and shadows doubled their box. Needs a frame-time readout, which still does not exist.
+- **The finale is still mostly ground.** The rig is shallower and aims at the pad, but at 200 m off
+  the pad the frame is grass. A "pad is off to the left" arrow, or a lower pad-fade-in distance,
   would fix it.
-- **No music bed at all**, and no tension audio outside the endless countdown. Two rounds running.
-- **Whirlwind is still the weakest hazard** — smaller now, but it is a cone with orbiting cubes and
-  the suction is invisible until you are inside it. Notes have said this three rounds.
-- **No frame-time instrumentation.** I never proved 60 fps with 22 balloons + 11 turbines + bloom.
-- **Touch steering is still untested**; `window.__dbg()` is still in the file — keep it.
-- **The path dots read as a white corkscrew** over bright ground; the gold→cyan idea is right but
-  the dots are too small and too white.
-- **Balloon silhouettes still read a bit like fruit** at 150 m, though they are much less loud.
+- **Coins were never collected in any test run.** The jet economy is still unproven. Third round.
+- **No music bed**, no tension audio outside the endless countdown. Third round running.
+- **Whirlwind is still the weakest hazard** (a cone with orbiting cubes; suction invisible until
+  you are inside). Notes have said this four rounds.
+- **Levels 1-3 are a pushover** and the scoring is silly (30 k on a normal drop vs a 7 k SKY RUN
+  3-star target). Untouched this round.
+- **The start screen backdrop is now much better but the card is still a plain cream rectangle**
+  with no illustration of the game.
+- **Touch steering untested**; `window.__dbg()` is still in the file — keep it.
 
 Old rounds, still true: shockwaves are camera-facing rings; stars are ring-% only on normal drops;
-gusts only bite inside their visible tube (good); the camera rig must stay a shallow look-down (round
-3's fix — do NOT steepen it, round 6 flattened it further and that was correct); the menu backdrop is
-a low orbit looking up the column (round 4) and must not go back to looking down; do not re-enable
-the speed streaks without a genuinely new idea.
+gusts only bite inside their visible tube (good); the camera rig must stay a shallow look-down; the
+menu backdrop is a low orbit looking up the column and must not go back to looking down; do not
+re-enable the speed streaks without a genuinely new idea; the OFF-LINE warning must stay driven by
+the aim point (not raw velocity) and must not fire before the 1.6 s grace.
