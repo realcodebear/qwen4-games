@@ -33,7 +33,13 @@ h2{font-size:30px;margin:0 0 10px;color:#ffd9a0}
 .card:hover{transform:translateY(-3px)}
 .card:not(.locked){background:linear-gradient(180deg,#202b47,#161e31);border-color:#54709f;box-shadow:0 4px 18px rgba(255,150,60,.12)}
 .card:not(.locked):hover{border-color:#ffb454}
-.card.locked{opacity:.5;cursor:default}
+/* R15: at opacity .5 over the dark backdrop the locked cards were the least readable thing
+   on the mission-select screen — you could not even read the mission name, let alone the
+   mechanic chips that tell you what is coming. They are now dimmed by DESATURATING them,
+   which keeps the text crisp. */
+.card.locked{opacity:1;cursor:default;background:#10151f;border-color:#1e2637;filter:saturate(.35)}
+.card.locked .nm{color:#93a3bd}
+.card.locked .num{color:#5d6b85}
 .card.endless:not(.locked){background:linear-gradient(180deg,#2a2350,#171430);border-color:#8a6fd0}
 .card.endless .nm{color:#d8c4ff}
 .card .num{font-size:13px;color:#8fa2c4;letter-spacing:2px}
@@ -135,6 +141,12 @@ h2{font-size:30px;margin:0 0 10px;color:#ffd9a0}
 /* SMOKE BANK veil: warm soot, thick in the middle of the view where the bank is */
 #smokeVeil{position:fixed;inset:0;pointer-events:none;z-index:10;opacity:0;
   background:radial-gradient(ellipse at 50% 46%,rgba(64,54,46,.94) 0%,rgba(46,40,36,.88) 46%,rgba(30,26,24,.72) 100%)}
+/* R15: rain was invisible, so a "rain halves your refill" mission felt broken. A cold blue
+   grey veil + a streak gradient makes the weather unmistakable without touching visibility. */
+#rainVeil{position:fixed;inset:0;pointer-events:none;z-index:10;opacity:0;transition:opacity .8s;
+  background:linear-gradient(180deg,rgba(120,150,190,.34) 0%,rgba(90,116,150,.16) 45%,rgba(60,80,110,.22) 100%);
+  mask-image:radial-gradient(ellipse at 50% 45%,transparent 30%,#000 100%);
+  -webkit-mask-image:radial-gradient(ellipse at 50% 45%,transparent 30%,#000 100%)}
 #bucketRow{display:flex;gap:5px;align-items:center;justify-content:center;margin-top:5px}
 #bucketRow .bt{width:26px;height:7px;border-radius:3px;background:linear-gradient(180deg,#8fe0ff,#2b7fc4);
   box-shadow:0 0 8px rgba(90,190,255,.55);border:1px solid #2f6d9c}
@@ -216,6 +228,7 @@ h2{font-size:30px;margin:0 0 10px;color:#ffd9a0}
 <div id="flash"></div>
 <div id="danger"></div>
 <div id="smokeVeil"></div>
+<div id="rainVeil"></div>
 <div id="dangerWarn">LAST BUILDING STANDING — DO NOT LET IT FALL</div>
 <div id="zoneWarn">OUT OF THE FIRE ZONE — TURN BACK</div>
 <div id="marks"></div>
@@ -291,14 +304,18 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 // fog is aerial perspective: at dusk it is the colour of the sky just above the horizon,
 // NOT a dark grey. Dark fog turned every distant tower into a black cardboard cutout.
 const PAL = {
-  sunset:{top:0x1b2a63,bot:0xff9445,fog:0x9c7c86,sun:0xffb478,si:2.5,hemiS:0x6f84d8,hemiG:0x3a2c30,hi:1.05,night:0.22},
-  evening:{top:0x131c4d,bot:0xf86a38,fog:0x92697a,sun:0xff8f52,si:2.1,hemiS:0x5a68bb,hemiG:0x2e2230,hi:1.0,night:0.45},
-  golden:{top:0x24487f,bot:0xffbb55,fog:0xac8f8c,sun:0xffc98c,si:2.6,hemiS:0x86a0e2,hemiG:0x3d3026,hi:1.1,night:0.14},
-  dusk:{top:0x0b1030,bot:0xd8474e,fog:0x74546a,sun:0xff7a55,si:1.8,hemiS:0x46539c,hemiG:0x241c2c,hi:0.92,night:0.62},
-  blue:{top:0x050a1e,bot:0x3a5796,fog:0x3b4870,sun:0x9db4ff,si:1.15,hemiS:0x36437e,hemiG:0x16182c,hi:0.84,night:0.92},
-  storm:{top:0x080d17,bot:0x3a4a66,fog:0x39455c,sun:0x93aedb,si:1.0,hemiS:0x38465f,hemiG:0x161a24,hi:0.82,night:0.85},
-  firestorm:{top:0x180722,bot:0xff6321,fog:0x8a5450,sun:0xff9048,si:2.0,hemiS:0x64447a,hemiG:0x2e1a14,hi:0.96,night:0.5},
-  laststand:{top:0x03050d,bot:0x7c2340,fog:0x45304a,sun:0x8298ff,si:0.95,hemiS:0x2a3564,hemiG:0x14101c,hi:0.78,night:1.0}
+  // R15: the fog colours were the pale pink-lavender "milk" that flattened every warm
+  // mission into one mud. They are now deeper and cooler, so the haze still separates the
+  // skyline from the sky but stops bleaching the towers, and the horizon `bot` values lost
+  // most of their white so the sun band stops blowing out the top half of the frame.
+  sunset:{top:0x14225a,bot:0xf0762f,fog:0x5e4a60,sun:0xffab6a,si:2.5,hemiS:0x5c74c8,hemiG:0x33262c,hi:1.05,night:0.22},
+  evening:{top:0x0f1745,bot:0xe2551f,fog:0x503a4e,sun:0xff8347,si:2.1,hemiS:0x4c5aab,hemiG:0x281d2a,hi:1.0,night:0.45},
+  golden:{top:0x1d3d74,bot:0xf5a238,fog:0x6b5a5e,sun:0xffbe7c,si:2.6,hemiS:0x7090d8,hemiG:0x352a20,hi:1.1,night:0.14},
+  dusk:{top:0x080c26,bot:0xb8333c,fog:0x453048,sun:0xff6f4a,si:1.8,hemiS:0x3a468a,hemiG:0x1e1826,hi:0.92,night:0.62},
+  blue:{top:0x050a1e,bot:0x33497e,fog:0x2b3556,sun:0x9db4ff,si:1.15,hemiS:0x36437e,hemiG:0x16182c,hi:0.84,night:0.92},
+  storm:{top:0x080d17,bot:0x2f3d55,fog:0x2b3446,sun:0x93aedb,si:1.0,hemiS:0x38465f,hemiG:0x161a24,hi:0.82,night:0.85},
+  firestorm:{top:0x14061c,bot:0xf04d12,fog:0x563026,sun:0xff8438,si:2.0,hemiS:0x553a68,hemiG:0x281610,hi:0.96,night:0.5},
+  laststand:{top:0x03050d,bot:0x6b1c34,fog:0x332338,sun:0x8298ff,si:0.95,hemiS:0x2a3564,hemiG:0x14101c,hi:0.78,night:1.0}
 };
 // cols/rows: city grid · fires: blazes · time: seconds · grow: burn rate per sec
 // wind: horizontal drift (m/s) on smoke + a light push on the heli (new from mission 4)
@@ -361,9 +378,12 @@ composer.addPass(bloom);
 // does lift/gamma/gain + a warm-highlight / cool-shadow split + a soft vignette, so the
 // city finally has contrast and the fire reads as the brightest thing on screen.
 const grade = new ShaderPass({
-  uniforms:{tDiffuse:{value:null}, lift:{value:new THREE.Vector3(0.004,0.006,0.018)},
-    gamma:{value:new THREE.Vector3(0.98,0.99,1.02)}, gain:{value:new THREE.Vector3(1.06,1.0,0.95)},
-    sat:{value:1.16}, vig:{value:0.36}, warm:{value:0.55}},
+  // R15: the old gamma was under 1, which LIFTS the midtones — the exact opposite of what a
+  // dusk city needs. It is now an S-curve (gamma > 1) with a smaller lift and a stronger
+  // vignette, so the shadows go properly deep and the fire / lit windows keep the highlights.
+  uniforms:{tDiffuse:{value:null}, lift:{value:new THREE.Vector3(0.002,0.003,0.010)},
+    gamma:{value:new THREE.Vector3(1.03,1.02,1.07)}, gain:{value:new THREE.Vector3(1.08,1.01,0.99)},
+    sat:{value:1.20}, vig:{value:0.42}, warm:{value:0.58}},
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:['uniform sampler2D tDiffuse;uniform vec3 lift,gamma,gain;uniform float sat,vig,warm;varying vec2 vUv;',
     'void main(){',
@@ -513,9 +533,12 @@ const skyMat = new THREE.ShaderMaterial({side:THREE.BackSide, depthWrite:false, 
     'float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n2(p);p*=2.07;a*=.5;}return s;}',
     'void main(){',
     ' vec3 d=normalize(vP); float y=d.y;',
-    ' vec3 c=mix(bot,top,pow(clamp(y*.5+.5,0.,1.),1.15));',
+    // R15: the horizon colour used to bleed two thirds of the way up the frame, so every
+    // dusk mission had a flat orange slab above the skyline and nothing in it. The gradient
+    // now turns over much faster and the zenith goes properly deep.
+    ' vec3 c=mix(bot,top,pow(clamp(y*.5+.5,0.,1.),0.72));',
     // deep zenith cool-down
-    ' c=mix(c, top*0.55, smoothstep(0.25,0.95,y));',
+    ' c=mix(c, top*0.42, smoothstep(0.18,0.80,y));',
     // sun bloom hugging the horizon
     ' float sd=max(0.,dot(d,normalize(sunD)));',
     // small bright core + a wide soft halo: a big pow(30) disc read as a white golf ball
@@ -525,12 +548,18 @@ const skyMat = new THREE.ShaderMaterial({side:THREE.BackSide, depthWrite:false, 
    ' vec3 core = sunC*mix(vec3(1.0),vec3(1.0,0.72,0.42),0.55);',
    ' c += core*pow(sd,300.0)*0.40*glow + sunC*pow(sd,54.0)*0.26*glow + sunC*pow(sd,7.0)*0.17*glow + sunC*pow(sd,1.6)*0.06*glow;',
     // streaky cloud bands, denser near the horizon, lit from the sun side
-    ' float band=fbm(vec2(atan(d.z,d.x)*2.4, y*7.0));',
-    ' float cl=smoothstep(0.52,0.86,band)*smoothstep(-0.02,0.22,y)*(1.-smoothstep(0.30,0.75,y));',
-    ' vec3 lit=mix(vec3(0.42,0.36,0.46), sunC*1.25, pow(sd,2.0));',
-    ' c=mix(c, lit, cl*0.72);',
+    // R15: the cloud band was a 0.3-wide slice of sky, so most dusk frames had an empty
+    // gradient. It now covers the whole lower sky with real lit/under-lit contrast.
+    ' float band=fbm(vec2(atan(d.z,d.x)*2.4, y*5.2));',
+    ' float band2=fbm(vec2(atan(d.z,d.x)*5.1+11.0, y*11.0));',
+    ' float cl=smoothstep(0.46,0.82,band)*smoothstep(-0.04,0.16,y)*(1.-smoothstep(0.42,0.92,y));',
+    ' float cl2=smoothstep(0.55,0.90,band2)*smoothstep(0.02,0.30,y)*(1.-smoothstep(0.30,0.80,y));',
+    ' vec3 lit=mix(top*0.9, sunC*1.15, pow(sd,1.6));',
+    ' vec3 dark=mix(top*0.34, bot*0.42, 0.5+0.5*pow(sd,2.0));',
+    ' c=mix(c, dark, cl*0.62);',
+    ' c=mix(c, lit, cl2*0.50);',
     // thin haze right at the horizon line
-    ' c=mix(c, bot*0.9, smoothstep(0.10,-0.03,y)*0.55);',
+    ' c=mix(c, bot*0.9, smoothstep(0.07,-0.03,y)*0.45);',
     ' gl_FragColor=vec4(c,1.);}'].join('\n')});
 scene.add(new THREE.Mesh(new THREE.SphereGeometry(430,32,20), skyMat));
 const sun = new THREE.DirectionalLight(0xffb070, 2.2);
@@ -551,6 +580,18 @@ const dropTex = canvasTex(32,64,(g,w,h)=>{
   gr.addColorStop(0,'rgba(255,255,255,0)'); gr.addColorStop(.35,'rgba(255,255,255,.85)');
   gr.addColorStop(1,'rgba(255,255,255,0)');
   g.fillStyle=gr; g.beginPath(); g.ellipse(w/2,h/2,w*0.30,h*0.48,0,0,7); g.fill();
+});
+// R15: a tall thin streak, not the round droplet sprite — round points read as snow.
+const rainTex = canvasTex(32,128,(g,w,h)=>{
+  const gr = g.createLinearGradient(0,0,0,h);
+  gr.addColorStop(0,'rgba(200,222,255,0)'); gr.addColorStop(.20,'rgba(232,244,255,.85)');
+  gr.addColorStop(.80,'rgba(232,244,255,.85)'); gr.addColorStop(1,'rgba(200,222,255,0)');
+  g.fillStyle=gr;
+  const lg = g.createLinearGradient(0,0,w,0);
+  lg.addColorStop(0,'rgba(255,255,255,0)'); lg.addColorStop(.5,'rgba(255,255,255,1)'); lg.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillRect(0,0,w,h);
+  g.globalCompositeOperation='destination-in';
+  g.fillStyle=lg; g.fillRect(w*0.30,0,w*0.40,h);
 });
 const ringTex = canvasTex(128,128,(g)=>{
   const r = g.createRadialGradient(64,64,20,64,64,62);
@@ -746,8 +787,12 @@ function buildHeli(){
   const beamMat = new THREE.ShaderMaterial({transparent:true, depthWrite:false, fog:false,
     blending:THREE.AdditiveBlending, side:THREE.DoubleSide, uniforms:{o:{value:0}},
     vertexShader:'varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'uniform float o;varying vec2 vU;void main(){float f=pow(clamp(vU.y,0.,1.),1.9)*smoothstep(0.0,0.18,vU.y);'+
-      'gl_FragColor=vec4(vec3(1.0,0.88,0.66), o*f);}'});
+    // R15: still read as a flat grey wedge from the side, because a constant-opacity cone
+    // shows its full width from every angle. It is now warm, dimmer, and it fades out as you
+    // look ACROSS it (the cone only "lights up" when you are behind the lamp looking down).
+    fragmentShader:'uniform float o;varying vec2 vU;'+
+      'void main(){float f=pow(clamp(vU.y,0.,1.),3.4)*smoothstep(0.0,0.26,vU.y);'+
+      'gl_FragColor=vec4(vec3(1.0,0.84,0.58), o*f*0.62);}'});
   const beam = new THREE.Mesh(new THREE.ConeGeometry(5.5, 24, 20, 1, true), beamMat);
   beam.position.set(0, -12.5, 1.6); beam.rotation.x = -0.12; g.add(beam);
   g.scale.setScalar(1.05);
@@ -1007,7 +1052,7 @@ function kit(){
       ' f*=smoothstep(1.0,0.50,y); f*=smoothstep(0.0,0.10,y);'+
       ' float a=smoothstep(0.02,0.34,f)*k;'+
       // soot at the roots turning to lit grey higher up: a plume, not a smudge
-      ' vec3 c=mix(vec3(0.055,0.036,0.030),vec3(0.34,0.235,0.180),smoothstep(0.05,0.75,y));'+
+      ' vec3 c=mix(vec3(0.040,0.026,0.022),vec3(0.215,0.148,0.115),smoothstep(0.05,0.75,y));'+
       ' if(a<0.008) discard; gl_FragColor=vec4(c,a);}'});
   // tall distant plume: wide, slow, dark at the base, lit grey at the top
   const plumeMat = new THREE.ShaderMaterial({
@@ -1025,8 +1070,11 @@ function kit(){
       ' f*=smoothstep(1.00,0.58,cx);'+
       ' f*=smoothstep(1.0,0.58,y); f*=smoothstep(0.0,0.06,y);'+
       ' float a=smoothstep(0.05,0.40,f)*k;'+
-      ' vec3 c=mix(vec3(0.060,0.040,0.034),vec3(0.30,0.215,0.175),smoothstep(0.02,0.55,y));'+
-      ' c=mix(c,vec3(0.16,0.135,0.130),smoothstep(0.6,1.0,y));'+
+      // R15: at 0.30 the plume read as a pale grey FOG COLUMN standing over the city — on
+      // the title screen it was a white smudge over the fire. Soot columns are dark at the
+      // base and only catch the sunset light at the very top.
+      ' vec3 c=mix(vec3(0.030,0.021,0.019),vec3(0.145,0.104,0.086),smoothstep(0.02,0.55,y));'+
+      ' c=mix(c,vec3(0.215,0.150,0.115),smoothstep(0.62,1.0,y));'+
       ' if(a<0.006) discard; gl_FragColor=vec4(c,a);}'});
   const flameGeo = new THREE.PlaneGeometry(1, 1, 1, 6); flameGeo.translate(0, 0.5, 0);
   const shellGeo = flameGeo;
@@ -1306,14 +1354,21 @@ function buildCity(L){
   // shadow and no tower threw a readable shadow. Ambient is now roughly HALF of what it
   // was and the key is stronger: the sunlit faces are bright, the shaded faces go deep and
   // cool, and the long dusk shadows across the streets come back.
-  sun.color.setHex(p.sun).lerp(new THREE.Color(0xfff0dc), 0.30); sun.intensity = p.si*2.15;
+  // R15: THE WASH FIX. The key was si*2.15 (5.4 on Sunset) with hemi at 1.5 and fill at 0.9
+  // on top and a 1.24 exposure — three bright lights and no dark anywhere, so every face of
+  // every tower came out the same pale lavender and the fire could not beat it. The key is
+  // stronger and the two ambient terms are cut by a third, so the sunlit faces stay hot,
+  // the shaded faces fall into real shadow, and the bloom has something to grab.
+  sun.color.setHex(p.sun).lerp(new THREE.Color(0xfff0dc), 0.26); sun.intensity = p.si*2.55;
   sun.position.set(90, 70, 55);
-  hemi.color.setHex(p.hemiS); hemi.groundColor.setHex(p.hemiG); hemi.intensity = p.hi*1.30 + p.night*0.70;
+  hemi.color.setHex(p.hemiS); hemi.groundColor.setHex(p.hemiG); hemi.intensity = p.hi*0.98 + p.night*0.72;
   // R11: the fill used to be a cool blue copy of the sky light, so every shadow-side tower
   // went navy. It is now a warm bounce off the sunset — the face away from the sun still
   // catches colour, which is what makes a dusk city read as dusk instead of night.
-  fill.color.setHex(p.hemiS).lerp(new THREE.Color(0xffd8b0), 0.72); fill.intensity = 0.80 + p.night*0.40;
-  renderer.toneMappingExposure = 1.18 + p.night*0.26;
+  fill.color.setHex(p.hemiS).lerp(new THREE.Color(0xffd8b0), 0.72); fill.intensity = 0.60 + p.night*0.42;
+  // R15: exposure came down for the daylight palettes (they were clipping to white) and up
+  // a touch for night, where the lit windows and the fires are the only things that matter.
+  renderer.toneMappingExposure = 1.10 + p.night*0.30;
   heli.userData.spot.intensity = 20 + p.night*260;
   const sh = sun.shadow.camera, ext = cityHalf+16;
   sh.left=-ext; sh.right=ext; sh.top=ext; sh.bottom=-ext; sh.far=420; sh.updateProjectionMatrix();
@@ -1374,7 +1429,9 @@ function buildCity(L){
   // olive with a cool underside
   const topMat  = keep(new THREE.MeshStandardMaterial({color:0x2c4630, roughness:0.95, flatShading:true})); topMat.__own=true;
   const acMat   = keep(new THREE.MeshStandardMaterial({color:0x9aa0a8, roughness:0.6, metalness:0.4})); acMat.__own=true;
-  const tankM   = keep(new THREE.MeshStandardMaterial({color:0x6b5a4a, roughness:0.9})); tankM.__own=true;
+  // R15: the rooftop water tanks were a near-black cylinder in every shadowed roof — at a
+  // glance they read as a hole punched in the building. Lighter, and a hint of sky bounce.
+  const tankM   = keep(new THREE.MeshStandardMaterial({color:0x9a836c, roughness:0.85, metalness:0.05})); tankM.__own=true;
   const antM    = keep(new THREE.MeshStandardMaterial({color:0xff5533, emissive:0xff3311, emissiveIntensity:1.1, roughness:0.5})); antM.__own=true;
   // ---- BLOCK PLATES: the single biggest read from cruise altitude ----
   // One shared pale-grey kerb material made every block the same tone as the tarmac, so
@@ -1822,12 +1879,27 @@ function buildCity(L){
     hill.position.set(Math.cos(a)*rr, -16, Math.sin(a)*rr); world.add(hill);
   }
   if(L.rain){
-    const rn=700, pos=new Float32Array(rn*3);
-    for(let i=0;i<rn;i++){ pos[i*3]=(Math.random()-0.5)*130; pos[i*3+1]=Math.random()*55; pos[i*3+2]=(Math.random()-0.5)*130; }
+    // R15: RAIN was a mechanic in five missions and you could not SEE it — 700 points at
+    // size 0.2 and 0.42 opacity is a few specks per frame, so "rain halves your refill"
+    // read as a bug. It is now a real downpour: 2400 taller, brighter streaks that fall
+    // fast, plus a cold blue-grey veil over the whole frame so the weather is felt.
+    // R15: rain as POINT SPRITES can only ever be round dots — at any size that reads as
+    // snow. It is now LineSegments: 1300 real vertical streaks, one draw call.
+    const rn=1300, pos=new Float32Array(rn*6);
+    for(let i=0;i<rn;i++){
+      const x=(Math.random()-0.5)*150, y=Math.random()*72, z=(Math.random()-0.5)*150, L=2.2+Math.random()*2.6;
+      pos[i*6]=x; pos[i*6+1]=y; pos[i*6+2]=z;
+      pos[i*6+3]=x; pos[i*6+4]=y-L; pos[i*6+5]=z;
+    }
     const g=ownGeo(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(pos,3));
-    const rm = keep(new THREE.PointsMaterial({color:0xbcd2ee, size:0.2, transparent:true, opacity:0.42, map:dropTex, depthWrite:false}));
-    rainPts = new THREE.Points(g, rm);
+    const rm = keep(new THREE.LineBasicMaterial({color:0xaac8f0, transparent:true, opacity:0.26, depthWrite:false, blending:THREE.AdditiveBlending}));
+    rainPts = new THREE.LineSegments(g, rm);
     rainPts.frustumCulled=false; scene.add(rainPts);
+    const veil = document.getElementById('rainVeil');
+    if(veil) veil.style.opacity = '0.30';
+  } else {
+    const veil = document.getElementById('rainVeil');
+    if(veil) veil.style.opacity = '0';
   }
   return L;
 }
@@ -2129,21 +2201,34 @@ function tryBucket(){
   const bx = heliPos.x, bz = heliPos.z, by = heliPos.y;
   sfx.drop ? sfx.drop() : sfx.out(1);
   shake = Math.max(shake, 1.0); hitStop = 0.10; screenFlash(0.34);
-  shockwave(bx, by-2.2, bz, 26, 0xbfe8ff, 0.6);
-  shockwave(bx, by-2.2, bz, 40, 0x8fd0ff, 0.9);
+  // R15: this used to be two 26 m / 40 m FLAT additive rings at 0.9 opacity, which lay over
+  // the whole city like a cyan hologram disc — the most expensive ability in the game looked
+  // like a rendering bug. The ring is now small and quick, and the read is a real LOAD OF
+  // WATER leaving the belly: a dense curtain of big drops from the hatch to the roof, a
+  // rebounding splash collar where it lands, and steam boiling up off everything it touches.
+  const srfY = surfaceBelow(bx, bz);
+  shockwave(bx, srfY+0.3, bz, 13, 0xbfe8ff, 0.42);
   popup('BUCKET DROP!', bx, by+6, bz, 'big');
-  // the load itself: a fat, SLOW column of water thrown out of the belly. Fast drops were
-  // invisible — at 40 m/s the whole load was on the roof 0.25 s later.
-  for(let i=0;i<120;i++){
-    const a=Math.random()*Math.PI*2, rr=Math.random()*2.6;
-    splash.spawn(bx+Math.cos(a)*rr, by-1.4-Math.random()*3, bz+Math.sin(a)*rr,
-      Math.cos(a)*(1.5+Math.random()*5.5), -9-Math.random()*11, Math.sin(a)*(1.5+Math.random()*5.5),
-      0.5+Math.random()*0.45, 0.55, 0.36, 0.64, 0.98);
+  const dropH = Math.max(3, by - 1.6 - srfY);
+  for(let i=0;i<190;i++){
+    const a=Math.random()*Math.PI*2, rr=0.8+Math.random()*3.4;
+    const spd = 14+Math.random()*12;
+    splash.spawn(bx+Math.cos(a)*rr, by-1.6-Math.random()*dropH*0.5, bz+Math.sin(a)*rr,
+      Math.cos(a)*(0.8+Math.random()*3.0), -spd, Math.sin(a)*(0.8+Math.random()*3.0),
+      dropH/spd, 1.05+Math.random()*0.75, 0.40, 0.66, 0.98);
   }
-  for(let i=0;i<70;i++){
-    const a=Math.random()*Math.PI*2;
-    steam.spawn(bx+Math.cos(a)*2.6, by-2.6-Math.random()*3, bz+Math.sin(a)*2.6,
-      Math.cos(a)*3.2, -1-Math.random()*3.5, Math.sin(a)*3.2, 1.8, 2.0, 0.68, 0.74, 0.82);
+  // the rebound: a wide collar of spray thrown out along the surface it lands on
+  for(let i=0;i<90;i++){
+    const a=Math.random()*Math.PI*2, sp=7+Math.random()*15;
+    splash.spawn(bx+Math.cos(a)*2.0, srfY+0.4, bz+Math.sin(a)*2.0,
+      Math.cos(a)*sp, 2.5+Math.random()*7.0, Math.sin(a)*sp,
+      0.42, 0.62+Math.random()*0.5, 0.44, 0.68, 0.96);
+  }
+  for(let i=0;i<80;i++){
+    const a=Math.random()*Math.PI*2, rr=1.5+Math.random()*7;
+    steam.spawn(bx+Math.cos(a)*rr, srfY+0.8+Math.random()*2, bz+Math.sin(a)*rr,
+      Math.cos(a)*(2.5+Math.random()*4), 1.5+Math.random()*4.5, Math.sin(a)*(2.5+Math.random()*4),
+      2.2, 2.6, 0.70, 0.76, 0.84);
   }
   // douse everything under it
   let hits = 0, kills = 0;
@@ -2171,8 +2256,23 @@ function tryBucket(){
   updateHud(true);
 }
 let alertT = 0;
+// R15: the mission cards advertise RAIN / CROSSWIND / SMOKE BANK / GAS CYLINDERS, but once
+// you were IN the mission none of them were on screen, so five of the sixteen missions had
+// a rule you had no way of knowing about. The hazard chips now stay in the objective strip.
+function buildMechChips(L){
+  const m = [];
+  // NB: crosswind is already shown on the timer panel and fire spread is in the flight
+  // brief, so they are deliberately NOT repeated here — the strip must stay two lines.
+  if(L.rain) m.push('<div class="chip cool">RAIN · SLOW REFILL</div>');
+  if(L.tanks) m.push('<div class="chip">GAS CYLINDERS x'+L.tanks+'</div>');
+  if(L.smoke) m.push('<div class="chip cool">SMOKE BANKS</div>');
+  if(L.storm) m.push('<div class="chip">EMBER STORMS</div>');
+  return m.join('');
+}
+let mechChips = '';
 function startLevel(i){
   levelIdx = i;
+  mechChips = buildMechChips(LEVELS[i]);
   const L = buildCity(LEVELS[i]);
   // spawn on a clear street intersection at the SW corner, nose pointing at the nearest fire
   const ox = -(LEVELS[i].cols-1)*CELL/2, oz = -(LEVELS[i].rows-1)*CELL/2;
@@ -2350,7 +2450,7 @@ function updateHud(force){
   else goal.textContent = (left+wrecks)===0 ? 'ALL FIRES OUT' : 'DOUSE '+left+' FIRE'+(left===1?'':'S');
   goal.classList.toggle('done', left===0 && civLeft===0);
   const chips = $('objs');
-  let ch = '';
+  let ch = mechChips;
   if(wrecks) ch += '<div class="chip">CAR FIRES '+wrecks+'</div>';
   if(civLeft) ch += '<div class="chip civ">RESCUE '+civLeft+'</div>';
   if(civs.length && !civLeft) ch += '<div class="chip civ done">ALL RESCUED</div>';
@@ -2958,16 +3058,18 @@ const jetMat = new THREE.ShaderMaterial({transparent:true, depthWrite:false, sid
    // function of the surface. Two changes kill that: a high-contrast grain breaks it into
    // streaks, and the column now DISSOLVES as it falls (a real stream breaks up in mid-air)
    // instead of staying solid all the way to the roof.
-   ' float a2=a*(0.09+0.14*foam+0.18*rim)*smoothstep(0.02,0.62,y);'+
-   ' a2*=0.18+0.82*pow(grain,1.4);'+
+   ' float a2=a*(0.15+0.20*foam+0.26*rim)*smoothstep(0.02,0.62,y);'+
+   ' a2*=0.42+0.58*pow(grain,1.4);'+
    ' if(a2<0.012) discard;'+
    // R14: the clamp was 0.20, i.e. invisible past 25 m. 0.34 gives the column a silhouette
    // at fighting distance without going back to the solid white funnel (the grain streaks
    // and the dissolve still break it up).
-   ' gl_FragColor=vec4(c, clamp(a2,0.0,0.34));}'});
-// R12: the sheet was STILL 0.92 m wide at the bottom, i.e. a visible white ice-cream cone
-// hanging off the belly from every angle. Narrowed hard — the read is the droplet spray.
-const jetGeo = new THREE.CylinderGeometry(0.17, 0.55, 1, 14, 12, true);
+   ' gl_FragColor=vec4(c, clamp(a2,0.0,0.46));}'});
+// R15: the sheet was narrowed to 0.55 m at the bottom in R12 and then dimmed to nothing, so
+// the jet was a 3 px white thread at every fighting distance — the core verb was invisible.
+// The sheet is now 1.15 m wide at the roof with a 0.34 m nozzle, which reads as a real
+// cascade of water without becoming the old solid ice-cream cone.
+const jetGeo = new THREE.CylinderGeometry(0.34, 1.15, 1, 16, 14, true);
 jetGeo.translate(0,-0.5,0);
 const jet = new THREE.Mesh(jetGeo, jetMat);
 jet.visible = false; jet.frustumCulled = false; scene.add(jet);
@@ -2980,7 +3082,7 @@ const coreMat = new THREE.ShaderMaterial({transparent:true, depthWrite:false, bl
    'void main(){float y=vU.y;float s=fract(y*7.0+t*16.0);'+
    'float band=pow(sin(s*3.14159),3.0);float e=1.0-smoothstep(0.1,0.5,abs(vU.x-0.5));'+
    'gl_FragColor=vec4(vec3(0.62,0.85,1.15), a*e*(0.25+0.75*band)*smoothstep(0.0,0.3,y));}'});
-const coreGeo = new THREE.CylinderGeometry(0.08, 0.26, 1, 10, 8, true);
+const coreGeo = new THREE.CylinderGeometry(0.16, 0.52, 1, 10, 8, true);
 coreGeo.translate(0,-0.5,0);
 const jetCore = new THREE.Mesh(coreGeo, coreMat);
 jetCore.visible = false; jetCore.frustumCulled = false; scene.add(jetCore);
@@ -2993,7 +3095,7 @@ const fanMat = new THREE.ShaderMaterial({transparent:true, depthWrite:false, ble
    'void main(){float y=vU.y;float r=0.55+0.45*sin(vU.x*40.0+t*9.0);'+
    'float sp=h2(vec2(floor(vU.x*24.0),floor(t*14.0+y*6.0)));'+
    'float f=pow(1.0-y,2.2)*(0.35+0.65*sp)*r*smoothstep(1.0,0.55,vU.y);'+
-   'gl_FragColor=vec4(vec3(0.50,0.72,0.98), a*f*0.085);}'});
+   'gl_FragColor=vec4(vec3(0.56,0.78,1.0), a*f*0.20);}'});
 const fanGeo = new THREE.ConeGeometry(3.0, 1.9, 22, 1, true); fanGeo.translate(0,0.95,0);
 const jetFan = new THREE.Mesh(fanGeo, fanMat);
 jetFan.visible = false; jetFan.frustumCulled = false; scene.add(jetFan);
@@ -3168,7 +3270,10 @@ function update(dt){
     const bendK = Math.min(1.1, jetLen*0.055);
     jetBend.set(heliVel.x*0.055*bendK, heliVel.z*0.055*bendK);
     jetMat.uniforms.t.value = coreMat.uniforms.t.value = fanMat.uniforms.t.value = t;
-    jetMat.uniforms.a.value = 0.92*jetPress; coreMat.uniforms.a.value = 0.34*jetPress;
+    // R15: the sheet got a lot stronger this round; at 0.92/0.34 the lower half turned into
+    // an opaque white waterfall at night that hid the fire you were aiming at. Backed off a
+    // little — the width is what sells it, not the opacity.
+    jetMat.uniforms.a.value = 0.80*jetPress; coreMat.uniforms.a.value = 0.22*jetPress;
     fanMat.uniforms.a.value = 0.70*jetPress;
     jetMat.uniforms.b.value.copy(jetBend); coreMat.uniforms.b.value.copy(jetBend);
     // R11: the droplet stream is now the read, not the sheet. 9 streaked drops a frame
@@ -3353,7 +3458,10 @@ function update(dt){
         // R12: 0.115 through the 2.2 gamma correction is 0.009 linear — the columns came out
         // as near-black smears painted over the city. Dusk smoke is LIT: warm-grey at the
         // base where the fire is, cool ash-grey as it rises.
-        6.4+Math.random()*3.2, (2.2+Math.random()*1.4)+f.heat*2.0, 0.30+f.heat*0.10, 0.255, 0.235);
+        // R15: at 0.30 the puffs were a pale cauliflower sitting ON TOP of the blaze you
+        // were fighting. Soot is darker than the sky at dusk, so the column now reads as
+        // smoke rising out of a fire instead of fog.
+        6.4+Math.random()*3.2, (1.9+Math.random()*1.2)+f.heat*1.8, 0.175+f.heat*0.075, 0.148, 0.140);
     }
     if(f.heat>0.3 && Math.random()<dt*7){
       embers.spawn(f.x, f.y+1, f.z, (Math.random()-0.5)*3 + windX, 2+Math.random()*4, (Math.random()-0.5)*3 + windZ,
@@ -3532,9 +3640,16 @@ function update(dt){
   updateSmokeBanks(dt, t);
   if(rainPts){
     const p = rainPts.geometry.attributes.position.array;
-    for(let i=1;i<p.length;i+=3){
-      p[i]-=42*dt; p[i-1]+=windX*dt*3;
-      if(p[i]<0){ p[i]=48+Math.random()*8; p[i-1]=heliPos.x+(Math.random()-0.5)*130; p[i+1]=heliPos.z+(Math.random()-0.5)*130; }
+    // R15: 60 m/s and blown hard by the wind, so the streaks read as a storm, not snow
+    const dx = windX*dt*4.0, dz = windZ*dt*4.0;
+    for(let i=0;i<p.length;i+=6){
+      p[i]-=dx; p[i+1]-=60*dt; p[i+2]-=dz;
+      p[i+3]-=dx; p[i+4]-=60*dt; p[i+5]-=dz;
+      if(p[i+1]<0){
+        const x=heliPos.x+(Math.random()-0.5)*150, z=heliPos.z+(Math.random()-0.5)*150, y=54+Math.random()*14;
+        const L=p[i+1]-p[i+4];
+        p[i]=x; p[i+1]=y; p[i+2]=z; p[i+3]=x; p[i+4]=y-L; p[i+5]=z;
+      }
     }
     rainPts.geometry.attributes.position.needsUpdate=true;
   }
