@@ -29,8 +29,8 @@
     background:
       repeating-conic-gradient(from 0deg at 50% 52%,rgba(255,255,255,0) 0deg 7deg,rgba(255,246,214,.30) 7deg 8.4deg),
       radial-gradient(ellipse 66% 58% at 50% 52%,rgba(255,238,196,0) 44%,rgba(255,228,170,.30) 100%);
-    -webkit-mask-image:radial-gradient(ellipse 78% 72% at 50% 52%,transparent 52%,rgba(0,0,0,.7) 82%,#000 100%);
-    mask-image:radial-gradient(ellipse 78% 72% at 50% 52%,transparent 52%,rgba(0,0,0,.7) 82%,#000 100%)}
+    -webkit-mask-image:radial-gradient(ellipse 84% 78% at 50% 52%,transparent 38%,rgba(0,0,0,.55) 70%,#000 100%);
+    mask-image:radial-gradient(ellipse 84% 78% at 50% 52%,transparent 38%,rgba(0,0,0,.55) 70%,#000 100%)}
   #flash{position:fixed;inset:0;z-index:4;pointer-events:none;background:radial-gradient(circle at 50% 55%,rgba(255,236,170,.55),rgba(255,214,120,0) 62%);
     opacity:0;transition:opacity .32s ease-out}
   #flash.on{opacity:1;transition:opacity .06s ease-in}
@@ -469,6 +469,21 @@ const LEVELS = [
     storm: { wind: 1.2, a: 3.4 },
     lambs: 3, rams: 2, crows: 3, wolves: 2, prize: 3, bulls: 2, fleece: 5, magpies: 3,
     tips: ['The final round of the shearing show: sixteen head, a gale, two bulls, two wolves and three magpies. Nothing left to learn.'] },
+  /* ---- R18: THE CREEK rounds. A stream is a wall for the flock and a slow
+     wade for the dog, and the only way across is the ford. ---- */
+  { name: 'The Crossing', sub: 'Water is a fence, unless there is a ford', tod: 'morning', time: 175, par: 100,
+    sheep: 9, pen: { cx: 26, cz: 4, a: 0 }, flock: [-18, -12], dog: [-28, -20],
+    walls: [[-8, 14, 6, 14]], mud: [[-2, -16, 6]],
+    creek: { path: [[-6, -34], [-4, -20], [-8, -4], [-2, 12], [-4, 34]], w: 4.6, ford: [[-3, 17, 3.6]] },
+    lambs: 2, rams: 1, crows: 2, wolves: 0, prize: 1, fleece: 3,
+    tips: ['A sheep will not cross moving water — the creek is a fence. Drive the flock to the GRAVEL FORD to get them over.'] },
+  { name: 'Two Branches', sub: 'The creek forks and so must your plan', tod: 'golden', time: 205, par: 124,
+    sheep: 11, pen: { cx: -26, cz: -18, a: -Math.PI / 2 }, flock: [16, 14], dog: [28, 24],
+    walls: [[8, 6, 8, 22], [-4, -6, 10, -6]], mud: [[18, -8, 6]],
+    creek: { path: [[34, -14], [20, -10], [6, -2], [-6, 8], [-14, 22], [-17, 34]], w: 5.0,
+      ford: [[6, -2, 3.4], [-14, 22, 3.2]] },
+    lambs: 3, rams: 2, crows: 2, wolves: 1, prize: 2, bulls: 1, fleece: 4, magpies: 2,
+    tips: ['Two fords, one bull and a wolf. Push the flock uphill to the upper ford, or walk them round to the lower one.'] },
 ];
 
 /* ---------------- pen geometry (local -> world) ---------------- */
@@ -501,6 +516,55 @@ function mudAt(x, z) {
   for (const m of mud) { const d = Math.hypot(x - m.x, z - m.z); if (d < m.r) return 1 - d / m.r; }
   return 0;
 }
+/* ---------- R18 NEW CONTENT: THE CREEK ----------
+   A running stream across the paddock. It is a REAL herding tool, not scenery:
+   sheep will not cross moving water (it is a soft wall for them, so it works
+   exactly like a race fence), the DOG can wade it at 60% speed, and every level
+   that has a creek also has a FORD - one shallow spot the flock will cross,
+   slower and muddy. That turns "drive the flock" into "route the flock to the
+   ford", which is a new decision on every level. */
+let CREEK = [];                  // [{x1,z1,x2,z2,w}] stream segments
+let FORDS = [];                  // [{x,z,r}] shallow crossings the flock may use
+function creekSegClosest(s, x, z) {
+  const dx = s.x2 - s.x1, dz = s.z2 - s.z1, l2 = dx * dx + dz * dz;
+  const t = l2 ? clamp(((x - s.x1) * dx + (z - s.z1) * dz) / l2, 0, 1) : 0;
+  return { x: s.x1 + dx * t, z: s.z1 + dz * t, d: Math.hypot(x - (s.x1 + dx * t), z - (s.z1 + dz * t)) };
+}
+/* 0 = dry, 1 = deep in the middle of the channel */
+function waterAt(x, z) {
+  if (!CREEK.length) return 0;
+  let best = 1e9, w = 3;
+  for (const s of CREEK) { const c = creekSegClosest(s, x, z); if (c.d / (s.w * 0.5) < best / w) { best = c.d; w = s.w; } }
+  const d = best / (w * 0.5);
+  return d < 1 ? 1 - d * d * 0.55 : 0;
+}
+/* keep props (trees, rocks, reeds) out of the channel and its wet bank */
+function nearCreek(x, z, m) {
+  for (const s of CREEK) if (creekSegClosest(s, x, z).d < s.w * 0.5 + m) return true;
+  return false;
+}
+function fordAt(x, z) {
+  for (const f of FORDS) if (Math.hypot(x - f.x, z - f.z) < f.r) return 1 - Math.hypot(x - f.x, z - f.z) / f.r;
+  return 0;
+}
+/* soft wall for the flock: pushes anything with r out of the channel.
+   Sheep, rams, wolves, bulls and magpie-carried sheep all use it - the dog does
+   not, because wading is the point. */
+function creekPush(x, z, r) {
+  if (!CREEK.length) return null;
+  if (fordAt(x, z) > 0.02) return null;
+  let bestD = 1e9, bx = 0, bz = 0, hw = 3;
+  for (const s of CREEK) {
+    const c = creekSegClosest(s, x, z);
+    if (c.d < bestD) { bestD = c.d; bx = c.x; bz = c.z; hw = s.w * 0.5; }
+  }
+  const lim = hw + r;
+  if (bestD >= lim) return null;
+  let ux = x - bx, uz = z - bz;
+  const l = Math.hypot(ux, uz);
+  if (l < 1e-4) { ux = 0; uz = 1; } else { ux /= l; uz /= l; }
+  return [bx + ux * lim, bz + uz * lim];
+}
 /* rolling meadow: flattened around the pen, dished where there is mud */
 function terrainH(x, z) {
   const h = 1.05 * Math.sin(x * 0.055) * Math.cos(z * 0.049)
@@ -509,6 +573,12 @@ function terrainH(x, z) {
           + 0.22 * (vnoise(x * 0.16, z * 0.16) - 0.5);
   let m = 0;
   for (const p of mud) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + 2) m = Math.max(m, smooth(clamp(1 - d / (p.r + 2), 0, 1))); }
+  /* R18: the creek is a real channel cut into the meadow, so the ground follows
+     it and the flock is driven along a bank instead of over a flat plane. */
+  for (const s of CREEK) {
+    const c = creekSegClosest(s, x, z), lim = s.w * 0.5 + 2.4;
+    if (c.d < lim) m = Math.max(m, smooth(clamp(1 - c.d / lim, 0, 1)));
+  }
   const t = smooth(clamp(penDist(x, z) / 11, 0, 1));
   return h * t - m * 0.42;
 }
@@ -762,6 +832,19 @@ function sfxSplat() {
   n.connect(f); f.connect(g); g.connect(a.destination); n.start(t);
 }
 function sfxClick() { tone(660, 0, 0.07, 'square', 0.06); }
+/* R18: a wet pawfall - a short bright splash of filtered noise with a downward
+   chirp, so wading the creek has a sound as well as a spray. */
+function sfxSplash() {
+  const a = ac(); if (!a) return;
+  const t = a.currentTime;
+  const n = a.createBufferSource(); n.buffer = noiseBuf(a, 0.16);
+  const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(2600, t);
+  f.frequency.exponentialRampToValueAtTime(900, t + 0.15); f.Q.value = 1.1;
+  const g = a.createGain(); g.gain.setValueAtTime(0.09, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+  n.connect(f); f.connect(g); g.connect(a.destination); n.start(t);
+  tone(1200 + Math.random() * 500, 0.02, 0.07, 'sine', 0.035, 600);
+}
 
 /* ---------------- ambience: wind bed, birds, and a heart-beat under the clock ----------------
    Everything is synthesised; nothing is loaded. The bed is a filtered noise loop
@@ -1671,7 +1754,7 @@ function buildMeadow(inside) {
       for (let i = 0; i < nF; i++) {
         const a = Math.random() * TAU, r = Math.pow(Math.random(), 0.6) * 1.5;
         const x = px + Math.cos(a) * r, z = pz + Math.sin(a) * r;
-        if (nearWall(x, z, 1.6) || mudAt(x, z) > 0.02) continue;
+        if (nearWall(x, z, 1.6) || mudAt(x, z) > 0.02 || waterAt(x, z) > 0) continue;
         const h = terrainH(x, z), sh = 0.3 + Math.random() * 0.16;
         stems.push({ x, y: h + sh / 2, z, sx: 0.05, sy: sh, sz: 0.05, color: 0x4d9138 });
         heads.push({ x, y: h + sh + 0.04, z, sx: 0.13, sy: 0.1, sz: 0.13, ry: Math.random() * TAU, color: col });
@@ -1680,7 +1763,7 @@ function buildMeadow(inside) {
     // a handful of mossy stones, sunk into the ground
     for (let i = 0; i < 12; i++) {
       const x = rnd(-FENCE + 7, FENCE - 7), z = rnd(-FENCE + 7, FENCE - 7);
-      if (nearWall(x, z, 4) || penDist(x, z) < 6 || trailDist(x, z) < 3.5 || mudAt(x, z) > 0) continue;
+      if (nearWall(x, z, 4) || penDist(x, z) < 6 || trailDist(x, z) < 3.5 || mudAt(x, z) > 0 || waterAt(x, z) > 0) continue;
       const s = 0.34 + Math.random() * 0.4;
       rocks.push({
         x, y: terrainH(x, z) - s * 0.18, z, sx: s, sy: s * 0.5, sz: s * 0.8, ry: Math.random() * TAU,
@@ -1740,7 +1823,7 @@ function buildPaddockTrees() {
     const x = (Math.random() * 2 - 1) * (FENCE - 5), z = (Math.random() * 2 - 1) * (FENCE - 5);
     const edge = Math.max(Math.abs(x), Math.abs(z));
     if (edge < FENCE - 13) continue;                  // keep the middle clear
-    if (nearWall(x, z, 6) || penDist(x, z) < 12 || trailDist(x, z) < 6 || mudAt(x, z) > 0) continue;
+    if (nearWall(x, z, 6) || penDist(x, z) < 12 || trailDist(x, z) < 6 || mudAt(x, z) > 0 || nearCreek(x, z, 4.5)) continue;
     if (!spawnFar(x, z, 16)) continue;
     if (spots.some(s => Math.hypot(s[0] - x, s[1] - z) < 12)) continue;
     spots.push([x, z]);
@@ -1749,7 +1832,7 @@ function buildPaddockTrees() {
   while (midSpots.length < 11 && mg++ < 3000) {
     const x = (Math.random() * 2 - 1) * (FENCE - 8), z = (Math.random() * 2 - 1) * (FENCE - 8);
     if (Math.max(Math.abs(x), Math.abs(z)) > FENCE - 15) continue;
-    if (penDist(x, z) < 11 || trailDist(x, z) < 4 || mudAt(x, z) > 0) continue;
+    if (penDist(x, z) < 11 || trailDist(x, z) < 4 || mudAt(x, z) > 0 || nearCreek(x, z, 4.5)) continue;
     if (!spawnFar(x, z, 13)) continue;
     if (spots.some(s => Math.hypot(s[0] - x, s[1] - z) < 9)) continue;
     if (midSpots.some(s => Math.hypot(s[0] - x, s[1] - z) < 11)) continue;
@@ -2271,6 +2354,115 @@ function buildLandmarks() {
 /* ================================================================== *
  * Mud: wet discs that hug the dished ground, reeds round the rim
  * ================================================================== */
+/* ================= R18: THE CREEK =================
+   One ribbon mesh that hugs the dished channel, an animated water shader
+   (two scrolling sine bands + a foam edge), wet bank stones, reeds and a
+   gravel ford. Built once per level, owned by levelRoot. */
+const waterU = { value: 0 };
+let creekMat = null;
+function buildCreek() {
+  if (!CREEK.length) return;
+  const pos = [], uv = [], idx = [];
+  let vi = 0;
+  for (const s of CREEK) {
+    const dx = s.x2 - s.x1, dz = s.z2 - s.z1, L = Math.hypot(dx, dz) || 1;
+    const ux = -dz / L, uz = dx / L, hw = s.w * 0.5;
+    const steps = Math.max(3, Math.round(L / 1.6));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const cx = s.x1 + dx * t, cz = s.z1 + dz * t;
+      const wv = 1 + Math.sin(t * 9.1) * 0.10;               // gentle widening
+      for (const side of [-1, 1]) {
+        const x = cx + ux * hw * side * wv, z = cz + uz * hw * side * wv;
+        pos.push(x, terrainH(x, z) + 0.14, z);
+        uv.push(t * L * 0.18, side < 0 ? 0 : 1);
+      }
+      if (i < steps) { const a = vi; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      vi += 2;
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  if (!creekMat) {
+    creekMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { uT: waterU, uNight: { value: 0 }, uSun: { value: new THREE.Color(0xfff3d0) } },
+      vertexShader: `varying vec2 vUv; varying vec3 vW;
+        void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz;
+        gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `uniform float uT; uniform float uNight; uniform vec3 uSun;
+        varying vec2 vUv; varying vec3 vW;
+        void main(){
+          float edge = smoothstep(0.0,0.16,vUv.y)*smoothstep(1.0,0.84,vUv.y);
+          float b1 = sin((vUv.x*7.0 - uT*1.7) + sin(vUv.y*5.0 + uT*0.9)*1.3);
+          float b2 = sin((vUv.x*13.0 + uT*2.4) - vUv.y*7.0);
+          float rip = b1*0.5 + b2*0.28;
+          vec3 deep = mix(vec3(0.11,0.30,0.36), vec3(0.04,0.10,0.16), uNight);
+          vec3 shal = mix(vec3(0.36,0.62,0.60), vec3(0.13,0.24,0.30), uNight);
+          vec3 col = mix(shal, deep, edge*0.85);
+          col += rip*0.075 + pow(max(0.0,rip),6.0)*0.30*uSun;
+          float foam = smoothstep(0.62,1.0,abs(vUv.y*2.0-1.0)) * (0.45+0.55*max(0.0,b1));
+          col = mix(col, vec3(0.90,0.95,0.94)*(0.55+0.45*uNight+0.45), foam*0.55);
+          gl_FragColor = vec4(col, mix(0.62, 0.94, edge));
+        }`,
+    });
+    creekMat.__own = true;
+  }
+  const mesh = new THREE.Mesh(g, creekMat);
+  mesh.renderOrder = 2;
+  W(mesh);
+  // wet banks: dark silt, stones and reeds either side of the channel
+  const wet = [], stones = [], reeds = [];
+  for (const s of CREEK) {
+    const dx = s.x2 - s.x1, dz = s.z2 - s.z1, L = Math.hypot(dx, dz) || 1;
+    const ux = -dz / L, uz = dx / L, hw = s.w * 0.5;
+    for (let d = 0.6; d < L; d += 1.9) {
+      const t = d / L, cx = s.x1 + dx * t, cz = s.z1 + dz * t;
+      for (const side of [-1, 1]) {
+        const off = hw + rnd(0.15, 0.55);
+        const x = cx + ux * off * side, z = cz + uz * off * side;
+        wet.push({ x, y: terrainH(x, z) + 0.03, z, sx: rnd(0.7, 1.4), sy: 0.05, sz: rnd(0.7, 1.4),
+          ry: Math.random() * TAU, color: 0x4a4126 });
+        if (Math.random() < 0.38) {
+          const sx2 = x + ux * side * rnd(0.3, 1.0), sz2 = z + uz * side * rnd(0.3, 1.0);
+          stones.push({ x: sx2, y: terrainH(sx2, sz2) + 0.06, z: sz2,
+            sx: rnd(0.26, 0.56), sy: rnd(0.18, 0.34), sz: rnd(0.26, 0.56), ry: Math.random() * TAU,
+            color: pick([0x8e8a7e, 0x767264, 0xa09a8a]) });
+        }
+        if (Math.random() < 0.30) {
+          reeds.push({ x, y: terrainH(x, z) + 0.45, z, sx: 0.09, sy: rnd(0.6, 1.1), sz: 0.09,
+            rz: rnd(-0.22, 0.22), ry: Math.random() * TAU, color: pick([0x7f9450, 0x6b8344, 0x93a85c]) });
+        }
+      }
+    }
+  }
+  makeInstanced(wet, false, true);
+  makeInstanced(stones, false, true);
+  makeInstanced(reeds, false, false);
+  // the FORD: a gravel bar across the channel with stepping stones
+  for (const f of FORDS) {
+    const bar = new THREE.Mesh(new THREE.CircleGeometry(f.r, 22), new THREE.MeshLambertMaterial({
+      color: 0xb2a07a, transparent: true, opacity: 0.85 }));
+    bar.material.__own = true;
+    bar.geometry.rotateX(-Math.PI / 2);
+    const p = bar.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i) + f.x, z = p.getZ(i) + f.z; p.setX(i, x); p.setZ(i, z); p.setY(i, terrainH(x, z) + 0.34); }
+    bar.renderOrder = 3;
+    W(bar);
+    const st = [];
+    for (let i = 0; i < 9; i++) {
+      const a = Math.random() * TAU, r = Math.random() * f.r * 0.85;
+      const x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r;
+      st.push({ x, y: terrainH(x, z) + 0.36, z, sx: rnd(0.4, 0.8), sy: 0.2, sz: rnd(0.4, 0.8),
+        ry: Math.random() * TAU, color: pick([0xc9bda0, 0xb6ab92, 0xd8cdb2]) });
+    }
+    const si = makeInstanced(st, false, true);
+    if (si) si.material.color.set(0xffffff);
+  }
+}
 function buildMud() {
   const reeds = [], puddles = [];
   for (const m of mud) {
@@ -2370,34 +2562,44 @@ function buildDog() {
      socks on all four legs and a fat white tail tip carried above the backline.
      Black on green is the highest contrast the meadow allows and every marking
      sits where a real collie's does, so the pattern reads at 20 m. */
-  // --- body: short, deep, haunches high ---
-  rbox(0.96, 0.94, 0.86, INK, 0, 1.04, -0.72, torso);             // haunches / rump
-  rbox(0.84, 0.88, 0.82, SOOT, 0, 1.06, -0.12, torso);            // tucked barrel
-  rbox(0.94, 0.92, 0.74, INK, 0, 1.10, 0.56, torso);              // deep chest
-  rbox(0.44, 0.16, 1.34, SOOT, 0, 1.54, -0.12, torso);            // narrow spine ridge
-  for (const sx of [-1, 1]) {
-    rbox(0.14, 0.44, 0.56, CREAM, sx * 0.47, 0.80, -0.62, torso); // white on the flank
-    rbox(0.13, 0.30, 0.42, CREAM, sx * 0.46, 0.86, 0.48, torso);
-  }
-  rbox(0.66, 0.22, 1.24, CREAM, 0, 0.60, -0.10, torso);           // white belly
-  rbox(0.72, 0.54, 0.28, CREAM, 0, 1.00, 0.96, torso);            // chest blaze
-  // --- neck: a real rise, so the head stands clear of the shoulders ---
-  const neck = new THREE.Group(); neck.position.set(0, 1.30, 0.80); neck.rotation.x = -0.20; torso.add(neck);
-  rbox(0.62, 0.62, 0.54, INK, 0, 0.28, 0.06, neck);
-  /* R17: the ruff was a flat bar under the neck, invisible from a camera that is
-     always above the animal. It is now a real CROWN of cream puffs standing proud
-     of the shoulders, so from the chase camera there is a bright ring between the
-     dark body and the dark head - the single strongest collie cue there is. */
-  rbox(1.30, 0.46, 0.80, CREAM, 0, 0.00, 0.04, neck);
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * TAU;
-    const p = rbox(0.34, 0.30, 0.34, i % 2 ? CREAM : SNOUT,
-      Math.cos(a) * 0.56, -0.02 + Math.sin(a) * 0.1, 0.04 + Math.sin(a) * 0.34, neck);
-    p.rotation.set(Math.random() * 0.4, Math.random() * TAU, Math.random() * 0.4);
+  /* R18 REBUILD — "it does not read as a collie" is now structural, not colour.
+     The R17 dog was a COW: two fat cream slabs pinned to the flanks, a cream
+     belly bar, a cream chest plate, a crown of seven cream puffs sitting WIDER
+     than the shoulders and big cream boots. From a camera that is always above
+     and behind, that is a black-and-white pied bull, not a dog.
+     The new animal follows real collie markings exactly:
+       - the body is ONE continuous dark mass; no bright patch on a flank ever
+       - cream only where a collie has it: a narrow bib on the chest, a thin
+         neck ruff that stays INSIDE the shoulder line, small socks, a tail tip
+       - a narrow skull with a long tapered muzzle so the head reads at 20 m
+       - every marking is smaller than the form it sits on, so nothing pokes out
+         of the silhouette and floats. */
+  // --- body: one dark mass, chest deep, rump high, backline sloping ---
+  rbox(0.86, 0.88, 0.74, INK, 0, 1.06, 0.46, torso);              // chest / shoulders
+  rbox(0.72, 0.78, 0.86, INK, 0, 1.02, -0.18, torso);             // tucked barrel
+  rbox(0.82, 0.88, 0.62, INK, 0, 1.10, -0.70, torso);             // haunches
+  rbox(0.34, 0.14, 1.44, SOOT, 0, 1.46, -0.12, torso);            // spine ridge
+  rbox(0.58, 0.32, 0.56, INK, 0, 1.30, 0.42, torso);              // withers fill
+  rbox(0.42, 0.16, 1.20, CREAM, 0, 0.66, -0.12, torso);           // narrow belly
+  rbox(0.40, 0.40, 0.20, CREAM, 0, 0.94, 0.84, torso);            // small chest bib
+  // --- neck: rises out of the withers and carries the head clear of the back ---
+  const neck = new THREE.Group(); neck.position.set(0, 1.26, 0.70); neck.rotation.x = -0.26; torso.add(neck);
+  rbox(0.52, 0.68, 0.56, INK, 0, 0.30, 0.04, neck);
+  /* The ruff. A real collie wears a cream ring round its NECK and it is the
+     single strongest cue there is - but the R17 ring was 1.30 m across on a
+     0.94 m chest, so it hung out past the shoulders and read as a floating box.
+     This one is a tight collar (0.74 m) with eight small puffs at radius 0.34,
+     all strictly inside the shoulder line. */
+  rbox(0.74, 0.30, 0.60, CREAM, 0, 0.02, 0.02, neck);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU;
+    const p = rbox(0.24, 0.24, 0.24, i % 2 ? CREAM : SNOUT,
+      Math.cos(a) * 0.33, 0.02 + Math.sin(a) * 0.06, 0.02 + Math.sin(a) * 0.20, neck);
+    p.rotation.set(Math.random() * 0.3, Math.random() * TAU, Math.random() * 0.3);
   }
   // red collar + gold tag: a bright band that reads from any angle
-  bx(0.90, 0.14, 0.62, 0xd8402c, 0, -0.24, 0.08, neck);
-  bx(0.16, 0.16, 0.11, 0xffcf4d, 0, -0.36, 0.26, neck);
+  bx(0.72, 0.13, 0.50, 0xd8402c, 0, -0.18, 0.04, neck);
+  bx(0.14, 0.14, 0.10, 0xffcf4d, 0, -0.29, 0.22, neck);
   // THE SIGNAL: a working dog's red bandana over the shoulders. From behind it
   // is a bright warm wedge right above the hip patches, so the player can always
   // find their own animal in a heap of sheep at 20 m.
@@ -2405,7 +2607,7 @@ function buildDog() {
      which from above was a red saddle. It is now tucked down at the throat and
      the wings point forwards over the withers - a small red triangle you see the
      moment the dog turns, instead of a slab across its back. */
-  const scarf = new THREE.Group(); scarf.position.set(0, 1.44, 0.86); torso.add(scarf);
+  const scarf = new THREE.Group(); scarf.position.set(0, 1.32, 0.78); torso.add(scarf);
   const RED = new THREE.MeshLambertMaterial({ color: 0xe8452f });
   const RED2 = new THREE.MeshLambertMaterial({ color: 0xff6a44 });
   dogMats.red = RED;
@@ -2413,63 +2615,72 @@ function buildDog() {
      a red seat. It is now a thin kerchief: a knot at the throat and two flat
      wings that flare out over the shoulders, so from behind you see a red V
      on a dark back instead of a red block. */
-  const s1 = rbox(0.56, 0.15, 0.34, RED, 0, 0, 0.06, scarf); s1.rotation.x = 0.30;
-  const wL = rbox(0.30, 0.10, 0.46, RED2, -0.17, -0.06, 0.26, scarf);
+  const s1 = rbox(0.42, 0.13, 0.26, RED, 0, 0, 0.04, scarf); s1.rotation.x = 0.30;
+  const wL = rbox(0.20, 0.09, 0.34, RED2, -0.13, -0.05, 0.18, scarf);
   wL.rotation.set(-0.34, 0, 0.30);
-  const wR = rbox(0.30, 0.10, 0.46, RED, 0.17, -0.06, 0.26, scarf);
+  const wR = rbox(0.20, 0.09, 0.34, RED, 0.13, -0.05, 0.18, scarf);
   wR.rotation.set(-0.34, 0, -0.30);
-  rbox(0.18, 0.16, 0.18, RED2, 0, 0.02, -0.02, scarf);           // knot
+  rbox(0.14, 0.13, 0.14, RED2, 0, 0.02, -0.02, scarf);           // knot
   // tail: SLIM and tapered, held out and up, dark at the root with a cream
   // brush only on the last third - a tail, not a chair back
   /* R16: the tail has to curve UP AND OUT. Parked at back height it projected
      straight onto the rump and read as a white box glued to the dog's back;
      carried above the backline it reads as the classic collie hook and is the
      single clearest "dog" cue from the chase camera. */
-  const tail = new THREE.Group(); tail.position.set(0, 1.34, -1.06); torso.add(tail);
+  const tail = new THREE.Group(); tail.position.set(0, 1.22, -1.00); torso.add(tail);
   const ta = new THREE.Group(); tail.add(ta);
   /* R17: the dark root was a 0.2 m stub, so from most angles the whole brush was
      hidden behind the rump and the cream tip appeared to float in mid-air next to
-     the dog. The root is now a proper tapered leg that reaches out of the hip. */
-  rbox(0.26, 0.26, 0.52, INK, 0, 0.10, -0.20, ta);
-  const tb = new THREE.Group(); tb.position.set(0, 0.34, -0.34); ta.add(tb);
-  rbox(0.34, 0.34, 0.40, CREAM, 0, 0.02, -0.14, tb);
-  rbox(0.24, 0.24, 0.26, CREAM, 0, 0.04, -0.34, tb);
+     the dog. The root is now a two-link tapered leg that visibly leaves the hip. */
+  rbox(0.24, 0.24, 0.50, INK, 0, 0.06, -0.20, ta);
+  rbox(0.19, 0.19, 0.34, INK, 0, 0.26, -0.40, ta);
+  const tb = new THREE.Group(); tb.position.set(0, 0.40, -0.54); ta.add(tb);
+  rbox(0.24, 0.24, 0.30, CREAM, 0, 0.00, -0.10, tb);
+  rbox(0.16, 0.16, 0.18, CREAM, 0, 0.02, -0.24, tb);
   // head: high on the neck, with a long muzzle so it pokes out in front
-  const head = new THREE.Group(); head.position.set(0, 0.62, 0.18); neck.add(head);
-  rbox(0.68, 0.60, 0.62, INK, 0, 0, 0.02, head);
+  const head = new THREE.Group(); head.position.set(0, 0.60, 0.16); neck.add(head);
+  /* R18: a 0.68 m cube for a skull on a 0.52 m neck is a brick. The skull is
+     narrower than the chest, the cheeks taper back into it and the muzzle is a
+     long tapered wedge - the shape that reads as a collie's head from above. */
+  rbox(0.58, 0.54, 0.56, INK, 0, 0.02, 0.00, head);
+  rbox(0.46, 0.40, 0.30, INK, 0, -0.02, -0.24, head);             // occiput taper
+  rbox(0.40, 0.34, 0.34, SOOT, 0, -0.16, 0.24, head);             // cheek / jaw
   /* R17: the blaze was a 0.26 m strip on top of the skull - at 20 m and 30 degrees
-     down it was invisible, so the head was a plain black box. The blaze is now a
-     wide cream stripe that runs from between the ears all the way down the muzzle
-     and over the nose band, which is the mark that makes a collie's head read. */
-  rbox(0.36, 0.14, 0.60, CREAM, 0, 0.27, 0.10, head);             // blaze over the skull
-  rbox(0.34, 0.56, 0.44, CREAM, 0, -0.02, 0.30, head);            // blaze up the muzzle
-  rbox(0.30, 0.16, 0.30, CREAM, 0, 0.20, 0.44, head);             // over the bridge of the nose
-  rbox(0.42, 0.32, 0.44, SNOUT, 0, -0.18, 0.50, head);
-  bx(0.20, 0.16, 0.13, 0x0e0f14, 0, -0.11, 0.74, head);           // nose
-  rbox(0.30, 0.10, 0.30, SOOT, 0, -0.36, 0.40, head);             // chin
-  const eL = new THREE.Group(); eL.position.set(-0.29, 0.28, -0.02); head.add(eL);
-  const eR = new THREE.Group(); eR.position.set(0.29, 0.28, -0.02); head.add(eR);
+     down it was invisible, so the head was a plain black box. The blaze runs from
+     between the ears all the way down the muzzle and over the nose band. */
+  rbox(0.28, 0.13, 0.58, CREAM, 0, 0.26, 0.06, head);             // blaze over the skull
+  rbox(0.26, 0.44, 0.40, CREAM, 0, 0.00, 0.28, head);             // blaze up the muzzle
+  rbox(0.30, 0.26, 0.30, SNOUT, 0, -0.14, 0.44, head);            // tapered muzzle
+  rbox(0.22, 0.20, 0.22, SNOUT, 0, -0.10, 0.62, head);
+  bx(0.17, 0.14, 0.12, 0x0e0f14, 0, -0.06, 0.74, head);           // nose
+  rbox(0.26, 0.10, 0.24, SOOT, 0, -0.30, 0.36, head);             // chin
+  const eL = new THREE.Group(); eL.position.set(-0.24, 0.26, -0.04); head.add(eL);
+  const eR = new THREE.Group(); eR.position.set(0.24, 0.26, -0.04); head.add(eR);
   // semi-pricked ears: short, WIDE and angled out. Tall thin pricks read as horns.
-  const el = rbox(0.26, 0.34, 0.24, SOOT, 0, 0.12, 0, eL); el.rotation.z = 0.46; el.rotation.x = -0.16;
-  const er = rbox(0.26, 0.34, 0.24, SOOT, 0, 0.12, 0, eR); er.rotation.z = -0.46; er.rotation.x = -0.16;
-  const el2 = rbox(0.13, 0.16, 0.13, CREAM, -0.05, 0.26, 0.03, eL); el2.rotation.z = 0.46;
-  const er2 = rbox(0.13, 0.16, 0.13, CREAM, 0.05, 0.26, 0.03, eR); er2.rotation.z = -0.46;
+  const el = rbox(0.22, 0.30, 0.22, SOOT, 0, 0.11, 0, eL); el.rotation.z = 0.42; el.rotation.x = -0.16;
+  const er = rbox(0.22, 0.30, 0.22, SOOT, 0, 0.11, 0, eR); er.rotation.z = -0.42; er.rotation.x = -0.16;
+  const el2 = rbox(0.11, 0.14, 0.11, CREAM, -0.04, 0.23, 0.03, eL); el2.rotation.z = 0.42;
+  const er2 = rbox(0.11, 0.14, 0.11, CREAM, 0.04, 0.23, 0.03, eR); er2.rotation.z = -0.42;
   for (const sx of [-1, 1]) {
-    bx(0.17, 0.19, 0.09, 0xffffff, sx * 0.24, 0.08, 0.36, head);
-    bx(0.10, 0.11, 0.07, 0x0e0f14, sx * 0.25, 0.07, 0.40, head);
-    bx(0.05, 0.06, 0.05, 0xffffff, sx * 0.22, 0.12, 0.43, head);  // glint
+    bx(0.15, 0.17, 0.08, 0xffffff, sx * 0.22, 0.06, 0.30, head);
+    bx(0.09, 0.10, 0.07, 0x0e0f14, sx * 0.23, 0.05, 0.34, head);
+    bx(0.05, 0.06, 0.05, 0xffffff, sx * 0.20, 0.10, 0.37, head);  // glint
   }
   // legs: long and thin, black on the fronts, white breeches and socks on the hinds
   const legs = [];
   /* R12: the lower leg was a big cream block, so from behind the dog stood on
      four white feet that read as chair legs. Now: dark upper leg, a short white
      sock right above a small dark paw. */
-  for (const l of [[-0.33, 0.52, 0.28, INK], [0.33, 0.52, 0.28, INK],
-                   [-0.37, -0.72, 0.32, INK], [0.37, -0.72, 0.32, INK]]) {
-    const p = new THREE.Group(); p.position.set(l[0], 1.02, l[1]); torso.add(p);
-    rbox(l[2] * 0.88, 0.56, l[2], l[3], 0, -0.26, 0, p);
-    rbox(l[2] * 0.80, 0.26, l[2] * 0.92, CREAM, 0, -0.64, 0.02, p);
-    rbox(l[2] * 0.94, 0.18, l[2] * 1.18, SOOT, 0, -0.88, 0.06, p);
+  /* R18: the hinds need a thigh - a collie's back legs bend - and the socks are
+     narrow bands, not boots. Four equal cream blocks under a dark body is what
+     made the old dog stand on four chair legs. */
+  for (const l of [[-0.32, 0.48, 0.24, INK, 0], [0.32, 0.48, 0.24, INK, 0],
+                   [-0.36, -0.66, 0.26, INK, 0.34], [0.36, -0.66, 0.26, INK, 0.34]]) {
+    const p = new THREE.Group(); p.position.set(l[0], 1.10, l[1]); torso.add(p);
+    if (l[4]) rbox(l[4], 0.46, l[2] * 1.35, l[3], 0, -0.22, -0.03, p);  // hind thigh
+    rbox(l[2], 0.62, l[2] * 1.05, l[3], 0, -0.42, 0, p);
+    rbox(l[2] * 0.84, 0.20, l[2] * 1.0, CREAM, 0, -0.80, 0.02, p);      // sock
+    rbox(l[2] * 1.0, 0.16, l[2] * 1.3, SOOT, 0, -1.02, 0.05, p);        // paw
     legs.push(p);
   }
   /* R11 ground marker: the old one was a 2.5 m pale dashed disc, which read as a
@@ -3237,7 +3448,7 @@ function freeSpot(cx, cz, rmin, rmax) {
     const a = Math.random() * TAU, r = rnd(rmin, rmax);
     const x = clamp(cx + Math.cos(a) * r, -FENCE + 5, FENCE - 5);
     const z = clamp(cz + Math.sin(a) * r, -FENCE + 5, FENCE - 5);
-    if (penDist(x, z) < 6 || nearWall(x, z, 2.4) || mudAt(x, z) > 0.4) continue;
+    if (penDist(x, z) < 6 || nearWall(x, z, 2.4) || mudAt(x, z) > 0.4 || waterAt(x, z) > 0) continue;
     return [x, z];
   }
   return [clamp(cx, -FENCE + 6, FENCE - 6), clamp(cz, -FENCE + 6, FENCE - 6)];
@@ -3301,7 +3512,7 @@ function spawnEntities(cfg) {
       const a = Math.random() * TAU, r = rnd(16, 32);
       const x = clamp(mid[0] + Math.cos(a) * r, -FENCE + 6, FENCE - 6);
       const z = clamp(mid[1] + Math.sin(a) * r, -FENCE + 6, FENCE - 6);
-      if (penDist(x, z) < 9 || nearWall(x, z, 3) || mudAt(x, z) > 0.4) continue;
+      if (penDist(x, z) < 9 || nearWall(x, z, 3) || mudAt(x, z) > 0.4 || waterAt(x, z) > 0) continue;
       if (Math.hypot(x - cfg.flock[0], z - cfg.flock[1]) < 8) continue;
       p = [x, z];
     }
@@ -3458,6 +3669,14 @@ function buildWorldFor(c) {
   const gp = penWorld(-PEN.hw, 0);
   GATEC = { x: gp[0], z: gp[1] };
   mud = (c.mud || []).map(m => ({ x: m[0], z: m[1], r: m[2] }));
+  /* R18: the creek is parsed before the ground is built, because the channel is
+     cut into the heightfield (terrainH reads CREEK). */
+  CREEK = []; FORDS = [];
+  if (c.creek) {
+    const P = c.creek.path, w = c.creek.w || 4.2;
+    for (let i = 0; i < P.length - 1; i++) CREEK.push({ x1: P[i][0], z1: P[i][1], x2: P[i + 1][0], z2: P[i + 1][1], w });
+    for (const f of (c.creek.ford || [])) FORDS.push({ x: f[0], z: f[1], r: f[2] || 3.4 });
+  }
   RACE = c.walls || [];
   walls = [];
   const hw = PEN.hw, hd = PEN.hd, g0 = -GATEW / 2, g1 = GATEW / 2;
@@ -3484,6 +3703,7 @@ function buildWorldFor(c) {
   syncGroundUniforms();
   buildGround();
   buildPenFloor();
+  buildCreek();
   buildMud();
   buildMeadow(true);
   buildPaddockTrees();
@@ -3502,7 +3722,7 @@ function buildWorldFor(c) {
   camYaw = D.yaw; camSnap = true;
   elapsed = 0; timeLeft = c.time; penned = 0; lost = 0; score = 0; stars = 0;
   totalHead = sheep.length;
-  hitStop = 0; shake = 0; combo = 0; comboT = 0;
+  hitStop = 0; shake = 0; combo = 0; comboT = 0; creekToast = 0;
   // a fresh round must not inherit the last one's banners, toasts or timers
   elToasts.innerHTML = '';
   warnT = 0; elWarn.classList.remove('on');
@@ -3580,8 +3800,10 @@ function showSelect() {
     const L = LEVELS[i], ok = unlocked(i), st = save.stars[i] || 0;
     let starsHtml = '';
     for (let k = 0; k < 3; k++) starsHtml += k < st ? '&#9733;' : '<i>&#9733;</i>';
-    const haz = [L.bulls && (L.bulls > 1 ? 'bulls' : 'bull'), L.storm && 'storm', L.lambs && 'lambs',
-      L.rams && 'rams', L.crows && 'crows', L.wolves && 'wolf',
+    /* R18: the creek goes FIRST in the tag - it is the one hazard that is also a
+       tool, and it was invisible on this screen. */
+    const haz = [L.creek && 'creek', L.bulls && (L.bulls > 1 ? 'bulls' : 'bull'), L.storm && 'storm',
+      L.lambs && 'lambs', L.rams && 'rams', L.crows && 'crows', L.wolves && 'wolf',
       L.magpies && 'thieves', L.mud && L.mud.length && 'mud'].filter(Boolean);
     cells += '<div class="lv ' + (ok ? (st ? 'done' : '') : 'lock') + '" data-i="' + i + '">'
       + (ok ? '' : '<div class="lockIco">&#128274;</div>')
@@ -3620,6 +3842,9 @@ function hazardChips(c, i) {
   if (c.storm) chips.push('<div class="chip bad">storm: wind pushes the flock, lightning</div>');
   if (c.fleece) chips.push('<div class="chip">golden fleece: +250 and +6s each</div>');
   if (c.mud && c.mud.length) chips.push('<div class="chip bad">mud: everything slows down</div>');
+  /* R18: the creek is the only hazard that is also a TOOL, so the chip says so. */
+  if (c.creek) chips.push('<div class="chip">creek: a wall for the flock &mdash; cross only at the '
+    + (c.creek.ford || []).length + ' ford' + ((c.creek.ford || []).length > 1 ? 's' : '') + '</div>');
   return '<div class="chips">' + chips.join('') + '</div>';
 }
 let briefIdx = 0;
@@ -3968,9 +4193,24 @@ function updateDog(dt, t) {
   const iz = D.stun > 0 ? 0 : keys.fwd - keys.back;
   const moving = (ix !== 0 || iz !== 0) && running && !over;
   D.mud = mudAt(D.x, D.z);
-  const mudMul = 1 - 0.55 * smooth(clamp(D.mud, 0, 1));
+  D.wet = waterAt(D.x, D.z);
+  const mudMul = (1 - 0.55 * smooth(clamp(D.mud, 0, 1))) * (1 - 0.30 * D.wet);
+  const wading = D.wet > 0.02 && moving;
   const sprinting = keys.sprint && moving && D.stamina > 1;
   const speed = (sprinting ? 12.4 : 7.6) * mudMul;
+  /* R18: wading. The dog can cross the creek but only at a walk through water -
+     splashes, a slower run and a ring on the surface. It is a real cost, so the
+     creek is a decision and not a free shortcut. */
+  if (wading) {
+    D.splash = (D.splash || 0) - dt;
+    if (D.splash <= 0) {
+      D.splash = 0.11;
+      bits.spawn(D.x, D.y + 0.25, D.z, { n: 3, spread: 2.2, up: 3.0, size: 0.15,
+        color: [0xd6f0f4, 0x9fd0da, 0xffffff], life: 0.42, grav: 13 });
+      if (Math.random() < 0.5) ring(D.x, terrainH(D.x, D.z) + 0.36, D.z, 0xcfeef5, 0.5, 3.4);
+      sfxSplash();
+    }
+  }
   if (sprinting) { D.stamina = Math.max(0, D.stamina - 17 * dt); D.rest = 0.45; }
   else {
     D.rest = Math.max(0, D.rest - dt);
@@ -4102,8 +4342,13 @@ function updateDog(dt, t) {
        rounds. 9.3 m over 11.3 m is a 28-degree look-down: the dog is still a
        character (about 26% of screen height) but you look over its back at the
        ground and the flock it is working. */
-    const dist = victory ? 23 : 11.3 + D.spd * 1.4, hgt = victory ? 15 : 9.3 + D.spd * 0.6;
-    const tx = victory ? PEN.cx : D.x, tz = victory ? PEN.cz : D.z;
+    /* R18: the win camera used to park 23 m out on the pen centre, which framed
+       an empty half of the meadow with the pen at the edge of the shot. It now
+       frames the MIDPOINT of the dog and the gate - the two things the player was
+       actually looking at - from closer and lower. */
+    const dist = victory ? 17 : 11.3 + D.spd * 1.4, hgt = victory ? 11 : 9.3 + D.spd * 0.6;
+    const tx = victory ? (PEN.cx * 0.45 + D.x * 0.55) : D.x;
+    const tz = victory ? (PEN.cz * 0.45 + D.z * 0.55) : D.z;
     let wx = clamp(tx - Math.sin(boomYaw) * dist, -TERR + 8, TERR - 8);
     let wz = clamp(tz - Math.cos(boomYaw) * dist, -TERR + 8, TERR - 8);
     let wy = Math.max((victory ? 0 : D.y) + hgt, terrainH(wx, wz) + 4.5);
@@ -4129,7 +4374,10 @@ function updateDog(dt, t) {
       camera.fov += (fovT - camera.fov) * (1 - Math.exp(-6 * dt));
       camera.updateProjectionMatrix();
     }
-    const sv = (D.spd * 0.85).toFixed(2);
+    /* R17 note: the sprint streaks were "masked almost to nothing". The wash is
+       now driven by the real speed and the mask starts further out, so sprinting
+       visibly opens the frame instead of adding a 6% haze. */
+    const sv = (D.spd * 0.9).toFixed(2);
     if (elSpeed.style.opacity !== sv) elSpeed.style.opacity = sv;
   }
   if (FREECAM.on && screen === 'play') {
@@ -4220,6 +4468,7 @@ function loseSheep(s, byWolf) {
   if (looseCount() === 0) failLevel('wolf');
 }
 let boltTimer = 10;
+let creekToast = 0;               // R18: one "the creek is a wall" toast per round
 function updateSheep(dt, t) {
   /* pick the next bolter: rounds 5+ only, never during the rally endgame */
   boltTimer -= dt;
@@ -4473,16 +4722,43 @@ function updateSheep(dt, t) {
         desX = cdx * k; desZ = cdz * k;
         s.scare = 0; s.grazing = false; s.homing = 0;
       }
+      /* R18: steer clear of the channel before it becomes a wall, so the flock
+         flows ALONG a creek instead of grinding to a halt against it. */
+      if (CREEK.length && fordAt(s.x, s.z) < 0.02) {
+        let bd = 1e9, bx = 0, bz = 0, bw = 3;
+        for (const cs of CREEK) { const c = creekSegClosest(cs, s.x, s.z); if (c.d < bd) { bd = c.d; bx = c.x; bz = c.z; bw = cs.w; } }
+        const lim = bw * 0.5 + 3.2;
+        if (bd < lim) {
+          const k = (1 - bd / lim) * 9.5, ux = (s.x - bx) / (bd || 1), uz = (s.z - bz) / (bd || 1);
+          desX += ux * k; desZ += uz * k;
+        }
+      }
       ax += (desX - s.vx) * acc;
       az += (desZ - s.vz) * acc;
       s.vx += ax * dt; s.vz += az * dt;
-      const mudMul = 1 - 0.5 * smooth(clamp(mudAt(s.x, s.z), 0, 1));
+      const mudMul = (1 - 0.5 * smooth(clamp(mudAt(s.x, s.z), 0, 1))) * (1 - 0.45 * fordAt(s.x, s.z));
       const maxS = ((s.kind === 'lamb' ? 5.4 : 1.6 + 3.8 * Math.max(s.scare, s.panic > 0 ? 0.8 : 0))
         * (1 - 0.58 * s.tired) * (1 + 0.9 * s.homing) * (1 + 0.55 * (s.rally || 0))) * mudMul;
       const sp = Math.hypot(s.vx, s.vz);
       if (sp > maxS) { s.vx *= maxS / sp; s.vz *= maxS / sp; }
       const np = collideWalls(s.x + s.vx * dt, s.z + s.vz * dt, 0.78);
       s.x = np[0]; s.z = np[1];
+      /* R18: a sheep will not step into moving water, so the creek is a wall for
+         the flock exactly like a race fence - except at the ford. */
+      const cp = creekPush(s.x, s.z, 0.85);
+      if (cp) {
+        const ox = s.x - cp[0], oz = s.z - cp[1], ol = Math.hypot(ox, oz) || 1;
+        s.x = cp[0]; s.z = cp[1];
+        s.vx = s.vx * 0.2 + (ox / ol) * 0.9; s.vz = s.vz * 0.2 + (oz / ol) * 0.9;
+        /* R18: the first time a sheep refuses the water the player must be told
+           WHY, or the creek just reads as a bug. One toast per round. */
+        if (!creekToast) {
+          creekToast = 1;
+          toast('THE FLOCK WON\'T CROSS THE CREEK &mdash; drive them to the <b>FORD</b>', 'bad');
+          sfxBaa(1, 0.5);
+        }
+        if (!s.wetT || t - s.wetT > 1.4) { s.wetT = t; bits.spawn(s.x, s.y + 0.2, s.z, { n: 2, spread: 1.1, up: 1.6, size: 0.12, color: [0xbfe0e6, 0x8fc4cf], life: 0.45, grav: 11 }); }
+      }
       if (sp > 0.3) s.yaw = lerpAngle(s.yaw, Math.atan2(s.vx, s.vz), 1 - Math.exp(-8 * dt));
       if (inPen(s.x, s.z, 1.2)) penSheep(s);
       if (mudAt(s.x, s.z) > 0.25 && sp > 1.4 && Math.random() < 0.25) {
@@ -5125,6 +5401,23 @@ function drawMap() {
     mctx.lineTo(px(c[0] - D.x, c[1] - D.z), py(c[0] - D.x, c[1] - D.z));
   }
   mctx.closePath(); mctx.stroke();
+  /* R18: the creek is the most important new thing on the map - the flock cannot
+     cross it, so the player must see where the fords are at a glance. */
+  if (CREEK.length) {
+    mctx.strokeStyle = 'rgba(96,178,214,.95)'; mctx.lineWidth = 7; mctx.lineCap = 'round';
+    for (const s of CREEK) {
+      mctx.beginPath();
+      mctx.moveTo(px(s.x1 - D.x, s.z1 - D.z), py(s.x1 - D.x, s.z1 - D.z));
+      mctx.lineTo(px(s.x2 - D.x, s.z2 - D.z), py(s.x2 - D.x, s.z2 - D.z));
+      mctx.stroke();
+    }
+    mctx.fillStyle = 'rgba(214,238,246,.95)';
+    for (const f of FORDS) {
+      mctx.beginPath();
+      mctx.arc(px(f.x - D.x, f.z - D.z), py(f.x - D.x, f.z - D.z), Math.max(3, f.r * MAP_R / MAP_R * 6), 0, TAU);
+      mctx.fill();
+    }
+  }
   // extra walls
   mctx.strokeStyle = 'rgba(255,220,150,.8)'; mctx.lineWidth = 4;
   for (const w of RACE) {
@@ -5368,6 +5661,7 @@ function frame(now) {
   if (hitStop > 0) { hitStop -= raw; dt = raw * 0.12; }
   const t = now / 1000;
   windU.value = t;
+  waterU.value = t;
   if (running && !over) {
     elapsed += dt;
     timeLeft = Math.max(0, cfg.time - elapsed);
