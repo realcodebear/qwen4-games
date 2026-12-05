@@ -1,107 +1,103 @@
 # Marble Labyrinth — iteration notes
 
-## Round 24 (NEW MECHANIC: THE DOMINO — the first part of the board you can break)
+## Round 25 (FULL PLAYTHROUGH POLISH — the frame, the chasm, the plank)
 
 ### The 10 worst things I saw when I started this round
-1. **76 boards, zero agency.** Every single feature is an obstacle you dodge:
-   walls, holes, pits, bumpers, wardens, hounds, wreckers, bands, whirls, gusts.
-   Nothing on the plate can be *changed*. After 23 rounds the verb is still
-   "steer around it", which is why the game feels like the same 20 boards 4×.
-2. **No new mechanic in five rounds.** R19-R23 shipped a hound, a cutter, bands
-   and whirls — all of them *forces*. The board itself has never been mutable.
-3. **The chasms read as a thin black slit**, not a chasm (open since R22). On a
-   1-cell pit the brass kerbs dominate and the void is a hairline.
-4. **Gems are cyan jelly** — 94% transparent with a hot emissive, so at gameplay
-   scale the facets wash out and every stone is the same soft blob.
-5. **The whirl decal is a bright blue sticker** painted flat on warm wood.
-6. **Hound leash rings are still loud scarlet circles** — the R23 "quieting"
-   (0.60 → 0.32) did not land; on board 69 the ring is the brightest thing.
-7. **The desk is a void with a ruler and a pencil** (open since R22), and the
-   marble rack is an unlit slab in the top-right.
-8. **Domino-scale readability**: my first planks read as little pale drawers.
-9. **Star times on 76-78 are guesses** — the bot still cannot finish a board.
-10. **No replay hook**: best times are a number in a card; there is no ghost,
-    no streak, nothing that makes you say "one more".
+1. **The chasm is still a black slit** (open since R22, third round running). On
+   board 77 the whole headline mechanic — knock a plank into a gap — sits over a
+   25 px black hairline with no depth in it at all.
+2. **The desk is a mouldy green field.** The `warm` palette's blotter is `#379060`
+   and the bench `#0e1712`; under the lamp the entire left third of every warm
+   board is mint-olive, and it fights the maple plate instead of backing it.
+3. **The dominoes read as pale cupboard doors** — near-white birch, brighter than
+   anything else on the plate, with a small pink pip that reads as a drawer pull.
+4. **The pit trim eats the mouth**: funnel 0.16 + kerb 0.10 on both sides take
+   0.52 of a 1.1-unit gap, so even a perfect shaft gradient has nothing to show.
+5. **The shaft gradient's bright band was hidden.** It sat at 0-8% down a 1.7-deep
+   shaft; the plate is 0.44 thick, so the only wall the camera can ever see starts
+   at 26% (and at 44% of the old depth). The readable band was literally behind
+   the wood.
+6. **No replay hook** (R24 problem 10, untouched): no streak, no ghost, nothing
+   after a win but a number in a card.
+7. **The win panel arithmetic is unreadable** ("EARNED 0 + BONUS 2,170 = 2,170")
+   and there is no NEW BEST moment.
+8. **The menu has no way in.** 80 cards, none of them marked, no "play" button,
+   and the how-to line wraps mid-sentence ("...for 3 / stars.").
+9. **HUD panels sit on the board** — the camera is fitted to 99.5% of the frame,
+   so the objective card and the timer card cover the tray's top corners.
+10. **Boards 77/78 have never been finished by anything** and their star times
+    are guesses.
 
 ### What changed
-**NEW PART — THE DOMINO (`dominos:[[cx,cz,dir]]`, dir 0=+x 1=-x 2=+z 3=-z).**
-A 1.95 × 0.22 × 1.03 birch plank propped upright in two brass shoes. It is the
-only object on the plate with a state you can change:
-- hit it with more than `DM_NEED` (3.05 u/s) of **normal** speed and it leaves
-  its socket; a soft bump only clicks and wobbles. So you must gather speed in
-  a lane first — that is the puzzle, not the aim.
-- it rotates about its far base edge with an ease-in (`ang` 0 → π/2 over 0.42 s)
-  and **stops being solid the instant it starts moving**.
-- on landing its footprint is pushed into `bridgeList`, so **a plank knocked into
-  a chasm IS the bridge**. That is the whole trick, and it is verified: a test
-  marble fired at 7 u/s toppled plank #2, `bridgeList` went 0 → 1, and the marble
-  then rolled from z=-2.2 to z=-0.44 (inside the chasm) without falling.
-- juice: splinters, dust at the foot and at the landing, `SFX.crack()` + a new
-  low wooden `SFX.thud()` on impact, hit-stop, shake scaled by impact speed,
-  `rattleDesk`, a "TOPPLE"/"CRACK!" pop, +60 trick points and a toast.
-- it is on the level-select thumbnails (a pale slab, an oxblood pip and a dashed
-  arrow showing which way it drops) and in the objective line
-  ("topple the **N planks** into the gaps").
+**THE CHASM (1, 4, 5) — the headline fix.**
+- shaft depth 1.7 → **1.0**; the marble's fall animation fades it out in 0.75 s
+  so it never reaches the bottom, but now the floor is in frame.
+- the shaft gradient is rebuilt around what the camera can actually see: dark
+  under the plate's own sawn edge, a **hot timber ledge at ~50% down**, then back
+  into shadow. That lit ledge is the whole "there is wood inside this hole" cue.
+- thin pits (<1.35 units) get a **0.07 funnel and no outer kerb** — the visible
+  opening nearly doubles. Wide pits keep their trim.
+- the pit floor texture vignette is much lighter (0.70 → 0.45) and the floor is
+  warm (`#c8b49a`), so a chasm you can see the bottom of reads as a hole.
+- verified: board 79's long chasm and board 77's row chasm both show a lit lip,
+  a dark throat and a visible bottom.
 
-**NEW BOARDS — 77 The Felling, 78 The Demolition Yard (78 total, all open).**
-- **77 The Felling** (warm): a full-width chasm on row 6, three planks propped on
-  the near lip at x=3/6/9, holes and bumpers in the run-up lane. Tutorial for
-  the part. 3 gems, 120 s, stars 34/62.
-- **78 The Demolition Yard** (rust): TWO full-width chasms (rows 5 and 9) split
-  the plate into three strips, six planks are the only crossings, so the order
-  you fell them in is the route you get. A warden paces the middle strip (where
-  you have to stand to build speed for the second row), a hound is leashed to the
-  far corner by the cup, 3 gems seal it. 170 s, stars 52/96.
+**THE DESK (2).** `warm` blotter `#379060` → `#27563f` (deep bottle green), bench
+`#0e1712` → `#150f0a` (warm near-black), and the lamp pool opacity 0.26 → 0.46.
+The empty sides of the frame are now a warm dark desk with a pool of light on it
+instead of a green void. Board 5 (cool palette) was already fine and is unchanged.
 
-**FIX 4 — gems are stone now.** Opaque, dark base (`#1aa7d6`, emissive 0.22),
-`envMapIntensity` 4.2, iridescence 0.65, sheen — brightness comes off the flat
-facets instead of out of the material. Under-ring 0.45 → 0.24.
+**THE PLANK (3).** Chamfered `RoundedBoxGeometry` body (the upright edge now
+catches a highlight), a **brass hinge strip on the tipping edge**, mid-birch face
+(`#c49a5e`) with dark end-grain bands top and bottom, and the pip replaced by two
+**big oxblood chevrons driven down at the base** — it reads as "this one falls"
+from the camera without any text.
 
-**FIX 5 — whirls toned down** to `#8fc4dd` at 0.30 (was `#a9e6ff` at 0.50) so the
-current reads as water on wood, not as a blue sticker.
-
-**FIX 6 — leash rings** 0.32 → 0.19 single (0.16 → 0.11 pack) and scarlet →
-burnt ochre `#c05a30`.
-
-**FIX 8 — planks read as planks**: 1.95 tall (twice a wall), 0.22 thick, darker
-birch (`#cfa969`) with a stronger bump, a painted oxblood rule + brass pin on
-both faces, and a contact shadow under each standing plank.
+**TWO NEW BOARDS — 79 The Knock-On, 80 The Last Order (80 total, all open).**
+- **79 The Knock-On** (warm, sealed, 140 s, stars 44/80): a NEW SPATIAL IDEA.
+  The chasm runs north-south, so the planks are hit **sideways** — the left lip
+  tips right, the right lip tips left. Every crossing closes behind you, and the
+  two gems in the half you started on can only be reached by toppling a plank
+  from the far lip. A warden paces the strip the far planks stand on.
+- **80 The Last Order** (rust, sealed, 200 s, stars 70/128): an L of two chasms
+  cuts the plate into four quarters; five planks tip in three different
+  directions, four gems seal the cup, a crusher bar rakes the middle and a hound
+  is leashed to the cup's corner. Hardest board in the game.
 
 ### Verified with shot.mjs this round
-`__M.sweep()` (via `index.html#sweep`) = **78 boards, 0 errors**. Boards 77 and 78
-photographed at 1280×720 (fps 54-60 in the harness). Domino physics driven by a
-temporary `#domtest` hook (removed): topple confirmed, `bridgeList` grows to 1,
-marble crosses the chasm on the fallen plank. Grid still fits at 1280×720 with
-78 cards, last row of 8 centred, nothing clipped. **Zero console errors.**
+`#sweep` = **80 boards, 0 errors** (after every edit, and again at the end).
+Boards 1, 5, 77, 79, 80 photographed at 1280×720; board 79 played with the BFS
+bot (tilt reads, checkpoint lights, 52-60 fps). Pause, win and drop panels all
+shoot clean. **Zero console errors.**
 
-### Still weak (honest list for round 25)
-- **The planks still read as pale cupboards at a glance.** The face texture is a
-  flat rectangle; they need a visible chamfer/bevel and a darker end-grain so the
-  silhouette says "board on edge" from the camera. Not fixed.
-- **The chasm is still a black slit** (problem 3, untouched). A 1-cell pit needs
-  a lit inner wall and a visible bottom, or the bridge you just made has nothing
-  to bridge. This is now the single most important visual fix.
-- **The desk is still a void with a ruler and a pencil** (problem 7, untouched).
-- **No replay ghost / streak** (problem 10, untouched) — the biggest remaining
-  "one more try" gap.
-- **Star times on 77 and 78 are guesses.** The bot ignores dominoes, so nothing
-  has been *finished* on either new board; only the topple-and-cross mechanic was
-  unit-tested. A domino-aware bot (and measured times) is still missing.
-- **Board 78 may be too hard to route**: six planks across two chasms with a
-  warden in the middle strip has never been played end to end by anything.
+### Still weak (honest list for round 26)
+- **The 1-cell chasm is better but still thin.** The lit ledge helps; what it
+  still lacks is *parallax* — nothing moves inside the gap when the board tilts.
+  A second, deeper liner that shifts against the mouth on tilt would sell it.
+- **The domino chevrons are invisible on sideways planks** (board 79): the face
+  points along the fall direction, so from the camera you see the plank edge-on.
+  A floor decal on the plate showing which way it tips would fix it.
+- **No ghost / streak / replay** (problems 6, 7) — untouched two rounds running.
+  This is still the biggest "one more try" gap in the game.
+- **The menu still has no way in** (problem 8) and 80 tiny cards is a wall. A
+  "CONTINUE ▸ board N" primary button + a filter/search would do it.
+- **The HUD still covers the tray corners** (problem 9).
+- **Star times on 77-80 are all guesses.** Nothing has ever *finished* a domino
+  board; the bot cannot topple a plank. A domino-aware bot is still missing.
 - Bands have no sag; SLIP still pays points nobody was told about (R19).
 
 ### Earlier rounds (condensed)
-- **R23** rubber bands, whirls, 74-76, quieter leash rings.
-- **R22** leather blotter, normal maps, light rig, brass hole collars, 72-73.
-- **R21** camera fitted to the tray, honest objective line, 70-71. **R20** hound
-  rig + walk cycle, night light, run score, 69. **R19** FOV 24, hound telegraph
-  + SLIP, cutter, 66-68. **R18** THE HOUND (leash), 63-65. **R17** plate/shelf
-  value split, 61-62. **R16** frame fitted, brake, par bar, 59-60. **R15** board 1
-  rebuilt, THE NOTCH, 56-58. **R14** skim, seesaws, 54-55. **R13** flippers,
-  51-53. **R12** light split, ice, THE SWELL, 49-50. **R11** drive/drag, the
-  vise, 47-48. **R10** mirror glass, 45-46. **R9** magnet coils, medals, 42-44.
-  **R8** mortars, 39-41. **R7** rosette goal. **R6** grid fit. **R5** zone
-  textures. **R4** pits, bridges, gates, wardens, wreckers, conveyors, sealed
-  cups. **R3** bumpers, spinners, movers, ice, mud, gems, combos, audio, skins.
-  **R1-2** the toy.
+- **R24** THE DOMINO (topple a plank into a chasm — it becomes the bridge),
+  77-78, gems as stone, quieter whirls and leash rings.
+- **R23** rubber bands, whirls, 74-76. **R22** leather blotter, normal maps,
+  light rig, brass hole collars, 72-73. **R21** camera fitted to the tray,
+  honest objective line, 70-71. **R20** hound rig + walk cycle, night light, 69.
+  **R19** FOV 24, hound telegraph + SLIP, cutter, 66-68. **R18** THE HOUND,
+  63-65. **R17** plate/shelf value split, 61-62. **R16** frame fitted, brake,
+  par bar, 59-60. **R15** board 1 rebuilt, THE NOTCH, 56-58. **R14** skim,
+  seesaws, 54-55. **R13** flippers, 51-53. **R12** light split, ice, THE SWELL,
+  49-50. **R11** drive/drag, the vise, 47-48. **R10** mirror glass, 45-46.
+  **R9** magnet coils, medals, 42-44. **R8** mortars, 39-41. **R7** rosette
+  goal. **R6** grid fit. **R5** zone textures. **R4** pits, bridges, gates,
+  wardens, wreckers, conveyors, sealed cups. **R3** bumpers, spinners, movers,
+  ice, mud, gems, combos, audio, skins. **R1-2** the toy.
