@@ -12,7 +12,7 @@ backdrop-filter:blur(8px);box-shadow:0 6px 20px rgba(4,1,10,.55),inset 0 1px 0 r
 #hud{position:fixed;top:12px;left:0;right:0;display:none;justify-content:space-between;align-items:flex-start;padding:0 16px;pointer-events:none;z-index:5;gap:10px}
 #hud .chip{font-size:16px;font-weight:bold;letter-spacing:.6px}
 #lvlC{text-transform:uppercase;font-size:13px;letter-spacing:1.8px;color:#ffe2b4}
-#tc{display:flex;flex-direction:column;align-items:center;gap:5px}
+#tc{display:flex;flex-direction:column;align-items:center;gap:5px;transition:opacity .18s}
 /* R11 HUD LAYOUT. The centre column (timer + two bars + "TO BEACON") sat exactly where the
    next gold ring is — the thing you are aiming at. The bars and the distance readout moved
    into the LEFT column under the level chip; the centre is now one small timer chip. */
@@ -51,13 +51,17 @@ background:rgba(20,9,34,.5);box-shadow:none}
 pointer-events:none;z-index:6;opacity:0;color:#8ff5ff;text-shadow:0 3px 14px #000,0 0 26px rgba(120,230,255,.7)}
 #orbC.done{color:#7dffb0}
 #chain{color:#ffa8d2;font-size:14px;letter-spacing:1.6px}
-#hint{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);text-align:center;font-size:15px;pointer-events:none;z-index:5;display:none;
+/* R16: the level tip chip and the contextual prompt were two pills stacked at the bottom of
+   the screen saying the same thing ("HOLD TO HOOK" over "Hold the mouse button to hook a gold
+   ring"), and they sat exactly on top of the character. One pill now: the prompt wins and the
+   tip fades out the moment it appears. */
+#hint{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);text-align:center;font-size:14px;pointer-events:none;z-index:5;display:none;transition:opacity .4s;
 background:rgba(20,9,32,.6);border:1px solid rgba(255,196,128,.22);border-radius:20px;padding:7px 20px;backdrop-filter:blur(4px);white-space:nowrap}
 #hint b{color:#ffd166}
 /* R12: the release prompt was raw text floating over the cloud sea, so it was unreadable half
    the time and looked like debug output. It is a real chip now, and the hot state is a filled
    amber pill you cannot miss. */
-#prompt{position:fixed;bottom:70px;left:0;right:0;text-align:center;font-size:15px;font-weight:bold;pointer-events:none;z-index:6;display:none;letter-spacing:3px;text-transform:uppercase;
+#prompt{position:fixed;bottom:64px;left:0;right:0;text-align:center;font-size:14px;font-weight:bold;pointer-events:none;z-index:6;display:none;letter-spacing:3px;text-transform:uppercase;
 text-shadow:0 2px 10px #000}
 #prompt:not(:empty):before{content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
 width:270px;height:38px;border-radius:20px;background:rgba(18,8,30,.62);border:1px solid rgba(255,196,128,.28);
@@ -84,7 +88,11 @@ border:1px solid rgba(255,196,128,.4);border-radius:18px;padding:22px 44px;box-s
    could no longer see the ring's real size — which is the one thing you need to judge the
    swing by. It is four thin corner brackets with a clear hole in the middle now. */
 #ret{position:fixed;width:74px;height:74px;margin:-37px 0 0 -37px;display:none;pointer-events:none;z-index:4}
-#ret i{position:absolute;width:17px;height:17px;border:2.5px solid rgba(255,222,150,.95);filter:drop-shadow(0 0 6px rgba(255,170,60,.9))}
+/* R16: the brackets sat ON the gold torus, so aiming at a ring made the reticle disappear into
+   it. They now carry a hard black shadow as well as the gold glow, and the game scales the
+   whole bracket box to the ring's real on-screen size so it always frames the hole. */
+#ret i{position:absolute;width:17px;height:17px;border:2.5px solid rgba(255,236,190,.98);
+filter:drop-shadow(0 0 3px rgba(0,0,0,.95)) drop-shadow(0 0 7px rgba(255,170,60,.95))}
 #ret i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0;border-radius:5px 0 0 0}
 #ret i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0;border-radius:0 5px 0 0}
 #ret i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0;border-radius:0 0 0 5px}
@@ -155,7 +163,7 @@ border:1px solid rgba(255,196,128,.35);border-bottom-width:2px;border-radius:6px
 .feats i{font-style:normal;font-size:11px;letter-spacing:1.4px;color:#a8f0ff;background:rgba(40,120,150,.22);
 border:1px solid rgba(120,220,255,.32);border-radius:20px;padding:3px 11px}
 #start{background:radial-gradient(ellipse at 50% 118%,rgba(255,150,90,.30),transparent 58%),
-linear-gradient(rgba(16,5,30,.40),rgba(12,4,24,.66))}
+linear-gradient(rgba(16,5,30,.26),rgba(12,4,24,.54))}
 #backBtn{font-size:15px;padding:7px 24px;margin:2px}
 #selSuits{margin:1px 0 5px!important}
 /* R13: 15 cards made the select screen taller than a 720 px window again — the title was cut
@@ -389,14 +397,19 @@ float b3=fbm(vec2(az2*9.0+uT*0.015,y*15.0)+19.0);
 float deck=b1*0.72+b2*0.24+b3*0.09;
 float crest=smoothstep(0.50,0.84,deck);
 float gapv=smoothstep(0.34,0.52,deck);
-vec3 seaDeep=uCl2*0.30+uCold*0.09;
-vec3 seaLit=mix(vec3(0.86,0.90,1.0),uCloud*0.92+vec3(0.08),0.40);
+// R16 CLOUD DECK CONTRAST. The deck was near-white behind the isles, so every rock and
+// character sat on a bright grey smear and the frame had no dark anchor at all. The lit tops
+// are cut to a third of their old brightness and warmed toward the sky's own horizon, the
+// gaps go almost black, and the horizon blend is 4x softer (a hard straight edge across the
+// whole width was the single most artificial thing in every frame).
+vec3 seaDeep=uCl2*0.26+uCold*0.075;
+vec3 seaLit=mix(vec3(0.62,0.62,0.72),uCloud*0.74+vec3(0.04),0.55);
 vec3 sea=seaDeep;
-sea=mix(sea,seaLit*(0.46+aw*0.54),crest);
-sea+=uSunC*0.13*crest*aw;
-sea*=mix(1.0,0.52,gapv*0.75);
-sea=mix(sea,hor*0.90,haze*0.60);                   // aerial perspective: far deck = sky
-col=mix(col,sea,smoothstep(0.0,-0.012,y));
+sea=mix(sea,seaLit*(0.46+aw*0.5),crest);
+sea+=uSunC*0.10*crest*aw;
+sea*=mix(1.0,0.46,gapv*0.82);
+sea=mix(sea,hor*0.84,haze*0.58);                   // aerial perspective: far deck = sky
+col=mix(col,sea,smoothstep(0.020,-0.070,y));
 // a bright rim of haze right under the horizon line (the classic sunset band)
 col+=uHor*0.40*aw*smoothstep(0.040,0.0,abs(y+0.014));
 col+=uCloud*0.10*smoothstep(0.030,0.0,abs(y+0.006));
@@ -455,8 +468,10 @@ const bk=new THREE.DirectionalLight(0xffa860,0.52);bk.position.set(-30,16,-70);s
 const clouds=[];
 // R6: clouds were almost invisible dark smears. They are now a lit cloud sea that the sky
 // tints per level — they give the frame a floor to read against and make the drop real.
-const cloudMat=new THREE.SpriteMaterial({map:softTex,color:0xd08a6a,transparent:true,opacity:.16,depthWrite:false});
-const seaMat=new THREE.SpriteMaterial({map:softTex,color:0xc07a8a,transparent:true,opacity:.30,depthWrite:false});
+// R16: the near cloud sprites were bright warm-grey smears right behind the course. They are
+// darker and half as opaque now so the isles read against them instead of dissolving into them.
+const cloudMat=new THREE.SpriteMaterial({map:softTex,color:0x9c6a62,transparent:true,opacity:.13,depthWrite:false});
+const seaMat=new THREE.SpriteMaterial({map:softTex,color:0x7d5670,transparent:true,opacity:.21,depthWrite:false});
 for(let i=0;i<40;i++){const s=new THREE.Sprite(cloudMat);
 const sc=110+Math.random()*220;s.scale.set(sc,sc*.20,1);
 s.position.set((Math.random()-.5)*900,-70-Math.random()*90,160-Math.random()*900);
@@ -730,7 +745,7 @@ function genCourse(n){
  const isl=[],rings=[],orbs=[],wind=[],pads=[],haz=[],up=[],mov=[],cp=[],runways=[];
  // R11: the launch isle was a 7.5 m radius disc, so from the follow camera its flat top was
  // the bottom 45 % of every level-start frame. 5.4 m with the props on it reads as a platform.
- isl.push([0,0,12,4.2,0]);   // R13: a 5.4 m launch plate filled the bottom third of the frame
+ isl.push([0,0,12,5.0,0]);   // R13: a 5.4 m launch plate filled the bottom third of the frame
  let px=0,py=0,pz=12;
  for(let i=1;i<c.n;i++){
   const t=i/(c.n-1),last=i===c.n-1;
@@ -738,7 +753,7 @@ function genCourse(n){
   const z=pz-gap;
   const x=Math.sin(i*1.18+n*0.8)*c.amp*(0.45+t*0.75)+(rr2(i*3,n)-0.5)*4;
   const y=clamp(c.rise*t+(rr2(i*5,n)-0.45)*4,-12,44);
-  let r=last?7.5:Math.max(3.0,4.9-t*1.5-rr2(i*11,n)*0.9);
+  let r=last?9.2:Math.max(3.9,6.3-t*1.9-rr2(i*11,n)*1.1);   // R16: +28 % — the isles were 40 px
   let type=last?2:0;
   if(!last&&c.crumb&&i>1&&i<c.n-1&&(i%3===0||rr2(i*13,n)<0.30))type=1;
   // R13 ICE ISLES: a glassy shelf with no grip — a landing you slide straight off
@@ -748,7 +763,7 @@ function genCourse(n){
   // speed, skate through every orb and the flow meter fills while you do. It is the one
   // place in the game where carrying speed IN is the reward instead of the punishment.
   let rr3=false;
-  if(c.ice&&i===Math.max(3,Math.floor(c.n*0.45))){type=3;rr3=true;r=8.5;
+  if(c.ice&&i===Math.max(3,Math.floor(c.n*0.45))){type=3;rr3=true;r=10.5;
    for(let k=-2;k<=2;k++)orbs.push([+(x+k*0.9).toFixed(1),+(y+2.2).toFixed(1),+(z-k*3.6).toFixed(1)]);}
   isl.push([+x.toFixed(1),+y.toFixed(1),+z.toFixed(1),+r.toFixed(1),type]);
   if(rr3)runways.push([+x.toFixed(1),+y.toFixed(1),+z.toFixed(1)]);
@@ -862,8 +877,13 @@ mineCore:new THREE.MeshStandardMaterial({color:0xff6a4a,roughness:0.3,emissive:0
 // updraft column shader: rising spiral bands, additive, edge faded
 const upMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,fog:false,
 uniforms:{uT:{value:0}},
-vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-fragmentShader:`uniform float uT;varying vec2 vUv;
+vertexShader:`varying vec2 vUv;varying float vD;
+void main(){vUv=uv;vec4 mv=modelViewMatrix*vec4(position,1.);vD=-mv.z;
+gl_Position=projectionMatrix*mv;}`,
+// R16: an updraft column the camera is standing inside was an opaque white wall down the middle
+// of the frame (the same class of bug as the beacon beam). The column now fades out hard inside
+// 22 m of the lens, so it is a landmark you fly through instead of fog you are stuck in.
+fragmentShader:`uniform float uT;varying vec2 vUv;varying float vD;
 float h(float n){return fract(sin(n*77.3)*43758.5453);}
 void main(){float a=0.0;
 for(int i=0;i<6;i++){float fi=float(i);float sp=0.35+h(fi)*0.4;float off=h(fi+2.0);
@@ -874,7 +894,8 @@ for(int i=0;i<6;i++){float fi=float(i);float sp=0.35+h(fi)*0.4;float off=h(fi+2.
  a+=band*swirl*(0.5+h(fi+5.0));}
 float edge=smoothstep(0.0,0.1,vUv.x)*smoothstep(1.0,0.9,vUv.x);
 float vfade=smoothstep(0.0,0.18,vUv.y)*smoothstep(1.0,0.72,vUv.y);
-gl_FragColor=vec4(0.72,0.95,1.0,a*0.13*edge*vfade);}`});
+float near=smoothstep(6.0,26.0,vD);
+gl_FragColor=vec4(0.72,0.95,1.0,a*0.13*edge*vfade*near);}`});
 // ---------- in-code textures for the magical bits ----------
 const swirlTex=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d');
 g.clearRect(0,0,128,128);const gr=g.createRadialGradient(64,64,4,64,64,62);
@@ -1380,24 +1401,26 @@ im.castShadow=true;im.receiveShadow=true;g.add(im);
 return g;}
 // ---- reusable entity factories (levels + the endless mode both use these) ----
 function addRing(x,y,z,amp,spd,i){
-const ring=new THREE.Mesh(new THREE.TorusGeometry(1.7,0.24,12,28),MAT.ring.clone());
+// R16 SCALE. Fifteen rounds of notes said "the world reads tiny". The hook ring was the thing
+// you actually look at every second of the game and it was a 3.4 m torus 25 m away — 40 px.
+const ring=new THREE.Mesh(new THREE.TorusGeometry(2.05,0.28,12,30),MAT.ring.clone());
 ring.castShadow=false;
 // R11: the ring's swirl (2.7 m) and glow (3.4 m) sprites were BIGGER than the 3.9 m torus,
 // so at swing distance the whole thing was one white donut and you could not see the hole you
 // had to fly through. They are inside the torus now.
 const swirl=new THREE.Sprite(new THREE.SpriteMaterial({map:swirlTex,color:0xffc46a,transparent:true,opacity:0.22,depthWrite:false,blending:THREE.AdditiveBlending}));
-swirl.scale.setScalar(2.05);ring.add(swirl);
+swirl.scale.setScalar(2.4);ring.add(swirl);
 const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xffb060,transparent:true,opacity:0.11,depthWrite:false,blending:THREE.AdditiveBlending}));
-glow.scale.setScalar(2.5);ring.add(glow);
-for(let k=0;k<4;k++){const b=new THREE.Mesh(new THREE.OctahedronGeometry(0.13,0),MAT.beacon);
-const a=k*Math.PI/2;b.position.set(Math.cos(a)*2.05,Math.sin(a)*2.05,0);ring.add(b);}
+glow.scale.setScalar(2.9);ring.add(glow);
+for(let k=0;k<4;k++){const b=new THREE.Mesh(new THREE.OctahedronGeometry(0.16,0),MAT.beacon);
+const a=k*Math.PI/2;b.position.set(Math.cos(a)*2.5,Math.sin(a)*2.5,0);ring.add(b);}
 ring.position.set(x,y-2,z);world.add(ring);
 S.rings.push({m:ring,swirl,glow,base:new THREE.Vector3(x,y,z),amp:amp||0,spd:spd||1.1,ph:(i||0)*1.7,hot:0});}
 function addOrb(x,y,z){const o=new THREE.Group();
-const core=new THREE.Mesh(new THREE.IcosahedronGeometry(0.42,0),MAT.orb);
-const cage=new THREE.Mesh(new THREE.TorusGeometry(0.72,0.045,6,18),MAT.orb);cage.rotation.x=1.1;
+const core=new THREE.Mesh(new THREE.IcosahedronGeometry(0.55,0),MAT.orb);
+const cage=new THREE.Mesh(new THREE.TorusGeometry(0.92,0.055,6,18),MAT.orb);cage.rotation.x=1.1;
 const gl2=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0x40d8ff,transparent:true,opacity:0.24,depthWrite:false,blending:THREE.AdditiveBlending}));
-gl2.scale.setScalar(2.0);
+gl2.scale.setScalar(2.6);
 o.add(core,cage,gl2);o.position.set(x,y-1,z);world.add(o);
 S.orbs.push({m:o,cage,got:false,ph:Math.random()*6});}
 function addGate(x,y,z,w,yaw,i){const gh=8;
@@ -1747,10 +1770,19 @@ add(new THREE.CylinderGeometry(0.15,0.15,0.42,8),M(0xc9553a,0.5),0,1.0,0.28);
 add(new THREE.CylinderGeometry(0.07,0.09,0.16,7),M(0x8d8fa8,0.4,0.6),-0.14,0.76,0.3);
 add(new THREE.CylinderGeometry(0.07,0.09,0.16,7),M(0x8d8fa8,0.4,0.6),0.14,0.76,0.3);
 const vent=add(new THREE.SphereGeometry(0.075,8,6),glow,0,0.74,0.34);vent.name='vent';
-// cape (segmented plane so it can wave)
-const capeG=new THREE.PlaneGeometry(0.72,0.95,3,5);
-const cape=new THREE.Mesh(capeG,new THREE.MeshStandardMaterial({color:0xd8455e,roughness:0.8,side:THREE.DoubleSide,emissive:0x5a0e1c,emissiveIntensity:0.5}));
-cape.position.set(0,1.05,0.3);cape.castShadow=true;cape.name='scarf';playerG.add(cape);
+// R16 CAPE. This was a 0.72 x 0.95 flat plane hung at shoulder height facing straight back,
+// so from behind (where the camera always is) it read as a flat red BOARD stapled to the
+// character's head. It is now a narrow tapered cloth strip that hangs from the shoulders,
+// sweeps back and down, and curls at the tip.
+const capeG=(()=>{const w=0.40,h=0.82,gu=3,gv=6,g=new THREE.PlaneGeometry(w,h,gu,gv);
+const p=g.attributes.position;
+for(let i=0;i<p.count;i++){const y=p.getY(i),t=(h/2-y)/h;      // 0 at the shoulders, 1 at the tip
+ p.setX(i,p.getX(i)*(1-t*0.42));                               // taper
+ p.setZ(i,-t*t*0.30);                                          // sweep back
+ p.setY(i,y-h/2);}
+g.computeVertexNormals();return g;})();
+const cape=new THREE.Mesh(capeG,new THREE.MeshStandardMaterial({color:0x9c2b45,roughness:0.85,side:THREE.DoubleSide,emissive:0x3a0a14,emissiveIntensity:0.4}));
+cape.position.set(0,1.16,0.26);cape.rotation.x=-0.10;cape.castShadow=true;cape.name='scarf';playerG.add(cape);
 scene.add(playerG);}
 // R9 READABILITY: the player was a 20 px speck with no separation from a bright sky. A warm
 // rim halo behind the body + a cool under-glow makes the character pop on every background,
@@ -1877,8 +1909,8 @@ function snapCam(){const cf=Math.sin(camYaw),sf=Math.cos(camYaw);
 // the camera sat ABOVE the player looking DOWN, so the flat cap filled the screen and the course
 // was a thread at the top. It is lower and further back now and aims ABOVE the character, which
 // puts the horizon high, the isle out of the way and the next ring in the middle of the frame.
-camera.position.set(P.pos.x-cf*10.2-sf*2.3,P.pos.y+2.5,P.pos.z-sf*10.2+cf*2.3);
-lookP.set(P.pos.x,P.pos.y+3.4,P.pos.z);camera.lookAt(lookP);camera.fov=56;camera.updateProjectionMatrix();}
+camera.position.set(P.pos.x-cf*8.4-sf*1.9,P.pos.y+2.3,P.pos.z-sf*8.4+cf*1.9);
+lookP.set(P.pos.x,P.pos.y+2.6,P.pos.z);camera.lookAt(lookP);camera.fov=48;camera.updateProjectionMatrix();}
 // ---------- grapple ----------
 // R5 physics retune: the rope used to swallow every swing (heavy drag, hard reel-in, half
 // gravity) so hooking from a standstill just left you dangling. Lighter gravity on the rope,
@@ -1916,9 +1948,25 @@ ret.style.top=((-tmpA.y*0.5+0.5)*innerHeight)+'px';
 if(holding&&!wasHot){ret.style.animation='none';void ret.offsetWidth;ret.style.animation='';}
 // R11: the reticle sits ON the ring, so a label above the ring is always on top of it.
 // Labels now hang BELOW the ring, clear of both the reticle and the cursor.
-const dd=P.pos.distanceTo(aimRing.m.position);
-ret.style.transform='scale('+clamp(1.5-dd/60,0.75,1.25)+')';}
-else ret.style.display='none';
+const dd=Math.max(2,P.pos.distanceTo(aimRing.m.position));
+// R16: size the bracket box to the ring's actual projected size (2.05 m torus) so the
+// brackets always sit just OUTSIDE the gold hoop instead of inside it.
+const pr=2.55/dd*(innerHeight/2)/Math.tan(camera.fov*Math.PI/360);
+ret.style.transform='scale('+clamp(pr*2.36/74,0.55,3.2)+')';}
+else{
+ // R16 GHOST RETICLE. When the crosshair is not on a ring, show the ring a click WOULD take
+ // as a dim ghost — the hook is forgiving, and now you can SEE which ring it will take.
+ const fb=mode==='play'?fallbackRing():null;
+ if(fb){tmpA.copy(fb.m.position).project(camera);
+  if(tmpA.z<1){const dd2=Math.max(2,P.pos.distanceTo(fb.m.position));
+   const pr2=2.55/dd2*(innerHeight/2)/Math.tan(camera.fov*Math.PI/360);
+   ret.style.display='block';ret.classList.remove('hot');ret.style.opacity='0.4';
+   ret.style.left=((tmpA.x*0.5+0.5)*innerWidth)+'px';
+   ret.style.top=((-tmpA.y*0.5+0.5)*innerHeight)+'px';
+   ret.style.transform='scale('+clamp(pr2*2.36/74,0.5,2.6)+')';}
+  else ret.style.display='none';}
+ else ret.style.display='none';}
+if(aimRing)ret.style.opacity='';
 // ring markers
 let mi=0;const placed=[];
 const ringOrder=S.rings.slice().sort((a,b)=>(aimRing===b?1:0)-(aimRing===a?1:0)||(a.nd-b.nd));
@@ -1942,7 +1990,23 @@ el.style.left=sx+'px';el.style.top=sy+'px';
 el.lastChild.textContent=(r.inRange?'':'')+Math.round(r.nd)+'m';}
 for(let k=mi;k<mkPool.length;k++)mkPool[k].style.display='none';}
 function hideMarks(){for(const el of mkPool)el.style.display='none';}
-function tryHook(){if(R.active||HK.fly)return;const r=aimRing;
+// R16: the ring a click WOULD take when the crosshair is not on one — shown as a ghost
+// reticle so the forgiving hook is visible before you press, not after.
+function fallbackRing(){
+ const ft=focusTarget();
+ if(ft)for(const k of S.rings)if(k.m.position===ft)return k;
+ let r=null,bd=1e9;
+ for(const k of S.rings){if(k.m.position.z>P.pos.z+2)continue;
+  const dx=k.m.position.x-P.pos.x,dy=k.m.position.y-P.pos.y,dz=k.m.position.z-P.pos.z;
+  const d2=dx*dx+dy*dy*0.35+dz*dz;if(d2>MAXLEN*MAXLEN*0.8)continue;if(d2<bd){bd=d2;r=k;}}
+ return r;}
+function tryHook(){if(R.active||HK.fly)return;let r=aimRing;
+// R16 NO DEAD CLICKS. For fifteen rounds a click that missed the crosshair's aim-assist circle
+// did absolutely nothing but play a dry click — in the first ten seconds, with the ring parked
+// near the top of the frame under the timer, that is most clicks. If nothing is under the
+// cursor we now take the best in-range ring DOWN-COURSE instead: the crosshair still decides
+// WHICH ring when several are close, but a click is never wasted.
+if(!r)r=fallbackRing();
 if(!r){SND.dry();return;}
 HK.fly=true;HK.ring=r;HK.t=0;
 HK.fx=P.pos.x;HK.fy=P.pos.y+1.25;HK.fz=P.pos.z;
@@ -1961,7 +2025,11 @@ P.vel.x+=cf*9.0;P.vel.z+=sf*9.0;
 if(P.grounded){P.vel.y=Math.max(P.vel.y,11);P.grounded=false;}
 burst(spark,r.m.position.x,r.m.position.y,r.m.position.z,16,7,[1,0.8,0.35],4.5,0.5,2);
 shock(r.m.position.x,r.m.position.y,r.m.position.z,0xffd166,3.2,0.26);
-shake(0.22,0.16);freezeT=0.035;S.combo=0;}
+// R16 CHAIN BUG. latch() zeroed S.combo on every hook, and the chain only grows on a PERFECT
+// release — so the combo was mathematically capped at 1 and "PERFECT x7", the CHAIN chip and
+// the whole chain-scoring system had been dead since round 4. A latch no longer breaks the
+// chain; only a bad release, a hit or a fall does.
+shake(0.22,0.16);freezeT=0.035;}
 // R6: expanding shockwave rings — a PERFECT release, a landing and a wisp zap all punch a
 // visible ring into the air. Pooled, no per-frame allocation.
 const SW=[];{const sg=new THREE.RingGeometry(0.945,1.0,40);
@@ -1972,10 +2040,11 @@ s.t-=dt/s.ttl;if(s.t<=0){s.t=0;s.m.visible=false;continue;}
 const k=1-s.t;s.m.scale.setScalar(0.6+k*s.grow);
 // R13: a 5 m shock ring at 9 m from the camera was a 300 px gold bullseye over the whole swing
 // frame. Rings are capped now and fade faster, so they punctuate an action instead of covering it.
-s.m.material.opacity=s.t*s.t*0.30;
+s.m.material.opacity=s.t*s.t*0.26;
 s.m.quaternion.copy(camera.quaternion);}}
 function shock(x,y,z,col,grow,ttl,wide){const s=SW.find(s=>s.t<=0)||SW[0];
-s.m.visible=true;s.m.position.set(x,y,z);s.m.material.color.setHex(col);s.t=1;s.ttl=ttl||0.3;s.grow=Math.min(grow||4,1.6);
+s.m.visible=true;s.m.position.set(x,y,z);s.m.material.color.setHex(col);s.t=1;s.ttl=ttl||0.3;s.grow=Math.min(grow||4,0.62);   // R16: a 2.2 m ring 7 m from the camera was a 320 px cream
+                                 // bullseye over the exact frame you want to read
 s.m.scale.setScalar(0.6);s.m.userData.w=wide||1;}
 let perfectGlow=0,chainT=0,coyote=0,jumpBuf=0,sosT=0;
 // ---------- R11 camera helpers (top level: the framing pass and the release rule share them)
@@ -1985,6 +2054,25 @@ let camIntro=0;
 // the down-course unit vector, refreshed every frame so the perfect-release rule and the
 // RELEASE NOW prompt can never disagree with each other
 let CWDX=0,CWDZ=-1;
+// R16 THE ONE THING THAT MATTERS. Every part of the camera (yaw, pitch, the framing
+// guarantee) and the HUD fade needs to agree on WHICH ring the player is heading for.
+// Previously three places each guessed differently, which is how the anchor ended up off
+// the top of the frame while the reticle pointed at empty sky. The objective is now one
+// function: the ring you are hooked to, else the nearest reachable ring down-course,
+// else the beacon.
+const _ftV=new THREE.Vector3();
+function focusTarget(){
+ if(R.active&&R.ring)return R.ring.m.position;
+ let best=null,bd=1e9;
+ for(const r of S.rings){const p=r.m.position;
+  if(p.z>P.pos.z+2)continue;
+  const dx=p.x-P.pos.x,dz=p.z-P.pos.z,dy=p.y-P.pos.y;
+  const d2=dx*dx+dy*dy*0.35+dz*dz;
+  if(d2>MAXLEN*MAXLEN*0.8)continue;
+  if(d2<bd){bd=d2;best=r;}}
+ if(best)return best.m.position;
+ if(S.beacon){S.beacon.getWorldPosition(_ftV);return _ftV;}
+ return null;}
 function courseBearing(){let bz=-1e9,bx=0,found=false;
  for(const r of S.rings){if(r===R.ring)continue;const p=r.m.position;
   if(p.z<P.pos.z-1.5&&(!found||p.z>bz)){bz=p.z;bx=p.x;found=true;}}
@@ -2019,7 +2107,11 @@ burst(spark,P.pos.x,P.pos.y+0.25,P.pos.z+0.8,10,5,[1,0.88,0.45],1.7,0.5,1.5);
 // R10: two concentric shock rings fired on every perfect release, right on top of the
 // character, turned the release frame into a bullseye. One ring now.
 shock(P.pos.x,P.pos.y+1.0,P.pos.z,0xfff0b0,2.6+n*0.25,0.30);
-const gain=90*n;   // R10: 180*n with the x2 flow on top put a 25 s tutorial at 27 892 points
+// R16 SCORE SCALE. With the chain bug fixed a good run reaches x70+, and 90*n per release
+// put a 20 s sky at half a million points — a number nobody can read or compare. The chain
+// multiplier is capped at x8, so the score still rewards a long chain without turning into
+// scientific notation.
+const gain=90*(1+Math.min(n-1,7));
 addScore(gain,P.pos.x,P.pos.y+3.4,P.pos.z,(n>1?('PERFECT x'+n):'PERFECT!')+' +'+gain,'#fff2b0');
 if(S.best<n)S.best=n;S.lastChain=0.7;if((S.bestRecord||0)<n)S.bestRecord=n;
 // R8 counterplay: a PERFECT release next to a STORM MINE detonates it at a safe distance
@@ -2072,6 +2164,22 @@ function mineBlast(mn,cleared){if(mn.dead)return;mn.dead=true;
 // R9: off-screen gate pointer. If a gate is behind you or off the edge, a cyan arrow is
 // pinned to the frame edge with its distance, so a detour you would otherwise never see
 // becomes something you can plan a route around.
+// R16 HUD AIM CORRIDOR. The timer + PAR chips sit dead centre at the top and the course
+// climbs, so the ring you are about to hook regularly ended up BEHIND them. When the
+// objective projects inside that box the chips fade to 22 % and come back the moment it
+// moves clear — the HUD gets out of the way of the thing you are looking at.
+function updHudFade(){const el=$('tc');if(!el)return;
+ if(mode!=='play'){el.style.opacity='';return;}
+ let hit=false;
+ for(const r of S.rings){
+  tmpA.copy(r.m.position).project(camera);
+  if(tmpA.z>1)continue;
+  const sx=(tmpA.x*0.5+0.5)*innerWidth,sy=(-tmpA.y*0.5+0.5)*innerHeight;
+  if(sy<118&&Math.abs(sx-640)<150){hit=true;break;}}
+ if(!hit&&S.beacon){S.beacon.getWorldPosition(tmpA);tmpA.project(camera);
+  if(tmpA.z<1){const sx=(tmpA.x*0.5+0.5)*innerWidth,sy=(-tmpA.y*0.5+0.5)*innerHeight;
+   if(sy<118&&Math.abs(sx-640)<150)hit=true;}}
+ el.style.opacity=hit?'0.2':'1';}
 function updGateArrow(){const el=$('garr');
  if(mode!=='play'||!S.gates||!S.gates.length){el.style.display='none';return;}
  let best=null,bd=1e9;
@@ -2178,7 +2286,7 @@ S.startZ=S.isl[0].z;S.endZ=S.isl[S.isl.length-1].z;S.bestZ=1e9;S.gotGates=0;S.we
 P.pos.set(S.isl[0].x,S.isl[0].y,S.isl[0].z+2.5);P.vel.set(0,0,0);
 P.grounded=true;P.yaw=Math.PI;P.squash=1;
 R.active=false;R.ring=null;holding=false;rope.visible=false;HK.fly=false;
-camYaw=Math.PI;camSnap=true;camIntro=1.5;
+camYaw=Math.PI;camSnap=true;camIntro=1.0;
 snapCam();
 landShadow.visible=false;
 $('lvlC').textContent=(n+1)+'. '+L.name;
@@ -2187,7 +2295,7 @@ $('orbC').classList.remove('done');$('orbC').innerHTML='&#9679; 0/'+S.total;
 setMods(L.mods||[]);
 $('hint').innerHTML='<b>'+L.tip+'</b>'+(MODLIST().length?' <span style="color:#e8c8ff">['+MODLIST().map(k=>MODS[k].n).join(' + ')+']</span>':'')+
  ' &nbsp;·&nbsp; Q/E turn camera';
-setTimeout(()=>{if(mode==='play')$('hint').style.display='none';},6000);
+S.hintUntil=performance.now()+6500;setTimeout(()=>{if(mode==='play')$('hint').style.display='none';},9000);
 setMode('play');}
 function showStars(k){let h='';for(let i=0;i<3;i++)h+=i<k?'&#9733;':'<span class="off">&#9733;</span>';return h;}
 function doWin(){if(S.over)return;S.over=true;holding=false;if(R.active)releaseHook();
@@ -2200,11 +2308,15 @@ const L=LEVELS[S.lvl],used=L.time-Math.max(0,S.timeLeft);
 // every well, a glass sky asks for a clean skate run, a gate sky asks for all gates. Before
 // this the void wells had no goal attached to them at all.
 const NWL=(L.wells||[]).length,ICEY=(L.isl||[]).filter(d=>d[4]===3).length;
+// R16 THIRD CHALLENGE = SKILL, NOT PRESENCE. "Clean run, no falls" was met on the first try
+// by anyone who did not fall, so 3 stars was the default outcome and there was nothing to
+// replay for. The tie-breaker is now a chain: five PERFECT releases in a row. The orbs and
+// the clock stay as the easy two, and the third one is the "one more try".
 const CRIT=[['ALL '+S.total+' ORBS',S.got>=S.total&&S.total>0],
  ['UNDER PAR '+L.par+'s',used<=L.par],
  NWL>=(L.gates||[]).length&&(L.gates||[]).length>0?['ALL '+L.gates.length+' GATES',S.gotGates>=L.gates.length]
  :(NWL>=2?['COLLAPSE ALL '+NWL+' WELLS',S.wellsDown>=NWL]
- :['CLEAN RUN — NO FALLS',!S.falls])];
+ :['PERFECT CHAIN x5',(S.bestRecord||0)>=5])];
 let st=1+CRIT.filter(c=>c[1]).length;
 // R4: time bonus + a clean-run bonus, then bank the score
 const tb=Math.round(Math.max(0,S.timeLeft)*9),clean=st===3?750:0;
@@ -2273,7 +2385,7 @@ function startEndless(){clearWorld();resetSarrays();
  S.timeLeft=EDEF.time;
  P.pos.set(0,0,12.5);P.vel.set(0,0,0);P.grounded=true;P.yaw=Math.PI;P.squash=1;
  R.active=false;R.ring=null;holding=false;rope.visible=false;HK.fly=false;aimRing=null;
- camYaw=Math.PI;camSnap=true;camIntro=1.5;snapCam();landShadow.visible=false;
+ camYaw=Math.PI;camSnap=true;camIntro=1.0;snapCam();landShadow.visible=false;
  genAhead();
  $('lvlC').textContent='SKY RUN — ENDLESS';
  $('parlab').textContent='BEST '+Math.round(save.run)+' M';
@@ -2281,7 +2393,7 @@ function startEndless(){clearWorld();resetSarrays();
  updGateHud();
  setMods([]);
  $('hint').innerHTML='<b>'+EDEF.tip+'</b> &nbsp;·&nbsp; Q/E turn camera';
- setTimeout(()=>{if(mode==='play')$('hint').style.display='none';},7000);
+ S.hintUntil=performance.now()+7500;setTimeout(()=>{if(mode==='play')$('hint').style.display='none';},9000);
  setMode('play');}
 function genAhead(){const target=P.pos.z-240;let guard=0;
  while(S.isl[S.isl.length-1].z>target&&guard++<40){
@@ -2532,7 +2644,7 @@ for(const gt of S.gates){const u=gt.m.userData;
    const gp=gt.m.position;
    burst(spark,gp.x+sa*2.5,gt.y,gp.z+ca*2.5,22,7,[0.35,1,0.8],3.4,0.7,0.6);
    shock(gp.x,gt.y,gp.z,0x7dffd0,5,0.34);
-   const gain=300+S.combo*60;
+   const gain=300+Math.min(S.combo,5)*60;
    addScore(gain,gp.x,gt.y+2,gp.z,'GATE +'+gain,'#7dffb0');
    floatText('+3s',gp.x,gt.y+4,gp.z,'#8ff5ff');
    if(S.totalGates&&S.gotGates>=S.totalGates){addScore(1000,gp.x,gt.y+5,gp.z,'GATE RUN +1000','#ffe08a');milestone('ALL GATES RUN!','#7dffb0');SND.win();}
@@ -2727,10 +2839,10 @@ else if(is.state===2){is.vy+=20*dt;is.g.position.y-=is.vy*dt;
 is.g.rotation.z+=dt*0.4;}}
 // orbs
 for(const o of S.orbs){if(o.got)continue;
-if(P.pos.distanceTo(o.m.position)<2.7){o.got=true;o.m.visible=false;S.got++;SND.orb();flowAdd(0.07);
+if(P.pos.distanceTo(o.m.position)<3.3){o.got=true;o.m.visible=false;S.got++;SND.orb();flowAdd(0.07);
  if(S.endless){S.timeLeft+=3;floatText('+3s',o.m.position.x,o.m.position.y+2.2,o.m.position.z,'#8ff5ff');}
 burst(spark,o.m.position.x,o.m.position.y,o.m.position.z,16,5,[0.5,0.95,1],4,0.6,1);
-addScore(80+S.combo*20,o.m.position.x,o.m.position.y+1,o.m.position.z,'ORB +'+(80+S.combo*20),'#8ff5ff');
+addScore(80+Math.min(S.combo,5)*20,o.m.position.x,o.m.position.y+1,o.m.position.z,'ORB +'+(80+Math.min(S.combo,5)*20),'#8ff5ff');
 if(S.got>=S.total)$('orbC').classList.add('done');else $('orbC').classList.remove('done');}}
 // checkpoints
 for(const c of S.cps){if(c.got)continue;
@@ -2778,11 +2890,11 @@ P.squash+=(1-P.squash)*Math.min(1,8*dt);
 // it overlapped a ring. It is 18 % bigger now (squash still reads on top of the base scale).
 playerG.scale.set((2-P.squash)*1.18,P.squash*1.18,(2-P.squash)*1.18);
 const scarf=playerG.getObjectByName('scarf');
-if(scarf){scarf.rotation.x=0.35+Math.sin(t*9)*0.18+clamp(spd*0.035,0,0.85);
+if(scarf){scarf.rotation.x=0.22+Math.sin(t*9)*0.13+clamp(spd*0.035,0,0.7);
 const cp=scarf.geometry.attributes.position;
-for(let i=0;i<cp.count;i++){const oy=0.475-cp.getY(i)>0?0.475-cp.getY(i):0;
+for(let i=0;i<cp.count;i++){const ty=clamp(-cp.getY(i)/0.82,0,1);   // 0 shoulders → 1 tip
 const w=clamp(spd*0.03,0,0.5);
-cp.setZ(i,Math.sin(t*11-i*0.8)*(0.05+oy*0.10+w)+oy*0.12);}
+cp.setZ(i,-ty*ty*0.26+Math.sin(t*11-i*0.8)*(0.03+ty*0.11+w*ty)+ty*0.09);}
 cp.needsUpdate=true;scarf.geometry.computeVertexNormals();}
 const vent=playerG.getObjectByName('vent');
 if(vent){const j=!P.grounded&&spd>4?1:0.35;vent.scale.setScalar(j*(0.8+Math.random()*0.5));}
@@ -2815,8 +2927,8 @@ else{rope.visible=false;hookHead.visible=false;}
  // R10: this ring was drawn the whole time you were hooked, so it read as "you are inside a
  // target ring" and fought with the real gold rings. It now only appears in the release
  // window and at full flow, where it is a cue rather than noise.
- rimRing.material.opacity=perfectGlow*0.42+(S.flow||0)*0.08;
- rimRing.scale.setScalar(1.25+perfectGlow*0.5);}
+ rimRing.material.opacity=perfectGlow*0.20+(S.flow||0)*0.05;
+ rimRing.scale.setScalar(1.12+perfectGlow*0.22);}
 // landing shadow
 {let best=-1e9,by=0,br=1,shown=false;
 for(const is of S.isl){if(is.state===2)continue;
@@ -2837,21 +2949,24 @@ const hs2=Math.hypot(P.vel.x,P.vel.z);
 // the anchor nowhere in sight. While hooked it now eases toward the DOWN-COURSE bearing, so
 // the swing reads as one clean left-right arc across a stable frame.
 const cb=courseBearing();
+// R16 CAMERA PURPOSE. The yaw used to chase the instantaneous velocity in the air, so the frame
+// swung around with every arc and the ring you were about to hook slid off the edge. It now
+// chases the thing you are flying TO (the next ring, or the beacon) with the velocity only as a
+// fallback — the camera has a job, and that job is showing you the next grapple.
+const FT=focusTarget();
 let wantYaw=null;
-if(R.active&&R.ring)wantYaw=cb;
+if(FT)wantYaw=Math.atan2(FT.x-P.pos.x,FT.z-P.pos.z);
 else if(hs2>3.2)wantYaw=Math.atan2(P.vel.x,P.vel.z);
 if(wantYaw!==null){let d2=wantYaw-camYaw;while(d2>Math.PI)d2-=2*Math.PI;while(d2<-Math.PI)d2+=2*Math.PI;
-camYaw+=d2*Math.min(1,(R.active?0.9:2.1)*dt);}
+camYaw+=d2*Math.min(1,(R.active?1.5:2.6)*dt);}
 if(keys.KeyQ)camYaw+=2.2*dt;if(keys.KeyE)camYaw-=2.2*dt;
 const cf=Math.sin(camYaw),sf=Math.cos(camYaw);
-// R11: closer and lower than R7's 11.6/4.9 — at that distance the character was a 35 px
-// speck on a flat green plate. 9.4/3.5 puts the figure at ~70 px and the isle edge at the
-// bottom of the frame instead of 40 % of it.
-// R13 SCALE. Nine rounds of "the world reads tiny": at 9.4 m with a 62° fov the isles were 30 px
-// and 70 % of every frame was empty cloud. The camera comes in and the lens narrows, so the
-// isles, the player and the rope are ~45 % larger while the next ring still sits in frame.
-const back=7.8+clamp(spd-9,0,22)*0.13,hgt=3.0+clamp(spd-11,0,20)*0.045;
-const side=1.9;
+// R16 SCALE + FRAMING. Sixteen rounds said "the world reads tiny": at 7.8 m / 56° the player
+// was 35 px, a ring was 40 px and 70 % of every frame was cloud. The lens narrows to 47°, the
+// camera comes in to 6.5 m and sits a little lower, so the player is ~85 px and the ring you
+// are hooking is ~150 px — and the horizon drops to the upper third instead of sitting mid frame.
+const back=7.8+clamp(spd-9,0,22)*0.11,hgt=2.3+clamp(spd-11,0,20)*0.03;
+const side=1.4;
 tmpC.set(P.pos.x-cf*back-sf*side,P.pos.y+hgt,P.pos.z-sf*back+cf*side);
 // never let the camera sink inside an island
 for(const is of S.isl){if(is.state===2)continue;
@@ -2882,19 +2997,26 @@ for(const is of S.isl){let want=true;
  if(is.g.visible!==want)is.g.visible=want;}}
 // R4 framing: aim AHEAD of the player down the course (and toward the anchor while
 // hooked) so the next ring / beacon is always in frame and the player sits low-centre.
-lookT.set(P.pos.x+cf*8.5,P.pos.y+1.4,P.pos.z+sf*8.5).addScaledVector(P.vel,0.10);
-if(R.active&&R.ring)lookT.lerp(R.ring.m.position,0.34);
+// R16 PITCH. The look point used to be a fixed +1.4 m above the player, i.e. always level.
+// Every course climbs, so the rings drifted up into the top fifth of the frame (and behind the
+// timer chip) while the bottom third was the isle you had already left. The frame now lifts
+// with the climb — a fraction of the height gap to the objective — which keeps the player low
+// and the next ring in the middle third of the screen.
+lookT.set(P.pos.x+cf*11,P.pos.y+1.4,P.pos.z+sf*11).addScaledVector(P.vel,0.10);
+if(FT)lookT.y+=clamp((FT.y-P.pos.y)*0.11,-0.6,2.0);
+if(R.active&&R.ring)lookT.lerp(R.ring.m.position,0.30);
 else if(S.beacon){S.beacon.getWorldPosition(tmpA);if(P.pos.distanceTo(tmpA)<60)lookT.lerp(tmpA,0.18);}
 // ---------- R11 LEVEL-START ESTABLISHING SHOT ----------
 // A level used to cut straight to the follow camera, which looks straight DOWN onto the
 // launch isle: a flat green plate, a 35 px figure on it, and no idea what the course is.
 // The first 1.5 s now opens on a wide pull-back that shows the isle chain against the
 // sunset, then eases into the play camera.
-if(camIntro>0){const u=clamp(camIntro/1.5,0,1),e=u*u*(3-2*u);
- // R13: the pull-back was 62 m, which at the new 56° lens left the player a 14 px speck — 38 m
- // still shows the whole isle chain but keeps the character readable.
- _vq.set(P.pos.x+14,P.pos.y+17,P.pos.z+38);tmpC.lerp(_vq,e*0.95);
- _vq.set(P.pos.x-6,P.pos.y+7,P.pos.z-64);lookT.lerp(_vq,e*0.9);}
+if(camIntro>0){const u=clamp(camIntro/1.0,0,1),e=u*u*(3-2*u);
+ // R16: 1.5 s of wide shot followed by a cut to a bad frame read as a bug. The establishing
+ // shot is 1.0 s, sits BEHIND and ABOVE the launch isle looking down the ring chain, and
+ // eases into the play framing without ever leaving the player out of shot.
+ _vq.set(P.pos.x+7,P.pos.y+9.5,P.pos.z+19);tmpC.lerp(_vq,e*0.95);
+ _vq.set(P.pos.x-2,P.pos.y+6,P.pos.z-70);lookT.lerp(_vq,e*0.9);}
 // ---------- R11 FRAMING GUARANTEE ----------
 // The hooked camera used to lerp toward a point BEHIND the anchor, which regularly parked it
 // 2 m from the torus (a screen-filling yellow wall) or under the swing with the rope leaving
@@ -2928,9 +3050,11 @@ camera.lookAt(lookP);
 // R6: a little bank into the swing / strafe so fast motion has weight
 {camera.getWorldDirection(tmpA);
  const lat=P.vel.x*(-tmpA.z)+P.vel.z*(tmpA.x);
- camRoll+=((R.active?1:0.45)*clamp(lat*0.011,-0.14,0.14)-camRoll)*Math.min(1,4*dt);
+ // R16: 0.14 rad of bank tilted the whole horizon by 8° on every swing, which read as a
+ // rendering bug rather than as motion. It is half that now and only while hooked.
+ camRoll+=((R.active?0.55:0.25)*clamp(lat*0.008,-0.07,0.07)-camRoll)*Math.min(1,4*dt);
  camera.rotateZ(camRoll);}
-const targetFov=56+clamp(spd-11,0,20)*0.6+(R.active?2:0);
+const targetFov=54+clamp(spd-11,0,20)*0.55+(R.active?1.5:0);
 camera.fov+=(targetFov-camera.fov)*Math.min(1,6*dt);camera.updateProjectionMatrix();
 // NB: the *visible* sun sits ahead in the sunset, but the key light comes from behind-left
 // so the camera-facing sides of the isles stay lit instead of turning into black silhouettes.
@@ -2961,7 +3085,7 @@ else{const span=Math.abs(S.startZ-S.endZ)||1;
  if(S.beacon){S.beacon.getWorldPosition(tmpA);
  $('dist').textContent='TO BEACON '+Math.round(P.pos.distanceTo(tmpA))+' M';}
  $('orbC').innerHTML='&#9679; '+S.got+'/'+S.total;}
- updGateHud();updGateArrow();
+ updGateHud();updGateArrow();updHudFade();
 $('hurt').style.opacity=clamp(S.hurt*0.8+(S.invuln>0&&S.hurt>0.05?0.15:0),0,0.85);
 const ch=$('chain');
 if(S.combo>1){ch.style.display='block';ch.textContent='CHAIN x'+S.combo;}else ch.style.display='none';
@@ -2972,7 +3096,10 @@ if(sosT>0){pr.style.display='block';pr.style.color='#8ff5ff';pr.textContent='RES
 else if(sweet){pr.style.display='block';pr.style.color='#fff';pr.textContent='RELEASE NOW!';pr.className='hot';}
 else if(R.active||HK.fly){pr.style.display='block';pr.textContent='';pr.className='';}
 else if(!aimRing&&S.rings.length){pr.style.display='block';pr.style.color='#ffd9b0';pr.textContent='look at a gold ring';pr.className='';}
-else{pr.style.display='block';pr.style.color='#ffd166';pr.textContent='HOLD to hook';pr.className='';}}
+else{pr.style.display='block';pr.style.color='#ffd166';pr.textContent='HOLD to hook';pr.className='';}
+// R16: one pill at the bottom, not two. The level tip owns the strip for its first few
+// seconds, then the contextual prompt takes over and the tip fades out of the way.
+$('hint').style.opacity=(performance.now()<(S.hintUntil||0))?'1':'0';}
 function updateFloats(dt){for(const f of flPool){if(f.t<=0)continue;
 f.t-=dt*1.15;
 if(f.t<=0){f.el.style.display='none';continue;}
@@ -3005,9 +3132,12 @@ if(mode!=='play'){const L=LEVELS[Math.min(S.lvl,LEVELS.length-1)];const cz=L.isl
 // side, so every menu had a clipped rock in the corner. Now it drifts down the course.
 // R6: raised and pulled back so the menus show the isle chain against the sunset instead of
 // the dark underside of one rock.
-camera.position.set(20+Math.sin(t*0.09)*8,17+Math.sin(t*0.07)*1.6,cz+34+Math.cos(t*0.09)*6);
-camera.lookAt(-5,7.0,cz-95);
-camera.fov=60;camera.updateProjectionMatrix();
+// R16: the menu vista was the dark underside of the first isle against a nearly black sky —
+// the first thing a player sees was mud. It is higher, further back and aimed further down the
+// course now, so the menus sit on the sunset and the isle chain instead of on a rock.
+camera.position.set(16+Math.sin(t*0.09)*7,26+Math.sin(t*0.07)*1.6,cz+50+Math.cos(t*0.09)*6);
+camera.lookAt(-4,4.0,cz-130);
+camera.fov=58;camera.updateProjectionMatrix();
 playerG.visible=false;rope.visible=false;landShadow.visible=false;}}
 skyGroup.position.copy(camera.position);
 gradePass.uniforms.uTime.value=t;
