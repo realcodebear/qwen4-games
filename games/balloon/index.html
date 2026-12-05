@@ -360,8 +360,8 @@ const camera = new THREE.PerspectiveCamera(46, innerWidth/innerHeight, 0.5, 400)
 camera.position.set(0, 12, 34);
 
 scene.add(camera);
-const hemi = new THREE.HemisphereLight(0xffd8b0, 0x6a5470, 1.7); scene.add(hemi);
-const sun  = new THREE.DirectionalLight(0xffd9a8, 2.4);
+const hemi = new THREE.HemisphereLight(0xffd8b0, 0x5b4a86, 1.55); scene.add(hemi);
+const sun  = new THREE.DirectionalLight(0xffd9a8, 3.0);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024,1024);
 sun.shadow.camera.near = 1; sun.shadow.camera.far = 120;
@@ -369,10 +369,14 @@ sun.shadow.camera.left=-34; sun.shadow.camera.right=34; sun.shadow.camera.top=34
 sun.shadow.bias = -0.0012;
 scene.add(sun); scene.add(sun.target);
 const rim = new THREE.DirectionalLight(0xff6a5a, 0.55); rim.position.set(-1,0.4,-1); scene.add(rim);
-const fill = new THREE.DirectionalLight(0x8fd0ff, 0.35); fill.position.set(0.5,-0.3,1); scene.add(fill);
+// THE COOL ACCENT. Every surface in this game is lit warm by the sunset, so the
+// only thing that gives the shot any depth is a strong blue-violet sky bounce in
+// every shadow. Without it the whole frame is one brown hue.
+const fill = new THREE.DirectionalLight(0x7fa8ff, 0.85); fill.position.set(-0.7,-0.5,1); scene.add(fill);
+const skyFill = new THREE.DirectionalLight(0x6d7ee0, 0.55); skyFill.position.set(0.2,1,-0.6); scene.add(skyFill);
 
 const THEMES = {
-  dawn:  {sky:['#2a1a4d','#7a3d7a','#ff9a5c','#ffd9a0'], fog:0x6b4470, hills:['#3a2352','#5b3566','#8a4f6e'], ground:'#6f8f4e', grass:'#a9c46a', sun:0xffb877, hemi:0xffd0a8, exp:1.05},
+  dawn:  {sky:['#241c46','#4e3459','#c07a63','#ffd9a0'], fog:0x6b4470, hills:['#3a2352','#5b3566','#8a4f6e'], ground:'#6f8f4e', grass:'#a9c46a', sun:0xffb877, hemi:0xffd0a8, exp:1.05},
   day:   {sky:['#1f4f8f','#4f9fd6','#a8dcf0','#ffe9c0'], fog:0x8fc4e0, hills:['#3f6a5a','#5d8a68','#88ab7c'], ground:'#6ea24f', grass:'#a7d269', sun:0xfff0cf, hemi:0xcfe8ff, exp:1.02},
   warm:  {sky:['#3d2050','#a34a58','#f08a4b','#ffd08a'], fog:0xb26a56, hills:['#4a2a46','#7b3f4e','#a85f52'], ground:'#7c8a48', grass:'#c2b25f', sun:0xffb066, hemi:0xffc9a0, exp:1.06},
   amber: {sky:['#33193f','#8f3f4f','#e0743c','#ffbe72'], fog:0x9c5540, hills:['#3d2440','#6b3547','#96504a'], ground:'#79843f', grass:'#bda954', sun:0xffa855, hemi:0xffc090, exp:1.06},
@@ -394,10 +398,12 @@ function skyTexture(theme){
   for(const s of ST) g.addColorStop(s[0], s[1]);
   x.fillStyle=g; x.fillRect(0,0,16,H);
   // ordered dither noise kills the 8-bit banding in the big smooth gradients
-  for(let y=0;y<H;y+=2) for(let i=0;i<16;i+=2){
-    const a = (Math.random()*0.055).toFixed(3);
-    x.fillStyle = 'rgba(255,255,255,'+a+')'; x.fillRect(i,y,2,2);
-    x.fillStyle = 'rgba(0,0,0,'+(Math.random()*0.030).toFixed(3)+')'; x.fillRect(i+ (y%4?0:1), y+1, 1, 1);
+  // dither is fine grain in the canvas, but the canvas is stretched to 720 px,
+  // so anything regular here shows up as horizontal scanlines across the sky
+  for(let k=0;k<9000;k++){
+    const i = (Math.random()*16)|0, y = (Math.random()*H)|0;
+    x.fillStyle = Math.random()<0.5 ? 'rgba(255,255,255,0.028)' : 'rgba(0,0,0,0.020)';
+    x.fillRect(i, y, 1, 1);
   }
   const t = tex(c); t.magFilter = THREE.LinearFilter; return t;
 }
@@ -584,46 +590,61 @@ function wallTexture(theme, shade, ridge, haze){
 // texture looked like a wooden crate), so every band here is broken, wavy and
 // blotchy: pitting, mineral stains and vertical fractures instead.
 function stoneTexture(){
-  const [c,x] = cvs(256,256);
-  x.fillStyle = '#9c8375'; x.fillRect(0,0,256,256);
-  // mineral blotches — the thing that stops it looking like wood
-  for(let i=0;i<90;i++){
-    const px = Math.random()*256, py = Math.random()*256, r = 8+Math.random()*44;
-    const l = 40+Math.random()*34, a = 0.10+Math.random()*0.20;
-    const g = x.createRadialGradient(px,py,0,px,py,r);
-    g.addColorStop(0,'hsla('+(16+Math.random()*18)+','+(14+Math.random()*16)+'%,'+l+'%,'+a+')');
-    g.addColorStop(1,'hsla(20,18%,'+l+'%,0)');
-    x.fillStyle = g; x.beginPath(); x.arc(px,py,r,0,7); x.fill();
+  // fBm value noise, tileable. The old version drew long vertical wavy strokes,
+  // which on a 40 m butte stretched into exactly the "wood grain" it was meant to
+  // avoid. Noise + broken horizontal bedding = mineral rock at any scale.
+  const S = 256, [c,x] = cvs(S,S);
+  const hs = (i,j)=>{ const n = Math.sin(i*127.1 + j*311.7)*43758.5453; return n - Math.floor(n); };
+  const wr = (n,f)=> ((n%f)+f)%f;
+  const sm = t => t*t*(3-2*t);
+  const vn = (u,v,f)=>{
+    u*=f; v*=f; const i=Math.floor(u), j=Math.floor(v), fu=sm(u-i), fv=sm(v-j);
+    const a=hs(wr(i,f),wr(j,f)), b=hs(wr(i+1,f),wr(j,f)), d=hs(wr(i,f),wr(j+1,f)), e=hs(wr(i+1,f),wr(j+1,f));
+    return (a+(b-a)*fu)*(1-fv) + (d+(e-d)*fu)*fv;
+  };
+  const fbm = (u,v)=> vn(u,v,3)*0.46 + vn(u,v,7)*0.28 + vn(u,v,15)*0.16 + vn(u,v,31)*0.10;
+  const img = x.createImageData(S,S), D = img.data;
+  // three mineral tones, deliberately CLOSE in value: strong contrast is what
+  // turned the first attempt into zebra stripes. The value comes from the sun,
+  // not from the albedo.
+  const A = [206,176,152], B = [176,142,120], Cc = [142,112,108];
+  for(let py=0;py<S;py++) for(let px=0;px<S;px++){
+    const u = px/S, v = py/S;
+    const n = fbm(u,v);
+    // bedding is a hint only: 6% of the value, badly warped, never a rhythm
+    const bed = 0.5 + 0.5*Math.sin((v*5.0 + n*5.5)*Math.PI*2);
+    let m = n*0.88 + bed*0.06 + 0.06;
+    m = m<0 ? 0 : (m>1 ? 1 : m);
+    // two-stop ramp with a cool dark pocket where the noise is low
+    let r,g,b;
+    if(m>0.5){ const k=(m-0.5)*2; r=A[0]+(B[0]-A[0])*k; g=A[1]+(B[1]-A[1])*k; b=A[2]+(B[2]-A[2])*k; }
+    else { const k=m*2; r=Cc[0]+(B[0]-Cc[0])*k; g=Cc[1]+(B[1]-Cc[1])*k; b=Cc[2]+(B[2]-Cc[2])*k; }
+    // fine grit
+    const grit = (hs(px*3.7,py*1.9)-0.5)*16;
+    const o = (py*S+px)*4;
+    D[o]=r+grit; D[o+1]=g+grit; D[o+2]=b+grit*0.9; D[o+3]=255;
   }
-  // broken, wavy strata: only ever a fraction of the width at a time
-  for(let i=0;i<70;i++){
-    const y0 = Math.random()*256, h = 2+Math.random()*7;
-    const x0 = Math.random()*256, w = 40+Math.random()*180;
-    x.fillStyle = Math.random()<0.55 ? 'rgba(58,38,42,'+(0.08+Math.random()*0.16)+')'
-                                     : 'rgba(240,222,198,'+(0.05+Math.random()*0.10)+')';
-    x.beginPath(); x.moveTo(x0, y0);
-    for(let px=x0; px<=x0+w; px+=14) x.lineTo(px, y0 + Math.sin(px*0.09+i)*1.8);
-    for(let px=x0+w; px>=x0; px-=14) x.lineTo(px, y0 + h + Math.sin(px*0.09+i)*1.8);
-    x.closePath(); x.fill();
-  }
-  // vertical fractures and pitting
-  for(let i=0;i<26;i++){
-    let px = Math.random()*256, py = Math.random()*60;
-    x.strokeStyle = 'rgba(44,28,34,'+(0.10+Math.random()*0.24)+')';
-    x.lineWidth = 0.8+Math.random()*1.8;
+  x.putImageData(img,0,0);
+  // short angular fractures: never full height, never vertical lines
+  x.lineCap = 'round';
+  for(let i=0;i<46;i++){
+    let px = Math.random()*S, py = Math.random()*S, len = 14+Math.random()*46;
+    let a = (Math.random()-0.5)*1.5 + (Math.random()<0.5?0:Math.PI/2);
+    x.strokeStyle = 'rgba(66,42,46,'+(0.10+Math.random()*0.18)+')';
+    x.lineWidth = 0.7+Math.random()*1.5;
     x.beginPath(); x.moveTo(px,py);
-    while(py<256){ py += 7+Math.random()*16; px += (Math.random()-0.5)*9; x.lineTo(px,py); }
+    for(let s=0;s<3;s++){ px += Math.cos(a)*len/3; py += Math.sin(a)*len/3; a += (Math.random()-0.5)*0.9; x.lineTo(px,py); }
     x.stroke();
   }
-  for(let i=0;i<520;i++){
-    x.fillStyle = 'rgba(38,24,30,'+(0.06+Math.random()*0.16)+')';
-    x.beginPath(); x.arc(Math.random()*256, Math.random()*256, 0.7+Math.random()*2.2, 0, 7); x.fill();
+  // pale salt / mineral crust patches
+  for(let i=0;i<34;i++){
+    const px = Math.random()*S, py = Math.random()*S, r = 6+Math.random()*26;
+    const g = x.createRadialGradient(px,py,0,px,py,r);
+    g.addColorStop(0,'rgba(255,240,214,'+(0.06+Math.random()*0.12)+')');
+    g.addColorStop(1,'rgba(255,240,214,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(px,py,r,0,7); x.fill();
   }
-  for(let i=0;i<700;i++){
-    x.fillStyle = Math.random()<0.5 ? 'rgba(255,240,214,'+(Math.random()*0.09)+')' : 'rgba(40,26,32,'+(Math.random()*0.10)+')';
-    x.fillRect(Math.random()*256, Math.random()*256, 1+Math.random()*3, 1+Math.random()*2);
-  }
-  const t = tex(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; return t;
+  const t = tex(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy = 4; return t;
 }
 function streakTexture(){
   const [c,x] = cvs(128,256);
@@ -703,30 +724,33 @@ function cloudTexture(){
   return tex(c);
 }
 function fgTexture(){
-  // a camera-locked paper-cut ridge that frames the bottom of every shot
-  const [c,x] = cvs(1024, 160);
-  x.clearRect(0,0,1024,160);
-  const top = i => 96 - Math.sin(i*0.0062)*13 - Math.sin(i*0.0173+2)*7 - Math.sin(i*0.043+0.7)*3.5;
-  // back ridge (lighter, hazed) then a near ridge with conifer + copse silhouettes
-  x.fillStyle = 'rgba(255,255,255,0.42)';
-  x.beginPath(); x.moveTo(0,160);
-  for(let i=0;i<=1024;i+=8) x.lineTo(i, top(i)-16 - Math.sin(i*0.011+1.1)*7);
-  x.lineTo(1024,160); x.closePath(); x.fill();
+  // A camera-locked out-of-focus ROCK LEDGE in the two bottom corners. The old
+  // version drew conifer/copse blobs, which at this size read as purple spikes
+  // stuck to the lens. A soft-blurred sandstone lip frames the shot instead.
+  const [c,x] = cvs(1024, 200);
+  x.clearRect(0,0,1024,200);
+  const top = i => {
+    const u = i/1024;
+    // high in the middle, falling away at both edges: it only covers corners
+    const corner = Math.pow(Math.abs(u-0.5)*2, 2.4);
+    return 150 - corner*120 - Math.sin(i*0.0062)*11 - Math.sin(i*0.0173+2)*6 - Math.sin(i*0.043+0.7)*3;
+  };
   x.fillStyle = '#ffffff';
-  x.beginPath(); x.moveTo(0,160);
+  x.beginPath(); x.moveTo(0,200);
   for(let i=0;i<=1024;i+=6) x.lineTo(i, top(i));
-  x.lineTo(1024,160); x.closePath(); x.fill();
-  for(let i=12;i<1024;i+=34+((i*11)%41)){       // round copses
-    const y = top(i), r = 7+((i*7)%11);
-    x.beginPath(); x.ellipse(i, y-r*0.3, r*1.3, r*0.85, 0, 0, 7); x.fill();
-  }
-  // a warm rim along the very top edge so it reads as paper cut against the haze
+  x.lineTo(1024,200); x.closePath(); x.fill();
+  // strata inside the ledge so it is not a flat black wedge
   x.globalCompositeOperation = 'source-atop';
-  const rim = x.createLinearGradient(0,60,0,110);
-  rim.addColorStop(0,'rgba(255,190,130,0.55)'); rim.addColorStop(0.35,'rgba(255,190,130,0)');
-  x.fillStyle = rim; x.fillRect(0,0,1024,160);
+  for(let i=0;i<26;i++){
+    const y = 90 + Math.random()*110, h = 3+Math.random()*10;
+    x.fillStyle = Math.random()<0.5 ? 'rgba(255,210,160,0.10)' : 'rgba(0,0,0,0.16)';
+    x.fillRect(Math.random()*1024, y, 120+Math.random()*420, h);
+  }
+  const rim = x.createLinearGradient(0,20,0,120);
+  rim.addColorStop(0,'rgba(255,196,140,0.55)'); rim.addColorStop(0.4,'rgba(255,196,140,0)');
+  x.fillStyle = rim; x.fillRect(0,0,1024,200);
   x.globalCompositeOperation = 'source-over';
-  const t = tex(c); t.wrapS = THREE.RepeatWrapping; t.repeat.set(2.2,1); return t;
+  const t = tex(c); t.wrapS = THREE.ClampToEdgeWrapping; t.repeat.set(1,1); return t;
 }
 /* fire column for the ground geysers: hot core, feathered edges, torn top */
 function fireTexture(){
@@ -790,23 +814,49 @@ const TEX = {
   cloud: cloudTexture()
 };
 /* camera-locked foreground ridge — always frames the bottom of the shot */
-const fgMesh = new THREE.Mesh(new THREE.PlaneGeometry(15, 4.0),
-  new THREE.MeshBasicMaterial({map:TEX.fg, transparent:true, depthWrite:false, depthTest:false, fog:false}));
-fgMesh.position.set(0, -3.5, -8);
+const fgMesh = new THREE.Mesh(new THREE.PlaneGeometry(15, 3.2),
+  new THREE.MeshBasicMaterial({map:TEX.fg, transparent:true, opacity:0.85,
+    depthWrite:false, depthTest:false, fog:false}));
+fgMesh.position.set(0, -3.9, -8);
 fgMesh.renderOrder = 999;
 camera.add(fgMesh);
 
 /* ---- balloon skin texture ---- */
 function skinTexture(skin){
-  const [c,x] = cvs(256,128);
-  const gores = 12, w = 256/gores;
+  // 20 gores: the u axis wraps once around the lathe, so this IS the envelope
+  // print. Real gores have a seam, a shadowed edge and a load tape, plus a
+  // vertical value ramp so the fabric is not one flat value under the sun.
+  const [c,x] = cvs(512,256);
+  const gores = 20, w = 512/gores;
+  x.fillStyle = skin.a; x.fillRect(0,0,512,256);
   for(let i=0;i<gores;i++){
     x.fillStyle = (i%2===0)? skin.a : skin.b;
-    x.fillRect(i*w,0,w+1,128);
+    x.fillRect(i*w,0,w+1,256);
+    // cylindrical shading inside every gore
+    const g = x.createLinearGradient(i*w,0,(i+1)*w,0);
+    g.addColorStop(0,'rgba(40,16,30,0.30)'); g.addColorStop(0.34,'rgba(255,255,255,0.16)');
+    g.addColorStop(0.72,'rgba(255,255,255,0.02)'); g.addColorStop(1,'rgba(40,16,30,0.34)');
+    x.fillStyle = g; x.fillRect(i*w,0,w+1,256);
+    // seam
+    x.fillStyle = 'rgba(48,20,26,0.42)'; x.fillRect(i*w-0.9,0,1.8,256);
+    x.fillStyle = 'rgba(255,236,200,0.16)'; x.fillRect(i*w+1.1,0,1.2,256);
   }
-  x.fillStyle = skin.c; x.fillRect(0,74,256,20);
-  x.fillStyle = 'rgba(255,255,255,.22)';
-  for(let i=0;i<gores;i+=2) x.fillRect(i*w,0,w*0.35,128);
+  // horizontal load tape + the accent band near the throat
+  x.fillStyle = skin.c; x.fillRect(0,178,512,26);
+  x.fillStyle = 'rgba(30,12,20,0.30)'; x.fillRect(0,178,512,3); x.fillRect(0,201,512,3);
+  x.fillStyle = 'rgba(255,255,255,0.14)'; x.fillRect(0,181,512,2);
+  x.fillStyle = 'rgba(30,12,20,0.22)'; x.fillRect(0,52,512,7);
+  x.fillStyle = 'rgba(255,244,214,0.20)'; x.fillRect(0,52,512,2.4);
+  // vertical value ramp: darker towards the throat, lighter at the crown
+  const vg = x.createLinearGradient(0,0,0,256);
+  vg.addColorStop(0,'rgba(255,246,224,0.20)'); vg.addColorStop(0.45,'rgba(255,255,255,0)');
+  vg.addColorStop(1,'rgba(46,18,34,0.34)');
+  x.fillStyle = vg; x.fillRect(0,0,512,256);
+  // fabric weave
+  x.globalAlpha = 0.05;
+  for(let i=0;i<512;i+=3){ x.fillStyle = i%6?'#000':'#fff'; x.fillRect(i,0,1.4,256); }
+  for(let i=0;i<256;i+=3){ x.fillStyle = i%6?'#000':'#fff'; x.fillRect(0,i,512,1.4); }
+  x.globalAlpha = 1;
   const t = tex(c); t.wrapS = THREE.RepeatWrapping; return t;
 }
 
@@ -1247,6 +1297,12 @@ function buildWorld(idx){
   // the theme suns are very orange; pulling them toward white keeps stone and
   // foliage reading as their own colour instead of turning everything salmon
   sun.color.setHex(T.sun).lerp(_white, 0.30); hemi.color.setHex(T.hemi);
+  // keep the shadow side cool in every theme: the sky bounce is blue-violet by
+  // day, deep indigo at night, and never warm — that contrast is the whole look
+  const cool = course.theme==='night' ? 0x3d4c96 : (course.theme==='storm' ? 0x6d80b4 : 0x7c8ce8);
+  hemi.groundColor.setHex(cool).multiplyScalar(course.theme==='night'?0.9:0.72);
+  fill.color.setHex(cool).lerp(_white, 0.18);
+  skyFill.color.setHex(cool);
   renderer.toneMappingExposure = T.exp;
 
   /* ---- parallax hills: three ridge layers plus a far jagged canyon range ---- */
@@ -1288,7 +1344,10 @@ function buildWorld(idx){
       world.add(m); return m;
     };
     // far range: pale, hazed, its ridge high above the deck — it closes the valley
-    mkWall(0.50, -96, (course.ceiling+52), 0.92, 0.94, Math.max(4, Math.round(course.len/130)), 0.42, 0.62, -13);
+    // The ridge has to sit JUST above the flight lane. At the old height the top
+    // of the plane was off-screen and the whole upper third of the frame was one
+    // flat lilac slab of hazed rock with no sky in it at all.
+    mkWall(0.50, -96, (course.ceiling+24), 0.92, 0.90, Math.max(4, Math.round(course.len/130)), 0.30, 0.62, -13);
   }
 
   /* ---- REAL 3D canyon walls. A flat textured plane reads as a painted backdrop
@@ -1322,7 +1381,7 @@ function buildWorld(idx){
       const R3 = rnd(seed), span = course.len + 340, SINK = -20;
       // a rock map on the buttes: a flat colour facet is a paper cut-out, strata
       // running around the barrel is a canyon wall
-      const mt = TEX.stone.clone(); mt.repeat.set(1.3, 1.7); mt.needsUpdate = true; disposables.push(mt);
+      const mt = TEX.stone.clone(); mt.repeat.set(3.0, 5.0); mt.needsUpdate = true; disposables.push(mt);
       const mat = new THREE.MeshLambertMaterial({map:mt, color:col, flatShading:true, fog:true});
       const im = new THREE.InstancedMesh(mesaGeo(seed*13+5, 7), mat, n);
       for(let i=0;i<n;i++){
@@ -1344,15 +1403,21 @@ function buildWorld(idx){
     // One warm sandstone family for every canyon (the theme only nudges the value),
     // or the mid layer turns blue-grey and reads as ice.
     // mid layer: tall plateaus, hazed back into the valley air
-    const midCol = stoneTint(T).multiplyScalar(course.theme==='night'?1.35:1.25).lerp(fogC, 0.10);
+    // Aerial perspective + a cool shadow accent: the far plateaus lose saturation
+    // to the haze and gain blue, the near ones stay warm and dark. Value AND hue
+    // separate the three layers, so the canyon reads as depth instead of one
+    // brown wall of rock.
+    const coolC = new THREE.Color(0x7d8ad8);
+    const midCol = stoneTint(T).multiplyScalar(course.theme==='night'?1.10:0.96)
+      .lerp(fogC, 0.26).lerp(coolC, 0.13);
     mkMesas(40, -62, 0.64, 15, 38, 11, 26, midCol, idx*29+3);
     // near layer: low dark shoulders that cross the bottom of the corridor and give
     // the balloon something to silhouette against without eating the sky
     const nightK = course.theme==='night' ? 2.3 : 1;
-    const nearCol = stoneTint(T).multiplyScalar(0.46*nightK).lerp(fogC, 0.04);
+    const nearCol = stoneTint(T).multiplyScalar(0.21*nightK).lerp(coolC, 0.14);
     mkMesas(52, -24, 0.86, 7, 19, 5, 15, nearCol, idx*31+11);
     // and a third, very near, dark skirt so the ground never meets the sky in a line
-    const skirtCol = stoneTint(T).multiplyScalar(0.24*nightK);
+    const skirtCol = stoneTint(T).multiplyScalar(0.11*nightK).lerp(coolC, 0.20);
     mkMesas(30, -14, 0.93, 2.5, 7.5, 6, 17, skirtCol, idx*37+19);
   }
 
@@ -1474,7 +1539,8 @@ function buildWorld(idx){
   }
 
   /* the camera-locked foreground tint follows the theme */
-  fgMesh.material.color.copy(new THREE.Color(T.hills[0]).multiplyScalar(0.34).lerp(new THREE.Color(T.hills[1]), 0.30));
+  fgMesh.material.color.copy(new THREE.Color(T.hills[0]).multiplyScalar(0.30)
+    .lerp(new THREE.Color(0x5a3a4e), 0.45));
 
   /* ---- ceiling: a real cloud deck you can see and cannot fly through ---- */
   {
@@ -1496,30 +1562,34 @@ function buildWorld(idx){
     // vertical fade: solid at the lip, gone at the top
     dx2.globalCompositeOperation = 'destination-in';
     const vg = dx2.createLinearGradient(0,256,0,0);
-    vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(0.22,'rgba(0,0,0,0.95)');
-    vg.addColorStop(0.60,'rgba(0,0,0,0.80)'); vg.addColorStop(1,'rgba(0,0,0,0)');
+    vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(0.34,'rgba(0,0,0,0.72)');
+    vg.addColorStop(0.66,'rgba(0,0,0,0.60)'); vg.addColorStop(1,'rgba(0,0,0,0)');
     dx2.fillStyle = vg; dx2.fillRect(0,0,512,256);
     dx2.globalCompositeOperation = 'source-over';
     const dt2 = tex(dc);
     dt2.wrapS = THREE.RepeatWrapping; dt2.wrapT = THREE.ClampToEdgeWrapping;
     dt2.repeat.set(3,1); disposables.push(dt2);
-    const BH = 30;
+    const BH = 46;
     const deck = new THREE.Mesh(new THREE.PlaneGeometry(course.len+220, BH),
-      new THREE.MeshBasicMaterial({map:dt2, transparent:true, depthWrite:false, fog:false, opacity:0.95}));
-    deck.position.set(course.len*0.5, course.ceiling + 5.0, -17);
+      new THREE.MeshBasicMaterial({map:dt2, transparent:true, depthWrite:false, fog:false, opacity:0.42}));
+    deck.position.set(course.len*0.5, course.ceiling + 15.0, -17);
     deck.userData.px = 0.86;
     deck.renderOrder = -6;
     world.add(deck);
     // (b) the lip: two rows of soft billowing sprites, undulating, lit from below
     //     by the sunset. (the old instanced spheres read as a garland of bread rolls)
-    const cloudCol = night ? new THREE.Color(0x6b74a4)
-      : new THREE.Color(0xffeadb).lerp(new THREE.Color(T.hills[2]), 0.26);
-    const lipMat = new THREE.MeshBasicMaterial({map:TEX.cloud, color:cloudCol, transparent:true,
-      opacity:0.96, depthWrite:false, fog:true});
+    // Per-billow colour: the sunlit crowns are warm and bright, the undersides
+    // fall into cool violet shadow. One flat white colour made the top of every
+    // shot a featureless white wash; this gives the ceiling actual volume.
+    const cloudTop = night ? new THREE.Color(0x9aa8dc) : new THREE.Color(0xfff0d8);
+    const cloudBot = night ? new THREE.Color(0x2b3160) : new THREE.Color(0x8d6ea8).lerp(new THREE.Color(T.fog),0.30);
+    const lipMat = new THREE.MeshBasicMaterial({map:TEX.cloud, color:0xffffff, transparent:true,
+      opacity:0.90, depthWrite:false, fog:true});
     // three ragged rows of big billows with real gaps: a broken cloud ceiling,
     // not a repeating scalloped lace strip
     const NL = Math.ceil((course.len+60)/3.1)+8;
     const lip = new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1), lipMat, NL*3);
+    const _cc = new THREE.Color();
     for(let i=0;i<NL;i++){
       const x = -20 + i*3.1 + R2()*1.6;
       for(let r=0;r<3;r++){
@@ -1528,9 +1598,13 @@ function buildWorld(idx){
         const h = w*(0.60 + R2()*0.30);
         pv.set(x + (r?R2()*3-1.5:0), course.ceiling + 1.2 + r*2.6 + R2()*1.6, r? -4.5-r*1.5 : 0.6);
         sc.set(w, h, 1); q.identity(); m4.compose(pv,q,sc); lip.setMatrixAt(i*3+r, m4);
+        _cc.copy(cloudBot).lerp(cloudTop, r===0 ? 0.18+R2()*0.22 : (r===1 ? 0.52+R2()*0.24 : 0.86+R2()*0.14));
+        lip.setColorAt(i*3+r, _cc);
       }
     }
-    lip.instanceMatrix.needsUpdate = true; lip.renderOrder = -5; world.add(lip);
+    lip.instanceMatrix.needsUpdate = true;
+    if(lip.instanceColor) lip.instanceColor.needsUpdate = true;
+    lip.renderOrder = -5; world.add(lip);
     // a thin bright under-edge so the collision line is still unmistakable
     const edgeMat = new THREE.MeshBasicMaterial({map:TEX.puff, color: night?0x9aa6d8:0xffd9b0,
       transparent:true, opacity:0.34, blending:THREE.AdditiveBlending, depthWrite:false});
@@ -1623,7 +1697,7 @@ function buildWorld(idx){
     // The obstacle stone is the DARKEST, coolest thing in the mid-ground and gets a
     // violet push away from the tan background: a pillar must read as "the thing
     // that kills you" at a glance, never blend into the canyon behind it.
-    const stoneCol = stoneTint(T).multiplyScalar(isNight?0.60:0.26).lerp(new THREE.Color('#33203f'), isNight?0.30:0.42);
+    const stoneCol = stoneTint(T).multiplyScalar(isNight?0.52:0.19).lerp(new THREE.Color('#2a1636'), isNight?0.34:0.55);
     const mat = new THREE.MeshStandardMaterial({map:TEX.stone, color:stoneCol, roughness:0.98, metalness:0.0,
       flatShading:true, emissive:stoneCol.clone().multiplyScalar(isNight?0.85:0.55)});
     const im = new THREE.Mesh(geo, mat);
@@ -1833,27 +1907,87 @@ function buildWorld(idx){
 
 /* ============================ the balloon ============================ */
 const balloon = new THREE.Group(); balloon.scale.setScalar(1.25); scene.add(balloon);
-const env = new THREE.Mesh(new THREE.SphereGeometry(1.75, 26, 20),
-  new THREE.MeshStandardMaterial({roughness:0.72, metalness:0.02}));
-env.scale.set(1,1.14,1); env.castShadow = true; balloon.add(env);
-const skirt = new THREE.Mesh(new THREE.ConeGeometry(1.05,1.0,16,1,true),
-  new THREE.MeshStandardMaterial({color:0x8a5a3a, roughness:0.9, side:THREE.DoubleSide}));
-skirt.position.y = -1.95; skirt.rotation.x = Math.PI; balloon.add(skirt);
-const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.5,0.85,10),
-  new THREE.MeshStandardMaterial({map:TEX.stone, color:0xc08a52, roughness:0.95}));
-basket.position.y = -3.0; basket.castShadow = true; balloon.add(basket);
-const ropeMat = new THREE.MeshStandardMaterial({color:0xe8d2a8, roughness:1});
-for(let i=0;i<4;i++){
-  const a = i/4*Math.PI*2 + 0.4;
-  const r = new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,1.1,5), ropeMat);
-  r.position.set(Math.cos(a)*0.5, -2.35, Math.sin(a)*0.5);
-  r.rotation.z = -Math.cos(a)*0.18; r.rotation.x = Math.sin(a)*0.18;
+/* ---- envelope: a real balloon profile, not a squashed sphere. A lathe of
+   keyframed radii gives the throat, the belly, the shoulder and the crown. ---- */
+const PROF = [[0,0.58],[0.05,1.02],[0.14,1.42],[0.28,1.70],[0.44,1.84],[0.60,1.83],
+              [0.74,1.66],[0.86,1.36],[0.94,1.02],[1,0.62]];
+function profR(t){
+  for(let i=1;i<PROF.length;i++){
+    if(t<=PROF[i][0]){
+      const a=PROF[i-1], b=PROF[i], k=(t-a[0])/(b[0]-a[0]||1), s=k*k*(3-2*k);
+      return a[1]+(b[1]-a[1])*s;
+    }
+  }
+  return PROF[PROF.length-1][1];
+}
+const _prof = [];
+for(let i=0;i<=30;i++){ const t=i/30; _prof.push(new THREE.Vector2(Math.max(0.05,profR(t)*1.62), -2.22 + t*4.46)); }
+const env = new THREE.Mesh(new THREE.LatheGeometry(_prof, 30),
+  new THREE.MeshStandardMaterial({roughness:0.68, metalness:0.02, side:THREE.DoubleSide}));
+env.castShadow = true; balloon.add(env);
+// crown ring + the dark opening at the top
+const crownMat = new THREE.MeshStandardMaterial({color:0xf0e0c4, roughness:0.8, metalness:0.15});
+const crown = new THREE.Mesh(new THREE.TorusGeometry(0.99,0.075,6,26), crownMat);
+crown.rotation.x = Math.PI/2; crown.position.y = 2.22; balloon.add(crown);
+const cap = new THREE.Mesh(new THREE.CircleGeometry(1.0,22),
+  new THREE.MeshStandardMaterial({color:0x40304a, roughness:1, side:THREE.DoubleSide}));
+cap.rotation.x = -Math.PI/2; cap.position.y = 2.20; balloon.add(cap);
+// the throat / skirt collar
+const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.96,0.80,0.62,20,1,true),
+  new THREE.MeshStandardMaterial({color:0x6d4630, roughness:0.95, side:THREE.DoubleSide}));
+skirt.position.y = -2.42; balloon.add(skirt);
+// wicker basket with a woven canvas texture
+const wickTex = (function(){
+  const [c,x] = cvs(128,128);
+  x.fillStyle = '#a9763f'; x.fillRect(0,0,128,128);
+  for(let y=0;y<128;y+=8){
+    for(let i=0;i<128;i+=8){
+      const o = (y/8)%2 ? 4 : 0;
+      x.fillStyle = ((i/8 + y/8)%2) ? 'rgba(226,182,120,0.55)' : 'rgba(96,58,28,0.45)';
+      x.fillRect(i+o, y, 7, 6);
+      x.fillStyle = 'rgba(60,34,16,0.30)'; x.fillRect(i+o, y+6, 7, 1.4);
+    }
+  }
+  const t = tex(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(5,2); return t;
+})();
+const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.60,0.52,0.86,14,1,false),
+  new THREE.MeshStandardMaterial({map:wickTex, color:0xd8a86a, roughness:0.95}));
+basket.position.y = -3.42; basket.castShadow = true; balloon.add(basket);
+const bRim = new THREE.Mesh(new THREE.TorusGeometry(0.60,0.075,6,18),
+  new THREE.MeshStandardMaterial({color:0x8a5a30, roughness:0.9}));
+bRim.rotation.x = Math.PI/2; bRim.position.y = -2.99; balloon.add(bRim);
+// load-bearing cables: throat ring down to the basket corners, plus a frame
+const ropeMat = new THREE.MeshStandardMaterial({color:0xf0dcb4, roughness:1});
+const NCAB = 8;
+for(let i=0;i<NCAB;i++){
+  const a = i/NCAB*Math.PI*2 + 0.2;
+  const g = new THREE.CylinderGeometry(0.028,0.028,1,4);
+  const r = new THREE.Mesh(g, ropeMat);
+  const y0 = -2.70, y1 = -3.02;
+  const x0 = Math.cos(a)*0.84, z0 = Math.sin(a)*0.84, x1 = Math.cos(a)*0.54, z1 = Math.sin(a)*0.54;
+  r.position.set((x0+x1)/2, (y0+y1)/2, (z0+z1)/2);
+  const dy = y1-y0, dx = x1-x0, dz = z1-z0, L = Math.hypot(dx,dy,dz);
+  r.scale.y = L;
+  r.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), new THREE.Vector3(dx,dy,dz).normalize());
   balloon.add(r);
 }
+// burner assembly: two uprights, a frame and the pilot light housing
+const burnerMat = new THREE.MeshStandardMaterial({color:0x8d8f9c, roughness:0.42, metalness:0.7});
+for(let i=0;i<2;i++){
+  const u = new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,1.05,5), burnerMat);
+  u.position.set(i?0.34:-0.34, -2.52, 0); balloon.add(u);
+}
+const burnerBox = new THREE.Mesh(new THREE.BoxGeometry(0.44,0.24,0.30), burnerMat);
+burnerBox.position.y = -2.02; balloon.add(burnerBox);
 const flame = new THREE.Mesh(new THREE.ConeGeometry(0.42,1.5,10,1,true),
   new THREE.MeshBasicMaterial({color:0xffb44d, transparent:true, opacity:0.95, blending:THREE.AdditiveBlending, depthWrite:false}));
-flame.position.y = -2.05; flame.rotation.x = Math.PI; flame.visible = false; balloon.add(flame);
-const flameLight = new THREE.PointLight(0xff8a2c, 0, 26, 2); flameLight.position.y = -2.2; balloon.add(flameLight);
+flame.position.y = -1.60; flame.rotation.x = Math.PI; flame.visible = false; balloon.add(flame);
+// an inner white-hot core so the flame is not one flat orange cone
+const flameCore = new THREE.Mesh(new THREE.ConeGeometry(0.20,0.86,9,1,true),
+  new THREE.MeshBasicMaterial({color:0xfff4cf, transparent:true, opacity:0.95,
+    blending:THREE.AdditiveBlending, depthWrite:false}));
+flameCore.position.y = -1.78; flameCore.rotation.x = Math.PI; flameCore.visible = false; balloon.add(flameCore);
+const flameLight = new THREE.PointLight(0xff8a2c, 0, 26, 2); flameLight.position.y = -1.9; balloon.add(flameLight);
 function applySkin(i){
   const s = SKINS[Math.min(i, SKINS.length-1)] || SKINS[0];
   if(env.material.map) env.material.map.dispose();
@@ -2582,10 +2716,11 @@ function update(dt){
   P.tilt += (clamp(-P.vy*0.026, -0.34, 0.34) - P.tilt)*Math.min(1, dt*7);
   balloon.rotation.z = P.tilt + Math.sin(t*1.7)*0.025;
   balloon.rotation.y = Math.sin(t*0.6)*0.25;
-  flame.visible = burn && !sputter;
+  flame.visible = flameCore.visible = burn && !sputter;
   if(flame.visible){
     const f = (0.75 + P.lift*0.55) * (0.85 + Math.random()*0.4);
     flame.scale.set((0.85+Math.random()*0.3)*(0.7+P.lift*0.5), f, (0.85+Math.random()*0.3)*(0.7+P.lift*0.5));
+    flameCore.scale.set(0.9+Math.random()*0.25, f*1.05, 0.9+Math.random()*0.25);
     flameLight.intensity = (26 + Math.random()*16) * P.lift;
   } else flameLight.intensity *= 0.78;
   const ghost = (P.inv>0 || P.grace>0) && state==='play';
@@ -2872,7 +3007,8 @@ function menuTick(dt){
   balloon.rotation.y = Math.sin(menuT*0.35)*0.3;
   balloon.scale.setScalar(1.25); balloon.visible = true;
   const bl = 0.5 + 0.5*Math.sin(menuT*2.2);
-  flame.visible = bl > 0.45; flame.scale.set(0.9, 0.8+bl*0.5, 0.9);
+  flame.visible = flameCore.visible = bl > 0.45; flame.scale.set(0.9, 0.8+bl*0.5, 0.9);
+  flameCore.visible = flame.visible; flameCore.scale.set(0.9, 0.8+bl*0.5, 0.9);
   flameLight.intensity = flame.visible ? 20*bl : 0;
   if(flame.visible && Math.random()<0.5){
     burst(pAdd, balloon.position.x+(Math.random()-0.5)*0.5, balloon.position.y-2.3, 0, 1,
