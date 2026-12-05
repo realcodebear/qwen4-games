@@ -111,12 +111,19 @@
      the fairway. Bigger, opaque, and pinned below-left where the void usually is. */
   /* the label sits well clear of the ball AND of the drag arrow: pinned to the lower-left
      where the void is, with a hairline leader back to the ball, so it never covers the tee */
-  #ghost .lbl{position:absolute;left:-190px;top:88px;white-space:nowrap;font-size:11px;letter-spacing:2.4px;
+  /* R16: the label hung 88 px BELOW the ball, which is already at 77 % of the frame height — so
+     on every hole it landed on top of the bottom control bar and read as a duplicate, broken
+     piece of HUD. It now sits ABOVE the ball with the leader line running back down to it, which
+     is always empty sky/fairway. */
+  #ghost.up .lbl{top:-128px;left:-92px}
+  #ghost.up .lbl:after{content:"";position:absolute;left:50%;top:100%;width:1.5px;height:52px;
+    background:linear-gradient(180deg,rgba(190,245,255,.85),rgba(190,245,255,0))}
+  #ghost .lbl{position:absolute;left:-176px;top:82px;white-space:nowrap;font-size:11px;letter-spacing:2.4px;
     font-weight:800;color:#062033;background:linear-gradient(180deg,#d8f7ff,#8fe4ff);border:1px solid rgba(255,255,255,.9);
     border-radius:999px;padding:7px 14px;box-shadow:0 6px 22px rgba(0,0,0,.55),0 0 22px rgba(130,238,255,.5);
     animation:gl 1.6s ease-in-out infinite}
-  #ghost .lbl:before{content:"";position:absolute;right:-1px;top:-70px;width:1.5px;height:70px;
-    background:linear-gradient(180deg,rgba(190,245,255,0),rgba(190,245,255,.85));transform:rotate(20deg);transform-origin:top right}
+  #ghost .lbl:before{content:"";position:absolute;right:16px;top:100%;width:1.5px;height:46px;
+    background:linear-gradient(180deg,rgba(190,245,255,.8),rgba(190,245,255,0))}
   /* R10: the gesture used to start exactly on the ball, so for a third of every cycle the
      onboarding dot sat on top of the one object the player must see. It now travels from just
      behind the ball out along the drag, and fades at both ends. */
@@ -1068,7 +1075,7 @@ const islands = [];
 // ================= the moon surface far below =================
 // The courses float ABOVE a cratered regolith plain. Without it the whole game read as
 // "slabs in a black void" — the plain gives the void a floor, a horizon and depth.
-let moonMesh = null;
+let moonMesh = null, MOON_UNI = null;
 {
   const craterTex = canvasTex(1024, 1024, (ctx, w, h) => {
     ctx.fillStyle = '#7c7889'; ctx.fillRect(0, 0, w, h);
@@ -1135,6 +1142,33 @@ let moonMesh = null;
       // sunlight is bright warm grey: lift the albedo and let the earthshine back in.
       roughness: 1, metalness: 0.0, color: 0xbdb7d2, envMapIntensity: 0.42, fog: true,
     }));
+  // R16 — THE REGOLITH STOPPED TILING AND STOPPED SHOUTING.
+  // One 1024 texture at repeat 7 over a 460 m plain is unmistakably a grid of the same rings;
+  // with the camera framing whole holes it covered half of every frame. Two things fix it:
+  //  1. a second sample of the SAME texture at an unrelated scale, rotated and offset, blended
+  //     in — the eye can no longer find the period because the pattern that repeats is no longer
+  //     the pattern that is visible;
+  //  2. a radial pool of light around the course that falls the ground off to near-darkness by
+  //     120 m. The empty sides of the frame stop being busy wallpaper and read as depth.
+  const regolithUniforms = { uCtr: { value: new THREE.Vector2(0, 0) }, uMap2: { value: craterTex } };
+  MOON_UNI = regolithUniforms;
+  moonMesh.material.onBeforeCompile = sh => {
+    sh.uniforms.uCtr = regolithUniforms.uCtr;
+    sh.uniforms.uMap2 = regolithUniforms.uMap2;
+    sh.vertexShader = 'varying vec3 vRW;\n' + sh.vertexShader.replace(
+      '#include <project_vertex>',
+      'vRW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#include <project_vertex>');
+    sh.fragmentShader = 'varying vec3 vRW; uniform vec2 uCtr; uniform sampler2D uMap2;\n' +
+      sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      vec2 ruv = vMapUv * 2.63 + 0.41;
+      float ca = cos(0.87), sa = sin(0.87);
+      ruv = mat2(ca, -sa, sa, ca) * ruv;
+      vec4 t2 = texture2D(uMap2, ruv);
+      diffuseColor.rgb *= mix(vec3(1.0), t2.rgb * 1.16, 0.5);
+      float rd = length(vRW.xz - uCtr);
+      diffuseColor.rgb *= mix(1.0, 0.24, smoothstep(20.0, 105.0, rd));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.12, 0.10, 0.23), smoothstep(55.0, 170.0, rd) * 0.55);`);
+  };
   moonMesh.rotation.x = -Math.PI / 2;
   moonMesh.position.y = MOON_Y;
   moonMesh.receiveShadow = false;
@@ -1324,15 +1358,21 @@ scene.add(ballMesh);
 // Fresnel rim shell: a 0.44 m sphere on a lit mint lane has no edge against the background.
 // A back-facing additive shell burns a bright outline onto whatever is behind it, so the ball
 // is the highest-contrast thing on screen at any angle.
+// R16 — THE BALL WAS A SOAP BUBBLE. An additive fresnel shell at 1.28x painted a glowing ring
+// around the ball on every background, which at 45 px reads as a bubble, not a golf ball, and
+// it destroyed the very contrast it was meant to add. It is now a hard DARK contour drawn behind
+// the silhouette (the thing that actually separates a white ball from pale mint turf) plus a much
+// fainter cool halo that only shows up against the black regolith.
 const ballRim = new THREE.Mesh(
-  new THREE.SphereGeometry(BALL_R * 1.28, 28, 20),
+  new THREE.SphereGeometry(BALL_R * 1.17, 28, 20),
   new THREE.ShaderMaterial({
-    uniforms: { col: { value: new THREE.Color(0xbfe8ff) }, k: { value: 1 } },
-    transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
+    uniforms: { col: { value: new THREE.Color(0x141a3c) }, k: { value: 1 } },
+    transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.NormalBlending,
     vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }',
-    fragmentShader: 'varying vec3 vN; varying vec3 vV; uniform vec3 col; uniform float k; void main(){ float f=pow(1.0-abs(dot(normalize(vN),normalize(vV))),2.2); gl_FragColor=vec4(col*f*1.6*k,f*0.95*k); }',
+    fragmentShader: 'varying vec3 vN; varying vec3 vV; uniform vec3 col; uniform float k; void main(){ float f=pow(1.0-abs(dot(normalize(vN),normalize(vV))),1.1); float a=smoothstep(0.15,0.55,f)*0.78*k; gl_FragColor=vec4(col,a); }',
   })
 );
+ballRim.renderOrder = 4;
 scene.add(ballRim);
 const ballGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex(0xbfe8ff, true), transparent: true, opacity: 0.30, depthWrite: false, blending: THREE.AdditiveBlending }));
 ballGlow.scale.setScalar(1.25);
@@ -4129,6 +4169,7 @@ const trail = (() => {
 })();
 // ================= physics =================
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _q1 = new THREE.Quaternion();
+const _fallFrom = new THREE.Vector3(); // where the ball was lost (R16 recovery beam)
 const _YAXIS = new THREE.Vector3(0, 1, 0);
 
 function collideBox(b, ob) {
@@ -4982,6 +5023,17 @@ function updatePinMark() {
   if (!pinShown) { pinMarkEl.style.opacity = 1; pinShown = true; }
 }
 
+// R16 — the camera focus is ALWAYS kept near the course. Every broken frame this game produced
+// (ball lost in the void, camera staring at empty regolith, camera buried in the cup) came from a
+// focus that drifted away from the playable slab, so the clamp lives in one place and is applied
+// in every branch.
+function clampFocus(out) {
+  if (!S.bounds) return out;
+  out.x = Math.max(S.bounds.min.x - 1.5, Math.min(S.bounds.max.x + 1.5, out.x));
+  out.z = Math.max(S.bounds.min.z - 1.5, Math.min(S.bounds.max.z + 1.5, out.z));
+  out.y = Math.max(S.bounds.min.y - 0.5, Math.min(S.bounds.max.y + 1.6, out.y));
+  return out;
+}
 function updateCameraTarget(dt) {
   const h = HOLES[S.holeIdx];
   const yaw = S.baseYaw + view.yawOff;
@@ -5017,40 +5069,46 @@ function updateCameraTarget(dt) {
     // aim view: the ball keeps the lower third, the focus slides toward the pin with the gap so
     // the whole lane between them stays inside the frame (R15)
     aimFocus(cam.tFocus);
+    clampFocus(cam.tFocus);
     cam.tDist = framingDist(yaw, pitch);
-    // opening second of a hole: a quick establishing pull so you see the whole hole first
-    if (S.holeT < 1.7) {
-      const k = 1 - Math.pow(1 - Math.min(1, S.holeT / 1.7), 3);
-      cam.tDist = (S.holeDist + (cam.tDist - S.holeDist) * k) * view.distMul;
+    // R16: the establishing pull was 1.7 s of the player's first ten seconds doing nothing but
+    // watching a dolly. It is now 0.85 s and starts already 70 % of the way in, so the hole is
+    // readable immediately and the camera is back on the playing framing before you reach for it.
+    if (S.holeT < 0.85) {
+      const k = 1 - Math.pow(1 - Math.min(1, S.holeT / 0.85), 3);
+      cam.tDist = ((S.holeDist * 0.7 + cam.tDist * 0.3) + (cam.tDist - (S.holeDist * 0.7 + cam.tDist * 0.3)) * k) * view.distMul;
     } else cam.tDist *= view.distMul;
     cam.tPitch = pitch;
+  } else if (S.state === 'falling') {
+    // R16 — THE BALL IS GONE, SO STOP CHASING IT.
+    // The old rule copied lastShot into x/z but then overwrote y with the falling ball's y, so
+    // the camera rose into empty sky and the frame became 70 % regolith with the course cut off
+    // at the bottom. The camera now stays parked on the spot the ball was hit from, at the same
+    // height, and simply holds the aim framing: you watch your ball disappear and come back
+    // without the world spinning away from you.
+    cam.tFocus.copy(S.lastShot);
+    cam.tFocus.y = S.lastShot.y + 0.3;
+    clampFocus(cam.tFocus);
+    cam.tDist = framingDist(yaw, pitch) * 1.06 * view.distMul;
+    cam.tPitch = pitch;
   } else {
-    // travel: keep ball + pin, look slightly ahead of the ball
-    if (S.state === 'falling') cam.tFocus.copy(S.lastShot);
-    else cam.tFocus.copy(B.pos);
-    if (moving && S.state !== 'falling') {
-      _v1.copy(B.vel); _v1.y = 0;
-      const sp = _v1.length();
-      if (sp > 0.5) cam.tFocus.addScaledVector(_v1.normalize(), Math.min(1.6, sp * 0.16));
-    }
-    cam.tFocus.y = B.pos.y + 0.1;
-    if (S.bounds) { // never follow the ball off the course
-      cam.tFocus.y = Math.max(cam.tFocus.y, S.bounds.min.y - 0.4);
-      cam.tFocus.x = Math.max(S.bounds.min.x - 2, Math.min(S.bounds.max.x + 2, cam.tFocus.x));
-      cam.tFocus.z = Math.max(S.bounds.min.z - 2, Math.min(S.bounds.max.z + 2, cam.tFocus.z));
-      if (cam.tFocus.distanceTo(B.pos) > 6) cam.tFocus.copy(S.lastShot);
-    }
-    // dolly in for the first moments of travel (the ball is the story), then open out
-    const tt = Math.min(1, S.travelT / 0.75);
-    // Travel pulls back: with the new tight aim distance the follow camera was cropping the
-    // lane off the left edge and leaving half the frame as empty regolith while the ball rolled.
-    // R10: the travel fit is evaluated at a focus that has already moved toward the pin, and the
-    // result is clamped by the same 9.9 m cap the aim view uses — so mid-roll the near kerb left
-    // the frame and the world looked like it ended. Travel now always sits a little WIDER than
-    // the aim fit, which is the one framing the player has already accepted as "the hole".
-    const dolly = (1.04 + 0.08 * tt);
-    cam.tDist = Math.min(16.5, framingDist(yaw, pitch) * dolly * view.distMul) + (S.loopAnim ? 1.2 : 0);
-    cam.tPitch = Math.min(1.25, pitch + 0.05);
+    // R16 — TRAVEL USES THE AIM FRAMING.
+    // The old travel branch had its own focus (the raw ball position, y forced to the ball) and
+    // its own distance, so the moment you released the putt the picture popped: the lane slid off
+    // the bottom of the frame, the top half turned into empty regolith and on a ramp jump the
+    // camera left the course entirely. Both are now derived from exactly the same functions as
+    // the aim view — the only difference is a little velocity look-ahead — so the cut from
+    // aiming to rolling is invisible and the ball never leaves the frame.
+    aimFocus(cam.tFocus);
+    _v1.copy(B.vel); _v1.y = 0;
+    const sp = _v1.length();
+    if (sp > 0.6) cam.tFocus.addScaledVector(_v1.normalize(), Math.min(1.25, sp * 0.13));
+    // a jump is worth seeing, but never so high that the course drops out of the picture
+    cam.tFocus.y = Math.min(B.pos.y, S.bounds ? S.bounds.max.y + 0.7 : B.pos.y) + 0.12;
+    clampFocus(cam.tFocus);
+    const dolly = 1.02 + 0.05 * Math.min(1, S.travelT / 0.75);
+    cam.tDist = Math.min(16.0, framingDist(yaw, pitch) * dolly * view.distMul) + (S.loopAnim ? 1.2 : 0);
+    cam.tPitch = Math.min(0.72, pitch + 0.02);
   }
   cam.tDist = Math.max(6, Math.min(34, cam.tDist));
   cam.tYaw = yaw;
@@ -5498,9 +5556,21 @@ function updateAimVisuals(dt) {
   lockEl.classList.toggle('on', aim.snapped);
   // how far this shot actually goes, next to how far the pin is
   const pinD = Math.hypot(S.cup.x - B.pos.x, S.cup.z - B.pos.z);
+  // R16 — SAY WHAT THE LINE ENDS IN. "REACHES 7.4 M" makes the player walk the shot in their
+  // head; naming the hazard at the landing ring ("SAND", "OFF THE COURSE", "AT THE PIN") is the
+  // difference between a preview you trust and one you ignore.
   if (previewFell) {
-    reachEl.textContent = 'INTO THE VOID';
+    reachEl.textContent = '✖ INTO THE VOID';
     reachEl.style.color = '#ff6fb2';
+  } else if (inSand(land)) {
+    reachEl.textContent = 'SAND — IT WILL DIE THERE';
+    reachEl.style.color = '#ffcf6b';
+  } else if (inFrost(land)) {
+    reachEl.textContent = 'ICE — IT WILL KEEP ROLLING';
+    reachEl.style.color = '#9df0ff';
+  } else if (Math.hypot(land.x - S.cup.x, land.z - S.cup.z) < 0.55) {
+    reachEl.textContent = '★ RIGHT AT THE PIN';
+    reachEl.style.color = '#7ff0c4';
   } else {
     reachEl.textContent = aimReach >= pinD + 0.35 ? 'PAST THE PIN ' + aimReach.toFixed(1) + ' M' : 'REACHES ' + aimReach.toFixed(1) + ' M';
     reachEl.style.color = aimReach >= pinD - 0.35 ? '#7ff0c4' : '#ffcf6b';
@@ -5519,6 +5589,9 @@ function updateGhost() {
   _gp.copy(B.pos).project(camera);
   const x = (_gp.x * 0.5 + 0.5) * innerWidth, y = (-_gp.y * 0.5 + 0.5) * innerHeight;
   ghostEl.style.transform = 'translate(' + x.toFixed(0) + 'px,' + y.toFixed(0) + 'px)';
+  // R16: flip the caption above the ball whenever the ball sits in the bottom fifth of the
+  // screen, so the gesture hint can never land on the control bar again.
+  ghostEl.classList.toggle('up', y > innerHeight - 190);
   // point the gesture away from the pin (you drag BACK, the ball goes forward)
   _v1.copy(S.cup).sub(B.pos); _v1.y = 0;
   if (_v1.lengthSq() > 0.01) {
@@ -5622,7 +5695,7 @@ function loadHole(i) {
   S.lastShot.copy(r.tee);
   trail.clear();
   view.yawOff = 0; view.pitchOff = 0; view.distMul = 1;
-  S.holeT = 0; S.travelT = 99;
+  S.holeT = 0; S.travelT = 99; S.returning = false;
   // light + shadow framing for this hole
   const bb = new THREE.Box3().setFromObject(courseGroup);
   const c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
@@ -5638,6 +5711,7 @@ function loadHole(i) {
   if (hz) hz.position.set(c.x, MOON_Y + 22, c.z);
   const moon = scene.getObjectByName('moonsurface');
   if (moon) moon.position.set(c.x, MOON_Y, c.z);
+  if (MOON_UNI) MOON_UNI.uCtr.value.set(c.x, c.z);
   const mg = scene.getObjectByName('moongrid');
   if (mg) mg.position.set(c.x, MOON_Y + 0.2, c.z);
   const ma = scene.getObjectByName('maria');
@@ -5995,14 +6069,36 @@ function postStep(dt) {
     } else S.stillT = 0;
   } else if (S.state === 'falling') {
     S.fallT += dt;
-    if (S.fallT > 1.0) {
-      B.pos.copy(S.lastShot); B.vel.set(0, 0, 0);
-      cam.focus.copy(B.pos);
-      trail.clear();
-      S.popT = 0;
-      S.state = 'ready';
-      tone(500, 0.22, 'sine', 0.16, 940);
-      updateHUD();
+    // R16 — THE BALL COMES BACK IN A BEAM INSTEAD OF TELEPORTING.
+    // Losing the ball used to be: it shrinks to a speck for a second and then blinks back onto
+    // the turf. Now, after a beat of drifting away, a recovery beam grabs it and reels it home
+    // along an arc with sparks, so the penalty reads as an event with an answer instead of a bug.
+    if (S.fallT > 0.5 && !S.returning) {
+      S.returning = true;
+      S.retFrom = _fallFrom.copy(B.pos);
+      B.vel.set(0, 0, 0);
+      tone(300, 0.3, 'sine', 0.1, 620);
+      puffs.burst(B.pos, dustColors, 10, 1.6, 1.4);
+    }
+    if (S.returning) {
+      const k = Math.min(1, (S.fallT - 0.5) / 0.55);
+      const e = k * k * (3 - 2 * k);
+      B.pos.lerpVectors(_fallFrom, S.lastShot, e);
+      B.pos.y += Math.sin(e * Math.PI) * 1.5;
+      if (Math.random() < 0.6) sparks.burst(B.pos, sparkColors, 1, 1.1, 0.7);
+      if (k >= 1) {
+        B.pos.copy(S.lastShot); B.vel.set(0, 0, 0);
+        S.returning = false;
+        trail.clear();
+        S.popT = 0;
+        S.state = 'ready';
+        readyT = 0;
+        sparks.burst(B.pos, sparkColors, 12, 2.2, 1.2);
+        puffs.burst(B.pos, dustColors, 8, 1.4, 1.0);
+        addShake(0.07);
+        tone(500, 0.22, 'sine', 0.16, 940);
+        updateHUD();
+      }
     }
   }
 }
@@ -6037,8 +6133,12 @@ function lostBall(msg, at, inRift) {
     updateHUD();
     return;
   }
-  S.state = 'falling'; S.fallT = 0;
-  sndFall(); showMsg(msg, '+1 STROKE · BACK TO YOUR LAST SHOT', 1600);
+  S.state = 'falling'; S.fallT = 0; S.returning = false;
+  _fallFrom.copy(B.pos);
+  // R16: losing the ball now has a real silhouette — a red flash, a shake and a hit-stop, so
+  // the penalty lands in the same instant the ball leaves the course.
+  screenFlash(0.07); addShake(0.16); hitStop(0.05); fovKick(0.3);
+  sndFall(); showMsg(msg, '+1 STROKE · RECOVERING TO YOUR LAST SHOT', 1600);
   updateHUD();
   rollSound(false, 0);
 }
@@ -6319,7 +6419,7 @@ function frame(now) {
   if (S.state === 'rolling' || S.state === 'falling') {
     S.travelT += dt;
     if (S.loopAnim) updateLoopAnim(dt);
-    else {
+    else if (!S.returning) { // R16: the recovery beam drives the ball itself, physics stands down
       acc += dt;
       let n = 0;
       while (acc >= FIXED && n < 10) {
