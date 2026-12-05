@@ -3,101 +3,98 @@
 ## What the game is
 Chase-cam surfing on one long living wave. Ride the face (A/D carve, W pump, S stall/duck),
 launch off the lip with Space for spins/flips/grabs, duck into barrels, collect golden shells,
-skim hazards for CLOSE CALLS that fill a FEVER meter, ride SET WAVE windows for x2.
-9 beaches + an endless Score Attack, 1-3 stars, boards + wetsuits unlock, localStorage saves.
-`#all` unlocks everything. `#auto` autoplays beach 1 (attract / scoring test).
+**thread RIBBON GATES**, **ride DOLPHINS out of the trough**, dodge **KELP** (soft hazard),
+skim hazards for CLOSE CALLS that fill FEVER, ride SET WAVE windows for x2.
+**11 beaches + an endless Score Attack**, 1-3 stars, boards + wetsuits unlock, localStorage saves.
+`#all` unlocks everything. `#auto` autoplays beach 1.
 
-## Rounds 1-6 (summary)
-- **R1** killed the dead attract mode, rebuilt the chase rig, added sets & lulls, fixed the dead
-  Space launch, re-based scoring, magnetised shells, bigger wipeout, HUD rework.
+## Rounds 1-7 (summary)
+- **R1** killed the dead attract mode, rebuilt the chase rig, sets & lulls, fixed the dead Space
+  launch, re-based scoring, magnetised shells, bigger wipeout, HUD rework.
 - **R2** art direction: ripple normals, form shading, low side sun, procedural sand, softer swell.
 - **R3** camera re-aimed over the lip; SET WAVES (x2); driftwood logs; Score Attack; beaches 8-9.
-- **R4** CLOSE CALLS + FEVER meter. Wave/curl rebuilt so the camera is never inside it. Shells
-  rebuilt as scallops. HUD contrast. In-run difficulty ramp. Audio bed + event stings.
-- **R5** palette + light rebuild, camera made rider-relative, crest made a solid white lip,
-  bloom tamed, foam churn, offshore whitewater, saturated sky, sun raised, HUD overlap fixed.
-- **R6** LOW BOARD CAM (rider-relative, ~2.5 m under the crest), sets that peel 0.26→1.12, sky +
-  fog de-washed, water re-textured (cross-line chop, lip shadow, shed), crest spray x4, bigger
-  aerials, near-lens cull, slate rocks, night foam glow, menu/results layout fixes.
+- **R4** CLOSE CALLS + FEVER. Wave/curl rebuilt so the camera is never inside it. Shells rebuilt.
+  HUD contrast. In-run difficulty ramp. Audio bed + event stings.
+- **R5** palette + light rebuild, camera made rider-relative, solid white lip, bloom tamed,
+  foam churn, offshore whitewater, saturated sky, HUD overlap fixed.
+- **R6** LOW BOARD CAM, sets that peel 0.26→1.12, sky + fog de-washed, water re-textured,
+  crest spray x4, bigger aerials, near-lens cull, night foam glow, menu/results layout fixes.
+- **R7** art pass: ocean palette for real contrast, the broken 34-sample wake ribbon rebuilt as a
+  streaming 12 m foam trail, waves raised ~35%, camera tightened, clouds rewritten as an instanced
+  3-tone shader, cirrus added, spray feathered + lens fade, camera-relative near-lens cull,
+  contact shadow, 6-tap radial speed blur, menu gear-grid duplication fixed.
 
-## Round 7 (this round) — art direction pass: colour, light, sky, wake, camera, HUD
+## Round 8 (this round) — NEW CONTENT: gates, dolphins, kelp, 2 new beaches, trick chains
 ### The 10 worst problems I saw in shot.mjs frames
-1. **The whole ocean was one milky cyan.** `uDeep` was 0x053f63 and `uMid` 0x0eb3c4, and the form
-   term only multiplied to 0.44, so the trough and the face were nearly the same value. The frame
-   had no dark anywhere — the strongest reason it read as "washed out placeholder".
-2. **The wake was one giant white blob.** `updateTrail` never moved the 34 ribbon samples
-   backward, so all of them stacked on top of the board: 34 alpha-blended quads = an opaque white
-   smear filling the bottom of the frame. This was the single ugliest thing in the game.
-3. **The wave did not tower.** Level wave heights were 9-14 m against a 19-25 m/s rider, so the
-   lip sat on the horizon and the "wall" was a low hump. Nothing in the frame said "big wave".
-4. **The clouds were flat white paste.** MeshLambert with `emissiveIntensity 0.95` blew them out
-   to pure white, and at r=820-1500 with base 46-92 they were huge crumpled-paper blobs filling
-   a third of the sky.
-5. **The upper sky was dead.** Nothing between the cumulus and the top of the frame.
-6. **Spray read as bokeh discs.** Hard round sprites, alpha 0.8, point size clamped at 110 px and
-   no fade near the lens, so lip mist became opaque white circles floating in the air.
-7. **Hazard glows flew through the lens.** The near-lens cull was a hardcoded `z < -4.5`, but the
-   chase cam sits at z ≈ -7, so a shell's additive halo passed 2 m from the lens and filled the
-   corner with a rainbow-fringed blob (visible in three consecutive frames).
-8. **No contact shadow.** The rider and board floated; the water shader takes no shadows and the
-   existing contact shadow was 0.55-alpha and barely visible.
-9. **No speed cue in the render.** No motion blur, no radial streaks, no lens response to speed —
-   the first 10 s felt like a slideshow of a static shot.
-10. **Menu bugs.** `renderMenu()` appended a fresh "Kit" label + cells every time without clearing,
-    so the panel grew a duplicate KIT row; and `.lbl` is cyan (#7fe6ff) which is unreadable on the
-    cream menu panel.
+1. **Content was thin and homogeneous.** 9 beaches were the same 5 hazard types with different
+   numbers; after Driftwood Run (R3) nothing new existed. Levels differed only by `wave`/`baseSpeed`.
+2. **No reason to go low on the face.** The optimal line was always "sit at fp 0.7"; the trough was
+   dead space with nothing to reward it.
+3. **Only one positive interaction in the whole game** (shells). Everything else punished you, so
+   the risk/reward curve was one-dimensional.
+4. **No consequence variety.** Every hazard was a wipeout, so mistakes all felt identical.
+5. **Trick system had no chaining.** Land two airs back to back and you got the same as one; the
+   air was an island in the loop.
+6. **Hazard halos were huge additive smudges.** The rock halo was a 9 m sprite at 0.85 alpha — in
+   frame it was a warm blurry blob in the corner, and the log halo the same.
+7. **Lip spray filled the sky with white dots.** `lipSpray()` fired 4 particles every frame
+   (~240/s, 1.4 s life) so the sky was littered with 12 px white discs = dust motes, not sea spray.
+8. **Objective chips overflowed.** Adding a 4th/5th goal wrapped "TRICKS 0 / 5" onto two lines and
+   broke the panel.
+9. **The start banner was 40 px and wrapped over the sky**, hiding the wave for the first seconds.
+10. **The menu how-to never mentioned anything past beach 3**, so the new content was invisible.
 
-### What I changed
-- **Ocean palette rebuilt for contrast.** `uDeep` 0x022c4e, `uMid` 0x0694ad, `uShallow` 0x63e0d4;
-  the channel now mixes to `uDeep*0.55` by 360 m. Form term is `0.26 + 0.96*smoothstep(0,0.74,face)`
-  so the trough is genuinely dark and the wall genuinely lit. Added `lam` — long diagonal laminar
-  bands running down the face, the striation a real wave has.
-- **All the "paint white on water" terms turned down** (lace 0.40→0.34 and now tints the water
-  instead of mixing to white, `stri` 0.60→0.36, `cross` 0.34→0.20, `shed` 0.62→0.40) and the foam
-  ramp darkened in the hollows. Fog pulled to 300/1700 so the far water meets the sky as haze.
-  Offshore whitewater lines shortened and faded out by 340 m — no more horizon garbage.
-- **The wake is fixed and re-designed.** `updateTrail(..., dz)` streams the ribbon backward through
-  the world, so it is a real 12 m foam wake instead of a stack. New shader breaks it into churn
-  with two noise octaves, tints it from pale blue to white, and drops the peak alpha to 0.30.
-- **Waves are waves now**: every level's `wave` raised ~35% (beach 1 9.4→12.8 m … Cliff Break
-  14→18.4 m). Combined with a taller, tighter camera rig the lip and the wall finally enter frame.
-- **Camera re-tuned**: dist 7.2→6.3, height 1.9→2.25, look-ahead 20→19 m, fov 72→64, plus a
-  speed "push" that drifts the rig back and opens the fov when you pump. The rider is ~2.2x larger
-  in frame than in R6.
-- **Clouds rewritten** as an instanced custom shader: cool blue belly → white body → sun-warm
-  crown, three tone steps plus a sun-facing term. Cumulus layout (wide flat base, two towers),
-  pushed out to r 1500-2600 so they are sky furniture, not foreground props.
-- **Cirrus added**: 16 soft canvas-gradient streaks high in the sky at 0.10-0.20 opacity.
-- **Spray re-made**: feathered `pow(smoothstep(...),1.7)` droplets, alpha 0.8→0.62, point size
-  clamped 110→74 px, and a `smoothstep(1.2,5.5,-mvZ)` fade so nothing blooms into a disc at the lens.
-- **Near-lens cull is camera-relative** (`z < camPos.z + 7.5`) instead of a magic constant.
-- **Contact shadow** made 2.9x3.8, darker (0.78 core) and full opacity on the water; it shrinks and
-  fades with air height so it doubles as the aerial height cue.
-- **Grade pass upgraded**: 6-tap radial speed blur driven by real speed + fever + air (`uSpeed`),
-  saturation 1.24→1.30, deeper cool shadows, and a soft S-curve that kills the haze.
-- **Menu**: gear grid rebuilt from scratch each render (duplicate KIT row gone) and the labels are
-  dark teal on the cream panel.
+### What I added (all old content untouched and still working)
+- **RIBBON GATES** (new object type + mechanic). Turquoise rings standing on the face, spawned in
+  slalom runs of 3-4 that zig-zag up and down the wall. Thread one and the ring turns gold, you get
+  `170 + 90*streak` points and +11 fever; miss one and it goes grey and the streak resets.
+  3+ in a row fires a "LINE x3" banner. New `gates` level field, new HUD chip, new warn line
+  (cyan panel, with the carve direction), 14-object pool.
+- **DOLPHINS** (new friendly creature + mechanic). A pod breaches out of the trough on a 3.4-4.6 s
+  cycle so they are always visible: a parabolic leap, nose-up out, tail-first in, with a splash,
+  lip mist and a foam ring pulsing on the water while they wait. Hit one **in the air** = DOLPHIN HIT
+  (+700, +30 fever, combo up). Hit one **on the water** = DOLPHIN LAUNCH — a free aerial (+240).
+  This is the first thing in the game that makes you *want* to drop down the face.
+- **KELP** (new soft hazard). Dark frond beds drifting across the face. Hitting one does NOT wipe
+  you out: it tangles the board — speed x0.62 then x0.72 for 1.6 s, carve authority 1→0.35, combo
+  and fever knocked back, green debris streaming off the board. A new *kind* of mistake.
+- **Two new beaches**: **Ribbon Gates** (8, gate-heavy slalom, gates goal 18) and **Dolphin Run**
+  (9, kelp + dolphin pods, 3 dolphin-hit goal). Both wired into unlocks, the level grid, goals,
+  stars and the results panel. Moonlight Reef and Score Attack also gained kelp/dolphins/gates, so
+  the endless mode ramps into the new content too. 11 beaches + endless.
+- **TRICK CHAIN**: landing a second trick inside 7.5 s of the first pays `260 x chain` and fires a
+  banner; `best chain` is a new results stat.
+- Results panel gained **gates** and **best chain** stats; `goalsMet` now also requires the gate and
+  dolphin goals on the beaches that have them.
+
+### Fixed
+- Rock/log halos cut to 5 m at ~0.35 alpha (no more warm smudge in the corner of the frame).
+- `lipSpray` throttled to 2 particles every 3rd frame with shorter lives; max point size 74→52 px.
+- Objective row is now `nowrap` with smaller chips — 5 goals fit on one line.
+- Banner headline 40→30 px with a max-width, so the start-of-run goals no longer blank the sky.
+- Menu how-to rewritten to teach gates / dolphins / kelp.
 
 ### Verified with shot.mjs
-Menu (with and without `#all`), 12 s of autoplay, carve + aerial, a close-call run with combo x4
-and fever, mid-run at 333 m. **Zero console errors** on every run.
+Menu with and without `#all` (12 cells), 20 s of autoplay on Ribbon Gates (gates threading, gold
+rings, 5/18 chip), dolphin pods breaching in the trough, kelp beds, a wipeout run to the results
+panel, a win panel, and a scripted carve+air input run. **Zero console errors on every run.**
 
 ### Still weak — start the next round here (be honest)
-- **The face directly in front of the lens is still a big pale sheet.** The trough and the far
-  channel are good now, but the 5-25 m band of water under the camera is a flat light-teal ramp
-  with only faint chop. It needs real near-field structure: bigger swell lumps, a visible
-  sun-glitter path, and the `shed` whitewater broken into distinct tongues.
-- **The tube still has no geometry.** Barrel is still vignette + slow-mo + fov, not a curtain of
-  water over the rider.
-- **The rider is still a doll**: bolt upright, no crouch depth tied to carve, no board angle at
-  speed, no squash-and-stretch on landing. The contact shadow helps but the pose does not sell it.
-- **Cirrus is barely visible** at 0.10-0.20 opacity — either commit to it or drop it.
-- **Rocks at 3-5 m are an ugly grey slab** in the corner of the frame. They need a foam collar and
-  a silhouette that reads at that distance.
-- **Shell halos still fringe** slightly (chromatic aberration on the additive sprite). Consider
-  killing chroma on pickups or shrinking the halo.
-- **Speed blur is subtle**; a pumped ride should visibly streak. `uSpeed` is tuned conservative.
-- **Beach 1's first 10 s are still empty** (no hazard, no shell run until ~15 s).
-- **Trick system is shallow** (no combo chain, no "you will land it" cue), **fever is untuned**,
-  and **score targets still come from one autoplay run**.
-- **The menu attract cam does not orbit the rider** and the backdrop is half open water.
+- **The wave still does not read as a wave while you ride it.** From the chase cam the face is one
+  smooth teal ramp with a faint white smear at the crest; there is no curl, no thrown lip and no
+  structure in the 5-25 m band under the lens. This is still the single biggest visual weakness and
+  it needs an ocean-shader rebuild (near-field swell lumps, a real crest band, glitter path).
+- **Dolphins are dark silhouettes** against dark trough water; they read as sharks until they are
+  close. They need a lighter body, a white belly stripe facing camera, or a sun-glint.
+- **Threaded gates turn into gold blobs** — the ring itself is thin, so at distance the halo dominates.
+- **Aerial cam still loses the wave**: from up high the wave is a narrow ribbon and the beach is a
+  flat sheet, so tricks feel disconnected from the water.
+- **Kelp is easy to ignore** — it costs speed but never threatens a wipeout, so a rational player
+  just steers around it and forgets it exists.
+- **The menu backdrop is half open water** with props floating oddly on the right; the attract cam
+  should orbit the rider with the wave and the beach both in frame.
+- **Gates/dolphins have no 3D telegraph on the water** (only the HUD text tells you they are coming).
+- **Beach 1's first 10 s are still empty** of hazards and shells.
+- **Score targets still come from one autoplay run**; a good player clears beach 1 with 3 stars too
+  easily, and dolphin/gate goals were never play-tested by hand.
+- **Cirrus is still nearly invisible**; commit or drop it.
