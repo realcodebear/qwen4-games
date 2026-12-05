@@ -1,115 +1,109 @@
 # Neon Drift - iteration notes
 
-## Round 18 - focus: NEW CONTENT (two new enemies, three new sectors, a new verb)
+## Round 19 - focus: fun and depth (a risk economy, live goals, and killing the boost VFX)
 
 ### Older rounds, condensed
-* **R5-R9** - nine rounds on the hero car (angular 12-point wedge). Engine
-  trails, 3-point light rig, sector palettes, badges, combo, shield/overdrive
-  pickups, phase walls, ramps, head-on traffic, drones, the lane threat strip,
-  touch controls, near-miss chains, an FPS guard.
-* **R10** - rebuilt the car, deleted ~20 box parts, rear wing, FOV kick fix.
-* **R12** - art direction: killed the hot-pink env horizon, raised the chase
-  camera, two-tone deck, tail light bar, wet-asphalt road.
-* **R13** - the sweeper, the tractor beam, the interceptor (state machine,
-  slipstream, pursuit rail), guard rails, two new sectors.
-* **R14** - pacing, NITRO PADS, CHECKPOINTS, reactive music, tamer bloom.
-* **R15** - the hazard "giant chevrons" bug, tail pinch, wreck camera, pause exit.
-* **R16** - car readability, camera height, lane-dash payload, filled first 10 s.
-* **R17** - the sun, the horizon (ridge valley + two city bands), the car's
-  hover pods and value structure, HUD plates, pops off the skyline.
+* **R5-R9** - hero car rebuild, engine trails, sector palettes, combo, shield /
+  overdrive / magnet pickups, near-miss chains, the lane threat strip, touch.
+* **R10-R12** - car proportions, art direction (killed the pink horizon, raised
+  the lens, two-tone deck, tail light bar, wet asphalt).
+* **R13-R14** - the sweeper, tractor beam, interceptor, nitro pads, checkpoints,
+  reactive music, tamer bloom.
+* **R15-R16** - hazard chevron bug, wreck camera, car readability, filled first 10 s.
+* **R17** - the sun, the ridge + two city bands, hover pods, HUD plates.
+* **R18** - seeker mines, plasma sentries + lances, three new sectors, the
+  featured-threat system, speedometer fix, threat-strip range bars.
 
-### The 10 worst problems at the start of R18
+### The 10 worst problems at the start of R19
 
-1. **THE NEW SECTORS WOULD HAVE BEEN EMPTY.** The rhythm (nitro every 6th
-   beat, pickup every 7th, orbs every 4th, weave every 3rd) claims five beats
-   in six, so the sector `mix` was only ever consulted twice a dozen. A whole
-   sector built around a new enemy could run 30 s without one. Verified:
-   12 s of autopilot in "Sentry Line" produced **zero** turrets.
-2. **THE BANNER AND THE POPS WERE PRINTED ON TOP OF EACH OTHER.** `#banner` at
-   27 %, `#pops` at 31 % - every "COMBO x4" landed inside "NEW THREAT /
-   BARRIER GATE", over the sun. Unreadable in three separate screenshots.
-3. **A HAZARD YOU CANNOT SEE IS NOT CONTENT.** The first mine was a 1.2 m red
-   speck at 90 m, lost in the cyan orb smear and the bloom.
-4. **THE MINE GAVE NO LANE INFORMATION** before it armed, so it was an
-   unmarked ball of nothing until the lock.
-5. **THE MINE WAS UNDODGEABLE.** It homed all the way in, so it always knew
-   where you were; the test bot died to it every single run.
-6. **THE SENTRY WAS A WIREFRAME DIAMOND IN THE SKY.** At y = 4.7 with only a
-   wireframe cage it read as nothing, and the top of it left the frame.
-7. **BOOST WAS ONLY A SPEED TOOL.** Nothing in the game could be answered with
-   the resource you accumulate every second.
-8. **THE SPEEDOMETER LIED** (`G.speed * 3.1`, open since R16).
-9. **THE THREAT STRIP HAD NO DISTANCE** (open since R17) - it said WHICH lane
-   but never how far, so it was a legend, not a warning.
-10. **NO VERB FOR "IT IS 10 METRES AWAY AND IN MY LANE".** Every hazard so far
-    was answered by steering or jumping; there was no third answer.
+1. **THE BOOST VFX LOOKED LIKE A RENDERING FAULT.** 96 additive 10 cm bars,
+   6-15 m long, 5-12 m off axis, 20 m from the lens: 400 px of flat cyan
+   smeared ACROSS the skyline and the towers every time Shift was held, and
+   one-sided (the road hid them on one side, the off-road grid on the other).
+2. **NOTHING IN THE GAME REWARDED RISK.** Boost, near misses and orbs all paid
+   flat rate; the optimal line was to coast in lane 3 and tap boost for the
+   meter. There was no reason to drive aggressively.
+3. **THE BADGES WERE A SURPRISE.** Three per-sector challenges existed but only
+   appeared on the game-over panel, so during the run the player had no idea
+   what they were working towards.
+4. **THE CAR IS STILL A DARK LOAF** (open since R15). The chase lens only ever
+   sees the tail face and rear deck, and those were lit by a 0.30 back light
+   while every other light came from ahead.
+5. **THE ORBS ATE THE HAZARDS.** Five lanes of cyan bloom at the horizon; a red
+   mine or an orange gate next to a ribbon simply vanished (open since R18).
+6. **POPS STILL LANDED ON THE SUN.** R18 moved them from 45 % to 31 % - which is
+   exactly the horizon band. "COMBO x7" was printed over the sun every time,
+   and stacked under the banner.
+7. **THE TOP-LEFT CHIP ROW COULD NOT WRAP.** Five chips in a non-wrapping flex
+   row overflowed the score plate as soon as shield + overdrive + tractor were
+   all live.
+8. **NO STAKE FOR LOSING.** Dying cost you your run and nothing else; heat,
+   streaks and momentum all reset silently.
+9. **THE RESULT PANEL SAID NOTHING ABOUT THE NEW SYSTEMS** (no read-out of how
+   hot the run got).
+10. **NO REASON TO REPLAY A CLEARED SECTOR** beyond stars.
 
-### What changed - NEW CONTENT
+### What changed
 
-**SEEKER MINE (`mines`, sector 14 "Minefield").** A spiked naval-mine hull
-built in code: dark icosahedron shell, six axis spikes, a wire cage, two
-counter-rotating rings, a hot eye and halo. Built at 1.8x with a 4.6 m ground
-decal so it reads at 90 m (problem 3). It holds its lane, then at 64 m it
-arms - lock sound, a blazing light column and a ground reticle - and homes
-onto your lane. It **commits in the last 20 m** (problem 5) so a late swerve
-is the answer. Boost **shatters** it from 12 m for +180 and a combo step
-(problems 7, 10); otherwise it is a contact detonation that eats a shield.
-New `mine` sound (crack + dropping body), `mineBlast()` shards + double ring.
+**HEAT (`G.heat`, 0-100) - the run's own difficulty curve and reward loop.**
+It climbs while you boost (+9/s) or hold a combo (+1.6/s), jumps on near misses
+(+4 + chain x1.6), nitro pads (+9) and checkpoints (+22), and bleeds at 3.4/s
+when you coast. `heatMul()` = 1 + heat x 0.017 multiplies the distance tick,
+orbs, near misses, checkpoints and nitro pads (x1.0 -> x2.7). Four tiers
+(25/50/75/100) fire a banner, a chime, a flash, shards and a shock ring; at
+max heat the spawn gap shrinks 22 %, so risk costs traffic as well as paying
+score. Heat feeds the music (`AU.heat`). **Crashing dumps it** and pops
+"HEAT LOST nn% PEAK" (problem 8). HUD: a heat gauge inside the score plate with
+a live multiplier that goes white-hot and pulses at 100 %.
 
-**PLASMA SENTRY (`turret`, sector 15 "Sentry Line").** A hovering turret:
-dark husk + solid belly cone, wire cage, two prongs, a barrel, a ring, and a
-light column down to the tarmac (problem 6, lowered to y = 3.35). It charges
-for ~1 s - a white ball swells in the barrel, a reticle appears in the lane it
-locked - then fires a **plasma lance**: a new entity type with a white core,
-an additive shell, a 4 m tail cone and a particle trail, closing at 30 m/s
-plus your speed and dropping out of the sky as it arrives. Dodge by lane
-change (or a late jump). New `zap` sound, `boltBurst()` splinters.
-Turrets are never placed alone: a barrier drops 20 m past them.
+**LIVE OBJECTIVES (problems 3, 10).** `badgeDefs()` now returns progress text
+for every badge and the third badge is REDLINE (reach max heat) instead of
+CLEAN, so the heat system is chaseable. The HUD renders the three sector
+challenges as chips that tick live (ORB RUN 7/57, CHAIN x4 x2, REDLINE 35 %),
+chime + gold pop + 800 pts the instant one lands. They still save to
+`SAVE.obj[si]` and still show as pips in the sector grid.
 
-**THREE NEW SECTORS**, each with its own palette:
-* **14 MINEFIELD** (4000 m, 44 orbs) - cold steel blue, red hunt lights.
-* **15 SENTRY LINE** (4600 m, 50 orbs) - ultraviolet and bone white.
-* **16 ZERO HOUR** (7200 m, 66 orbs, rival) - the finale: mines + turrets +
-  sweeper + phase + drone + ramp + head-on + an interceptor that never leaves.
-Mines and turrets also joined ENDLESS and TIME ATTACK. Star count is now 51.
+**THE BOOST VFX IS REBUILT (problem 1).** The 3D bars are retired - verified by
+shooting with them at zero opacity: the frame is clean and the grade shader's
+radial warp already sells the speed. Boost now gets `#speedfx`, screen-space
+radial spokes masked so the middle of the frame (car, sun, road) stays clean,
+plus the existing FOV kick, chromatic aberration and cyan vignette.
 
-**THE FEATURED-THREAT SYSTEM (problem 1).** Every sector names its idea in
-`FEAT`, and `spawnPattern` reserves every 5th beat for it. Minefield and
-Sentry Line now actually contain mines and turrets within the first seconds
-(verified: 5 mine/turret/bolt entities alive inside 14 s of autopilot, and a
-run ended by "CUT DOWN BY A SEEKER MINE").
+**THE CAR GOT ITS BACK LIGHT (problem 4).** `backLight` 0.30 -> 1.15 raking the
+tail face, wing endplates and diffuser from behind the lens. The car finally
+has a value structure from the only angle the player sees.
 
-### What changed - fixes
+**HAZARDS POP AGAIN (problem 5).** Orb core 1.25 -> 0.72 emissive and a cooler
+hue, halo 0.30 -> 0.17, ground pool 0.30 -> 0.13 and smaller. The orange gates
+and red mines are now the brightest things on the road.
 
-* **Banner moved to 13.5 %** (problem 2): it now sits in the empty band under
-  the threat strip and the pops keep the sky to themselves.
-* **Speedometer 3.1 -> 4.4** (problem 8): 190-205 km/h where it used to say
-  130 for the same tarmac.
-* **Threat strip range bars** (problem 9): each lane slot fills left-to-right
-  as its nearest hazard closes (`--f`, 115 m range), so the strip is now a
-  radar. Bolts paint it too; turrets deliberately do not (only their lance
-  is a threat).
+**LAYOUT (problems 6, 7).** Pops moved to the right gutter (16 % / 36 %) with a
+four-slot stack so two never print on each other, clear of the banner and the
+sun. The chip row wraps inside a 300 px column.
+
+**RESULT PANEL (problem 9).** Fifth stat: PEAK HEAT, next to score / orbs /
+distance / chain.
 
 ### Verified
-Zero console errors on: the menu and the 17-cell grid, launch, Minefield and
-Sentry Line with autopilot, a forced mine spawn at 1.8x scale, a forced turret
-spawn, Zero Hour, the pause card, the death panel and the win panel.
+Zero console errors on: the menu and the unlocked 17-cell grid, launch, boost,
+Sector 14 Minefield with autopilot (247 m, ended by a seeker mine), the death
+panel, the win panel, the heat tier banners and the live objective chips.
 
 ### Still weak - start here next round
 
-* **THE CAR IS STILL THE WEAKEST THING ON SCREEN.** It has pods and value
-  breaks but from the chase camera it is still a dark loaf with two cyan bars.
-  This has now survived four rounds of notes.
-* **THE ORB RIBBONS DROWN THE HAZARDS.** Five lanes of cyan bloom at the
-  horizon; a red mine next to them disappears. Orbs need less halo, or a
-  darker core, so hazards pop.
-* **THE SENTRY HAS NO GROUND PRESENCE.** No scorch decal where its lance lands,
-  and its lock reticle is small. It also only exists in two sectors.
-* **NO SECTOR-SPECIFIC REWARD.** The three badges are the same everywhere;
-  nothing rewards "cleared a minefield" or "shattered 10 mines with boost".
+* **THE CAR IS STILL NOT GOOD, ONLY LESS BAD.** The back light fixed the value
+  structure but from the chase lens it is still a small dark wedge with two cyan
+  bars; it is ~15 % of the frame height. It needs either a closer lens or a
+  livery-driven emissive wash along the chines.
+* **HEAT HAS NO WORLD PRESENCE.** It is a number in the HUD and a music
+  parameter. At max heat the world should look hotter (trail colour, road rim
+  light, a red horizon pulse) - right now you cannot see it from the cockpit.
+* **NO SECTOR-SPECIFIC REWARD.** The three objectives are the same shape
+  everywhere; nothing says "you cleared a minefield".
 * **THE ROAD STILL REFLECTS NOTHING** (open since R17) and the off-road grid
   still ends abruptly at the guard rail.
 * **CHECKPOINTS STILL HAVE NO STAKES** (open since R14).
-* **The new palettes are untested at 4K/aspect ratios** and Zero Hour was never
-  played end to end (7.2 km is longer than the test window).
-* **The threat-strip range bar is subtle** - it works but is easy to miss.
+* **The heat decay is untested at 1.5x/2x game speed** and Zero Hour (7.2 km)
+  has still never been played end to end.
+* **Touch controls were not re-tested** after the HUD gained the heat gauge and
+  the objective column - the left column is now much taller.
