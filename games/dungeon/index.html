@@ -555,7 +555,15 @@ const sfx={
   [1,1.5,2].forEach((m,i)=>tone('triangle',b*m,b*m*1.02,0.22,0.13,t+i*0.045));},
  shieldBreak(){const t=ac().currentTime;tone('square',1200,300,0.16,0.2,t);noise(0.3,0.26,4200,700);tone('sawtooth',180,60,0.3,0.16,t+0.04);},
  mill(){const t=ac().currentTime;tone('sawtooth',60,150,0.55,0.24,t);noise(0.5,0.16,240,1400,'lowpass');},
- star(){const t=ac().currentTime;[784,1046,1568].forEach((f,i)=>tone('sine',f,f,0.5,0.15,t+i*0.10));}
+ star(){const t=ac().currentTime;[784,1046,1568].forEach((f,i)=>tone('sine',f,f,0.5,0.15,t+i*0.10));},
+ // R13: the new families get their own voices
+ screech(){const t=ac().currentTime;tone('sawtooth',1400,180,0.34,0.26,t);noise(0.3,0.24,3600,500);
+  tone('square',90,44,0.5,0.16,t+0.02);},
+ spit(){noise(0.18,0.22,1800,320,'lowpass');tone('sine',420,120,0.2,0.14);},
+ dig(){noise(0.42,0.26,700,120,'lowpass');tone('sawtooth',70,180,0.4,0.16);
+  const t=ac().currentTime;tone('square',220,60,0.22,0.14,t+0.3);},
+ elite(){const t=ac().currentTime;[196,262,196].forEach((f,i)=>tone('sawtooth',f,f*1.02,0.4,0.13,t+i*0.14));
+  noise(0.7,0.12,300,1600,'lowpass');}
 };
 /* ---------- crypt ambience: a low drone that swells with the horde + a slow bell ---------- */
 const AMB={on:false,g:null,drone:null,lfo:null,bell:0,heartT:0};
@@ -1468,8 +1476,22 @@ const ETYPES={
  // splitter: a bloated ooze that divides when it dies — killing it is only half the job
  splitter:{hp:4,gold:20,r:0.78,clr:0x9fe04a},
  // necro: a bone-wright that raises the dead; kill it or the room never empties
- necro:{hp:10,gold:70,r:0.55,clr:0xa9e8c0}
+ necro:{hp:10,gold:70,r:0.55,clr:0xa9e8c0},
+ // ---- R13: three new families, each one a new QUESTION you have to answer ----
+ // spitter: a bile toad that lobs acid. It does not chase — it ZONES. The floor is the fight.
+ spitter:{hp:4,gold:28,r:0.58,clr:0x9ec832},
+ // mimic: a chest that is not a chest. Paranoia: you cannot trust the floor.
+ mimic:{hp:6,gold:46,r:0.6,clr:0xb07838},
+ // burrower: it dives under the stone and erupts beneath you. Untargetable while buried — dodge.
+ burrower:{hp:5,gold:30,r:0.55,clr:0x8a6a4a}
 };
+// R13: elite affixes. A handful of foes per depth come back WRONG — bigger, crowned, and one idea
+// bolted on. They pay triple and they change how you open the room.
+const AFFIXES=[
+ {id:'frenzied',n:'FRENZIED',clr:0xff4a3a,g:'rage',d:'fast and relentless'},
+ {id:'warden',n:'WARDEN',clr:0x66b8ff,g:'ward',d:'frontal blows bounce'},
+ {id:'volatile',n:'VOLATILE',clr:0xffa020,g:'boom',d:'detonates when it dies'}];
+const AFFIX_BY_ID={};for(const a of AFFIXES)AFFIX_BY_ID[a.id]=a;
 let ents=[];
 function mat(c,e){return new THREE.MeshStandardMaterial({color:c,roughness:0.6,emissive:e||0x000000,emissiveIntensity:1});}
 function buildEnemyMesh(t){
@@ -1694,6 +1716,104 @@ function buildEnemyMesh(t){
    cl.position.set(0.46*sx,1.2,0.16);cl.rotation.set(-0.8,0,-0.4*sx);g.add(cl);}
   const glowP=pool(0,0,2.0,0x7fe0b0,0.15,g);glowP.position.set(0,0.03,0);g.userData.hexGlow=glowP;
   addHpBar(g,2.2,0.9);
+ }else if(t==='spitter'){ // R13: the bile toad — a squat, wet siege beast with a jaw full of acid
+  contactShadow(g,0.6,0.028);
+  const hide=new THREE.MeshStandardMaterial({color:0x6f8f28,roughness:0.42,emissive:0x1a2a06,emissiveIntensity:1});
+  const bellyM=new THREE.MeshStandardMaterial({color:0xd8e86a,emissive:0x4a7a10,emissiveIntensity:0.55,roughness:0.35});
+  const body=new THREE.Mesh(new THREE.SphereGeometry(0.55,14,11),hide);
+  body.position.y=0.5;body.scale.set(1.12,0.82,1.02);body.castShadow=true;g.add(body);g.userData.body=body;
+  const belly=new THREE.Mesh(new THREE.SphereGeometry(0.4,12,9),bellyM);
+  belly.position.set(0,0.34,0.24);belly.scale.set(1,0.7,0.8);g.add(belly);g.userData.glow=belly;
+  // the maw: a dark socket that opens before every lob
+  const maw=new THREE.Group();maw.position.set(0,0.62,0.42);g.add(maw);g.userData.maw=maw;
+  const socket=new THREE.Mesh(new THREE.SphereGeometry(0.24,10,8),new THREE.MeshBasicMaterial({color:0x16240a}));
+  socket.scale.set(1,0.7,0.7);maw.add(socket);
+  const throat=new THREE.Mesh(new THREE.SphereGeometry(0.17,10,8),new THREE.MeshBasicMaterial({color:0xb6ff4a}));
+  throat.position.z=0.05;throat.scale.setScalar(0.2);maw.add(throat);g.userData.throat=throat;
+  const jawU=new THREE.Mesh(new THREE.ConeGeometry(0.26,0.3,7),hide);
+  jawU.position.set(0,0.16,0.02);jawU.rotation.x=0.5;maw.add(jawU);
+  for(let i=0;i<5;i++){const tt=new THREE.Mesh(new THREE.ConeGeometry(0.035,0.13,4),mat(0xe8f0b0));
+   tt.position.set(-0.14+i*0.07,-0.02,0.16);tt.rotation.x=Math.PI;maw.add(tt);}
+  // warty back + stubby legs
+  for(let i=0;i<6;i++){const a=i/6*6.28;const w=new THREE.Mesh(new THREE.SphereGeometry(0.1,7,6),hide);
+   w.position.set(Math.cos(a)*0.4,0.72+Math.sin(i*1.7)*0.1,Math.sin(a)*0.34);w.scale.y=0.6;g.add(w);}
+  for(const sx of[-1,1])for(const sz of[-0.3,0.3]){
+   const l=new THREE.Mesh(new THREE.CapsuleGeometry(0.11,0.2,3,6),hide);l.position.set(0.44*sx,0.2,sz);g.add(l);}
+  const eM=new THREE.MeshBasicMaterial({color:0xe4ff5a});
+  for(const sx of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(0.09,7,6),eM);
+   e.position.set(0.22*sx,0.86,0.3);e.scale.set(1,0.7,0.6);g.add(e);}
+  const glowP=pool(0,0,2.2,0xa8e040,0.13,g);glowP.position.set(0,0.03,0.1);g.userData.hexGlow=glowP;
+  addHpBar(g,1.6,0.85);
+ }else if(t==='mimic'){ // R13: the chest. Closed, it looks like loot. Open, it looks like teeth.
+  contactShadow(g,0.66,0.028);
+  const wood=new THREE.MeshStandardMaterial({color:0x6e4622,roughness:0.85});
+  const wood2=new THREE.MeshStandardMaterial({color:0x54341a,roughness:0.9});
+  const ironM=new THREE.MeshStandardMaterial({color:0x6a6f7a,roughness:0.4,metalness:0.85});
+  const box=new THREE.Mesh(new THREE.BoxGeometry(1.0,0.56,0.7),wood);box.position.y=0.28;box.castShadow=true;g.add(box);
+  for(const sx of[-0.32,0.32]){const b=new THREE.Mesh(new THREE.BoxGeometry(0.09,0.58,0.72),ironM);b.position.set(sx,0.28,0);g.add(b);}
+  const feetM=wood2;
+  for(const sx of[-1,1])for(const sz of[-1,1]){const f=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.12,0.12),feetM);
+   f.position.set(0.44*sx,0.05,0.3*sz);g.add(f);}
+  // the lid hinges up when it opens
+  const lid=new THREE.Group();lid.position.set(0,0.56,-0.35);g.add(lid);g.userData.lid=lid;
+  const lidTop=new THREE.Mesh(new THREE.CylinderGeometry(0.36,0.36,1.0,12,1,false,0,Math.PI),wood);
+  lidTop.rotation.z=Math.PI/2;lidTop.position.set(0,0,0.35);lidTop.castShadow=true;lid.add(lidTop);
+  const lidBand=new THREE.Mesh(new THREE.TorusGeometry(0.365,0.035,5,14,Math.PI),ironM);
+  lidBand.rotation.y=Math.PI/2;lidBand.position.set(0,0,0.35);lid.add(lidBand);
+  // the tell: a spill of gold that only shows while it is pretending to be furniture
+  const gold=new THREE.Group();gold.position.set(0,0.5,0.1);g.add(gold);g.userData.gold=gold;
+  const coinM=new THREE.MeshStandardMaterial({color:0xffcc44,emissive:0x6a4406,emissiveIntensity:1,roughness:0.3,metalness:0.9});
+  for(let i=0;i<7;i++){const c=new THREE.Mesh(coinGeo,coinM);
+   c.position.set(rnd(-0.34,0.34),rnd(0,0.07),rnd(-0.2,0.24));c.rotation.set(rnd(0,3),rnd(0,3),rnd(0,3));gold.add(c);}
+  // inside: a throat of teeth and two eyes, hidden until the lid snaps
+  const inn=new THREE.Group();inn.position.set(0,0.5,0);inn.visible=false;g.add(inn);g.userData.inn=inn;
+  const throat=new THREE.Mesh(new THREE.BoxGeometry(0.8,0.34,0.5),new THREE.MeshBasicMaterial({color:0x2a0810}));
+  throat.position.y=-0.1;inn.add(throat);
+  const toothM=mat(0xf0e6cc);
+  for(let i=0;i<7;i++){for(const up of[0,1]){const tt=new THREE.Mesh(new THREE.ConeGeometry(0.05,0.2,4),toothM);
+   tt.position.set(-0.36+i*0.12,up?0.02:-0.2,0.24);tt.rotation.x=up?Math.PI:0;inn.add(tt);}}
+  const eyeM=new THREE.MeshBasicMaterial({color:0xff5a3a});
+  for(const sx of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(0.07,6,6),eyeM);
+   e.position.set(0.18*sx,0.02,0.2);inn.add(e);}
+  // a tongue that lashes out when it lunges
+  const tongue=new THREE.Mesh(new THREE.CapsuleGeometry(0.06,0.5,3,7),new THREE.MeshStandardMaterial({color:0xd84a6a,roughness:0.4}));
+  tongue.position.set(0,0.42,0.4);tongue.rotation.x=Math.PI/2;tongue.visible=false;g.add(tongue);g.userData.tongue=tongue;
+  g.userData.disguised=true;
+  addHpBar(g,1.35,0.85);
+ }else if(t==='burrower'){ // R13: the grave crawler — a plated thing with a drill snout
+  contactShadow(g,0.6,0.028);
+  const chitin=new THREE.MeshStandardMaterial({color:0x4a3a28,roughness:0.6,flatShading:true});
+  const plate=new THREE.MeshStandardMaterial({color:0x9c7c50,roughness:0.42,metalness:0.25,flatShading:true});
+  const body=new THREE.Mesh(new THREE.SphereGeometry(0.5,12,9),chitin);
+  body.position.y=0.44;body.scale.set(1.0,0.68,1.05);body.castShadow=true;g.add(body);g.userData.body=body;
+  // a segmented abdomen behind the shell: the silhouette reads as a thing, not a barrel
+  for(let i=0;i<3;i++){const s2=new THREE.Mesh(new THREE.SphereGeometry(0.3-i*0.07,9,7),chitin);
+   s2.position.set(0,0.4-i*0.04,-0.44-i*0.2);s2.scale.y=0.7;g.add(s2);}
+  // ridged carapace
+  for(let i=0;i<3;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(0.44-i*0.06,0.06,5,12,Math.PI),plate);
+   r.position.set(0,0.46,-0.08+i*0.16);r.rotation.set(0,0,0);g.add(r);}
+  // the drill snout: it opens the floor
+  const snout=new THREE.Mesh(new THREE.ConeGeometry(0.3,0.9,8),plate);
+  snout.position.set(0,0.4,0.72);snout.rotation.x=Math.PI/2;g.add(snout);g.userData.snout=snout;
+  const spiral=new THREE.Mesh(new THREE.TorusGeometry(0.2,0.04,4,10),mat(0xe8d8a8));
+  spiral.position.set(0,0.4,0.62);g.add(spiral);g.userData.spiral=spiral;
+  // mandibles flanking the drill
+  for(const sx of[-1,1]){const m2=new THREE.Mesh(new THREE.ConeGeometry(0.07,0.42,4),mat(0xd8c8a0));
+   m2.position.set(0.2*sx,0.34,0.52);m2.rotation.set(Math.PI/2,0,-0.3*sx);g.add(m2);}
+  // claws
+  for(const sx of[-1,1]){const cl=new THREE.Group();cl.position.set(0.46*sx,0.4,0.22);g.add(cl);
+   (g.userData.claws=g.userData.claws||[]).push(cl);
+   const a=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.1,0.4),chitin);a.position.z=0.16;cl.add(a);
+   for(const s2 of[-1,1]){const b=new THREE.Mesh(new THREE.ConeGeometry(0.05,0.3,4),mat(0xe0d0a8));
+    b.position.set(0.06*s2,0,0.42);b.rotation.x=Math.PI/2;cl.add(b);}}
+  // legs
+  for(const sx of[-1,1])for(const sz of[-0.3,0.05,0.35]){
+   const l=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.07,0.07),chitin);
+   l.position.set(0.5*sx,0.3,sz);l.rotation.z=0.5*sx;g.add(l);}
+  const eM=new THREE.MeshBasicMaterial({color:0xffb040});
+  for(const sx of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(0.075,6,6),eM);
+   e.position.set(0.17*sx,0.6,0.34);g.add(e);}
+  addHpBar(g,1.35,0.85);
  }else{ // skeleton, archer, knight — humanoid
   const big=1;const skel=t==='skeleton'||t==='archer';
   /* R12: a skeleton was 0xd8d2c0 — BRIGHTER than the knight's plate in every biome, so the Bone
@@ -1747,13 +1867,29 @@ function eRec(e){ // cache emissive materials once so tinting never destroys the
 // telegraph tint: dim on purpose. A full-strength emissive on a big model plus bloom is a white blob.
 function setTint(e,hex,inten){for(const r of eRec(e)){r.m.emissive.setHex(hex===null?r.b:hex);
  r.m.emissiveIntensity=hex===null?1:(inten===undefined?0.45:inten);}}
-function spawnEnemy(t,x,z,hpMul,spdMul,delay){
+function spawnEnemy(t,x,z,hpMul,spdMul,delay,elite){
  const def=ETYPES[t];
  const m=buildEnemyMesh(t);m.position.set(x,0,z);m.scale.setScalar(0.01);world.add(m);
- const e={t,def,m,pos:new THREE.Vector3(x,0,z),kb:new THREE.Vector3(),hp:Math.ceil(def.hp*hpMul),maxhp:Math.ceil(def.hp*hpMul),
+ /* R13: ELITES. From depth 7 upward one or two foes a wave come back crowned — an affix bolted on,
+    triple the plunder, and a reason to change how you open the room. */
+ let aff=null;
+ if(elite){
+  aff=AFFIXES[(Math.random()*AFFIXES.length)|0];
+  m.scale.multiplyScalar(1.18);
+  const aura=new THREE.Mesh(new THREE.RingGeometry(def.r*1.5,def.r*1.9,26),new THREE.MeshBasicMaterial({
+   color:aff.clr,transparent:true,opacity:0.4,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  aura.rotation.x=-Math.PI/2;aura.position.y=0.045;m.add(aura);
+  const crown=new THREE.Mesh(new THREE.TorusGeometry(0.2,0.045,5,14),new THREE.MeshBasicMaterial({color:aff.clr}));
+  crown.rotation.x=Math.PI/2;crown.position.y=(def.boss?2.4:1.9);m.add(crown);
+  const gl=pool(0,0,def.r*7,aff.clr,0.14,m);gl.position.y=0.02;
+  m.userData.affix={aura,crown,gl};
+ }
+ const e={t,def,m,pos:new THREE.Vector3(x,0,z),kb:new THREE.Vector3(),elite:aff,
+  hp:Math.ceil(def.hp*hpMul*(aff?2.3:1)),maxhp:Math.ceil(def.hp*hpMul*(aff?2.3:1)),
   spd0:(t==='knight'?2.4:t==='golem'?1.7:t==='archer'?3:t==='skeleton'?3.2:t==='slimeking'?3:
       t==='wraith'?3.9:t==='bomber'?2.3:t==='cultist'?3.2:t==='colossus'?2.1:
-      t==='bulwark'?2.0:t==='splitter'?2.7:t==='necro'?3.0:4.4)*spdMul,
+      t==='bulwark'?2.0:t==='splitter'?2.7:t==='necro'?3.0:t==='spitter'?2.5:t==='mimic'?4.2:
+      t==='burrower'?3.3:4.4)*spdMul*(aff&&aff.id==='frenzied'?1.55:1),
   spd:0,burn:0,chill:0,burnAcc:0,lavaT:0,phased:false,guard:false,
   state:'walk',st:rnd(0.1,0.5),flash:0,hop:rnd(0,6.28),atkCd:rnd(1.4,2.8),spawnT:0.9+(delay||0),contactR:def.r,dead:false,
   dir:new THREE.Vector2(0,-1),hitCd:0,stagger:0,tel:0,telMax:1,mark:null,blinkCd:0,boomed:false,
@@ -1761,6 +1897,9 @@ function spawnEnemy(t,x,z,hpMul,spdMul,delay){
   // at once — the rest orbit and wait, then take turns pressing. Fights stop being one blob.
   holdR:def.boss?0:rnd(4.0,5.6),orbit:Math.random()<0.5?1:-1,pressT:rnd(0.4,1.6),pressing:0};
  e.spd=e.spd0;
+ // R13: a mimic lands disguised as loot and waits; a burrower starts above ground and dives.
+ if(t==='mimic'){e.disguised=true;e.state='hide';e.lidT=0;}
+ if(t==='burrower'){e.state='walk';e.digCd=rnd(3.2,5.5);e.mound=0;}
  ents.push(e);
  // R6: the spawn circle used to burn for the whole wave delay (3+ seconds) and read as an
  // active hazard. It now flashes where the foe will land and fades before it arrives.
@@ -1790,6 +1929,86 @@ function fireBolt(x,z,tx,tz,spd,hexy){for(const b of bolts){if(b.life>0)continue
  b.mesh.visible=true;b.vel.copy(d).multiplyScalar(spd||9.5);b.life=hexy?3:3;if(hexy)b.hex=true;else b.hex=false;
  if(hexy)burst(sparks,x,1.1,z,6,{r:1.1,g:0.4,b:1.5,sp0:1,sp1:3,sz0:1.2,sz1:2.8,l0:0.15,l1:0.35,grav:1});
  return;}}
+/* ---------- R13: bile globs and the pools they leave ----------
+   The spitter does not chase you, it SHELLS the floor. A lobbed glob arcs over the fight, and
+   wherever it lands a pool of acid hisses for a few seconds: hurt to stand in, and it burns foes
+   too, so a good player lures the pack through it. */
+const acidTex=cvTex(256,(g,S)=>{const R=S/2;g.clearRect(0,0,S,S);
+ g.save();g.translate(R,R);
+ const gr=g.createRadialGradient(0,0,R*0.05,0,0,R);
+ gr.addColorStop(0,'rgba(190,255,90,0.92)');gr.addColorStop(0.42,'rgba(126,206,44,0.72)');
+ gr.addColorStop(0.78,'rgba(74,140,24,0.42)');gr.addColorStop(1,'rgba(40,90,14,0)');
+ g.fillStyle=gr;g.beginPath();
+ for(let i=0;i<=40;i++){const a=i/40*6.283;const rr=R*(0.82+Math.sin(a*5.1)*0.09+Math.cos(a*3.3)*0.07);
+  if(i===0)g.moveTo(Math.cos(a)*rr,Math.sin(a)*rr);else g.lineTo(Math.cos(a)*rr,Math.sin(a)*rr);}
+ g.closePath();g.fill();
+ g.globalAlpha=0.5;g.fillStyle='#e8ff9a';
+ for(let i=0;i<16;i++){const a=Math.random()*6.283,r=Math.random()*R*0.7;
+  g.beginPath();g.arc(Math.cos(a)*r,Math.sin(a)*r,R*(0.02+Math.random()*0.05),0,6.3);g.fill();}
+ g.restore();});
+const globGeo=new THREE.SphereGeometry(0.24,10,8);SHARED.add(globGeo);
+const globMat=new THREE.MeshStandardMaterial({color:0x9fdc3a,emissive:0x66aa18,emissiveIntensity:1.4,roughness:0.25});
+const globs=[];
+for(let i=0;i<10;i++){
+ const grp=new THREE.Group();grp.visible=false;scene.add(grp);
+ const ball=new THREE.Mesh(globGeo,globMat);grp.add(ball);
+ const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xa8f040,transparent:true,
+  opacity:0.7,depthWrite:false,blending:THREE.AdditiveBlending}));
+ halo.scale.setScalar(1.5);grp.add(halo);
+ globs.push({mesh:grp,vel:new THREE.Vector3(),life:0,tx:0,tz:0,tt:1,t:0});}
+let GLOBS=0;
+function fireGlob(x,z,tx,tz){
+ for(const b of globs){if(b.life>0)continue;
+  b.tx=tx;b.tz=tz;
+  const dx=tx-x,dz=tz-z,T=clamp(Math.hypot(dx,dz)/9,0.45,1.1);
+  b.t=0;b.tt=T;b.life=T;
+  b.mesh.position.set(x,1.0,z);b.mesh.visible=true;b.mesh.scale.setScalar(1);
+  b.vel.set(dx/T,(0-T*0.5*16)/T+1.0,dz/T);   // ballistic: arrives at the marked ring
+  sfx.tele();return;}}
+const pools=[];
+for(let i=0;i<10;i++){
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:acidTex,
+  transparent:true,opacity:0,depthWrite:false,color:0xffffff}));
+ m.rotation.x=-Math.PI/2;m.position.y=0.06;m.visible=false;scene.add(m);
+ pools.push({m,t:0,r:1,tick:0});}
+function addAcidPool(x,z,r){
+ let p=null;for(const q of pools){if(q.t<=0){p=q;break;}}
+ if(!p)p=pools[0];
+ p.t=3.4;p.r=r||2.0;p.tick=0.6;p.m.visible=true;p.m.position.set(x,0.06,z);
+ p.m.scale.setScalar(p.r*2.2);p.m.material.opacity=0.9;p.m.rotation.z=Math.random()*6.3;
+ burst(sparks,x,0.2,z,14,{r:0.9,g:1.6,b:0.3,sp0:1,sp1:4,sz0:1.4,sz1:3.4,l0:0.2,l1:0.5,grav:5});
+ burst(puffs,x,0.15,z,6,{r:0.3,g:0.5,b:0.14,sp0:0.5,sp1:2.4,sz0:2,sz1:4,l0:0.3,l1:0.6,grav:1.5});
+ sfx.mist();}
+function updateGlobs(dt){
+ for(const b of globs){if(b.life<=0)continue;
+  b.life-=dt;b.t+=dt;
+  b.vel.y-=16*dt;
+  b.mesh.position.addScaledVector(b.vel,dt);
+  b.mesh.scale.setScalar(1+Math.sin(b.t*22)*0.12);
+  if(Math.random()<0.7)sparks.spawn(b.mesh.position.x,b.mesh.position.y,b.mesh.position.z,
+   rnd(-0.3,0.3),rnd(-0.2,0.4),rnd(-0.3,0.3),0.6,1.4,0.25,rnd(0.25,0.5),rnd(0.6,1.2),0.6);
+  if(b.mesh.position.y<=0.16||b.life<=0){
+   addAcidPool(b.mesh.position.x,b.mesh.position.z,1.9);
+   GLOBS=Math.max(0,GLOBS-1);b.life=0;b.mesh.visible=false;}}}
+function updatePools(dt){
+ for(const p of pools){if(p.t<=0)continue;
+  p.t-=dt;p.tick-=dt;
+  p.m.rotation.z+=dt*0.35;
+  const k=clamp(p.t/3.4,0,1);
+  // R13: at 0.85 additive-ish green + bloom the pools blew out into white blobs; they are a stain
+  // on the floor now, still unmistakable, but they never eat the pixel they sit on.
+  p.m.material.opacity=Math.min(0.62,k*2.6)*(0.86+0.14*Math.sin(nowT*0.008));
+  p.m.scale.setScalar(p.r*2.2*(0.94+0.06*Math.sin(nowT*0.004)));
+  if(Math.random()<dt*22)sparks.spawn(p.m.position.x+rnd(-p.r,p.r)*0.7,0.1,p.m.position.z+rnd(-p.r,p.r)*0.7,
+   rnd(-0.1,0.1),rnd(0.3,1.0),rnd(-0.1,0.1),0.7,1.5,0.2,rnd(0.3,0.7),rnd(0.5,1.1),-0.5);
+  if(p.tick<=0){p.tick=1.05;
+   // acid burns the standing knight — and every foe too, so luring a pack through it is a tactic
+   if(Math.hypot(P3.pos.x-p.m.position.x,P3.pos.z-p.m.position.z)<p.r*0.86)damagePlayer(p.m.position.x,p.m.position.z);
+   for(const e of ents){if(e.dead||e.spawnT>0||e.state==='buried'||e.disguised)continue;
+    if(Math.hypot(e.pos.x-p.m.position.x,e.pos.z-p.m.position.z)<p.r*0.9&&e.def.boss!==1)
+     hurtEnt(e,e.t==='burrower'?2:1,rnd(-0.2,0.2),rnd(-0.2,0.2));}}
+  if(p.t<=0)p.m.visible=false;}}
+
 // scheduled effects (real game-time, so pause and hit-stop are respected)
 const timers=[];
 function after(sec,fn){timers.push({t:sec,fn});}
@@ -2144,7 +2363,14 @@ function levelDef(i){ // i is 0-based
   {n:'The Ooze Well',e:{splitter:5,slime:4}},                       // foes divide: keep swinging
   {n:'The Iron Vigil',e:{bulwark:3,archer:3,knight:2}},              // flank the shield wall
   {n:'Chapel of the Bonewright',e:{necro:1,skeleton:5,archer:2}},    // kill the summoner first
-  {n:'The Grinding Dark',e:{bulwark:2,splitter:3,bat:4},roll:2,dark:1} // unlit, mills on the prowl
+  {n:'The Grinding Dark',e:{bulwark:2,splitter:3,bat:4},roll:2,dark:1}, // unlit, mills on the prowl
+  // ---- R13: four more depths, each built around a NEW family ----
+  // R13: the FIRST mimic depth is deliberately the gentle one — bombs and chests in the same room
+  // is a lesson for depth 20, not for the depth that teaches you what a chest is.
+  {n:'The Charnel Pit',e:{mimic:3,skeleton:4}},
+  {n:'The Acid Warren',e:{spitter:3,slime:4,archer:2}},         // it shells the ground: keep moving
+  {n:'The Underthing',e:{burrower:3,bat:4,wraith:2}},           // it goes under the stone
+  {n:'The Vault of Kings',e:{golem:1,mimic:2,spitter:2,bomber:2},boss:1} // a golem, and the vault is mined
  ];
  if(i<L.length)return L[i];
  const k=i-L.length+1;
@@ -2153,13 +2379,17 @@ function levelDef(i){ // i is 0-based
   // R8: the new families join the endless rotation, and so do the mills
   {bulwark:2+(k>>1),splitter:3+k,archer:2+(k>>1)},
   {splitter:4+k,necro:k%2?1:0,skeleton:4+k,bat:3+(k>>1)},
-  {bulwark:2+(k>>1),necro:k%3===0?1:0,wraith:3+(k>>1),bomber:2+(k>>1),roll:k%2?1:0}],
+  {bulwark:2+(k>>1),necro:k%3===0?1:0,wraith:3+(k>>1),bomber:2+(k>>1),roll:k%2?1:0},
+  // R13: the new families join the endless rotation
+  {mimic:2+(k>>2),skeleton:3+k,bomber:k%2,spitter:1+(k>>1)},
+  {spitter:2+(k>>1),slime:4+k,archer:2+(k>>1),burrower:k%2},
+  {burrower:2+(k>>1),bat:3+k,wraith:2+(k>>1),mimic:k%2}],
  c=Object.assign({},mix[k%mix.length]);
  const roll=c.roll|0;delete c.roll;         // `roll` is a level flag, never an enemy type
  for(const key in c)if(!c[key])delete c[key];
  return {n:'Endless Depths '+k,e:c,boss:c.golem||c.colossus?1:0,endless:k,roll};
 }
-const NDEPTH=16;   // hand-built depths; NDEPTH+1 is the endless card
+const NDEPTH=20;   // hand-built depths; NDEPTH+1 is the endless card
 /* ---------- R9: WAVES ----------
    A depth used to be one blob of foes that died in four seconds. Now every depth is a sequence
    of 2-3 WAVES: the room empties, the floor cracks open, and a bigger, mixed company comes up out
@@ -2169,7 +2399,8 @@ function buildWaves(def,idx){
  // R10: depth 1 was EIGHT slimes and over before the torch had finished guttering. The first two
  // depths now carry a real roster (12-14 foes over three waves) so the tutorial actually teaches,
  // and the ramp is steeper: the curve has to start somewhere.
- const counts={};for(const t in def.e)counts[t]=Math.max(1,Math.round(def.e[t]*(idx<2?3.1:2.15+idx*0.055)));
+ const counts={};for(const t in def.e)counts[t]=ETYPES[t].boss?1:Math.max(1,Math.round(def.e[t]*(idx<2?3.1:2.15+idx*0.055)));
+ // R13: a boss is ONE foe. The old scaling rounded a single king into a pair of them.
  // interleave the roster so no wave is "all archers" — every wave is a mixed company
  const mixed=[];let guard=0;
  while(Object.values(counts).some(v=>v>0)&&guard++<200){
@@ -2202,13 +2433,35 @@ function spawnWaveFoes(list,delayBase,opening){
    while(tries++<40&&pillars.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+1.3)){
     const b=a+rnd(-0.5,0.5);x=clamp(P3.pos.x+Math.sin(b)*r,-hx+2,hx-2);z=clamp(P3.pos.z+Math.cos(b)*r,-hz+2,hz-2);}
   }else{
-   do{x=rnd(-hx+2,hx-2);z=rnd(-hz+2,-hz*0.1);tries++;}
-   while(tries<50&&(Math.hypot(x-P3.pos.x,z-P3.pos.z)<7.5||pillars.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+1.4)));
+   /* R13: PINCER. Waves 2 and 3 used to climb out of the FAR HALF only, so the second half of every
+      depth was fought the same way as the first: the room behind you was always safe. The company now
+      arrives in an arc around you — sometimes over your shoulder, sometimes from two sides at once. */
+   const side=LV.wave>=2?2:1;                       // the last company pincers from two bearings
+   const base=rnd(0,6.28);
+   const spread=side>1?rnd(0.7,1.25):rnd(1.15,1.9);
+   const a=base+(n%side)*(Math.PI)+(side>1?rnd(-0.3,0.3):0);
+   const r=rnd(6.4,9.2);
+   x=clamp(P3.pos.x+Math.sin(a)*r,-hx+1.6,hx-1.6);
+   z=clamp(P3.pos.z+Math.cos(a)*r,-hz+1.6,hz-1.6);
+   tries=1;
+   while(tries++<60&&(Math.hypot(x-P3.pos.x,z-P3.pos.z)<5.2||pillars.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+1.4))){
+    const b=a+rnd(-0.7,0.7),r2=rnd(6.0,9.6);
+    x=clamp(P3.pos.x+Math.sin(b)*r2,-hx+1.6,hx-1.6);z=clamp(P3.pos.z+Math.cos(b)*r2,-hz+1.6,hz-1.6);}
   }
   // a spawn circle so the wave arrives with a tell instead of popping in on you
   groundMark(x,z,3.0,0xff5a3a,0.85);
   const wv=n<Math.ceil(list.length/2)?0:rnd(0.3,0.9);
-  spawnEnemy(t,x,z,LV.hpMul,LV.spdMul,(delayBase||0)+wv+(opening?0.30:0.45));
+  /* R13: ELITES. From depth 7 the crypt sends crowned foes — more health, triple plunder, and one
+     affix each. They are announced, because a WARDEN you did not expect is a WARDEN that kills you. */
+  let el=null;
+  const ec=LV.eliteChance||0;
+  if(!opening&&ec>0&&Math.random()<ec&&!LV.eliteAnnounced){
+   el=true;LV.eliteAnnounced=true;
+   const nm=n;
+   after(0.5,()=>{if(mode!=='play')return;
+    banner('AN ELITE WALKS',1300);sfx.elite();
+    hint('ELITES PAY TRIPLE — READ THE CROWN: rage / ward / boom',2800);});}
+  spawnEnemy(t,x,z,LV.hpMul,LV.spdMul,(delayBase||0)+wv+(opening?0.30:0.45),el);
   n++;}
  return n;
 }
@@ -2264,7 +2517,12 @@ function hud(){
   // R11: "W1/3 · CLEAVE 3/3" read as a ratio of nothing. Say what is left.
   const wv=LV.waveMax>1?('WAVE '+(LV.wave+1)+' OF '+LV.waveMax+' · '):'';
   f.textContent=wv+alive+' FOE'+(alive===1?'':'S')+' LEFT';
-  $('objFill').style.width=(100*(LV.total-alive)/Math.max(1,LV.total))+'%';}
+  $('objFill').style.width=(100*(LV.total-alive)/Math.max(1,LV.total))+'%';
+  /* R13: the elite banner is gone by the time you need to remember it. While a crowned foe is
+     alive the objective line carries its affix, so the threat never leaves your eye. */
+  let elA=null;for(const e of ents){if(!e.dead&&!e.disguised&&e.elite){elA=e;break;}}
+  if(elA){f.textContent='ELITE '+elA.elite.n+' · '+f.textContent;f.style.color='#ffb060';}
+  else f.style.color='';}
  $('scoreLbl').textContent='SCORE '+LV.score;
  $('depthLbl').textContent='DEPTH '+(LV.idx+1)+' · '+LV.def.n;
  $('timeLbl').textContent=LV.time.toFixed(1)+'s';
@@ -2338,16 +2596,21 @@ function startLevel(idx,keepRun){
  applyRelics();timers.length=0;
  LV.idx=idx;LV.def=levelDef(idx);LV.gold=0;LV.hits=0;LV.time=0;LV.cleared=false;LV.combo=0;LV.comboT=0;LV.grace=2.2;FUSING=0;HEXES=0;
  LV.score=0;LV.waves=[];LV.wave=0;LV.waveMax=1;LV.waveGold=0;LV.foesAll=0;LV.mercy=0;LV.wavePend=false;LV.reap=0;
- LV.dead=false;deathT=0;deathFall=0;camPush=0;
+ LV.dead=false;deathT=0;deathFall=0;camPush=0;LV.killsElite=0;
  const k=LV.def.endless?LV.def.endless:0;
  // R9: the curve was flat — hpMul/spdMul were ZERO outside endless, so a depth-15 knight had the
  // same 5 hit points as the one in depth 6. Both now climb with the depth.
  LV.hpMul=(1+idx*0.085)*(1+k*0.12);LV.spdMul=(1+Math.min(0.34,idx*0.021))*(1+k*0.03);
+ // R13: elites start showing up at depth 7 and get common by depth 16 / endless 4
+ LV.eliteChance=idx<6?0:Math.min(0.42,0.10+(idx-6)*0.026+k*0.05);LV.eliteAnnounced=false;
  clearWorld();
  ents.length=0;
  for(const b of bolts){b.life=0;b.mesh.visible=false;}
  for(const w of waves){w.t=0;w.m.visible=false;}
  for(const p of pickups){p.life=0;p.mesh.visible=false;}
+ // R13: bile and acid never carry over between depths
+ GLOBS=0;for(const b of globs){b.life=0;b.mesh.visible=false;}
+ for(const q of pools){q.t=0;q.m.visible=false;}
  portal.visible=false;bossE=null;hitstop=0;shake=0;
  const hx=11+(LV.def.boss?2:0),hz=8+(LV.def.boss?1.5:0);
  BOSS_ROOM=!!LV.def.boss;
@@ -2396,6 +2659,10 @@ function startLevel(idx,keepRun){
  else if(kinds.indexOf('necro')>=0)after(2.9,()=>{if(mode==='play')hint('THE BONEWRIGHT NEVER CLOSES — RUN IT DOWN',2600);});
  else if(kinds.indexOf('bulwark')>=0)after(2.9,()=>{if(mode==='play')hint('SHIELDS FRONTALLY BLOCK — CIRCLE OR WAIT FOR THE RECOIL',2800);});
  else if(kinds.indexOf('splitter')>=0)after(2.9,()=>{if(mode==='play')hint('THE OOZE DIVIDES WHEN IT DIES — KEEP SWINGING',2600);});
+ // R13: one line of teaching per new family
+ else if(kinds.indexOf('spitter')>=0)after(2.9,()=>{if(mode==='play')hint('THE TOAD SHELLS THE FLOOR — GREEN RINGS MEAN ACID',2800);});
+ else if(kinds.indexOf('mimic')>=0)after(2.9,()=>{if(mode==='play')hint('NOT EVERY CHEST IS A CHEST — GO AROUND THEM, OR BAIT THEM',3000);});
+ else if(kinds.indexOf('burrower')>=0)after(2.9,()=>{if(mode==='play')hint('THE CRAWLER DIVES UNDER THE STONE — WAIT IT OUT, THEN HIT IT',3000);});
  if(LV.def.roll)after(5.4,()=>{if(mode==='play')hint('BONE MILLS ROLL THE FLOOR — THEY CUT FOES TOO',2600);});
  $('keys').style.opacity=0.85;clearTimeout(startLevel._kt);
  startLevel._kt=setTimeout(()=>$('keys').style.opacity=0,9000);
@@ -2438,6 +2705,7 @@ function winLevel(){
  $('pstars').innerHTML=s;
  $('pinfo').innerHTML='Plunder <b style="color:#f0c75e">◈ '+LV.gold+'</b> (waves +'+LV.waveGold+', speed +'+timeBonus+') &middot; purse ◈ '+wallet()+'<br>'+
   LV.waveMax+' waves &middot; '+LV.foesAll+' foes &middot; '+LV.time.toFixed(1)+'s &middot; hits '+LV.hits+' &middot; best chain '+LV.best+'x'+
+  (LV.killsElite?'<br><span style="color:#ffb060;letter-spacing:2px">ELITES SLAIN '+LV.killsElite+'</span>':'')+
   (flawless?'<br><span style="color:#7dff9a;letter-spacing:2px">FLAWLESS — SCORE x1.55</span>':stars<3?'<br>Take 0 hits for 3 stars and a x1.55 score':'')+
  (wallet()>=60?'<div style="font-size:13px;color:#7dff9a;margin-top:6px;letter-spacing:2px">SPEND ◈ '+wallet()+' AT THE RELIC ALTAR</div>':'');
  // R4: the depth is not finished until you choose a boon — every depth rewrites the next one
@@ -2480,7 +2748,7 @@ function depthIcon(cv,types){
  const g=cv.getContext('2d');const W=cv.width,H=cv.height;g.clearRect(0,0,W,H);
  const cols={slime:'#58c83c',slimeking:'#38a8d8',bat:'#a878f0',skeleton:'#e8e2d0',archer:'#4aa868',knight:'#d05540',golem:'#c0a880',
   wraith:'#9ec6ff',bomber:'#e08a2a',cultist:'#b070f0',colossus:'#f0e8cc',
-  bulwark:'#8b98a8',splitter:'#9fe04a',necro:'#7fe0b0'};
+  bulwark:'#8b98a8',splitter:'#9fe04a',necro:'#7fe0b0',spitter:'#9ec832',mimic:'#c98a3c',burrower:'#a8825a'};
  const n=Math.min(3,types.length);
  types.slice(0,3).forEach((t,i)=>{
   const x=W*(i+1)/(n+1),y=H*0.56,c=cols[t]||'#fff';
@@ -2502,6 +2770,20 @@ function depthIcon(cv,types){
    g.fillStyle='#ff7a2a';g.fillRect(x-4,y-11,3,3);g.fillRect(x+1,y-11,3,3);}
   else if(t==='golem'){g.beginPath();g.moveTo(x-11,y+9);g.lineTo(x-8,y-6);g.lineTo(x,y-13);g.lineTo(x+8,y-6);g.lineTo(x+11,y+9);g.closePath();g.fill();
    g.fillStyle='#ff8a2a';g.fillRect(x-5,y-7,3,3);g.fillRect(x+2,y-7,3,3);}
+  else if(t==='spitter'){ // R13 icon: a toad with an open maw
+   g.beginPath();g.ellipse(x,y+2,11,8,0,0,6.3);g.fill();
+   g.fillStyle='#1e2a08';g.beginPath();g.ellipse(x,y+4,6,3.4,0,0,6.3);g.fill();
+   g.fillStyle='#e4ff5a';g.beginPath();g.arc(x-4,y-6,2.6,0,6.3);g.arc(x+4,y-6,2.6,0,6.3);g.fill();g.fillStyle='#0a0812';}
+  else if(t==='mimic'){ // R13 icon: a chest, lid half open, teeth inside
+   g.fillRect(x-10,y-1,20,10);
+   g.beginPath();g.moveTo(x-10,y-1);g.lineTo(x-6,y-9);g.lineTo(x+10,y-6);g.lineTo(x+10,y-1);g.closePath();g.fill();
+   g.fillStyle='#f0e6cc';for(let i=0;i<4;i++)g.fillRect(x-8+i*5,y+1,2,4);
+   g.fillStyle='#ffd86a';g.fillRect(x-10,y-2,20,2);g.fillStyle='#0a0812';}
+  else if(t==='burrower'){ // R13 icon: a ridged crawler with a drill snout
+   g.beginPath();g.ellipse(x,y+1,11,8,0,0,6.3);g.fill();
+   g.strokeStyle='#3a2c18';g.lineWidth=1.6;
+   for(let i=-1;i<2;i++){g.beginPath();g.moveTo(x+i*5,y-6);g.lineTo(x+i*5,y+8);g.stroke();}
+   g.fillStyle='#e0d0a8';g.beginPath();g.moveTo(x,y-2);g.lineTo(x+13,y+1);g.lineTo(x,y+4);g.closePath();g.fill();g.fillStyle='#0a0812';}
   else{g.fillRect(x-5,y-6,10,13);g.beginPath();g.arc(x,y-10,5,0,6.3);g.fill();
    if(t==='archer'){g.strokeStyle='#6b4a26';g.lineWidth=2;g.beginPath();g.arc(x+8,y-2,7,-1.2,1.2);g.stroke();}
    if(t==='knight'){g.fillStyle='#8a2e20';g.beginPath();g.moveTo(x-6,y-13);g.lineTo(x,y-20);g.lineTo(x+6,y-13);g.closePath();g.fill();}}
@@ -2511,7 +2793,9 @@ function depthIcon(cv,types){
 /* ---------- level select ---------- */
 const DESCS=['Hopping oozes. Learn the arc.','Bats dive from above — watch the purple flash.','Skeletons wind up, then lunge.','Archers kite and shoot. Close the gap.','A crowned king and his brood.','Armoured knights telegraph a charge.',
  'Hexers fan out purple bolts. Move sideways.','Bloats detonate. Killing one still sets it off.','Wraiths blink behind you. Keep moving.','Everything at once. Chain kills.','Knights, bloats and hexers together.','The final master of the crypt.',
- 'Oozes divide when killed. Two come out of every one.','Shield wall. Slash the flank or the recoil.','A bone-wright raises the dead. Kill it first.','Bone mills roll the floor. Dodge and bait.'];
+ 'Oozes divide when killed. Two come out of every one.','Shield wall. Slash the flank or the recoil.','A bone-wright raises the dead. Kill it first.','Bone mills roll the floor. Dodge and bait.',
+ /* R13: the new depths, each named after the family that makes it */
+ 'Chests that bite. Bait them, or walk around them.','Toads shell the floor with acid. Keep moving.','Crawlers dive under the stone and erupt. Do not stand still.','A stone golem, and a vault full of traps.'];
 /* R9: a threat rating per depth, so the curve is legible on the select screen and you can see
    which depth is a step up from the last one. */
 function threat(i){
@@ -2674,6 +2958,22 @@ function tryAttack(){
  if(hitAny){hitstop=hitBoss?0.06:0.095;shake=Math.max(shake,0.34);sfx.hit(LV.combo);fovKick=Math.max(fovKick,0.4);}
 }
 function hurtEnt(e,dmg,nx,nz){
+ // R13: a buried crawler is under the stone — the blade finds nothing but dirt
+ if(e.state==='buried'){
+  burst(puffs,e.pos.x,0.1,e.pos.z,5,{r:0.34,g:0.28,b:0.22,sp0:0.6,sp1:2.4,sz0:1.8,sz1:3.6,l0:0.2,l1:0.4,grav:5});
+  if(Math.random()<0.4)floatText('UNDER',e.pos.x,1.1,e.pos.z,'#c0a070');
+  sfx.clack();return;}
+ // R13: the WARDEN elite fronts you behind a rune-shield: frontal blows are blunted until it reels
+ if(e.elite&&e.elite.id==='warden'&&!e.def.boss&&e.stagger<=0&&e.state!=='erupt'){
+  const fx=Math.sin(e.m.rotation.y),fz=Math.cos(e.m.rotation.y);
+  if(fx*(nx||0)+fz*(nz||0)<-0.25){
+   dmg*=0.34;
+   const sx=e.pos.x-(nx||0)*0.6,sz=e.pos.z-(nz||0)*0.6;
+   burst(sparks,sx,1.05,sz,10,{r:0.9,g:1.5,b:2.0,sp0:2,sp1:6,sz0:1.3,sz1:3.4,l0:0.12,l1:0.32,grav:9});
+   flash(sx,sz,1.6,0x88ccff,0.2);sfx.clang();
+   floatText('WARDED',sx,1.7,sz,'#9fd8ff');
+   e.kb.x+=(nx||0)*2.0;e.kb.z+=(nz||0)*2.0;
+   P3.vel.x-=(nx||0)*5;P3.vel.z-=(nz||0)*5;}}
  e.hp-=dmg;e.flash=0.1;e.stagger=e.def.boss?0.06:0.22;
  e.kb.x+=nx*(e.def.boss?1.5:7);e.kb.z+=nz*(e.def.boss?1.5:7);
  burst(sparks,e.pos.x,0.9,e.pos.z,11,{r:1.6,g:1.05,b:0.35,sp0:2,sp1:6,sz0:1.6,sz1:4,l0:0.15,l1:0.4,grav:8});
@@ -2723,6 +3023,21 @@ function chainReward(){
 function killEnt(e){
  if(e.t==='bomber'&&e.state==='fuse')FUSING=Math.max(0,FUSING-1);
  e.dead=true;e.m.visible=false;if(e.mark){e.mark.t=0;e.mark.m.visible=false;e.mark=null;}
+ /* R13: the VOLATILE elite goes off when it dies — and the blast hurts the pack as well as you,
+    so a careless kill in a crowd is the dangerous thing. */
+ if(e.elite&&e.elite.id==='volatile'){
+  const R=4.2,x=e.pos.x,z=e.pos.z;
+  burst(sparks,x,0.7,z,38,{r:2.0,g:1.1,b:0.3,sp0:3,sp1:12,sz0:1.8,sz1:5,l0:0.3,l1:0.7,grav:7});
+  burst(puffs,x,0.5,z,18,{r:0.6,g:0.42,b:0.2,sp0:2,sp1:7,sz0:3,sz1:6.4,l0:0.4,l1:0.9,grav:2});
+  spawnWave(x,z);flash(x,z,5.4,0xffa020,0.5);splat(x,z,3.0,0xffa020);
+  shake=Math.max(shake,0.8);hitstop=Math.max(hitstop,0.07);sfx.boom();
+  if(Math.hypot(P3.pos.x-x,P3.pos.z-z)<R)damagePlayer(x,z);
+  for(const o of ents){if(o===e||o.dead||o.spawnT>0||o.state==='buried')continue;
+   const d=Math.hypot(o.pos.x-x,o.pos.z-z);
+   if(d<R)hurtEnt(o,2,(o.pos.x-x)/(d||1),(o.pos.z-z)/(d||1));}}
+ if(e.disguised){ // killed as furniture: it never got to bite
+  for(let i=0;i<5;i++)dropPickup(e.pos.x,e.pos.z,Math.max(2,Math.round(e.def.gold/5)),false);
+  floatText('CHEST CRACKED',e.pos.x,1.8,e.pos.z,'#ffd86a');LV.score+=120;}
  // a bloat you kill still goes off — kill it from range, or eat the blast
  if(e.t==='bomber'&&!e.boomed){const bx=e.pos.x,bz=e.pos.z;after(0.22,()=>{if(mode!=='play')return;
   e.pos.x=bx;e.pos.z=bz;bombBlast(e);});}
@@ -2733,11 +3048,14 @@ function killEnt(e){
  // lump, so a careful player outscored a bold one. Kills are worth more now and the chain climbs
  // harder — the score should be earned in the fight, not awarded at the end of it.
  const cmul=1+Math.min(4.0,(LV.combo-1)*0.13);
- LV.score+=Math.round(e.def.gold*cmul*2);
+ LV.score+=Math.round(e.def.gold*cmul*2*(e.elite?3:1));
+ if(e.elite){floatText(e.elite.n+' SLAIN',e.pos.x,2.2,e.pos.z,'#'+e.elite.clr.toString(16).padStart(6,'0'));
+  burst(sparks,e.pos.x,1.1,e.pos.z,26,{r:((e.elite.clr>>16)&255)/140,g:((e.elite.clr>>8)&255)/140,b:(e.elite.clr&255)/140,sp0:2,sp1:8,sz0:1.6,sz1:4.4,l0:0.3,l1:0.8,grav:4});
+  LV.killsElite=(LV.killsElite|0)+1;LV.score+=150;}
  const chainEvery=rlvl('chain')?5:8;
  if(LV.combo%chainEvery===0)chainReward();
  const mult=1+Math.min(1,(LV.combo-1)*0.12);
- const val=Math.round(e.def.gold*mult*MOD.gold);
+ const val=Math.round(e.def.gold*mult*MOD.gold*(e.elite?3:1));
  const nCoins=e.def.boss?8:(val>=12?3:val>=6?2:1);
  for(let i=0;i<nCoins;i++)dropPickup(e.pos.x,e.pos.z,Math.max(1,Math.round(val/nCoins)),false);
  if(RUN.harvest){LV.reap=(LV.reap|0)+1;if(LV.reap%4===0&&P3.hp<MOD.maxhp)dropPickup(e.pos.x,e.pos.z,1,true);}
@@ -2784,6 +3102,21 @@ function killEnt(e){
   burst(sparks,e.pos.x,1.0,e.pos.z,20,{r:1.7,g:1.5,b:1.1,sp0:2,sp1:7,sz0:1.5,sz1:4,l0:0.25,l1:0.6,grav:8});
   burst(puffs,e.pos.x,0.8,e.pos.z,12,{r:0.4,g:0.4,b:0.42,sp0:1,sp1:4,sz0:2.4,sz1:5,l0:0.3,l1:0.65,grav:4});
   sfx.clang();}
+ else if(e.t==='spitter'){ // R13: it ruptures — a splash of its own bile, which pools and burns
+  burst(puffs,e.pos.x,0.6,e.pos.z,16,{r:0.3,g:0.6,b:0.12,sp0:1,sp1:5,sz0:2.2,sz1:4.8,l0:0.3,l1:0.65,grav:6});
+  burst(sparks,e.pos.x,0.7,e.pos.z,20,{r:0.8,g:1.7,b:0.35,sp0:2,sp1:7,sz0:1.4,sz1:4,l0:0.25,l1:0.6,grav:6});
+  splat(e.pos.x,e.pos.z,e.contactR*2.8,0x9fdc3a);sfx.squish();
+  addAcidPool(e.pos.x,e.pos.z,1.5);}
+ else if(e.t==='mimic'){ // R13: the lid comes off and the teeth break with it — plunder spills out
+  burst(puffs,e.pos.x,0.6,e.pos.z,14,{r:0.4,g:0.3,b:0.2,sp0:1,sp1:4.5,sz0:2.2,sz1:4.6,l0:0.3,l1:0.6,grav:6});
+  burst(sparks,e.pos.x,0.7,e.pos.z,22,{r:1.7,g:1.3,b:0.45,sp0:2,sp1:7,sz0:1.4,sz1:3.8,l0:0.25,l1:0.55,grav:7});
+  for(let i=0;i<4;i++)dropPickup(e.pos.x,e.pos.z,Math.max(2,Math.round(e.def.gold/6)),false);
+  splat(e.pos.x,e.pos.z,e.contactR*2.2,0x8a5a28);sfx.clack();
+  floatText('PLUNDER',e.pos.x,1.8,e.pos.z,'#ffd86a');}
+ else if(e.t==='burrower'){ // R13: it comes apart in the open — chitin shards and a heap of dirt
+  burst(puffs,e.pos.x,0.5,e.pos.z,18,{r:0.4,g:0.33,b:0.24,sp0:1.4,sp1:5,sz0:2.2,sz1:5,l0:0.3,l1:0.65,grav:7});
+  burst(sparks,e.pos.x,0.6,e.pos.z,16,{r:1.4,g:1.1,b:0.6,sp0:2,sp1:6,sz0:1.4,sz1:3.6,l0:0.2,l1:0.5,grav:8});
+  splat(e.pos.x,e.pos.z,e.contactR*2.4,0x6b5236);sfx.clack();}
  else if(e.t==='colossus'||e.t==='golem'){
   burst(puffs,e.pos.x,1.2,e.pos.z,26,{r:0.6,g:0.55,b:0.45,sp0:2,sp1:7,sz0:3,sz1:6,l0:0.5,l1:1.0,grav:5});
   splat(e.pos.x,e.pos.z,3.4,0xd8cdb0);shake=Math.max(shake,1.0);}
@@ -2797,7 +3130,8 @@ function killEnt(e){
  const alive=ents.reduce((s,x)=>s+(x.dead?0:1),0);
  // R9: wave cleared? the floor cracks open and the next company climbs out
  if(alive===0&&!LV.cleared&&!LV.wavePend&&LV.wave<LV.waves.length-1){
-  LV.wavePend=true;LV.wave++;LV.grace=1.1;
+  // R13: the pincer companies arrive from around you, so the breather between waves is longer
+  LV.wavePend=true;LV.wave++;LV.grace=1.1+LV.wave*0.35;
   const bonus=Math.round((25+LV.wave*15)*MOD.gold);LV.gold+=bonus;LV.waveGold+=bonus;
   sfx.wave();shake=Math.max(shake,0.55);
   banner('WAVE '+(LV.wave+1)+' OF '+LV.waveMax,1500);
@@ -2874,7 +3208,7 @@ function bossPhase2(e){
 /* ---------- enemy AI ---------- */
 const tmpV=new THREE.Vector3(),qTmp=new THREE.Quaternion(),UPV=new THREE.Vector3(0,1,0);
 // R6: melee families that participate in ring discipline; archers and hexers kite on purpose
-const MELEE_HOLD=['slime','slimeking','skeleton','knight','wraith','bomber','golem','colossus','bulwark','splitter'];
+const MELEE_HOLD=['slime','slimeking','skeleton','knight','wraith','bomber','golem','colossus','bulwark','splitter','mimic','burrower'];
 let AGGRO=0,AGGRO_MAX=2;
 function countAggro(){
  // depth 1 sends ONE attacker at a time — the opening minutes teach, not punish
@@ -2889,6 +3223,11 @@ function updateEnt(e,dt){
  if(e.spawnT>0){e.spawnT-=dt;const s=1-Math.max(0,e.spawnT)/0.9;e.m.scale.setScalar(Math.max(0.01,s));
   if(e.spawnT<=0){e.m.scale.setScalar(1);burst(puffs,e.pos.x,0.4,e.pos.z,7,{r:0.3,g:0.28,b:0.26,sp0:1,sp1:2.5,sz0:2.2,sz1:4.4,l0:0.3,l1:0.5,grav:2});}
   return;}
+ // R13: the elite crown and rune ring turn, and pulse harder while it is winding up
+ {const af=e.m.userData.affix;
+  if(af){af.aura.rotation.z+=dt*(e.tel>0?5.5:1.5);
+   af.aura.material.opacity=(0.26+0.14*Math.sin(nowT*0.006+e.hop))*(e.tel>0?1.5:1);
+   af.crown.rotation.z+=dt*2.4;}}
  if(e.flash>0){e.flash-=dt;if(e.flash<=0&&e.tel<=0)setTint(e,null);}
  if(e.stagger>0)e.stagger-=dt;
  // statuses: chill slows, burn ticks, an enraged boss winds up faster
@@ -3122,6 +3461,100 @@ function updateEnt(e,dt){
     burst(sparks,c.x,1,c.z,14,{r:0.4,g:1.3,b:0.9,sp0:1,sp1:4,sz0:1.4,sz1:3.4,l0:0.2,l1:0.5,grav:1});}
    else e.blinkCd=1;}
   if(e.blinkCd>0)e.blinkCd-=dt;
+ }else if(t==='spitter'){ // R13: the bile toad. It never closes: it shells the floor you stand on.
+  e.hop+=dt*2;
+  if(pd<5.5){const s=steer(e,-ux,-uz,pd);mvx=s[0]*e.spd;mvz=s[1]*e.spd;}
+  else if(pd>10.5){const s=steer(e,ux,uz,pd);mvx=s[0]*e.spd*0.6;mvz=s[1]*e.spd*0.6;}
+  else{mvx=-uz*e.spd*0.5;mvz=ux*e.spd*0.5;}
+  e.m.rotation.y=Math.atan2(ux,uz);
+  const ud=e.m.userData;
+  if(ud.throat){const k=e.tel>0?0.35+0.7*(1-e.tel/e.telMax):0.16;
+   ud.throat.scale.setScalar(k);ud.throat.material.color.setHex(e.tel>0?0xe4ff70:0x86c030);}
+  if(ud.maw)ud.maw.scale.y+=(((e.tel>0)?1.5:1)-ud.maw.scale.y)*Math.min(1,dt*10);
+  if(ud.hexGlow)ud.hexGlow.material.opacity=0.10+0.06*Math.sin(e.hop*3)+(e.tel>0?0.12:0);
+  if(e.tel<=0&&e.atkCd<=0&&pd<13&&GLOBS<4){
+   e.atkCd=rnd(3.6,5.2);sfx.tele();e.telColor=0xa8e040;e.tel=0.72;e.telMax=0.72;e.pending='glob';GLOBS++;
+   // the ring shows where the bile will LAND: the answer is to step out of it, not to panic
+   const lead=e.elite&&e.elite.id==='frenzied'?1.5:0.9;
+   const lx=clamp(P3.pos.x+ux*lead,-room.hx+1,room.hx-1),lz=clamp(P3.pos.z+uz*lead,-room.hz+1,room.hz-1);
+   e.groundAt={x:lx,z:lz};
+   e.mark=groundMark(lx,lz,4.2,0xa8e040,0.72);e.mark.owned=true;
+  }
+ }else if(t==='mimic'){ // R13: the chest. Furniture until you are inside its reach.
+  const ud=e.m.userData;
+  if(e.disguised){
+   mvx=0;mvz=0;e.hop+=dt;
+   e.m.rotation.y+=Math.sin(e.hop*0.9)*0.001;
+   if(ud.gold)ud.gold.children.forEach((c,i)=>{c.position.y=0.02+Math.sin(e.hop*2+i)*0.02;});
+   if(pd<2.6||e.flash>0){ // sprung — a hair inside slash reach, so you can always bait it safely
+    e.disguised=false;e.state='screech';e.st=0.45;sfx.screech();
+    if(ud.inn)ud.inn.visible=true;if(ud.gold)ud.gold.visible=false;
+    if(ud.tongue)ud.tongue.visible=true;
+    if(ud.lid)ud.lid.rotation.x=-2.0;
+    burst(sparks,e.pos.x,0.7,e.pos.z,18,{r:1.4,g:1.1,b:0.4,sp0:2,sp1:6,sz0:1.4,sz1:3.6,l0:0.2,l1:0.5,grav:6});
+    burst(puffs,e.pos.x,0.5,e.pos.z,10,{r:0.4,g:0.3,b:0.2,sp0:1,sp1:4,sz0:2.2,sz1:4.6,l0:0.3,l1:0.6,grav:2});
+    floatText('NOT A CHEST',e.pos.x,1.7,e.pos.z,'#ffb060');
+    shake=Math.max(shake,0.4);hitstop=Math.max(hitstop,0.05);LV.score+=60;}
+  }else if(e.state==='screech'){
+   e.st-=dt;mvx=0;mvz=0;
+   if(ud.lid)ud.lid.rotation.x=-2.0+Math.sin(e.st*30)*0.12;
+   e.m.rotation.y=Math.atan2(ux,uz);
+   if(e.st<=0){e.state='walk';e.atkCd=1.0;}
+  }else if(e.state==='lunge'){
+   e.st-=dt;mvx=e.dir.x*13;mvz=e.dir.y*13;
+   if(ud.tongue)ud.tongue.scale.z=1+Math.sin(e.st*22)*0.35;
+   if(Math.random()<dt*24)burst(puffs,e.pos.x,0.2,e.pos.z,1,{r:0.32,g:0.26,b:0.2,sp0:0.5,sp1:2,sz0:2,sz1:4,l0:0.2,l1:0.4,grav:2});
+   if(e.st<=0){e.state='walk';e.atkCd=1.8;}
+  }else{
+   const s=steer(e,ux,uz,pd);
+   if(pd>1.9){mvx=s[0]*e.spd;mvz=s[1]*e.spd;}
+   else if(e.atkCd<=0&&e.tel<=0){e.state='wind';e.telColor=0xff4a30;e.tel=0.4;e.telMax=0.4;e.pending='lunge';
+    e.mark=groundMark(e.pos.x+ux*1.9,e.pos.z+uz*1.9,3.4,0xff5030,0.4);e.mark.owned=true;}
+   if(ud.lid)ud.lid.rotation.x+=(-1.5-ud.lid.rotation.x)*Math.min(1,dt*8);
+  }
+  if(!e.disguised)e.m.rotation.y=e.state==='lunge'?Math.atan2(e.dir.x,e.dir.y):Math.atan2(ux,uz);
+ }else if(t==='burrower'){ // R13: it dives, runs under the stone, and erupts beneath you.
+  const ud=e.m.userData;
+  if(e.state==='buried'){
+   // underground: it is a mound of torn earth, not a target
+   e.buryT-=dt;
+   const dx=P3.pos.x-e.pos.x,dz=P3.pos.z-e.pos.z,d=Math.hypot(dx,dz)||1;
+   const sp=e.spd*1.9;
+   e.pos.x+=dx/d*sp*dt;e.pos.z+=dz/d*sp*dt;
+   e.m.rotation.y=Math.atan2(dx/d,dz/d);
+   e.m.position.y=-0.66;e.m.scale.y=0.5;
+   if(ud.snout)ud.snout.visible=false;
+   if(Math.random()<dt*44)burst(puffs,e.pos.x+rnd(-0.4,0.4),0.1,e.pos.z+rnd(-0.4,0.4),1,
+    {r:0.34,g:0.28,b:0.22,sp0:0.4,sp1:1.8,sz0:1.8,sz1:3.6,l0:0.2,l1:0.45,grav:1.6});
+   if(Math.random()<dt*20)sparks.spawn(e.pos.x,0.08,e.pos.z,rnd(-0.5,0.5),rnd(0.4,1.4),rnd(-0.5,0.5),1.2,0.8,0.3,rnd(0.7,1.5),rnd(0.4,1.0),3);
+   if(d<1.5||e.buryT<=0){
+    e.state='erupt';e.st=0.3;sfx.hit();shake=Math.max(shake,0.5);
+    e.m.position.y=0;e.m.scale.y=1;if(ud.snout)ud.snout.visible=true;
+    burst(puffs,e.pos.x,0.2,e.pos.z,20,{r:0.4,g:0.33,b:0.25,sp0:2,sp1:7,sz0:2.4,sz1:5.4,l0:0.35,l1:0.8,grav:7});
+    burst(sparks,e.pos.x,0.3,e.pos.z,20,{r:1.5,g:1.1,b:0.6,sp0:3,sp1:8,sz0:1.4,sz1:3.6,l0:0.2,l1:0.5,grav:8});
+    spawnWave(e.pos.x,e.pos.z);splat(e.pos.x,e.pos.z,2.2,0x6b5236);
+    if(Math.hypot(P3.pos.x-e.pos.x,P3.pos.z-e.pos.z)<3.0)damagePlayer(e.pos.x,e.pos.z);}
+   e.m.position.x=e.pos.x;e.m.position.z=e.pos.z;
+   const hbB=e.m.userData.hpbar;if(hbB)hbB.bg.visible=false;
+   return;                          // buried: no contact damage, no separation, no wind-down
+  }
+  if(e.state==='erupt'){
+   e.st-=dt;mvx=0;mvz=0;
+   if(ud.spiral)ud.spiral.rotation.z+=dt*22;
+   if(e.st<=0){e.state='walk';e.digCd=rnd(3.4,5.8);}
+  }else{
+   const s=steer(e,ux,uz,pd);mvx=s[0]*e.spd;mvz=s[1]*e.spd;
+   e.m.rotation.y=Math.atan2(ux,uz);
+   if(ud.spiral)ud.spiral.rotation.z+=dt*6;
+   if(ud.claws)for(let i=0;i<ud.claws.length;i++)ud.claws[i].rotation.x=Math.sin(e.hop*7+i*Math.PI)*0.4;
+   e.hop+=dt;
+   e.digCd-=dt;
+   if(e.digCd<=0&&pd<11&&e.tel<=0){
+    e.telColor=0xc08a30;e.tel=0.55;e.telMax=0.55;e.pending='burrow';   // NOT 'dive' — the bat owns that
+    e.mark=groundMark(e.pos.x,e.pos.z,2.8,0xc08a30,0.55);e.mark.owned=true;
+    hint('IT IS GOING UNDER — DO NOT STAND STILL',1200);}
+  }
+  e.m.scale.y+=((e.state==='erupt'?1.14:1)-e.m.scale.y)*Math.min(1,dt*7);
  }else if(t==='colossus'){
   // three attacks in rotation: bone nova, raise the dead, and a sweeping charge
   if(e.state==='sweep'){
@@ -3218,6 +3651,17 @@ function onTelDone(e){
   HEXES+=3;
  for(let i=-1;i<=1;i++)fireBolt(e.pos.x,e.pos.z,e.pos.x+Math.sin(base+i*0.36)*10,e.pos.z+Math.cos(base+i*0.36)*10,8.6,true);
   burst(sparks,e.pos.x,1.2,e.pos.z,12,{r:1.2,g:0.4,b:1.6,sp0:1,sp1:3.5,sz0:1.4,sz1:3.2,l0:0.2,l1:0.45,grav:1});
+ }else if(p==='glob'){
+  const g=e.groundAt||{x:P3.pos.x,z:P3.pos.z};
+  fireGlob(e.pos.x+ux0(e)*0.4,e.pos.z+uz0(e)*0.4,g.x,g.z);sfx.spit();
+  burst(sparks,e.pos.x+ux0(e)*0.5,0.9,e.pos.z+uz0(e)*0.5,8,{r:0.8,g:1.5,b:0.3,sp0:1,sp1:3,sz0:1.2,sz1:2.8,l0:0.15,l1:0.35,grav:3});
+  // a frenzied elite shells the room twice
+  if(e.elite&&e.elite.id==='frenzied'){const g2={x:clamp(g.x+rnd(-3,3),-room.hx+1,room.hx-1),z:clamp(g.z+rnd(-3,3),-room.hz+1,room.hz-1)};
+   after(0.45,()=>{if(mode==='play'&&!e.dead)fireGlob(e.pos.x,e.pos.z,g2.x,g2.z);});}
+ }else if(p==='burrow'){
+  e.state='buried';e.buryT=2.4;sfx.dig();
+  burst(puffs,e.pos.x,0.15,e.pos.z,16,{r:0.36,g:0.3,b:0.24,sp0:1,sp1:4,sz0:2.2,sz1:4.6,l0:0.3,l1:0.6,grav:5});
+  burst(sparks,e.pos.x,0.1,e.pos.z,10,{r:1.1,g:0.85,b:0.5,sp0:1,sp1:4,sz0:1.2,sz1:3,l0:0.15,l1:0.4,grav:7});
  }else if(p==='claw'){e.state='claw';e.st=0.26;e.dir.set(Math.sin(e.m.rotation.y),Math.cos(e.m.rotation.y));sfx.tele();}
  else if(p==='boom'){FUSING=Math.max(0,FUSING-1);bombBlast(e);if(!e.dead){e.hp=0;killEnt(e);}}
  else if(p==='raise'){
@@ -3281,7 +3725,7 @@ const camTarget=new THREE.Vector3(),camPos=new THREE.Vector3(),lookAt=new THREE.
 // blades and bone have volume again, and the room is framed by pulling the aim point back.
 const camDir=new THREE.Vector3(0,0.79,0.86).normalize();
 let menuAng=0.6;
-const camFocus={x:0,z:0,e:0};
+const camFocus={x:0,z:0,e:0,q:0};
 // R11: where the knight sits in the frame. He used to live at ~72% down the screen with a third of
 // the frame being bare floor below him; the fight is the subject, so he sits lower-middle and the
 // arena fills what is left. The screen-space solver below keeps him inside this box.
@@ -3364,7 +3808,11 @@ function updateCam(dt){
     two thirds empty floor. The lens comes in and drops to 47 deg, and a small solver then moves
     the aim point so the knight lands inside a box in the middle of the frame — the room clamp only
     wins when he is actually against a wall. */
- const dist=8.85+Math.max(0,(room.hx-11))*0.72+Math.max(0,(room.hz-8))*1.05+camFocus.e-camPush;
+ /* R13: a quiet room used to hold the lens at full distance, so the moment between waves was the
+    emptiest frame in the game — 40% of it bare floor. With nothing to frame the lens now comes IN
+    and sits low over the knight; it pulls back the instant a foe exists. */
+ camFocus.q+=((_fn===0?1:0)-camFocus.q)*Math.min(1,dt*2.2);
+ const dist=(8.85-camFocus.q*1.5)+Math.max(0,(room.hx-11))*0.72+Math.max(0,(room.hz-8))*1.05+camFocus.e-camPush;
  camDist=dist;
  camTarget.set(P3.pos.x+lx*0.5+camFocus.x,0,P3.pos.z+lz*0.5+camFocus.z-0.9);
  camTarget.x=clamp(camTarget.x,-room.hx+3.0,room.hx-3.0);
@@ -3430,7 +3878,7 @@ function updateCam(dt){
 let last=performance.now(),nowT=performance.now(),avgMs=16,usePlain=false;
 function loop(){
  requestAnimationFrame(loop);
- nowT=performance.now();const rawMs=nowT-last;last=nowT;
+ nowT=performance.now();const rawMs=nowT-last;last=nowT;window.DBG._dt=rawMs/1000;
  avgMs+= (Math.min(200,rawMs)-avgMs)*0.05;
  let dt=Math.min(0.033,rawMs/1000);
  const playing=mode==='play';
@@ -3519,6 +3967,7 @@ function loop(){
   }
   runTimers(dt);
   updateHazards(dt);
+  updateGlobs(dt);updatePools(dt);   // R13: bile in the air, acid on the floor
   // enemies
   countAggro();
   for(const e of ents)updateEnt(e,dt);
@@ -3549,7 +3998,9 @@ function loop(){
   // pickups
   for(const p of pickups){if(p.life<=0)continue;
    p.life-=dt;p.spin+=dt*6;
-   p.mesh.rotation.y=p.spin;p.mesh.rotation.z=0.5;
+   /* R13: coins used to lie flat with a fixed tilt — yellow ellipses on the stone. They spin on
+      their own axis now, so an edge catches the torchlight as it goes round. */
+   p.mesh.rotation.set(Math.PI*0.42,p.spin*2.4,p.spin*0.7);
    const d=Math.hypot(P3.pos.x-p.mesh.position.x,P3.pos.z-p.mesh.position.z);
    const MR=4.2*MOD.mag;
    if(d<MR){ // magnet
@@ -3650,7 +4101,7 @@ window.DBG={
  swing:()=>{tryAttack();},
  dash:()=>{tryDash();},
  pause:()=>{if(mode==='play')pauseGame();else if(mode==='pause')resumeGame();},
- foes:()=>ents.filter(e=>!e.dead).map(e=>e.t+'@'+e.pos.x.toFixed(1)+','+e.pos.z.toFixed(1)+(e.spawnT>0?' SPAWN':'')+(e.tel>0?' TEL':'')).join(' | '),
+ foes:()=>ents.filter(e=>!e.dead).map(e=>e.t+'@'+e.pos.x.toFixed(1)+','+e.pos.z.toFixed(1)+(e.spawnT>0?' SPAWN':'')+(e.tel>0?' TEL'+e.tel.toFixed(2):'')+' '+e.state+(e.disguised?' HID':'')+(e.elite?' ELITE:'+e.elite.id:'')).join(' | '),
  fps:()=>Math.round(1000/Math.max(1,avgMs))+' fps',
  nobloom:()=>{bloom.enabled=false;},
  plain:()=>{usePlain=true;},
@@ -3694,6 +4145,10 @@ window.DBG={
   },60);
   return 'on';
  },
+ spawn:(t,el)=>{const e=spawnEnemy(t,P3.pos.x+Math.sin(P3.yaw)*3.4,P3.pos.z+Math.cos(P3.yaw)*3.4,LV.hpMul,LV.spdMul,0,el===undefined?0:el);LV.total++;return e.t;},
+ spawnAll:()=>{['spitter','mimic','burrower'].forEach((t,i)=>spawnEnemy(t,P3.pos.x+(i-1)*3.0,P3.pos.z-4.5,LV.hpMul,LV.spdMul,0));return 'ok';},
+ elites:()=>{['frenzied','warden','volatile'].forEach((id,i)=>{const e=spawnEnemy(['skeleton','knight','bulwark'][i],P3.pos.x+(i-1)*2.6,P3.pos.z-3.2,LV.hpMul,LV.spdMul,0,id);});return 'ok';},
+ dbg:()=>{const e=ents.find(x=>x.t==='burrower'&&!x.dead);return e?JSON.stringify({tel:e.tel,st:e.state,sp:e.spawnT,sg:e.stagger,dead:e.dead,sc:e.m.scale.y,mode:mode,dt:DBG._dt}):'none';},
  st:()=>'mode '+(mode==='play'?'over 0':mode+' 1')+' lvl '+(LV.idx+1)+' hp '+P3.hp+' left '+ents.filter(e=>!e.dead).length+
   ' gold '+LV.gold+' hits '+LV.hits+' t '+LV.time.toFixed(1)+' fps '+Math.round(1000/Math.max(1,avgMs))+' wave '+(LV.wave+1)+'/'+LV.waveMax+' score '+LV.score,
  auto:(on,level)=>{if(!on)return window.DBG.bot(false);
