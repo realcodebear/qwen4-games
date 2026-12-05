@@ -122,7 +122,7 @@
   #trick.ready #trickDeg{color:#b6ffd8;text-shadow:0 4px 0 #06543a,0 0 30px rgba(120,255,200,.95)}
   #trick.ready #trickSub{color:#8affd0}
 
-  #banner{position:absolute;left:50%;top:27%;transform:translateX(-50%);text-align:center;opacity:0;
+  #banner{position:absolute;left:50%;top:17%;transform:translateX(-50%);text-align:center;opacity:0;
     transition:opacity .22s,transform .45s cubic-bezier(.2,1.8,.4,1)}
   #banner.on{opacity:1;transform:translateX(-50%) scale(1)}
   #banner .b1{font-size:11px;letter-spacing:.42em;color:#eafcff;font-weight:800;text-transform:uppercase;
@@ -461,10 +461,10 @@ composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.20, 0.55, 0.96);
 composer.addPass(bloom);
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uWarm: { value: 0.5 }, uVig: { value: 0.9 }, uChroma: { value: 0 }, uFlash: { value: 0 }, uSpeed: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, uWarm: { value: 0.5 }, uVig: { value: 0.9 }, uChroma: { value: 0 }, uFlash: { value: 0 }, uSpeed: { value: 0 }, uTime: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} ',
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float uWarm,uVig,uChroma,uFlash,uSpeed; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float uWarm,uVig,uChroma,uFlash,uSpeed,uTime; varying vec2 vUv;
     void main(){
       vec2 uv=vUv; vec2 d=uv-0.5;
       float ca=uChroma*0.004;
@@ -491,6 +491,18 @@ const GradeShader = {
       c = clamp(c, 0.0, 4.0);
       c = mix(c, c*c*(3.0-2.0*c)*1.06, 0.34);
       c += uFlash*vec3(1.0,0.98,0.92);
+      /* speed streaks: thin bright lines ripping outward from the vanishing point. Radial blur
+         alone reads as softness; the streaks read as SPEED, and they only appear once you are
+         pushing hard so a lazy ride stays clean. */
+      if(uSpeed > 0.01){
+        float ang = atan(d.y, d.x);
+        float rr = fract(sin(floor(ang*44.0)*91.7)*43758.5453);
+        float ph = fract(rr + uTime*(0.7+rr*0.9));
+        // only the outer ring, only below the horizon, only when you are really driving
+        float ring = smoothstep(0.46,0.95,r) * smoothstep(0.62,0.10,vUv.y);
+        float streak = smoothstep(0.80,1.0, 1.0-abs(ph-0.5)*2.0) * ring * uSpeed;
+        c += vec3(0.80,0.92,1.0)*streak*0.22;
+      }
       float v=1.0-uVig*dot(d,d)*0.95;
       gl_FragColor=vec4(c*v,1.0);
     }`
@@ -2335,8 +2347,11 @@ function updateTrickHud() {
 function updatePlayer(dt) {
   const L = G.lv;
   if (G.inv > 0) G.inv -= dt;
-  if (G.comboT > 0) { G.comboT -= dt; if (G.comboT <= 0 && G.combo > 1) { G.combo = 1; popText('combo lost', '#bfe4f2'); } }
-  if (G.chainT > 0) { G.chainT -= dt; if (G.chainT <= 0 && G.chain > 1) { G.chain = 1; popText('chain dropped', '#bfe4f2'); } }
+  /* R10: a floating "combo lost" over the middle of the screen every 3 s was pure noise —
+     it read as a bug, it sat on top of the trick readout, and it fired while you were mid-air.
+     The combo chip now just fades out on its own and the HUD flashes red for a moment. */
+  if (G.comboT > 0) { G.comboT -= dt; if (G.comboT <= 0 && G.combo > 1) { G.combo = 1; comboDrop(); } }
+  if (G.chainT > 0) { G.chainT -= dt; if (G.chainT <= 0 && G.chain > 1) { G.chain = 1; comboDrop(); } }
   if (G.wipe > 0) {
     G.wipe -= dt;
     bodyG.rotation.x -= dt * 7.5; bodyG.rotation.z += dt * 5.0;
@@ -2654,15 +2669,21 @@ function animateWorldObjs(t, dt) {
     for (const o of pools[k]) {
       if (!o.on) continue;
       const m = o.mesh;
-      // anything that has passed the rider is about to fly THROUGH the lens (the chase cam
-      // sits 7 m back): cull it just behind the rider instead of letting it fill the screen
-      if (o.z < camPos.z + 7.5) { m.visible = false; continue; }
+      /* R10: a rock that drifts past the rider used to sit right on the lens and render as a
+         giant dark polygon across the bottom of the frame. Cull on true 3D distance from the
+         camera, not just z, so nothing ever fills the screen behind you. */
+      const cdx = o.x - camPos.x, cdz = o.z - camPos.z, cdy = (o.y || 0) - camPos.y;
+      if (o.z < camPos.z + 6.0 || (cdx * cdx + cdz * cdz + cdy * cdy) < 42) { m.visible = false; continue; }
       m.visible = true;
       if (o.fp !== undefined) o.y = waveYAt(o.fp, o.z) + (o.lift || 0);
       m.position.set(o.x, o.y, o.z);
       if (k === 'shell') {
         const c = m.userData.core;
-        c.rotation.y += dt * 2.4; c.rotation.z = Math.sin(t * 2 + o.ph) * 0.4;
+        /* R10: the shell used to spin around Y, which showed the same dome from every angle and
+           read as a yellow blob at range. It now stands the fan UP and rolls it, so the
+           silhouette flickers between fan and edge and it reads as a shell. */
+        c.rotation.x = -1.15 + Math.sin(t * 1.6 + o.ph) * 0.12;
+        c.rotation.y += dt * 1.5; c.rotation.z = Math.sin(t * 2 + o.ph) * 0.4;
         m.position.y += Math.sin(t * 3 + o.ph) * 0.18;
         m.children[1].scale.setScalar((2.0 + Math.sin(t * 5 + o.ph) * 0.25) * clamp(0.4 + o.z * 0.045, 0.4, 1));
       } else if (k === 'rock') {
@@ -2728,7 +2749,7 @@ function animateWorldObjs(t, dt) {
 
 /* ======================= 14. camera ======================= */
 const camPos = new THREE.Vector3(6, 8, -12), camLook = new THREE.Vector3(0, 3, 8);
-let camFov = 62;
+let camFov = 62, camState = 1, snapCam = false;
 function updateCamera(dt, real) {
   if (window.__freeCam) {
     const f = window.__freeCam;
@@ -2741,31 +2762,36 @@ function updateCamera(dt, real) {
   /* LOW BOARD CAM: the lens sits just above the rider's helmet, only a few metres back.
      Everything is rider-relative, never crest-relative, so the wall always towers over you
      and the beach sits over the lip instead of being a thumbnail on the horizon. */
-  let dist = 7.6, h = 3.5, side = 4.3, ahead = 24.0, side2 = -1.1, fov = 64, up = 3.5, over = 0.0, maxDrop = 3.4;
+  /* R10 RE-RIG: the old rig stood 7.6 m back, 4.3 m outboard and 3.5 m up, which put the rider
+     at 65% across the frame and the wave a thin white line on the horizon. The camera is now
+     close behind the board and almost over the rider's shoulder: the rider is big, the wall
+     rises beside them and the near field is water you can read. */
+  let dist = 5.2, h = 1.85, side = 3.6, ahead = 18.0, side2 = -1.2, fov = 60, up = 2.1, over = 0.0, maxDrop = 3.4;
   /* the rig backs off the wall as you ride high: at fp 0.9 the camera used to sit almost inside
      the face and the wave filled the frame as one flat teal sheet. Pulling out and up shows the
      crest silhouette, the beach over the lip and the whole profile of the wave. */
   const hi = clamp((G.fp - 0.34) / 0.42, 0, 1);
   const hN = clamp(waveHAt(0) / Math.max(1, G.lv.wave), 0.26, 1.35);
   const big = (hN - 0.72) * 2.4;                       // in a set the rig has to stand further back
-  if (dist > 6) {
-    dist += hi * 2.6 + big; side += hi * 1.9 + big * 1.25;
-    h += hi * 1.1 + big * 1.5; up += hi * 1.3 + big * 1.6; ahead += hi * 4.0; fov += hi * 5;
+  if (dist > 4) {
+    dist += hi * 1.5 + big * 0.8; side += hi * 1.1 + big * 0.9;
+    h += hi * 0.7 + big * 1.1; up += hi * 0.8 + big * 1.2; ahead += hi * 2.4; fov += hi * 5;
   }
-  // aerial: swing wide and low, look back up at the rider against the sky so height reads
-  // in the air the rig drops to the water and looks UP: the height and the rotation read
-  // against the sky instead of being a small doll on a big sheet of water
+  /* aerial: the old rig dropped to the water and looked UP, which threw the rider off the top
+     edge of the frame. Now it pulls back, stays level with the launch and keeps the rider in
+     the middle third with water below and sky above, so height and rotation both read. */
   if (G.air) {
-    dist = 6.2 + Math.min(3.0, Math.max(0, G.y - waveY(G.fp)) * 0.34); h = -0.5; side = 2.2;
-    ahead = 6.0; side2 = -1.4; fov = 76; up = 1.2; over = 0.0; maxDrop = 16;
+    const rise = Math.max(0, G.y - waveY(G.fp));
+    dist = 7.4 + Math.min(3.4, rise * 0.30); h = 0.9; side = 3.0;
+    ahead = 12.0; side2 = -1.6; fov = 70; up = -0.4; over = 0.0; maxDrop = 22;
   }
-  if (G.tube > 0) { dist = 4.4; h = 0.55; side = 0.8; ahead = 17.0; side2 = -3.0; fov = 58; up = 0.4; over = 0; maxDrop = 2.4; }
-  if (G.wipe > 0) { dist = 8.0; h = 2.0; side = 2.4; ahead = 4.0; side2 = -1.6; fov = 64; up = 1.9; over = 0; maxDrop = 6; }
+  if (G.tube > 0) { dist = 4.2; h = 0.5; side = 0.7; ahead = 15.0; side2 = -2.2; fov = 56; up = 0.4; over = 0; maxDrop = 2.4; }
+  if (G.wipe > 0) { dist = 6.4; h = 2.2; side = 2.6; ahead = 6.0; side2 = -1.4; fov = 62; up = 1.6; over = 0; maxDrop = 6; }
   if (G.state === 'menu') {
     // slow cinematic drift so the beach, the wave and the rider all get seen
     const a = Math.sin(G.t * 0.13);
-    dist = 9.6 + a * 1.6; h = 3.4 + a * 0.8; side = 5.0 + a * 1.4;
-    ahead = 14.0; side2 = -5.0; fov = 62; up = 1.6;
+    dist = 8.4 + a * 1.4; h = 3.0 + a * 0.7; side = 4.2 + a * 1.2;
+    ahead = 12.0; side2 = -4.0; fov = 60; up = 1.4;
   }
   // swing the rig outboard to lead the carve — makes turning read
   const lead = clamp(G.fpV * 1.9, -1, 1);
@@ -2773,20 +2799,30 @@ function updateCamera(dt, real) {
   // pump hard and the rig drifts back a metre and the lens opens up: speed you can feel
   const push = clamp((G.spd - G.lv.baseSpeed) * 0.30, -0.6, 2.4);
   dist += push; fov += clamp((G.spd - G.lv.baseSpeed) * 1.5, -4, 12);
-  const k = 1 - Math.exp(-real * (G.tube > 0 ? 9 : 6.0));
+  /* the rig snaps almost instantly when the state changes (launch, tube, wipeout) and eases the
+     rest of the time: a 6/s lerp left the rider hanging off the top of the frame for the first
+     half-second of every aerial while the lens was still down on the water. */
+  const k = 1 - Math.exp(-real * (G.tube > 0 ? 12 : G.air || G.wipe > 0 ? 15 : 6.0));
+  // hard cut into a new camera state so the first frame of an aerial is already framed
+  const st = G.air ? 2 : G.wipe > 0 ? 3 : G.tube > 0 ? 4 : 1;
+  if (st !== camState) { camState = st; if (st !== 1) snapCam = true; } else camState = st;
   const crestY = waveY(1) - 0.3;
   // a metre and a half above the rider's boots: the crest is then 4-6 m ABOVE the lens
-  let ty = G.tube > 0 ? py + h : G.air ? waveY(G.fp) + 1.9 + Math.min(4.2, (py - waveY(G.fp)) * 0.42)
+  /* in the air the lens CLIMBS WITH THE RIDER (it used to stay down on the water, which threw
+     the rider off the top edge of the frame) and then looks very slightly down, so you see
+     both the sky you have left and the water you are falling back to. */
+  let ty = G.tube > 0 ? py + h : G.air ? Math.max(waveY(G.fp) + 1.0, py - 0.9)
     : G.wipe > 0 ? py + 0.9 + h : py + h + (crestY - py) * 0.055;
   ty = Math.min(ty, crestY + (G.air ? 7.0 : 2.0), py + maxDrop);   // never float absurdly above a monster set
   ty = Math.max(ty, waveY(clamp((px + side - LIP_X) / FACE_W, 0, 1)) + 1.15);
   // never let the camera end up inside the curl: keep it clear of the lip's forward throw
   const tx = Math.max(px + side, LIP_X + 4.2), tz = -dist;
-  camPos.x = lerp(camPos.x, tx, k); camPos.y = lerp(camPos.y, ty, k); camPos.z = lerp(camPos.z, tz, k);
+  const k2 = snapCam ? 1 : k; snapCam = false;
+  camPos.x = lerp(camPos.x, tx, k2); camPos.y = lerp(camPos.y, ty, k2); camPos.z = lerp(camPos.z, tz, k2);
   // in the air the look target drops toward the water so the rider climbs through the frame
-  const airLift = G.air ? Math.min(3.6, Math.max(0, py - waveY(G.fp)) * 0.46) : 0;
+  const airLift = G.air ? Math.min(1.0, Math.max(0, py - waveY(G.fp)) * 0.13) : 0;
   const lx = px + side2, ly = py + up - airLift, lz = ahead;
-  camLook.x = lerp(camLook.x, lx, k); camLook.y = lerp(camLook.y, ly, k); camLook.z = lerp(camLook.z, lz, k);
+  camLook.x = lerp(camLook.x, lx, k2); camLook.y = lerp(camLook.y, ly, k2); camLook.z = lerp(camLook.z, lz, k2);
   // never dip into the wave face
   const camFp = clamp((camPos.x - LIP_X) / FACE_W, -0.2, 1.2);
   const minY = waveY(clamp(camFp, 0, 1)) + 1.25;
@@ -2940,6 +2976,14 @@ function popText(txt, col) {
   d.style.left = (rnd(-90, 90)) + 'px';
   elPops.appendChild(d);
   setTimeout(() => d.remove(), 1100);
+}
+/* a soft red wash behind the score panel: the combo quietly expired, no floating text */
+let comboFlash = 0;
+function comboDrop() {
+  comboFlash = 1;
+  const chip = $('comboChip');
+  if (chip) { chip.style.transition = 'none'; chip.style.filter = 'saturate(0.2) brightness(0.7)';
+    setTimeout(() => { chip.style.transition = ''; chip.style.filter = ''; }, 240); }
 }
 let bannerT = 0;
 function banner(a, b) {
@@ -3287,6 +3331,7 @@ function frame(now) {
   G.flash = Math.max(0, G.flash - real * 2.6);
   elFlash.style.opacity = G.flash.toFixed(3);
   grade.uniforms.uFlash.value = G.flash * 0.5;
+  grade.uniforms.uTime.value = G.t;
   G.shake = Math.max(0, G.shake - real * 2.2);
   if (G.slowT > 0) { G.slowT -= real; if (G.slowT <= 0 && G.tube <= 0) G.timeScale = 1; }
   const ts = G.hitStop > 0 ? 0.06 : G.timeScale;
@@ -3427,7 +3472,13 @@ window.__surf = {
   fail: () => { G.lives = 1; wipeOut('test'); },
 };
 window.__T = { keys, launch, barrels, glare, bloom, grade, oceanUni, skyUni, renderer, scene, camera, sun, hemi, pMat, trail, surfer, bodyG, boardMesh, THREE, clouds, sky, sandMesh: () => sandMesh, ocean: () => ocean, lip: () => lip, lipMat, oceanMat, lipUni };
-window.__dbg = () => ({ x: surferX(), z: 0, camYaw: 0, penned: 0 });
+window.__dbg = () => ({ x: surferX(), z: 0, camYaw: 0, penned: 0, mode: G.state, dist: G.dist, lives: G.lives, score: G.score });
+/* test hook: jump the ride on / end a run from the console (used by shot.mjs walks) */
+window.__S = {
+  get st() { return { state: G.state, dist: G.dist, score: G.score, lives: G.lives, sec: G.secI, fp: G.fp, spd: G.spd }; },
+  jump(d) { G.dist = d; }, addScore(v) { G.score += v; }, end(win) { endRun(win !== false, 'test'); },
+  start(i) { startRun(i | 0); },
+};
 </script>
 </body>
 </html>
