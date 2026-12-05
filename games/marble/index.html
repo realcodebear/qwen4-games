@@ -514,6 +514,13 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
+/* round 20: shortest-arc angle interpolation (the hound turns, it does not spin) */
+const lerpAngle = (a, b, t) => {
+  let d = (b - a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return a + d * t;
+};
 const lerp = (a, b, t) => a + (b - a) * t;
 
 /* ================================================================= constants */
@@ -1662,6 +1669,31 @@ const LEVELS = [
     bumpers: [[11, 3]],
     checks: [[9, 9]],
   },
+  { // 69 — round 20: the hound that runs the BELTS, and a pack that herds ----------------
+    name: "The Hunt Check", tag: "belts, a cutter, a sealed cup", mech: "hounds ×3 · belts · gust · sealed cup",
+    hint: "the belts feed the dogs your speed — take the middle, break line, and take all three gems to open the cup",
+    /* Round 20's board and the new last word. Everything the cabinet has taught is
+       in one plate: two belts run you along fixed lines (fast, and predictable), a
+       gust rakes the middle lane sideways for free, and THREE dogs come off their
+       posts — two chasers on the belts' ends and one CUTTER that waits for the
+       pack-mate to commit. The cup in the far corner is sealed until all three gems
+       are yours, so you must cross the whole plate three times past animals that
+       are awake. Harder than 68 because the escape routes are the belts themselves,
+       and the belts are exactly what a cutter reads. */
+    start: [1, 1], goal: [11, 11], stars: [70, 118], pal: "rust", needGems: true, timeLimit: 150,
+    belts: [{ x: 0, z: 5, w: 13, h: 1, dir: [1, 0], speed: 3.2 }, { x: 7, z: 0, w: 1, h: 13, dir: [0, 1], speed: 3.0 }],
+    gusts: [{ x: 3, z: 9, dir: [1, 0], power: 9.5, r: 3.0, period: 2.8, phase: 0 }],
+    walls: [[4, 2, 1, 2], [9, 8, 1, 2], [2, 7, 2, 1]],
+    hounds: [
+      { x: 1, z: 3, speed: 3.0, leash: 5.4 },
+      { x: 11, z: 9, speed: 3.1, leash: 5.4 },
+      { x: 9, z: 2, speed: 3.3, leash: 6.4, cut: true },
+    ],
+    holes: [[6, 3], [3, 6], [9, 6], [6, 9], [2, 11], [11, 2]],
+    gems: [[1, 11], [11, 1], [6, 6]],
+    bumpers: [[4, 10]],
+    checks: [[1, 6]],
+  },
 ];
 /* --------------------------------------------------------------- renderer */
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -2625,6 +2657,9 @@ function planeWithHole(size, holeHalf) {
 }
 const HOLE_HALF = 8.75;
 const ROOM = new THREE.Group();
+/* round 20: the desk lamp's warm glint over the marble tray. The night boards
+   put it out with the rest of the room. */
+let roomGlint = null;
 scene.add(ROOM);
 {
   const desk = new THREE.Mesh(planeWithHole(150, HOLE_HALF), MAT.desk);
@@ -2817,6 +2852,7 @@ scene.add(ROOM);
     const glint = new THREE.PointLight("#ffbf80", 1.4, 7, 1.8);
     glint.position.set(11.2, 1.6, -3.6);
     ROOM.add(glint);
+    roomGlint = glint;   /* round 20: switched off on the night boards */
   }
 
 
@@ -3434,14 +3470,21 @@ function buildLevel(idx) {
      the tray genuinely invisible — you could not see a wall you were about to
      hit. It is now a real moonlit room: the lantern is the key, but there is
      enough fill that the maze reads. */
+  /* ROUND 20 · the lamp is OUT. R19 left the room at 20% key + 18% environment,
+     which after ACES tone mapping and bloom was a fully lit wooden plate with a
+     white blob on it — the one board that sells "night" looked like every other
+     board. The room and the desk now go almost black, the environment drops to a
+     whisper, and the ONLY light on the plate is the marble's own lantern, so the
+     maze is genuinely read in short bursts. */
   darkMode = !!L.dark;
-  const dim = darkMode ? 0.2 : 1;
-  for (const k in LIGHTS) LIGHTS[k].intensity = LIGHT_BASE[k] * (k === "hemi" ? (darkMode ? 0.3 : 1) : dim);
+  const dim = darkMode ? 0.055 : 1;
+  for (const k in LIGHTS) LIGHTS[k].intensity = LIGHT_BASE[k] * (k === "hemi" ? (darkMode ? 0.10 : 1) : dim);
   poolLight.intensity = LIGHT_BASE.pool * (darkMode ? 0 : 1);
-  scene.environmentIntensity = darkMode ? 0.18 : 0.30;
-  lantern.intensity = darkMode ? 46 : 0;
-  lantern.distance = darkMode ? 15 : 12;
-  lantern.decay = darkMode ? 1.25 : 1.55;
+  if (roomGlint) roomGlint.intensity = darkMode ? 0 : 1.4;
+  scene.environmentIntensity = darkMode ? 0.045 : 0.30;
+  lantern.intensity = darkMode ? 60 : 0;
+  lantern.distance = darkMode ? 13 : 12;
+  lantern.decay = darkMode ? 1.35 : 1.55;
 
   /* ---- board plate: square with circular holes + rectangular pits ---- */
   const shape = new THREE.Shape();
@@ -4481,17 +4524,20 @@ function buildLevel(idx) {
     shade.rotation.x = -Math.PI / 2; shade.position.y = 0.012; shade.scale.setScalar(0.78);
     g.add(shade);
     /* four-point star glint: the thing that says "gem" at any camera angle */
+    /* ROUND 20 · the glint and the halo used to be so hot that the faceted
+       crystal behind them was invisible: at board scale a gem read as a flat cyan
+       blob with a ring under it. They are now accents on a stone, not the stone. */
     const star = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: texHard, color: "#dffaff", transparent: true, opacity: 0.9,
+      map: texHard, color: "#dffaff", transparent: true, opacity: 0.5,
       blending: THREE.AdditiveBlending, depthWrite: false,
     }));
-    star.scale.setScalar(0.72); star.position.y = 0.5;
+    star.scale.setScalar(0.46); star.position.y = 0.56;
     g.add(star);
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: texGlow, color: "#6fdcff", transparent: true, opacity: 0.4,
+      map: texGlow, color: "#6fdcff", transparent: true, opacity: 0.2,
       blending: THREE.AdditiveBlending, depthWrite: false,
     }));
-    halo.scale.setScalar(1.15); halo.position.y = 0.46;
+    halo.scale.setScalar(0.8); halo.position.y = 0.46;
     g.add(halo);
     levelGroup.add(g);
     gemList.push({ x: gx, z: gz, mesh: g, crystal, ring, halo, star, taken: false, t: Math.random() * 6 });
@@ -4762,30 +4808,84 @@ function buildLevel(idx) {
      its leash it walks straight at it — so the only defence is geometry (shelves and
      corners break its line) and speed. The painted leash ring is the contract: the
      moment you are inside it, something is coming for you. */
-  const houndGeo = new THREE.SphereGeometry(0.48, 24, 16);
+  /* ROUND 20 · IT IS A DOG NOW, NOT A PEBBLE. R18's hound was one metal sphere with
+     a single amber stud on it: from the game camera, at board scale, on a board that
+     is already busy, it read as a spare marble lying on the plate — the scariest
+     thing in the cabinet was the least visible object in the frame. It is now a real
+     silhouette: a low iron body, a head with a snout, two pricked ears, four legs
+     that actually walk, a tail, and TWO eyes that glow hard enough to be seen on the
+     night board. The rig yaws into its heading and leans into the turn, so you can
+     read where it is going before it gets there. */
+  const houndGeo = new THREE.SphereGeometry(1, 20, 14);
+  const HOUND_FUR = new THREE.MeshPhysicalMaterial({
+    color: "#9a7048", metalness: 0.55, roughness: 0.44, envMapIntensity: 1.0, clearcoat: 0.3,
+  });
+  const HOUND_DARK = new THREE.MeshStandardMaterial({ color: "#3d2c1e", metalness: 0.35, roughness: 0.62 });
+  const HOUND_EYE = new THREE.MeshBasicMaterial({ color: "#ffca4a", toneMapped: false });
   for (const hd of L.hounds || []) {
     const hx = cellX(hd.x), hz = cellZ(hd.z);
     const leash = hd.leash || 5;
     const g = new THREE.Group();
-    const body = new THREE.Mesh(houndGeo, new THREE.MeshPhysicalMaterial({
-      color: "#8a6a4a", metalness: 0.85, roughness: 0.34, envMapIntensity: 1.0, clearcoat: 0.4,
-    }));
-    body.castShadow = true; body.position.y = 0.48;
-    g.add(body);
-    /* four brass studs so the ball reads as rolling, not sliding */
-    for (let i = 0; i < 4; i++) {
-      const a = i * Math.PI / 2;
-      const stud = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), MAT.brass);
-      stud.position.set(Math.cos(a) * 0.44, 0.48, Math.sin(a) * 0.44);
-      g.add(stud);
+    const rig = new THREE.Group();
+    /* round 20: the dog is a third bigger than a marble and lit to catch the lamp,
+       so it is the second most visible object on the plate after the marble itself */
+    rig.scale.setScalar(1.22);
+    g.add(rig);
+    /* body: a low ellipsoid, chest forward */
+    const body = new THREE.Mesh(houndGeo, HOUND_FUR);
+    body.scale.set(0.30, 0.26, 0.50);
+    body.position.y = 0.40; body.castShadow = true;
+    rig.add(body);
+    const chest = new THREE.Mesh(houndGeo, HOUND_FUR);
+    chest.scale.set(0.26, 0.24, 0.20); chest.position.set(0, 0.44, 0.34);
+    rig.add(chest);
+    /* head + snout + ears: the shape that says animal from directly above */
+    const head = new THREE.Mesh(houndGeo, HOUND_FUR);
+    head.scale.set(0.20, 0.18, 0.22); head.position.set(0, 0.50, 0.55);
+    head.castShadow = true;
+    rig.add(head);
+    const snout = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.26, 10), HOUND_DARK);
+    snout.rotation.x = Math.PI / 2; snout.position.set(0, 0.455, 0.74);
+    rig.add(snout);
+    for (const sx of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.24, 8), HOUND_DARK);
+      ear.position.set(sx * 0.115, 0.66, 0.46);
+      ear.rotation.set(-0.22, 0, sx * 0.3);
+      rig.add(ear);
     }
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.05, 8, 26), MAT.brassDark);
-    collar.rotation.x = Math.PI / 2; collar.position.y = 0.48;
-    g.add(collar);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8),
-      new THREE.MeshBasicMaterial({ color: "#ffb03a", toneMapped: false }));
-    eye.position.set(0, 0.5, 0.46);
-    g.add(eye);
+    /* four legs on a walk cycle */
+    const legGeo = new THREE.CylinderGeometry(0.052, 0.045, 0.32, 7);
+    const legs = [];
+    for (let i = 0; i < 4; i++) {
+      const lx = (i % 2 ? 1 : -1) * 0.19, lz = (i < 2 ? 1 : -1) * 0.27;
+      const leg = new THREE.Mesh(legGeo, HOUND_DARK);
+      leg.position.set(lx, 0.17, lz);
+      leg.castShadow = true;
+      rig.add(leg); legs.push(leg);
+    }
+    /* tail: a short brass-tipped sweep that swings with the gait */
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.055, 0.42, 7), HOUND_DARK);
+    tail.position.set(0, 0.52, -0.50); tail.rotation.x = -0.95;
+    rig.add(tail);
+    /* the collar and the chain post stay: the dog is a toy on a chain */
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.038, 8, 22), MAT.brass);
+    collar.rotation.x = Math.PI / 2 - 0.25; collar.position.set(0, 0.47, 0.36);
+    rig.add(collar);
+    /* TWO eyes, and a glow sprite over them so the dog is findable in the dark */
+    const eye = new THREE.Group();
+    for (const sx of [-1, 1]) {
+      const e = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), HOUND_EYE);
+      e.position.set(sx * 0.085, 0.02, 0.16);
+      eye.add(e);
+    }
+    eye.position.set(0, 0.53, 0.62);
+    rig.add(eye);
+    const eyeGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: texGlow, color: "#ffb43c", transparent: true, opacity: 0.55,
+      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+    }));
+    eyeGlow.scale.setScalar(0.9); eyeGlow.position.set(0, 0.55, 0.7);
+    rig.add(eyeGlow);
     const pool = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 2.0), new THREE.MeshBasicMaterial({
       map: texGlow, color: "#ffa030", transparent: true, opacity: 0.42,
       depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
@@ -4797,7 +4897,9 @@ function buildLevel(idx) {
        single ring because a 7-unit chain from a post near the rail would sweep off
        the plate and draw a stray arc across the desk — the dashes outside the tray
        are simply not painted. */
-    const ringMat = new THREE.MeshBasicMaterial({ color: "#ff9a3c", transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false });
+    /* round 20: burnt-red, not amber. An amber dash painted on amber wood is not
+       a warning, it is a smudge — the leash was invisible on every light board. */
+    const ringMat = new THREE.MeshBasicMaterial({ color: "#d0402a", transparent: true, opacity: 0.34, depthWrite: false, toneMapped: false });
     const dashGeo = new THREE.PlaneGeometry(0.34, 0.085);
     const nDash = Math.max(24, Math.round(leash * 14));
     for (let i = 0; i < nDash; i++) {
@@ -4830,7 +4932,8 @@ function buildLevel(idx) {
     houndList.push({
       hx, hz, x: hx, z: hz, px: hx, pz: hz, vx: 0, vz: 0, speed: hd.speed || 2.6,
       leash, cool: 0, stun: 0, alert: 0, wasH: false, slipCool: 0, side: 1, cut: !!hd.cut,
-      mesh: g, body, eye, pool: pool.material, ring: ring.material,
+      mesh: g, rig, body, chest, head, legs, tail, eye, eyeGlow, yaw: 0, gait: 0,
+      pool: pool.material, ring: ring.material,
     });
   }
 
@@ -6235,7 +6338,11 @@ function updateKinematics(dt, now) {
       /* THE TELEGRAPH. The first frame a dog has you in its leash it freezes, the
          eye flares and it growls, for `TELE` seconds. That beat is the difference
          between "it chased me" and "it chose me" — you get time to break line. */
-      if (hunting && !h.wasH) { h.alert = TELE; SFX.growl(); ringPulse(h.x, h.z); h.eye.scale.setScalar(2.1); }
+      if (hunting && !h.wasH) {
+        h.alert = TELE; SFX.growl(); ringPulse(h.x, h.z);
+        /* the dog also STOPS and looks at you the moment it picks you out */
+        h.yaw = Math.atan2(tgt.x - h.x, tgt.z - h.z);
+      }
       /* THE NEAR MISS. Slipping past a dog inside a hair is the most exciting thing
          this game can do and until now it paid nothing: +140 and a whip of air. */
       if (d < 1.35 && h.cool <= 0 && h.slipCool <= 0) {
@@ -6268,21 +6375,34 @@ function updateKinematics(dt, now) {
     h.vz = (h.z - h.pz) / Math.max(dt, 1e-4);
     h.mesh.position.set(h.x, 0, h.z);
     const sp = Math.hypot(h.vx, h.vz);
-    if (sp > 0.01) {
-      axisV.set(h.vz / sp, 0, -h.vx / sp);
-      dq.setFromAxisAngle(axisV, sp * dt / 0.48);
-      h.body.quaternion.premultiply(dq);
-      h.eye.position.set(h.vx / sp * 0.44, 0.5, h.vz / sp * 0.44);
+    /* ROUND 20 · the dog TURNS to face the way it is going instead of rolling like
+       a ball, so its heading is readable from the top-down camera. It also leans
+       into the turn and lifts its legs on a gait keyed to its own speed. */
+    if (sp > 0.05) h.yaw = lerpAngle(h.yaw, Math.atan2(h.vx, h.vz), 1 - Math.exp(-9 * dt));
+    h.rig.rotation.y = h.yaw;
+    h.gait += sp * dt * 5.2;
+    for (let i = 0; i < h.legs.length; i++) {
+      const ph = h.gait + (i === 0 || i === 3 ? 0 : Math.PI);
+      h.legs[i].position.y = 0.17 + Math.max(0, Math.sin(ph)) * 0.075;
+      h.legs[i].rotation.x = Math.sin(ph) * 0.55;
     }
+    h.tail.rotation.z = Math.sin(h.gait * 0.8) * 0.35;
+    h.rig.rotation.z = lerp(h.rig.rotation.z, -clamp(sp * 0.05, 0, 0.22) * Math.sign(Math.cos(h.yaw) * h.vx - Math.sin(h.yaw) * h.vz), 0.2);
+    h.rig.position.y = Math.abs(Math.sin(h.gait)) * 0.035;
     const glow = hunting ? 0.55 + 0.25 * Math.sin(now * 11) : 0.28 + 0.08 * Math.sin(now * 3);
     h.pool.opacity = glow;
-    h.ring.opacity = hunting ? 0.46 + 0.14 * Math.sin(now * 11) : 0.24;
+    h.ring.opacity = hunting ? 0.6 + 0.16 * Math.sin(now * 11) : (darkMode ? 0.5 : 0.38);
     /* the eye flares on the telegraph and settles back; the body crouches with it */
     const flare = h.alert > 0 ? 1 + 1.1 * (h.alert / TELE) : 1;
-    h.eye.scale.setScalar(lerp(h.eye.scale.x, flare, 0.35));
-    h.eye.material.color.setRGB(1, 0.62 + 0.3 * (flare - 1), 0.18);
-    h.body.scale.y = lerp(h.body.scale.y, h.alert > 0 ? 0.78 : 1, 0.25);
-    h.body.scale.x = h.body.scale.z = lerp(h.body.scale.x, h.alert > 0 ? 1.14 : 1, 0.25);
+    const glowCol = h.cut ? [1, 0.42, 0.9] : [1, 0.72 + 0.2 * (flare - 1), 0.24];
+    const es = lerp(h.eye.children[0].scale.x, flare, 0.35);
+    for (const e of h.eye.children) { e.scale.setScalar(es); e.material.color.setRGB(glowCol[0], glowCol[1], glowCol[2]); }
+    h.eyeGlow.material.opacity = (hunting ? 0.85 : 0.5) * flare;
+    h.eyeGlow.scale.setScalar(1.15 * flare);
+    h.eyeGlow.material.color.setRGB(glowCol[0], glowCol[1] * 0.8, glowCol[2] * 0.7);
+    h.body.scale.y = lerp(h.body.scale.y, h.alert > 0 ? 0.19 : 0.26, 0.25);
+    h.chest.position.y = lerp(h.chest.position.y, h.alert > 0 ? 0.36 : 0.44, 0.25);
+    h.head.position.y = lerp(h.head.position.y, h.alert > 0 ? 0.38 : 0.50, 0.25);
   }
 
   /* wreckers swing on their arm; the ball's own velocity is what it hits you with */
@@ -7310,13 +7430,17 @@ function updateParBar() {
   const L = LEVELS[levelIndex];
   const t3 = par3(levelIndex);
   const st = L.stars || [t3, t3 * 2];
-  const span = Math.max(1, st[1] * 1.35);
-  elPar3.style.left = (clamp(st[0] / span, 0, 1) * 100).toFixed(1) + "%";
-  elPar2.style.left = (clamp(st[1] / span, 0, 1) * 100).toFixed(1) + "%";
+  /* ROUND 20 · the ticks, the labels and the header star row all quoted the same
+     thresholds through two different numbers (the header said "under 24s", the bar
+     under it said "under 26s"). Everything now uses the ONE pair the stars use. */
+  const t2 = par2(levelIndex);
+  const span = Math.max(1, t2 * 1.35);
+  elPar3.style.left = (clamp(t3 / span, 0, 1) * 100).toFixed(1) + "%";
+  elPar2.style.left = (clamp(t2 / span, 0, 1) * 100).toFixed(1) + "%";
   const f = clamp(timer / span, 0, 1);
   elParFill.style.width = (f * 100).toFixed(1) + "%";
   const n = starsAt(timer, levelIndex);
-  const s1 = Math.round(st[0]), s2 = Math.round(st[1]);
+  const s1 = t3, s2 = t2;
   const lbl = n >= 3 ? "on pace for 3★" : n === 2 ? "3★ lost · 2★ under " + s2 + "s"
     : "3★ under " + s1 + "s";
   if (elParTxt.textContent !== lbl) elParTxt.textContent = lbl;
@@ -7626,6 +7750,36 @@ function drawThumb(cv, L) {
       g.strokeStyle = "#ff6a3c"; g.lineWidth = Math.max(1, u * 0.1);
       g.stroke();
     }
+  }
+  /* ROUND 20 · the HOUNDS are now on the card. The five dog boards looked exactly
+     like a plain plate in the grid, so the one threat you cannot learn by clock
+     was invisible in the level select. The dashed ring is the leash — the same rule
+     the 3D board paints — and the dog is a little silhouette in its own colour
+     (amber for a chaser, violet for a cutter). */
+  if (L.hounds) for (const hd of L.hounds) {
+    const hx = cx(hd.x + 0.5), hz = cy(hd.z + 0.5);
+    const lr = (hd.leash || 5) / CELL * u;
+    const col = hd.cut ? "200,120,255" : "255,150,60";
+    g.strokeStyle = "rgba(" + col + ",0.5)";
+    g.lineWidth = Math.max(1, u * 0.13);
+    g.setLineDash([u * 0.3, u * 0.28]);
+    g.beginPath(); g.arc(hx, hz, lr, 0, 7); g.stroke();
+    g.setLineDash([]);
+    g.fillStyle = "rgba(" + col + ",0.14)";
+    g.beginPath(); g.arc(hx, hz, lr, 0, 7); g.fill();
+    /* body + head + two ears, big enough to read at 84 px */
+    g.fillStyle = hd.cut ? "#c07cff" : "#ffb04a";
+    g.beginPath(); g.ellipse(hx, hz, u * 0.30, u * 0.22, 0, 0, 7); g.fill();
+    g.beginPath(); g.arc(hx, hz - u * 0.26, u * 0.16, 0, 7); g.fill();
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(hx + s * u * 0.06, hz - u * 0.36);
+      g.lineTo(hx + s * u * 0.20, hz - u * 0.52);
+      g.lineTo(hx + s * u * 0.20, hz - u * 0.26);
+      g.closePath(); g.fill();
+    }
+    g.fillStyle = "#2a1a08";
+    for (const s of [-1, 1]) { g.beginPath(); g.arc(hx + s * u * 0.07, hz - u * 0.27, u * 0.045, 0, 7); g.fill(); }
   }
   if (L.wreckers) for (const w of L.wreckers) {
     const mx = cx(w.x + 0.5), my = cy(w.z + 0.5), r = w.len / CELL * u;
@@ -8020,9 +8174,15 @@ function finishLevel() {
   elStat.innerHTML = "time <b>" + fmt(t) + "</b>s &nbsp;·&nbsp; best <b>" + fmt(best[levelIndex].t) + "</b>s &nbsp;·&nbsp; drops <b>" + drops + "</b>" +
     "<div class=\"par\">3★ under " + par3(levelIndex) + "s &nbsp;·&nbsp; 2★ under " + par2(levelIndex) + "s</div>";
   const gt = gemsTotal;
-  elScoreLine.innerHTML = gt
-    ? "gems <b>" + gemGot + "/" + gt + "</b> &nbsp;·&nbsp; score <b>" + sc + "</b> &nbsp;·&nbsp; best <b>" + (best[levelIndex].s || sc) + "</b>"
-    : "score <b>" + sc + "</b>";
+  /* ROUND 20 · the panel now shows WHERE the score came from: the points you
+     earned on the plate, plus the finish bonus. A total with no source is not a
+     reward you can chase on the next run. */
+  const earned = Math.max(0, Math.round(gemScore + trickPts) - drops * 70);
+  const bonus = Math.max(0, sc - earned);
+  elScoreLine.innerHTML = (gt ? "gems <b>" + gemGot + "/" + gt + "</b> &nbsp;·&nbsp; " : "") +
+    "earned <b>" + earned.toLocaleString() + "</b> + bonus <b>" + bonus.toLocaleString() +
+    "</b> = <b>" + sc.toLocaleString() + "</b>" +
+    (best[levelIndex] && best[levelIndex].s ? " &nbsp;·&nbsp; best <b>" + best[levelIndex].s + "</b>" : "");
   /* the medal chase, spelled out: which of the three you just took, and which
      two are still waiting. This is the reason to press Replay. */
   const md = medalsFor(levelIndex);
@@ -8274,7 +8434,12 @@ function animate() {
          the clock runs — every second you take is points out of your pocket. */
       updateParBar();
       if (elScoreRow && P.state !== "won") {
-        const live = scoreFor(levelIndex, timer, gemGot, drops, gemScore + trickPts);
+        /* ROUND 20 · the live number is now the points you have EARNED, not a
+           hypothetical final score. It used to open at ~2,150 and drain, so a gem
+           (+220) was a rounding error on a number nobody had done anything to
+           deserve, and "run score 2,155" at one second read as a bug. The end
+           panel still pays the time bonus and the clean-run bonus on top. */
+        const live = Math.max(0, Math.round(gemScore + trickPts) - drops * 70);
         const b = elScoreRow.querySelector("b");
         const txt = live.toLocaleString();
         if (b.textContent !== txt) {
