@@ -344,7 +344,22 @@
   #stars i.f{color:#ffd75e;text-shadow:0 0 14px #ffb020,0 0 34px #ff8a00}
   #stars i.e{color:#3a2a58;text-shadow:none}
   @keyframes st{to{transform:scale(1)}}
-  #goals{font-size:10px;letter-spacing:.16em;color:#b6a3d8;margin:4px 0 0;line-height:1.7}
+  /* R15: the goal used to be one run-on 10 px paragraph crammed with four
+     clauses, and the stat row printed the same number twice (SCORE and BEST).
+     The objective is now a labelled read-out with a progress bar, and the
+     secondary detail sits under it in smaller type. */
+  #obj{display:flex;align-items:center;gap:10px;justify-content:center;margin:10px 0 0;
+    font-size:13px;letter-spacing:.16em;color:#fff;font-weight:700}
+  #obj em{font-style:normal;font-size:9px;letter-spacing:.28em;color:#0a0016;
+    background:#5ef2ff;padding:3px 8px 4px;box-shadow:0 0 18px rgba(94,242,255,.55)}
+  #overPanel:not(.win) #obj em{background:#ff2e9a;color:#1a0010;box-shadow:0 0 18px rgba(255,46,154,.6)}
+  #obj b{color:#ffd75e}
+  #objBar{height:5px;margin:7px auto 0;width:78%;background:rgba(120,90,180,.22);position:relative;
+    box-shadow:inset 0 0 0 1px rgba(150,120,220,.25)}
+  #objBar:empty{display:none}
+  #objBar u{position:absolute;left:0;top:0;bottom:0;width:0;
+    background:linear-gradient(90deg,#ff2e9a,#ffd75e);box-shadow:0 0 14px rgba(255,120,180,.8)}
+  #goals{font-size:9px;letter-spacing:.16em;color:#9d8bc4;margin:7px 0 0;line-height:1.6}
   #goals b{color:#ffd75e;font-weight:800}
   /* R9: challenge badges on the result panel and in the sector grid */
   #badges{display:flex;gap:6px;justify-content:center;margin:10px 0 0}
@@ -362,9 +377,11 @@
   #stats div{flex:1;padding:0 6px;min-width:0}
   #stats .k{font-size:9px;letter-spacing:.3em;color:#5ef2ff;text-shadow:0 0 10px rgba(0,238,255,.8)}
   #stats .v{font-size:25px;font-weight:800;font-variant-numeric:tabular-nums;text-shadow:0 0 8px #fff,0 0 24px #ff3fb0}
-  #bestRow{display:none}
+  #bestRow{font-size:10px;letter-spacing:.24em;color:#8f79c4;margin:8px 0 0}
+  #bestRow b{color:#5ef2ff;text-shadow:0 0 12px rgba(94,242,255,.7)}
   #newBest{display:none;color:#ffd66b;text-shadow:0 0 14px #ffb020;letter-spacing:.3em;font-size:11px;margin:9px 0}
   #btnRow{display:flex;gap:11px;justify-content:center;flex-wrap:wrap;margin-top:15px}
+  #pauseRow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
   #pause{display:none;background:radial-gradient(ellipse at 50% 50%,rgba(4,0,16,.42),rgba(2,0,8,.78))}
   #pause.on{display:flex}
   #pausePanel{padding:20px 46px 22px;position:relative;
@@ -448,13 +465,15 @@
       <h1 id="gTitle">Wiped Out</h1>
       <div id="cause" class="neon"></div>
       <div id="stars"></div>
+      <div id="obj"><em id="objTag">Objective</em><span id="objTxt"></span></div>
+      <div id="objBar"><u id="objFill"></u></div>
       <div id="goals" class="neon"></div>
       <div id="badges"></div>
       <div id="stats">
         <div><div class="k">Score</div><div class="v" id="fScore">0</div></div>
         <div><div class="k">Orbs</div><div class="v" id="fOrbs">0</div></div>
         <div><div class="k">Distance</div><div class="v" id="fDist">0</div></div>
-        <div><div class="k">Best</div><div class="v" id="fBest">0</div></div>
+        <div><div class="k">Chain</div><div class="v" id="fBest">x0</div></div>
       </div>
       <div id="newBest" class="neon">&#9733; New Record &#9733;</div>
       <div id="bestRow" class="neon"></div>
@@ -463,14 +482,19 @@
         <button class="btn cy" id="nextBtn" style="display:none">Next Sector</button>
         <button class="btn cy" id="menuBtn">Sectors</button>
       </div>
-      <div class="keyhint neon">space retries &nbsp;·&nbsp; esc for sectors</div>
+      <div class="keyhint neon" id="overKeys">space retries &nbsp;·&nbsp; esc for sectors</div>
     </div>
   </div>
   <div class="ovl" id="pause">
     <div id="pausePanel">
       <h2>Paused</h2>
       <div class="keyhint neon" style="margin:4px 0 14px">press P to resume</div>
-      <button class="btn" id="resume">Resume</button>
+      <div id="pauseRow">
+        <button class="btn" id="resume">Resume</button>
+        <button class="btn cy" id="pRestart">Restart</button>
+        <button class="btn cy" id="pMenu">Sectors</button>
+      </div>
+      <div class="keyhint neon" style="margin-top:12px">space resumes &nbsp;·&nbsp; esc quits to sectors</div>
     </div>
   </div>
 </div>
@@ -576,13 +600,13 @@ const ENV = (() => {
 const GradeShader = {
   uniforms: {
     tDiffuse: { value: null }, uBlur: { value: 0 }, uAber: { value: 0.6 },
-    uTime: { value: 0 }, uHit: { value: 0 }, uBoost: { value: 0 },
+    uTime: { value: 0 }, uHit: { value: 0 }, uBoost: { value: 0 }, uWarp: { value: 0 },
     uExp: { value: 1.02 }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) },
     uTint: { value: new THREE.Color(1, 1, 1) }
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float uBlur,uAber,uTime,uHit,uBoost,uExp;
+    uniform sampler2D tDiffuse; uniform float uBlur,uAber,uTime,uHit,uBoost,uExp,uWarp;
     uniform vec2 uRes; uniform vec3 uTint; varying vec2 vUv;
     /* linear below the knee, compressed above: keeps mid-tones as authored */
     vec3 shoulder(vec3 c){
@@ -601,6 +625,27 @@ const GradeShader = {
         col += texture2D(tDiffuse, vUv - cc*amt*t).rgb * w; wsum += w;
       }
       col /= wsum;
+
+      /* R15 WARP STREAKS. At 96 km/h and at 213 km/h the frame used to look
+         almost identical: the only cues were a thin 4 cm light rail and a 12
+         degree FOV change nobody notices. This is the cue you actually feel -
+         angular radial streaks pulled out of the frame around the vanishing
+         point, banded and jittering so they read as light being torn backwards
+         past the lens. Off below 40 m/s, strongest in boost. */
+      if (uWarp > 0.004) {
+        float m = uWarp * smoothstep(0.26, 0.92, r);
+        float ang = atan(cc.y, cc.x);
+        float band = floor(ang * 30.0);
+        float j = fract(sin(band * 91.7 + floor(uTime * 9.0) * 2.7) * 4375.5);
+        vec3 acc = vec3(0.0); float wsum2 = 0.0;
+        for (int i = 1; i <= 5; i++) {
+          float t = (float(i) / 5.0) * m * 0.26 * (0.45 + j * 0.9);
+          float wt = 1.0 - float(i) / 6.5;
+          acc += texture2D(tDiffuse, vUv - cc * t).rgb * wt; wsum2 += wt;
+        }
+        col = mix(col, acc / wsum2, clamp(m, 0.0, 0.9));
+      }
+
       float ab = uAber * r * r * 0.0075;
       col.r = mix(col.r, texture2D(tDiffuse, vUv + cc*ab).r, 0.55);
       col.b = mix(col.b, texture2D(tDiffuse, vUv - cc*ab).b, 0.55);
@@ -829,13 +874,17 @@ const gridMat = new THREE.ShaderMaterial({
       vec2 fw2 = fwidth(g2);
       vec2 d2 = abs(fract(g2 - 0.5) - 0.5) / max(fw2, vec2(1e-6));
       float fine = max(1.0 - clamp(d2.x / 1.6, 0.0, 1.0), 1.0 - clamp(d2.y / 1.6, 0.0, 1.0));
-      fine *= hazeY * hazeY * 0.5;
+      fine *= hazeY * hazeY * 0.30;
       float run = fract((vP.x * 0.06 + vP.y * 0.012) - uT2 * 0.55);
       float runner = exp(-pow((run - 0.5) * 12.0, 2.0));
-      vec3 col = mag * lx * 1.15 + cyan * ly * hazeY * 1.25 + cyan * fine * 0.5
-               + mix(mag, cyan, 0.5) * runner * 0.30;
-      float a = (lx * 1.15 + ly * hazeY * 1.1 + fine * 0.55 + runner * 0.22) * fade
-              * (0.05 + near * 0.20);
+      /* R15: the off-road lattice was BRIGHTER than the tarmac it sits beside,
+         so the eye kept landing on the empty ground instead of the road. The
+         fine lattice and the runners are cut back and the whole field is
+         pulled down a step, which puts the carriageway back on top. */
+      vec3 col = mag * lx * 0.80 + cyan * ly * hazeY * 0.86 + cyan * fine * 0.30
+               + mix(mag, cyan, 0.5) * runner * 0.16;
+      float a = (lx * 0.80 + ly * hazeY * 0.76 + fine * 0.34 + runner * 0.14) * fade
+              * (0.035 + near * 0.135);
       gl_FragColor = vec4(col * fade, a);
     }`
 });
@@ -1528,12 +1577,13 @@ const plateMat = new THREE.MeshStandardMaterial({
   color: 0x5d68ad, metalness: 0.24, roughness: 0.30, envMap: ENV, envMapIntensity: 0.9, flatShading: true
 });
 const glassMat = new THREE.MeshPhysicalMaterial({
-  color: 0x0a2450, metalness: 0.10, roughness: 0.05, envMap: ENV, envMapIntensity: 1.6,
+  color: 0x061424, metalness: 0.30, roughness: 0.06, envMap: ENV, envMapIntensity: 1.1,
   clearcoat: 1.0, clearcoatRoughness: 0.03,
-  /* R10: at 0.55 the canopy was invisible against a dark deck - the whole top
-     of the car read as one flat shape. It is now the brightest thing on the
-     hull, which is what makes the car read as a car and not a slab. */
-  emissive: 0x35b4ee, emissiveIntensity: 0.80,
+  /* R15: at 0.80 emissive the canopy was a self-lit blue GEM sitting on the
+     roof - the single thing that kept reading as a bath tub with a jewel on
+     it. It is now near-black tinted glass that only catches the environment
+     and the cyan frame line, which is what real glass does. */
+  emissive: 0x0a3350, emissiveIntensity: 0.22,
   flatShading: true, side: THREE.DoubleSide
 });
 /* every accent strip on the car registers here so a livery can recolour the
@@ -1567,8 +1617,15 @@ const SECS = [
   { z: -0.40, w: 0.97, d: 0.470 },
   { z:  0.55, w: 0.98, d: 0.492 },
   { z:  1.45, w: 0.94, d: 0.470 },
-  { z:  2.06, w: 0.88, d: 0.420 },
-  { z:  2.44, w: 0.82, d: 0.345 }
+  { z:  2.02, w: 0.86, d: 0.420 },
+  /* R15: THE TAIL PINCH. Ten rounds of notes said the rear was "a wide flat
+     panel" - and it was: the last section was 1.64 m wide and 0.69 m tall and
+     DEAD STRAIGHT, so from the chase camera the car ended in a square slab
+     with a bar on it, i.e. a bath tub. The last two sections now step down in
+     width AND deck height, so the rear is a wedge that tapers into a 1.20 m
+     tail instead of a 1.64 m wall. */
+  { z:  2.42, w: 0.74, d: 0.360 },
+  { z:  2.68, w: 0.60, d: 0.275 }
 ];
 const hullGeo = loft(SECS, hullRing);
 carBody.add(new THREE.Mesh(hullGeo, hullMat));
@@ -1602,11 +1659,11 @@ carBody.add(carEdge);
    see the lean on, and they light up when the boost kicks. */
 const chines = [];
 for (const sx of [-1, 1]) {
-  const ch = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.055, 2.95), neonMat(0x6ff0ff, 0.9));
-  ch.position.set(sx * 0.955, 0.05, 0.45); carBody.add(ch); chines.push(ch);
-  const cg = glowQuad(0.5, 3.4, 0x39d8ff, 0.20);
+  const ch = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.055, 2.55), neonMat(0x6ff0ff, 0.9));
+  ch.position.set(sx * 0.93, 0.05, 0.28); carBody.add(ch); chines.push(ch);
+  const cg = glowQuad(0.5, 3.0, 0x39d8ff, 0.20);
   cg.rotation.x = -Math.PI / 2; cg.rotation.z = Math.PI / 2;
-  cg.position.set(sx * 1.02, 0.02, 0.45); carBody.add(cg); chines.push(cg);
+  cg.position.set(sx * 0.99, 0.02, 0.28); carBody.add(cg); chines.push(cg);
 }
 /* a tight back-face shell: only a couple of pixels of cyan rim around the
    silhouette, which is what makes a small car read against a dark road */
@@ -1674,24 +1731,24 @@ carBody.add(canopyEdge);
   /* R13: the wing was 1.58 m wide with a hot cyan leading edge, i.e. a bright
      bar wider than the tail sitting on top of the tail. It swallowed the whole
      rear of the car. Narrowed to the body width, edge dimmed to a hairline. */
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(1.30, 0.055, 0.44), darkMat);
-  blade.position.set(0, 0.82, 2.14); blade.rotation.x = 0.17; carBody.add(blade);
-  const bladeE = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.022, 0.04), neonMat(0x9ff6ff, 0.42));
-  bladeE.position.set(0, 0.842, 2.355); bladeE.rotation.x = 0.17; carBody.add(bladeE);
-  const bladeTop = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.018, 0.40), neonMat(0x3a7cff, 0.10));
-  bladeTop.position.set(0, 0.856, 2.14); bladeTop.rotation.x = 0.17; carBody.add(bladeTop);
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.05, 0.40), darkMat);
+  blade.position.set(0, 0.66, 2.02); blade.rotation.x = 0.17; carBody.add(blade);
+  const bladeE = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.02, 0.04), neonMat(0x9ff6ff, 0.42));
+  bladeE.position.set(0, 0.68, 2.215); bladeE.rotation.x = 0.17; carBody.add(bladeE);
+  const bladeTop = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.016, 0.36), neonMat(0x3a7cff, 0.10));
+  bladeTop.position.set(0, 0.692, 2.02); bladeTop.rotation.x = 0.17; carBody.add(bladeTop);
   for (const sx of [-1, 1]) {
     /* R12b: the swan-neck struts sat inboard at +-0.48 and read as two posts
        in a goal mouth. They now sit at the blade ENDS, which is where a wing
        is actually supported, and the silhouette stops breaking up. */
-    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.34, 0.11), darkMat);
-    strut.position.set(sx * 0.54, 0.65, 2.14); strut.rotation.x = 0.12; carBody.add(strut);
+    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.30, 0.12), darkMat);
+    strut.position.set(sx * 0.44, 0.52, 2.02); strut.rotation.x = 0.12; carBody.add(strut);
     /* R13: the endplates were 0.54-deep blocks at the blade ends - chunky
        squares from a chase camera. Thin fins now. */
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.22, 0.46), darkMat);
-    plate.position.set(sx * 0.655, 0.80, 2.14); carBody.add(plate);
-    const plateE = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.02, 0.44), neonMat(0xff4fa8, 0.5));
-    plateE.position.set(sx * 0.655, 0.907, 2.14); carBody.add(plateE);
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.20, 0.42), darkMat);
+    plate.position.set(sx * 0.535, 0.65, 2.02); carBody.add(plate);
+    const plateE = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.018, 0.40), neonMat(0xff4fa8, 0.5));
+    plateE.position.set(sx * 0.535, 0.757, 2.02); carBody.add(plateE);
   }
 }
 /* ---- canards: two thin dark blades low at the nose so the front end reads
@@ -1742,38 +1799,38 @@ for (const sx of [-1, 1]) {
      for eight rounds. The tail is now a WIDE, LOW, DARK wedge with the light
      broken into three short segments at different heights, so the eye reads
      "machine" and not "creature". */
-  const panel = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.42, 0.10),
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(1.20, 0.36, 0.10),
     new THREE.MeshStandardMaterial({ color: 0x2b3266, metalness: 0.2, roughness: 0.5, envMap: ENV, envMapIntensity: 0.6, flatShading: true }));
-  panel.position.set(0, 0.02, 2.39); carBody.add(panel);
+  panel.position.set(0, 0.02, 2.60); carBody.add(panel);
   /* ONE continuous bar across the full width - three separate dashes read as
      a broken indicator, one bar reads as a tail lamp. */
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(1.40, 0.075, 0.055), neonMat(0x9ff6ff));
-  bar.position.set(0, 0.135, 2.455); carBody.add(bar);
-  const bar2 = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.042, 0.05), neonMat(0xff4fa8, 0.95));
-  bar2.position.set(0, -0.015, 2.45); carBody.add(bar2);
-  const barGlow = glowQuad(2.3, 0.34, 0x35d8ff, 0.10);
-  barGlow.position.set(0, 0.10, 2.52); carBody.add(barGlow);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.075, 0.055), neonMat(0x9ff6ff));
+  bar.position.set(0, 0.105, 2.705); carBody.add(bar);
+  const bar2 = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.042, 0.05), neonMat(0xff4fa8, 0.95));
+  bar2.position.set(0, -0.035, 2.70); carBody.add(bar2);
+  const barGlow = glowQuad(2.0, 0.32, 0x35d8ff, 0.10);
+  barGlow.position.set(0, 0.08, 2.76); carBody.add(barGlow);
   for (const sx of [-1, 1]) {
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.30, 0.055), neonMat(0xff4fa8, 0.85));
-    blade.position.set(sx * 0.70, 0.06, 2.44); blade.rotation.z = sx * 0.18; carBody.add(blade);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.26, 0.055), neonMat(0xff4fa8, 0.85));
+    blade.position.set(sx * 0.575, 0.04, 2.68); blade.rotation.z = sx * 0.18; carBody.add(blade);
   }
-  const dif = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.14, 0.40), darkMat);
-  dif.position.set(0, -0.22, 2.26); dif.rotation.x = 0.30; carBody.add(dif);
-  const difE = new THREE.Mesh(new THREE.BoxGeometry(1.00, 0.024, 0.05), neonMat(0x5fe6ff, 0.6));
-  difE.position.set(0, -0.28, 2.38); carBody.add(difE);
+  const dif = new THREE.Mesh(new THREE.BoxGeometry(1.00, 0.14, 0.34), darkMat);
+  dif.position.set(0, -0.21, 2.52); dif.rotation.x = 0.30; carBody.add(dif);
+  const difE = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.022, 0.05), neonMat(0x5fe6ff, 0.6));
+  difE.position.set(0, -0.27, 2.62); carBody.add(difE);
   /* under-tail hover bloom. This used to be a big additive sprite parked
      between the camera and the car, which is why the whole rear read as a
      white smear instead of a shape. */
-  const ub = glowQuad(1.30, 0.80, 0x53e0ff, 0.10);
-  ub.position.set(0, -0.20, 2.10); carBody.add(ub);
+  const ub = glowQuad(1.20, 0.78, 0x53e0ff, 0.10);
+  ub.position.set(0, -0.18, 2.44); carBody.add(ub);
 }
 /* ---- nose ---- */
 {
-  const split = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.04, 0.14), neonMat(0x9ffcff, 0.7));
-  split.position.set(0, -0.02, -2.50); carBody.add(split);
+  const split = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.035, 0.14), neonMat(0x9ffcff, 0.7));
+  split.position.set(0, -0.02, -2.48); carBody.add(split);
   for (const sx of [-1, 1]) {
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.045, 0.10), neonMat(0xfff0c0, 0.9, 1));
-    hl.position.set(sx * 0.28, 0.09, -2.10); carBody.add(hl);
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.042, 0.10), neonMat(0xfff0c0, 0.9, 1));
+    hl.position.set(sx * 0.24, 0.08, -2.14); carBody.add(hl);
   }
 }
 /* ---- hover slits + underglow ---- */
@@ -1962,7 +2019,7 @@ class Trail {
     this.geo.attributes.color.needsUpdate = true;
   }
 }
-const TRAIL_Z0 = 2.46;
+const TRAIL_Z0 = 2.62;
 const TRAIL_N = 30;
 const trailL = new Trail(TRAIL_N, 0.085, 0xff2e9a, 7.2);
 const trailR = new Trail(TRAIL_N, 0.085, 0x59f4ff, 7.2);
@@ -2059,7 +2116,7 @@ function updateParticles(dt, dz) {
 
 /* ---- explosion: stretched neon shards + rings + core flash ---- */
 const SHARDS = 26;
-const shardGeo = new THREE.BoxGeometry(0.065, 0.065, 0.5);
+const shardGeo = new THREE.BoxGeometry(0.10, 0.10, 0.34);
 const shards = new THREE.InstancedMesh(shardGeo,
   new THREE.MeshBasicMaterial({ fog: false, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }),
   SHARDS);
@@ -2115,12 +2172,16 @@ function explode(pos) {
   for (let i = 0; i < SHARDS; i++) {
     const d = shardData[i];
     d.p.copy(pos);
-    const a = Math.random() * Math.PI * 2, e = Math.random() * 1.1;
-    const sp = 9 + Math.random() * 20;
-    d.v.set(Math.cos(a) * Math.cos(e) * sp, Math.sin(e) * sp * 0.9 + 5, Math.sin(a) * Math.cos(e) * sp * 0.7 - 4);
+    /* R15: the shards used to leave at up to 29 m/s with +5 m/s of lift and
+       lived 1.7 s of SLOW-MO time, which put thirty 1.3 m bars arcing over the
+       skyline - the crash read as confetti in the sky, not a wreck. They are
+       now a low, fast, flat burst that skids along the tarmac. */
+    const a = Math.random() * Math.PI * 2, e = Math.random() * 0.55;
+    const sp = 12 + Math.random() * 15;
+    d.v.set(Math.cos(a) * Math.cos(e) * sp, Math.sin(e) * sp * 0.7 + 1.6, Math.sin(a) * Math.cos(e) * sp * 0.55 - 9);
     d.r.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
-    d.w.set((Math.random() - 0.5) * 26, (Math.random() - 0.5) * 26, (Math.random() - 0.5) * 26);
-    d.s = 1.0 + Math.random() * 1.7;
+    d.w.set((Math.random() - 0.5) * 34, (Math.random() - 0.5) * 34, (Math.random() - 0.5) * 34);
+    d.s = 0.7 + Math.random() * 1.0;
     _bc.setHex(i % 3 === 0 ? 0x5ef2ff : (i % 3 === 1 ? 0xff2e9a : 0xffe6a0));
     shards.instanceColor.setXYZ(i, _bc.r, _bc.g, _bc.b);
   }
@@ -2145,19 +2206,22 @@ function updateExplosion(dt, rdt) {
   const ft = explodeT / Math.max(G.timeScale, 0.25);
   for (let i = 0; i < SHARDS; i++) {
     const d = shardData[i];
-    d.v.y -= 15 * dt; d.v.multiplyScalar(1 - 1.1 * dt);
+    d.v.y -= 34 * dt; d.v.multiplyScalar(1 - 2.0 * dt);
     d.p.addScaledVector(d.v, dt);
+    if (d.p.y < 0.06) { d.p.y = 0.06; d.v.y = Math.abs(d.v.y) * 0.32; d.v.x *= 0.7; d.v.z *= 0.7; }
     d.r.x += d.w.x * dt; d.r.y += d.w.y * dt; d.r.z += d.w.z * dt;
     _sq.setFromEuler(d.r); _sv.setScalar(d.s);
     shards.setMatrixAt(i, _sm.compose(d.p, _sq, _sv));
   }
   shards.instanceMatrix.needsUpdate = true;
-  shards.material.opacity = Math.max(0, 1 - ft / 1.25);
+  /* fade on REAL time: the slow-motion clock used to stretch the debris into
+     a two second sky-full of confetti */
+  shards.material.opacity = Math.max(0, 1 - rdt / 0.85);
   if (flashBall.scale.x < 1.9) flashBall.scale.addScalar(7 * rdt);
   flashBall.material.opacity = Math.max(0, 0.5 * (1 - ft / 0.16));
   if (fireball.scale.x < 2.8) fireball.scale.addScalar(4.5 * rdt);
   fireball.material.opacity = Math.max(0, 0.42 * (1 - ft / 0.45));
-  if (ft > 1.7) { shards.visible = flashBall.visible = fireball.visible = false; explodeT = -1; }
+  if (rdt > 1.15) { shards.visible = flashBall.visible = fireball.visible = false; explodeT = -1; }
 }
 
 /* ------------------------------------------------------ speed streaks
@@ -2184,10 +2248,10 @@ function resetSpeedLine(l, near) {
   /* R12: the lens moved back and up in R12, which put the whole annulus out
      of frame - boost had no streaks in it at all. They are closer in and a
      little higher now so they frame the car instead of missing the shot. */
-  l.x = sx * (6.2 + Math.random() * 6);
-  l.y = -2.2 + Math.random() * 3.4;
+  l.x = sx * (5.4 + Math.random() * 7);
+  l.y = -2.0 + Math.random() * 3.6;
   l.z = near ? -5 - Math.random() * 14 : -22 - Math.random() * 26;
-  l.len = 3.0 + Math.random() * 4.0;
+  l.len = 6.0 + Math.random() * 9.0;
 }
 slData.forEach(l => resetSpeedLine(l, false));
 const _lm = new THREE.Matrix4(), _lq = new THREE.Quaternion(), _lp = new THREE.Vector3(), _ls = new THREE.Vector3();
@@ -2324,7 +2388,7 @@ function getGate(lanes) {
   if (!arr) { arr = []; gatePools.set(lanes, arr); }
   let g = arr.find(x => !x.visible);
   if (!g) { g = makeGate(lanes); arr.push(g); scene.add(g); }
-  g.visible = true; return g;
+  g.visible = true; g.scale.setScalar(1); return g;
 }
 
 /* ---- pod: a spinning red crystal, swerve only ---- */
@@ -2353,7 +2417,7 @@ const podPool = [];
 function getPod() {
   let g = podPool.find(x => !x.visible);
   if (!g) { g = makePod(); podPool.push(g); scene.add(g); }
-  g.visible = true; return g;
+  g.visible = true; g.scale.setScalar(1); return g;
 }
 
 /* ---- void marker: tall beacons + a cliff face + a JUMP hologram ---- */
@@ -2395,7 +2459,7 @@ const gapPool = [];
 function getGapMark() {
   let g = gapPool.find(x => !x.visible);
   if (!g) { g = makeGapMark(); gapPool.push(g); scene.add(g); }
-  g.visible = true; return g;
+  g.visible = true; g.scale.setScalar(1); return g;
 }
 
 /* ---- energy orb ---- */
@@ -2502,7 +2566,7 @@ const trafPool = [];
 function getTraffic() {
   let g = trafPool.find(x => !x.visible);
   if (!g) { g = makeTraffic(); trafPool.push(g); scene.add(g); }
-  g.visible = true; return g;
+  g.visible = true; g.scale.setScalar(1); return g;
 }
 
 /* ---- hunter drone: paints a lane, then fires a laser down it ---- */
@@ -2547,7 +2611,7 @@ const dronePool = [];
 function getDrone() {
   let g = dronePool.find(x => !x.visible);
   if (!g) { g = makeDrone(); dronePool.push(g); scene.add(g); }
-  g.visible = true; return g;
+  g.visible = true; g.scale.setScalar(1); return g;
 }
 
 /* ---- phase wall: solid (deadly) or phased (a shortcut with a bonus) ---- */
@@ -2593,7 +2657,7 @@ const phasePool = [];
 function getPhase() {
   let g = phasePool.find(x => !x.visible);
   if (!g) { g = makePhase(); phasePool.push(g); scene.add(g); }
-  g.visible = true; return g;
+  g.visible = true; g.scale.setScalar(1); return g;
 }
 
 /* ==================================================== R8 new content
@@ -2677,7 +2741,7 @@ function getRamp(lanes) {
   if (!arr) { arr = []; rampPools.set(lanes, arr); }
   let g = arr.find(x => !x.visible);
   if (!g) { g = makeRamp(lanes); arr.push(g); scene.add(g); }
-  g.visible = true; return g;
+  g.visible = true; g.scale.setScalar(1); return g;
 }
 
 /* ---- head-on car: dark hull, two blazing headlights coming at you ---- */
@@ -2751,7 +2815,7 @@ const shieldPool = [];
 function getShield() {
   let g = shieldPool.find(x => !x.visible);
   if (!g) { g = makeShield(); shieldPool.push(g); scene.add(g); }
-  g.visible = true; return g;
+  g.visible = true; g.scale.setScalar(1); return g;
 }
 
 /* ---- overdrive cell: a magenta core with two spinning rings ---- */
@@ -2777,7 +2841,7 @@ const odPool = [];
 function getOD() {
   let g = odPool.find(x => !x.visible);
   if (!g) { g = makeOD(); odPool.push(g); scene.add(g); }
-  g.visible = true; return g;
+  g.visible = true; g.scale.setScalar(1); return g;
 }
 
 /* ================================================================== R13
@@ -2819,7 +2883,7 @@ const magPool = [];
 function getMagnet() {
   let g = magPool.find(x => !x.visible);
   if (!g) { g = makeMagnet(); magPool.push(g); scene.add(g); }
-  g.visible = true; return g;
+  g.visible = true; g.scale.setScalar(1); return g;
 }
 
 /* ---- 2. sweeper: a tall sliding wall. Not jumpable, so it is a lane decision ---- */
@@ -2859,7 +2923,7 @@ const sweepPool = [];
 function getSweeper() {
   let g = sweepPool.find(x => !x.visible);
   if (!g) { g = makeSweeper(); sweepPool.push(g); scene.add(g); }
-  g.visible = true; return g;
+  g.visible = true; g.scale.setScalar(1); return g;
 }
 
 /* ---- R14: NITRO STRIP + CHECKPOINT LINE. Two tarmac decals built from the
@@ -2948,7 +3012,7 @@ const nitroPool = [];
 function getNitro() {
   let g = nitroPool.find(x => !x.visible);
   if (!g) { g = makeNitro(); nitroPool.push(g); scene.add(g); }
-  g.visible = true; return g;
+  g.visible = true; g.scale.setScalar(1); return g;
 }
 function makeCP() {
   const g = new THREE.Group();
@@ -2971,7 +3035,7 @@ const cpPool = [];
 function getCP() {
   let g = cpPool.find(x => !x.visible);
   if (!g) { g = makeCP(); cpPool.push(g); scene.add(g); }
-  g.visible = true; return g;
+  g.visible = true; g.scale.setScalar(1); return g;
 }
 
 /* ---- 3. the interceptor: a red hostile that races you for the whole sector ---- */
@@ -3500,8 +3564,22 @@ addEventListener('keydown', e => {
     return;
   }
   if (G.state === 'over') {
-    if (k === 'Space' || k === 'Enter' || k === 'KeyR') restart();
-    else if (k === 'Escape') toMenu();
+    /* R15: after a WIN the primary action is the next sector, so Enter and
+       Space do that instead of replaying a sector you already cleared. */
+    if (k === 'Enter') {
+      if (G.won && G.si + 1 < SECTORS.length && G.si + 1 < SAVE.open) $('nextBtn').click();
+      else restart();
+    } else if (k === 'Space' || k === 'KeyR') {
+      if (G.won && G.si + 1 < SECTORS.length && G.si + 1 < SAVE.open) $('nextBtn').click();
+      else restart();
+    } else if (k === 'Escape') toMenu();
+    return;
+  }
+  /* R15: while paused, P / Space resume and Escape bails out to the sector
+     select. Previously Escape just re-paused and there was no way out. */
+  if (G.state === 'pause') {
+    if (k === 'KeyP' || k === 'Space' || k === 'Enter') togglePause();
+    else if (k === 'Escape') { $('pause').classList.remove('on'); toMenu(); }
     return;
   }
   if (k === 'KeyP') { togglePause(); return; }
@@ -3959,6 +4037,7 @@ function spawnPattern() {
 /* ------------------------------------------------------------------ flow */
 let hintTimer = 0;
 function showHint(ms) {
+  $('hint').style.opacity = '';
   $('hint').classList.add('on');
   clearTimeout(hintTimer);
   hintTimer = setTimeout(() => $('hint').classList.remove('on'), ms);
@@ -3966,6 +4045,8 @@ function showHint(ms) {
 function resetRun() {
   for (const e of ents) if (e.mesh) e.mesh.visible = false;
   ents = []; gaps = [];
+  $('objFill').style.width = '0%';
+  $('hint').style.opacity = '';
   const S0 = SECTORS[G.si];
   Object.assign(G, {
     base: S0.base, goal: S0.len, travel: 0, speed: 34, score: 0, orbCount: 0,
@@ -4067,7 +4148,8 @@ function finishPanel(win, cause) {
   if (perfect) G.score += 1500;
   const score = Math.floor(G.score);
   const st = win ? starsFor(si, score, G.orbCount) : 0;
-  const isBest = score > SAVE.best[si] && score > 0;
+  const prevBest = SAVE.best[si] || 0;   /* R15: shown as the number to beat */
+  const isBest = score > prevBest && score > 0;
   if (isBest) { SAVE.best[si] = score; }
   const newDist = Math.floor(G.travel) > (SAVE.bestDist[si] || 0);
   if (newDist) SAVE.bestDist[si] = Math.floor(G.travel);
@@ -4103,27 +4185,35 @@ function finishPanel(win, cause) {
       starEl.appendChild(el);
     }
   }
-  const g2 = $('goals');
+  /* R15: ONE objective read-out with a bar, not a paragraph. */
+  const g2 = $('goals'), oTag = $('objTag'), oTxt = $('objTxt'), oBar = $('objBar');
   g2.textContent = '';
-  const chainLine = G.bestChain > 1 ? ' &nbsp;·&nbsp; BEST CHAIN <b>x' + G.bestChain + '</b>' : '';
+  const extra = [];
+  let pct = 0;
   if (S.ta) {
-    g2.innerHTML = (win ? 'CLOCK RAN OUT AT <b>' + Math.floor(G.travel) + ' M</b>' : 'GOAL: SURVIVE THE CLOCK')
-      + ' &nbsp;·&nbsp; STARS AT <b>' + TA_STARS.join(' / ') + ' M</b>';
-  } else if (win && S.orbGoal) {
-    g2.innerHTML = 'ORB GOAL <b>' + G.orbCount + ' / ' + S.stars2 + '</b> &nbsp;·&nbsp; 3RD STAR AT <b>' + S.stars3 + '</b>';
+    oTag.textContent = win ? 'Clock' : 'Clock';
+    oTxt.innerHTML = 'SURVIVED <b>' + Math.floor(G.travel) + ' M</b> &nbsp;·&nbsp; STARS AT ' + TA_STARS.join(' / ') + ' M';
+    pct = clamp(G.travel / TA_STARS[2], 0, 1);
   } else if (win) {
-    g2.innerHTML = 'ENDLESS RUN LOGGED';
+    oTag.textContent = S.orbGoal ? 'Cleared' : 'Run';
+    oTxt.innerHTML = S.orbGoal
+      ? '<b>' + S.len + ' M</b> CLEARED &nbsp;·&nbsp; ORBS <b>' + G.orbCount + '</b>'
+      : '<b>' + Math.floor(G.travel) + ' M</b> LOGGED';
+    pct = 1;
   } else {
-    g2.innerHTML = 'GOAL: REACH <b>' + S.len + ' M</b> TO CLEAR THE SECTOR'
-      + (S.tag ? ' &nbsp;·&nbsp; <b>' + S.tag + '</b>' : '');
+    oTag.textContent = 'Goal';
+    oTxt.innerHTML = 'REACHED <b>' + Math.floor(G.travel) + ' / ' + S.len + ' M</b>';
+    pct = clamp(G.travel / S.len, 0, 1);
   }
-  if (win) g2.innerHTML += chainLine;
-  if (perfect) {
-    g2.innerHTML += ' &nbsp;·&nbsp; <b style="color:#5ef2ff">FLAWLESS RUN +1500</b>';
-    AU.fx('win');
-  } else if (!win) {
-    g2.innerHTML += chainLine + ' &nbsp;·&nbsp; YOUR BEST HERE: <b>' + (SAVE.bestDist[si] || 0) + ' M</b>';
-  }
+  oBar.style.display = '';
+  requestAnimationFrame(() => { $('objFill').style.width = (pct * 100).toFixed(1) + '%'; });
+  if (G.bestChain > 1) extra.push('BEST CHAIN <b>x' + G.bestChain + '</b>');
+  if (!win && S.tag) extra.push('SECTOR: <b>' + S.tag + '</b>');
+  if (win && S.orbGoal) extra.push('3RD STAR AT <b>' + S.stars3 + ' ORBS</b>');
+  if (perfect) extra.push('<b style="color:#5ef2ff">FLAWLESS +1500</b>');
+  if (!win) extra.push('FURTHEST <b>' + (SAVE.bestDist[si] || 0) + ' M</b>');
+  g2.innerHTML = extra.join(' &nbsp;·&nbsp; ');
+  if (perfect) AU.fx('win');
   /* R9: the badge row is the "come back tomorrow" panel */
   const bw = $('badges'); bw.textContent = '';
   defs.forEach((b, i) => {
@@ -4136,13 +4226,18 @@ function finishPanel(win, cause) {
   if (newBadges) { AU.fx('power'); }
   $('fScore').textContent = score;
   $('fOrbs').textContent = G.orbCount;
-  $('fDist').textContent = Math.floor(G.travel);
-  $('fBest').textContent = SAVE.best[si];
+  $('fDist').textContent = Math.floor(G.travel) + (S.len === Infinity || S.ta ? '' : ' M');
+  $('fBest').textContent = 'x' + Math.max(1, G.bestChain);
   $('newBest').style.display = isBest && score > 300 ? 'block' : 'none';
-  $('bestRow').textContent = 'Best on this sector: ' + SAVE.best[si];
+  $('bestRow').innerHTML = prevBest
+    ? 'SECTOR BEST <b>' + prevBest + '</b>' + (isBest ? ' &nbsp;->&nbsp; <b>' + score + '</b>' : '')
+    : 'FIRST RUN ON THIS SECTOR';
   const nb = $('nextBtn');
   nb.style.display = (win && si + 1 < SECTORS.length) ? '' : 'none';
   $('again').textContent = win ? 'Replay' : 'Retry';
+  $('overKeys').innerHTML = win
+    ? 'space replays &nbsp;·&nbsp; enter takes the next sector &nbsp;·&nbsp; esc for sectors'
+    : 'space retries &nbsp;·&nbsp; esc for sectors';
   $('over').classList.add('on');
   AU.fx(win ? 'win' : 'over');
 }
@@ -4173,6 +4268,10 @@ function hit(cause) {
 function die(cause) {
   if (G.state !== 'play') return;
   G.state = 'dying'; G.deadT = 0; G.cause = cause || 'Wiped out';
+  /* R15: the sector banner and the control hint used to stay on screen through
+     the whole wreck, right on top of the explosion. */
+  $('banner').classList.remove('on'); bannerT = 0;
+  $('hint').style.opacity = 0;
   G.hitStop = 0.13;
   AU.fx('crash'); AU.duck(0.14, 1.6);
   explode(new THREE.Vector3(car.position.x, car.position.y + 0.3, -0.6));
@@ -4203,6 +4302,10 @@ $('again').onclick = restart;
 $('nextBtn').onclick = () => { SAVE.sel = clamp(G.si + 1, 0, SAVE.open - 1); save(); launch(); };
 $('menuBtn').onclick = toMenu;
 $('resume').onclick = togglePause;
+/* R15: pausing used to be a dead end - the only way out was to resume and
+   crash on purpose. */
+$('pRestart').onclick = () => { $('pause').classList.remove('on'); restart(); };
+$('pMenu').onclick = () => { $('pause').classList.remove('on'); toMenu(); };
 $('mute').onclick = toggleMute;
 
 /* ---- sector select grid ---- */
@@ -4340,7 +4443,13 @@ function updateRival(dt, sdt, playing) {
   /* ---- visuals ---- */
   const ud = m.userData;
   const pu = 0.6 + 0.4 * Math.sin(elapsed * 13);
-  const vis = clamp((-RIV.gap + 3) / 8, 0.001, 1);
+  /* R15: this fade was written for a rival BEHIND you (-gap grows as it
+     falls back) but it is applied to the halo, the wash and the ground foot
+     too - so when the interceptor was 75 m AHEAD, exactly when you are meant
+     to see its tail lights and take its slipstream, every glow was clamped to
+     0.001 and the car was invisible. It is now opaque ahead and only fades as
+     it drops behind the camera. */
+  const vis = clamp((RIV.gap + 9) / 11, 0.02, 1);
   const near = clamp(1 - Math.abs(RIV.gap) / 60, 0, 1);
   ud.bar.scale.setScalar(0.92 + pu * 0.16);
   for (const f of ud.flames) { f.scale.set(0.9 + Math.random() * 0.2, (G.boosting ? 1.5 : 1) * (0.8 + pu * 0.3), 1); f.material.opacity = 0.34 + pu * 0.2; }
@@ -4478,7 +4587,10 @@ function frame() {
        sit clear underneath the panel. */
     /* R10: +2.0 m of pull-back on boost, on top of a +22 deg FOV, shrank the
        hero car to a pebble exactly when the player most wanted to see it. */
-    G.camZ = damp(G.camZ, CAM_Z + (G.boosting ? 0.85 : 0) + (G.state === 'menu' ? 4.6 : 0), 4.5, dt);
+    /* R15: the lens also retreats as ground speed climbs, so a fast corner
+       opens up instead of sitting on the rear bumper. */
+    G.camZ = damp(G.camZ, CAM_Z + (G.boosting ? 1.15 : 0)
+      + clamp((G.speed - 40) / 40, 0, 1) * 1.05 + (G.state === 'menu' ? 4.6 : 0), 4.5, dt);
   }
   const sdt = dt * G.timeScale;
   const playing = G.state === 'play';
@@ -4675,7 +4787,7 @@ function frame() {
   /* ---- speed streaks ---- */
   /* R6: the streaks only appeared above 66 m/s, which the game never reaches
      without boosting, so a boost had almost no visual payload. */
-  const slTarget = G.boosting ? 0.72 : clamp((G.speed - 44) / 46, 0, 0.24);
+  const slTarget = G.boosting ? 0.9 : clamp((G.speed - 38) / 44, 0, 0.44);
   speedLines.material.opacity = damp(speedLines.material.opacity, slTarget, 11, dt);
   if (speedLines.material.opacity > 0.01) {
     const ay = surfaceY(cs, 0), ax = camera.position.x;
@@ -4683,9 +4795,9 @@ function frame() {
       const l = slData[i];
       l.z += dz * (G.boosting ? 3.2 : 2.2);
       if (l.z > 16) resetSpeedLine(l, true);
-      const len = l.len * (1 + (G.boosting ? 0.7 : 0.25));
+      const len = l.len * (1 + (G.boosting ? 0.9 : 0.3));
       _lm.compose(_lp.set(ax + l.x, ay + l.y, l.z - len * 0.5), _lq,
-        _ls.set(0.045, 0.045, len));
+        _ls.set(0.10, 0.10, len));
       speedLines.setMatrixAt(i, _lm);
     }
     speedLines.instanceMatrix.needsUpdate = true;
@@ -4755,6 +4867,18 @@ function frame() {
     e.mesh.position.set(ex, ey + (e.y || 0), z);
     if (e.rotY !== false) { e.mesh.rotation.y = yaw; e.mesh.rotation.z = -roadBank(e.s); }
     const cf = clamp((-z - 4) / 12, 0, 1);
+    /* R15: HAZARDS SWEPT STRAIGHT THROUGH THE LENS. The camera sits 8 m behind
+       the car but an entity is only culled at z > 26, so for eighteen metres a
+       gate in the next lane was drawn between the car and the glass: at 2 m it
+       filled half the frame with a stretched orange hatch and read exactly
+       like the "giant chevrons over the skyline" that had been reported and
+       never reproduced. It was this. Everything now shrinks out over the last
+       six metres before it reaches the lens. */
+    if (e.kind !== 'orb' && e.kind !== 'shield' && e.kind !== 'od' && e.kind !== 'magnet') {
+      const nk = z > 1.2 ? clamp((6.6 - z) / 5.4, 0, 1) : 1;
+      if (nk < 1) { e.mesh.scale.setScalar(Math.max(0.001, nk)); e.mesh.visible = nk > 0.05; }
+      else if (e.mesh.scale.x !== 1) e.mesh.scale.setScalar(1);
+    }
     /* R8: an uncollected orb passing 4 m from the lens filled a quarter of the
        screen with a white bloom blob. Shrink pickups out as they go behind. */
     if (e.kind === 'orb' || e.kind === 'shield' || e.kind === 'od' || e.kind === 'magnet') {
@@ -5166,24 +5290,29 @@ function frame() {
   /* R14: 3.20 m looked straight down on the roof, which is why the car read as
      a slab. 2.88 m puts the horizon line level with the canopy so you see the
      body, the chines and the tail instead of a plan view. */
-  camY = damp(camY, surfaceY(cs, G.x) + 2.88 + (G.state === 'menu' ? 1.05 : 0) + G.jumpY * 0.40 + G.camDip, 10, dt);
+  /* R15: the wreck camera. On death the lens used to stay exactly where it was
+     and the panel then covered the debris. It now cranes up and back so the
+     scorch site sits in the lower third under the panel. */
+  const wreck = (G.state === 'over' || G.state === 'dying') ? 1 : 0;
+  camY = damp(camY, surfaceY(cs, G.x) + 2.88 + (G.state === 'menu' ? 1.05 : 0)
+    + G.jumpY * 0.40 + G.camDip + wreck * 1.6, 10, dt);
   camY = Math.max(camY, surfaceY(cs, G.x) + 0.95);
   const sh = G.shake * G.shake;
   G.shake = Math.max(0, G.shake - dt * 1.9);
-  const camPull = (G.state === 'over' || G.state === 'dying') ? 1.0 : 0;
+  const camPull = wreck;
   /* R7: in the menu the panel owns the middle of the screen, so the lens is
      slid sideways (camera AND target together, so the view direction is
      unchanged) to park the hero car in the clear lower-right. */
   const menuOff = G.state === 'menu' ? -1.7 : 0;
   camera.position.set(
-    camX + menuOff + (Math.random() - 0.5) * sh * 2.2 + camPull * 0.7,
+    camX + menuOff + (Math.random() - 0.5) * sh * 2.2 + camPull * 1.5,
     camY + (Math.random() - 0.5) * sh * 2.2 + camPull * 0.6,
-    G.camZ
+    G.camZ + camPull * 3.2
   );
   _tv.set(camX * 0.35 + roadX(cs) * 0.65 + roadDX(cs) * 26 + menuOff, surfaceY(cs + 40, 0) + 0.30 + G.jumpY * 0.16, -58);
   camera.lookAt(_tv);
   camera.rotation.z += clamp(-G.laneVel * 0.0075, -0.07, 0.07) - bank * 0.35 + (Math.random() - 0.5) * sh * 0.05;
-  const targetFov = (G.state === 'menu' ? 55 : 62) + (G.boosting ? 12 : 0) + Math.min(6, (G.speed - 40) * 0.075);
+  const targetFov = (G.state === 'menu' ? 55 : 62) + (G.boosting ? 13 : 0) + Math.min(11, (G.speed - 40) * 0.16);
   fov = damp(fov, targetFov, G.boosting ? 9 : 5, dt);
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
 
@@ -5192,6 +5321,11 @@ function frame() {
   grade.uniforms.uBlur.value = damp(grade.uniforms.uBlur.value,
     (G.boosting ? 0.055 : 0) + clamp((G.speed - 66) / 170, 0, 0.022) * (playing ? 1 : 0), 6, dt);
   grade.uniforms.uAber.value = damp(grade.uniforms.uAber.value, 0.40 + (G.boosting ? 1.1 : 0), 5, dt);
+  /* R15: warp streaks scale with real ground speed, not just the boost flag,
+     so the last 60 km/h of a run visibly feels faster than the first. */
+  grade.uniforms.uWarp.value = damp(grade.uniforms.uWarp.value,
+    clamp((G.speed - 38) / 40, 0, 1) * 0.30 + (G.boosting ? 0.62 : 0)
+    + (G.nitro > 0 ? 0.34 : 0), 7, dt);
   grade.uniforms.uHit.value = damp(grade.uniforms.uHit.value, G.state === 'dying' ? 0.26 : 0, 7, dt);
   grade.uniforms.uBoost.value = damp(grade.uniforms.uBoost.value, G.boosting ? 0.42 : 0, 6, dt);
   $('boostvig').style.opacity = (G.boosting ? 0.5 : 0).toFixed(2);
