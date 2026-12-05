@@ -302,7 +302,7 @@ const FENCE = 70, GATE = 13;           // fence half-size, gate half width
 const BARN_Z = -100;
 const UNLOAD = new THREE.Vector3(0, 0, -80);
 const GROUND_Y = 0.06;
-const MAXF = 18, MAXR = 8;
+const MAXF = 22, MAXR = 9;
 
 /* ============================== levels ============================== */
 /* shape: [kind, a, b] in world units.  kinds:
@@ -353,7 +353,7 @@ function planLevels() {
     L.cells = cells;
     L.target = Math.round(cells * L.fill * TPC * 10) / 10;
     const loads = Math.max(1, Math.ceil(cells * L.fill / L.tank));
-    const raw = (cells * L.fill / 17 + loads * 20 + 10) * L.diff;
+    const raw = (cells * L.fill / 15 + loads * 18 + 12) * L.diff;
     L.time = Math.min(420, Math.max(90, Math.round(raw)));
   }
 }
@@ -489,7 +489,7 @@ const texGrass = canvasTex(256, (c, s) => {
     c.fillStyle = Math.random() < 0.5 ? 'rgba(60,110,40,.25)' : 'rgba(190,230,130,.22)';
     c.fillRect(x, y, 1.5, 3.5);
   }
-}, 30);
+}, 120);
 /* tilled soil bed with N-S furrow rows */
 const texDirt = canvasTex(1024, (c, s) => {
   c.fillStyle = '#8a6236'; c.fillRect(0, 0, s, s);
@@ -874,28 +874,35 @@ let pondWater;
 
 /* ---- grass tufts & wildflowers ---- */
 {
-  const count = 2400;
-  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.6, 1, 0.6), M(0xffffff), count);
+  const count = 3000;
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 1, 0.5), M(0xffffff), count);
   const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3();
   const s = new THREE.Vector3(), col = new THREE.Color(), e = new THREE.Euler();
+  /* blades are placed in tight tussocks of 5: one lone blade on open grass
+     reads as a scrap of white paper, a clump reads as grass */
   let n = 0, guard = 0;
-  while (n < count && guard++ < 40000) {
-    const x = rnd(-230, 230), z = rnd(-230, 230);
-    if (Math.abs(x) < HALF + 9 && Math.abs(z) < HALF + 9) continue;
-    if (Math.abs(x) < FENCE + PW && Math.abs(z) < FENCE + PW) continue;
-    if (z < -68 && Math.abs(x) < 34) continue;
-    if (Math.hypot(x - POND.x, z - POND.z) < 24) continue;
-    e.set(0, rnd(0, 3), 0);
-    q.setFromEuler(e);
-    const h = rnd(0.8, 2.0);
-    v.set(x, h * 0.45, z);
-    s.set(1, h, 1);
-    mtx.compose(v, q, s);
-    mesh.setMatrixAt(n, mtx);
-    if (Math.random() < 0.1) col.setHSL(rnd(0.03, 0.15), 0.9, 0.68);
-    else col.setHSL(rnd(0.24, 0.32), 0.52, rnd(0.48, 0.62));
-    mesh.setColorAt(n, col);
-    n++;
+  while (n < count && guard++ < 8000) {
+    const cx = rnd(-230, 230), cz = rnd(-230, 230);
+    if (Math.abs(cx) < HALF + 9 && Math.abs(cz) < HALF + 9) continue;
+    if (Math.abs(cx) < FENCE + PW && Math.abs(cz) < FENCE + PW) continue;
+    if (cz < -68 && Math.abs(cx) < 34) continue;
+    if (Math.hypot(cx - POND.x, cz - POND.z) < 24) continue;
+    const hue = rnd(0.25, 0.31), lig = rnd(0.2, 0.3);
+    const blades = 4 + (Math.random() * 3 | 0);
+    for (let b = 0; b < blades && n < count; b++) {
+      const a = rnd(0, 6.28), r = rnd(0, 0.42);
+      const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+      const h = rnd(0.45, 1.25);
+      e.set(rnd(-0.22, 0.22), rnd(0, 3), rnd(-0.22, 0.22));
+      q.setFromEuler(e);
+      v.set(x, h * 0.48, z);
+      s.set(1, h, 1);
+      mtx.compose(v, q, s);
+      mesh.setMatrixAt(n, mtx);
+      col.setHSL(hue + rnd(-0.02, 0.02), rnd(0.45, 0.62), lig + rnd(-0.05, 0.09));
+      mesh.setColorAt(n, col);
+      n++;
+    }
   }
   mesh.count = n;
   mesh.instanceMatrix.needsUpdate = true;
@@ -905,7 +912,7 @@ let pondWater;
   /* scattered wildflowers: tiny bright heads on stems */
   const fCount = 220;
   const fMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), M(0xffffff), fCount);
-  const FLOWERS = [0xff6b6b, 0xffd93e, 0xffffff, 0xc77dff, 0xff9d4e];
+  const FLOWERS = [0xff8f6b, 0xffd93e, 0xfff0c0, 0xe08fd6, 0xff9d4e];
   let fn = 0, fg = 0;
   while (fn < fCount && fg++ < 8000) {
     const x = rnd(-190, 190), z = rnd(-190, 190);
@@ -914,7 +921,7 @@ let pondWater;
     if (Math.hypot(x - POND.x, z - POND.z) < 22) continue;
     v.set(x, 0.55, z);
     q.setFromEuler(e.set(0, rnd(0, 3), 0));
-    s.setScalar(rnd(0.7, 1.1));
+    s.setScalar(rnd(0.42, 0.66));
     mtx.compose(v, q, s);
     fMesh.setMatrixAt(fn, mtx);
     col.setHex(FLOWERS[fn % FLOWERS.length]);
@@ -1051,6 +1058,7 @@ const wsx = new Float32Array(COUNT);
 const wsz = new Float32Array(COUNT);
 const wrot = new Float32Array(COUNT);
 const isCut = new Uint8Array(COUNT);
+const wdir = new Float32Array(COUNT);   // travel yaw when this cell was cut
 const inField = new Uint8Array(COUNT);   // 1 = part of this level's plot
 const blocked = new Uint8Array(COUNT);   // 1 = rock/bale standing here (no wheat, not needed)
 let needTotal = 0;                       // cells that must be cut this level
@@ -1166,8 +1174,8 @@ function tuftEars(stems) {
   return L;
 }
 const STEM_L = tuftStems();
-const stalkGeo = mergeBlades(STEM_L, [0.34, 0.33, 0.14], [0.96, 0.90, 0.48], [1, 1, 1]);
-const headGeo = mergeBlades(tuftEars(STEM_L), [0.56, 0.44, 0.16], [1.26, 1.04, 0.42], [1, 1, 1]);
+const stalkGeo = mergeBlades(STEM_L, [0.30, 0.30, 0.12], [0.84, 0.76, 0.36], [1, 1, 1]);
+const headGeo = mergeBlades(tuftEars(STEM_L), [0.44, 0.33, 0.11], [0.95, 0.78, 0.32], [1, 1, 1]);
 /* stubble left by the header: a tight little tuft of short pale straw */
 /* stubble: short, wide, dark straw so a cut swath reads as cut ground and not
    as a scatter of white paper */
@@ -1184,18 +1192,29 @@ const stubGeo = mergeBlades([
    here".  One flat instance per cell, so the mounds join into a continuous
    golden ridge that follows the header. */
 const windGeo = (() => {
-  const a = new THREE.IcosahedronGeometry(1, 0);
-  a.scale(1, 0.34, 1.15); a.translate(0, 0.24, 0);
-  const b = new THREE.IcosahedronGeometry(0.62, 0);
-  b.scale(1.5, 0.4, 0.8); b.rotateY(0.7); b.translate(0.3, 0.16, -0.2);
-  return mergeGeometries([a, b]);
+  /* a segment of swath lying ALONG local +X: cell spacing is 2 units, so a
+     2.15-long ridge joins the next cell of the same pass into one continuous
+     line of straw instead of a scatter of plates.  A low core, a narrower
+     crown and six loose strands sticking out of the sides read as a windrow. */
+  const L = [];
+  L.push([2.34, 0.15, 0.92, 0, 0.07, 0, 0, 0]);             // low flat base
+  L.push([2.1, 0.2, 0.46, 0, 0.2, 0, 0, 0]);                // narrow crown
+  /* loose strands spilling over both flanks: the ridge edge must be fuzzy or
+     it reads as a row of wooden planks */
+  for (let i = 0; i < 10; i++) {
+    const t = (i / 9 - 0.5) * 2.1 + rnd(-0.1, 0.1);
+    const s = i % 2 ? 1 : -1;
+    L.push([rnd(0.45, 0.85), 0.06, 0.06, t, 0.12 + (i % 3) * 0.05, s * rnd(0.28, 0.5),
+      s * rnd(0.1, 0.6), s * rnd(0.05, 0.3)]);
+  }
+  return mergeBlades(L, [0.4, 0.28, 0.12], [0.98, 0.84, 0.42], [1, 1, 1]);
 })();
 const matHead = windMaterial({ emissive: 0x2a1a04, vertexColors: true });
 const stalkMesh = new THREE.InstancedMesh(stalkGeo, windMaterial({ vertexColors: true }), COUNT);
 const headMesh = new THREE.InstancedMesh(headGeo, matHead, COUNT);
 const stubMesh = new THREE.InstancedMesh(stubGeo, windMaterial({ vertexColors: true }), COUNT);
 const windMesh = new THREE.InstancedMesh(windGeo,
-  M(0xffffff, { shininess: 4, specular: 0x151007 }), COUNT);
+  M(0xffffff, { vertexColors: true, shininess: 3, specular: 0x120d05 }), COUNT);
 windMesh.castShadow = false; windMesh.receiveShadow = false;
 windMesh.frustumCulled = false;
 /* only the grain ears cast shadow: the stems are hidden inside the canopy and
@@ -1223,11 +1242,11 @@ function paintWheat(i) {
   /* a few greener, unripe clumps break up the gold */
   const unripe = (Math.sin(i * 78.233 + 1.7) * 43758.5453) % 1;
   const ur = (unripe < 0 ? unripe + 1 : unripe) > 0.955;
-  COL_STALK.setHSL(ur ? 0.165 : 0.116 + g * 0.024, ur ? 0.5 : 0.82, 0.31 + g * 0.06 + jj * 0.07);
+  COL_STALK.setHSL(ur ? 0.155 : 0.112 + g * 0.02, ur ? 0.52 : 0.86, 0.26 + g * 0.05 + jj * 0.05);
   COL_HEAD.setHSL(
-    (ur ? 0.135 : 0.112) + g * 0.02 + g2 * 0.008 + jj * 0.012,
-    (ur ? 0.62 : 0.95) + g2 * 0.05,
-    0.44 + g * 0.07 + g2 * 0.03 + jj * 0.09);
+    (ur ? 0.125 : 0.105) + g * 0.016 + g2 * 0.008 + jj * 0.01,
+    (ur ? 0.66 : 0.98) + g2 * 0.04,
+    0.38 + g * 0.055 + g2 * 0.025 + jj * 0.055);
   /* cut ground: pale straw rows with soil showing through, so the swath you
      have already cut is clearly readable from the chase camera */
   const c1 = 0.5 + 0.5 * Math.sin(i * 2.399 + 0.7);
@@ -1235,7 +1254,7 @@ function paintWheat(i) {
   COL_CUT.setHSL(0.095 + c1 * 0.03, 0.6 + c1 * 0.25, 0.36 + c1 * 0.12 + (c2 < 0.4 ? -0.06 : 0.03));
   /* windrow straw: warm pale gold, a touch brighter than the standing crop so
      the swath reads instantly against the dark soil bed */
-  COL_WIND.setHSL(0.102 + c1 * 0.022, 0.72 + c1 * 0.2, 0.29 + c1 * 0.09 + (c2 < 0.4 ? -0.04 : 0.035));
+  COL_WIND.setHSL(0.098 + c1 * 0.016, 0.8 + c1 * 0.16, 0.3 + c1 * 0.06 + (c2 < 0.4 ? -0.035 : 0.025));
   stalkMesh.setColorAt(i, COL_STALK);
   headMesh.setColorAt(i, COL_HEAD);
   stubMesh.setColorAt(i, COL_CUT);
@@ -1265,14 +1284,16 @@ function setWheat(i) {
     stubMesh.setMatrixAt(i, _m);
     stalkMesh.setMatrixAt(i, ZERO_M);
     headMesh.setMatrixAt(i, ZERO_M);
-    /* the windrow mound: a deterministic yaw + size so the ridge looks hand
-       laid rather than tiled */
+    /* the windrow: a ridge segment lying along the pass that cut this cell, so
+       consecutive cells join into one continuous line of straw */
     const wr = ((i * 2654435761) % 997) / 997;
-    _e.set(0, wr * 6.28, 0);
+    /* snap to the grid, not the jittered plant position: adjacent segments of
+       one pass then tile into a single unbroken ridge */
+    _e.set(0, wdir[i] - Math.PI / 2, 0);
     _q.setFromEuler(_e);
-    _v.set(wx[i] + (wr - 0.5) * 0.5, GROUND_Y - 0.02, wz[i] + ((i * 7 % 11) / 11 - 0.5) * 0.5);
-    const wsc = 1.22 + wr * 0.2;
-    _s.set(wsc, 0.6 + wr * 0.22, wsc);
+    _v.set(((i % N) - (N - 1) / 2) * S, GROUND_Y - 0.04, ((i / N | 0) - (N - 1) / 2) * S);
+    const wsc = 1;
+    _s.set(wsc, 0.85 + wr * 0.22, 0.94 + wr * 0.16);
     _m.compose(_v, _q, _s);
     windMesh.setMatrixAt(i, _m);
     return;
@@ -1281,7 +1302,7 @@ function setWheat(i) {
   _s.set(wsx[i], sy, wsz[i]);
   _m.compose(_v, _q, _s);
   stalkMesh.setMatrixAt(i, _m);
-  _s.set(wsx[i] * 1.28, sy, wsz[i] * 1.28);
+  _s.set(wsx[i] * 1.16, sy, wsz[i] * 1.16);
   _m.compose(_v, _q, _s);
   headMesh.setMatrixAt(i, _m);
   stubMesh.setMatrixAt(i, ZERO_M);
@@ -1369,7 +1390,9 @@ function buildWheat(lv) {
   stubMesh.instanceColor.needsUpdate = true;
   if (windMesh.instanceColor) windMesh.instanceColor.needsUpdate = true;
   const bb = shapeBox(sh);
-  bedMesh.scale.set(bb[0] * 2 / (N * S + 5), 1, bb[1] * 2 / (N * S + 5));
+  /* a bare tilled headland all the way round the crop, so the field has a
+     readable edge instead of the wheat stopping dead on the grass */
+  bedMesh.scale.set((bb[0] + 7) * 2 / (N * S + 5), 1, (bb[1] + 7) * 2 / (N * S + 5));
 }
 
 /* ============================== in-field props ============================== */
@@ -1757,7 +1780,6 @@ let pipeRest = 0.06;
 {
   box(4.2, 1.1, 7.4, matGreenDark, 0, 1.35, -0.3, harv);
   box(4.4, 1.9, 4.4, matGreenBody, 0, 2.8, -1.1, harv);
-  box(3.6, 0.7, 3.4, matGreenDark, 0, 3.95, -1.2, harv);
   box(4.5, 0.35, 1.2, matGreenBody, 0, 2.05, 1.1, harv);
   /* yellow flank stripes */
   box(0.1, 0.5, 4.2, matStripe, -2.23, 2.8, -1.1, harv);
@@ -1772,10 +1794,17 @@ let pipeRest = 0.06;
   headlightMat = M(0xf7edc8, { emissive: 0x000000 });
   for (const lx of [-0.9, 0.9]) box(0.6, 0.3, 0.24, headlightMat, lx, 5.62, 3.4, harv, true);
 
-  const tg = new THREE.BoxGeometry(3.1, 1, 2.9);
-  tg.translate(0, 0.5, 0);
-  tankGrain = new THREE.Mesh(tg, M(0xf0c04a));
-  tankGrain.position.set(0, 3.6, -1.2);
+  /* open grain tank sitting proud of the bodywork: from the chase camera you
+     can see the grain level rise, which is the whole point of the machine */
+  box(3.5, 0.24, 3.3, matGreenDark, 0, 3.86, -1.2, harv);
+  for (const sx of [-1.68, 1.68]) box(0.24, 1.35, 3.3, matGreenBody, sx, 4.5, -1.2, harv);
+  box(3.6, 1.35, 0.24, matGreenBody, 0, 4.5, -2.75, harv);
+  box(3.6, 1.35, 0.24, matGreenBody, 0, 4.5, 0.35, harv);
+  for (const sx of [-1.68, 1.68]) box(0.3, 0.16, 3.4, matStripe, sx, 5.2, -1.2, harv);
+  const tg = new THREE.BoxGeometry(3.1, 1.1, 2.9);
+  tg.translate(0, 0.55, 0);
+  tankGrain = new THREE.Mesh(tg, M(0xf0c04a, { emissive: 0x2a1c00 }));
+  tankGrain.position.set(0, 3.98, -1.2);
   tankGrain.scale.y = 0.02;
   harv.add(tankGrain);
 
@@ -1806,15 +1835,15 @@ let pipeRest = 0.06;
   box(0.98, 0.4, 0.98, matHat, 0, 5.18, 2.0, harv);
 
   /* exhaust stack */
-  box(0.42, 2.0, 0.42, matDark, 1.5, 4.6, 0.3, harv);
-  box(0.6, 0.3, 0.6, matDark, 1.5, 5.65, 0.3, harv);
+  box(0.42, 2.0, 0.42, matDark, 2.02, 4.9, 1.15, harv);
+  box(0.6, 0.3, 0.6, matDark, 2.02, 5.95, 1.15, harv);
   exhaustTip = new THREE.Object3D();
-  exhaustTip.position.set(1.5, 5.9, 0.3);
+  exhaustTip.position.set(2.02, 6.2, 1.15);
   harv.add(exhaustTip);
 
   /* unloading auger */
   pipeGroup = new THREE.Group();
-  pipeGroup.position.set(-1.7, 4.0, -1.4);
+  pipeGroup.position.set(-2.05, 4.55, -1.4);
   harv.add(pipeGroup);
   box(0.8, 0.8, 5.6, matPipe, 0, 0, 2.1, pipeGroup);
   box(1.05, 1.05, 0.7, M(0x9c9686), 0, 0, 4.9, pipeGroup);
@@ -2334,8 +2363,9 @@ function popup(text, x, y, z, cls) {
   d.textContent = text;
   d.style.display = 'none';
   /* keep popups on screen - a clipped label at the edge looks like a bug */
-  d.style.left = clamp((_pv.x * 0.5 + 0.5) * innerWidth, 74, innerWidth - 74).toFixed(0) + 'px';
-  d.style.top = clamp((-_pv.y * 0.5 + 0.5) * innerHeight, 90, innerHeight - 120).toFixed(0) + 'px';
+  /* keep clear of the HUD panel (top left) and the field map (bottom left) */
+  d.style.left = clamp((_pv.x * 0.5 + 0.5) * innerWidth, 252, innerWidth - 90).toFixed(0) + 'px';
+  d.style.top = clamp((-_pv.y * 0.5 + 0.5) * innerHeight, 96, innerHeight - 300).toFixed(0) + 'px';
   void d.offsetWidth;                       /* restart the css animation */
   d.style.display = 'block';
   clearTimeout(d._t);
@@ -2866,6 +2896,7 @@ function harvestStep(now) {
   for (let n = 0; n < cutNow.length; n++) {
     const k = cutNow[n];
     isCut[k] = 1;
+    wdir[k] = h;
     setWheat(k);
     stalkMesh.setColorAt(k, COL_CUT);
     headMesh.setColorAt(k, COL_CUT);
@@ -3039,7 +3070,7 @@ function unloadStep(dt) {
   }
   pipeGroup.rotation.y = pipeYaw;
   pipeGroup.rotation.x = pipePitch;
-  pipeGroup.position.y = 4.0 + pipeSwing * 0.5;
+  pipeGroup.position.y = 4.55 + pipeSwing * 0.5;
   tankGrain.scale.y = 0.02 + (state.tank / state.tankCap) * 0.95;
 
   /* unload pad + beacon glow when the tank is getting full */
@@ -3051,7 +3082,8 @@ function unloadStep(dt) {
 }
 
 /* ============================== auto drive ============================== */
-const auto = { on: false, path: [], idx: 0, mode: 'rows', stuck: 0, rev: 0, saveIdx: 0, bumps: 0, wander: 1 };
+const auto = { on: false, path: [], idx: 0, mode: 'rows', stuck: 0, rev: 0, saveIdx: 0, bumps: 0, wander: 1,
+  lastCut: -1, idle: 0 };
 /* serpentine: rows one header width apart, joined by real headland U-turns */
 const ROW_STEP = 7.7, TURN_R = 3.9;
 function buildAutoPath() {
@@ -3195,11 +3227,22 @@ function autoDrive(dt) {
       tx += rx * side * 12; tz += rz * side * 12;
     }
   }
+  /* stall watchdog: if the auto driver has not cut anything for 5 s while the
+     tank still has room, throw away the path and re-aim at the nearest standing
+     wheat - otherwise it can idle in a corner for the rest of the level */
+  if (auto.mode === 'rows' && !unloading) {
+    if (state.cut !== auto.lastCut) { auto.lastCut = state.cut; auto.idle = 0; }
+    else {
+      auto.idle += dt;
+      if (auto.idle > 5) { auto.idle = 0; autoResume(); }
+    }
+  } else auto.idle = 0;
+
   const want = Math.atan2(tx - harv.position.x, tz - harv.position.z);
   const diff = wrapAngle(want - state.heading);
   const steer = clamp(diff * 3.1, -1, 1);
   const ad = Math.abs(diff);
-  let wantSpd = ad < 0.22 ? 16 : ad < 0.5 ? 12 : ad < 1.0 ? 7 : 3.2;
+  let wantSpd = ad < 0.22 ? 19 : ad < 0.5 ? 14 : ad < 1.0 ? 8 : 3.6;
   if (slow) wantSpd = Math.min(wantSpd, 4.5);
   if (auto.mode === 'toBarn') {
     const d = Math.hypot(tx - harv.position.x, tz - harv.position.z);
@@ -3258,7 +3301,7 @@ function drive(dt) {
     }
   }
 
-  const ACC = 13.5;
+  const ACC = 16.5;
   if (thr > 0) state.speed += thr * ACC * grip * dt;
   else if (thr < 0) state.speed += thr * ACC * 0.8 * grip * dt;
   else state.speed -= state.speed * 2.6 * dt;
@@ -3430,9 +3473,12 @@ function updateHUD() {
   ui.tankTxt.textContent = (state.tank * TPC).toFixed(1) + ' / ' + (state.tankCap * TPC).toFixed(1) + ' t';
   const gp = Math.min(100, Math.round(state.delivered / L.target * 100));
   const gpAll = Math.min(100, Math.round((state.delivered + state.tank * TPC) / L.target * 100));
-  ui.goalTxt.textContent = state.delivered.toFixed(1) + ' / ' + L.target.toFixed(1) + ' t'
-    + (state.loads ? '  ·  ' + state.loads + ' load' + (state.loads > 1 ? 's' : '') : '');
-  ui.goalPct.textContent = gp + '%';
+  const inTank = state.tank * TPC;
+  ui.goalTxt.innerHTML = state.delivered.toFixed(1) + ' / ' + L.target.toFixed(1) + ' t'
+    + (inTank > 0.05 ? ' <b style="color:#ffd76a">+' + inTank.toFixed(1) + 't tank</b>' : '');
+  /* the % tells the truth about progress: grain already cut counts, it is just
+     not at the barn yet */
+  ui.goalPct.textContent = gpAll > gp + 1 ? gp + '% › ' + gpAll + '%' : gp + '%';
   ui.goalFill.style.width = gp + '%';
   ui.goalGhost.style.width = Math.max(gp, gpAll) + '%';
   ui.sub.innerHTML = 'LEVEL ' + (state.lv + 1) + ' &middot; ' + L.n.toUpperCase();
