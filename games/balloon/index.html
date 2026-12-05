@@ -159,6 +159,18 @@
   #lowg{position:fixed;inset:0;z-index:8;pointer-events:none;opacity:0;transition:opacity .1s;
     box-shadow:inset 0 -120px 120px -30px rgba(255,60,30,.75)}
   #flash{position:fixed;inset:0;z-index:11;pointer-events:none;opacity:0;background:#fff6e0}
+  /* ROUND 13 — the backdraft bleeds in from the left edge of the frame, so the
+     player feels the wall closing without having to look away from the lane. */
+  #bdedge{position:fixed;left:0;top:0;bottom:0;width:34%;z-index:8;pointer-events:none;opacity:0;
+    transition:opacity .18s;
+    background:linear-gradient(90deg,rgba(255,72,20,.82),rgba(255,120,30,.30) 42%,rgba(255,140,40,0));
+    mix-blend-mode:screen}
+  #bd{color:#ffb08a;border-color:rgba(255,120,80,.55)}
+  #bd.near{color:#fff0d0;background:linear-gradient(180deg,rgba(150,32,10,.9),rgba(70,12,6,.9));
+    border-color:rgba(255,150,110,.95);animation:bdpulse .34s infinite alternate}
+  @keyframes bdpulse{from{filter:brightness(.85)}to{filter:brightness(1.5)}}
+  #aegis{color:#bfeaff;border-color:rgba(150,220,255,.6);
+    box-shadow:0 0 16px rgba(120,200,255,.4),inset 0 1px 0 rgba(220,245,255,.3)}
   .skins{display:flex;gap:9px;justify-content:center;margin-top:10px;flex-wrap:wrap}
   .sk{width:52px;height:52px;border-radius:14px;cursor:pointer;position:relative;
     border:2px solid rgba(255,200,140,.3);box-shadow:0 4px 12px rgba(0,0,0,.4);transition:transform .1s,border-color .15s}
@@ -207,8 +219,11 @@
       <span id="heatlbl">BURNER</span>
     </span>
   </div>
-  <div id="tr"><span class="chip" id="timer">0.0s</span><span class="chip" id="parlbl">par 34s</span></div>
+  <div id="tr"><span class="chip" id="timer">0.0s</span><span class="chip" id="parlbl">par 34s</span>
+    <span class="chip hide" id="aegis">&#9672; AEGIS</span>
+    <span class="chip hide" id="bd">&#9650; BACKDRAFT 40m</span></div>
   <div id="bar"><div id="barf"></div><div id="barmark"></div><span id="bargoal">&#9678;</span></div>
+  <div id="bdedge"></div>
   <div id="barlbl">FLIGHT PATH</div>
   <div id="toast"></div>
   <div id="warn">&#9650; PULL UP</div>
@@ -219,14 +234,17 @@
 <div id="start" class="screen">
   <div class="card" style="text-align:center">
     <h1>EMBER WINDS</h1>
-    <div class="sub">a paper-cut balloon gauntlet &mdash; fifteen canyons and one endless drift</div>
+    <div class="sub">a paper-cut balloon gauntlet &mdash; seventeen canyons and one endless drift</div>
     <div class="how" style="text-align:left">
       Hold <b>SPACE</b> (or the mouse / a finger) to fire the <b>burner</b> and rise; let go to sink.
       <b>S</b> dumps ballast for a fast drop. The burner runs out of heat, so tap it in rhythm &mdash;
       thread the arches, ride the <b>thermals</b>, scoop the <b>&#9670; embers</b>, dive under the
       <b>windmills</b>, dodge the <b>fire vents</b> and the hunting <b>wisps</b>, fly through
       <b>&#9678; golden gates</b> to refuel, and light the beacon before your three <b>hearts</b> are gone.
-      Later canyons add <b>carrion crows</b>, fireball-lobbing <b>kiln statues</b> and wandering <b>dust devils</b>.
+      Later canyons add <b>carrion crows</b>, fireball-lobbing <b>kiln statues</b>, wandering <b>dust devils</b>,
+      <b>cinder rain</b> shaken off the burning deck, and <b>THE BACKDRAFT</b> &mdash; a wall of fire that closes
+      the moment you fly low. Grab the <b>caged lanterns</b>: a blue one lights an <b>AEGIS</b> that eats a hit,
+      a red one mends a heart.
       Every ember, gate and near miss scores &mdash; chain them for a <b>S rank</b> and beat your best score.
     </div>
     <div class="row" style="justify-content:center">
@@ -245,7 +263,7 @@
     <div class="kv" id="lvtot"></div>
     <div class="seclbl">ENDLESS RUN</div>
     <div class="grid" id="driftgrid" style="grid-template-columns:1fr"></div>
-    <div class="seclbl">THE FIFTEEN CANYONS</div>
+    <div class="seclbl" id="canlbl">THE CANYONS</div>
     <div class="grid" id="lvgrid"></div>
     <div class="seclbl">BALLOON SKIN</div>
     <div class="skins" id="skgrid"></div>
@@ -296,7 +314,10 @@ const SKINS = [
   {name:'Ember',   a:'#ff8a3c', b:'#ffd257', c:'#e0452f', need:0},
   {name:'Meadow',  a:'#7ad46e', b:'#ffe9a8', c:'#3f9e6a', need:4},
   {name:'Tide',    a:'#4fc4e8', b:'#d7f6ff', c:'#2f6fd0', need:9},
-  {name:'Blossom', a:'#ff7fb0', b:'#ffe0ef', c:'#c8407e', need:15}
+  {name:'Blossom', a:'#ff7fb0', b:'#ffe0ef', c:'#c8407e', need:15},
+  // ROUND 13 — two more envelopes to earn now that there are seventeen canyons
+  {name:'Cinder',  a:'#e8502c', b:'#ffc07a', c:'#6d1a12', need:24},
+  {name:'Verdigris', a:'#4fd6ae', b:'#e6fff5', c:'#146b5e', need:36}
 ];
 const SAVE_KEY = 'emberwinds.save.v1';
 let save = {stars:[], best:[], skin:0};
@@ -421,7 +442,17 @@ const LEVELS = [
   {name:'CROW FLIGHT',   len:460, speed:9.6, ceiling:27, par:56, emb:12, amp:1.9,  theme:'dusk',   tip:'Carrion crows circle in flocks — they take the middle.'},
   {name:'THE KILNS',     len:470, speed:9.6, ceiling:27, par:56, emb:12, amp:2.0,  theme:'amber',  tip:'Kiln statues lob fireballs at you. Keep moving.'},
   {name:'DUST DEVILS',   len:480, speed:9.8, ceiling:28, par:57, emb:13, amp:2.1,  theme:'warm',   tip:'Devils drag you up and spin you back. Their cores shred fabric.'},
-  {name:'THE LAST ASCENT',len:520, speed:10.0, ceiling:28, par:58, emb:14, amp:2.2, theme:'dawn',  tip:'Every hazard at once, and faster than anything before.'}
+  {name:'THE LAST ASCENT',len:520, speed:10.0, ceiling:28, par:58, emb:14, amp:2.2, theme:'dawn',  tip:'Every hazard at once, and faster than anything before.'},
+  /* ROUND 13 — two brand new ideas, each with its own rule and its own hazard.
+     CINDER RAIN  : the cloud deck sheds burning cinders that fall on a diagonal
+                    and burst where they land. You cannot stop, so you must read
+                    the falling line and be somewhere else.
+     THE BACKDRAFT: a wall of fire follows you. The lower you fly the faster it
+                    closes; climb and it falls behind. It never stops chasing.  */
+  {name:'CINDER RAIN',  len:500, speed:9.8, ceiling:28, par:59, emb:13, amp:2.1, theme:'storm',
+    tip:'Burning cinders fall from the deck on the wind. Watch the falling line — never sit under it.'},
+  {name:'THE BACKDRAFT',len:540, speed:10.2, ceiling:28, par:60, emb:14, amp:2.2, theme:'amber',
+    tip:'A wall of fire is behind you and it never stops. LOW FLIGHT FEEDS IT — CLIMB TO OPEN THE GAP.'}
 ];
 // ENDLESS DRIFT — a separate mode: no beacon, no par, speed ramps the whole way.
 const ENDLESS = {name:'THE DRIFT', len:1150, speed:8.4, ceiling:27, amp:1.8, theme:'dusk',
@@ -1202,7 +1233,8 @@ function buildCourse(idx){
   const L = LEVELS[idx];
   const c = {idx, len:L.len, speed:L.speed, ceiling:L.ceiling, par:L.par, need:L.emb, theme:L.theme, amp:L.amp,
     seed: 7.7 + idx*3.19, boxes:[], circles:[], zones:[], embers:[], storms:[], checkpoints:[], decor:[],
-    geysers:[], rotors:[], hoops:[], wisps:[], crows:[], kilns:[], shots:[], devils:[]};
+    geysers:[], rotors:[], hoops:[], wisps:[], crows:[], kilns:[], shots:[], devils:[],
+    charms:[], rains:[], chase:false};
   GC = c;
   const R = rnd(idx+11);
   const box = (x,y,hw,hh)=>c.boxes.push({x,y,hw,hh});
@@ -1262,6 +1294,12 @@ function buildCourse(idx){
     c.kilns.push({x, y:g, per:per||(3.4+R()*1.6), ph:R()*per, t:0, chg:0}); };
   const devil = (x,amp)=>c.devils.push({x0:x, x:x, y:groundY(x), amp:amp||(7+R()*7),
     r:4.2+R()*1.6, spd:0.28+R()*0.26, ph:R()*6.28, rot:0});
+  /* ---- round 13 factories ----
+     charm : a caged paper lantern. 'aegis' absorbs one hit, 'mends' a heart.
+     rain  : a stretch of the canyon under the burning deck — cinders fall here. */
+  const charm = (x,y,kind)=>c.charms.push({x, y:clamp(y, groundY(x)+6.5, c.ceiling-5.5),
+    kind:kind||'aegis', taken:false, ph:R()*6.28});
+  const rain = (x0,x1,rate)=>c.rains.push({x0, x1, rate:rate||0.34, acc:R()*0.3});
 
   for(let i=0;i<c.len;i+=95) c.checkpoints.push(20+i);
   if(c.checkpoints[0] > 20) c.checkpoints.unshift(20);
@@ -1341,6 +1379,37 @@ function buildCourse(idx){
     kilngate(x,k){                              // kiln + a gate you must dive for
       kiln(x, 3.0+R()*1.0);
       hoop(x+16, groundY(x)+7.0, 3.0); emb(x+16, groundY(x)+7.0);
+    },
+    /* ---- round 13 beats ---- */
+    cinders(x,k){                               // a stretch of falling fire
+      rain(x-10, x+34, 0.30 - k*0.08);
+      emb(x+12, groundY(x)+7.5); emb(x+26, groundY(x)+9.0);
+      charm(x+18, c.ceiling*0.62, R()<0.6?'aegis':'mends');
+      if(k>0.4) gey(x+30, 3.4+R()*0.8);
+    },
+    cinderarch(x,k){                            // rain AND a gap to thread under it
+      rain(x-8, x+30, 0.34);
+      const cy = c.ceiling - 9.5;
+      hang(x+12, 2.4+R()*0.6, cy+4.4); gpillar(x+12, 2.4, cy-4.4);
+      emb(x+12, cy);
+    },
+    lanterns(x,k){                              // a supply beat: an aegis, then a low gate
+      charm(x+6, mid+(R()-0.5)*8, 'aegis');
+      hoop(x+18, groundY(x)+7.5, 3.2); emb(x+18, groundY(x)+7.5);
+      if(R()<0.5) rock(x+30, mid, 2.1+k*0.5, 2.2, 0.7);
+    },
+    mend(x,k){                                  // a heart, usually after the hard part
+      charm(x+4, groundY(x)+8.0, 'mends');
+      gpillar(x+16, 2.2+R()*0.8, groundY(x+16) + 9.5 + k*4.0 + R()*3);
+      hoop(x+28, mid+(R()-0.5)*8, 3.2); emb(x+28, mid+(R()-0.5)*8);
+    },
+    run(x,k){                                   // the backdraft is closing: fly the high road
+      c.chase = true;
+      const hy = c.ceiling - 6.5;
+      hang(x, 2.4+R()*0.6, c.ceiling-4.6);      // a shelf that forces you DOWN...
+      gpillar(x+20, 2.3, groundY(x+20)+7.0);    // ...then a spire that drags you low
+      emb(x+8, c.ceiling-7.5); emb(x+20, groundY(x+20)+11.0);
+      if(R()<0.45) charm(x+30, mid, 'mends');
     }
   };
   // one idea per canyon; later canyons mix in everything before them
@@ -1359,9 +1428,11 @@ function buildCourse(idx){
     ['flock','flock','highflock','arch','gate','spire','shelf'],     // 11 CROW FLIGHT
     ['kiln','kiln','kilngate','arch','lift','gate','spire'],         // 12 THE KILNS
     ['devilb','devilb','gust','arch','spire','gate','sink'],         // 13 DUST DEVILS
-    ['flock','kiln','devilb','mill','vent','wisp','arch','gust','storm','gate']  // 14 THE LAST ASCENT
+    ['flock','kiln','devilb','mill','vent','wisp','arch','gust','storm','gate'], // 14 THE LAST ASCENT
+    ['cinders','cinderarch','lanterns','mend','arch','spire','shelf','gate','mill'], // 15 CINDER RAIN
+    ['run','cinders','run','kiln','devilb','mill','wisp','flock','gate','spire']  // 16 THE BACKDRAFT
   ];
-  const STEP = [30, 23, 22, 20, 19, 13, 17, 16, 18, 21, 17, 17, 18, 16, 14];
+  const STEP = [30, 23, 22, 20, 19, 13, 17, 16, 18, 21, 17, 17, 18, 16, 14, 16, 15];
 
   if(idx===0){                                   // MEADOW DAWN — pure altitude control
     emb(24, mid-3); emb(38, mid+2); emb(52, mid-1);
@@ -1391,6 +1462,10 @@ function buildCourse(idx){
   }
   // a reward gate in the last third of every canyon
   hoop(c.len-46, clamp(mid + (R()-0.5)*8, groundY(c.len-46)+6.5, c.ceiling-6), 3.4);
+  // THE BACKDRAFT always chases: the wall is the level, not a random beat
+  if(idx===16){ c.chase = true; charm(c.len*0.42, mid+3, 'mends'); charm(c.len*0.74, mid-2, 'aegis'); }
+  // every canyon that rains also gets one aegis lantern in its first third
+  if(c.rains.length && !c.charms.length) charm(c.len*0.30, mid, 'aegis');
 
   if(false&&idx===0){                            // (legacy layouts, replaced by the beat system)
     // an ember trail starts right in front of the launch so the first second pays off
@@ -1552,7 +1627,8 @@ function buildDriftCourse(){
   const L = ENDLESS;
   const c = {idx:-1, len:L.len, speed:L.speed, ceiling:L.ceiling, par:0, need:0, theme:L.theme, amp:L.amp,
     endless:true, seed:41.3, boxes:[], circles:[], zones:[], embers:[], storms:[], checkpoints:[], decor:[],
-    geysers:[], rotors:[], hoops:[], wisps:[], crows:[], kilns:[], shots:[], devils:[]};
+    geysers:[], rotors:[], hoops:[], wisps:[], crows:[], kilns:[], shots:[], devils:[],
+    charms:[], rains:[], chase:false};
   GC = c;
   const R = rnd(777);
   const box = (x,y,hw,hh)=>c.boxes.push({x,y,hw,hh});
@@ -1580,6 +1656,9 @@ function buildDriftCourse(){
   const kiln = (x,per)=>c.kilns.push({x,y:groundY(x),per:per||(3.2+R()*1.4),ph:R()*3.2,t:0,chg:0});
   const devil = (x,amp)=>c.devils.push({x0:x,x:x,y:groundY(x),amp:amp||(6+R()*8),
     r:4.2+R()*1.6,spd:0.28+R()*0.26,ph:R()*6.28,rot:0});
+  const charm = (x,y,kind)=>c.charms.push({x,y:clamp(y,groundY(x)+6.5,c.ceiling-5.5),
+    kind:kind||'aegis',taken:false,ph:R()*6.28});
+  const rain = (x0,x1,rate)=>c.rains.push({x0,x1,rate:rate||0.32,acc:R()*0.3});
   const mid = c.ceiling*0.5;
   for(let i=0;i<c.len;i+=88) c.checkpoints.push(20+i);
   emb(22, mid); emb(36, mid+3);
@@ -1590,7 +1669,9 @@ function buildDriftCourse(){
     ['mill','vent','storm','arch'],
     ['wisp','flock','arch','gate'],
     ['kiln','devilb','gust','spire'],
-    ['kilngate','highflock','vent','twins','storm','mill']
+    ['kilngate','highflock','vent','twins','storm','mill'],
+    ['cinders','kiln','devilb','mill','gate'],
+    ['cinderarch','kilngate','flock','vent','twins','mill']
   ];
   const LEGLEN = 190;
   let leg = 0;
@@ -1623,8 +1704,14 @@ function buildDriftCourse(){
     else if(kind==='devilb'){ devil(x+6, 6+R()*8); emb(x-6,mid+(R()-0.5)*9); emb(x+18,mid+(R()-0.5)*9); }
     else if(kind==='gust'){ zone(x,22,1,c.ceiling,-(2.6+k*2.2),0,'wind'); emb(x+10,groundY(x)+9); }
     else if(kind==='twins'){ const g=8.4-k*1.8; gpillar(x-4.5,1.9,mid-g*0.5); gpillar(x+4.5,1.9,mid-g*0.5); emb(x,mid-g*0.5+3.4); }
+    else if(kind==='cinders'){ rain(x-8,x+30,0.32); emb(x+12,groundY(x)+8); }
+    else if(kind==='cinderarch'){ rain(x-8,x+28,0.34); const cy=c.ceiling-9.5;
+      hang(x+12,2.4,cy+4.4); gpillar(x+12,2.4,cy-4.4); emb(x+12,cy); }
     x += step*(0.85+R()*0.32);
   }
+  // the drift gets a lantern every 300 m and the backdraft wakes at 620 m
+  for(let x=170; x<c.len-90; x+=300) charm(x, mid+(R()-0.5)*8, R()<0.45?'mends':'aegis');
+  c.chaseFrom = 620;
   c.embers.push({x:22,y:mid,taken:false,ph:R()*6.28});
   c.embers.sort((a,b)=>a.x-b.x);
   c.embers.forEach(e=>{ e.y = clamp(e.y, 7.5, c.ceiling-4.5); });
@@ -2397,6 +2484,108 @@ function buildWorld(idx, ext){
       dv.debris.push({a:R6()*6.28, h:R6(), s:1.1+R6()*1.9, sp:1.4+R6()*1.8}); });
   }
 
+  /* =============== ROUND 13: CAGED LANTERNS (charms) ===============
+     Two new pickups. An AEGIS lantern wraps the envelope in a bubble that eats
+     one hit; a CRIMSON lantern mends a heart. Both are built as small paper
+     lanterns — a glowing body, a wire cage and a paper cap — so they read as
+     things a balloonist would drop out of the sky.                          */
+  const CH_COL = {aegis:0x9fe0ff, mends:0xff6a6a};
+  if(course.charms.length){
+    course.charms.forEach((ch,ci)=>{
+      const col = CH_COL[ch.kind]||0x9fe0ff;
+      const g = new THREE.Group(); g.position.set(ch.x, ch.y, 0);
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.78, 12, 9),
+        new THREE.MeshBasicMaterial({color:col}));
+      body.scale.set(1, 1.16, 1); g.add(body);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.46, 0.26, 8),
+        new THREE.MeshStandardMaterial({color:0x4a3448, roughness:0.85, flatShading:true}));
+      cap.position.y = 0.92; g.add(cap);
+      const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.24, 0.22, 8),
+        new THREE.MeshStandardMaterial({color:0x3a2838, roughness:0.9, flatShading:true}));
+      skirt.position.y = -0.94; g.add(skirt);
+      for(let b=0;b<2;b++){
+        const bar = new THREE.Mesh(new THREE.TorusGeometry(0.80, 0.045, 5, 14),
+          new THREE.MeshStandardMaterial({color:0x50384e, roughness:0.7, metalness:0.3}));
+        bar.rotation.y = b ? Math.PI/2 : 0; g.add(bar);
+      }
+      const halo = new THREE.Mesh(new THREE.PlaneGeometry(3.6,3.6),
+        new THREE.MeshBasicMaterial({map:TEX.puff, color:col, transparent:true, opacity:0.45,
+          blending:THREE.AdditiveBlending, depthWrite:false}));
+      halo.position.z = 0.4; halo.renderOrder = 3; g.add(halo);
+      const lgt = new THREE.PointLight(col, 16, 22, 2); g.add(lgt);
+      world.add(g);
+      ch.mesh = {grp:g, body, halo, lgt};
+    });
+  }
+
+  /* =============== ROUND 13: CINDER RAIN ===============
+     Three pooled instanced meshes: the falling cinders, the impact scorch
+     ring that telegraphs where one will land, and the fire pool it leaves.  */
+  if(course.rains.length){
+    const RN = 40, FP = 12;
+    course.cinders = [];
+    for(let i=0;i<RN;i++) course.cinders.push({life:0, x:0, y:0, vx:0, vy:0, gy:0, spin:0, tx:0});
+    const cg = new THREE.IcosahedronGeometry(0.40, 0);
+    const cm = new THREE.MeshStandardMaterial({color:0xffcf8a, emissive:0xff5a14, emissiveIntensity:1.7,
+      roughness:0.5, flatShading:true});
+    const cim = new THREE.InstancedMesh(cg, cm, RN);
+    cim.frustumCulled = false; cim.castShadow = true; world.add(cim);
+    const chi = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.0,2.0),
+      new THREE.MeshBasicMaterial({map:TEX.puff, color:0xff8a3c, transparent:true, opacity:0.55,
+        blending:THREE.AdditiveBlending, depthWrite:false}), RN);
+    chi.frustumCulled = false; world.add(chi);
+    course.cinderMesh = cim; course.cinderHalo = chi; course.cinderN = RN;
+    // the landing ring, flat on the valley floor
+    const rg = new THREE.PlaneGeometry(4.6, 4.6); rg.rotateX(-Math.PI/2);
+    const rim = new THREE.InstancedMesh(rg,
+      new THREE.MeshBasicMaterial({map:TEX.haloRing, color:0xff7a2c, transparent:true, opacity:0.9,
+        blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide}), RN);
+    rim.frustumCulled = false; world.add(rim); course.cinderRing = rim;
+    // the fire pools left behind
+    const pg = new THREE.PlaneGeometry(7.6, 3.4); pg.translate(0, 1.7, 0);
+    const pm = new THREE.InstancedMesh(pg,
+      new THREE.MeshBasicMaterial({map:TEX.fire, color:0xffb066, transparent:true, opacity:0.95,
+        blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide}), FP);
+    pm.frustumCulled = false; world.add(pm);
+    course.poolMesh = pm; course.poolN = FP;
+    course.pools = [];
+    for(let i=0;i<FP;i++) course.pools.push({life:0, x:0, y:0});
+  }
+
+  /* =============== ROUND 13: THE BACKDRAFT ===============
+     A moving wall of fire and smoke that follows the balloon from behind.     */
+  if(course.chase || course.chaseFrom){
+    const g = new THREE.Group(); g.position.set(-40, 0, 0);
+    const hgt = course.ceiling + 22;
+    // its own copy of the fire texture so scrolling it never drags the beacons
+    // the body is a CONTINUOUS column (the vent gradient tiles cleanly); the
+    // fire texture is only used for the licking tongues on its face
+    const ft = TEX.vent.clone(); ft.wrapS = ft.wrapT = THREE.RepeatWrapping;
+    ft.repeat.set(1, 2); ft.needsUpdate = true; disposables.push(ft);
+    const ft2 = TEX.fire.clone(); ft2.wrapS = ft2.wrapT = THREE.RepeatWrapping;
+    ft2.repeat.set(1, 1.6); ft2.needsUpdate = true; disposables.push(ft2);
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(17, hgt),
+      new THREE.MeshBasicMaterial({map:ft, color:0xff8a3c, transparent:true, opacity:0.95,
+        blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide}));
+    wall.position.y = hgt*0.5 - 4; wall.renderOrder = 4; g.add(wall);
+    const smoke = new THREE.Mesh(new THREE.PlaneGeometry(26, hgt*1.1),
+      new THREE.MeshBasicMaterial({map:TEX.cloud, color:0x3a2230, transparent:true, opacity:0.72,
+        depthWrite:false, side:THREE.DoubleSide}));
+    smoke.position.set(-9, hgt*0.5 - 6, -1.5); smoke.renderOrder = 2; g.add(smoke);
+    // a second, offset tongue of flame gives the wall depth instead of one flat sheet
+    const tongue = new THREE.Mesh(new THREE.PlaneGeometry(9, hgt*0.92),
+      new THREE.MeshBasicMaterial({map:ft2, color:0xffd08a, transparent:true, opacity:0.7,
+        blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide}));
+    tongue.position.set(2.6, hgt*0.46 - 4, 1.2); tongue.renderOrder = 4; g.add(tongue);
+    const core = new THREE.Mesh(new THREE.PlaneGeometry(5.0, hgt),
+      new THREE.MeshBasicMaterial({map:TEX.vent, color:0xfff0c0, transparent:true, opacity:0.85,
+        blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide}));
+    core.position.y = hgt*0.5 - 4; core.renderOrder = 5; g.add(core);
+    const lgt = new THREE.PointLight(0xff6a1c, 0, 90, 2); lgt.position.set(4, course.ceiling*0.5, 0); g.add(lgt);
+    world.add(g);
+    course.wall = {grp:g, wall, smoke, core, lgt, tongue, t:ft};
+  }
+
   /* ---- embers ---- */
   const eGeo = new THREE.OctahedronGeometry(0.72, 0);
   const eMat = new THREE.MeshStandardMaterial({color:0xffd257, emissive:0xff9b2e, emissiveIntensity:1.25, roughness:0.35, metalness:0.3});
@@ -2416,20 +2605,25 @@ function buildWorld(idx, ext){
   const cpMesh = new THREE.InstancedMesh(cpGeo, cpMat, ncp);
   const capGeo = new THREE.ConeGeometry(0.42, 0.4, 10);
   const capMesh = new THREE.InstancedMesh(capGeo, new THREE.MeshStandardMaterial({color:0x7a4a34, roughness:1}), ncp);
-  const postGeo = new THREE.CylinderGeometry(0.10,0.16,3.0,6);
-  const postMesh = new THREE.InstancedMesh(postGeo, new THREE.MeshStandardMaterial({color:0x5c4030, roughness:1}), ncp);
-  const haloGeo = new THREE.PlaneGeometry(4.4,4.4);
+  const postGeo = new THREE.CylinderGeometry(0.11,0.17,3.9,6);
+  const postMesh = new THREE.InstancedMesh(postGeo, new THREE.MeshStandardMaterial({color:0x4a3428, roughness:1}), ncp);
+  // a cross-arm so the lantern HANGS from a post instead of sitting on a stick
+  const armGeo = new THREE.BoxGeometry(1.5,0.13,0.13);
+  const armMesh = new THREE.InstancedMesh(armGeo, new THREE.MeshStandardMaterial({color:0x4a3428, roughness:1}), ncp);
+  const haloGeo = new THREE.PlaneGeometry(3.6,3.6);
   const haloMesh = new THREE.InstancedMesh(haloGeo, new THREE.MeshBasicMaterial({map:TEX.puff, color:0xffa63c,
     transparent:true, opacity:0.4, blending:THREE.AdditiveBlending, depthWrite:false}), ncp);
   course.checkpoints.forEach((x,i)=>{
     const g = groundY(x);
-    pv.set(x, g+1.5, -4.2); q.identity(); sc.set(1,1,1);
+    const hx = x + 0.95;                       // the lantern hangs off the arm
+    pv.set(x, g+1.95, -4.2); q.identity(); sc.set(1,1,1);
     m4.compose(pv,q,sc); postMesh.setMatrixAt(i,m4);
-    pv.set(x, g+3.5, -4.2); m4.compose(pv,q,sc); cpMesh.setMatrixAt(i,m4);
-    pv.set(x, g+4.35, -4.2); m4.compose(pv,q,sc); capMesh.setMatrixAt(i,m4);
-    pv.set(x, g+3.5, -4.0); m4.compose(pv,q,sc); haloMesh.setMatrixAt(i,m4);
+    pv.set(x+0.7, g+3.75, -4.2); m4.compose(pv,q,sc); armMesh.setMatrixAt(i,m4);
+    pv.set(hx, g+2.95, -4.2); m4.compose(pv,q,sc); cpMesh.setMatrixAt(i,m4);
+    pv.set(hx, g+3.72, -4.2); m4.compose(pv,q,sc); capMesh.setMatrixAt(i,m4);
+    pv.set(hx, g+2.95, -4.0); m4.compose(pv,q,sc); haloMesh.setMatrixAt(i,m4);
   });
-  [cpMesh, capMesh, postMesh, haloMesh].forEach(m=>{ m.instanceMatrix.needsUpdate = true; world.add(m); });
+  [cpMesh, capMesh, postMesh, armMesh, haloMesh].forEach(m=>{ m.instanceMatrix.needsUpdate = true; world.add(m); });
   postMesh.castShadow = true;
 
   /* ---- goal beacon: a stone cairn with a great brazier, a fire column and
@@ -2555,6 +2749,24 @@ const flameCore = new THREE.Mesh(new THREE.ConeGeometry(0.20,0.86,9,1,true),
     blending:THREE.AdditiveBlending, depthWrite:false}));
 flameCore.position.y = -1.78; flameCore.rotation.x = Math.PI; flameCore.visible = false; balloon.add(flameCore);
 const flameLight = new THREE.PointLight(0xff8a2c, 0, 26, 2); flameLight.position.y = -1.9; balloon.add(flameLight);
+/* ---- ROUND 13: the AEGIS bubble. A fresnel shell around the envelope, shown
+   only while a charm is charged, so "one free hit" is impossible to miss. ---- */
+const shieldMat = new THREE.ShaderMaterial({
+  uniforms:{ uT:{value:0}, uCol:{value:new THREE.Color(0x9fe0ff)}, uK:{value:1} },
+  transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide,
+  vertexShader:`varying vec3 vN; varying vec3 vV;
+    void main(){ vec4 mv = modelViewMatrix*vec4(position,1.0);
+      vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz);
+      gl_Position = projectionMatrix*mv; }`,
+  fragmentShader:`uniform float uT; uniform vec3 uCol; uniform float uK; varying vec3 vN; varying vec3 vV;
+    void main(){ float f = pow(1.0-abs(dot(vN,vV)), 2.1);
+      float b = 0.86 + 0.14*sin(uT*4.0);
+      float hex = 0.9 + 0.1*sin(vN.y*22.0 + uT*2.0);
+      gl_FragColor = vec4(uCol*(0.55+f*1.7)*b*hex, (f*0.8+0.05)*uK); }`
+});
+const shieldMesh = new THREE.Mesh(new THREE.SphereGeometry(4.4, 24, 18), shieldMat);
+shieldMesh.visible = false; shieldMesh.renderOrder = 6; scene.add(shieldMesh);
+
 function applySkin(i){
   const s = SKINS[Math.min(i, SKINS.length-1)] || SKINS[0];
   if(env.material.map) env.material.map.dispose();
@@ -2571,6 +2783,7 @@ const elScore=$('score');
 const elBar=$('barf'), elBarWrap=$('bar'), elBarMark=$('barmark'), elToast=$('toast'), elCombo=$('combo');
 const elVig=$('vig'), elLow=$('lowg'), elFlash=$('flash'), elHint=$('hint'), elWarn=$('warn');
 const elBest=$('best'), elComboB=$('combob').firstElementChild;
+const elBd=$('bd'), elBdEdge=$('bdedge'), elAegis=$('aegis');
 const elHeat=$('heat'), elHeatFill=$('heatfill'), elBarLbl=$('barlbl'), elBarGoal=$('bargoal');
 /* the little burner icon on the gauge, drawn once */
 {
@@ -2594,7 +2807,7 @@ const elHeat=$('heat'), elHeatFill=$('heatfill'), elBarLbl=$('barlbl'), elBarGoa
 const GRAV=12.0, THRUST=27.0, VENT=15.0, R_ENV=2.15, BASKET_DROP=4.25;
 const VYMAX=14.0, DRAG=0.95;
 const HEAT_BURN=6.0, HEAT_REFILL=3.2, COLD_THRUST=0.34;
-const P = {x:8, y:12, vy:0, hearts:3, inv:0, emb:0, combo:0, comboT:0,
+const P = {x:8, y:12, vy:0, hearts:3, inv:0, emb:0, combo:0, comboT:0, shield:0, wallX:-40,
            heat:1, cold:false, lift:0, auto:0, grace:0, pop:0, popping:false, sq:1, tilt:0};
 let state='menu', levelIdx=0, time=0, hitStop=0, shake=0, burning=false, warn=0;
 let camX=0, camY=12, camDist=36, camFov=46, camRoll=0, menuT=0, fps=60;
@@ -2621,8 +2834,8 @@ function floatText(str, wx, wy, color){
   setTimeout(()=>d.remove(), 1000);
 }
 let toastT=0;
-const TOAST_BAD = /^(THE VALLEY FLOOR|A MILL BLADE|A KILN FIREBALL|THE CROWS|A DUST DEVIL|A FIRE GEYSER|A WISP|STONE|THE CLOUD DECK|MISS)/;
-const TOAST_GOOD = /(EMBER|BEACON|LEG |BEST|LEGEND|CLEARED|HORIZON)/;
+const TOAST_BAD = /^(THE VALLEY FLOOR|A MILL BLADE|A KILN FIREBALL|THE CROWS|A DUST DEVIL|A FIRE GEYSER|A WISP|STONE|THE CLOUD DECK|MISS|A FALLING CINDER|THE BURNING FLOOR|THE BACKDRAFT)/;
+const TOAST_GOOD = /(EMBER|BEACON|LEG |BEST|LEGEND|CLEARED|HORIZON|MENDED|AEGIS LANTERN LIT)/;
 function toast(msg, col){
   elToast.textContent = msg; elToast.style.color = col||'#fff0cc'; elToast.style.opacity='1'; toastT = 1.5;
   elToast.className = TOAST_BAD.test(msg) ? 'bad' : (TOAST_GOOD.test(msg) ? 'good' : '');
@@ -2644,6 +2857,14 @@ function startLevel(i, endless){
   elGates.classList.toggle('hide', course.hoops.length===0);
   P.heat = 1; P.cold = false; P.lift = 0; P.auto = 0; P.grace = 5.0; P.pop = 0; P.popping = false; P.sq = 1; P.tilt = 0;
   P.leg = 0; P.driftRec = null; P.lastHit = null;
+  /* ---- round 13 state ---- */
+  P.shield = 0; P.wallX = -60;
+  course.chaseSaid = false; course.rainSaid = false;
+  for(const ch of course.charms){ ch.taken = false; if(ch.mesh) ch.mesh.grp.visible = true; }
+  if(course.cinders) for(const s of course.cinders) s.life = 0;
+  if(course.pools) for(const p of course.pools) p.life = 0;
+  if(course.wall) course.wall.grp.position.x = -60;
+  shieldMesh.visible = false;
   time = 0; hitStop = 0; shake = 0; warn = 0;
   burning = false; AU.burner(false);
   pAdd.clear(); pSoft.clear();
@@ -2728,6 +2949,16 @@ function syncHUD(){
     elHearts.dataset.n = P.hearts; elHearts.dataset.prev = P.hearts;
     if(prev > P.hearts){ elHearts.classList.remove('hurt'); void elHearts.offsetWidth; elHearts.classList.add('hurt'); }
   }
+  /* ---- round 13 chips: the aegis charge and the distance the fire is behind ---- */
+  elAegis.classList.toggle('hide', !(P.shield>0));
+  const chaseOn = !!(course.chase || (course.chaseFrom && P.x > course.chaseFrom - 140));
+  elBd.classList.toggle('hide', !chaseOn);
+  if(chaseOn){
+    const gap = Math.max(0, P.x - P.wallX);
+    elBd.innerHTML = '&#9650; BACKDRAFT ' + Math.round(gap) + 'm';
+    elBd.classList.toggle('near', gap < 20);
+    elBdEdge.style.opacity = clamp(1 - gap/34, 0, 1).toFixed(2);
+  } else elBdEdge.style.opacity = '0';
   elTimer.textContent = time.toFixed(1)+'s';
   elTimer.classList.toggle('late', mode!=='drift' && time > LEVELS[levelIdx].par);
   if(mode==='drift'){
@@ -3039,9 +3270,30 @@ function updateStreaks(dt, c, on){
 }
 
 const HIT_NAME = {STONE:'STONE', GROUND:'THE VALLEY FLOOR', CROWS:'THE CROWS', FIREBALL:'A KILN FIREBALL',
-  BLADE:'A MILL BLADE', FIRE:'A FIRE GEYSER', WISP:'A WISP', DEVIL:'A DUST DEVIL', CEILING:'THE CLOUD DECK'};
+  BLADE:'A MILL BLADE', FIRE:'A FIRE GEYSER', WISP:'A WISP', DEVIL:'A DUST DEVIL', CEILING:'THE CLOUD DECK',
+  CINDER:'A FALLING CINDER', FIREPOOL:'THE BURNING FLOOR', BACKDRAFT:'THE BACKDRAFT'};
 function crash(cause){
   if(P.inv>0 || state!=='play' || P.popping) return;
+  /* ---- ROUND 13: the aegis lantern eats the hit instead of a heart ---- */
+  if(P.shield>0){
+    P.shield = 0; P.inv = 1.7;
+    P.vy = Math.max(P.vy, 4.5);
+    shieldMesh.visible = false;
+    if(course.chase || course.chaseFrom) P.wallX = Math.min(P.wallX, P.x - 30);
+    AU.tone(1240, 0.34, 'triangle', 0.17, 420); AU.tone(620, 0.4, 'sine', 0.10, 200);
+    AU.noise(0.3, 0.22, 2400, 'bandpass');
+    burst(pAdd, P.x, P.y, 0, 54, {cols:['#bfeaff','#e8faff','#6fc8ff'], spd:12, size:0.6, life:0.8,
+      grav:-4, drag:1.5, rad:3.4, depth:1.5});
+    shardBurst(P.x, P.y, {a:'#bfeaff', b:'#e8faff', c:'#6fc8ff'});
+    ring(P.x, P.y, '#9fe0ff', 1.0, 6.2, 0.5);
+    flashScreen(0.3); addShake(0.9); hitStopNow(0.10);
+    floatText('AEGIS SHATTERED', P.x, P.y+3.0, '#bfeaff');
+    toast('AEGIS LANTERN SHATTERED  ·  ' + P.hearts + (P.hearts===1?' HEART':' HEARTS') + ' LEFT', '#bfeaff');
+    elVig.style.opacity = '0.5'; setTimeout(()=>{elVig.style.opacity='0';}, 220);
+    P.combo = 0; P.comboT = 0;
+    syncHUD();
+    return;
+  }
   P.hearts--;
   P.lastHit = HIT_NAME[cause] || HIT_NAME.STONE;
   toast(P.lastHit + (P.hearts>0 ? '  ·  '+P.hearts+' LEFT' : ''), '#ff9b8a');
@@ -3065,6 +3317,7 @@ function finishCrash(){
   let cx = 8;
   for(const k of course.checkpoints) if(k <= P.x - 8) cx = k;
   P.x = cx; P.y = clamp(groundY(cx) + 9.5, 8, course.ceiling - 6); P.vy = 0.5;
+  if(course.chase || course.chaseFrom) P.wallX = P.x - 44;
   P.heat = 1; P.cold = false; P.lift = 0;
   P.inv = 2.6; P.grace = 2.6; P.auto = 2.8;
   camX = P.x + 9; camY = P.y;
@@ -3134,6 +3387,10 @@ const AUTO = {
       for(const g of c.geysers) if(Math.abs(px-g.x) < 5) d = Math.max(d, clamp((11 - (y-g.y))/8, 0, 1));
       for(const dv of c.devils) if(Math.abs(px-dv.x) < dv.r+3) d = Math.max(d, 0.9);
       for(const k of c.kilns) if(Math.abs(px-k.x) < 5.5) d = Math.max(d, 0.6);
+      // round 13: falling cinders make the low road expensive
+      for(const r of c.rains) if(px > r.x0-8 && px < r.x1+8) d = Math.max(d, 0.30);
+      // and on a backdraft canyon the floor is death, so climb
+      if(c.chase) d = Math.max(d, clamp(1 - (y - groundY(px) - 9)/13, 0, 1)*0.85);
       return d;
     };
     // reward: aim at the next gate if there is one coming
@@ -3203,6 +3460,7 @@ function update(dt){
     }
     if(!clearSpot(cx)) cx = Math.max(cp, P.x - 13);
     P.x = cx; P.y = safeAltitude(cx); P.vy = 0.4;
+    if(c.chase || c.chaseFrom) P.wallX = P.x - 44;   // never respawn inside the wall
     P.heat = 1; P.cold = false; P.lift = 0;
     camX = P.x + 9; camY = P.y;
     burst(pAdd, P.x, P.y, 0, 24, {cols:['#fff0cc','#ffd257'], spd:6, size:0.6, life:0.7, drag:1.6, rad:1.6, depth:1.5});
@@ -3357,6 +3615,40 @@ function update(dt){
         syncHUD();
       }
     }
+    /* ---- ROUND 13: caged lanterns ---- */
+    for(const ch of c.charms){
+      if(ch.taken) continue;
+      const dx=P.x-ch.x, dy=P.y-ch.y;
+      if(dx*dx+dy*dy < 3.0*3.0){
+        ch.taken = true; if(ch.mesh) ch.mesh.grp.visible = false;
+        const shield = ch.kind !== 'mends';
+        if(shield){
+          P.shield = 1;
+          toast('AEGIS LANTERN LIT  ·  ONE HIT FORGIVEN', '#bfeaff');
+          floatText('AEGIS', ch.x, ch.y+1.2, '#bfeaff');
+          AU.tone(880, 0.30, 'triangle', 0.15, 1320); AU.tone(1320, 0.5, 'sine', 0.07);
+          ring(ch.x, ch.y, '#9fe0ff', 0.8, 5.0, 0.55);
+        } else {
+          if(P.hearts < 3){
+            P.hearts++;
+            toast('ENVELOPE MENDED  ·  A HEART BACK', '#ffb0b0');
+            floatText('+1 HEART', ch.x, ch.y+1.2, '#ff9a9a');
+          } else {
+            P.heat = 1; P.cold = false; addScore(320);
+            toast('FULL ENVELOPE  ·  BURNER RELOADED', '#ffd257');
+            floatText('+HEAT', ch.x, ch.y+1.2, '#ffd257');
+          }
+          AU.tone(660, 0.26, 'triangle', 0.15, 990); AU.tone(990, 0.4, 'sine', 0.08, 1320);
+          ring(ch.x, ch.y, '#ff9a9a', 0.8, 5.0, 0.55);
+        }
+        addScore(180 + Math.min(9, P.combo)*40);
+        burst(pAdd, ch.x, ch.y, 0, 34, {cols: shield?['#bfeaff','#e8faff','#6fc8ff']:['#ff9a9a','#ffd0c0','#fff0cc'],
+          spd:8, size:0.55, life:0.85, grav:-2, drag:1.4, rad:0.6});
+        burst(pSoft, ch.x, ch.y, 0, 10, {cols:['#ffffff'], spd:3, size:1.2, life:0.5, drag:2.2, rad:0.5});
+        hitStopNow(0.05); addShake(0.28);
+        syncHUD();
+      }
+    }
     if(P.comboT>0){ P.comboT -= dt; if(P.comboT<=0){ P.combo=0; } }
     // goal — reaching the beacon always wins (no dead ends); embers earn the extra stars
     if(P.x >= c.len) winLevel();
@@ -3398,8 +3690,36 @@ function update(dt){
     c.emberMesh.instanceMatrix.needsUpdate = true;
     c.emberHalo.instanceMatrix.needsUpdate = true;
   }
+  /* ---- round 13: lanterns bob and glow; the aegis bubble follows the balloon ---- */
+  for(const ch of c.charms){
+    if(!ch.mesh || ch.taken) continue;
+    const bob = Math.sin(t*1.8 + ch.ph)*0.34;
+    ch.mesh.grp.position.y = ch.y + bob;
+    ch.mesh.grp.rotation.y = t*0.8 + ch.ph;
+    const pul = 1 + Math.sin(t*3.4 + ch.ph)*0.09;
+    ch.mesh.halo.scale.setScalar(pul*1.05);
+    ch.mesh.lgt.intensity = 12 + Math.sin(t*5+ch.ph)*5;
+    if(Math.abs(ch.x-camX) < 44 && Math.random()<0.5){
+      const col = ch.kind==='mends' ? '#ff9a9a' : '#bfeaff';
+      burst(pAdd, ch.x+(Math.random()-0.5)*1.2, ch.y+bob+(Math.random()-0.5)*1.2, (Math.random()-0.5), 1,
+        {cols:[col,'#ffffff'], spd:0.6, size:0.34, life:1.0, vy:1.4, drag:1.2, rad:0.4});
+    }
+  }
+  if(P.shield>0){
+    shieldMesh.visible = !P.popping && state==='play';
+    shieldMesh.position.set(P.x, P.y, 0);
+    shieldMat.uniforms.uT.value = t;
+    const k = P.inv>0 ? clamp(P.inv/1.7, 0, 1) : 1;
+    shieldMat.uniforms.uK.value = 0.35 + 0.65*k;
+    shieldMesh.scale.setScalar(1 + Math.sin(t*3.0)*0.03);
+    if(Math.random()<0.5) burst(pAdd, P.x+(Math.random()-0.5)*5.5, P.y+(Math.random()-0.5)*5.5, (Math.random()-0.5)*2, 1,
+      {cols:['#bfeaff','#e8faff'], spd:0.5, size:0.4, life:0.7, drag:1.6, rad:0.4});
+  } else shieldMesh.visible = false;
+
   updateZones(dt, t, camX);
   hazardTick(dt, t, playing && !P.popping);
+  cinderTick(dt, t, playing && !P.popping);
+  backdraftTick(dt, t, playing && !P.popping);
   // beacon pulse
   const bc = c.beacon;
   bc.ring.rotation.z += dt*0.5;
@@ -3805,6 +4125,179 @@ function hazardTick(dt, t, live){
   }
 }
 
+/* ================= ROUND 13: CINDER RAIN =================
+   The burning cloud deck sheds cinders. Every cinder falls on a DIAGONAL
+   (the wind blows it backwards past the balloon) so it sweeps a line through
+   the corridor: you cannot outrun it, but you can always be somewhere else on
+   that line. A scorch ring on the valley floor telegraphs the landing, and the
+   landing leaves a fire pool for a moment — so sitting low under a rain stretch
+   is a slow death and threading it high is the reward.                       */
+const CINDER_G = 9.0;
+function spawnCinder(r){
+  const c = course;
+  let s = null;
+  for(const q of c.cinders) if(q.life<=0){ s = q; break; }
+  if(!s) return;
+  // land somewhere in the stretch, but never right where the balloon is now
+  let tx = r.x0 + Math.random()*(r.x1-r.x0);
+  tx = clamp(tx, P.x - 4, P.x + 40);
+  if(tx < r.x0 || tx > r.x1) return;
+  const gy = groundY(tx), y0 = c.ceiling + 3;
+  const T = 1.45 + Math.random()*0.55;
+  const vy0 = (gy - y0)/T - 0.5*CINDER_G*T;
+  // the wind drags every cinder backwards, so its path is a readable diagonal
+  const vx = -(3.2 + Math.random()*2.6);
+  // it enters from the FRONT of the fall and sweeps down and back to tx
+  const x0 = tx - vx*T;
+  // fairness: never start one that is guaranteed to pass through the envelope
+  let blocked = false;
+  for(let s2=0; s2<=8 && !blocked; s2++){
+    const tt = T*s2/8;
+    if(Math.hypot((x0 + vx*tt) - P.x, (y0 + vy0*tt + 0.5*CINDER_G*tt*tt) - P.y) < 5.0) blocked = true;
+  }
+  if(blocked) return;
+  s.life = T + 0.05; s.x = x0; s.y = y0; s.vx = vx; s.vy = vy0; s.gy = gy; s.tx = tx;
+  s.spin = Math.random()*6.28;
+  if(Math.random()<0.5) AU.tone(1500+Math.random()*500, 0.5, 'sine', 0.022, 420);
+}
+function cinderTick(dt, t, live){
+  const c = course; if(!c || !c.cinderMesh) return;
+  const on = state==='play';
+  for(const r of c.rains){
+    if(!on) break;
+    if(r.x1 < camX - 24 || r.x0 > camX + 66) continue;
+    r.acc -= dt;
+    if(r.acc <= 0){ r.acc = r.rate*(0.7 + Math.random()*0.7); spawnCinder(r); }
+    if(!c.rainSaid){ c.rainSaid = true; }
+  }
+  let id = 0;
+  for(const s of c.cinders){
+    if(s.life<=0){
+      _pv2.set(0,-999,0); _qq.identity(); _sc.setScalar(0.0001); _m4.compose(_pv2,_qq,_sc);
+      c.cinderMesh.setMatrixAt(id,_m4); c.cinderHalo.setMatrixAt(id,_m4);
+      _pv2.set(0,-999,0); _sc.setScalar(0.0001); _m4.compose(_pv2,_qq,_sc); c.cinderRing.setMatrixAt(id,_m4);
+      id++; continue;
+    }
+    s.vy -= CINDER_G*dt; s.x += s.vx*dt; s.y += s.vy*dt; s.life -= dt;
+    const spin = s.spin + t*6;
+    _pv2.set(s.x, s.y, 0); _qq.setFromAxisAngle(_up, spin); _sc.setScalar(1); _m4.compose(_pv2,_qq,_sc);
+    c.cinderMesh.setMatrixAt(id,_m4);
+    // the falling line: a stretched halo behind the cinder
+    const sp = Math.hypot(s.vx, s.vy);
+    _pv2.set(s.x - s.vx*0.05, s.y - s.vy*0.05, 0.3);
+    _qq.setFromAxisAngle(_fwd, Math.atan2(s.vy, s.vx)); _sc.set(Math.min(2.0, sp*0.075), 0.62, 1);
+    _m4.compose(_pv2,_qq,_sc); c.cinderHalo.setMatrixAt(id,_m4);
+    // landing ring, swelling as it arrives
+    const k = clamp(1 - (s.y - s.gy)/Math.max(1, s.vy*s.life + 8), 0, 1);
+    _pv2.set(s.tx, s.gy + 0.12, 0); _qq.setFromAxisAngle(_up, spin*0.4);
+    _sc.setScalar(0.35 + k*0.9); _m4.compose(_pv2,_qq,_sc); c.cinderRing.setMatrixAt(id,_m4);
+    id++;
+    // trail
+    if(Math.abs(s.x-camX) < 50 && Math.random()<0.85)
+      burst(pAdd, s.x, s.y, 0, 1, {cols:['#ffd257','#ff6a2c'], spd:0.7, size:0.5, life:0.42, drag:1.8, rad:0.3});
+    // hit the balloon
+    if(live && Math.hypot(P.x-s.x, P.y-s.y) < 1.85){
+      burst(pAdd, s.x, s.y, 0, 30, {cols:['#ffd257','#ff6a2c','#fff0cc'], spd:9, size:0.7, life:0.7, drag:1.3, rad:1.2});
+      s.life = 0; crash('CINDER'); continue;
+    }
+    // land
+    if(s.y <= s.gy + 0.2){
+      s.life = 0;
+      let p = null;
+      for(const q of c.pools) if(q.life<=0){ p = q; break; }
+      if(!p){ p = c.pools[0]; for(const q of c.pools) if(q.life<p.life) p = q; }
+      p.life = 1.35; p.x = s.tx; p.y = s.gy;
+      burst(pAdd, s.tx, s.gy+0.6, 0, 26, {cols:['#ffd257','#ff8a3c','#a08874'], spd:8, size:0.75, life:0.8,
+        dir:Math.PI*0.5, spread:2.4, grav:-4, drag:1.3, rad:1.0, depth:1.4});
+      burst(pSoft, s.tx, s.gy+0.5, 0, 10, {cols:['#8a7264','#a08874'], spd:4, size:1.4, life:1.1, drag:1.4, rad:1.2, depth:1.4});
+      ring(s.tx, s.gy+0.4, '#ff9b2e', 0.5, 3.4, 0.4);
+      AU.noise(0.26, 0.20, 260);
+      if(Math.abs(s.tx-P.x) < 26) addShake(0.16);
+    }
+  }
+  c.cinderMesh.instanceMatrix.needsUpdate = true;
+  c.cinderHalo.instanceMatrix.needsUpdate = true;
+  c.cinderRing.instanceMatrix.needsUpdate = true;
+  // the fire pools
+  let pid = 0;
+  for(const p of c.pools){
+    if(p.life<=0){ _pv2.set(0,-999,0); _qq.identity(); _sc.setScalar(0.0001); _m4.compose(_pv2,_qq,_sc);
+      c.poolMesh.setMatrixAt(pid++,_m4); continue; }
+    p.life -= dt;
+    const k = clamp(p.life/1.35, 0, 1);
+    _pv2.set(p.x, p.y+0.2, 0.4); _qq.setFromAxisAngle(_fwd, Math.sin(t*9+p.x)*0.06);
+    _sc.set(0.75+k*0.45, (0.45+k*0.75)*(0.9+Math.sin(t*13+p.x)*0.1), 1); _m4.compose(_pv2,_qq,_sc);
+    c.poolMesh.setMatrixAt(pid++,_m4);
+    if(live && Math.abs(P.x-p.x) < 2.6 && P.y - groundY(P.x) < 5.4){
+      p.life = 0; crash('FIREPOOL'); continue;
+    }
+    if(Math.abs(p.x-camX) < 44 && Math.random()<0.9)
+      burst(pAdd, p.x+(Math.random()-0.5)*3.2, p.y+0.4+Math.random()*2.6*k, (Math.random()-0.5)*1.6, 1,
+        {cols:['#ffd257','#ff6a2c'], spd:1.4, size:0.6, life:0.6, vy:5*k, grav:1.5, drag:1.0, rad:0.4, depth:1.5});
+  }
+  c.poolMesh.instanceMatrix.needsUpdate = true;
+}
+
+/* ================= ROUND 13: THE BACKDRAFT =================
+   A wall of fire that follows. It is rubber-banded to the balloon: the gap you
+   are given is a function of your altitude. Fly the high road and it falls
+   behind; sink low into the embers and it eats the ground you were on.       */
+function backdraftTick(dt, t, live){
+  const c = course; if(!c || !c.wall) return;
+  const active = c.chase || (c.chaseFrom && P.x > c.chaseFrom);
+  const w = c.wall;
+  if(!active){
+    w.grp.visible = false;
+    if(w.lgt) w.lgt.intensity = 0;
+    return;
+  }
+  w.grp.visible = true;
+  const gy = groundY(P.x);
+  const span = Math.max(6, c.ceiling - gy - 12);
+  const altK = clamp((P.y - gy - 6)/span, 0, 1);
+  // the gap is kept INSIDE the camera frame: a threat you cannot see is not a threat
+  const target = 8 + altK*13;
+  const want = P.x - target;
+  if(P.wallX < P.x - 44){                          // it wakes up when it falls too far behind
+    P.wallX = P.x - 34;
+    if(!c.chaseSaid){ c.chaseSaid = true; toast('THE BACKDRAFT WAKES', '#ff9b8a'); AU.rumble(); addShake(0.5); }
+  }
+  const err = want - P.wallX;
+  const spd = err > 0 ? c.speed + 6.0 : Math.max(2.0, c.speed - 5.0);
+  P.wallX += Math.sign(err) * Math.min(Math.abs(err), spd*dt);
+  w.grp.position.x = P.wallX;
+  const gap = Math.max(0, P.x - P.wallX);
+  const near = clamp(1 - gap/30, 0, 1);
+  const flick = 0.86 + Math.sin(t*13)*0.08 + Math.sin(t*29)*0.05;
+  w.wall.scale.set(0.8+near*0.5, 1, 1);
+  w.wall.material.opacity = 0.55 + near*0.45;
+  w.core.material.opacity = (0.35 + near*0.6)*flick;
+  w.smoke.material.opacity = 0.42 + near*0.36;
+  w.smoke.position.x = -9 - Math.sin(t*0.7)*1.4;
+  w.wall.material.map.offset.y = (w.wall.material.map.offset.y - dt*0.55 + 1) % 1;
+  w.wall.material.map.offset.x = Math.sin(t*0.9)*0.05;
+  if(w.tongue){ w.tongue.material.map.offset.y = (w.tongue.material.map.offset.y - dt*0.82 + 1) % 1;
+    w.tongue.scale.x = 0.85 + Math.sin(t*5.3)*0.12; }
+  w.lgt.intensity = 40 + near*230;
+  w.lgt.position.y = clamp(P.y, 4, c.ceiling);
+  if(Math.abs(P.wallX - camX) < 70){
+    const n = 1 + (near>0.5?2:0);
+    for(let i=0;i<n;i++)
+      burst(pAdd, P.wallX + Math.random()*3, gy + Math.random()*c.ceiling, (Math.random()-0.5)*7, 1,
+        {cols:['#ffd257','#ff6a2c','#fff0cc'], spd:5, size:0.9, life:0.8, vy:7, grav:2.2, drag:0.9, rad:0.7, depth:3});
+    if(Math.random()<0.5)
+      burst(pSoft, P.wallX - 3 - Math.random()*7, gy + Math.random()*c.ceiling, (Math.random()-0.5)*8, 1,
+        {cols:['#3a2230','#5a3a3a'], spd:2.2, size:2.6, life:1.8, vy:3.4, drag:0.8, rad:2.0, depth:3});
+  }
+  w.hum = (w.hum||0) - dt;
+  if(live && gap < 26 && w.hum <= 0){ w.hum = 0.9 + gap*0.03; AU.rumble(); if(gap<15) addShake(0.10); }
+  if(live && gap < 3.4 && !P.popping){
+    burst(pAdd, P.x-2, P.y, 0, 40, {cols:['#ffd257','#ff6a2c','#fff0cc'], spd:12, size:0.9, life:0.8, drag:1.2, rad:2.0});
+    crash('BACKDRAFT');
+    if(P.shield === 0) P.wallX = P.x - 30;
+  }
+}
+
 /* ---- camera: always frames the whole corridor, leads the flight, kicks on impact ---- */
 function updateCamera(dt, c){
   const fovT = 46 + P.lift*2.2 + (burning?0.6:0);
@@ -3957,7 +4450,9 @@ function toMenu(){
 function renderLevels(){
   const g = $('lvgrid'); g.innerHTML='';
   const total = totalStars();
-  $('lvtot').innerHTML = '<span>STARS <b>'+total+' / '+(LEVELS.length*3)+'</b></span>'+
+  const cl = $('canlbl'); if(cl) cl.textContent = 'THE ' + ['ZERO','ONE','TWO','THREE','FOUR','FIVE','SIX','SEVEN','EIGHT','NINE','TEN',
+    'ELEVEN','TWELVE','THIRTEEN','FOURTEEN','FIFTEEN','SIXTEEN','SEVENTEEN','EIGHTEEN','NINETEEN','TWENTY'][LEVELS.length] + ' CANYONS';
+  $('lvtot').innerHTML ='<span>STARS <b>'+total+' / '+(LEVELS.length*3)+'</b></span>'+
     '<span>SKINS <b>'+SKINS.filter(s=>total>=s.need).length+' / '+SKINS.length+'</b></span>';
   LEVELS.forEach((L,i)=>{
     const st = save.stars[i]||0, best = save.best[i], ok = unlocked(i);
