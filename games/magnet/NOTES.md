@@ -9,94 +9,85 @@ time left **and** two bonus contracts per shift.
 ## Older rounds (summary)
 * **R1** — real gantry crane, one-button SPACE loop, ground reticle, chain-combo bonus time, 8 levels,
   pause, best-kg save, level grid with stars.
-* **R2** — art direction: bloom + graded finish pass, shader sky baked to PMREM IBL, rebalanced
-  lighting, open lattice girder, operator cab, rebuilt truck, 512 px dirt, wear/rust on all scrap.
-* **R3** — content: 12 shifts each adding one idea; HAZMAT bottles + the orange skip pad, fragile CRTs
-  with an integrity meter, prize brass, bulldozer patrols, telegraphed wind gusts, Endless Night mode,
-  briefing toast, magnet point light.
-* **R4** — tightened the yard to 32 x 25 m, full weight ladder, two authored **bonus contracts** per
-  shift, medal rule (win / 16% clock / both contracts), chain multiplier, held-load tag, off-screen
-  pad arrows, scheduled Web Audio music + mute, milestone rewards, brighter bed.
-* **R5** — girder fade shader, camera rebuilt as an operator's eye, reticle aim readout, arrow clamps,
-  re-grade, landing brackets instead of floating cones, live contract progress.
+* **R2** — bloom + graded finish pass, shader sky baked to PMREM IBL, open lattice girder, operator
+  cab, rebuilt truck, 512 px dirt, wear/rust on all scrap.
+* **R3** — content: 12 shifts each adding one idea; HAZMAT bottles + orange skip pad, fragile CRTs
+  with an integrity meter, prize brass, bulldozer patrols, telegraphed wind gusts, Endless Night.
+* **R4** — tightened the yard to 32 x 25 m, full weight ladder, two authored bonus contracts per
+  shift, medal rule, chain multiplier, held-load tag, off-screen pad arrows, Web Audio music.
+* **R5** — girder fade shader, camera as an operator's eye, reticle aim readout, landing brackets,
+  live contract progress.
+* **R6** — killed the girder slash and its phantom shadow band, rebuilt the camera framing, rebuilt
+  the truck, matched the bay decal to the bed, fixed the unreachable 3rd star, added `DBG.auto`.
 
-## Round 6 (this round) — FOCUS: bugs, camera, game feel
+## Round 7 (this round) — FOCUS: art direction, lighting, materials, HUD
 
-### The 10 worst problems I could see (menu, first 10 s, drop, carry, truck, HUD, win panel)
-1. **The lattice girder still slashed diagonally across the top-left half of every play frame.**
-   R5's fade range `[4,11]` along the girder was far too long — an 11 m solid stub reads as a
-   ladder lying over the yard from a 3/4 camera.
-2. **The girder painted a hard black-orange band across the dirt with nothing casting it.** The fade
-   only touches the diffuse colour, so the *invisible* girder still wrote into the shadow map. It
-   read as a smear/glitch on the ground, not as a crane shadow.
-3. **The crane itself was invisible.** With the fade that tight plus a camera at y=11.6 the trolley
-   and the whole bridge sat above the top of the frame — the cable came in from nowhere and the
-   machine did not read as a machine at all.
-4. **The briefing toast was pinned at `top:86px`, dead over the trolley and the crane.** For the
-   first 3.4 s of every shift — the first impression — the machine you are supposed to be learning
-   was hidden behind a plate.
-5. **The truck was a green raft, not a truck.** The bed floor sat at y=1.35 while the wheels reached
-   y=1.76, so six dark wheel-tops poked *through* the deck as black holes; the bed was 11 m long and
-   the walls 1.15 m, so from the play camera it read as a flat mat.
-6. **The painted bay decal on the ground was a different rectangle from the target.** A 16 x 8 m
-   outline offset 1 m west of a 6.4 x 11 m bed — the ground marking and the thing you have to hit
-   did not line up.
-7. **Blown-out white orbs.** Galvanised cans (rough .30 / metal .85) plus a 9-intensity focal point
-   light under the magnet produced pure-white balls with a bloom halo in the middle of the yard.
-8. **Contract chips wrapped to two lines** with the progress counter floating into the middle of
-   the text ("CLEAN RUN — never miss a / drop  0 MISSED …").
-9. **3 stars was mathematically unreachable on shifts with a "hold" contract** (levels 1 and 2).
-   `nodrop` is never ticked during play, so `contractsDone()` could never equal the contract count
-   and the third star was dead code.
-10. **The win/lose beauty camera sat inside the scenery**, framing half a truck bed and a tailgate
-    with the panel on top of it.
+### The 10 worst problems I could see (all screenshots, harsh-reviewer pass)
+1. **The whole frame was one hue.** Sky, dirt, hills, fence, crane, scrap and truck were all the same
+   amber. Nothing separated from anything else; it read as a sepia filter over a prototype.
+2. **The distant scenery was literally a ring of low-poly cones** — the single most "developer
+   placeholder" thing in the game.
+3. **The girder read as scattered orange scaffolding sticks.** Thin chords + diagonals + a dark ghost
+   `LineSegments` scribble over the top-left of every frame. It did not read as a crane.
+4. **The truck bed was a bright green tub with a chrome radiator inside.** Nine tall light-catching
+   ribs plus an additive green sheet over the deck made the target look like a toy water bed.
+5. **The ground reticle was a huge cyan cartoon target** with fat tick marks — pure debug gizmo, and
+   cyan is the wrong colour for a golden-hour yard.
+6. **Shadows were pure black holes.** No ambient in the shadow, so the crane legs and containers
+   painted huge black bands over a third of the frame.
+7. **The magnet was a black lampshade.** Dark iron, no value contrast, and the carried load hung at
+   `py-1.1` so it was completely hidden behind it — you could not see what you were carrying.
+8. **A blown-out white star** sat on the trolley beacon (emissive 2.2 + a 3-intensity point light +
+   bloom) right next to the truck cab. It looked like a lens artifact.
+9. **The scrap palette was pink plastic.** `drum` at 0xa8512c lit by a warm key + warm highlights
+   turned every barrel hot pink; the yard had no colour variety between objects.
+10. **The bottom of the HUD was three competing boxes** (bar / prompt / hint) with no shared frame,
+    and the briefing toast overlapped the progress bar once the bar got a background.
 
 ### Fixed
-- **Girder is now a short head, not a bridge.** Fade `[2.0,5.4]` along the girder + camera fade
-  `(2.5,7.5)`; `castShadow` removed from the chords and the lattice web so nothing invisible can
-  paint the dirt. A permanent thin dark **ghost wireframe** of the whole bridge (chords + both end
-  trucks) keeps the gantry legible without ever blocking the yard.
-- **Camera rebuilt again, this time as a *framing* camera**: focus rides at a fixed y≈2.9 between
-  the load and the dirt under it, camera at `y=15.4`, offset `(-10.6-2.6t, +15.6-2.2t)`. The magnet
-  lands just above centre, its landing ring just below, the trolley and girder stub are inside the
-  frame, and the truck stays in shot for most of a trip. Cable stow shortened 4.3 → 5.7 m so the
-  load hangs at eye level instead of floating near the girder.
-- **Briefing toast moved to `bottom:150px`** and shortened to 2.6 s — it now sits over empty dirt
-  and never touches the crane, the load tag or the magnet.
-- **Truck rebuilt for readability**: bed 6.2 x 9.6, deck raised to y=1.78 with 1.35 m walls and a
-  taller striped tailgate, wheels dropped to r=0.74 / y=0.74 so nothing pokes through the deck,
-  darker industrial green paint. The ground bay decal is now generated from `bedW` and centred on
-  the truck, so the marking *is* the target.
-- **Lighting re-graded for a warm key against cool shadow** instead of one orange mush: sun 3.15
-  warm, hemi cool-sky / warm-ground bounce 1.0, blue fill down to 1.05, dirt texture re-mixed to a
-  grey-brown, exposure 1.13, teal-shadow push in the finish pass dialled back to .42, vignette .10.
-- **Blowouts killed**: bloom threshold 1.02 → 1.22 and strength .42 → .36, magnet focal light
-  9 → 3.4 with a shorter throw, cans roughened.
-- **Contracts are flex rows** (`.cl` ellipsis + right-aligned live progress), labels shortened, box
-  widened to 252 px — one line each, always readable.
-- **3-star bug fixed**: `endLevel` now evaluates every contract from the raw stats before counting.
-- **End-of-shift beauty shot** pulled back to an 18 m orbit at y=11.4 so the whole truck and the
-  crane are in frame instead of half a tailgate.
-- **Wind gust banner** made opaque (it was semi-transparent orange over a bright scene).
-- **Test autopilot** `window.DBG.auto(true,level)` + `DBG.info()` added — `node shot.mjs …
-  "auto:100000,0"` now plays a whole shift and proves the level is winnable (it wins shift 1 with
-  920 kg). It also caught two real bugs (the unreachable star, the wheel-through-deck).
+- **Full palette re-grade.** Sky rewritten: deep indigo zenith → violet mid → a *narrow* warm band on
+  the horizon, warm glow only on the sun side, plus a cool counter-glow on the opposite horizon and a
+  bright horizon rim. IBL gradient, fog (now a cool dust 0x8d7f86 at 120-420 so the yard stays crisp),
+  exposure (1.22) and the finish pass all re-tuned. The finish now **hue-rotates** the shadows toward
+  blue (`.86,.97,1.16` + a blue lift) instead of only multiplying, warms the highlights, and pushes
+  saturation to 1.30 — the yard finally has cool shadow / warm key separation.
+- **Lighting rig rebuilt**: cool sky dome 0x86aee0 @1.25 + blue ambient 0.45 + warm key 3.2 + strong
+  blue back-fill 1.5 + amber rim 1.25. Shadows are now dark blue-grey, never black.
+- **Cones deleted.** Two haze-layered ridge rings are now instanced clusters of three overlapping
+  lumps each (60 instances, one draw per ring) in cool dusty violet — real ridgelines, not spikes.
+  The near scrap-mountain ring is likewise three colour families of wide, low, flattened heaps.
+- **Girder is a real plate girder**: deep web plates, heavy flanges, vertical stiffener ribs, a
+  hazard-striped walkway and a two-rail handrail with posts. The ghost wireframe is gone, replaced by
+  a very faint dark deck trace so the gantry still reads when it dissolves near the camera.
+- **Truck bed rebuilt**: dark worn steel deck plate + shallow cross-members, darker desaturated green
+  drop sides, and the additive green sheet replaced by a **shader rim** (crisp inner edge, marching
+  dashes on the sides, slow scan sweep) so the bed is a target and still a deck.
+- **Reticle rebuilt** as a projected hologram: thin hot ring, a dashed outer ring in a shader, four
+  small corner ticks and a soft centre pool. Warm amber that lerps to mint the instant scrap is under
+  it, with a pulse — instrumentation, not a debug gizmo.
+- **Magnet rebuilt** as a circular lifting electromagnet: cast-iron drum in a readable mid-grey,
+  safety-orange band, machined steel contact face, 16 bolt heads, cooling fins, four heavy lugs.
+  Carried load lowered to `py-2.15` so it hangs clearly below and in front of the drum.
+- **Beacon de-blown**: emissive 2.2→1.0-2.6 with a soft additive glow dome and a 1.2-intensity light.
+- **Scrap palette widened**: drums desaturated and roughened, doors deeper teal, mounds mid-brown so
+  the heaps read as heaps.
+- **HUD**: the progress bar now sits in its own steel console plate; the hint line is small, dim and
+  uppercase; the briefing toast moved to `bottom:196px` so it no longer collides with the bar.
+- Zero console errors; `DBG.auto` still plays shift 1 end to end.
 
-## Still weak (honest, for round 7)
-- **The crane still reads weakly.** The ghost wireframe is very thin at 1280x720 and the bright
-  stub is short, so at a glance the player sees a cable from the sky. It wants a solid trolley body
-  that is *never* faded and a visible hoist drum, or a second camera angle on first drop.
-- **Level 1 is too easy.** The autopilot finished it with 110 s left and 920/800 kg. The whole
-  ladder is probably 20-30% soft now that the truck bed is a bigger, more generous target.
-- **No authored yard layouts.** Heaps are still 6 random piles per shift; shifts 6-12 differ only
-  by counts, weights and which specials appear. No "this yard is shaped like X" moments.
-- **The truck bed still does not visibly fill.** A few pale mini-boxes appear, but they are random
-  and unreadable; a real rising load stack (or a bed-fill silhouette on the progress bar) is wanted.
-- **Difficulty is still numeric** and there is still nothing to spend medals on: no magnet skins or
-  upgrades, no truck paints, no yard variants.
-- **Endless is one number** — no wave table, no per-wave contract, no local top-5.
-- **Music is still a flat 4-bar loop** with no intensity ramp and it has never been heard by ear.
-- **Touch / gamepad still missing**, and the drop still has no aiming skill (the field vacuums
-  anything within 4.2 m and latches at 1.25 m).
-- **The camera can still put the trolley behind the timer plate** when the gantry is near the yard
-  centre; a small horizontal bias would fix it.
+## Still weak (honest, for round 8)
+- **The finish pass is doing a lot of work.** Some of the "art direction" is a colour grade over flat
+  materials rather than materials that are right. Real per-material roughness/AO variation is missing.
+- **No contact shadows / AO.** Objects sit on the dirt with only the sun's shadow; nothing grounds
+  them. A cheap baked AO decal under every scrap item and the truck would help a lot.
+- **The dirt is still one texture tiled 58x.** At the play distance you can see the repeat, and there
+  are no wheel-rut *paths* leading to the truck, no oil pools under the heaps.
+- **Camera composition is still busy.** The girder crosses the top of the frame on every shift and
+  the truck is often half out of shot on the right. A wider lens or a slightly higher, further back
+  camera would give the yard air.
+- **The win/lose beauty camera is low and close** — it frames a tailgate and a fence post again.
+- **Level 1 is still too easy** (autopilot: 920 kg with 110 s left). The whole ladder is soft.
+- **No authored yard layouts** — heaps are still 6 random piles per shift.
+- **The truck bed still does not visibly fill**; the mini-boxes are random and unreadable.
+- **Nothing to spend medals on**: no magnet skins, truck paints or yard variants.
+- **Endless is one number**; music is still a flat 4-bar loop; no touch/gamepad support.
