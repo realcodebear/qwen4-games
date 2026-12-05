@@ -9,97 +9,88 @@ grab current boosts (+40), ride a kicker wave through star tokens (+120 BIG AIR)
 (repair / +250), collect **time gems** (+5 s, +80), hold a **slipstream lane** (+30 and boost),
 paddle against **cross-currents**, near-miss rocks (+25), hop logs (+60 AIR), dodge rocks / spike reefs /
 whirlpools / drifting logs / banks (3 hull hearts). Clean runs stack a x1->x5 multiplier.
-1-3 stars + best time + a saved ghost per river; best distance + medal in the Gauntlet; `#all` opens
-everything, `#tt` forces time trial on (test aid).
+1-3 stars + best time + a saved ghost per river; best distance + medal in the Gauntlet; #all opens
+everything, #tt forces time trial on (test aid).
 
 ## Structure
-- `games/rapids/index.html` — one file, three r187 import map, postprocessing addons, no other libs.
-- River = generated `ribbon()`; `aEdge` drives the water shader. Water = custom ShaderMaterial
+- games/rapids/index.html — one file, three r187 import map, postprocessing addons, no other libs.
+- River = generated ribbon(); aEdge drives the water shader. Water = custom ShaderMaterial
   (waves + analytic normals, depth ramp, 3 fbm layers, bank foam, rapids sections, glitter, fog)
-  plus instanced whitewater patches. Sky = one ShaderMaterial + sun sprites.
-- Banks: 10-point profile x canyon factor `CL` (wet shore -> scree -> cliff -> talus -> plateau),
-  strata vertex colours, **instanced ledge slabs + crags bolted onto the face** (round 8),
-  boulder belt, trees/conifers/bushes/reeds/pebbles with per-instance HSL jitter, two instanced
-  distant ridge layers.
+  plus instanced whitewater patches; wakeMesh (TEX.wake) is the speed cue behind the raft.
+- Banks: 10-point profile x canyon factor CL (wet shore -> scree -> cliff -> talus -> plateau),
+  strata vertex colours, **instanced noise-displaced rock chunks bedded into the face** (round 10 —
+  they used to be axis-aligned boxes that read as floating cardboard), boulder belt, trees/conifers/
+  bushes (26% now turn autumn) / reeds / pebbles with per-instance HSL jitter, two ridge layers.
 - Post: RenderPass -> UnrealBloom -> grade (S-curve, split tone, vignette, boost streaks,
-  **rim-only damage tint**, grain) -> OutputPass.
-- Hazards: rocks, **spike reefs**, bark logs, drifting logs, whirlpools, kicker waves, star tokens,
-  supply crates, **time gems**, boost pads, **slipstream lanes**, **cross-current bands**, gates, arches.
-- Score: `addScore()` x `G.mult`; `bumpRun()` / `setMult()`; `hurt()`/`missGate()` reset it.
-- Music: `musUpdate()` 8th-note groove, tempo follows boost + gauntlet distance. `M` mutes.
-- Camera: one path with a `dm` branch; low chase cam y≈3.8-4.1, and it **pulls toward the channel
-  centre near a gate so it threads the arch** instead of flying through a pole (round 8).
-- `window.DBG` getters are test triggers; URL self-test `#all&t=l0@0,g1@2200,flip@900`.
-  `window.RAP` exposes state. `#tt` turns time trial on.
+  rim-only damage tint, grain) -> OutputPass.
+- Hazards: rocks, spike reefs, bark logs, drifting logs, whirlpools, kicker waves, star tokens,
+  supply crates, time gems, boost pads, slipstream lanes, cross-current bands, gates, arches.
+- Score: addScore() x G.mult; bumpRun() / setMult(); hurt()/missGate() reset it.
+- Music: musUpdate() 8th-note groove, tempo follows boost + gauntlet distance. M mutes.
+- Camera: low chase cam y=3.8-4.1; **airborne height is clamped to 1.4 m for the lens** and it pulls
+  toward the channel centre near a gate, so a kicker can never lift it into a banner (round 10).
+  A passed gate hides 8.5 m behind the raft.
+- window.DBG getters are test triggers; URL self-test #all&t=l0@0,g1@2200,flip@900.
+  window.RAP exposes state. #tt turns time trial on.
 
-## Rounds 1-7 (condensed)
+## Rounds 1-8 (condensed)
 1. Feel/bugs: menu on boot, stroke rhythm, foam collars, progress bar, GET READY->GO, slow-mo.
 2. Art overhaul: water shader, real whitewater, bank profile, sky, bloom+grade, themed HUD.
 3. Content: 3 rivers, drifting logs, kicker waves + star arcs, crates, whirlpool capsize.
 4. Depth: Gauntlet, gates refill the clock, x1->x5 multiplier, PERFECT gates, procedural music.
 5. Playthrough polish: teach pops, touch pads, slow-motion death cam naming the hazard.
 6. Camera/HUD: chase cam lowered, decor out of the corridor, two ridge layers, bank = spring.
-7. Art direction: opaque kicker wave, gorge bank profile, fog/grade/exposure retune, fill lights,
-   rope-laced raft, HUD scrims, outlined pop-ups.
+7. Art direction: opaque kicker wave, gorge bank profile, fog/grade/exposure retune, rope-laced raft.
+8. Damage flash turned the world pink (grade term everywhere + a DOM gradient) -> rim-only; camera
+   flew through gate poles -> channel-centre pull; kicker white blob -> dimmed aprons; crew rebuilt
+   (jackets, helmets, paddles); pop-ups clamped in frame; gems/stars hide once passed; per-river
+   signature cards + par times. Added TIME TRIAL ghost (10 Hz trace, +/- metres chip), slipstream
+   lanes, cross-current bands, time gems, spike reefs, rivers 12-14.
+9. Round 9 kept the file working; the "still weak" list it left is mostly still true (see below).
 
-## Round 8 (this round) — NEW CONTENT + the ugly stuff
-Ten problems found by shooting the game (menu, first seconds, gate, kicker, capsize, storm hit,
-night, gauntlet, new content) and the fixes:
-1. **The damage flash turned the whole world pink.** Two causes: the grade pass added
-   `vec3(1,.16,.22)*uDmg` from r>0.12 (i.e. everywhere) and the `#flash` DOM gradient only went
-   transparent at 46% of the corner radius. -> the grade term is now a **rim** (`smoothstep(.36,.74,r)`)
-   and `#flash` is an ellipse that is clear to 62%. Night/storm hits are readable again.
-2. **The camera flew through gate poles/banners** whenever the raft was pushed to the bank
-   ("GATE 1" filling half the screen). -> the camera x now blends up to 50% towards the channel
-   centre while the next gate is 2-34 m ahead, so it threads the arch and the banner reads.
-3. **The kicker wave was still a giant white blob** (additive aprons + bloom). -> aprons are no
-   longer additive and are much dimmer, the crest/lip/ramp materials lost their emissive blow-out,
-   and the sideways-looking telegraph chevrons were replaced by a soft warm warning band.
-4. **The gorge wall was still a smooth dune.** -> new instanced **ledge slabs** (3 strata bands per
-   side, following `bankY()` so they sit on the face) plus occasional **crags** breaking the skyline,
-   all with per-instance rock colour. The wall finally reads as rock.
-5. **The crew were two coloured bottles with party hats.** -> life jackets over a dark torso, a rope
-   strap, a neck, sleeves on the arms, a proper helmet (dome + brim) and dark paddle blades.
-6. **Pop-ups ran off the screen edge** ("ROCK" clipped). -> floats are clamped inside the frame with
-   half their measured width, and vertically inside the HUD scrims.
-7. **`GO!`/teach text was enormous** (74 px x2.2 scale covered the screen). -> 46 px, 1.5x pop, and
-   the CHAIN teach pop uses a small variant.
-8. **Pickups sat in the camera's face** (a gem/starsprite right in front of the lens). -> gems and
-   star tokens hide once the raft is 4 m past them.
-9. **The level cards were the same 4 words for every river** and showed no target time. -> each card
-   now shows its *signature* content and a **par time**; best time + ghost flag underneath.
-10. **Nothing new happened after river 4** — the game had no reason to be replayed. -> see below.
+## Round 10 (this round) — full-playthrough polish
+Ten problems found by shooting menu -> play -> gate -> kicker -> night -> gauntlet -> win -> lose:
+1. **The canyon walls were floating cardboard boxes.** The round-8 ledge slabs were axis-aligned
+   BoxGeometry planks with hard shadows, some hanging over the water. -> replaced with a
+   **noise-displaced 20-tri rock chunk** (IcosahedronGeometry(0.62,0) warped by nse()), ~85% buried
+   (bed = off - dp*0.72), random roll/yaw jitter, tighter colour band. The gorge reads as rock now.
+2. **The camera flew into gate banners on kickers.** A kicker lifts P.y and camY added P.y*0.4, so
+   the lens rose to banner height and "GATE 3" filled the screen with a pole in your face.
+   -> airborne term clamped to 1.4 m, and a passed gate's whole group hides 8.5 m behind the raft.
+3. **The wake was invisible** (MAT.wake.opacity capped at 0.2) so the river read as a flat blue
+   plane with no motion. -> opacity now scales to 0.62 with speed and the mesh is wider.
+4. **Score pop-ups printed on top of each other and clipped the frame edge** ("CURRENT +40" half off
+   screen). -> simultaneous pop-ups stagger up *and* sideways, the clamp accounts for the scale-up
+   and keeps them out of the HUD scrims (top range 168 px .. h-108).
+5. **The win panel was bare** — the 3D confetti sits behind the blurred card, so finishing had no
+   payoff. -> pooled DOM confetti layer (#confetti, 80 recycled elements, CSS cfall), a card pop
+   animation and a gold-bordered win card.
+6. **Every tree was the same green blob.** -> vary() takes an autumn hue; ~26% of broadleaves now go
+   amber/russet, the rest vary in value.
+7. First pass at the new chunks was a **pile of potatoes** (too big) -> size range pulled back to
+   1.1-2.4 m depth so the wall stays a wall.
+8. Pop-up vertical range collided with the top HUD scrims -> clamped.
+9. Verified the whole loop after every edit: menu, rivers 1/5/8/13/14, night gauntlet, kicker, gate
+   thread, win, wipe-out — **zero console errors** on every run.
+10. Kept #all / #tt / the &t= self-test and every DBG trigger working.
 
-### New content this round
-- **TIME TRIAL / GHOST.** Every river records your line (`save.traces[i]`, 10 Hz) and keeps the
-  fastest one; the next attempt renders a translucent cyan ghost raft down the same water with a
-  GHOST chip in the HUD reading **+/- metres** against it. Toggle on the menu ("TIME TRIAL OFF/ON"),
-  `#tt` for testing. Works with the existing best-time stars.
-- **Slipstream lanes** (`obstacles.lanes`): a green-arrow ribbon of fast water; hold it and the
-  current grabs you (+30, boost climbs, streaming foam).
-- **Cross-current bands** (`obstacles.crosses`): a purple lateral shove with big painted arrows and
-  channel buoys — you must paddle against it.
-- **Time gems** (`obstacles.gems`): a faceted cyan crystal, +5 s to the clock and +80.
-- **Spike reefs** (`obstacles.spikes`): clusters of jagged spires with a foam collar and a glow,
-  narrower but deadlier than a boulder.
-- **3 new rivers**: 12 Riptide Alley (cross-currents), 13 Spike Reef (spike reefs, night),
-  14 Slipstream (16 lanes) — all old rivers keep their layouts and now also carry gems and lanes.
-
-Verified: menu, dawn/day/night/storm/sunset, gauntlet, all new content, TT ghost replay, lose and
-win panels load with **zero console errors** at 60 fps.
-
-## Still weak (honest, for round 9)
-- **The ledge slabs read as terraces/steps** rather than natural strata — they are axis-aligned boxes
-  on a regular 3.2 m grid. Randomising the z-step, adding rotation about the radial axis and breaking
-  them into 2-3 chunks per band would sell it.
-- **Trees are still blobs.** The conifer tiers exist but the broadleaf lobes are still icosahedrons;
-  no autumn/bare variety, and trees near the camera corridor still look oversized.
+## Still weak (honest, for round 11)
+- **The rock wall is still "potatoes".** Better than planks but the chunks are smooth 20-face blobs,
+  so the face reads as boulders, not stratified cliff. Next: flatten them along the bedding plane
+  into shelves, add a dark contact decal under each lip, and alternate strata colour per band.
+- **The left bank goes almost black at dawn/sunset** — the fill light only follows the raft, so the
+  far wall loses all detail. Needs a shadow-side bounce light or lifted ambient.
+- **The water still has no reflection** of the canyon, no rain splashes in storm, and the near-field
+  band under the camera is flat.
+- **The crew are still toy figures** — arms stroke but bodies do not lean in, and there is no blade
+  splash where the paddle enters the water.
+- **The menu is a wall of 14 identical grey cards**: no preview, no CONTINUE CTA, muddy blurred
+  backdrop. It needs hierarchy.
 - **The Gauntlet is still one long up-front build** (~0.3 s hitch) rather than chunk streaming.
-- **No gamepad support**, and there is still no on-screen hop button for touch.
-- **The new content is not balanced.** Cross-currents can shove you into a bank at speed and nobody
-  has played 14 rivers start to finish; par times are a guess (`time*0.72`).
-- **Ghost trails**: the ghost is a bare hull with no wake or splash — it should leave a foam trail so
-  you can read where it took the line, and the HUD should say what it beat.
-- **Water still has no reflection** of the canyon and no rain splashes on the surface in storm.
-- `MAT.cliff` is still unused and can be deleted; `TEX.lantern`/`GEO.lantern` likewise.
-- The hint strip still sits under the progress bar and can collide with the first gate banner.
+- **No gamepad support**, and still no on-screen hop button for touch.
+- **Balance is unverified**: nobody has played 14 rivers start to finish; par times are a guess
+  (time*0.72) and cross-currents can still shove you into a bank at speed.
+- **Ghost trails**: the ghost is a bare hull with no wake or splash, and the HUD does not say what
+  it beat.
+- Dead code: MAT.cliff, TEX.lantern/GEO.lantern. The hint strip can still touch a gate banner in the
+  first few seconds.
