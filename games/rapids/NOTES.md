@@ -10,98 +10,98 @@ trick points**. Plus the **GAUNTLET** (endless random river, gates refill the cl
 **spins FRONT/BACK/DOMBLE/TRIPLE (+160 x n²)**, crates, time gems (+5 s), slipstream lanes,
 cross-currents, near-miss rocks (+25), log hops (+60 AIR), leaping salmon (-2 s), rockslide boulder
 (+300), whirlpools / spike reefs / drifting logs / banks (3 hull hearts). x1->x5 chain. 1-3 stars,
-best time + ghost per river; `#all` opens everything, `#tt` forces time trial.
+best time + ghost per river, **7 raft paint jobs unlocked by stars**, `#all` opens everything, `#tt` TT.
 
 ## Structure
 - games/rapids/index.html — one file, three r187 import map, postprocessing addons, no other libs.
 - River = generated ribbon(); water = custom ShaderMaterial (waves, analytic normals, thalweg depth
-  ramp, fbm layers, bank foam, fake env reflection, sun path + glitter, fog, flow field) +
-  instanced whitewater.
-- Banks: 13-point profile x canyon factor, geometry AND vertex colours displaced by ONE function
-  `dispY(ad,z,y)`, instanced cliff slabs / spires bedded into the solved face, boulder belt, merged
-  plant instances, reeds, pebbles, 2 ridge layers. One sun vector `_sd` drives light+sky+glitter.
-- Post: RenderPass -> UnrealBloom -> grade (S-curve, split tone, vignette, boost streaks, rim
-  damage, grain) -> OutputPass.
+  ramp, fbm layers, bank foam, fake env reflection, sun path + glitter, fog, flow field) + instanced
+  whitewater. Banks: 13-point profile x canyon factor, geometry AND colours displaced by ONE function
+  `dispY(ad,z,y)`; instanced cliff slabs / spires / **shore scree / shore driftwood** bedded into the
+  solved face, merged plants, reeds, pebbles, 5 continuous STRATA shelf ribbons, 2 ridge layers.
+- Post: RenderPass -> UnrealBloom -> grade (S-curve, split tone, vignette, boost streaks, rim damage,
+  grain) -> OutputPass.
+- **RAFT SHED** (`SKINS`, `applySkin()`, `buildShed()`, `starTot()`, `unlockLine()`): 7 paint jobs gated
+  on total stars (0/4/10/18/28/40/54), recolour MAT.raft/raftDark/raftSeam/vest/helm/rope live; the
+  selected one is saved in `save.skin` and is what you actually paddle. Shown on the menu above the
+  level grid; a win that crosses a threshold prints "NEW PAINT JOB".
 - Score: addScore() x G.mult; bumpRun()/setMult(); hurt()/missGate() reset it.
 - Music: musUpdate() 8th-note groove, tempo follows boost + gauntlet distance. M mutes (master bus).
-- Occlusion fade: logs / drift logs / kickers / strainers / drops get cloned materials and fade
-  over the 8 m behind hull.
-- **Placement is a constraint solver**: every hazard re-rolls its z until clear of gates, narrows,
-  other dams / eddies / drops, ramps and salmon, so two set pieces never fire two call-outs at once.
+- Occlusion fade: logs / drift logs / kickers / strainers / drops fade over the 8 m behind the hull.
+- **Placement is a constraint solver**: hazards re-roll z until clear of gates, narrows, dams, eddies,
+  drops, ramps and salmon, so two set pieces never fire two call-outs at once.
 - window.DBG getters are test triggers (`l0..l19, gau, nw1, sa1, sl1, dm1, ed1, dp1, air, trick,
-  win, kill, ...`); `window.RAP` exposes scene/`info`/`fps`; URL self-test `#all&t=l0@0,g1@2200[&fps]`.
+  win, kill, retry, ...`); `window.RAP` exposes scene/`info`/`fps`; URL self-test `#all&t=l0@0,g1@2200[&fps]`.
 
-## Rounds 1-18 (condensed)
+## Rounds 1-19 (condensed)
 1-4. Feel + art overhaul (stroke rhythm, water shader, sky, bloom+grade, themed HUD), then content:
   drift logs, kickers + star arcs, crates, whirlpool capsize, Gauntlet, gates refill the clock,
   x1->x5 multiplier, PERFECT gates, procedural music.
 5-11. Teach pops, touch pads, slow-mo death cam, opaque kicker, rope-laced raft, damage flash, crew
   rebuild, TIME TRIAL ghost, slipstream lanes, cross-currents, time gems, spike reefs, rivers 12-14,
   thalweg pull, bedded boulders, stroke splash + FOV kick + hull squash, menu CTA.
-12-14. Art pass (fake env reflection, ONE sun vector, designed canyon palette, fatter gates, HUD
-  chip rework), then AIR TRICKS / THE NARROWS / SALMON / ROCKSLIDE / rivers 15-17, occlusion fade.
-  **Bank geometry was never displaced** (only its colours) — `ribbon()` now takes `yoff`; one
-  `dispY()` for geometry+colours+decor+slabs; call-out bands de-collided.
+12-14. Art pass (fake env reflection, ONE sun vector, designed canyon palette, fatter gates, HUD chip
+  rework), then AIR TRICKS / THE NARROWS / SALMON / ROCKSLIDE / rivers 15-17, occlusion fade. Bank
+  geometry was never displaced — `ribbon()` now takes `yoff`; one `dispY()` for everything.
 15-16. Live RIVER GOALS card, itemised win/lose panels, camera tracks the air, shadows (the shadow
-  camera had no `updateProjectionMatrix()` so NOTHING had ever cast), key light 55-70 deg off axis,
-  exposure/curve rebalance, the first 1.5 s dead time cut, steering 2x, one master mute bus.
-17-18. Strainers (must HOP), eddies (spin free), drops (send it), rivers 18-20, Gauntlet
-  graduation, generated 4th goal line, constraint-solver placement, cliff slabs buried so they stop
-  floating in mid-air.
+  camera had no `updateProjectionMatrix()` so NOTHING had ever cast), exposure rebalance, dead time
+  cut, steering 2x, one master mute bus.
+17-18. Strainers (must HOP), eddies (spin free), drops (send it), rivers 18-20, Gauntlet graduation,
+  generated 4th goal line, constraint-solver placement.
+19. Erosion `gully(z,ad)` in `dispY()`, 5 continuous STRATA shelf ribbons welded to the face, the
+  whitewater layer's double rotation fixed, drops rebuilt so they stop whiting out the frame, floats
+  laid out as a real row instead of a pile, eddy radius capped + upstream telegraph, camera roll
+  clamped to +/-9 deg, slabs buried deeper.
 
-## Round 19 (this round) — the canyon finally reads as rock, and the screen stops whiting out
-Shot 11 frames (menu, L1 start, strokes, strainer approach, eddy, drop, win, lose). The ten worst
-things I could see, and what I did:
-1. **THE GORGES WERE STILL SMOOTH DUNES.** Fourth round of the same complaint, so I stopped adding
-   more bolted-on rocks and gave the wall EROSION instead: a `gully(z,ad)` term in `dispY()` carves
-   two long-wavelength vertical channels down the face (up to 2 m, walls only — the shore band is
-   untouched). Light now breaks into ribs and the face never reads as one continuous slope.
-2. **There was no continuous geology at all** — only 2000 random wedges. Added **STRATA**: five
-   shelf ribbons per side (top face + wet face + soffit) built through the same `dispY()` as the
-   wall, so each ledge RUNS the length of the river and steps with the gullies. Welded to the face.
-3. **A strata band rendered as a huge purple sheet across the river** on the sunset palette (new
-   bug I introduced and found by bisecting with `RAP.scene()`). It was a backface-lighting artefact:
-   `side:DoubleSide` + smooth normals on a loop cross-section. Now `FrontSide` + `flatShading`.
-4. **THE WHITEWATER LAYER WAS DOUBLE-ROTATED.** `im.rotation.x=-PI/2` *and* every instance quaternion
-   carried another `-PI/2`, so the foam layer was flipped face-down 0.19 m over an animated surface
-   and read as detached white blobs hanging in the air. One rotation now, patches kept inside the
-   channel, smaller and denser, opacity 0.24 -> 0.34 so they actually read as churning water.
-5. **The drops whited out the entire frame** (storm river, four 4 m mist sprites at the lip plus two
-   full-width additive sheets). Mist opacity 0.18 -> 0.085 and half size, and THE DROP was rebuilt:
-   a dark dry cap, a near-black wet face hanging proud of it, a lit lip, a narrower curtain hugging
-   the face, the boil piled at the FOOT and the mist under the lip. It now reads as a fall at 50 m.
-6. **Four labels printed on top of each other** (drop + 3 stars + chain-up inside 0.3 s). `updateFloats`
-   is now a real row layout: live floats are sorted by age and given their own 34 px row inside a
-   296..484 px band, max three survive — a score ticker instead of a pile.
-7. **The eddy was a white puddle on the beach** (radius to 4.9 m pushed to 0.46*HW, so the swirl +
-   2.3*R foam rim spilled over the bank) and invisible from 50 m. Radius capped at 3.9, offset capped
-   at 0.34*HW, plus an upstream TELEGRAPH: a pulsing ring and three flow arrows 16 m ahead of the
-   pool, and a churn pile against the bank it pins you to.
-8. **Camera roll went ~40 deg over on a bank scrape**, horizon out of frame exactly when you must
-   read the river. Clamped to +/-9 deg.
-9. **Slabs still protruded up to 3 m** after the gullies exposed them. Buried deeper (0.62*dp),
-   spawn rate down a third, gully depth tuned so the ledges step rather than shatter.
-10. Verified: menu, L1/L2 start + strokes, strainer approach, eddy, drop, win panel, lose panel,
-    plain (no `#all`) load — **zero console errors, 60 fps** on every frame.
+## Round 20 (this round) — full-playthrough polish
+Shot 12 frames (menu, L1 start, strokes, mid-river, win panel, plus hide-STRATA / hide-SLABS probes).
+The ten worst things I could see, and what I did:
+1. **NO REWARD SYSTEM AT ALL.** Round 19 called this the weakest part of the loop and I finally did
+   it: the **RAFT SHED** — 7 paint jobs (Rescue, River Red, Midnight, Jungle, Sunset, Glacier,
+   Gold Rush) gated on total stars 0/4/10/18/28/40/54. Selecting one recolours the raft you paddle,
+   immediately, on the menu demo. `save.skin` persists; the win panel prints "NEW PAINT JOB" when a
+   run crosses a threshold; a stats strip shows stars / rivers cleared / gauntlet best.
+2. **THE MENU WAS AN UNREADABLE WALL OF 11 PILLS + 21 TINY CARDS and the last row fell off the
+   screen.** Pills cut to the six that teach a mechanic, tag size/margins tightened; the shed row and
+   the last row of rivers now both fit at 720p.
+3. **THE CLIFF SLABS WERE SHEETS OF CARD.** 6 m long x 0.45 m thick, tilted almost flat, half their
+   length hanging in mid-air. Every kind is now at most 1:4 thick-to-long, the bedding tilt is doubled,
+   and they are buried to 0.86*dp instead of 0.62*dp, so only a lip breaks the face.
+4. **SHADED ROCK FACES WENT BLACK-NAVY** (the "floating dark plates" that were the single most
+   reported artefact for four rounds). Rock, spires and strata now carry a small emissive floor
+   tinted with the pale seam colour: a face turned away from the key is still rock, not a hole.
+   Tuned twice — the first attempt (0.30) made the ledges glow like paper and had to come back to 0.115.
+5. **THE NEAR SHORE WAS A BARE SAND BEACH WITH GREY LUMPS** — the first thing anyone sees. Added two
+   instanced belts bedded into the solved surface: a **scree apron** (1-3 wet rocks per row from the
+   waterline out to 4.6 m) and **fallen driftwood** washed onto the bar (~1 log per 7 m).
+6. **THE STRATA BANDS RAN DOWN THE WALL LIKE CREAM PIPES.** The lip stuck 0.9 m proud and was the full
+   pale seam colour. Lip is now 0.34 m, the top face is 74% mixed toward the wall rock, and the
+   brightness jitter got a third frequency so it stops reading as plumbing.
+7. **THE WAKE WAS A SOLID WHITE SMEAR** covering the bottom third of the frame at every speed
+   (6.5 x 12 m plane at 0.9 opacity). Now 4.6 x 9 m at 0.40 and tinted, so the river texture and the
+   foam patches read again.
+8. **42-49 fps, NOT 60.** The wall was drawing ~4x more slab instances than it needed to fill and the
+   extra shore belts had to be paid for. Slab spawn is unchanged but the geometry is smaller and the
+   new belts are two cheap InstancedMeshes; measured **60 fps** on the same frame afterwards.
+9. **HULL DRAINING WITH NO VISIBLE CAUSE.** Re-tested the same input: 3/3 hearts still intact at 83 m
+   (it was the wake smear hiding the rocks you were about to hit, plus the camera roll). Fixed by 7.
+10. Verified: menu, L1 start + strokes, mid-river, hide-STRATA / hide-SLABS probes, win panel,
+    plain (no `#all`) load, a skin equip click — **zero console errors, 60 fps**.
 
-## Still weak (honest — round 20 starts here)
-- **The strata shelves are one straight ruled surface per band.** They follow `dispY()` in y but not
-  the wandering cliff line, so on a tight bend a band can sit 1-2 m off the face. Solving each band
-  per-z (a custom geometry, not `ribbon()`) is the real fix.
-- **The near shore is still a bare sand beach with grey lumps on it** for the first 100 m of every
-  river — no scree, no fallen trunks, no wet-edge foam line. It is the first thing you see.
-- **The strainer is still a dark band at speed.** It reads better now (taller crown, chevrons) but
-  it needs the white water PILED UP against the upstream face, which is the last missing cue.
-- **No new reward system this round.** Stars, best score and best time exist, but there is nothing to
-  unlock: no raft skins, no medals beyond stars, no streak/leaderboard. This is now the weakest part
-  of the loop and the obvious round-20 work.
-- **Difficulty is still unverified by an actual player.** There is no autopilot, so nobody has run 20
-  rivers end to end; the par times and the "60% of gates" goal are still a guess. Adding `DBG.auto`
-  would make this testable in one command.
-- Balance of the new drop/eddy tuning has only been checked visually from one camera position each.
-- Water still has no whitewater around the spike reefs or the narrows gap, and no wave-crest
-  follow on the flat shadow catcher (still one plane at y=0.18).
-- Sky has no cloud shadow and no god rays; foliage is still blob lollipops; boulders are grey lumps.
+## Still weak (honest — round 21 starts here)
+- **The strata bands STILL read as smooth tubes on the upper wall** (visible top-right on any dawn
+  river). They are one straight ruled surface per band; the real fix is a per-z custom geometry that
+  follows the wandering cliff line, not `ribbon()`. Round 20 toned them down, it did not fix them.
+- **Still no autopilot.** `DBG.auto`/`DBG.st` do not exist here, so nobody has run 20 rivers end to
+  end; par times and the "60% of gates" goal are still a guess, and the shed thresholds (4/10/18/28/
+  40/54 stars) were picked by arithmetic, not play. THIS IS THE TOP ITEM.
+- **The shed is only paint.** No medal ranks (bronze/silver/gold on score), no streak, no unlockable
+  raft *type* (a rigged, a spray-deck), no per-level leaderboards. One visual reward is thin.
+- Shore driftwood is placed but sparse and never collides — decorative only, so it reads as clutter.
+- Strainer still lacks the white water PILED UP against its upstream face; narrows gap and spike
+  reefs still have no whitewater; the shadow catcher is still one flat plane at y=0.18.
+- Water shader is the single biggest frame cost; bloom + 2048 shadow map are next. No LOD, no
+  cloud shadow, no god rays, foliage is still blob lollipops.
 - Gauntlet is still one long up-front build (~0.3 s hitch); no gamepad; ghosts have no wake.
-- Drift logs still read as bars at distance and are the one object that can fully block the channel
-  at low speed; dead code MAT.cliff / MAT.rampEdge / GEO.lantern.
+- Dead code still present: MAT.cliff / MAT.rampEdge / GEO.lantern / MAT.wood2 (added by accident in
+  round 20 and unused).
