@@ -1,8 +1,7 @@
 # Neon Drift - iteration notes
 
-## Round 27 - focus: VISUAL QUALITY AND ART DIRECTION.
-   The car had to stop being a blue slab and the world had to stop being
-   black nothing with neon lines drawn on it.
+## Round 28 - focus: NEW CONTENT (new mechanics, new sectors, new palette worlds).
+   Everything old had to keep working; 22 sectors, 0 console errors.
 
 ### Older rounds, condensed
 * **R1-R4** - built: 5-lane synthwave highway, curved road shader, sun, mountains,
@@ -18,109 +17,111 @@
 * **R19-R22** - heat economy, live objective chips, boost VFX, de-bloom,
   camera snap, hull value, monotonic speed curve, sparks, glass menu.
 * **R23-R24** - spike rakes, phase core + PHASE, sectors 18/19, off-road levees
-  cut to a crash barrier, spawning rewritten (hazard is the beat), menu
-  compaction.
+  cut to a crash barrier, spawning rewritten (hazard is the beat), menu compaction.
 * **R25-R26** - measured playability: launch speed down, reaction-time spawn
   gaps, warm-up shortened, threat strip prints metres, car pull-back, tail
   rebuilt as one light bar, HUD chips de-duplicated.
+* **R27** - art direction pass: dark-paint/hot-trim car, two-colour key/rim
+  light rig, a real floor under the grid plane, beacon balls instead of pink
+  squares, pin-core orbs, cockpit that exists, menu hero-car angle.
 
-### The 10 worst problems SEEN THIS round (shot.mjs, 12 screenshots)
+### NEW CONTENT THIS ROUND
 
-1. **THE CAR WAS A FLAT BLUE SLAB.** Twelve rounds of notes, and the hull was
-   still one mid-blue value (0x39439e) lit by four roughly-equal lights
-   (top 2.5, key 1.85, rim 1.95, back 0.38) with envMapIntensity 2.3. Every
-   facet landed in the same band, so the car was the brightest, flattest mass
-   in the frame and every trim light on it was invisible.
-2. **THE WORLD WAS A BLACK VOID.** The off-road grid plane was multiplied by
-   `(0.035 + near*0.135)` with `near = exp(-dist*0.0026)`, i.e. alpha 0.04-0.17.
-   Beside the carriageway there was literally nothing - no floor, no depth, no
-   horizon. The highway read as a ribbon floating in space.
-3. **THE GLASSHOUSE WAS A SLIT.** Canopy 0.60 m wide on a 1.92 m car, so from
-   the chase camera there was no cockpit at all - just blue deck.
-4. **THE AVIATION BEACONS WERE PINK SQUARES.** 1 m instanced CUBES with a hard
-   edge, additive, scattered over the skyline. They read as dead pixels /
-   debug artifacts in every screenshot, menu included.
-5. **ORBS WERE CYAN COTTON BALLS.** The only hard-edged part of an orb was a
-   0.44 m rock inside a 1.0 m soft halo, so a line of five orbs was five
-   blurry smudges with no point to lock onto.
-6. **THE MENU HERO CAR WAS A PLAN VIEW.** Menu craned the lens +1.05 m and
-   pulled back 3.4 m, so the attract shot showed the DECK of the car from
-   above-behind - the least flattering angle that exists - with the car
-   half-hidden behind the panel edge.
-7. **THE TARMAC WAS PURE BLACK BETWEEN THE LINES.** The grade's black-point
-   crush (R22) plus a 0.050/0.030/0.130 base left no road surface at all, so
-   obstacles had nothing to sit against and the bottom half of the frame was
-   dead.
-8. **THE LIGHT RIG HAD NO COLOUR DIRECTION.** Violet key, cyan rim, white top,
-   cool back, cool fill, pink kick - six lights, all similar, so nothing on
-   the car was ever lit by a colour you could name.
-9. **THE FRAME HAD NO HORIZON.** Sky, city and road all met in a hard black
-   band; the only thing separating them was the sun disc.
-10. **NO FPS MEASUREMENT, AND THE LATE SECTORS ARE STILL UNPLAYED.** Sector 19,
-    the spike rake and touch have not been checked since R21.
+**1. THE SCRAPE BAR - the first hazard answered by DOING NOTHING.**
+   Nineteen sectors and every hazard was swerve-or-jump. This is a full-width
+   gantry whose underside sits 1.55 m over the tarmac: on the deck you pass, in
+   the air you are cut in half. It is spawned with a low orb line UNDER it (the
+   reward is staying down, +140, or +220 for a low pass) and often follows a
+   ramp or an orb arc, so the space bar becomes a decision instead of a reflex.
+   Skimming it pays heat. It paints all five threat slots like a void does, and
+   `teach()` names it: "SCRAPE BAR - STAY LOW - DO NOT JUMP". It carries a
+   drawn-in-code DOWN-chevron and a "LOW" wordmark on the object.
+
+**2. THE WARP GATE - the first thing that moves YOU instead of the road.**
+   Two counter-rotating rings at the same distance, cyan where you are and
+   magenta over on the far side, joined by a lit link on the tarmac and a "WARP"
+   wordmark. Drive through either and you are thrown out of the other one:
+   lane snaps, +260, combo up, heat +10, boost +42 %, a twin-ring particle
+   burst, hit-stop and shake. The far side always carries a 5-orb line, so it
+   is a shortcut worth taking. It is deliberately NOT in `HAZ_ENT`, so it never
+   paints a threat lane and never flares the danger vignette.
+
+**3. THREE NEW SECTORS (19 -> 22), each with its own palette world.**
+   * **20 SCRAPELINE** 5000 m - featured `scrape`; ramps, gates and pods under
+     low bars. Sodium-amber industrial haze palette.
+   * **21 WARP LINE** 5400 m - featured `warp`; voids, traffic, drones and long
+     orb lines that the rings hand you for free. Deep-space teal / hot pink.
+   * **22 TERMINUS** 8600 m - the new finale: every mechanic in the game, a
+     rival that never leaves, 74 orbs, and the two R28 hazards in the mix.
+     Bone-white-on-black, red siren city, white sun.
+   Menu grid, star totals (/66), `#all`, unlock chain and the win panel's
+   "NEXT SECTOR" all pick the new sectors up untouched.
+
+### The 10 worst problems SEEN THIS round (shot.mjs, 16 screenshots)
+
+1. **THE POP PLATES WERE GREY/COLOURED SLABS** - "COMBO X4" rendered as an
+   orange rectangle with no letters in it. Two 26 px currentColor glows plus a
+   34 px currentColor box glow, all eaten by bloom. Nine rounds of this.
+2. **THE TARMAC WAS STILL PURE BLACK** (R27 carry-over, 17 rounds old).
+3. **THE THREAT STRIP PRINTED NEGATIVE METRES** - "-1" in a slot.
+4. **THE FIRST VERSION OF THE SCRAPE BAR WAS A WALL OF LIGHT** - a full-width
+   additive cyan slab that wiped the entire frame as it passed the lens.
+5. **THE SKY/CITY/ROAD SEAM WAS STILL A HARD BLACK BAND** (R27 carry-over).
+6. **THE CAR IS STILL A BLUE SLAB** - no wheels, no nose, no wheel arch; from
+   the chase camera it is a wedge with a light bar on it.
+7. **HUNTER DRONES KILLED THE TEST BOT AT 85 M IN A NEW SECTOR** - the lock is
+   1.05 s and the bot cannot answer it, so every "is this sector survivable"
+   measurement in this game is really a measurement of a dumb bot.
+8. **NO DIFFICULTY OPTION, NO PRACTICE MODE** (R27 carry-over).
+9. **THE RIGHT-HAND SIDE OF THE FRAME IS STILL A VOID** (R27 carry-over).
+10. **THE MENU HERO CAR STILL SITS OVER THE RIGHT LEVEE** and the panel covers
+    60 % of the frame (R27 carry-over).
 
 ### What changed
 
-**THE CAR IS DARK PAINT WITH HOT TRIM (1, 3, 8).**
-* Light rig: the four equal lights became a two-colour key/rim - hot magenta
-  key 2.30 raking the left flank, cyan rim 2.15 on the right - with the white
-  top light down 2.5 -> 1.25, the back light 0.38 -> 0.20 and the fill/kick
-  cut. Value now comes from colour, not from six lights averaging out.
-* Hull 0x39439e -> **0x1a1f66**, metalness 0.12 -> 0.42, roughness 0.20 ->
-  0.17, envMapIntensity 2.3 -> 1.9, emissive 0.18 -> 0.14. Dark, glossy,
-  saturated: the synthwave read.
-* Deck plate 0x121634 -> **0x333c96** (MID) and the fender flares
-  0x39407e -> **0x4b56c4**, so the top of the car is now lighter than the
-  flanks - the three-value read (light deck / dark side / hot trim) that makes
-  a car read from behind.
-* Silhouette rim 0.42 -> 0.55 and the four design lines 0.55 -> 0.85, so the
-  outline is a drawn edge instead of a suggestion.
-* Canopy rebuilt: 0.60 m -> **0.88 m** wide, lower and longer, with a real
-  windscreen rake; the frame line went 0.34 -> 0.70 and the glass emissive
-  down. There is now a cockpit.
-
-**THE WORLD HAS A FLOOR (2).** The grid plane's distance falloff is
-`0.30 + 0.70*exp(-d*0.0011)` instead of `exp(-d*0.0026)` and its alpha is
-`(0.52 + near*0.56)` instead of `(0.035 + near*0.135)`. Tuned by eye at three
-brightnesses: at 1.2 it was a purple carpet stealing attention from the road,
-at 0.04 it was invisible, ~0.55 puts the plain under the carriageway.
-
-**BEACONS ARE LIGHTS NOW (4).** Cube -> icosahedron with the GLOW map, additive,
-0.9 opacity. Soft balls on the skyline instead of pink squares.
-
-**ORBS HAVE A PIN CORE (5).** Added a white-hot 0.17 m core inside the jewel
-and tightened the halo, so every orb has a point you can hit at 80 m.
-
-**MENU HERO CAR (6).** Crane 1.05 -> 0.72 m, pull-back 3.4 -> 2.8 m. It is a
-three-quarter chase pose now - tail, wing and canopy frame are visible
-instead of a bare deck.
+* **POPS ARE LEGIBLE NOW (1).** `.pop` glow radii cut by more than half
+  (10/26 px -> 5 px), box glow 34 -> 12 px, fill down to near-black
+  (rgba(14,2,34,.88)) so the glyphs sit on something, plus a hard black drop
+  shadow. "SHIELD UP", "WARP +263", "STAY LOW - DO NOT JUMP" and "UNDER +140"
+  all read as words in every screenshot after the change.
+* **THE ROAD HAS A SURFACE (2).** Tarmac base 0.050/0.030/0.130 ->
+  0.078/0.052/0.185 and the wet sheen term 0.30 -> 0.36. Still far below the
+  lane lines, but the bottom half of the frame is now tarmac instead of a hole
+  (most obvious on TERMINUS, where the red energy pulse has something to run
+  across).
+* **THE STRIP CLAMPS (3).** Anything at or behind the car reads as empty
+  instead of "-1"; the printed value is floored at 1 m.
+* **THE SCRAPE BAR WAS REBUILT DARK (4).** Beam 1.15 -> 1.55 m of near-black
+  metal, the additive field cut to 0.86 m at 0.38-0.54 opacity in a cooler
+  cyan, the underside lip 0.95 -> 0.40-0.62, the two light curtains deleted.
+  The hot parts are now the underside lip and the clearance slot on the road,
+  which is what actually tells you there is a gap.
+* **THE HORIZON GLOW IS WIDER (5).** Sky band exponent 13/34 -> 8.5/20 and
+  amplitude 0.62/0.18 -> 0.78/0.30. Measurable on TERMINUS and WARP LINE; on
+  the violet sector it is still subtle.
 
 ### Verified
-Zero console errors on: `#all` menu, launch, lane change left/right, jump,
-boost, pause panel, forced death + game-over panel, and return. 12 new
-screenshots read (menu, sector 1 at 26/88/161 m, sector 15 at 218 m, pause,
-game over).
+Zero console errors on: `#all` menu (22 tiles), launch, lane change L/R, jump,
+boost, pause panel, forced death, forced win + "NEXT SECTOR", autopilot runs of
+Scrapeline / Warp Line / Terminus, and both new objects spawned in isolation
+and driven through. 16 new screenshots read.
 
 ### Still weak - start here next round
 
-* **THE RIGHT-HAND SIDE OF THE FRAME IS STILL A VOID.** The road curves, so on
-  most frames the levee hides the plain on one side and the grid only shows on
-  the other. The fix is a second, closer ground band (or a wider grid near the
-  road) so both shoulders always have a floor.
-* **THE ROAD SURFACE IS STILL NEARLY BLACK (7).** The grade's black-point crush
-  was not touched this round. A small lift to the tarmac base plus a stronger
-  mirrored-sun column would give obstacles something to sit against.
-* **NO HORIZON GLOW (9).** The sky/city/road seam is still a hard black band.
-  A cheap additive gradient band just above the horizon line would fix it.
-* **THE CAR IS STILL NOT A REAL CAR.** It is better, but from the chase camera
-  it is still a wedge with bars on it. It needs a nose that is visible in the
-  mirrors of the light trails and a wheel-arch/pod silhouette that reads at
-  8 m - a geometry pass, not a material pass.
-* **THE MENU CAR STILL SITS OVER THE RIGHT LEVEE**, half behind the panel, and
-  the panel still covers 60% of the frame.
-* **THE POP PLATES RENDER GREY** when they fade ("SWERVE - OR JUMP IT" reads as
-  a grey smudge again, exactly the R26 complaint) - the currentColour glow is
-  eaten by the animation's opacity ramp.
-* **BALANCE IS STILL ONLY PROVEN BY A DUMB BOT.** No difficulty option, no
-  practice mode; sectors 18/19, the spike rake and touch are unplayed.
-* **NO FPS MEASUREMENT** on a sector-19 road with 120+ live entities.
+* **THE CAR IS STILL THE WEAKEST ASSET IN THE GAME.** It has not had a geometry
+  pass since R27's material pass. It needs a nose, wheel-arch pods and a
+  silhouette that reads at 8 m - not another lighting tweak.
+* **THE HORIZON FIX IS MARGINAL ON THE VIOLET SECTORS.** The band is behind the
+  skyline; what is missing is a lit seam *between* the city and the road.
+* **THE RIGHT SHOULDER IS STILL A VOID** whenever the road curves left.
+* **NO DIFFICULTY TIERS.** Everything is tuned for one player; the notes have
+  asked for three times.
+* **THE DUMB BOT CANNOT ANSWER DRONES, PHASE WALLS OR WARP TIMING**, so no
+  measurement in this file proves a late sector is fair. A human pass is still
+  owed on sectors 18-22.
+* **THE MENU PANEL STILL COVERS 60 % OF THE FRAME** and the hero car is still
+  half off the right edge over the levee.
+* **NO FPS MEASUREMENT** on a TERMINUS road with 100+ live entities.
+* **THE SCRAPE BAR IS STILL NOT OBVIOUS AT 90 M.** It reads as "a bright line
+  across the road" until it is about 25 m away; the wordmark helps but the
+  clearance under it is only legible close up.

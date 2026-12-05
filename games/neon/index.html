@@ -372,13 +372,20 @@
   #pops{position:absolute;left:50%;top:198px;width:0;height:0}
   /* R7: bare coloured text floating over the tarmac read as a debug label.
      Each pop is now a small chamfered neon plate so it belongs to the HUD. */
-  .pop{position:absolute;left:0;transform:translate(-50%,0);white-space:nowrap;font-size:20px;font-weight:800;
+  /* R28: THE GREY SMUDGE, EIGHT ROUNDS RUNNING. The pop was 20 px of text with
+     two 26 px currentColor glows plus a 34 px currentColor box glow, and the
+     bloom pass turned the whole plate into one saturated slab - "COMBO X4" was
+     an orange rectangle with no letters in it. The glow radii are cut by more
+     than half, the fill is nearly black so the letters have something to sit
+     against, and a hard black drop shadow keeps the glyph edges crisp after
+     bloom. The plate still glows; it just stops eating its own text. */
+  .pop{position:absolute;left:0;transform:translate(-50%,0);white-space:nowrap;font-size:19px;font-weight:800;
     width:max-content;max-width:min(420px,78vw);white-space:normal;text-align:center;line-height:1.15;
-    letter-spacing:.14em;color:#fff;padding:5px 16px 6px;animation:popfx 1s ease-out forwards;
-    background:linear-gradient(165deg,rgba(30,4,64,.94),rgba(4,0,16,.92));
-    box-shadow:inset 0 0 0 2px currentColor,0 0 34px currentColor,0 6px 22px rgba(0,0,0,.7);
+    letter-spacing:.14em;color:#fff;padding:4px 15px 5px;animation:popfx 1s ease-out forwards;
+    background:linear-gradient(165deg,rgba(14,2,34,.88),rgba(2,0,10,.90));
+    box-shadow:inset 0 0 0 2px currentColor,0 0 12px currentColor,0 6px 20px rgba(0,0,0,.75);
     clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%);
-    text-shadow:0 0 10px currentColor,0 0 26px currentColor;
+    text-shadow:0 0 5px currentColor,0 1px 2px #000,0 0 2px #000;
     -webkit-text-stroke:0}
   @keyframes popfx{
     0%{opacity:0;transform:translate(-50%,16px) scale(.7)}
@@ -965,8 +972,11 @@ const skyMat = new THREE.ShaderMaterial({
       float h = clamp(vY*0.5+0.5, 0.0, 1.0);
       vec3 col = h > 0.5 ? mix(s2l(uMid), s2l(uTop), smoothstep(0.5,0.92,h))
                          : mix(s2l(uHz),  s2l(uLow), smoothstep(0.5,0.34,h));
-      col += s2l(uBand)  * pow(max(0.0, 1.0 - abs(h-0.5)*13.0), 3.0) * 0.62;
-      col += s2l(uBand2) * pow(max(0.0, 1.0 - abs(h-0.5)*34.0), 2.0) * 0.18;
+      /* R28: the sky/city/road seam was a hard black band in nine rounds of
+         notes. The horizon glow is wider and taller now, so there is always a
+         lit seam behind the skyline instead of a cut. */
+      col += s2l(uBand)  * pow(max(0.0, 1.0 - abs(h-0.5)*8.5), 2.2) * 0.78;
+      col += s2l(uBand2) * pow(max(0.0, 1.0 - abs(h-0.5)*20.0), 1.6) * 0.30;
       gl_FragColor = vec4(col, 1.0);
     }`
 });
@@ -1677,14 +1687,19 @@ const roadMat = new THREE.ShaderMaterial({
       /* ---- tarmac: wet violet asphalt with a horizon sheen ---- */
       float det = 1.0 - smoothstep(55.0, 230.0, vD);
       float grain = fract(sin(dot(vec2(floor(s*2.5), floor(across*5.0)), vec2(12.9898,78.233)))*43758.5453);
-      vec3 col = s2l(vec3(0.050,0.030,0.130)) * (0.88 + grain*0.26*det);
+      /* R28: the tarmac base had been 0.050/0.030/0.130 since R12 and the R22
+         grade crushes it to nothing, so for sixteen rounds the bottom half of
+         every frame was dead black and every obstacle sat on a void. Lifted ~55
+         % and kept below the lane lines by a wide margin, so the road finally
+         has a SURFACE without competing with the neon on it. */
+      vec3 col = s2l(vec3(0.078,0.052,0.185)) * (0.88 + grain*0.26*det);
       /* R12: WET ASPHALT. The tarmac used to be one flat value, so the road
          was a purple sheet of paint. A real wet road is a mirror: it drags a
          smeared column of the sun / horizon light straight back at the
          camera. Kept deliberately dim - the road must stay DARK so the lane
          lines and the edge glow are the brightest things on it. */
       float wet = 0.55 + 0.45 * sin(s * 0.7 + across * 0.9);
-      col += s2l(vec3(0.10,0.06,0.30)) * 0.30 * (0.6 + wet * 0.6);
+      col += s2l(vec3(0.10,0.06,0.30)) * 0.36 * (0.6 + wet * 0.6);
       float sheen = smoothstep(30.0, 280.0, vD);
       col += s2l(vec3(0.30,0.09,0.36)) * sheen * 0.10;
       /* the mirrored sun: a narrow soft column down the carriageway */
@@ -3681,6 +3696,129 @@ function getSweeper() {
   g.visible = true; g.scale.setScalar(1); return g;
 }
 
+/* ============================== R28 NEW: THE SCRAPE BAR
+   NINETEEN sectors and every single hazard is answered by the same two verbs:
+   swerve or jump. This is the first thing in the game answered by DOING
+   NOTHING. It is a gantry whose underside sits 1.55 m over the tarmac, so the
+   only way through is to stay on the deck - and it is placed directly after
+   the ramps and orb arcs that pull you into the air, which turns the space bar
+   from a reflex into a decision.
+
+   It reads as a low ceiling, not a wall: two slim posts, a dark beam, a hot
+   scanning field on its face, a hard cyan CLEARANCE LINE painted on the road
+   under it, and a "LOW" wordmark hanging off the top so the instruction is
+   printed on the object itself. */
+const SCRAPE_CLEAR = 1.55;
+function makeScrape() {
+  const g = new THREE.Group();
+  const w = RW * 0.99;
+  const dark = new THREE.MeshStandardMaterial({
+    color: 0x0a0618, metalness: 0.8, roughness: 0.28, flatShading: true,
+    emissive: 0x101a3a, emissiveIntensity: 0.5
+  });
+  /* the beam itself: underside at SCRAPE_CLEAR, so it is a slab you duck under.
+     R28b: the first pass of this was a full-brightness additive cyan slab that
+     wiped the whole frame as it passed the lens. The mass is now DARK and only
+     the underside lip and the road slot are hot, so the object reads as "a gap
+     with a ceiling over it" instead of "a wall of light". */
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(w, 1.55, 0.62), dark);
+  beam.position.y = SCRAPE_CLEAR + 0.78; g.add(beam);
+  const lip = new THREE.Mesh(new THREE.BoxGeometry(w, 0.075, 0.70), neonMat(0x9ffcff, 0.55, true));
+  lip.position.y = SCRAPE_CLEAR + 0.04; g.add(lip);
+  /* a scrolling hazard field across the face - same language as a gate, but
+     hung from above instead of standing on the road */
+  const field = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.4, 0.86), fieldMat(0x4fc8ff, gateTex));
+  field.position.set(0, SCRAPE_CLEAR + 0.78, 0.33); g.add(field);
+  const field2 = field.clone(); field2.position.z = -0.33; field2.rotation.y = Math.PI; g.add(field2);
+  /* posts, so you can see the gap they frame from 90 m out */
+  for (const sx of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.34, SCRAPE_CLEAR + 1.3, 0.42), dark);
+    post.position.set(sx * w * 0.5, (SCRAPE_CLEAR + 1.3) * 0.5, 0); g.add(post);
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.07, SCRAPE_CLEAR + 1.3, 0.07), neonMat(0xff2e9a, 0.8, true));
+    edge.position.set(sx * w * 0.5, (SCRAPE_CLEAR + 1.3) * 0.5, 0.24); g.add(edge);
+  }
+  /* the clearance slot: a hard line on the tarmac and two light curtains, so
+     the answer to "where do I go" is drawn on the road, not guessed */
+  const slot = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.96, 0.42), neonMat(0x9ffcff, 0.45, true));
+  slot.rotation.x = -Math.PI / 2; slot.position.y = 0.055; g.add(slot);
+  /* DOWN chevrons, drawn in code: "do not be in the air here" */
+  const downTex = (() => {
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256;
+    const x = cv.getContext('2d');
+    x.strokeStyle = '#fff'; x.lineWidth = 16; x.lineCap = 'round';
+    x.shadowColor = '#fff'; x.shadowBlur = 14;
+    for (let k = 0; k < 2; k++) {
+      const cy = 60 + k * 100;
+      x.beginPath(); x.moveTo(20, cy - 26); x.lineTo(64, cy + 22); x.lineTo(108, cy - 26); x.stroke();
+    }
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const arrows = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 3.0), new THREE.MeshBasicMaterial({
+    map: downTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, color: 0x9ffcff
+  }));
+  arrows.position.set(0, SCRAPE_CLEAR + 2.5, 0); g.add(arrows);
+  const holo = glowSprite(0x9ffcff, 3.6, 1.2, 0.5);
+  holo.position.set(0, SCRAPE_CLEAR + 1.5, 0.4); g.add(holo);
+  /* the instruction, printed on the object: "LOW" hanging off the front face */
+  const word = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.15), new THREE.MeshBasicMaterial({
+    map: LABELTEX.low, transparent: true, blending: THREE.AdditiveBlending,
+    depthWrite: false, fog: false, color: 0x9ffcff, opacity: 0.9
+  }));
+  word.position.set(0, SCRAPE_CLEAR + 1.9, 0.42); g.add(word);
+  g.userData = { beam, field, field2, slot, arrows, holo, lip, word };
+  return g;
+}
+const scrapePool = [];
+function getScrape() {
+  let g = scrapePool.find(x => !x.visible);
+  if (!g) { g = makeScrape(); scrapePool.push(g); scene.add(g); }
+  g.visible = true; g.scale.setScalar(1); return g;
+}
+
+/* ============================== R28 NEW: THE WARP GATE
+   The first thing in the game that moves you instead of the road. Two rings at
+   the same distance - cyan where you are, magenta over on the far side, joined
+   by a lit link on the tarmac - and driving through one drops you out of the
+   other instantly, half a carriageway away, with the boost meter topped up.
+   It is a reward and a shortcut, not a trap: the whole point is that the orb
+   line on the far side is suddenly yours. */
+const WARP_CY = 0xff2e9a, WARP_MG = 0x9ffcff;
+function makeWarp() {
+  const g = new THREE.Group();
+  const ringGeo = new THREE.TorusGeometry(1.45, 0.115, 8, 28);
+  const mk = (color) => {
+    const r = new THREE.Group();
+    const a = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color, fog: false }));
+    r.add(a);
+    const b = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.055, 6, 22), neonMat(color, 0.85, true));
+    r.add(b);
+    const disc = glowSprite(color, 3.4, 3.4, 0.55); r.add(disc);
+    const pool = groundDecal(4.2, 4.2, color, 0.5); pool.position.y = 0.05; r.add(pool);
+    r.position.y = 1.6;
+    return { r, a, b, disc, pool };
+  };
+  const A = mk(WARP_CY), B = mk(WARP_MG);
+  A.r.position.x = 0; g.add(A.r);
+  B.r.position.x = 0; g.add(B.r);
+  /* the link between them: dashes of light along the tarmac */
+  const link = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.42), neonMat(0xd6f4ff, 0.42, true));
+  link.rotation.x = -Math.PI / 2; link.position.y = 0.06; g.add(link);
+  /* the word, so a ring 90 m out is readable as a warp and not a decoration */
+  const word = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.85), new THREE.MeshBasicMaterial({
+    map: LABELTEX.warp, transparent: true, blending: THREE.AdditiveBlending,
+    depthWrite: false, fog: false, color: 0xffffff, opacity: 0.85
+  }));
+  word.position.set(0, 3.5, 0); g.add(word);
+  g.userData = { A, B, link, word };
+  return g;
+}
+const warpPool = [];
+function getWarp() {
+  let g = warpPool.find(x => !x.visible);
+  if (!g) { g = makeWarp(); warpPool.push(g); scene.add(g); }
+  g.visible = true; g.scale.setScalar(1); return g;
+}
+
 /* ============================== R18: SEEKER MINE
    Every hazard in this game so far sits WHERE YOU ARE GOING. This one hunts
    YOU: it holds its lane until you are 64 m away, then it paints your lane and
@@ -3882,7 +4020,7 @@ const LABELTEX = (() => {
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   };
-  return { nitro: mk('NITRO'), cp: mk('CHECKPOINT') };
+  return { nitro: mk('NITRO'), cp: mk('CHECKPOINT'), low: mk('LOW'), warp: mk('WARP') };
 })();
 const NITRO_MATS = [];
 function stripMesh(w, len, color, op) {
@@ -4362,7 +4500,14 @@ const SECTORS = [
      the risk sector: it hands you the phase core and then fills the road with
      the things the core is for. */
   { name: 'The Grinder', len: 4200, base: 0.62, mix: ['gate', 'orbs', 'spike', 'spike', 'pods', 'void', 'chain', 'slalom', 'ramp', 'weave'], orbGoal: 46, tag: 'RAKES — JUMP OR GAP' },
-  { name: 'Phase Run', len: 5200, base: 0.72, mix: ['gate', 'orbs', 'phaserun', 'phaserun', 'pods', 'pulse', 'traffic', 'spike', 'void', 'chain', 'oncom', 'weave'], orbGoal: 52, tag: 'SHATTER THROUGH IT' }
+  { name: 'Phase Run', len: 5200, base: 0.72, mix: ['gate', 'orbs', 'phaserun', 'phaserun', 'pods', 'pulse', 'traffic', 'spike', 'void', 'chain', 'oncom', 'weave'], orbGoal: 52, tag: 'SHATTER THROUGH IT' },
+  /* R28: three new sectors. "Scrapeline" is the low-ceiling sector: ramps and
+     orb arcs that lift you into a gantry you must stay down under. "Warp Line"
+     is the teleport sector. "Terminus" is the new finale - every mechanic in
+     the game, a rival that never leaves, and the two R28 hazards on top. */
+  { name: 'Scrapeline', len: 5000, base: 0.66, mix: ['gate', 'orbs', 'scrape', 'scrape', 'ramp', 'pods', 'void', 'chain', 'slalom', 'weave'], orbGoal: 50, tag: 'LOW BARS — DO NOT JUMP' },
+  { name: 'Warp Line', len: 5400, base: 0.70, mix: ['gate', 'orbs', 'warp', 'warp', 'void', 'pods', 'traffic', 'chain', 'drone', 'oncom', 'weave'], orbGoal: 54, tag: 'RINGS MOVE YOU ACROSS' },
+  { name: 'Terminus', len: 8600, base: 0.92, mix: ['gate', 'orbs', 'scrape', 'warp', 'mines', 'turret', 'sweep', 'pulse', 'drone', 'void', 'chain', 'slalom', 'ramp', 'spike', 'phaserun', 'traffic', 'weave'], orbGoal: 74, tag: 'THE LAST ROAD', rival: true }
 ];
 SECTORS.forEach(s => { s.stars2 = s.orbGoal; s.stars3 = Math.round(s.orbGoal * 1.7); });
 /* R18: each sector names the threat it is ABOUT. spawnPattern reserves every
@@ -4375,7 +4520,9 @@ const FEAT = {
   'Minefield': ['mines', 'mines'], 'Sentry Line': ['turret', 'turret'],
   'Zero Hour': ['mines', 'turret', 'sweep'],
   'Time Attack': ['mines', 'turret', 'spike', 'drone'],
-  'The Grinder': ['spike', 'spike'], 'Phase Run': ['spike', 'phaserun']
+  'The Grinder': ['spike', 'spike'], 'Phase Run': ['spike', 'phaserun'],
+  'Scrapeline': ['scrape', 'scrape'], 'Warp Line': ['warp', 'warp'],
+  'Terminus': ['scrape', 'warp', 'mines', 'turret']
 };
 SECTORS.forEach(s => { s.feat = FEAT[s.name] || null; });
 
@@ -4439,7 +4586,13 @@ const PALS = [
   /* R23: the grinder - molten iron and forge orange, the colour of the rake */
   { top: 0x140200, mid: 0x401002, hz: 0x9a3200, low: 0x0e0300, b1: 0xff6a1e, b2: 0xffd75e, sT: 0xfff0c0, sB: 0xff4a00, halo: 0xff7a1e, fog: 0x2c0a02, gc: 0xffb03c, gm: 0xff4a1e, ha: 0xff6a2e, hb: 0xffc23c, key: 0xff7a3c, bl: 0.54 },
   /* R23: phase run - ultraviolet glass, the core's own colour */
-  { top: 0x0a0018, mid: 0x22064e, hz: 0x5e14a0, low: 0x07000f, b1: 0xc34bff, b2: 0x9ffcff, sT: 0xf0e0ff, sB: 0x8a2aff, halo: 0xb03aff, fog: 0x1a0438, gc: 0x9ffcff, gm: 0xc34bff, ha: 0xa45cff, hb: 0x9ffcff, key: 0xc34bff, bl: 0.60 }
+  { top: 0x0a0018, mid: 0x22064e, hz: 0x5e14a0, low: 0x07000f, b1: 0xc34bff, b2: 0x9ffcff, sT: 0xf0e0ff, sB: 0x8a2aff, halo: 0xb03aff, fog: 0x1a0438, gc: 0x9ffcff, gm: 0xc34bff, ha: 0xa45cff, hb: 0x9ffcff, key: 0xc34bff, bl: 0.60 },
+  /* R28: scrapeline - sodium-amber industrial haze, the colour of a low ceiling */
+  { top: 0x0c0402, mid: 0x34160a, hz: 0x8a4a12, low: 0x080301, b1: 0xffb020, b2: 0x9ffcff, sT: 0xfff0c8, sB: 0xff8a1e, halo: 0xffa43c, fog: 0x241006, gc: 0x9ffcff, gm: 0xffa03c, ha: 0xffb83c, hb: 0x9ffcff, key: 0xffa04f, bl: 0.52 },
+  /* R28: warp line - deep space teal with hot pink singularity rings */
+  { top: 0x010614, mid: 0x04283a, hz: 0x0a6a7a, low: 0x01050c, b1: 0x2affd8, b2: 0xff2e9a, sT: 0xd8fff4, sB: 0x18c8b4, halo: 0x2affd8, fog: 0x04202c, gc: 0xff2e9a, gm: 0x9ffcff, ha: 0x2affd8, hb: 0xff5ec8, key: 0x3ce8d8, bl: 0.54 },
+  /* R28: terminus - bone white on black, the end of the line */
+  { top: 0x000004, mid: 0x08060e, hz: 0x1a1428, low: 0x000002, b1: 0xe8f0ff, b2: 0xff2038, sT: 0xffffff, sB: 0x8a94b8, halo: 0xc8d4ff, fog: 0x07060e, gc: 0xd6e4ff, gm: 0xff3a52, ha: 0xd6e4ff, hb: 0xff5e6e, key: 0xbcc8ff, bl: 0.40 }
 ];
 let palApplied = -1;
 function applyPalette(i) {
@@ -5065,9 +5218,42 @@ function pPhaseRun() {
   if (d > 0.5) addGate(G.nextSpawn + 44, 2, Math.floor(Math.random() * (LANES - 1)));
   spawnOrbLine(G.nextSpawn + 20, lane, 3, 4.6);
 }
+/* ---- R28 NEW: THE SCRAPE BAR. Full width, so there is no lane that answers
+       it - the answer is the deck. A ramp or an orb arc is deliberately placed
+       just BEFORE it often enough that the player has to decide about the
+       space bar instead of pressing it out of habit. ---- */
+function pScrape() {
+  const s = G.nextSpawn + 4;
+  const m = getScrape();
+  ents.push({ kind: 'scrape', s, laneF: (LANES - 1) / 2, mesh: m, y: 0, used: false });
+  /* a low line of orbs under the beam: the reward is staying down */
+  spawnOrbLine(s - 16, Math.floor(Math.random() * LANES), 3, 4.6);
+  /* and a gate a beat later, so you cannot just never jump again */
+  if (Math.random() < 0.55) addGate(s + 34 + Math.random() * 10, 2, Math.floor(Math.random() * (LANES - 1)));
+}
+/* ---- R28 NEW: THE WARP GATE. Two rings, one lane apart or more, joined by a
+       lit link. Drive through either and you are thrown out of the other one.
+       The far side always carries an orb line, which is what makes it a
+       shortcut worth taking instead of a curiosity. ---- */
+function pWarp() {
+  const s = G.nextSpawn + 8;
+  const a = Math.floor(Math.random() * LANES);
+  let b = a + (Math.random() < 0.5 ? -1 : 1) * (2 + Math.floor(Math.random() * 2));
+  b = clamp(b, 0, LANES - 1);
+  if (b === a) b = clamp(a + 3, 0, LANES - 1);
+  const m = getWarp();
+  const ud = m.userData;
+  const dx = laneX(b) - laneX(a);
+  ud.B.r.position.x = dx;
+  ud.link.scale.x = Math.abs(dx) || 0.01;
+  ud.link.position.x = dx * 0.5;
+  ents.push({ kind: 'warp', s, laneF: a, laneB: b, mesh: m, y: 0, used: false, dx });
+  spawnOrbLine(s + 16, b, 5, 4.6);
+  spawnOrbLine(s + 6, a, 2, 4.6);
+}
 const PATTERNS = {
   gate: pGate, orbs: pOrbs, pods: pPods, void: pVoid, chain: pChain,
-  spike: pSpikes, phaserun: pPhaseRun,
+  spike: pSpikes, phaserun: pPhaseRun, scrape: pScrape, warp: pWarp,
   slalom: pSlalom, gauntlet: pGauntlet, traffic: pTraffic, drone: pDrones,
   pulse: pPulse, ramp: pRamp, oncom: pOncom, weave: pWeave,
   sweep: pSweepers, tractor: pTractor, nitro: pNitro,
@@ -5076,7 +5262,12 @@ const PATTERNS = {
 /* a hazard is anything you have to steer around: pure orb runs and pickups
    do not count. Used both to teach a new threat and to keep the road from
    ever being empty. */
-const HAZ_KIND = { gate: 1, pods: 1, void: 1, chain: 1, slalom: 1, gauntlet: 1, traffic: 1, drone: 1, pulse: 1, ramp: 1, oncom: 1, sweep: 1, mines: 1, turret: 1, spike: 1 };
+const HAZ_KIND = { gate: 1, pods: 1, void: 1, chain: 1, slalom: 1, gauntlet: 1, traffic: 1, drone: 1, pulse: 1, ramp: 1, oncom: 1, sweep: 1, mines: 1, turret: 1, spike: 1, scrape: 1 };
+/* R28: the warp gate is a GIFT, not a threat, but the spawner only ever picks
+   a beat out of HAZ_KIND - so it is listed here to make it spawnable, and it
+   is excluded from the lane-danger vignette and the "something is coming"
+   beep further down. It is NOT in HAZ_ENT, so it never paints a lane. */
+HAZ_KIND.warp = 1;
 /* R24 BUG, FIFTEEN ROUNDS OLD. HAZ_KIND is a table of PATTERN names
    ('pods','void','mines','sweep') but the threat strip and the spawn logic
    tested it against ENTITY kinds, and the entity kinds are 'pod','gapmark',
@@ -5085,7 +5276,7 @@ const HAZ_KIND = { gate: 1, pods: 1, void: 1, chain: 1, slalom: 1, gauntlet: 1, 
    say which lane is blocked - the strip stayed empty for most of every run. */
 const HAZ_ENT = {
   gate: 1, pod: 1, gapmark: 1, traffic: 1, drone: 1, oncom: 1, mine: 1,
-  spike: 1, sweeper: 1, turret: 1, bolt: 1, phase: 1
+  spike: 1, sweeper: 1, turret: 1, bolt: 1, phase: 1, scrape: 1
 };
 const THREATS = {
   spike: ['Spike Rake', 'JUMP IT — OR FIND THE GAP'],
@@ -5105,7 +5296,9 @@ const THREATS = {
   drone: ['Hunter Drone', 'LEAVE THE RED LANE'],
   pulse: ['Phase Wall', 'CYAN IS A SHORTCUT'],
   ramp: ['Launch Ramp', 'FLY THE ORB ARC'],
-  oncom: ['Head-On Traffic', 'WRONG WAY — MOVE']
+  oncom: ['Head-On Traffic', 'WRONG WAY — MOVE'],
+  scrape: ['Scrape Bar', 'STAY LOW — DO NOT JUMP'],
+  warp: ['Warp Gate', 'DRIVE THROUGH — IT TELEPORTS YOU']
 };
 function hazardAhead(min, max) {
   for (const e of ents) {
@@ -6685,6 +6878,40 @@ function frame() {
           size: 0.24, life: 0.3, grav: -0.4, drag: 1.6, back: -14
         });
       }
+    } else if (e.kind === 'scrape') {
+      /* R28: the gantry pulses, and the clearance slot breathes so the gap is
+         the brightest thing about it */
+      const ud = e.mesh.userData;
+      const p = 0.5 + 0.5 * Math.sin(elapsed * 7 + e.s);
+      for (const f of [ud.field, ud.field2]) { f.material.uniforms.uT.value = elapsed; f.material.uniforms.uOp.value = (0.38 + 0.16 * p) * Math.max(cf, 0.5); }
+      ud.lip.material.opacity = 0.40 + 0.22 * p;
+      ud.slot.material.opacity = (0.30 + 0.26 * p) * Math.max(cf, 0.5);
+      ud.arrows.material.opacity = (0.50 + 0.34 * p) * Math.max(cf, 0.5);
+      ud.arrows.position.y = SCRAPE_CLEAR + 2.9 + Math.sin(elapsed * 3.4) * 0.14;
+      ud.holo.material.opacity = (0.24 + 0.18 * p) * Math.max(cf, 0.5);
+      ud.word.material.opacity = (0.55 + 0.35 * p) * Math.max(cf, 0.55);
+      e.laneNow = lf;
+    } else if (e.kind === 'warp') {
+      /* R28: the rings counter-rotate and the disc breathes, so it reads as a
+         hole in the road from 90 m out instead of a coloured donut */
+      const ud = e.mesh.userData;
+      const p = 0.5 + 0.5 * Math.sin(elapsed * 4.2 + e.s);
+      ud.A.a.rotation.z = elapsed * 1.9; ud.A.b.rotation.z = -elapsed * 2.7;
+      ud.B.a.rotation.z = -elapsed * 1.9; ud.B.b.rotation.z = elapsed * 2.7;
+      ud.A.disc.material.opacity = (0.4 + 0.26 * p) * Math.max(cf, 0.45);
+      ud.B.disc.material.opacity = (0.4 + 0.26 * (1 - p)) * Math.max(cf, 0.45);
+      ud.A.disc.scale.setScalar(3.1 + p * 0.7);
+      ud.B.disc.scale.setScalar(3.1 + (1 - p) * 0.7);
+      ud.A.pool.material.opacity = (0.34 + 0.24 * p) * Math.max(cf, 0.45);
+      ud.B.pool.material.opacity = (0.34 + 0.24 * (1 - p)) * Math.max(cf, 0.45);
+      ud.link.material.opacity = (0.26 + 0.22 * p) * Math.max(cf, 0.45);
+      if (!e.used && Math.random() < dt * 6) {
+        const sx = Math.random() < 0.5 ? 0 : e.dx;
+        emit(_pv.copy(e.mesh.position).setX(e.mesh.position.x + sx + (Math.random() - 0.5) * 2.2), 1, {
+          color: sx === 0 ? WARP_CY : WARP_MG, speed: 1.2, up: 1.6, size: 0.3, life: 0.6, grav: -1.2, drag: 1.2
+        });
+      }
+      e.laneNow = lf;
     } else if (e.kind === 'gapmark') {
       const p = 0.5 + 0.5 * Math.sin(elapsed * 6);
       const far = clamp((-z - 3) / 12, 0, 1);
@@ -6746,7 +6973,7 @@ function frame() {
     for (const e of ents) {
       /* R14: a nitro pad or a checkpoint line is not a threat - the red edge
          vignette must not flare because you are about to be rewarded. */
-      if (e.kind === 'orb' || e.kind === 'ramp' || e.kind === 'nitro' || e.kind === 'cp') continue;
+      if (e.kind === 'orb' || e.kind === 'ramp' || e.kind === 'nitro' || e.kind === 'cp' || e.kind === 'warp') continue;
       const ds = e.s - G.travel;
       if (ds > 0 && ds < 60) {
         const ex2 = roadX(e.s) + (e.laneNow !== undefined ? laneX(e.laneNow) : laneX(e.laneF));
@@ -6763,7 +6990,7 @@ function frame() {
       /* R9: an audible tick the moment something enters reaction range in YOUR
          lane, and a hazard horn for traffic arriving at 90 m/s. Without either
          the run was silent until the crash. */
-      if (HAZ_KIND[e.kind] && !e.warned && ds > 6 && ds < 56 && Math.abs(dx) < 2.0 && G.jumpY < 1.2) {
+      if (HAZ_KIND[e.kind] && e.kind !== 'warp' && !e.warned && ds > 6 && ds < 56 && Math.abs(dx) < 2.0 && G.jumpY < 1.2) {
         e.warned = true;
         if (e.kind === 'oncom') AU.fx('alarm'); else AU.fx('warn');
       }
@@ -6821,6 +7048,64 @@ function frame() {
           G.score += 150;
           emit(e.mesh.position, 28, { color: 0xa45cff, speed: 8, up: 3, size: 0.34, life: 0.7, grav: 3 });
           spawnRing(e.mesh.position.x, surfaceY(e.s, 0) + 0.1, e.mesh.position.z, 0xa45cff, 0.5, 8, 3.4);
+        }
+        continue;
+      }
+      /* ---- R28: THE SCRAPE BAR. The only hazard in the game that punishes
+         the space bar. On the deck you pass under it; in the air you are cut in
+         half. Skimming the clearance line pays, so the risky line is the low
+         one. ---- */
+      if (e.kind === 'scrape') {
+        if (Math.abs(ds) < 2.2) {
+          if (G.jumpY > 0.62) {
+            e.dead = true;
+            explode(e.mesh.position);
+            flashScreen(0.5);
+            if (hit('Scraped off by a gantry')) break;
+          } else if (!e.used && ds < -1.4) {
+            e.used = true;
+            const skim = G.jumpY > 0.16;
+            const gain = Math.round((skim ? 220 : 140) * (G.od > 0 ? 2 : 1));
+            G.score += gain;
+            addHeat(skim ? 7 : 4);
+            AU.fx('slip');
+            pop((skim ? 'LOW PASS  +' : 'UNDER  +') + gain, '#9ffcff');
+            if (SECTORS[G.si].ta) G.tLeft = Math.min(G.tMax, G.tLeft + 0.3);
+            emit(_pv.set(car.position.x, surfaceY(G.travel, G.x) + SCRAPE_CLEAR, -0.4), 12, {
+              color: 0x9ffcff, speed: 5, up: 1.2, size: 0.26, life: 0.4, grav: 4, back: 12
+            });
+          }
+        }
+        continue;
+      }
+      /* ---- R28: THE WARP GATE. Drive through either ring and you are thrown
+         out of the other one: the lane snaps, the boost tops up and the orb
+         line on the far side becomes yours for free. ---- */
+      if (e.kind === 'warp') {
+        if (!e.used && Math.abs(ds) < 2.4) {
+          const dExit = Math.abs(dx - e.dx);
+          const from = dExit < Math.abs(dx) ? e.laneB : e.laneF;
+          const to = from === e.laneB ? e.laneF : e.laneB;
+          e.used = true;
+          const gain = Math.round(260 * (G.od > 0 ? 2 : 1) * heatMul());
+          G.score += gain;
+          G.combo = Math.min(9, G.combo + 1); G.comboT = 2.8;
+          addHeat(10);
+          G.boost = Math.min(1, G.boost + 0.42);
+          AU.fx('phase'); AU.fx('checkpoint');
+          flashScreen(0.30);
+          G.shake = Math.max(G.shake, 0.42); G.hitStop = 0.05; G.squash = 1;
+          G.laneTo = to; G.x = laneX(to);
+          const y0 = surfaceY(G.travel, G.x);
+          for (let i = 0; i < 2; i++) {
+            const px = roadX(e.s) + laneX(i ? to : from);
+            emit(_pv.set(px, y0 + 1.5, e.mesh.position.z), 16, {
+              color: i ? WARP_MG : WARP_CY, speed: 7, up: 2.2, size: 0.32, life: 0.6, grav: 2.4
+            });
+            spawnRing(px, y0 + 1.5, e.mesh.position.z, i ? WARP_MG : WARP_CY, 0.6, 9, 4.2, 0.42);
+          }
+          pop('WARP  +' + gain, '#d6f4ff');
+          e.mesh.visible = false;
         }
         continue;
       }
@@ -7169,6 +7454,12 @@ function frame() {
           for (let l = 0; l < LANES; l++) if (sev > TH[l]) { TH[l] = sev; THD[l] = Math.min(THD[l], ds); }
           continue;
         }
+        /* R28: the scrape bar spans the whole carriageway, so like a void it
+           paints every slot - the answer is the space bar NOT being pressed */
+        if (e.kind === 'scrape') {
+          for (let l = 0; l < LANES; l++) if (sev > TH[l]) { TH[l] = sev; THD[l] = Math.min(THD[l], ds); }
+          continue;
+        }
         if (e.kind === 'sweeper') {
           /* the wall is two lanes wide and it is moving, so paint what it
              covers right now rather than where it started */
@@ -7191,9 +7482,13 @@ function frame() {
       /* R25: metres to the hazard, printed in the slot. This is the number the
          player actually needs and the strip never had it. */
       const em = TH_EM[i];
-      const far = THD[i] > 900;
+      /* R28: the strip printed "-1" metres. A hazard that had just passed the
+         lens still painted its slot with a negative distance, so the last
+         number the player read before it cleared was nonsense. Anything at or
+         behind the car now reads as empty. */
+      const far = THD[i] > 900 || THD[i] < 1;
       if (em) {
-        const txt = far ? '' : (THD[i] >= 100 ? Math.round(THD[i] / 10) + '0' : Math.round(THD[i] + ''));
+        const txt = far ? '' : (THD[i] >= 100 ? Math.round(THD[i] / 10) + '0' : Math.round(Math.max(1, THD[i]) + ''));
         if (em.textContent !== txt) em.textContent = txt;
       }
       el.style.setProperty('--f', far ? '0%'
