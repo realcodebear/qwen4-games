@@ -2,97 +2,93 @@
 
 ## Pitch
 Dark foggy mansion, a flashlight and a viewfinder. Aim, CLICK, the wisp bursts into sparks and
-"+100" floats up. 9 floors, 8 wisp species, per-floor **CURSES**, an endless **Vigil**, combos,
-bounties, star-gated RELOADS, 3 hearts, 1-3 stars per floor, best scores saved. `#all` opens all.
+"+100" floats up. 10 floors, 10 wisp species + the house itself throwing furniture, per-floor
+**CURSES**, an endless **Vigil**, combos, bounties, star-gated RELOADS, 3 hearts, 1-3 stars per
+floor, best scores saved. `#all` opens all.
 
-## Rounds 0-10 (summary)
-- **R0** WASD + drag-look + click-snap, seeded floors, chandeliers, portraits, particle pool,
-  Web Audio, level select with stars/locks, `#all`.
-- **R1** fixed W/S + black room, aim feedback, pointer lock + sensitivity + sprint + spirit sense
-  + pause, damage telegraph, `__dbg()` hooks.
-- **R2** art pass — spectre rebuilt, OutputPass fix, film grade, volumetric beam, viewfinder HUD,
-  captured-polaroid strip.
-- **R3** species table `SPEC`, floors 7-8, per-floor `mix`, the endless **Vigil** with waves.
-- **R4** readability + juice + goals: rebalanced lights, recharging sense + edge chevrons, capture
-  shockwave/suck/hit-stop/slow-mo, procedural score, bounties = stars.
-- **R5** silhouette rewrite (hooded robe + cowl), hearth fixed, near-fade.
-- **R6** bug/controls round — light budget rebuilt, `GHOST_FS` rewritten, spawn overlaps fixed,
-  first wisp placed dead ahead, floating-text columns, lose panel rebuilt.
-- **R7** art direction — one palette per floor (`THEME` + `applyTheme`), real wood/wall/ceiling/
-  stone/rug textures, glass aura killed, floor light pool + camera bounce, brass UI language.
-- **R8** the readability round — every part of the head fades with the robe; species MIRROR (echoes)
-  and SWORN (chained pair); floor 9 THE CHAPEL; spirit sense made visible.
-- **R9** depth + variety — big bright eyes, per-floor **CURSES** with score multipliers, species
-  **EMBER** (lit fuse, detonates in your face), 16 wall sconces, softer damage, star-land win
-  panel, star-gated **RELOADS**, pars retuned, bestiary/how-to updated.
-- **R10** full-playthrough polish — robe geometry rebuilt, two eyes instead of one, torch exposure
-  cut, wallpaper lattice, props pushed into the middle distance, curse banner, vigil wave 1 nerfed.
-- **R11** bugs/controls/camera — rugs under the spawn, no-aggro grace on floor 1, hourglass robe
-  profile + shoulder mantle, rounded cowl, camera recoil + muzzle light on the snap, real
-  footsteps, tighter reticle, correct lock bracket, readable bounty chips.
+## Rounds 0-11 (summary)
+- **R0-R2** WASD + drag-look + click-snap, seeded floors, particle pool, Web Audio, level select
+  with stars/locks, `#all`; pointer lock, sprint, spirit sense, pause; art pass (spectre rebuilt,
+  OutputPass fix, film grade, volumetric beam, viewfinder HUD, captured-polaroid strip).
+- **R3-R5** species table + per-floor `mix`, the endless **Vigil** with waves; readability + juice +
+  goals (bounties = stars, capture shockwave/suck/hit-stop/slow-mo); silhouette rewrite, hearth fix.
+- **R6-R8** bug/controls round (light budget, GHOST_FS, spawn overlaps); art direction (one palette
+  per floor, real wood/wall/stone/rug textures, brass UI); the readability round (MIRROR echoes,
+  SWORN chained pair, floor 9 THE CHAPEL, visible spirit sense).
+- **R9-R11** depth: per-floor **CURSES** with multipliers, EMBER, RELOADS, pars; full-playthrough
+  polish (robe geometry, two eyes, torch exposure, curse banner); bugs/camera (rugs under the
+  spawn, no-aggro grace, hourglass robe, camera recoil + muzzle light, footsteps, lock bracket).
+- **R12** the lighting round: the middle distance was a black void (cool moon fill + softer grade
+  toe), the floor read as concrete (per-floor hue + sheen), the boot-level bounce light did nothing
+  (30/20 now), rugs were a glowing race track (a texture per rug at its own aspect), candles
+  clipped to white pills, the wisp was a traffic cone, the mantle was a mushroom cap, nothing
+  existed within 8 m (ransacked clutter: papers, books, chips, toppled chairs), broken UI.
 
-## Round 12 — ART DIRECTION: LIGHTING, MATERIALS, COLOUR (this round)
-Played start -> FLOORS -> floor 1 -> walk -> snap -> spirit sense -> pause, 16 screenshots.
-**The 10 worst problems and the fixes:**
+## Round 13 — NEW CONTENT: two new species, the house itself, and a tenth floor (this round)
+The brief was content. Everything below is new and nothing old was removed.
 
-1. **BEYOND ~9 m THE ROOM WAS A SOLID BLACK VOID.** The torch pool ended and nothing carried any
-   light into the middle distance, so a 40 m hall rendered as three chandeliers in the dark. The
-   film grade was also crushing every pixel below .30 luminance to black. Fixed: a cool low
-   HEMISPHERE (sky-only lift, so upper walls / ceiling / furniture tops read), a moon key at .58,
-   a softer grade toe + weaker vignette, and fog density -22% everywhere (also in `applyMood`).
-2. **THE FLOOR READ AS WET GREY CONCRETE.** The boards were multiplied by a flat `0xa4a4a4`. They
-   now take the floor's own warm hue back, roughness .50 for a candle rake, and the light rig was
-   rebuilt around them: chandeliers 21 -> 34 (range 36), sconces 14 -> 20, tables 13 -> 19,
-   hearth 12 -> 18, moon windows 22 -> 30.
-3. **THE BOOT-LEVEL FLOOR WAS THE DARKEST THING IN FRAME.** The camera bounce light was intensity
-   11 / range 14 — it did nothing. Now 30 / range 20, so there is always a warm pool at the
-   player's feet and the beam reads against it.
-4. **THE RUGS WERE A GLOWING RACE TRACK.** One 256 px square design stretched over 4.2 x 11 m and
-   9 x 6.5 m planes: the medallion became long chevrons, the gold border became two bright lane
-   markings. `rugTex(base, pw, pd)` now draws **a texture per rug at the plane's own aspect and in
-   world units** — Aubusson lozenge field, a round world-scaled medallion only where it fits, a
-   dusty (not brass) guilloche border, woven pile lines, walk-wear and dirty corners.
-5. **THE CEILING WAS A SELF-LIT ORANGE PANEL OVER A BLACK VOID.** Emissive .26 + warm raking
-   candles. Now emissive .05 and tinted 28% darker than the walls.
-6. **EVERY CANDLE CLIPPED TO A WHITE PILL.** `flameMat` was `0xffc887` (almost white) and the
-   additive glow sprites were .28-.34 at .46 scale. Flames are now `0xffa04a`; the glow sprites
-   use `glowTex` at .17-.18 and .30-.34 scale, so the flame mesh reads and bloom stops eating it.
-7. **THE WISP WAS A TRAFFIC CONE WITH A REFLECTOR STRIPE.** The rim (`pow(rim,3)*.55`) was hotter
-   than the cloth, the hem trim was a .5-opacity additive white ring, and the lower robe was
-   multiplied by .42 so it was a dark bag. Rim cut to .30, the trim is now a .16 under-glow at
-   y .06 in the body hue, the hem gradient is shallower (.66) and `deep` lifted from .42 to .58.
-   At 5-9 m it finally reads as a hooded figure.
-8. **THE SHOULDER MANTLE WAS A MUSHROOM CAP.** It flared to .508 at y 1.22 and stopped, drawing a
-   hard open circle under the head. It is now a hanging cloak: widest at the shoulder line, then
-   tapering back in and continuing down to the waist.
-9. **NOTHING EXISTED WITHIN 8 m.** Added ransacked-house clutter, all InstancedMesh: 46 loose
-   papers (a canvas page texture), 16 fallen books, 90 plaster/wood chips, plus 4 toppled chairs
-   with real silhouettes. Kept out of the 6 m around the camera (paper under the lens read as
-   white confetti) and the paper tone pulled down to `#8f8368`.
-10. **THE UI WAS BROKEN OR UNREADABLE.** Pausing during the floor intro printed "FLOOR 1 — CALM /
-    THE FOYER" straight on top of "PAUSED" (any non-play screen now clears the banners). The
-    54 px corner brackets at the extreme screen corners read as broken chrome — now 26 px hairlines
-    inset below the HUD. The floor cards were flat dark rectangles with 10 px grey type: they are
-    brass plaques now, with a readable stat line, a rule and the curse called out in its own colour.
+1. **NEW SPECIES — LEECH (floor 8, Vigil wave 11+).** The only wisp that attacks the CAMERA.
+   It ignores everything and comes for your face; on contact it **LATCHES** to your right
+   shoulder in camera space, **jams the flash** (every other wisp becomes immune — the flash
+   "whites out"), siphons ~90 score/s, drinks your lamp down to 45%, and lives 8 s. The way off
+   is to snap it off your own face (+200 SHAKEN OFF, +150 RECOVERED if you take a thief too).
+   Unmistakable state: green edge-burn over the whole frame, a pulsing green reticle, the flash
+   bar reads **FLASH JAMMED BY A LEECH**, and a bottom-centre instruction line.
+2. **NEW SPECIES — THIEF (floor 9-10, Vigil wave 13+).** The only wisp you CHASE. It runs away
+   from you, and if you corner it within 4.4 m it **blinks out** of the room and pockets 120 of
+   your score (and your combo). Catch it and 150 comes back. Visual: black coat, a wheel of gold
+   coins round the hood, a satchel and a glint at the hip.
+3. **NEW OBSTACLE SYSTEM — POLTERGEISTS (floor 3+, Vigil wave 3+).** From the Library upwards a
+   wisp (or the building itself, thrown from out of frame) picks up furniture and hurls it at
+   you: a pooled system of 6 objects (porcelain plate, brass candlestick, stone bust), each with
+   its own warm halo and a comet trail so a 45 cm object is trackable at 20 m. There is a 0.85 s
+   wind-up (red floor ring, rising whistle, the thrower flinches), then a flat readable arc.
+   It breaks your combo, jams the shutter for 1.3 CD, knocks you back and kills the NOT TOUCHED
+   bounty — and you can **SHOT IT DOWN IN MID-AIR for +120** with a shatter burst.
+4. **NEW FLOOR 10 — THE BALLROOM.** Champagne-and-gilt palette (a new THEME entry), 66 m, the
+   widest and emptiest room in the game, 13 wisps including 2 LEECHes and 2 THIEFes, and its own
+   curse **THE WALTZ OF HATRED** (score x1.9, poltergeists thrown at 45% of the normal interval).
+   DIFF gains `possessed`. `save.u` now unlocks 10 floors.
+5. **NEW BOUNTY (bonus tier).** Floors with poltergeists post a fifth goal — SHOOT DOWN 3
+   POLTERGEISTS — with a live `2/3` counter in the chip. It pays +250 but is flagged `bonus` so
+   it can never steal a star from the other three (stars still come from clear/time/combo/flaw).
+6. **Vigil extended**: leeches from wave 11, thieves from wave 13, cap raised 13 -> 14 wisps, and
+   new wave hints ("THE HOUSE STARTS THROWING — SHOOT IT DOWN", "LEECHES CLING…", "THIEVES
+   STEAL — CHASE THEM DOWN"). Floors 8/9 pars raised for the extra wisps.
+7. **HUD rebuilt for five chips.** The bounty row was colliding with the floor plate and the
+   hearts; it is smaller, and it now sits BELOW the objective line, which wraps to 2-3 lines
+   instead of being ellipsised. The floor-select grid is 5-up and scrolls — with ten cards the
+   Back button was below the fold and unreachable.
+8. **Start screen de-densified** (the standing complaint): the how-to is 2 lines instead of 6 and
+   the bestiary chips carry 2-4 word descriptions, so eleven species fit in three tidy rows.
+
+## Bugs found and fixed while playing it (all verified in shot.mjs)
+- A stray `while (poltGeos.length) {}` in the pool initialiser froze the page on the first throw.
+- Poltergeists at gravity 11 peaked FOUR metres up and sailed over your head: gravity 6.5, a
+  flatter arc, the object 1.7x and the halo 2.4x, so the throw is now visible and dodgeable.
+- The latched leech was first placed at 1.5 m at full scale — a green sheet over a third of the
+  frame. It is now shoulder-height, 2.15 m out, 0.6 scale, and gets a 31-degree aim cone because
+  an emergency target on your own face must not miss because you forgot to look down.
+- The latch trigger lived inside the chase branch, so during the no-aggro grace a leech sat
+  inside your face doing nothing. It is now checked every frame.
 
 ## Verified this round
-Zero console errors on load, on menu -> FLOORS -> floor 1 -> walk -> snap -> spirit sense -> pause.
-16 screenshots reviewed.
+Zero console errors on load and on: menu -> FLOORS (10 cards) -> floor 1 capture + combo ->
+floor 3 poltergeist in flight -> floor 9/10 -> leech latch -> shake-off -> thief -> vigil ->
+win panel -> lose panel. 16 screenshots reviewed.
 
 ## Still weak (start the next round here)
-- **CLOSE RANGE IS STILL THE WEAKEST VIEW.** At 1-3 m the wisp is a large translucent sheet: you
-  see through the robe, the hood interior is not lit and the eyes are two big orange ovals. It
-  needs a proper close-up treatment (opaque inner shell, a lit hood lining, smaller pupils at
-  <3 m, maybe a subtle cloth normal/normal-map look).
-- **The near floor is still dark and flat** in the bottom ~20% of the frame; the rug pattern is
-  visible but the boards around it are a uniform dark slab. A board-level specular streak or a
-  stronger raking light along the hall would fix it.
-- **The ceiling still shows a warm horizontal band** where the chandeliers rake it, and the top
-  corners are pure black. The ceiling needs its own faint cool fill or a moulded cove.
-- **Big empty pillar / partition walls** on the right of many spawns swallow 25% of the frame as
-  flat unlit slabs. They need sconces, wainscoting or a portrait on every face.
-- **RELOADS are still mechanical only** (no lens tint / HUD skin / photo-frame unlock).
+- **THE POLTERGEIST IS HARSH AND OFTEN UNSEEABLE.** It is thrown at you from up to 34 m while you
+  are busy aiming, and the telegraph is a floor ring you are unlikely to be looking at. It needs
+  an on-screen incoming indicator (an edge arrow like the wisp chevrons, or a red arc on the
+  lens) and maybe a longer wind-up on the first throw of a floor.
+- **THE THIEF IS UNDER-TELEGRAPHED.** At 20 m it is a dark coat; the coin ring is 4 px. It also
+  blinks so fast that a chase can end before you understand why you lost 120. It needs a bright
+  gold tell and a "IT HAS YOUR MONEY" chip while it is alive.
+- **THE LEECH STILL READS AS A WISP IN THE ROOM**, not as something clinging to you — there is no
+  tether between it and the lens. A green tendril from the bottom of the frame would sell it.
+- **Nothing new was done to the RELOADS** (still three stat sticks, no lens tint / HUD skin).
 - **Nobody has listened to the music**; it is verified to run, not to be good.
-- The start screen is still a wall of text (8 bestiary chips + a long how-to) and the menu deco
-  wisps sit behind the copy; it needs a real composition pass.
-- Win / lose panels were not re-checked this round after the lighting change.
+- Close range (1-3 m) is still the weakest view: the robe is see-through and the hood interior is
+  unlit. Ceiling corners are still pure black; big pillar faces are still flat slabs.
+- The win/lose panels were not restyled this round; they inherit the R9 look.
