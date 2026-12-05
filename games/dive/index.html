@@ -522,6 +522,51 @@ skyDome.renderOrder=-1000;
 moon.scale.set(300,300,1);moon.position.set(620,980,1780);moon.renderOrder=-997;
  skyDome.add(moon);window.__moon=moon}
 
+// ---- ROUND 20: A WEATHER LAYER. Two rounds of notes said "the storm biome is grey-green mush"
+// and "Frost Reach is still green fields" and neither was fixable with a ground MULTIPLY. The real
+// reason a storm reads as grey is that it has no WEATHER IN IT: no rain, no motion, nothing in the
+// air between the lens and the ground. This is one pooled Points cloud (900 particles, one draw
+// call, zero per-frame allocation) that rides the camera and falls past it, re-configured per
+// biome: rain for the storm, snow for the ice. It is also a free SPEED CUE on every drop.
+const WEATHER=(()=>{const N=900,pos=new Float32Array(N*3),sz=new Float32Array(N),sd=new Float32Array(N);
+ const rr=mulberry32(4471),BX=150,BY=110;
+ for(let i=0;i<N;i++){pos[i*3]=(rr()-.5)*BX*2;pos[i*3+1]=(rr()-.5)*BY*2;pos[i*3+2]=(rr()-.5)*BX*2;
+  sz[i]=.6+rr()*.9;sd[i]=rr()}
+ const g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+ g.setAttribute('aSize',new THREE.BufferAttribute(sz,1));
+ g.setAttribute('aSeed',new THREE.BufferAttribute(sd,1));
+ const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,fog:false,
+  uniforms:{op:{value:0},col:{value:new THREE.Color(0xffffff)},t:{value:0},pr:{value:Math.min(devicePixelRatio,1.75)},sc:{value:1}},
+  vertexShader:'attribute float aSize;attribute float aSeed;uniform float t;uniform float pr;uniform float sc;'+
+   'void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;'+
+   'gl_PointSize=aSize*pr*sc*(340./max(1.,-mv.z));}',
+  fragmentShader:'uniform vec3 col;uniform float op;'+
+   'void main(){vec2 d=gl_PointCoord-.5;float a=smoothstep(.5,.08,length(d));'+
+   'gl_FragColor=vec4(col,a*a*op);}',
+  blending:THREE.AdditiveBlending});
+ const p=new THREE.Points(g,m);p.frustumCulled=false;p.renderOrder=-900;scene.add(p);
+ return{p:p,m:m,pos:pos,N:N,bx:BX,by:BY,mode:'none',spd:26,drift:0,fade:0}})();
+window.__wx=updateWeather;
+function setWeather(mode){WEATHER.mode=mode;
+ if(mode==='rain'){WEATHER.m.uniforms.col.value.setHex(0xbfe0ff);WEATHER.m.uniforms.sc.value=.85;
+  WEATHER.spd=150;WEATHER.drift=10;WEATHER.fade=1}
+ else if(mode==='snow'){WEATHER.m.uniforms.col.value.setHex(0xffffff);WEATHER.m.uniforms.sc.value=1.5;
+  WEATHER.spd=17;WEATHER.drift=7;WEATHER.fade=1}
+ else WEATHER.fade=0}
+function updateWeather(dt,fall){const W=WEATHER;
+ W.m.uniforms.op.value+=((W.fade?.5:0)-W.m.uniforms.op.value)*Math.min(1,dt*2.4);
+ const op=W.m.uniforms.op.value;
+ if(op<.01){if(W.p.visible)W.p.visible=false;return}
+ W.p.visible=true;W.m.uniforms.t.value=tGlobal;
+ W.p.position.set(camera.position.x,camera.position.y,camera.position.z);
+ const a=W.pos,vy=(W.spd+Math.max(0,fall)*.55)*dt,ph=tGlobal*W.drift*.1;
+ for(let i=0;i<W.N;i++){const o=i*3;
+  a[o+1]-=vy*(.6+(i%7)/10);
+  a[o]+=Math.sin(ph+i)*dt*W.drift;
+  if(a[o+1]<-W.by){a[o+1]+=W.by*2;a[o]=(Math.random()-.5)*W.bx*2;a[o+2]=(Math.random()-.5)*W.bx*2}}
+ W.p.geometry.attributes.position.needsUpdate=true}
+
 // Round 7: hemi was .92 against a 1.95 sun — the fill was so strong that nothing had a dark side
 // and the whole world was flat. Contrast now comes from a low warm bounce + a cool sky fill.
 const hemi=new THREE.HemisphereLight(0xa8dcff,0x86a663,.82);scene.add(hemi);
@@ -994,9 +1039,14 @@ const BIOMES={
  autumn:{label:'Amber Vale',sky:[0x1b62a2,0x6aa9d6,0xdccfae,0xffd9a0],fog:0xdccfae,
   sun:0xffdca8,sunI:2.5,hs:0xbcd8ee,hg:0x9c8a4e,hI:.80,ground:0xe4b071,macro:0xffe9c8,
   cLit:0xfff4e2,cShade:0xa8a4c0,cWarm:0xffd9a0,ridge:[0x9aa8bd,0x7d8fa8,0x5f7288]},
- storm:{label:'Storm Front',sky:[0x123a63,0x3d6f96,0x93aec2,0xd8e2e8],fog:0x93aec2,
-  sun:0xcfe0ee,sunI:1.55,hs:0x7f9fbd,hg:0x536b52,hI:.98,ground:0x9db2ae,macro:0xc4d0d6,
-  cLit:0xd8e4ee,cShade:0x6f8098,cWarm:0xcfd8e0,ridge:[0x6e8499,0x5a6f85,0x44576c]},
+ // ROUND 20: the storm was grey-green mush because it was a grey palette with nothing moving in
+ // it. It is now a real squall: a colder, DEEPER sky, a slate-blue ground, and RAIN in the air
+ // (see the weather layer) so the frame has foreground, weather and depth.
+ storm:{label:'Storm Front',sky:[0x0b2440,0x2d5f8c,0x7f9cb4,0xb9cbd6],fog:0x86a2ba,
+  sun:0xcfe0ee,sunI:1.7,hs:0x7f9fbd,hg:0x40584a,hI:1.0,ground:0x8ea8b0,macro:0xc4d0d6,
+  cLit:0xbccad8,cShade:0x55647c,cWarm:0xcfd8e0,ridge:[0x5f7a90,0x4c6076,0x38485c],
+  weather:'rain',gEm:0x6d8496,gEmI:.30,
+  gIn:'rgba(150,190,230,.07)',gOut:'rgba(6,18,34,.34)',gOut2:'rgba(4,12,26,.54)'},
  dry:{label:'High Desert',sky:[0x1f6ab0,0x5aa8d8,0xe8ddbe,0xffe6b8],fog:0xe8ddbe,
   sun:0xffecc4,sunI:2.7,hs:0xbfe0f2,hg:0xb59a63,hI:.78,ground:0xeccb96,macro:0xffe8c0,
   cLit:0xfff6e6,cShade:0xa8aec4,cWarm:0xffdca8,ridge:[0xb9a88f,0x9c8c78,0x7b6d5c]},
@@ -1015,9 +1065,13 @@ const BIOMES={
   sun:0xa8bcf0,sunI:1.45,hs:0x5f7ab8,hg:0x2c3c56,hI:1.0,ground:0x7e93c2,macro:0xa8b8d8,
   cLit:0x9fb2d8,cShade:0x3c4a72,cWarm:0x6f7fb0,ridge:[0x3a4a72,0x2c3a5e,0x202b48],
   gIn:'rgba(150,180,255,.06)',gOut:'rgba(6,12,34,.26)',gOut2:'rgba(3,7,22,.46)'},
- ice:{label:'Frost Reach',sky:[0x14508f,0x63b0e0,0xd8ecf4,0xf2fbff],fog:0xd8ecf4,
-  sun:0xeaf6ff,sunI:2.1,hs:0xd0eaff,hg:0x9fb8c4,hI:.92,ground:0xd2e6ee,macro:0xeaf6ff,
-  cLit:0xffffff,cShade:0xa8c4dc,cWarm:0xe8f4ff,ridge:[0xa8c4d8,0x88a8c4,0x688aa8]},
+ // ROUND 20: FROST REACH IS SNOW NOW, not green fields under a blue tint. The emissive sheet
+ // whitens the ground for real (a multiply could never) and the snow layer gives the air content.
+ ice:{label:'Frost Reach',sky:[0x1a5ea8,0x74bde8,0xdff1f8,0xf6fdff],fog:0xdff1f8,
+  sun:0xeaf6ff,sunI:2.1,hs:0xd0eaff,hg:0x9fb8c4,hI:.92,ground:0xe6f4fa,macro:0xeaf6ff,
+  cLit:0xffffff,cShade:0xa8c4dc,cWarm:0xe8f4ff,ridge:[0xa8c4d8,0x88a8c4,0x688aa8],
+  gEm:0xd6ecfa,gEmI:.62,weather:'snow',
+  gIn:'rgba(220,244,255,.10)',gOut:'rgba(20,50,80,.26)',gOut2:'rgba(12,34,58,.44)'},
 };
 let BIOME=null;
 function applyBiome(key){
@@ -1034,6 +1088,13 @@ function applyBiome(key){
  sun.color.setHex(B.sun);sun.intensity=B.sunI*.88;
  hemi.color.setHex(B.hs);hemi.groundColor.setHex(B.hg);hemi.intensity=B.hI*.72;
  ground.material.color.setHex(B.ground);
+ // ROUND 20: the ground tint is a MULTIPLY, so no colour can turn a green field white — that is
+ // why "Frost Reach" was still green farmland for two rounds. Emissive ADDS, so a bright emissive
+ // is a real snow sheet: the field art still shows through (parcels, hedgerows, furrows) but it
+ // now sits under snow instead of under air.
+ ground.material.emissive.setHex(B.gEm||0x000000);
+ ground.material.emissiveIntensity=B.gEmI||0;
+ setWeather(B.weather||'none');
  if(macroMesh)macroMesh.material.color.setHex(B.macro);
  const cu=cloudMat.uniforms;
  cu.lit.value.setHex(B.cLit);cu.shade.value.setHex(B.cShade);cu.warm.value.setHex(B.cWarm);
@@ -2286,7 +2347,10 @@ function fpsTick(dt){fAcc+=dt;fN++;if(fAcc<.5)return;const f=fN/fAcc;fAcc=0;fN=0
 // entirely when the frame is already busy.
 const liveFloats=[];
 function floatText(txt,x,y,col,size,prio){const d=document.createElement('div');d.className='float';d.textContent=txt;
- while(liveFloats.length>=3){const o=liveFloats.shift();if(o&&o.parentNode)o.parentNode.removeChild(o)}
+ // ROUND 20: three live floats was still two too many — a bullseye, a combo tick and an
+ // objective payout can all land inside one gate, and the fourth layer is always over the hero.
+ // TWO, hard. The oldest dies the instant a third arrives.
+ while(liveFloats.length>=2){const o=liveFloats.shift();if(o&&o.parentNode)o.parentNode.removeChild(o)}
  const w=Math.min(560,60+txt.length*(size||24)*.62);
  // ROUND 19: keep floats OUT of the middle band. Round 16 pushed them DOWN 140 px, which lands
  // them at 40-50% of the frame — i.e. still on the hero and the next gate. They now slide out to
@@ -2424,6 +2488,10 @@ function doPause(){if(mode!=='play')return;mode='pause';$('pause').style.display
 function doResume(){if(mode!=='pause')return;mode='play';$('pause').style.display='none';$('hud').style.display='block';clock.getDelta()}
 
 function endLevel(win,why){if(S.ended)return;S.ended=true;S.won=win;
+ // ROUND 20: the jet pack stayed LIT through the crash and on the results card — a burning cone
+ // out of a kid lying face-down in the grass. updatePlay no longer runs once the drop is over,
+ // so the flame has to be switched off HERE or it freezes mid-burn forever.
+ flameMesh.visible=false;flameCore.visible=false;flameGlow.material.opacity=0;glowLight.intensity=0;
  // gates stranded high in the sky during the landing cinematic read as a floating artefact
  for(const r of LV.rings)if(r.mesh.position.y>player.position.y+55)r.mesh.visible=false;
  $('landChip').style.display='none';landMark.visible=false;guideBeam.visible=false;pathLine.visible=false;pathDots.visible=false;
@@ -2590,6 +2658,7 @@ function tick(){requestAnimationFrame(tick);
  musicTick(dt);fpsTick(dt);
  skyDome.position.set(camera.position.x,camera.position.y,camera.position.z);
  if(window.__stars)window.__stars.mat.uniforms.t.value=tGlobal;
+ if(window.__wx)window.__wx(dt,_fall);
  for(const r of ridges)r.position.set(camera.position.x,0,camera.position.z);
  // AERIAL PERSPECTIVE, scaled with height so SKY RUN at 1700 m does not swim in white haze.
  // Round 12: this line was `near = far*.30` = 1300 m at 700 m up, i.e. NO haze at all on anything
@@ -2740,7 +2809,9 @@ if(dd>1.4){const sp=Math.min((S.boost&&S.jet>0?43:34)*(S.chute?(S.flare?1.45:1.0
  player.rotation.x+=(tx2-player.rotation.x)*Math.min(1,dt*8);
  player.rotation.z+=(tz2-player.rotation.z)*Math.min(1,dt*8);
  if(S.chute)player.rotation.z+=Math.sin(tGlobal*1.6)*.04;
- const fl=flameMesh.visible=!S.chute;
+ // ROUND 20: the jet pack stayed LIT through the crash and on the results card — a burning
+ // cone out of a kid lying face-down in the grass. The flame is off the moment the run ends.
+ const fl=flameMesh.visible=!S.chute&&!S.ended;
  const fk=(boosting?1.45:.85)*(1+Math.sin(tGlobal*40)*.22);
  flameMesh.scale.set(boosting?1.25:.8,fk,boosting?1.25:.8);
  flameCore.scale.set(1,fk*.9,1);
@@ -3447,13 +3518,27 @@ if(dd>1.4){const sp=Math.min((S.boost&&S.jet>0?43:34)*(S.chute?(S.flare?1.45:1.0
 // was a static triptych; at 22-34 m/s the extra 0-5 m of distance plus the FOV kick below is what
 // makes the dive read as a dive. It also leans BACK when you thread a gate wide, so a hard line
 // through a hoop physically whips the lens.
-const back=(S.chute?31:33)+(boosting?2.5:0)-Math.min(spd*.04,2.5)+clamp((_fall-15)*.16,0,5.5);
- const up=S.chute?12.5:11+clamp((_fall-15)*.05,0,1.6);
+// ROUND 20 — THE CORRIDOR WAS ONLY 49 METRES DEEP. Geometry, not taste: the rig sat 11 m above
+ // and 33 m behind the hero and looked 19 degrees down, so with a 37-degree half-lens the bottom
+ // of the frame was 56 degrees below horizontal. A gate straight under the hero is 33 m out, so
+ // the deepest thing you could see was 33*tan(56) = 49 m below you — TWO gates. Everything
+ // further down was off screen and popped in half-clipped at the bottom edge, and the FIRST gate
+ // of every drop (70 m down) was never on screen at all: the first two seconds of the game were
+ // empty sky. The rig now looks 25 degrees down from 36 m back, which is 62 degrees to the bottom
+ // edge = 68 m of corridor, i.e. three gates read as a line receding away from you. The horizon
+ // only drops 6 degrees, so the sky keeps the top third of the frame.
+ const back=(S.chute?31:36)+(boosting?2.5:0)-Math.min(spd*.04,2.5)+clamp((_fall-15)*.16,0,5.5);
+ const up=S.chute?12.5:12.5+clamp((_fall-15)*.05,0,1.6);
  // Round 7: the chute rig looked 45 deg straight down, so the entire finale — the most important
  // eight seconds of the run — was a top-down view of grass with no sky and no horizon. It is now
  // a shallow rig again, and it aims at a point part of the way toward the PAD, so the landing
  // site is always in frame instead of 215 m off screen.
- let lookY=S.chute?1:-4.5,lookZ=S.chute?15:12;
+ // ROUND 20: the FINALE was framed with the landing pad half off the bottom edge. At 46 m the
+ // rig looked 29 degrees down and the bottom of the lens fell 20 m short of the target, so the
+ // last four seconds of every run — the one moment with a real goal — showed a clipped target
+ // and 300 px of empty grass. The chute rig now tips a further 7 degrees, which lifts the whole
+ // pad into the bottom third while the hero stays clear of the top HUD.
+ let lookY=S.chute?-6:-11,lookZ=S.chute?12:14;   // ROUND 20: deeper look-down (see the rig block)
  let aimX=player.position.x,aimZ=player.position.z;
  if(S.chute&&!LV.padless){const k=.72;   // Round 15: .78 leaned so far over that the hero left the
   aimX+=(LV.padX-player.position.x)*k;aimZ+=(LV.padZ-player.position.z)*k}   // frame; .72 keeps him centred
@@ -3549,9 +3634,13 @@ function updateEnd(dt){
  // him and the whole fail cinematic was a top-down map of trees with the hero a speck behind the
  // result card. The vertical axis now tracks him directly; the orbit still eases.
  const lam=player.position.y>2?16:4.5;
- camera.position.x+=(V.x-camera.position.x)*(1-Math.exp(-dt*9));
+ // ROUND 20: the cinematic lerped HORIZONTALLY at 9/s while the vertical axis tracked at 16/s,
+ // so after a mid-air fail the lens arrived 8 m from the hero instead of 27 and the whole fail
+ // frame was a 250 px close-up of his back, clipped by the bottom edge. The horizontal axis now
+ // arrives with the vertical one: the results shot is the same framing on a win and a loss.
+ camera.position.x+=(V.x-camera.position.x)*(1-Math.exp(-dt*18));
  camera.position.y+=(V.y-camera.position.y)*(1-Math.exp(-dt*lam));
- camera.position.z+=(V.z-camera.position.z)*(1-Math.exp(-dt*9));
+ camera.position.z+=(V.z-camera.position.z)*(1-Math.exp(-dt*18));
  const ly=player.position.y+(S.won?2.2:1.8);
  camera.lookAt(player.position.x,ly,player.position.z);
  // slide the subject to the right of frame so the result card (left) never covers the landing
