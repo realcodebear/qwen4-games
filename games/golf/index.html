@@ -113,6 +113,8 @@
     background:rgba(255,110,170,.14);border:1px solid rgba(255,140,190,.45);color:#ffb0d2;
     animation:hwp .9s ease-in-out infinite}
   #hzwarn span.c{background:rgba(140,220,255,.13);border-color:rgba(150,225,255,.45);color:#a9e6ff}
+  /* R23: gold pills for the new GOOD news — a mag rail on the line, a boulder you can smash */
+  #hzwarn span.g{background:rgba(255,207,107,.13);border-color:rgba(255,215,154,.5);color:#ffd79a;animation:none}
   @keyframes hwp{0%,100%{opacity:.72}50%{opacity:1}}
 
   /* onboarding: an animated "drag back" ghost pinned to the ball until the first putt */
@@ -418,13 +420,13 @@
     <div class="kicker">LOW GRAVITY &middot; <span id="holecount">NINE HOLES</span></div>
     <h1>MOON<br>MINI GOLF</h1>
     <p class="sub"><b>Drag back from the ball</b> and release to putt. The dotted arc previews every shot. <b style="color:#ffcf6b">Roll over a moon shard and it takes a stroke off your score</b> &mdash; three on a hole is a sweep.</p>
-    <div class="chips"><span class="chip">3.6 m/s&sup2; GRAVITY</span><span class="chip">LOOP &middot; WINDMILL &middot; FERRY</span><span class="chip">ICE &middot; PADS &middot; WELLS &middot; RINGS</span><span class="chip">JETS &middot; ROGUE PODS &middot; RIFTS</span><span class="chip">CRUMBLE BRIDGES &middot; GUST LANES</span><span class="chip">◆ SHARD = &minus;1 STROKE MULLIGAN</span><span class="chip">6 BALLS WITH REAL PERKS</span><span class="chip">◆ MOON POINTS &middot; HOT STREAK MULTIPLIER &middot; 5 RANKS</span><span class="chip" id="parchip">PAR 30</span><span class="chip" id="bestchip">BEST &mdash;</span></div>
+    <div class="chips"><span class="chip">3.6 m/s&sup2; GRAVITY</span><span class="chip">LOOP &middot; WINDMILL &middot; FERRY</span><span class="chip">ICE &middot; PADS &middot; WELLS &middot; RINGS</span><span class="chip">JETS &middot; ROGUE PODS &middot; RIFTS</span><span class="chip">CRUMBLE BRIDGES &middot; GUST LANES</span><span class="chip">MAG RAILS &middot; SMASHABLE BOULDERS</span><span class="chip">◆ SHARD = &minus;1 STROKE MULLIGAN</span><span class="chip">7 BALLS WITH REAL PERKS</span><span class="chip">◆ MOON POINTS &middot; HOT STREAK MULTIPLIER &middot; 5 RANKS</span><span class="chip" id="parchip">PAR 30</span><span class="chip" id="bestchip">BEST &mdash;</span></div>
     <div class="btnrow">
       <button class="btn" id="playbtn">TEE OFF &rarr;</button>
       <button class="btn ghost" id="rushbtn">◆ SHARD RUSH</button>
       <button class="btn ghost" id="selectbtn">SELECT HOLE</button>
     </div>
-    <div class="modenote" id="modenote"><b>ROUND</b> 18 holes against par. &nbsp;&middot;&nbsp; <b>SHARD RUSH</b> a clock that never stops &mdash; shards buy time, the cup banks points. Best <b id="rushbest">&mdash;</b></div>
+    <div class="modenote" id="modenote"><b>ROUND</b> <span id="roundlen">21</span> holes against par. &nbsp;&middot;&nbsp; <b>SHARD RUSH</b> a clock that never stops &mdash; shards buy time, the cup banks points. Best <b id="rushbest">&mdash;</b></div>
   </div>
   <div class="credit">THREE.JS &middot; EVERY ASSET BUILT IN CODE</div>
 </div>
@@ -469,7 +471,7 @@ const MIN_SHOT = 1.8, MAX_SHOT = 11.5;
 // GEAR PERKS: every unlockable ball also plays differently, so the unlocks are not wallpaper.
 // power scales the whole shot range (the preview uses the same function, so the dotted arc
 // is always honest); grip damps the slide on ice; rest adds bounce off walls and bumpers.
-const GEARFX = { power: 1, grip: 1, rest: 1, label: 'STANDARD ROLL' };
+const GEARFX = { power: 1, grip: 1, rest: 1, smash: 1, label: 'STANDARD ROLL' };
 function shotSpeed(power) { return (MIN_SHOT + power * (MAX_SHOT - MIN_SHOT)) * GEARFX.power; }
 const FOV = 54;
 const MOON_Y = -21;   // the regolith plain the courses float above
@@ -1553,6 +1555,7 @@ function clearCourse() {
   colBoxes = []; colSpheres = []; colLoops = []; moverList = []; pulsers = []; dynParts = []; sweepers = [];
   sandZones = []; frostZones = []; padList = []; wells = []; sweepArms = []; portals = [];
   ventList = []; driftList = []; riftList = []; doorList = []; fieldList = [];
+  railList = []; crackerList = [];
   gustList = []; crumbleList = [];
   platRects = []; wallRects = []; shards = [];
   fitMarks = []; xrayMeshes = [];
@@ -2899,6 +2902,175 @@ function drifter(x, topY, z, r, axis, amp, speed, phase = 0) {
   ob.mover = true;
   driftList.push({ ob, g, axis, amp, speed, phase, base: axis === 'x' ? x : z, spin: 0.9 });
   return driftList[driftList.length - 1];
+}
+
+// ---- 7b. MAG RAIL (R23): a charged launch strip cut into the turf. It is NOT a hazard — it is
+//         a slingshot. Roll onto it and the coils pump the ball up to the rail's own speed
+//         along its axis, which is the only way to clear a gap a putt cannot reach. The aim
+//         preview runs the same stepBall(), so the dotted arc already knows you get flung.
+let railList = [];
+const RAIL_ACCEL = 15.0;
+const RAIL_TEX = (() => {
+  const t = canvasTex(128, 256, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    // the two rails down the edges of the strip
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.fillRect(0, 0, 8, h); ctx.fillRect(w - 8, 0, 8, h);
+    // arrow heads pointing along the travel direction
+    for (let i = 0; i < 4; i++) {
+      const y = h - (i + 0.5) / 4 * h;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.5, y - 30); ctx.lineTo(w * 0.84, y + 10);
+      ctx.lineTo(w * 0.5, y - 6); ctx.lineTo(w * 0.16, y + 10);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fill();
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.userData.keep = true;
+  return t;
+})();
+function magRail(x, topY, z, w, d, dx, dz, power, color = C.mint) {
+  const f = new THREE.Vector3(dx, 0, dz).normalize();
+  const a = new THREE.Vector3(-f.z, 0, f.x);          // across the strip
+  const g = new THREE.Group();
+  g.position.set(x, topY, z);
+  g.rotation.y = Math.atan2(f.x, f.z);                // local +Z is the travel direction
+  courseGroup.add(g);
+  // the recessed bed: a dark machined channel the ball drops into
+  const bed = new THREE.Mesh(new THREE.PlaneGeometry(w, d), matOf(0x2a2b48, { metalness: 0.8, roughness: 0.32 }));
+  bed.rotation.x = -Math.PI / 2; bed.position.y = 0.014; bed.receiveShadow = true;
+  g.add(bed);
+  // the flowing charge: one scrolling arrow texture, its own offset so rails never sync up
+  const tex = RAIL_TEX.clone();
+  tex.needsUpdate = true;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1, Math.max(1, Math.round(d / 1.5)));
+  courseDispose.push(tex);
+  const flow = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.84, d),
+    new THREE.MeshBasicMaterial({ map: tex, color, transparent: true, opacity: 0.82, depthWrite: false, blending: THREE.AdditiveBlending }));
+  flow.rotation.x = -Math.PI / 2; flow.position.y = 0.05;
+  g.add(flow);
+  // side rails with a neon inlay
+  const rm = neon(color, 1.0);
+  pulsers.push({ mat: rm, base: 0.8, amp: 0.42, speed: 3.0, phase: x + z });
+  for (const s of [-1, 1]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.17, d), matOf(C.hullLit, { metalness: 0.72, roughness: 0.3 }));
+    rail.position.set(s * (w / 2 + 0.055), 0.085, 0);
+    rail.castShadow = rail.receiveShadow = true;
+    g.add(rail);
+    const gl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.035, d * 0.98), rm);
+    gl.position.set(s * (w / 2 + 0.055), 0.18, 0);
+    g.add(gl);
+  }
+  // coils: flat rings across the strip that light in sequence, so it reads as CHARGED
+  const coils = [];
+  const N = Math.max(3, Math.min(7, Math.round(d / 1.3)));
+  for (let i = 0; i < N; i++) {
+    const m = neon(color, 0.4);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(w * 0.33, 0.026, 6, 22), m);
+    ring.rotation.x = Math.PI / 2;
+    ring.scale.set(1, 0.45, 1);                       // squashed ALONG the strip: a coil, not a hoop
+    ring.position.set(0, 0.075, -d / 2 + (i + 0.5) / N * d);
+    g.add(ring);
+    pulsers.push({ mat: m, base: 0.3, amp: 0.85, speed: 5.4, phase: -i * 0.95 });
+    coils.push(ring);
+  }
+  // the mouth: two kicker posts with hot caps
+  for (const s of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.125, 0.46, 10), matOf(C.hullLit, { metalness: 0.7, roughness: 0.3 }));
+    post.position.set(s * (w / 2 + 0.055), 0.23, -d / 2 - 0.12);
+    post.castShadow = true;
+    g.add(post);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), neon(color, 1.7));
+    cap.position.set(s * (w / 2 + 0.055), 0.48, -d / 2 - 0.12);
+    g.add(cap);
+    pulsers.push({ mat: cap.material, base: 1.3, amp: 0.5, speed: 4.4, phase: s + x });
+  }
+  const r = { c: new THREE.Vector3(x, topY, z), w, d, f, a, power, tex, g, coils, hot: 0 };
+  railList.push(r);
+  // the camera keeps the whole rail in frame
+  fitMarks.push(V(x + a.x * w / 2, topY, z + a.z * w / 2), V(x - a.x * w / 2, topY, z - a.z * w / 2),
+    V(x + f.x * d / 2, topY, z + f.z * d / 2), V(x - f.x * d / 2, topY, z - f.z * d / 2));
+  return r;
+}
+function inRail(p) {
+  for (const r of railList) {
+    const dx = p.x - r.c.x, dz = p.z - r.c.z;
+    const al = dx * r.f.x + dz * r.f.z, ac = dx * r.a.x + dz * r.a.z;
+    if (Math.abs(ac) < r.w / 2 + 0.3 && Math.abs(al) < r.d / 2 + 0.3) return r;
+  }
+  return null;
+}
+
+// ---- 7c. CRACKER BOULDER (R23): a hollow regolith rock cached on the fairway. It is a real
+//         solid, but a HARD hit shatters it and clears the lane; a soft tap only dents it.
+//         Smashing through is a shortcut, not a mistake — that is the whole read.
+let crackerList = [];
+function crackerRockMat() {
+  return new THREE.MeshStandardMaterial({
+    color: 0x8d88ab, roughness: 0.95, metalness: 0.04, flatShading: true,
+    emissive: 0x000000, envMapIntensity: 0.45,
+  });
+}
+function cracker(x, topY, z, r, opts = {}) {
+  const { glow = C.gold, hp = 4.4 } = opts;
+  const g = new THREE.Group();
+  g.position.set(x, topY + r * 0.9, z);
+  courseGroup.add(g);
+  const body = new THREE.Mesh(ROCK_B, crackerRockMat());
+  // ROCK_B is a 1 m lump already squashed to 0.52 in y. Scale it so the rock MEASURES about
+  // the collider (r): R23's first pass used r*1.9 and the "boulders" were 3 m mountains that
+  // swallowed the fairway and hid the pin.
+  body.scale.set(r * 1.18, r * 1.18 * 1.6, r * 1.18);
+  body.castShadow = body.receiveShadow = true;
+  body.rotation.y = (x * 3.1 + z * 1.7) % 6.28;
+  g.add(body);
+  // glowing seams: two bands cut across the rock, so it reads as hollow and breakable
+  const seamM = neon(glow, 0.85);
+  pulsers.push({ mat: seamM, base: 0.7, amp: 0.5, speed: 2.2, phase: x + z });
+  for (let i = 0; i < 2; i++) {
+    const s = new THREE.Mesh(new THREE.TorusGeometry(r * 0.98, 0.028, 6, 22), seamM);
+    s.rotation.set(i ? Math.PI / 2.4 : Math.PI / 2, i * 1.1, 0.3 + i * 0.8);
+    g.add(s);
+  }
+  // base ring on the turf + a warm halo, so it is visible before the camera gets close
+  const ring = new THREE.Mesh(new THREE.RingGeometry(r * 1.05, r * 1.24, 30),
+    new THREE.MeshBasicMaterial({ color: glow, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(x, topY + 0.03, z);
+  courseGroup.add(ring);
+  pulsers.push({ mat: ring.material, base: 0.3, amp: 0.16, speed: 2.6, phase: z });
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex(glow, true), color: glow, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }));
+  halo.scale.setScalar(r * 4.4);
+  g.add(halo);
+  pulsers.push({ mat: null, obj: halo, base: 0.2, amp: 0.12, speed: 2.0, phase: x });
+  // the collider is a plain sphere; the mesh above is decoration
+  const ob = addSphere(x, topY + r * 0.9, z, r * 0.94, { color: glow, rest: 0.72 });
+  ob.mesh.visible = false;
+  ob.crack = true; ob.hp = hp; ob.maxHp = hp; ob.broken = false; ob.group = g; ob.flash = 0;
+  ob.body = body; ob.ringMat = ring.material; ob.glow = glow;
+  ob.baseScale = body.scale.clone();
+  crackerList.push(ob);
+  fitMarks.push(V(x - r, topY, z), V(x + r, topY, z), V(x, topY + r * 2, z));
+  return ob;
+}
+function breakCracker(ob) {
+  if (ob.broken) return;
+  ob.broken = true; ob.off = true;
+  ob.group.visible = false;
+  if (ob.mesh) ob.mesh.visible = false;
+  shatterFX(ob.c, ob.r);
+}
+// the smash: rock chips, a dust cloud, a light flash, a shake and a hit-stop
+function shatterFX(p, r) {
+  debris.burst(p, rockColors, 26, 3.6, 2.8);
+  puffs.burst(p, dustColors, 16, 2.6, 2.0);
+  sparks.burst(p, sparkColors, 12, 3.2, 2.2);
+  addShake(0.34); hitStop(0.07); squash = 0.6;
+  screenFlash(0.10);
+  noiseHit(0.17, 0.3, 300); tone(96, 0.34, 'sine', 0.22, 38); tone(420, 0.1, 'triangle', 0.1, 120);
+  floatText('SMASH', 'gold', p);
 }
 
 // ---- 8. RIFT: a crevasse torn through the green. Roll in and the ball is gone — back to
@@ -4634,6 +4806,125 @@ const HOLES = [
       return { tee: V(0, BALL_R, -8.9), cup: makeCup(-0.4, 0, 8.6), marks: [V(0, 1.6, -6.4), V(0, 1.2, -1.2), V(0, 1.2, 8.2)] };
     },
   },
+  // ---------------- R23: three NEW holes on two NEW mechanics (mag rails, cracker boulders) ----
+  {
+    name: 'SHATTER POINT', par: 4, tip: 'A wall of hollow boulders — smash a lane or thread the gap',
+    cam: { pitch: 0.48, angle: 0.56 },
+    build() {
+      plat(0, 0, 0, 5.0, 14, { trim: C.gold });
+      wall(-2.35, 0, 0, 14, 0, { trim: C.gold }); wall(2.35, 0, 0, 14, 0, { trim: C.pink });
+      wall(0, 0, 6.9, 5.0, Math.PI / 2, { trim: C.cyan });
+      wall(0, 0, -6.9, 5.0, Math.PI / 2, { trim: C.gold });
+      startGate(0, 0, -5.9, 1.7, C.gold);
+      chevrons(0, 0, -5.0, 0, -3.6, 2, C.gold);
+      // the wall: four hollow boulders across the fairway, one deliberate gap on the right
+      cracker(-1.9, 0, 1.0, 0.62, { glow: C.gold, hp: 4.0 });
+      cracker(-0.6, 0, 1.0, 0.62, { glow: C.pink, hp: 4.0 });
+      cracker(0.7, 0, 1.0, 0.62, { glow: C.gold, hp: 4.0 });
+      cracker(-0.2, 0, 2.6, 0.5, { glow: C.cyan, hp: 3.4 });
+      // the gap is on the right and it is BAITED: sand waits on the far side of it, so the
+      // smash-through lane is the tempting one and the thread is the safe one
+      bunker(-1.7, 0, 3.2, 0.9);
+      // what is behind the wall
+      addSphere(-1.6, 0.32, 4.6, 0.4, { color: C.pink });
+      addSphere(1.5, 0.32, 5.4, 0.36, { color: C.cyan });
+      frost(0, 0, -2.6, 1.2);
+      landTarget(0, 0, 5.6, 1.2, C.gold);
+      for (const s of [-1, 1]) { pylon(s * 2.9, -0.5, -4.6, 1.5, C.gold); pylon(s * 2.9, -0.5, 4.8, 1.6, C.pink); }
+      for (const z of [-5.4, -3.4, -1.2, 3.8]) turfDressing(-2.05, 0, z, C.mint);
+      for (const z of [-4.4, -2.2, 0.0, 4.6]) turfDressing(2.05, 0, z, C.cyan);
+      sceneryGround(-0.88, -0.34, 1.35, 'dome', C.gold);
+      sceneryGround(0.9, -0.30, 1.25, 'solar', C.pink);
+      sceneryGround(-1.0, -0.09, 2.0, 'tower', C.cyan);
+      teeMarker(0, 0, -5.9);
+      return { tee: V(0, BALL_R, -5.9), cup: makeCup(0, 0, 5.8), marks: [V(0, 1.4, 1.0)] };
+    },
+  },
+  {
+    name: 'MAG RAIL', par: 4, tip: 'Drop onto the rails — they throw you across the void',
+    cam: { pitch: 0.50, angle: 0.58 },
+    build() {
+      // the tee deck
+      plat(0, 0, -6.6, 4.6, 4.4, { trim: C.mint });
+      wall(-2.15, 0, -6.6, 4.4, 0, { trim: C.mint }); wall(2.15, 0, -6.6, 4.4, 0, { trim: C.cyan });
+      wall(0, 0, -8.7, 4.6, Math.PI / 2, { trim: C.cyan });
+      startGate(0, 0, -7.8, 1.6, C.mint);
+      chevrons(0, 0, -7.0, 0, -6.0, 2, C.mint);
+      bunker(-1.4, 0, -5.4, 0.85);
+      // the launch guideway: a real slab so the ball has something to roll on, with the rail
+      // cut into it. It ends in mid-air — the flight over the void is the shot.
+      plat(0, 0, -2.3, 2.2, 4.4, { trim: C.mint });
+      wall(-1.2, 0, -2.3, 4.4, 0, { color: C.wallDeep, trim: C.mint });
+      wall(1.2, 0, -2.3, 4.4, 0, { color: C.wallDeep, trim: C.mint });
+      magRail(0, 0, -2.3, 1.7, 4.3, 0, 1, 9.5, C.mint);
+      chevrons(0, 0, -5.0, 0, -4.4, 2, C.mint);
+      arcBeads(0, 0.5, -0.2, 0, -0.4, 5.6, 1.0, 7, C.mint);
+      // the landing green, lower and offset: the rail throws you straight, so you must aim
+      plat(0, -0.6, 6.2, 6.4, 6.0, { trim: C.pink });
+      wall(-3.05, -0.6, 6.2, 6.0, 0, { color: C.wallDeep, trim: C.pink });
+      wall(3.05, -0.6, 6.2, 6.0, 0, { color: C.wallDeep, trim: C.pink });
+      wall(0, -0.6, 9.1, 6.4, Math.PI / 2, { color: C.wallDeep, trim: C.gold });
+      addSphere(2.0, -0.3, 7.6, 0.42, { color: C.pink });
+      addSphere(-2.1, -0.3, 4.6, 0.38, { color: C.gold });
+      landTarget(0, -0.6, 5.0, 1.3, C.mint);
+      chevrons(0.6, -0.6, 4.8, 0, 6.4, 2, C.pink);
+      // a second, shorter rail on the green: a bailout line if you land short
+      magRail(-2.2, -0.6, 6.4, 1.4, 3.0, 0, 1, 7.0, C.gold);
+      cracker(2.2, -0.6, 8.0, 0.55, { glow: C.cyan, hp: 3.6 });
+      for (const s of [-1, 1]) { pylon(s * 3.4, -1.0, 4.0, 1.9, C.pink); pylon(s * 2.6, -0.5, -7.6, 1.4, C.cyan); }
+      for (const z of [-7.8, -6.4, -5.0]) turfDressing(-1.8, 0, z, C.mint);
+      for (const z of [4.4, 6.0, 7.6]) turfDressing(-2.6, -0.6, z, C.cyan);
+      sceneryGround(0.86, -0.32, 1.3, 'lander', C.mint);
+      sceneryGround(-0.9, -0.28, 1.2, 'solar', C.gold);
+      sceneryGround(-1.02, -0.09, 2.0, 'tower', C.pink);
+      teeMarker(0, 0, -7.8);
+      return { tee: V(0, BALL_R, -7.8), cup: makeCup(0, -0.6, 7.2), marks: [V(0, 1.2, -2.2), V(0, 1.6, 6.2)] };
+    },
+  },
+  {
+    name: 'SMASH AND RUN', par: 5, tip: 'Rails, boulders, a door and a pod — the whole toolkit at once',
+    cam: { pitch: 0.52, angle: 0.62 },
+    build() {
+      plat(0, 0, 0, 7.0, 20, { trim: C.mint });
+      wall(-3.35, 0, 0, 20, 0, { color: C.wallDeep, trim: C.mint });
+      wall(3.35, 0, 0, 20, 0, { color: C.wallDeep, trim: C.gold });
+      wall(0, 0, 9.9, 7.0, Math.PI / 2, { trim: C.gold });
+      wall(0, 0, -9.9, 7.0, Math.PI / 2, { trim: C.mint });
+      startGate(0, 0, -8.9, 1.7, C.mint);
+      chevrons(0, 0, -8.0, 0, -6.8, 2, C.mint);
+      blastDoor(0, 0, -5.8, 3.2, 0.8, 0.3);
+      // a boulder gate: two big ones seal the middle, the rails on either side are the way past
+      cracker(-0.9, 0, -4.6, 0.66, { glow: C.gold, hp: 4.2 });
+      cracker(0.9, 0, -4.6, 0.66, { glow: C.gold, hp: 4.2 });
+      magRail(-2.5, 0, -4.4, 1.4, 4.0, 0, 1, 9.5, C.mint);
+      magRail(2.5, 0, -4.4, 1.4, 4.0, 0, 1, 9.5, C.cyan);
+      // mid fairway: a gust lane pushes you off the rails, a rift eats the middle
+      gustZone(0, 0, -0.6, 6.4, 2.0, 1, 0, 4.4, C.cyan);
+      rift(0, 0, 1.8, 3.0, 1.4);
+      arcBeads(-1.8, 0.4, 0.9, -1.8, 0.2, 3.0, 0.9, 5, C.pink);
+      // the far third: boulders again, a pod patrol and a launch pad to the green
+      cracker(-2.4, 0, 4.6, 0.58, { glow: C.pink, hp: 3.6 });
+      cracker(2.4, 0, 4.6, 0.58, { glow: C.pink, hp: 3.6 });
+      drifter(0, 0, 5.6, 0.5, 'x', 1.6, 1.15, 0.6);
+      bunker(-1.2, 0, 3.4, 0.85);
+      frost(1.4, 0, 6.6, 1.1);
+      launchPad(-2.6, 0, 7.4, 0.9, C.gold);
+      plat(-2.6, 0, 8.9, 3.0, 2.2, { trim: C.gold });
+      wall(-3.9, 0, 8.9, 2.2, 0, { color: C.wallDeep, trim: C.gold });
+      wall(-1.3, 0, 8.9, 2.2, 0, { color: C.wallDeep, trim: C.gold });
+      wall(-2.6, 0, 9.9, 3.0, Math.PI / 2, { trim: C.gold });
+      landTarget(-2.6, 0, 8.2, 1.0, C.gold);
+      addSphere(1.6, 0.3, 8.4, 0.4, { color: C.pink });
+      for (const s of [-1, 1]) { pylon(s * 4.0, -0.5, -8.4, 1.7, C.mint); pylon(s * 4.0, -0.5, 8.4, 1.7, C.gold); }
+      for (const z of [-9.0, -6.6, -4.2, -1.8, 0.6, 3.0, 5.4, 7.8]) turfDressing(-3.05, 0, z, C.mint);
+      for (const z of [-8.0, -5.6, -3.2, -0.8, 1.6, 4.0, 6.4, 8.6]) turfDressing(3.05, 0, z, C.gold);
+      sceneryGround(-0.92, -0.34, 1.4, 'tower', C.mint);
+      sceneryGround(0.92, -0.30, 1.3, 'lander', C.gold);
+      sceneryGround(-1.04, -0.09, 2.1, 'dome', C.cyan);
+      teeMarker(0, 0, -8.9);
+      return { tee: V(0, BALL_R, -8.9), cup: makeCup(-2.6, 0, 9.0), marks: [V(0, 1.6, -7.0), V(0, 1.4, -4.6), V(0, 1.2, 5.6)] };
+    },
+  },
 ];
 // ================= game state =================
 const S = {
@@ -4702,6 +4993,8 @@ function noiseHit(dur = 0.07, vol = 0.25, freq = 900) {
 const sndPutt = p => { noiseHit(0.06, 0.3, 700 + p * 600); tone(140 + p * 140, 0.16, 'sine', 0.3, 65); };
 const sndBounce = v => { tone(240 + Math.min(v, 8) * 24, 0.07, 'triangle', Math.min(0.24, v * 0.032), 150); noiseHit(0.04, Math.min(0.14, v * 0.02), 1800); };
 const sndBoing = () => { tone(190, 0.24, 'sine', 0.3, 580); tone(390, 0.2, 'sine', 0.13, 720); };
+// R23: the mag rail — a rising magnetic whine under a hiss of charge
+const sndRail = () => { tone(150, 0.34, 'sawtooth', 0.13, 900); tone(300, 0.3, 'sine', 0.09, 1500); noiseHit(0.22, 0.1, 2200); };
 // a little arpeggio on the cup, plus a soft shimmer under it
 const sndSink = () => {
   [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, i === 3 ? 0.4 : 0.17, 'sine', 0.24), i * 95));
@@ -4839,6 +5132,9 @@ const sparkColors = [new THREE.Color(0xffffff), new THREE.Color(0x9fe8ff), new T
 // they read as confetti, not moon dust. Smaller and cooler.
 const puffs = particleSystem(240, 0.07, 1.1, true);
 const dustColors = [new THREE.Color(0xaebbdd), new THREE.Color(0x8aa2cc), new THREE.Color(0xd8e2f6)];
+// R23: rock chips for a shattered cracker boulder — heavier, bigger and greyer than dust
+const debris = particleSystem(120, 0.13, 4.0, false);
+const rockColors = [new THREE.Color(0x6d6889), new THREE.Color(0x4e4a68), new THREE.Color(0x8b86a8), new THREE.Color(0xd8b271)];
 const sandColors = [new THREE.Color(0xffd9a0), new THREE.Color(0xe8b878), new THREE.Color(0xfff0d0)];
 
 // ball trail — glowing fading beads. trailHue is set by the equipped ball skin.
@@ -4971,6 +5267,22 @@ function collideSphere(b, ob) {
   _v2.copy(b.vel);
   if (ob.vel) _v2.sub(ob.vel);
   const vn = _v2.dot(_v1);
+  // R23: a cracker boulder that is about to shatter does NOT bounce the ball back. It gets out
+  // of the way: the rock explodes and the ball punches through with most of its speed, which
+  // is what makes "smash the lane" a real alternative to threading the gap.
+  if (ob.crack && !ob.broken && vn < 0) {
+    const dmg = -vn * GEARFX.smash - 1.6 * GEARFX.smash + 1.6;
+    if (!b.silent) {
+      ob.flash = 1;
+      if (dmg >= ob.hp) {
+        ob.hp -= dmg;
+        breakCracker(ob);
+        b.vel.multiplyScalar(0.6);
+        b.hit = true;
+        return;
+      }
+    }
+  }
   if (vn < 0) {
     _v2.addScaledVector(_v1, -vn * (1 + ob.rest * GEARFX.rest));
     if (ob.vel) _v2.add(ob.vel);
@@ -4984,6 +5296,14 @@ function collideSphere(b, ob) {
       sparks.burst(b.pos, sparkColors, 14, 3, 2.2);
       puffs.burst(b.pos, dustColors, 8, 1.6, 1.2);
     }
+    // R23: a cracker boulder takes damage from every hit that is not enough to shatter it.
+    // A tap dents it, a strike breaks it (handled above). The preview ball (b.silent) bounces
+    // off it but never breaks it, so the dotted line stays honest about the rock still standing.
+    if (ob.crack && !ob.broken && vn < 0 && !b.silent) {
+      ob.flash = 1;
+      ob.hp -= Math.max(0, -vn * GEARFX.smash - 1.6 * GEARFX.smash + 1.6);
+      if (ob.hp <= 0) breakCracker(ob);
+    }
   }
 }
 
@@ -4991,6 +5311,7 @@ function stepBall(b, dt) {
   b.hit = false;
   if (b.padCd > 0) b.padCd -= dt;
   if (b.tpCd > 0) b.tpCd -= dt;
+  if (b.railCd > 0) b.railCd -= dt;
   // gravity wells bend the arc: a steady pull toward the singularity, strongest near the core
   for (const w of wells) {
     _v1.copy(w.c).sub(b.pos);
@@ -5046,7 +5367,7 @@ function stepBall(b, dt) {
   b.pos.addScaledVector(b.vel, dt);
   b.grounded = false; b.groundOb = null;
   for (const ob of colBoxes) { if (!ob.off) collideBox(b, ob); }
-  for (const ob of colSpheres) collideSphere(b, ob);
+  for (const ob of colSpheres) { if (!ob.off) collideSphere(b, ob); }
   if (b.grounded && b.groundOb && b.groundOb.vel.lengthSq() > 0) b.pos.addScaledVector(b.groundOb.vel, dt);
   // a crumble tile under the ball starts the countdown (the aim preview never triggers one)
   if (b.grounded && b.groundOb && b.groundOb.crumble && !b.silent) triggerCrumble(b.groundOb.crumble);
@@ -5094,6 +5415,22 @@ function stepBall(b, dt) {
           }
           break;
         }
+      }
+    }
+    // R23 mag rails: the coils pump the ball up to the strip's speed along its own axis.
+    for (const r of railList) {
+      const dx = b.pos.x - r.c.x, dz = b.pos.z - r.c.z;
+      const al = dx * r.f.x + dz * r.f.z, ac = dx * r.a.x + dz * r.a.z;
+      if (Math.abs(ac) > r.w / 2 + 0.32 || Math.abs(al) > r.d / 2 + 0.32) continue;
+      const cur = b.vel.x * r.f.x + b.vel.z * r.f.z;
+      if (cur < r.power) {
+        const add = Math.min(r.power - cur, RAIL_ACCEL * dt);
+        b.vel.x += r.f.x * add; b.vel.z += r.f.z * add;
+      }
+      r.hot = 1;
+      if (!b.silent) {
+        if ((b.railCd || 0) <= 0) { b.railCd = 0.5; sndRail(); trailHeat = 1; fovKick(0.05); }
+        if (Math.random() < dt * 46) sparks.burst(b.pos, sparkColors, 2, 1.5, 1.3);
       }
     }
     if (sp > 0) {
@@ -5249,7 +5586,9 @@ function updateDynamics(t, dt) {
   for (const d of doorList) {
     // 0 = wide open, 1 = sealed. A plateau at the top holds the door shut for a beat so the
     // player gets a readable window either side of the slam.
-    const raw = 0.5 - 0.5 * Math.cos(t * d.speed + d.phase);
+    // R23: the cycle is measured from the moment the hole LOADED (d.t0), so every door starts
+    // wide open and the player gets a readable window to go on instead of a slammed shutter.
+    const raw = 0.5 - 0.5 * Math.cos((t - (d.t0 || 0)) * d.speed + d.phase);
     const k = raw * raw * (3 - 2 * raw);
     for (const p of d.panels) {
       const ny = p.home - k * d.travel;
@@ -5276,6 +5615,22 @@ function updateDynamics(t, dt) {
     m.ob.vel.x = Math.cos(t * m.speed + m.phase) * m.amp * m.speed;
     m.ob.c.x = x;
     m.ob.mesh.position.x = x;
+  }
+  // R23: mag rails flow, crackers flash when they take a hit and shrink as they crack
+  for (const r of railList) {
+    r.tex.offset.y += dt * (0.75 + r.hot * 1.6);
+    r.hot = Math.max(0, r.hot - dt * 2.2);
+  }
+  for (const ob of crackerList) {
+    if (ob.broken) continue;
+    if (ob.flash > 0) {
+      ob.flash = Math.max(0, ob.flash - dt * 3.2);
+      const dmg = 1 - ob.hp / ob.maxHp;
+      ob.body.material.emissive.setHex(ob.glow);
+      ob.body.material.emissiveIntensity = 0.06 + dmg * 0.5 + ob.flash * 1.4;
+      ob.body.scale.copy(ob.baseScale).multiplyScalar(1 - dmg * 0.16 + ob.flash * 0.1);
+      ob.body.rotation.y += dt * (0.6 + ob.flash * 9);
+    }
   }
   for (const ob of colSpheres) {
     if (ob.pulse > 0) {
@@ -5334,7 +5689,7 @@ let hzLast = '';
 function previewHazards(land) {
   const out = [];
   const n = previewPts.length / 3;
-  let sawBridge = false, sawWind = false, sawSand = false, sawRift = false, sawIce = false;
+  let sawBridge = false, sawWind = false, sawSand = false, sawRift = false, sawIce = false, sawRail = false, sawRock = false;
   for (let i = 0; i < n; i += 2) {
     const x = previewPts[i * 3], z = previewPts[i * 3 + 2];
     if (!sawBridge) for (const g of crumbleList) {
@@ -5349,9 +5704,16 @@ function previewHazards(land) {
     if (!sawRift) for (const r of riftList) {
       if (Math.abs(x - r.c.x) < r.w / 2 && Math.abs(z - r.c.z) < r.d / 2) { sawRift = true; break; }
     }
+    if (!sawRail && inRail(_hzV.set(x, 0, z))) sawRail = true;
+    if (!sawRock) for (const k of crackerList) {
+      if (k.broken) continue;
+      if (Math.abs(x - k.c.x) < k.r + 0.4 && Math.abs(z - k.c.z) < k.r + 0.4) { sawRock = true; break; }
+    }
   }
   if (previewFell) out.push(['✖ THE LINE LEAVES THE COURSE', '']);
   if (sawRift) out.push(['⚠ RIFT ON THE LINE', '']);
+  if (sawRock) out.push(['◆ BOULDER — HIT IT HARD TO SMASH', 'g']);
+  if (sawRail) out.push(['≫ MAG RAIL — FREE SPEED', 'g']);
   if (sawBridge) out.push(['⚠ BRIDGE — IT DROPS UNDER YOU', '']);
   if (sawWind) out.push(['≋ CROSSWIND — IT WILL DRIFT', 'c']);
   if (sawSand) out.push(['▨ SAND — IT DIES THERE', 'c']);
@@ -5534,6 +5896,9 @@ const GEAR = [
   { id: 'plasma', name: 'PLASMA', ball: 0xffd6ec, emis: 0x7a1b4d, glow: 0xff6fb2, hue: 0.92, stars: 6, shards: 9, power: 1.00, grip: 1.00, rest: 1.30, perk: '+30% BOUNCE' },
   { id: 'rose', name: 'ROSE QUARTZ', ball: 0xffc8dd, emis: 0x6a2440, glow: 0xffa8cc, hue: 0.95, stars: 18, shards: 0, power: 1.03, grip: 1.25, rest: 1.10, perk: 'ALL-ROUND' },
   { id: 'horizon', name: 'EVENT HORIZON', ball: 0x2a2440, emis: 0x3f7fff, glow: 0x8fd0ff, hue: 0.62, stars: 15, shards: 27, power: 1.12, grip: 1.30, rest: 1.25, perk: 'MOON-PROOF' },
+  // R23: the last unlock, and the one built for the new holes — it smashes boulders at a
+  // softer tap and it is the only ball that rides a mag rail without losing the line.
+  { id: 'quasar', name: 'QUASAR CORE', ball: 0xfff3d0, emis: 0xff9a3c, glow: 0xffd79a, hue: 0.09, stars: 42, shards: 45, power: 1.2, grip: 1.15, rest: 1.05, smash: 1.9, perk: '+20% POWER · SMASHES EASIER' },
 ];
 function gearUnlocked(g) { return totalStars() >= g.stars && totalShards() >= g.shards; }
 function currentGearId() { const p = getProg(); return p.gear && GEAR.some(g => g.id === p.gear && gearUnlocked(g)) ? p.gear : 'regolith'; }
@@ -5546,6 +5911,7 @@ function applyGear() {
   ballRing.material.color.setHex(g.glow);
   trailHue = g.hue;
   GEARFX.power = g.power || 1; GEARFX.grip = g.grip || 1; GEARFX.rest = g.rest || 1;
+  GEARFX.smash = g.smash || 1;   // R23: how easily this ball shatters a cracker boulder
   GEARFX.label = g.perk || 'STANDARD ROLL';
 }
 let gearToastT = 0;
@@ -5599,6 +5965,8 @@ function refreshMenuChips() {
   const hc = document.getElementById('holecount'), pc = document.getElementById('parchip');
   if (hc) hc.textContent = (HOLES.length === 5 ? 'FIVE' : HOLES.length === 9 ? 'NINE' : HOLES.length) + ' HOLES';
   if (pc) pc.textContent = 'PAR ' + HOLES.reduce((a, h) => a + h.par, 0);
+  const rl = document.getElementById('roundlen');   // R23: the mode note used to say "18 holes" forever
+  if (rl) rl.textContent = HOLES.length;
   const bc = document.getElementById('bestchip');
   if (bc) {
     const ts = totalStars();
@@ -5680,6 +6048,7 @@ let paused = false;   // scorecard / end panel open: swallow gameplay input
 function addShake(v) { cam.shake = Math.min(0.55, cam.shake + v); }
 // juice: hit-stop (slow-mo micro-freeze), fov punch, ball squash
 let freezeT = 0, fovPunch = 0, squash = 0;
+let gT = 0;   // the frame clock in seconds (R23: doors re-phase against it when a hole loads)
 function hitStop(s) { freezeT = Math.max(freezeT, s); }
 function fovKick(v) { fovPunch = Math.min(1, fovPunch + v); }
 
@@ -5834,10 +6203,11 @@ const MM_LEGEND = [
   ['driftList', 'POD', '#ffd79a'], ['portals', 'RING', '#8fe8ff'],
   ['doorList', 'DOOR', '#ffcf6b'], ['fieldList', 'LIFT', '#9df0cd'],
   ['sweepArms', 'SWEEP', '#ff9ac8'],
+  ['railList', 'MAG RAIL', '#9df0cd'], ['crackerList', 'BOULDER', '#ffd79a'],
 ];
 function updateMapLegend() {
   const el = $('maplegend'); if (!el) return;
-  const counts = { sandZones, frostZones, riftList, crumbleList, gustList, ventList, padList, wells, driftList, portals, doorList, fieldList, sweepArms };
+  const counts = { sandZones, frostZones, riftList, crumbleList, gustList, ventList, padList, wells, driftList, portals, doorList, fieldList, sweepArms, railList, crackerList };
   let htm = '';
   for (const [k, label, col] of MM_LEGEND) {
     const n = counts[k];
@@ -5921,6 +6291,29 @@ function drawMiniMap(t) {
   for (const v of ventList) mmArrow(v.c.x, v.c.z, v.f.x, v.f.z, Math.max(5, v.r * mmScale * 2.4), 'rgba(160,235,255,0.9)');
   // --- rogue pods ---
   for (const d of driftList) mmDot(d.ob.c.x, d.ob.c.z, 3.0, 'rgba(255,150,190,0.85)');
+  // --- mag rails: a strip with an arrow down its axis ---
+  for (const r of railList) {
+    const a = Math.atan2(mmY(r.c.x + r.f.x, r.c.z + r.f.z) - mmY(r.c.x, r.c.z), mmX(r.c.x + r.f.x, r.c.z + r.f.z) - mmX(r.c.x, r.c.z));
+    c.save();
+    c.translate(mmX(r.c.x, r.c.z), mmY(r.c.x, r.c.z));
+    c.rotate(a);
+    const L = Math.max(7, r.d * mmScale), W = Math.max(3, r.w * mmScale);
+    c.fillStyle = 'rgba(157,240,205,0.22)'; c.fillRect(-L / 2, -W / 2, L, W);
+    c.strokeStyle = 'rgba(157,240,205,0.75)'; c.lineWidth = 1; c.strokeRect(-L / 2, -W / 2, L, W);
+    c.fillStyle = 'rgba(200,255,235,0.95)';
+    c.beginPath(); c.moveTo(L / 2 - 1, 0); c.lineTo(L / 2 - 5, -3); c.lineTo(L / 2 - 5, 3); c.closePath(); c.fill();
+    c.restore();
+  }
+  // --- cracker boulders: a hex that dims once it has been smashed ---
+  for (const k of crackerList) {
+    const px = mmX(k.c.x, k.c.z), py = mmY(k.c.x, k.c.z);
+    const rad = Math.max(2.6, k.r * mmScale * 1.1);
+    c.beginPath();
+    for (let i = 0; i < 6; i++) { const an = i / 6 * 6.2832; const fx = px + Math.cos(an) * rad, fy = py + Math.sin(an) * rad; i ? c.lineTo(fx, fy) : c.moveTo(fx, fy); }
+    c.closePath();
+    if (k.broken) { c.strokeStyle = 'rgba(255,215,154,0.25)'; c.lineWidth = 1; c.stroke(); }
+    else { c.fillStyle = 'rgba(255,215,154,0.65)'; c.fill(); c.strokeStyle = 'rgba(255,240,200,0.9)'; c.lineWidth = 1; c.stroke(); }
+  }
   // --- moon shards ---
   for (const s of shards) {
     if (s.got) continue;
@@ -6689,6 +7082,8 @@ function loadHole(i) {
   const h = HOLES[i];
   S.par = h.par;
   const r = h.build();
+  // R23: re-phase every blast door on this hole so it starts wide open on the tee shot
+  for (const d of doorList) d.t0 = gT;
   S.cup.copy(r.cup);
   S.marks = r.marks || [];
   if (r.dyn) S.windmill = r.dyn.windmill;
@@ -7435,6 +7830,7 @@ function frame(now) {
   let dt = rdt;
   if (freezeT > 0) { freezeT -= rdt; dt = rdt * 0.1; } // hit-stop: the world holds its breath
   const t = now / 1000;
+  gT = t;
   fovPunch = Math.max(0, fovPunch - rdt * 3.2);
   const fov = FOV - fovPunch * 2.4;
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
@@ -7534,6 +7930,7 @@ function frame(now) {
   // whole pool rendered as a stack of 1 m white boxes at the world origin — a permanent
   // white blob sitting on every course.
   puffs.update(dt);
+  debris.update(dt);
   dust.update(t);
   for (const g of islands) {
     g.rotation.y += g.userData.spin * dt;
@@ -7654,7 +8051,10 @@ window.__M = {
   draw: t => { try { drawMiniMap(t); return 'ok'; } catch (e) { return 'ERR ' + e.message; } },
   unlock: () => { const p = getProg(); p.unlocked = HOLES.length; setProg(p); },
   rush: () => { $('start').style.display = 'none'; document.body.classList.remove('menu'); startRush(); },
-  st: () => ({ state: S.state, mode: S.mode, t: S.rush ? Math.round(S.rush.t * 10) / 10 : null, hole: S.holeIdx + 1, paused: paused, fps: fps, holeT: Math.round(S.holeT * 10) / 10 }),
+  st: () => ({ state: S.state, mode: S.mode, t: S.rush ? S.rush.t : null, hole: S.holeIdx + 1, paused: paused, fps: fps, holeT: Math.round(S.holeT * 10) / 10 }),
+  // harness: fire a shot from the ball without driving the mouse (power 0-1, optional direction)
+  fire: (p, dx, dz) => { cancelAim(); if (dx !== undefined) aim.dir.set(dx, 0, dz).normalize(); S.state = 'ready'; shoot(p); return S.state; },
+  probe: () => ({ ball: [B.pos.x, B.pos.y, B.pos.z].map(v => Math.round(v * 100) / 100), vel: Math.round(B.vel.length() * 100) / 100, state: S.state, strokes: S.strokes, shards: S.shards, crackers: crackerList.map(k => k.broken ? 0 : Math.round(k.hp * 10) / 10) }),
 };
 requestAnimationFrame(frame);
 </script>

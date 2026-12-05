@@ -1,103 +1,102 @@
 # golf — NOTES
 
-## Iteration 25 (R22 — ART DIRECTION: THE WORLD STOPPED BEING ONE PURPLE HAZE)
+## Iteration 27 (R23 — NEW CONTENT: TWO NEW MECHANICS, THREE NEW HOLES, A SEVENTH BALL)
 
-Brief for this round: visual quality and art direction only. 9 screenshots across the menu, the
-first seconds of play, a real mouse putt, a shard pickup and the re-shoot after every edit.
-Zero console errors in every state. The one thing I did NOT touch is gameplay.
+Brief for this round: add real content; everything old keeps working. Zero console errors in every
+state I could reach (menu, level select, shard rush, every one of the 21 holes, a sink, a smash).
 
 ### The 10 problems I could see at the start of this round
-1. **The whole frame was one hue.** Regolith, haze, sky, distant ridges and the hemisphere fill
-   were all the same violet, so nothing separated: the brief asks for a GREY cratered moon under a
-   pastel course, and instead everything was lavender-on-lavender at one value.
-2. **The mid-ground was empty (open since R17, four rounds running).** Every prop went through
-   `sceneryGround()`, which clamps ground distance to 18-120 m, so the 12-45 m annulus — the band
-   that should sit between the course and the horizon — was bare regolith in every single frame.
-3. **Every flood pylon threw a hard-edged triangle of light** onto the fairway. The cone texture
-   was a vertical gradient only, so the tube's silhouette was crisp: four translucent traffic
-   cones per hole, the ugliest repeating thing in the game.
-4. **The tee gate and the pylons stood on near-black metal discs.** Two black holes punched in the
-   mint turf in the first thing the eye lands on (R17 already identified prop shadows as holes).
-5. **The sky was a flat magenta wash.** Five purple/magenta nebula blobs at 0.30-0.55 alpha over a
-   `#5b5390` horizon meant the top of every frame was the same brightness as the ground.
-6. **The ground had no depth cue.** One distance falloff from 14-74 m plus a big soft-ring layer at
-   0.26 opacity: the plain read as polished concrete with concentric ripples, not regolith.
-7. **No speed feedback while the ball travels** (open since R21 #3/#9) — nothing sells 8 m/s.
-8. **Floating messages sat dead centre at `top:136px`** (open since R20 #8, R21 #4): over the pin
-   and the Earth at the exact moment of the celebration.
-9. **The horizon ridges were the same violet as the plain**, so the skyline had no separation.
-10. **HUD duplication and the inert 18-pip row** (open since R21 #7) — untouched this round.
+1. **No new content in five rounds.** The game had 18 holes and every mechanic (windmill, loop,
+   ferry, ice, wells, rings, jets, pods, rifts, doors, lifts, crumbles, gusts) landed by R18. The
+   last three rounds were all art direction, so the *game* had not grown at all.
+2. **Nothing in the game is destroyable.** Every obstacle is permanent, so a bad line is a dead
+   line forever and there is no "I made that happen" moment.
+3. **Nothing ever gives you speed.** Every surface only takes speed away (turf, sand, ice just
+   takes it less). There is no mechanic where the game throws you.
+4. **No new reward.** The 6-ball gear row and the star/shard unlocks have been static since R05.
+5. **The menu sells a 5-chip feature list that stopped growing** — a player who finished hole 18
+   sees the same menu as a new player.
+6. **No harness way to fire a shot** — every physics test had to be driven with a mouse drag, so
+   new mechanics were effectively untestable (this is why R22 shipped untested holes 16-18).
+7. **The hole map cannot draw a rail or a rock** — new content would have been invisible on it.
+8. **The hazard briefing only knows hazards** — nothing tells you when the dotted line is about to
+   do something GOOD for you.
+9. **The boulders I added were 3 m mountains** (found immediately: `r*1.9` scale on a 1 m rock
+   mesh swallowed the fairway and hid the pin).
+10. **The first version of "smash the boulder" bounced the ball BACK** — three rocks in a row
+    killed the shot dead, so the smash lane was strictly worse than threading the gap.
 
 ### What changed
-- **THE MID-GROUND BAND EXISTS.** New `midGroup` + `buildMidGround(c, size, camPos)`, seeded per
-  hole and rebuilt on every `loadHole`: 52 instanced boulders in three shared faceted shapes
-  (angular slab / half-buried lump / spire), a 260-instance pebble field for near-ground grit,
-  5-7 lathe-cut impact rims with slabs thrown out of them, 3 lit survey masts as vertical accents
-  and bloom points, and one landmark (lander / dish / dome / tower / solar) on a floodlit apron.
-  Everything is rejected out of a wedge 16 m around the camera, so scenery can never block the
-  play view. This is the biggest change to the game's *composition* since R17.
-- **THE PURPLE HAZE IS GONE.** Fog `0x241f4a → 0x1c1a34`, regolith albedo `0xbdb6d4 → 0xb4b2c0`
-  with the distance tint pulled to a cold `0.125,0.125,0.215`, hemisphere ground bounce purple →
-  neutral, horizon haze violet → blue-grey, both skyline ridges re-tinted blue-grey. The plain now
-  reads as cold grey lunar dust and the pastel course wins on colour instead of on brightness.
-- **THE SKY IS SPACE AGAIN.** Deeper gradient, nebula blobs cut to 0.22-0.42 and shifted off
-  magenta toward indigo/teal, plus a cold earthshine pool low on the horizon so the sky has a
-  light source that matches the key.
-- **THE PYLONS ARE LAMPS NOW.** The beam texture is rebuilt as alpha = vertical falloff ×
-  `sin(pi·u)`, so it has no silhouette at all; the lens gets a small halo and the base a soft pool
-  of light. Feet become ceramic pads with a neon collar and a light pool (pylon + tee gate), and
-  both stop casting shadows on the fairway.
-- **THE REGOLITH HAS A MID-BAND.** Falloff tightened to 11-58 m at 0.50 floor (the band around the
-  course is darker than the course, which is what makes the subject pop) and the big ripple layer
-  dropped 0.26 → 0.17, so the concentric-ring read is gone.
-- **Messages docked left** under the hole card, over empty regolith, clear of the pin, the Earth,
-  the hole map and the scorecard chip.
+- **MAG RAILS (new mechanic).** `magRail(x,y,z,w,d,dx,dz,power,color)`: a recessed dark channel
+  cut into the turf with side rails, a scrolling arrow texture (per-rail texture clone, so rails
+  never sync), sequenced coil rings and two kicker posts. Physics: while the ball is grounded on
+  the strip its along-axis speed is pumped at 15 m/s² up to the rail's own speed. Spark trail,
+  a rising magnetic whine, trail heat and a small fov kick on entry. It is the first mechanic in
+  the game that GIVES speed, and the aim preview runs the same `stepBall`, so the dotted arc
+  already knows you get flung.
+- **CRACKER BOULDERS (new mechanic).** `cracker(x,y,z,r,{glow,hp})`: a faceted hollow rock with
+  glowing seams, a turf ring and a halo, on a real sphere collider. Every hit does
+  `imp*smash - 1.6` damage; a hit that exceeds its hp **shatters** it — rock-chip debris
+  (new 120-instance pooled system), dust, sparks, screen flash, camera shake, hit-stop, a
+  low boom and a "SMASH" float — and the ball **punches through with 60 % of its speed** instead
+  of bouncing. A rock that is only dented shrinks, glows hotter and wobbles as it cracks.
+  The preview ball bounces off but never breaks one, so the dotted line stays honest.
+- **THREE NEW HOLES (19-21, the course is now 21 holes / par 84).**
+  19 **SHATTER POINT** (par 4) — a wall of four boulders with one baited gap on the right;
+  verified: a full-power straight smash leaves you 1.7 m short of the pin (smash + 2 = birdie).
+  20 **MAG RAIL** (par 4) — tee deck → a rail guideway that ends in mid-air → a lower green;
+  verified: a 0.7-power putt rides the rail at 9.5 m/s, flies the void and sinks. A second short
+  rail on the green is the bailout line.
+  21 **SMASH AND RUN** (par 5) — door, a boulder gate flanked by two rails, a gust lane, a rift,
+  a pod patrol and a launch pad to a side green: the whole toolkit in one hole.
+- **SEVENTH BALL: QUASAR CORE** (42★ + 45◆, +20 % power, `smash: 1.9` — it cracks boulders at a
+  fraction of the impact). `GEARFX.smash` is new and feeds both the damage and the preview.
+- **The new content is legible everywhere**: hole-map glyphs (rail strip with an arrow, hex rock
+  that goes hollow once smashed), two new legend entries, and two new gold hazard pills —
+  "◆ BOULDER — HIT IT HARD TO SMASH" and "≫ MAG RAIL — FREE SPEED". Menu chips now say
+  MAG RAILS · SMASHABLE BOULDERS and 7 BALLS.
+- **Harness hooks** (kept): `__M.fire(power,dx,dz)` fires a shot without a mouse, `__M.probe()`
+  returns ball/vel/state/cracker hp. This is what found problems 6, 9 and 10.
 
 ### Still weak (honest — the next round starts here)
-1. **The boulders are still flat-shaded paper.** Darker and grounded with contact decals now, but
-   they have no sun/shadow split of their own (the key only frames the course) and no texture, so
-   up close they read as folded card. Needs either a rock normal/albedo texture or a per-rock
-   vertex-colour bake of the key direction.
-2. **The right-hand third is still emptier than the left** — the landmark placement is random per
-   hole, so some holes get a strong anchor and some get none. It should be placed by screen space
-   (the same solve `sceneryGround` uses) rather than by world angle.
-3. **No travel-speed feedback** (#7). Speed streaks / roll pitch / a small exposure lift are still
-   the cheapest remaining "satisfying" win, and it is now the only feedback gap left.
-4. **The turf is still the flattest surface in the game.** No wear, no edge darkening where the
-   walls meet it, no light pooling under the masts (the pool decal is on the pylon, not on the
-   turf). One turf pass would lift the whole picture again.
-5. **HUD duplication and the inert 18-pip row** (#10) — untouched, still the worst HUD element.
-6. **Gust fan pods still have no colliders** (open since R18) and **holes 16-18 are still untested
-   end to end** (open since R20).
-7. **The menu Earth is still dimmer than the in-play Earth** (open since R18).
-8. **The end-card RANK box is still a third of the panel** (open since R20).
-9. **No daily seed / adaptive difficulty** — "one more try" is still carried only by localStorage.
-10. **The mid-ground band is rebuilt on every hole** (~70 objects, one instanced draw each) — it is
-    cheap, but the landmark and masts allocate geometry per hole; worth pooling before adding more.
+1. **Blast doors now re-phase on hole load** (`d.t0 = gT`, the cycle is measured from load) so
+   every door starts wide open — verified on hole 21, the drive now runs end to end. But the
+   doors are still only timing obstacles; nothing else uses the new per-hole clock.
+2. **Holes 19-21 have never been played by a human.** The physics is verified by probe, but the
+   pars, the shard placement and the camera framing are unjudged.
+3. **The mag rail has no collider of its own** — it only works where I remembered to build a
+   guideway slab under it (hole 20's first attempt flung the ball into the void). A rail should
+   either lay its own track or refuse to be built over a gap.
+4. **The debris chips are darker now** but still small and square: at the smash camera distance
+   they read as confetti rather than rock. Bigger, fewer, more spin.
+5. **Cracker boulders are dark against the turf** — the key light only frames the course, so a
+   rock in the middle of a lane is a navy blob. A per-rock fill or an emissive rim would fix it.
+6. **Still no travel-speed feedback** (open since R21/R22 #3/#7). The rail is the first thing in
+   the game that goes fast and it still has no streaks.
+7. **The turf is still the flattest surface in the game** (open since R22 #4).
+8. **The inert 18-pip row and HUD duplication** (open since R21 #7) — now 21 pips, same problem.
+9. **Gust fan pods still have no colliders** (open since R18).
+10. **No daily seed / adaptive difficulty** — "one more try" is still carried only by localStorage.
 
 ## History (earlier rounds, summarised)
-- **R21** — bugs/controls/feel: the ball got a pink+cyan livery, the "your turn" ring never stops
-  breathing, the cup beacon became a distance-faded plume, menu footer rewritten.
-- **R20** — playthrough polish: the regolith stopped being a void (falloff floor 0.13 → 0.44), the
-  sink celebration became visible, one modal at a time, crumble cracks, hole-map legend.
-- **R19** — readability + rewards: live hole map, hazard briefing on the power gauge, gust lanes
-  made visible, scorecard/level-select fit, personal-best event.
-- **R18** — crumble bridges, gust lanes, holes 16-18; the shard sigils stopped blinding the course.
-- **R17** — art direction: Earth relit and re-placed, regolith rebuilt as grain, boulders moved
-  to the skyline, shadows halved, turf desaturated, power dial shrunk to a gauge.
-- **R16** — bugs, camera and the first ten seconds: `clampFocus()` everywhere, losing the ball
-  became an event, onboarding caption, honest REACHES.
-- **R15** — full playthrough polish: analytic `framingDist`, lane yaw, docked power readout,
-  level select with difficulty bars.
+- **R22** — art direction: the mid-ground band exists, the purple haze is gone, the sky is space
+  again, the pylons are lamps, messages docked left.
+- **R21** — bugs/controls/feel: ball livery, turn ring, cup beacon, menu footer.
+- **R20** — playthrough polish: regolith void fixed, sink celebration, one modal at a time.
+- **R19** — readability + rewards: live hole map, hazard briefing, gust lanes made visible.
+- **R18** — crumble bridges, gust lanes, holes 16-18; shard sigils toned down.
+- **R17** — art direction: Earth relit, regolith rebuilt, boulders to the skyline, power gauge.
+- **R16** — bugs, camera and the first ten seconds.
+- **R15** — full playthrough polish: analytic framing, lane yaw, level select with difficulty.
 - **R14** — moon points, hot streak, 5 ranks, reactive sound, lathe-cut gems.
-- **R12** — lighting/art pass: exposure, bloom, mountain rings, power-law craters, frosted HUD.
+- **R12** — lighting/art pass: exposure, bloom, mountain rings, craters, frosted HUD.
 - **R11** — camera around the ball, pin chevron, world relit to daylight.
 - **R10** — playthrough polish: ghost comet, aim contrast, end-card loop, scorecard.
 - **R09** — camera, hazard legibility, rush depth, real rift geometry.
 - **R08** — new content: SHARD RUSH mode, jet vent, rogue pod drifter, rifts, holes 10-12.
 - **R07** — art direction: grade pass, faceted crystals, light masts, crater relief.
-- **R06** — controls and the first ten seconds: honest readout, camera ceilings.
+- **R06** — controls and the first ten seconds.
 - **R05** — compact HUD, bloom retune, contact disc, shards as a -1 mulligan, gear perks.
-- **R04** — collectible goal, unlocks, six ball skins, horizon rocks, sink beam.
+- **R04** — collectible goal, unlocks, ball skins, horizon rocks, sink beam.
 - **R01-R03** — first build: nine holes, level select, moon theme, windmill/loop/mover, audio,
   particles, lighting rig + bloom, hit-stop / fov punch / squash, IBL, recessed cup, confetti.
