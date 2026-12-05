@@ -8,6 +8,14 @@ html,body{margin:0;padding:0;overflow:hidden;background:#0b1020;font-family:'Ari
 #tsBot{bottom:0;height:18%;-webkit-mask-image:linear-gradient(transparent,#000 75%);mask-image:linear-gradient(transparent,#000 75%)}
 #vig{position:fixed;inset:0;pointer-events:none;z-index:6;background:radial-gradient(ellipse at 50% 45%,transparent 58%,rgba(20,10,40,.30) 100%)}
 #hurt{position:fixed;inset:0;pointer-events:none;z-index:7;background:radial-gradient(ellipse at center,transparent 40%,rgba(255,30,30,.55) 100%);opacity:0;transition:opacity .3s}
+/* R19: a kaiju at 15 hp used to look exactly like one at 100 — the only warning was a thin
+   bar in the corner. Below a third health the whole screen breathes red and a heartbeat
+   thump runs, so "run away and heal" is something you FEEL, not something you read. */
+#lowhp{position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;transition:opacity .25s;
+ background:radial-gradient(ellipse at center,transparent 30%,rgba(150,0,14,.78) 100%)}
+#lowhp b{position:absolute;left:50%;bottom:104px;transform:translateX(-50%);font-size:17px;letter-spacing:4px;
+ color:#fff;font-weight:bold;padding:3px 14px;border-radius:10px;background:rgba(120,0,10,.7);
+ border:1px solid rgba(255,90,90,.6);text-shadow:0 0 12px #ff2020;white-space:nowrap}
 #flash{position:fixed;inset:0;pointer-events:none;z-index:8;background:#fff;opacity:0;transition:opacity .18s}
 .screen{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;background:linear-gradient(rgba(10,16,40,.58),rgba(10,16,40,.84));backdrop-filter:blur(2px) saturate(1.12)}
 #endScr{align-items:flex-start;text-align:left;padding-left:7%}
@@ -59,6 +67,11 @@ html,body{margin:0;padding:0;overflow:hidden;background:#0b1020;font-family:'Ari
 .obj .tick{width:13px;height:13px;border-radius:4px;border:2px solid rgba(255,255,255,.5);flex:0 0 auto}
 .obj b{color:#ffd94a;font-size:13px}
 .obj.done{border-left-color:#7dff8a;color:#bfffc9;background:rgba(10,44,22,.72)}
+/* R19 mutator chip — a rule change is the most important line on the screen */
+.obj.twist{border-left-color:#ff9d3c;background:linear-gradient(90deg,rgba(74,32,6,.86),rgba(10,14,32,.72));
+ color:#ffd9a8;max-width:340px}
+.obj.twist .tick{border-color:#ff9d3c;background:#ff9d3c;box-shadow:0 0 10px #ff9d3c}
+.obj.twist b{color:#fff;font-size:13px}
 .obj.done b{color:#7dff8a}
 .obj.done .tick{background:#7dff8a;border-color:#7dff8a;box-shadow:0 0 10px rgba(125,255,138,.8)}
 .obj.objpop{animation:opop .4s}
@@ -161,7 +174,7 @@ html,body{margin:0;padding:0;overflow:hidden;background:#0b1020;font-family:'Ari
  background:rgba(8,12,26,.62);border:1px solid rgba(255,255,255,.28);border-radius:9px;padding:2px 7px}
 .pop{position:fixed;z-index:12;pointer-events:none;font-weight:bold;font-size:22px;color:#ffd94a;background:rgba(8,10,24,.5);padding:1px 9px;border-radius:10px;text-shadow:0 0 6px #000,0 0 6px #000,0 2px 0 #4a2400;transform:translate(-50%,-50%)}
 .pop.big{font-size:32px;color:#fff;text-shadow:0 2px 0 #b8541a,0 0 18px #ffb32e}
-#msg{position:fixed;top:31%;left:50%;transform:translate(-50%,-50%) scale(1);z-index:12;font-size:38px;line-height:1.15;color:#ffd94a;font-weight:bold;
+#msg{position:fixed;top:22%;left:50%;transform:translate(-50%,-50%) scale(1);z-index:12;font-size:29px;line-height:1.15;color:#ffd94a;font-weight:bold;
  text-shadow:0 3px 0 #b8541a,0 6px 26px #000;pointer-events:none;opacity:0;transition:opacity .3s,transform .25s;text-align:center;
  padding:8px 26px;border-radius:18px;background:linear-gradient(rgba(10,14,32,.62),rgba(10,14,32,.34));
  border:1px solid rgba(255,214,74,.35);box-shadow:0 10px 34px rgba(0,0,0,.5);letter-spacing:1px}
@@ -204,6 +217,7 @@ html,body{margin:0;padding:0;overflow:hidden;background:#0b1020;font-family:'Ari
 .lv .meta .g{color:#ffd94a}
 .lv .meta .bl{color:#9fe8ff}
 .lv .best{font-size:11px;color:#8bff96;letter-spacing:.5px}
+.lv .mu{font-size:11px;color:#ffb45e;letter-spacing:.6px;font-weight:bold}
 #skins{display:flex;gap:8px;margin:1px 0 4px;align-items:center}
 #selScr .btn{margin:4px;padding:8px 24px;font-size:17px}
 #selScr p{font-size:12px;margin:2px 0;opacity:.62}
@@ -259,6 +273,7 @@ html,body{margin:0;padding:0;overflow:hidden;background:#0b1020;font-family:'Ari
 <div id="c"></div>
 <div id="tsTop" class="ts"></div><div id="tsBot" class="ts"></div>
 <div id="vig"></div><div id="hurt"></div><div id="flash"></div><div id="speed"></div>
+<div id="lowhp"></div>
 <div id="hud">
  <div id="topbar">
   <div class="chip" id="chipGoal"><span id="goalLbl">FLATTEN</span> <b id="goalTxt">0/0</b><div id="goalBar"><div id="goalFill"></div></div></div>
@@ -388,44 +403,76 @@ const LEVELS=[  // sky: 0 sunny, 1 dusk, 2 night
   blurb:'Learn to stomp',obj:[{t:'car',n:8}]},
  {name:'Steel Patrol',     target:0.22,time:95, tanks:2,jets:0,helis:0,silos:0,mech:0,hpMul:1.0,sky:0,
   blurb:'Tanks on the streets',obj:[{t:'tank',n:2}]},
- {name:'Air Support',      target:0.23,time:100, tanks:2,jets:1,helis:1,silos:0,mech:0,hpMul:1.1,sky:0,
+ {name:'Air Support',      mut:'swarm',target:0.23,time:100, tanks:2,jets:1,helis:1,silos:0,mech:0,hpMul:1.1,sky:0,
   blurb:'Dive-bombers + gunships',obj:[{t:'heli',n:1},{t:'car',n:12}]},
  {name:'Missile Valley',   target:0.26,time:105,tanks:2,jets:1,helis:1,silos:1,mech:0,hpMul:1.2,sky:0,
   blurb:'Artillery silos — hunt them',obj:[{t:'silo',n:1},{t:'tank',n:2}]},
- {name:'Full Lockdown',    target:0.30,time:105,tanks:3,jets:1,helis:2,silos:1,mech:0,hpMul:1.45,sky:1,
+ {name:'Full Lockdown',    mut:'iron',target:0.30,time:105,tanks:3,jets:1,helis:2,silos:1,mech:0,hpMul:1.45,sky:1,
   blurb:'Dusk raid, heavy air',obj:[{t:'silo',n:1},{t:'chain',n:8}]},
  {name:'Mega Metro',       target:0.33,time:115,tanks:3,jets:2,helis:2,silos:2,mech:0,hpMul:1.7,sky:1,
   blurb:'Two silos, whole skyline',obj:[{t:'silo',n:2},{t:'heli',n:2}]},
- {name:'Neon Night',       target:0.34,time:110,tanks:3,jets:2,helis:3,silos:2,mech:0,hpMul:1.8,sky:2,
+ {name:'Neon Night',       mut:'blitz',target:0.34,time:110,tanks:3,jets:2,helis:3,silos:2,mech:0,hpMul:1.8,sky:2,
   blurb:'Night city, lit windows',obj:[{t:'heli',n:3},{t:'silo',n:1}]},
  {name:'Iron Rain',        target:0.35,time:115,tanks:2,jets:3,helis:3,silos:3,mech:0,hpMul:1.9,sky:2,
   blurb:'Endless bombardment',obj:[{t:'silo',n:3},{t:'tank',n:3}]},
  {name:'Mech Showdown',    target:0.34,time:135,tanks:2,jets:1,helis:1,silos:1,mech:1,hpMul:1.6,sky:1,
   blurb:'BOSS: Mecha-Gorilla',obj:[{t:'mech',n:1},{t:'silo',n:1}]},
- {name:'Airspace Denial',  target:0.22,time:100,tanks:1,jets:2,helis:5,silos:0,mech:0,hpMul:1.5,sky:0,
+ {name:'Airspace Denial',  mut:'swarm',target:0.22,time:100,tanks:1,jets:2,helis:5,silos:0,mech:0,hpMul:1.5,sky:0,
   blurb:'Clear the sky',obj:[{t:'heli',n:5},{t:'tank',n:1}]},
  {name:'Silo Sweep',       target:0.29,time:120,tanks:3,jets:2,helis:2,silos:4,mech:0,hpMul:2.0,sky:2,
   blurb:'Every launcher, every shot',obj:[{t:'silo',n:4},{t:'chain',n:10}]},
  // --- R8: two new cities, both built around the hunter drones ---
- {name:'Drone Storm',      target:0.29,time:110,tanks:2,jets:1,helis:1,silos:1,drones:5,mech:0,hpMul:1.7,sky:2,
+ {name:'Drone Storm',      mut:'storm',target:0.29,time:110,tanks:2,jets:1,helis:1,silos:1,drones:5,mech:0,hpMul:1.7,sky:2,
   blurb:'Swarm of hunter drones',obj:[{t:'drone',n:4},{t:'chain',n:10}]},
  {name:'Final Rampage',    target:0.24,time:145,tanks:2,jets:1,helis:1,silos:2,drones:2,mech:1,hpMul:1.8,sky:1,
   blurb:'BOSS + drone escort',obj:[{t:'mech',n:1},{t:'drone',n:2}]},
  // --- R13: three new cities — the crowd, the blimp and the barrage all get their stage ---
- {name:'Panic Boulevard',  target:0.20,time:100,tanks:1,jets:0,helis:1,silos:0,mech:0,hpMul:1.25,sky:0,
+ {name:'Panic Boulevard',  mut:'jack',target:0.20,time:100,tanks:1,jets:0,helis:1,silos:0,mech:0,hpMul:1.25,sky:0,
   crowd:1.6,blurb:'A packed market day',obj:[{t:'panic',n:45},{t:'car',n:10}]},
  {name:'Blimp Hunt',       target:0.26,time:115,tanks:2,jets:1,helis:1,silos:1,drones:2,blimps:2,mech:0,hpMul:1.7,
   sky:1,barrage:22,blurb:'War blimps + barrage',obj:[{t:'blimp',n:1},{t:'drone',n:2}]},
- {name:'Blackout Finale',  target:0.34,time:155,tanks:3,jets:2,helis:2,silos:2,drones:3,blimps:1,mech:1,hpMul:2.1,
+ {name:'Blackout Finale',  mut:'iron',target:0.34,time:155,tanks:3,jets:2,helis:2,silos:2,drones:3,blimps:1,mech:1,hpMul:2.1,
   sky:2,barrage:17,crowd:1.3,blurb:'EVERYTHING AT ONCE',obj:[{t:'mech',n:1},{t:'blimp',n:1},{t:'panic',n:40}]},
  // --- R18: three new cities built around the SUBTERRA WORM nest ---
- {name:'Worm Hollow',      target:0.24,time:115,tanks:2,jets:0,helis:1,silos:0,drones:1,worms:4,mech:0,hpMul:1.5,sky:0,
+ {name:'Worm Hollow',      mut:'nest',target:0.24,time:115,tanks:2,jets:0,helis:1,silos:0,drones:1,worms:4,mech:0,hpMul:1.5,sky:0,
   blurb:'Something is under the streets',obj:[{t:'worm',n:3},{t:'car',n:12}]},
- {name:'Sink City',        target:0.28,time:125,tanks:3,jets:1,helis:2,silos:2,drones:2,worms:5,mech:0,hpMul:1.85,sky:1,
+ {name:'Sink City',        mut:'storm',target:0.28,time:125,tanks:3,jets:1,helis:2,silos:2,drones:2,worms:5,mech:0,hpMul:1.85,sky:1,
   barrage:20,blurb:'Barrage + burrowers',obj:[{t:'worm',n:4},{t:'silo',n:2}]},
- {name:'Titanfall',        target:0.30,time:170,tanks:3,jets:2,helis:2,silos:2,drones:3,worms:4,mech:0,hpMul:2.1,
+ {name:'Titanfall',        mut:'jack',target:0.30,time:170,tanks:3,jets:2,helis:2,silos:2,drones:3,worms:4,mech:0,hpMul:2.1,
   sky:2,barrage:18,crowd:1.2,titan:1,blurb:'BOSS: SUBTERRA TITAN',obj:[{t:'worm',n:3},{t:'chain',n:12}]},
 ];
+// ---------- R19 NEW SYSTEM: MUTATORS ----------
+// Rounds 1-18 shipped nineteen cities that were all the same sentence: "flatten X%, kill N of
+// something". A mutator is a one-line rule change that turns the SAME city into a different
+// game. Levels can carry one permanently (LEVELS[i].mut) and ENDLESS rolls a new one every
+// third wave, so the mode stops being "the same army forever" and becomes "read the twist,
+// adapt". Every mutator changes a real rule, is shown on the level card, in the HUD and in a
+// banner, and pays for the trouble.
+const MUTS=[
+ {k:'blitz',n:'BLITZ',      d:'30% less time — everything pays double', time:0.70,pay:2.0},
+ {k:'iron', n:'IRON ARMY',  d:'Armoured units, heavy hits, heavy pay',  ehp:1.75,edmg:1.35,pay:1.7},
+ {k:'swarm',n:'SKY SWARM',  d:'Three extra gunships — softer armour',   extra:3,ehp:0.8,pay:1.25},
+ {k:'jack', n:'JACKPOT',    d:'Every wreck pays double',                pay:2.2},
+ {k:'nest', n:'THE NEST STIRS', d:'Worms surface straight away',        worms:3,pay:1.2},
+ {k:'storm',n:'BARRAGE STORM', d:'Off-map shells will not stop',        barrage:8,pay:1.35},
+];
+const MUT_BY_K={};for(const m of MUTS)MUT_BY_K[m.k]=m;
+const MOD={pay:1,ehp:1,edmg:1,extra:0};
+function resetMod(){MOD.pay=1;MOD.ehp=1;MOD.edmg=1;MOD.extra=0;}
+function applyMut(m){
+ if(!m)return;
+ MOD.pay*=(m.pay||1);MOD.ehp*=(m.ehp||1);MOD.edmg*=(m.edmg||1);MOD.extra+=(m.extra||0);
+}
+function scaleArmyHp(){                    // one touch point: every live unit gets the armour roll
+ const s=MOD.ehp;if(s===1)return;
+ for(const t of tanks)if(!t.dead){t.hp*=s;t.maxHp*=s;}
+ for(const h of helis)if(!h.dead){h.hp*=s;h.maxHp*=s;}
+ for(const s2 of silos)if(!s2.dead){s2.hp*=s;s2.maxHp*=s;}
+ for(const d of drones)if(!d.dead){d.hp*=s;d.maxHp*=s;}
+ for(const b of blimps)if(!b.dead){b.hp*=s;b.maxHp*=s;}
+ if(mech&&!mech.dead){mech.hp*=s;mech.maxHp*=s;}
+}
+function rollMut(){return MUTS[(Math.random()*MUTS.length)|0];}
 const OBJ_LABEL={
  silo:['WRECK THE ARTILLERY SILOS','SILLO'],
  drone:['SHOOT DOWN THE HUNTER DRONES','DRONE'],
@@ -618,6 +665,11 @@ const hemi=new THREE.HemisphereLight(0xcdeaff,SKY.ground,SKY.hemi);scene.add(hem
 // `fill` is now a cool BACK light that follows the kaiju from opposite the sun, so every
 // silhouette gets a bright edge and pops off the city.
 const fill=new THREE.DirectionalLight(SKY.fill,SKY.fillI);scene.add(fill);scene.add(fill.target);
+// R19 HERO LIGHT. On dusk and night the sun sat BEHIND the monster and the whole creature
+// rendered as a black cut-out — the one object the player looks at 100% of the time went
+// unreadable. A soft cool light now rides over the monster's camera-side shoulder, so the
+// face, chest and arms always catch a little light no matter where the sun is.
+const heroLight=new THREE.PointLight(0xd8e6ff,26,90,1.1);scene.add(heroLight);
 const sun=new THREE.DirectionalLight(SKY.sun,2.6);sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.0009;sun.shadow.normalBias=0.6;
 sun.shadow.radius=2.2;
@@ -1839,15 +1891,27 @@ function toggleBreath(){
 function doRoar(){
  if(S.mode!=='play'||P.dead||BREATH.roarCd>0)return;
  BREATH.roarCd=13;P.jaw=1.2;
- sfx.roar();addShake(0.7);hitStop(0.05);
- shockwave(P.x,P.z,34,0xffe6a0,1.5);shockwave(P.x,P.z,22,0xffffff,2.6);
- dustBurst(P.x,4,P.z,30,14,0.64,0.59,0.52);
+ // R19: the roar was two thin rings and a text popup — it cost 13 seconds and looked like
+ // nothing. It is now a physical event: a hard hit-stop, a lens punch, three shockwaves,
+ // a street of dust blown radially, every civilian in earshot flattened and a shower of
+ // debris lifting off the roofs.
+ sfx.roar();sfx.thump(1.2);addShake(1.5);hitStop(0.16);
+ flash(0.3,120);P.roarPunch=1;
+ shockwave(P.x,P.z,54,0xffe6a0,1.1);shockwave(P.x,P.z,34,0xffffff,2.0);shockwave(P.x,P.z,74,0xff9d3c,0.7);
+ dustBurst(P.x,4,P.z,60,20,0.64,0.59,0.52);
+ for(let i=0;i<18;i++){const a=rand(0,6.28),r=rand(8,34);
+  dustSys.spawn(P.x+Math.cos(a)*r,rand(0.5,4),P.z+Math.sin(a)*r,Math.cos(a)*16,rand(3,9),Math.sin(a)*16,
+   rand(1.4,2.6),rand(4,9),0.62,0.58,0.5,0,2);}
+ for(const c of civs){const cx=c.horiz?c.pos:c.lane,cz=c.horiz?c.lane:c.pos;
+  if(!c.dead&&c.down<=0&&Math.hypot(cx-P.x,cz-P.z)<38){c.down=2.0;c.spin=rand(-1,1);}}
+ for(const b of BUILDINGS){if(b.alive&&Math.random()<0.25&&Math.hypot(b.x-P.x,b.z-P.z)<70)
+  debris(b.x,rand(4,b.h*0.8),b.z,2,b.col,6,6);}
  sparkSys.spawn(P.x,P.y+12,P.z,0,0,0,0.5,10,1.6,1.5,1.1,0,1);
  for(let i=0;i<12;i++){const a=rand(0,6.28);
   sparkSys.spawn(P.x+Math.cos(a)*6,P.y+12,P.z+Math.sin(a)*6,Math.cos(a)*22,rand(4,12),Math.sin(a)*22,0.5,rand(2,4),1.5,1.4,1.0,6,0);}
  popup(P.x,P.y+16,P.z,'ROAR!',null,true);
  for(const b of BUILDINGS){if(!b.alive)continue;
-  if(Math.hypot(b.x-P.x,b.z-P.z)<26)damageBuilding(b,40);}
+  if(Math.hypot(b.x-P.x,b.z-P.z)<34)damageBuilding(b,55);}
  for(const t of tanks){if(t.dead)continue;
   if(Math.hypot(t.x-P.x,t.z-P.z)<40){t.hp-=70;t.mode='cool';t.cool=rand(3,5);t.wob=1.4;
    sparkBurst(t.x,3,t.z,10,0xffbb55);if(t.hp<=0)killTank(t);}}
@@ -2668,7 +2732,7 @@ function spawnWave(w){
  }
 }
 function addMoney(v,x,y,z,label,big){
- const val=Math.round(v*comboMul());S.money+=val;
+ const val=Math.round(v*comboMul()*MOD.pay);S.money+=val;
  if(big||popGate<=0)popup(x,y,z,(label?label+' ':'')+'+$'+val,big?'#fff':null,big);
  if(!big)popGate=0.10;
  const m=$('money');m.classList.remove('tick');void m.offsetWidth;m.classList.add('tick');
@@ -2728,7 +2792,7 @@ function bumpCombo(){
 }
 function damagePlayer(d){
  if(P.dead||S.mode!=='play'||S.won)return;
- P.hp-=d*diff().dmg*(S.furyT>0?0.4:1);S.noDmgT=0;S.combo=0;$('comboChip').classList.remove('on');
+ P.hp-=d*diff().dmg*MOD.edmg*(S.furyT>0?0.4:1);S.noDmgT=0;S.combo=0;$('comboChip').classList.remove('on');
  sfx.hurt();
  const h=$('hurt');h.style.opacity=1;setTimeout(()=>h.style.opacity=0,170);
  const hb=$('hpBar');hb.classList.remove('hurt');void hb.offsetWidth;hb.classList.add('hurt');
@@ -2922,7 +2986,16 @@ function updateHUDcheap(){
  if(c!==lastCharge){lastCharge=c;
   $('atkFill').style.width=c+'%';$('atkPct').textContent=c+'%';
   const bar=$('atkBar');bar.classList.toggle('full',c>=60);bar.classList.toggle('firing',BREATH.on);}
+ // R19: critical-health read. A slow red breath across the whole frame plus a heartbeat.
+ const lh=$('lowhp'),crit=S.mode==='play'&&!P.dead&&P.hp<34;
+ const lo=crit?(0.55+0.45*(1-P.hp/34))*(0.74+0.26*Math.sin(mt*7.5)):0;
+ lh.style.opacity=lo.toFixed(2);
+ if(crit){
+  if(!lh.firstChild){const b=document.createElement('b');b.textContent='CRITICAL — BREAK AWAY';lh.appendChild(b);}
+  if(mt-lastBeat>0.86){lastBeat=mt;sfx.thump(0.9);}
+ }else if(lh.firstChild)lh.firstChild.remove();
 }
+let lastBeat=0;
 let msgT=null;
 function showMsg(t,ms){const m=$('msg');m.textContent=t;m.style.opacity=1;clearTimeout(msgT);msgT=setTimeout(()=>m.style.opacity=0,ms||1200);}
 
@@ -3121,7 +3194,9 @@ function clearEntities(){
  silos=[];
  if(mech){scene.remove(mech.g);mech=null;}
  $('bossWrap').classList.remove('on');
- BREATH.charge=0;endBreath();BREATH.roarCd=0;updateRoarChip();
+ // R19: the signature attack used to be locked behind 30 s of destruction, so the first
+ // minute of every level was the same four buttons. You start with a third of a tank.
+ BREATH.charge=34;endBreath();BREATH.roarCd=0;updateRoarChip();
  clearRubble();
  tanks=[];helis=[];jets=[];projectiles=[];missiles=[];fires=[];cars=[];
  for(const r of rings)r.t=0;
@@ -3143,7 +3218,19 @@ function startLevel(n){
  P.stam=100;P.dashT=0;P.dashCd=0;$('speed').style.opacity=0;
  initObjectives(L);
  spawnCars();spawnCivilians();spawnWave(0);
+ scaleArmyHp();
+ if(MOD.extra>0)spawnHelis(MOD.extra|0);
  barrageT=L.barrage?Math.max(9,L.barrage*0.55):1e9;
+ // R19 MUTATOR: a city can carry a permanent rule change
+ resetMod();S.mut=null;
+ if(L.mut&&MUT_BY_K[L.mut]){const m=MUT_BY_K[L.mut];S.mut=m;applyMut(m);
+  if(m.time)S.timeLeft*=m.time;
+  if(m.barrage)barrageT=Math.min(barrageT,m.barrage);
+  if(m.worms)setTimeout(()=>{if(S.lv===n&&S.mode==='play')spawnWorms(m.worms,false);},6000);
+  const tw=document.createElement('div');tw.className='obj twist';
+  tw.innerHTML='<span class="tick"></span><span>MUTATOR: <b>'+m.n+'</b> — '+m.d+'</span>';
+  $('objList').appendChild(tw);
+ }
  if(L.mech)setTimeout(()=>{if(S.lv===n&&S.mode==='play')spawnMech();},9000);
  if(L.titan)setTimeout(()=>{if(S.lv===n&&S.mode==='play'&&!worms.some(w=>w.boss))spawnWorms(1,true);},14000);
  applySky(L.sky||0);
@@ -3241,7 +3328,7 @@ function startEndless(){
  initAudio();
  startLevel(0);
  S.endless=true;S.won=false;S.targetDone=true;
- END={wave:0,rebuilds:0,next:endlessInterval(0),kills:0};
+ END={wave:0,rebuilds:0,next:endlessInterval(0),kills:0,mut:null};
  WAVE_PLAN=[];                       // endless runs its own director
  S.target=1e9;S.destroyed=0;
  OBJ=[];S.objDone=0;$('objList').innerHTML='';   // endless has no side goals, only waves
@@ -3265,6 +3352,19 @@ function endlessWave(){
  if(n>=3&&n%3===0)barrageT=Math.min(barrageT,3);
  if(n>=2&&n%2===0)spawnWorms(Math.min(3,1+((n/2)|0)),false);   // R18: the nest wakes up in endless too
  S.fireGap=Math.max(0.55,1.5-n*0.06);
+ // R19 MUTATOR director: every third wave the rules of the run change. Read it, adapt.
+ if(n>=2&&n%3===2){
+  resetMod();const m=rollMut();applyMut(m);END.mut=m;S.mut=m;
+  if(m.barrage)barrageT=Math.min(barrageT,m.barrage);
+  const el=$('objList');el.innerHTML='';
+  const tw=document.createElement('div');tw.className='obj twist';
+  tw.innerHTML='<span class="tick"></span><span>MUTATOR: <b>'+m.n+'</b> — '+m.d+'</span>';
+  el.appendChild(tw);
+  showMsg('MUTATOR: '+m.n,1600);sfx.alarm();flash(0.16,110);addShake(0.4);
+ }
+ scaleArmyHp();
+ if(MOD.extra>0){spawnHelis(MOD.extra|0);spawnDrones(MOD.extra|0);}
+ if(END.mut&&END.mut.worms&&n%3===2)spawnWorms(END.mut.worms,false);
  // reward for surviving: cash, charge, a patch-up and a shout
  const pay=400+n*260;
  addMoney(pay,P.x,P.y+22,P.z,'WAVE '+n,true);
@@ -3364,6 +3464,7 @@ function buildSelScreen(){
   d.innerHTML='<div class="n">'+(isUnlocked(i)?'':'🔒 ')+(i+1)+'. '+L.name+'</div><div class="st">'+st+'</div>'
    +'<div class="meta"><span class="bl">'+L.blurb+'</span><br>flatten <b>'+Math.round(L.target*100)+'%</b> in '+L.time+'s'
    +(goals?'<br><span class="g">★ '+goals+'</span>':'')
+   +(L.mut&&MUT_BY_K[L.mut]?'<br><span class="mu">⚡ '+MUT_BY_K[L.mut].n+'</span>':'')
    +(save.best[i]?'<div class="best">best $'+save.best[i]+'</div>':'')+'</div>';
   if(isUnlocked(i))d.onclick=()=>startLevel(i);
   grid.appendChild(d);});
@@ -3979,7 +4080,17 @@ const mechBox={x:0,z:0,w:15,d:15,h:25,sh:1,alive:true};
 // R16: the arm lives at STREET LEVEL. 44 m back and 14 m up read as a board-game diorama;
 // 30 m back and 9 m up puts a 40 m monster in the lower half of the frame with the street
 // rushing past it — which is the whole fantasy of the game.
-const CAMH=11.0,CAMD=38;   // R18: closer and lower — 46/14.5 still framed rooftops
+// R19: the arm finally sits at the monster's KNEE height. R18 measured camY at 26-29 m in a
+// 40 s autopilot run — that is a survey plane looking down on rooftops, not a kaiju in a street.
+// 6.5 m of rise over a 34 m arm is an 11 degree downward tilt: the towers loom, the kaiju's
+// flank and jaw fill the lower right, and the street runs PAST the camera.
+const CAMH=7.0,CAMD=43;
+// R19: THREE-QUARTER BIAS. Chasing from directly behind showed nothing but the back of the
+// skull — the game's own hero, invisible. The arm now rides 34 degrees off the tail line and
+// breathes slowly between 24 and 52, so you get a constant cinematic three-quarter: face in
+// profile, both arms in silhouette, the target of the attack still dead ahead in frame.
+const SIDE=0.62,SIDEW=0.28,SIDEF=0.11;
+let sideSgn=1;
 const camP={a:0,d:CAMD,l:0,hits:0};let camPickT=0;
 // is the straight line a->b free of buildings? (sampled; buildings are axis-ish boxes)
 function ptInBox(px,py,pz,b,pad){
@@ -4118,9 +4229,14 @@ function updateCamera(dt){
  // R11: frame point AHEAD of the kaiju, scaled with speed. Looking at the monster's own chest
  // put 40 m of back-and-tail in the middle of the screen and hid the block you were walking
  // into; leading the lens pushes the monster into the lower third and shows the street ahead.
- const lead=4+clamp(spd,0,26)*0.5+(P.dashT>0?5:0);
- let lx=P.x+f.x*lead,lz=P.z+f.z*lead,ly=P.y*0.45+15.4;
- let baseA=camYaw+Math.PI;
+ const lead=5+clamp(spd,0,26)*0.5+(P.dashT>0?5:0);
+ let lx=P.x+f.x*lead,lz=P.z+f.z*lead,ly=P.y*0.45+12.6;
+ // the side bias flips sign only once the monster has really turned round (hysteresis),
+ // so the arm never snaps through the back of the skull mid-turn
+ {const rel=((camYaw+Math.PI)-camS.orbit+Math.PI*3)%(Math.PI*2)-Math.PI;
+  if(Math.abs(rel)>1.15)sideSgn=rel>0?1:-1;}
+ const bias=sideSgn*(SIDE+Math.sin(mt*SIDEF)*SIDEW);
+ let baseA=camYaw+Math.PI+bias;
  if(BREATH.on){camYaw=P.yaw;camTargetYaw=P.yaw;   // swing broadside so the beam crosses the frame
   baseA=P.yaw+Math.PI+(BREATH.side||1.45)*0.78;
   lx+=Math.sin(P.yaw)*7;lz+=Math.cos(P.yaw)*7;ly-=1.0;}
@@ -4205,7 +4321,8 @@ function updateCamera(dt){
  _look.set(lx,ly,lz);
  camera.position.copy(camPos);
  stars.position.set(camera.position.x,0,camera.position.z);
- const wantFov=60+(P.slamming?5:0)+(spd>16?3:0)+(P.dashT>0?8:0)+(S.furyT>0?2:0)+(S.won?6:0);
+ P.roarPunch=Math.max(0,(P.roarPunch||0)-dt*2.0);
+ const wantFov=60+(P.slamming?5:0)+(spd>16?3:0)+(P.dashT>0?8:0)+(S.furyT>0?2:0)+(S.won?6:0)+(P.roarPunch||0)*11;
  camS.fov=lerp(camS.fov,wantFov,Math.min(1,dt*6));
  if(Math.abs(camera.fov-camS.fov)>0.01){camera.fov=camS.fov;camera.updateProjectionMatrix();}
  camera.lookAt(_look);
@@ -4305,6 +4422,8 @@ function frame(now){
  {const sd=SKY.sunDir,fl=Math.hypot(sd[0],sd[2])||1;
   fill.position.set(P.x-sd[0]/fl*95,P.y+52,P.z-sd[2]/fl*95);
   fill.target.position.set(P.x,P.y+9,P.z);fill.target.updateMatrixWorld();}
+ {const dx=camera.position.x-P.x,dz=camera.position.z-P.z,l=Math.hypot(dx,dz)||1;
+  heroLight.position.set(P.x+dx/l*20,P.y+21,P.z+dz/l*20);}
  // cloud drift (R17): the sky was a static gradient with no motion at all
  for(const g of clouds){g.position.x+=g.userData.v*dt*1.6;if(g.position.x>250)g.position.x=-250;}
  updateSys(dustSys,dt);updateSys(sparkSys,dt);
