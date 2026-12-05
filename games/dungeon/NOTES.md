@@ -34,81 +34,72 @@ a relic altar, score + best-per-depth, stars, localStorage.
   a black keyline, the wake reduced to an edge, one carved QUEST PLATE, traps turned into light,
   bone value darkened.
 
-## Round 18 — NEW CONTENT: THREE NEW FAMILIES, FOUR NEW DEPTHS, A NEW HAZARD
-Brief: real content, everything old keeps working. I shot the menu, select, depths 1/5/17/20/21-24
-and ran the autopilot on the new depths; zero console errors on every route.
+## Round 18 — NEW CONTENT: TOTEM (healer), BALLISTA (rail lane), CHAINMAUL (hook), grave spears, depths 21-24
+NDEPTH 20 -> 24, star total 72. Boss bar moved to the bottom of the frame, corner framing clamp
+4.2 -> 3.0 m, slash wake back up to 0.70 alpha, totem mend made local, chainmaul value pass.
+Zero console errors on every route shot that round.
+
+## Round 19 — FUN AND DEPTH: AN OATH, FURY, AND THE ROOM FINALLY HAS A SURFACE
+Brief: difficulty curve, variety, goals, rewards, juice, reasons to replay. I shot the menu, select,
+depth 1 at rest/moving/slashing, depth 7 on nightmare with fury live, the win panel, the death panel
+and an autopilot run of depth 12; zero console errors on every route.
 
 ### The 10 worst problems I saw
-1. **NOTHING NEW SINCE R13.** 17 families and 20 depths; by depth 10 every fight was a fight the
-   player had already had. The round's brief, and the reason the user is still unhappy.
-2. **EVERY FOE IS A SOLID COLOUR.** Slimes are glossy spheres with dot eyes; skeletons are boxes.
-   No grime, no gradient, no rim light of their own — the single most "prototype" thing left.
-3. **THE SLASH HAD NO WEIGHT.** Two rounds of turning the wake down left the core action as a
-   1 px white thread; a swing looked like nothing happened.
-4. **THE BOSS BAR SAT ON THE ARENA** at 150 px, directly over the thing it was measuring.
-5. **CORNER FRAMING IS STILL BROKEN** (unchanged since R15): a knight in a corner is pushed to the
-   left edge of the frame with a pale wall behind him (seen again on depth 24 this round).
-6. **THE FLOOR IS ONE TILING** with a large empty expanse — no wear paths, no large-scale variation.
-7. **NO AIR.** No dust in the torch beams, no haze; the room is lit but the atmosphere is empty.
-8. **HAZARDS ARE ALL DISCS.** Every trap and lava pool is a circle you can walk around from any
-   side; the crypt has no idea of a lane, a corridor or a crossing.
-9. **THE PARAPET IS STILL A CANVAS, NOT GEOMETRY** — no parallax, no lighting response.
-10. **NO SECOND MODE, NO DIFFICULTY CHOICE, NO TOUCH/GAMEPAD** (unchanged since R11).
+1. **NO DIFFICULTY CHOICE AND NO REASON TO PLAY TWICE** (open since R11). One difficulty for the
+   whole game; the only reward for a clear was a number on a card.
+2. **EVERY FOE IS AN UNTEXTURED SOLID** (open since R15). Glossy green balloons, matte boxes.
+3. **THE FLOOR IS ONE TILING** — a 14x10 repeat of the same slab with a radial shade on it. No wear
+   paths, no large-scale variation, nothing at room scale.
+4. **THERE IS NO AIR** — a lit room with 200 cubic metres of nothing in it. No dust, no haze.
+5. **THE CHAIN HAS NO PAYOFF.** Eight kills paid plunder and then the number forgot about you;
+   playing well felt exactly like playing normally.
+6. **THE CURVE TRAILS OFF.** The autopilot cleared depth 1 in 21.8 s taking zero hits, and by depth
+   10 the last company was the shortest fight in the room.
+7. **THE WIN PANEL IS A DEAD END.** A brown slab with three grey cards; the real action ("pick a
+   boon and go down") is the least rewarding-looking thing on it, and the bot sat on it for 70 s.
+8. **THE OATH/HUD HAD NO STATE READOUT** — nothing on screen said what rules you were playing under.
+9. **THE PARAPET IS STILL A CANVAS** (open since R15) and still reads as a dead letterbox strip.
+10. **NO TOUCH OR GAMEPAD** (open since R11).
 
-### What I changed (content first — the brief for this round)
-- **TOTEM (Bone Totem) — the healer.** Rooted, cannot chase, cannot flee, and it MENDS: every 3.4 s
-  it pulses a 6 m ring and every wounded foe in it knits back +2 HP, visibly (green tint, rising
-  motes, "+2" text, a hint line that names how many it mended). It lays a faint green FIELD RING on
-  the floor so you can read its aura before you commit. Breaking it shatters it in a green burst.
-  It is the first foe in the game that punishes you for fighting the *wrong* thing.
-- **BALLISTA (Siege) — the lane.** It does not chase; it keeps 7-12 m, sidesteps, PLANTS, freezes,
-  turns, and draws a 26 m **rail lane** on the floor for 1.05 s, then fires a heavy spear bolt at
-  speed 19 that crosses the room with a spark wake. Step OFF the line, never run along it. A dead
-  ballista's lane dies with it.
-- **CHAINMAUL — the hook.** New player-side mechanic: it draws a short violet lane, and if you are
-  in it you are **HOOKED** — a 0.42 s reel that drags you to it (screen shake, sparks, "HOOKED"
-  text), and it winds an overhead maul swing that lands as a shockwave where you were pulled.
-  **Dash breaks the chain** ("BROKE FREE"), which makes the dash a real answer instead of a get-out.
-- **GRAVE SPEARS — a LINE hazard.** A grooved iron bed in the floor with nine spikes; the same
-  three-beat language as the plate traps (dim -> pulsing heat glow -> erupt) but along its whole
-  length, so depths get lanes you must CROSS instead of discs you orbit. Depths 22 and 24 seed 3/2.
-- **FOUR NEW DEPTHS (21-24)**, each built around one new rule, all with select-screen icons and
-  blurbs: *The Chained Choir* (hook + swarm), *The Siege Yard* (rail lanes + spears),
-  *The Mending Vault* (two totems — kill them or nothing stays dead), *The Iron Choir* (everything
-  at once). NDEPTH 20 -> **24**; the endless rotation gained three new mixes with the new families
-  and spear flags; the star total is now 72.
-- **FIX 3 — the slash has weight again**: wake alpha 0.50 -> 0.70, uOp 0.26 -> 0.34, arc 1.50 ->
-  1.66 rad. Still an edge, not a smear, but you can see it over a torch-lit floor.
-- **FIX 4 — boss bar moved to the bottom** of the frame (souls convention). Nothing covers the arena.
-- **FIX 5 — corner framing**: the aim-point clamp went from 4.2 m to **3.0 m** off each side wall,
-  so a knight in a corner stays near the centre of the frame instead of pinned to its edge.
-- **The totem's mend was flooding the room green** (a radius-7 flash over the whole arena). The
-  pulse is local now; the field ring, the "+2" floats and the hint line carry the read instead.
-- **Chainmaul value pass**: the first build rendered as a pale lilac marshmallow (metalness under
-  the room environment lifts mid-grey to the brightest value in the room). Iron is 0x3c3a46 at
-  metalness 0.42 now — it reads as dark iron with an amber visor.
-- **Select screen** tightened (grid gap 6 -> 4, footer padding) so all five rows plus the endless
-  card fit a 720 px window without the footer eating the last row.
+### What I changed
+- **AN OATH — two difficulties.** NORMAL and NIGHTMARE, chosen on the depth screen (or TAB from the
+   menu or the depth screen). Nightmare: +45% foe health, +12% pace, crowned foes from depth 3
+   instead of 6, 38% less mercy after a hit — and it pays **x2 score and x1.8 plunder**. The choice
+   is persisted, shown as a red `OATH · NIGHTMARE` chip in the HUD and a hint line on the way in.
+- **FURY — the chain payoff.** A 12-chain sets the knight alight for 7 s: swing rate 0.25 -> 0.135 s,
+   +1 damage, +12% pace, ember wake, a burning HUD plaque with a draining bar, a shockwave, an FOV
+   kick and a four-note sting. Every further kill inside it refills +0.5 s; taking a hit ends it.
+   This is the first thing in the game that turns "I am playing well" into "I am a weapon".
+- **THE LAST COMPANY.** From depth 4 the final wave arrives with duplicate foes bolted on (2 extra,
+   3 from depth 7, 4 from depth 10) and the banner says `THE LAST COMPANY / IT COMES TWICE`. The
+   depth no longer ends on its shortest fight.
+- **GRIME ON EVERY FOE.** One shared 128 px noise canvas (blotches, speckle, runnels) is multiplied
+   into every standard material on every foe at spawn and drives its roughness map, with metal toned
+   down. All twenty families are stained and matted now for the cost of one texture.
+- **THE FLOOR HAS A SECOND, NON-TILED SHEET.** Great damp blotches, five trodden wear paths, drag
+   scars and radiating cracks, drawn once at room scale on a lit transparent plane above the tiles.
+- **AIR.** Two hundred dust motes hang in the room volume, rising and swaying, twinkling, fading with
+   height and distance, dimmed in the unlit depths. They read as dust in the torch pools.
+- **Debug hooks** `DBG.oath(i)`, `DBG.oathNow()`, `DBG.fury()` for headless testing.
 
 ### Verified headlessly
-menu, select (24 cards + endless), depth 1 at rest/moving/slashing, depth 5 (bottom boss bar),
-depth 17, depth 20, depths 21-24 including a rail lane and a live HOOKED, autopilot runs on 21/24,
-mimic/boss/dark routes. **Zero console errors on every route.**
+menu, depth select with the oath row and TAB, depth 1 at rest / moving / slashing, depth 7 on
+NIGHTMARE with the oath chip and a live FURY, the win panel, the death panel, autopilot on depth 1
+and depth 12. **Zero console errors on every route.**
 
-## What is still weak (honest, for round 19)
-- **THE NEW FOES HAVE NOT BEEN PLAYTESTED BY A HUMAN.** The rail bolt at speed 19 across a 22 m room
-  gives ~0.6 s of reaction from the moment the lane lights; the hook's follow-up smash may be too
-  punishing together with a pack. Both need a difficulty pass, and nobody has cleared depth 21-24 by
-  hand yet.
-- **THE TOTEM'S GREEN IS LOUD.** The mend flash (radius 7) and the field ring are the most saturated
-  thing in the crypt; on the moss biomes it competes with the palette. Needs toning to the biome.
-- **THE FLOOR IS STILL ONE TILING** (weakness 6, untouched): no wear paths, no large-scale variation,
-  no wet sheen. Biggest remaining flatness in the frame.
-- **STILL NO AIR** (weakness 7): no dust motes in the torch beams, no haze, no god rays.
-- **FOES ARE STILL UNTEXTURED SOLIDS** (weakness 2): the three new ones are better-shaped but the
-  same flat-colour problem applies to all 20 families. A shared grime/roughness map is the fix and
-  nobody has done it.
-- **THE PARAPET IS STILL A CANVAS** (weakness 9), and **THERE ARE STILL NO DIFFICULTY OPTIONS, NO
-  TOUCH OR GAMEPAD** (weakness 10).
-- **HEALTH NUMBERS ARE STILL UNTUNED BY HAND** — the bot never misses, so every curve in the game is
-  a guess. A bot that misses would be the cheapest way to start fixing that.
+## What is still weak (honest, for round 20)
+- **NIGHTMARE IS UNTUNED.** +45% hp is a guess and the mercy cut may be brutal on a pack; nobody has
+  cleared a depth on it by hand. There is also no separate best-score table per oath — nightmare
+  scores simply sort higher on the same card.
+- **FURY HAS NEVER BEEN EARNED IN A REAL RUN.** The bot cannot hold a 12-chain, so the whole mechanic
+  has only been seen forced through a debug hook. Whether 12 is the right threshold is unknown.
+- **THE LAST COMPANY IS BLIND SCALING.** Duplicating foes makes the last wave longer, not smarter —
+  no new family, no affix, no formation. A surge that adds an ELITE or a pincer would be better.
+- **THE WEAR SHEET IS ONE DRAW FOR EVERY ROOM.** The paths are random per build, so two depths never
+  look alike, but nothing is authored: the paths do not lead to the doors or the dais on purpose.
+- **THE GRIME IS UNIFORM.** Every family gets the same stain at the same strength; a bone wraith and
+  an iron bulwark should not share a roughness curve. Per-family tints are the next step.
+- **THE WIN PANEL IS STILL A BROWN SLAB** and the boon cards are still the dullest thing on it.
+- **THE PARAPET IS STILL A CANVAS** and **STILL NO TOUCH OR GAMEPAD** — both open since R15/R11.
+- **THE CAMERA STILL SWINGS WITH THE CURSOR.** Aiming 3 m away throws the knight to the bottom-right
+  of the frame with the fight off to one side; combat framing is still aim-driven, not fight-driven.
