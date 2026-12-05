@@ -1,105 +1,120 @@
 # golf — NOTES
 
-## Iteration 17 (R14 — FUN & DEPTH: MOON POINTS, HOT STREAK, RANKS)
+## Iteration 18 (R15 — FULL PLAYTHROUGH POLISH: THE CAMERA WAS THE GAME'S PROBLEM)
 
-Focus: difficulty curve, variety, goals, rewards, juice, reasons to replay.
+Focus: start screen -> play -> win/lose -> restart, zero console errors, steady 60 fps,
+every rough edge. 14 screenshots over holes 1/2/4/8/9, aiming, rolling, the hole card,
+the round card, the level select, rush and `?all`.
 
-### The 10 worst problems at the start of this round (from 9 screenshots)
-1. **The round-complete panel had no visible buttons.** 15 scorecard rows pushed
-   PLAY AGAIN / SELECT HOLE / MAIN MENU below 720 px with no scrollbar in sight — the only way
-   out of a finished round was blind scrolling. Same for the level-select BACK button.
-2. **Par was the only goal.** One number per hole, no accumulation across the round, no reason
-   hole 7 mattered more than hole 2, nothing to beat except a best stroke count. Zero pull for
-   "one more round".
-3. **Shards read as traffic cones / candle flames.** A 1.2 m stretched octahedron inside a 2.9 m
-   opaque light cone: the collectible — the one mechanic the whole game is built on — was the
-   ugliest object on every fairway.
-4. **The regolith tiled.** One crater texture at repeat 7 over 460 m: the same ring marched
-   across the whole frame in a grid. The largest area of every screenshot.
-5. **The ball trail was a chain of white pills** (0.15 m additive spheres every 2 cm) that hung
-   in the air after the ball stopped.
-6. **The scorecard showed 15 rows of dashes** after a 5-hole round; the total labelled
-   "15 HOLES" while summing 5.
-7. **Moon dust puffs were 0.1 m near-white additive boxes** — at the gameplay camera distance
-   they read as bright confetti chips scattered on the turf.
-8. **The stroke limit had no moment.** MAX 5 was a static chip; you never felt the wall coming.
-9. **Sound never reacted to how you played** (open since R12): the same blips for an ace and a
-   bogey, no reward escalation.
-10. **The level-select grid clipped its own last row** and the gear row fell off the card.
+### The 10 worst problems at the start of this round
+1. **The camera could not show you the hole you were playing.** `framingDist()` was hard-capped
+   at 8.0 m while the lanes are 10-13 m, so on holes 1, 2, 4 and 9 the pin, the landing green and
+   the loop were simply OFF SCREEN. Hole 4's whole centrepiece (the loop) was cropped at the top.
+2. **The lane ran corner-to-corner.** `laneYaw(pitch, angle * 1.55)` put the lane at 40 deg on
+   screen; a 4 x 12 m lane then projects to an almost SQUARE box, so fitting it in 16:9 left
+   40 % of the frame as empty regolith on BOTH sides. R09 had tried to fix this and R14's
+   multiplier had silently undone it.
+3. **The ball sat at 91 % down the frame**, half of it under the hint bar, on every hole.
+4. **The power readout was bottom-centre** — exactly where the ball is kept — so while you dragged
+   it covered the ball you were aiming.
+5. **The aim line was a faint dusting.** Beads were sized for the old 6.5 m camera; at the correct
+   distance they were 13 px and nearly white on pale mint turf.
+6. **The gear-unlock toast landed on top of every result card's headline** — "NEW GEAR UNLOCKED /
+   MINT COMET" was hiding "HOLE IN ONE!".
+7. **The level select hid 3 of the 15 holes** under a fade with no scrollbar, and nothing on the
+   screen said which hole was the hard part.
+8. **The shard collect pop swelled to 3.2x** — a 0.8 m gem became a 2.6 m faceted potato parked in
+   front of the camera for a third of a second, the biggest object on the hole.
+9. **`PUTTS 0 —`** printed a literal em-dash that read as a rendering bug on every hole.
+10. **The regolith tiled and shouted.** normalScale 0.8 made every crater a hard-rimmed disc and
+    with the camera now framing whole holes the plain filled 50 % of the frame.
 
 ### What changed
-- **MOON POINTS + HOT STREAK (new system, the round's core change).** Every finished hole banks
-  points: ace 1500 / eagle 900 / birdie 550 / par 250 / bogey 110 / worse 45, plus 140 per shard,
-  plus a 200 "clean hole" bonus for no falls. At-or-under-par holes build a STREAK; the multiplier
-  ×1.00→×3.00 (0.25 a hole, capped at 8) applies to everything after it, and one bogey snaps it.
-  HUD chip `MOON PTS` + a pinned **HOT STREAK** pill (multiplier, bar, pulses at 3+); floating
-  `+1,700` / `STREAK ×3` text — dark chips projected 96 px BELOW the event so they rise through
-  empty space instead of dying under the hole title; `resetRun()` on every entry point so a new
-  round/rush/solo starts clean. Rush hides the pts chip so the clock stays the only currency.
-- **RANKS AND A PERSISTENT BEST.** CADET → SURVEYOR → RUNNER → LUNAR ACE → MOON LEGEND, saved in
-  `moongolf-pts`. The round card now opens with a gold rank card (points, NEW BEST, points to the
-  next rank, best streak) above the table; the title screen chip shows best points + rank.
-- **SOUND REACTS TO SCORE.** A streak of 2+ fires a 3-note arpeggio transposed by the streak
-  (up to +12 semitones) with a gold spark burst; a broken streak gets a falling tone.
-- **MODALS REBUILT.** `.card` is a flex column: title fixed, table/grid scrolls in its own area,
-  buttons live in a sticky gradient footer. Level select keeps the gear row and BACK pinned and
-  fades the grid's bottom edge so a clipped row reads as "scroll me". Round card lists only the
-  holes played ("5 PLAYED" + "N UNPLAYED NOT SHOWN"); Tab still shows the whole course.
-- **SHARDS ARE GEMS NOW.** Lathe-built 8-sided cut stone — culet, girdle, crown break, flat table
-  — wide and squat, flat-shaded, brighter emissive/env; the light column is 0.26 opacity and 40%
-  shorter so it anchors the gem instead of swallowing it.
-- **REGOLITH HAS TWO SCALES.** A second crater/ridge layer (different size distribution, repeat
-  2.6, rotated 0.63 rad so the seams never align) sits over the base at 0.62 opacity. The grid
-  march is gone; the plain reads as thrown ground at two magnifications.
-- **TRAIL IS A RIBBON.** 0.05 m beads, tapered, saturated instead of white, and they lerp toward
-  white-gold with `trailHeat` (streak/4) — a hot run literally looks hotter.
-- **STROKE-LIMIT TENSION.** On the second-to-last putt the MAX chip turns pink and reads LAST and
-  a "LAST PUTT — SCORE 5 OR THE HOLE IS PICKED UP" warning fires once with a low tone.
-- **DUST FIXED.** Puffs 0.1 → 0.07 m and cooler (#aebbdd family) so they read as regolith.
+- **CAMERA REWRITTEN (the round's core change).**
+  - `laneYaw` second argument is now `1.10 + (angle - 0.52) * 0.6` instead of `angle * 1.55`.
+    The lane's on-screen angle is `pi/2 - A`, so this lands it at 23-26 deg instead of 40: the
+    lane's bounding box goes from 0.92:1 to 1.5:1 and the fairway reads as a fairway.
+  - `framingDist()` is now the analytic fit of **ball + flag (+ the hole's tall centrepiece)**
+    around a focus placed BETWEEN them, with **two different margins**: the ball gets 0.55 (it can
+    never leave the middle 55 % of the half-height) and the pin/flag/tall mark get 0.90. Cap
+    raised 8.0 -> 16.0 m, travel cap 9.0 -> 16.5. Result: the ball sits at ~77 % down and 45 px
+    across AND the entire hole is in frame on every hole checked.
+  - `aimFocus()` replaces the old hand-tuned "look-ahead" so the focus bias is derived from the
+    ball-pin gap instead of a magic number.
+  - `S.tallMark`: the tallest authored point within 4 m of the cup is now included in the fit, so
+    hole 4's loop and hole 9's gantry are no longer cropped.
+  - The establishing shot is now centred on the HOLE (tee lerped 0.5 to the cup, not 0.25).
+- **AIM LINE RESIZED AND RE-SATURATED** for the new camera distance: 0.26 -> 0.40 m beads,
+  scale 0.72 -> 0.90, white lerp 0.62 -> 0.34. It is now a clear dotted ribbon from ball to
+  landing ring at every power.
+- **POWER READOUT DOCKED BOTTOM-LEFT**, clear of the ball, the aim line and the pin.
+- **GEAR TOAST** moved above the hint bar in play and to the top strip while a modal is open.
+- **LEVEL SELECT IS 5 x 3** (`minmax(0,1fr)` + `min-width:0` so the tip text cannot blow out the
+  columns) — all 15 holes fit above the gear row with no scrolling, and each tile now carries a
+  difficulty bar (index^1.15 + par) so the curve is visible before you commit a round.
+- **SHARD POP COLLAPSES** instead of swelling: `(1 + 0.55k)(1 - k^2)`, so it swells a little then
+  vanishes into the burst.
+- **REGOLITH CALMED**: normalScale 0.8 -> 0.38, second crater layer 0.62 -> 0.34 opacity. Same
+  albedo and light as R10, far less wallpaper.
+- **`PUTTS` em-dash removed** — the chip is just `PUTTS 0` before the first stroke.
 
 ### Verified
-Zero console errors on the menu, `#all`, `?rush`, `?aim`, `?sink`, `?win`, `#hole1/8`, the level
-select, the scorecard, tee-off, drag-aim, a full putt and a hole-in-one. 12 screenshots.
+Zero console errors on the menu, `?all`, `?rush`, `?win`, `?levels`, `?hole1/2/4/8/9/13`,
+`?hole1&aim`, tee-off, drag-aim, a full putt, a shard collect and the hole card. 60 fps reported
+by the page's own counter during a roll.
 
 ### Still weak (honest — the next round starts here)
-1. **The difficulty curve is still unmeasured.** Pars 2,3,3,3,4,3,4,4,4,4,4,5,4,5,5 were never
-   validated by play; hole 1 is still a formality and nothing signals "this is the hard part".
-   A per-hole difficulty rating on the level-select tile + tuned pars is the next job.
-2. **The near regolith still has a faint repeat** in the mid-ground; a shader blend of two
-   samples (or a third, finer layer) is the real fix.
-3. **Camera composition per hole is still authored by hand and sometimes bad**: on holes 1, 2 and
-   8 a third of the frame is empty void because the lane runs corner-to-corner. An auto-fit that
-   frames ball+pin+obstacles would fix all of them at once.
-4. **No hole overview on load.** The establishing pull is short and does not show the whole hole,
-   so a new hole never gets its "oh, that's the problem" moment.
-5. **The pink platform rim is still one flat slab** on the near side of every hole.
-6. **Streak points are not shown in SHARD RUSH** (hidden to avoid two currencies) — rush could
-   instead fold the streak into its own multiplier.
-7. **Floating text is DOM, not world-space**, so it can land over the HUD on a deep camera.
-8. **The Earth is still partly behind the HUD card** on wide holes and reads as a dark blue ball
-   at the top of the frame.
-9. **No per-hole best in the round card** — you cannot see "you beat your best here" mid-round.
-10. **Shard placement is algorithmic**, so on tight lanes a gem can sit exactly on the only line
-    to the cup; a min-distance-from-line constraint is wanted.
+1. **Composition is still not great, it is just no longer broken.** With the whole hole in frame
+   the lane occupies a vertical band and the left and right thirds are regolith on every hole.
+   The real fix is per-hole *camera yaw and pitch authored against the new geometry* (or a fit
+   that includes the course bounds, not just ball+pin), plus letting the camera drift/slide between
+   holes so the picture is not the same every time.
+2. **The ball is small and grey.** At 8-11 m it is ~45 px and reads as a pebble on the green. It
+   needs either a brighter/skinned material at distance or a persistent screen-space halo.
+3. **The regolith is calmer but still the largest area of every frame** and still has a visible
+   repeat in the near mid-ground. A shader that blends three samples, or simply pulling the horizon
+   in and filling the sides with something (rings, dust plumes, a second smaller course) would do
+   more than any texture tweak.
+4. **Dust and shard bursts are still box chips** (`particleSystem` uses BoxGeometry). They read as
+   paper confetti on the turf, not regolith. Two systems are wanted: soft round sprites for dust,
+   boxes kept only for the sink confetti.
+5. **The travel camera crops the flag** on long holes: the fit is evaluated at the ball, so the
+   far end leaves the top while the ball rolls. A pin marker exists but is only drawn when the pin
+   is fully off frame, so "half the flag is cut" has no indicator.
+6. **The round card still shows `0 MOON PTS` for a fake under-par round** (`?win` sets scores
+   without banking points) — and more importantly nothing tells you *why* you lost points.
+7. **No hole overview beyond the 1.7 s pull**, and no mini-map, so a 13 m hole with two platforms
+   still takes a few strokes to understand.
+8. **Floating text is DOM**, so it can still land over the HUD on a deep camera.
+9. **The Earth is still clipped by the HUD card** on wide holes.
+10. **Difficulty is unmeasured.** The new tile bar is a formula, not playtested data; pars and
+    obstacle placement have still never been validated by an actual playthrough.
+
+## Iteration 17 (R14 — MOON POINTS, HOT STREAK, RANKS)
+
+Points per finished hole (ace 1500 ... bogey 45) + 140/shard + 200 clean-hole bonus, a HOT STREAK
+multiplier x1.00-3.00 that a bogey snaps, 5 ranks saved in `moongolf-pts`, sound that reacts to the
+streak, modals rebuilt as title + scrolling body + sticky footer, shards rebuilt as lathe-cut gems,
+regolith given a second crater scale, the trail turned into a tapered ribbon that heats with the
+streak, and a LAST-PUTT warning on the second-to-last stroke.
 
 ## Iteration 16 (R12 — ART DIRECTION / LIGHTING PASS)
 
-Contrast rebuilt: exposure 1.14→0.98, hemi/bounce/rim cut, bloom re-tuned as highlight-only
-(threshold 1.12), grade deepened, turf darkened to #6ed2a5, two procedural mountain rings on the
-horizon, regolith rebuilt on a power-law crater distribution, Earth 1.7x, aim line rebuilt as
-arc-length beads with a hairline contour, shards smaller and cooler, HUD turned into frosted glass.
+Contrast rebuilt: exposure 1.14->0.98, hemi/bounce/rim cut, bloom as highlight-only, grade
+deepened, two procedural mountain rings, regolith on a power-law crater distribution, Earth 1.7x,
+aim line as arc-length beads, HUD as frosted glass.
 
 ## Iteration 15 (R11 — CAMERA + WORLD BRIGHTNESS)
 
-Camera rewritten around the ball (`framingDist()` 5.2-8.0 m), pin chevron when the pin is off
-frame, establishing pull 2.4 s→1.7 s; world relit from night to daylight.
+Camera rewritten around the ball, pin chevron when the pin is off frame, world relit from night to
+daylight.
 
 ## History (earlier rounds, summarised)
 
 - **R10** — full playthrough polish: ghost comet, aim contrast, end-card loop closed, scorecard
   par fixed, level select fits, camera cap.
-- **R09** — camera, hazard legibility, rush depth: authored pitch, lane angle x1.55, Earth
-  anchored in screen space, real rift geometry, rush clock economy + ranks + top-5 board.
+- **R09** — camera, hazard legibility, rush depth: authored pitch, lane angle, Earth anchored in
+  screen space, real rift geometry, rush clock economy + ranks + top-5 board.
 - **R08** — new content: SHARD RUSH mode, jet vent, rogue pod drifter, rifts, holes 10-12.
 - **R07** — art direction: grade pass, faceted crystals, light masts, crater relief, mow bands.
 - **R06** — controls and the first ten seconds: honest REACHES readout, camera ceilings.
