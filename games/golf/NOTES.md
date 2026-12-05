@@ -1,90 +1,95 @@
 # golf — NOTES
 
-## Iteration 30 (R26 — bugs, controls, camera and game feel)
+## Iteration 31 (R27 — art direction: value, materials, ground, effects)
 
-Brief: make it responsive and satisfying in the first ten seconds; fix anything janky. I played it
-properly (22 frames: menu, tee-off, drag-aim, a real mouse putt, the roll, holes 1/4/10/13/16/21,
-the sink, the scorecard, the level grid, Shard Rush, the round card, Q/E orbit, R, Tab, Esc, M).
+Brief: visual quality only — lighting, materials, colour, composition, effects, HUD; nothing may
+look placeholder. Played it properly (15 frames: menu, tee-off, a real mouse drag putt, the roll and
+shard pick-up, holes 1/9/13/21, the sink, the result banner, the scorecard, the level grid, Rush).
 
 ### The 10 worst problems at the start of this round
-1. **Near-black navy "paper scraps" all over the plain.** Every single frame had 5-10 dark angular
-   shapes lying on bright regolith at 86-206 m. They read as holes in the ground / a rendering
-   bug — the single most artifact-looking thing in the game.
-2. **The title-screen Earth was a grey-olive disc** while the in-game one was a blue marble
-   (open since R24). Biggest piece of art on the first screen, and it did not pay.
-3. **The level-select grid sliced holes 19-21 in half.** 21 holes in 6 columns = 4 rows; the
-   fourth row was cut by the gear strip and the scroll fade made it look broken.
-4. **Modals stacked.** openScorecard() closed the level grid but nothing else did: the scorecard
-   sat on top of SELECT HOLE, and Shard Rush started its clock *behind* the round card.
-5. **A hole could load with a modal still up** (number keys after opening the grid) so `paused`
-   stayed true and the game rendered but ate every input.
-6. **No speed feedback at all** (open since R23). A 13 m/s putt and a 3 m/s tap-out looked
-   identically slow; the trail was the only cue and it is 40 px at the play camera.
-7. **The bunkers were flat beige stickers** — one alpha-faded plane, no edge, no depth (open since
-   R22). They read as paint on the green, not as traps.
-8. **The "your turn" pop ring grew to 3.5 m** — a 300 px white halo that swallowed the ball and
-   the line you were reading, exactly when you needed to read it.
-9. **Hole 21 still had no subject** — pin a 12 px flag at the top edge, ball at the bottom edge,
-   six mechanics at one scale, everything one washed mint value.
-10. **The roll still has no dust at play distance**, and the mid-ground now reads as an empty pale
-    sheet where the rocks used to be.
+1. **The regolith was a mottled lavender sheet.** Two overlay layers painted big DARK ovals (maria
+   0.34, the "big ring" layer 0.40), so the plain carried a field of soft dark stains reading as
+   mould / water damage in every single frame.
+2. **Giant pale DOUGHNUTS lay on the plain.** The mid-ground "impact rim" was a raised lathe annulus
+   with nothing inside it and a bright albedo — at every play distance it drew a 20-40 m inflatable
+   ring. The most asset-pack-looking shape in the game.
+3. **Turf and regolith were the same value.** #68c99d under a 3.7 sun + 1.18 hemi + 1.17 exposure
+   clips to near-white, so the fairway had no silhouette and two thirds of every frame was one flat
+   pale field.
+4. **The bunkers were fried eggs.** A cream disc fading to nothing at the rim, a fat torus doughnut
+   for a lip, 0.22-alpha ripples: bright blob, dark ring, no boundary, no depth.
+5. **Every particle was a hard-edged BOX.** The moon dust was 240 tiny additive white squares
+   scattered over the fairway — paper litter, not dust, and no atmosphere at all.
+6. **The celebration was a wide shot of nothing.** 8.7 m at the hole's own steep pitch made the cup
+   30 px in a frame two thirds regolith, and the confetti drifted across the SKY instead of out of
+   the hole. The result word was also misspelled **"EAGIE"**.
+7. **The hole-intro toast duplicated the HUD card** word for word ("HOLE 13 · AIRLOCK / PAR 4" 200 px
+   from a card that says exactly that) for the first 1.5 s of every hole.
+8. **Every lamp pylon read as a small grey TRAFFIC CONE** on the fairway — a dark metal cone shade
+   against a bright plain.
+9. **The horizon was one paper cut-out.** Two ridge bands at nearly the same value, no aerial
+   perspective: a flat purple sticker with a hard seam into the plain.
+10. **The mid-ground boulders were BRIGHTER than the ground** (0x807e99/0x9b99b0 on a pale plain), so
+    they read as pale paper folds lying ON the regolith. And the menu footer was 10.5 px at #7f8fb5
+    — unreadable, looked like a rendering fault.
 
 ### What changed
-- **THE HORIZON ROCKS ARE LIT STONE NOW (problem 1).** A *second* rockMat — declared inside the
-  island builder at 0x5c5772 with envMapIntensity 0.4 — was never touched by R17 or R25, so 34
-  clusters of flat-shaded boulders stayed near-black on a plain that is now ~0xdad8e6. They are
-  0xa9a6bd with env 0.85, fog and a small emissive floor. Aerial perspective is the real answer:
-  distant stone on a lit plain is *lighter* than near stone. Found by hiding every InstancedMesh
-  and watching the dark shapes stay — they were never mid-ground geometry at all.
-- **THE EARTH IS CLEAR OF THE SCRIM (problem 2).** The planet is anchored to the live camera basis
-  every frame at NDC x = -0.19 — exactly where the #start 100deg gradient is still
-  rgba(6,5,20,.58). On the menu it now slides right to +0.30 (screen x ~62 %, scrim under 12 %)
-  and the gradient falls off sooner (.86 at 24 %, .50 at 40 %, .10 at 54 %, 0 at 68 %). Same blue
-  marble on both screens; the first screen finally pays.
-- **ONE PANEL AT A TIME, FROM BOTH SIDES (problems 4, 5).** New closeAllModals(), called by
-  openLevels(), openScorecard(), loadHole() and startRush(). Verified: scorecard then grid then
-  hole 4 leaves paused:false, and Shard Rush from the round card runs with no panel over it.
-- **SELECT HOLE IS 7 x 3 (problem 3).** Seven columns is exactly three rows for 21 holes: the
-  whole course fits above the fold, nothing clipped, no scrollbar to discover.
-- **SPEED STREAKS (problem 6).** New uSpeed uniform on the grade pass: 64 hashed angular sectors,
-  thin inward-travelling dashes confined to the outer band, plus a 9 % edge pull-in. Driven by real
-  ball speed (ramps 4-12 m/s, eases out over ~0.25 s). The first attempt was a soft wide wedge that
-  read as a lens flare; thin + sharp + outer-only reads as motion.
-- **BUNKERS HAVE VOLUME (problem 7).** A squashed sand-coloured torus berm around a sunk sand
-  disc, an inner shadow ring where sand meets lip, and the old additive rim light kept at 0.15 as
-  a highlight. They now read as depressions in the green from every angle.
-- **THE READY POP IS 2.5 m, NOT 3.5 m (problem 8)** at 0.26 alpha.
+- **THE PLAIN IS A DUSTY SHEET (1, 2).** Both dark-oval layers gone: the big-ring layer is back to
+  interior-only shading at 0.075, the maria are six huge 0.13 patches at 0.20, and the 300 hard
+  0.50-alpha pits in the base map are 190 smaller 0.30 ones. Relief now comes from GEOMETRY — the
+  rim is a tight low bowl (peak at 0.54 r) with a dark graded FLOOR disc at 1.24 r filling it.
+- **THE VALUE LADDER IS FIXED (3, 10).** Turf #68c99d → **#4fb98d** with 0.20 mow bands (they
+  mipmapped away at 0.11); regolith albedo 0xdad8e6 → **0xc3bfd6**; boulders → **0x5f5b78 /
+  0x7b7794**, env 0.42. Fairway → stone → regolith → sky are now four distinct steps.
+- **BUNKERS ARE BOWLS (4).** A lathe berm (turf level outside, dropping to the sand) replaces the
+  torus; the sand is a HARD-edged circle on a gradual lunar grey-cream ramp; ripples at half
+  strength; pebbles moved onto the outer apron.
+- **DUST IS DUST (5).** `particleSystem()` grew a `soft` mode — a camera-facing quad with a gaussian
+  alpha at 0.42 opacity. Puffs are 0.55 m billboards that swell and fade, sand has its own warm
+  palette. The drive-off puff is halved so it stops blowing out into the ball's glow.
+- **THE SINK IS A HERO SHOT (6).** 8.7 m/steep → **6.6 m at pitch 0.33**; a tight confetti FOUNTAIN
+  out of the cup (chips 0.19 → 0.115 m); sink rings 5 m → 3.4 m at 0.42; light pillar 0.5/6 m →
+  0.30/4.2 m so they stop eating the cup. "EAGIE" → "EAGLE" in both places.
+- **THE TOAST IS NOW A GOAL (7):** "SINK IN 7 · BANK 3 SHARDS / PAR 4 · 2 FOR THREE STARS".
+- **THE PYLONS ARE LAMPS (8):** cream ceramic reflector with the lamp's own colour glowing inside.
+- **THE SKYLINE HAS DEPTH (9):** three bands on an aerial-perspective ramp — pale/cool at 222 m, mid
+  at 206 m, deep/warm at 178 m — each hazier at its base.
+- **"MEDAL ★★★" before the first putt is now "TARGET PAR ★★★" (10).** The menu footer is 12 px at
+  #b9c8e8 on its own frosted chip.
 
 ### Still weak (honest — the next round starts here)
-1. **Hole 21 was not touched** (problem 9). Still visual noise, still a 12 px pin at the top edge.
-   It needs a rebuild: fewer mechanics, a bigger pin beacon, value separation between the far and
-   near green.
-2. **The roll dust is still invisible at the play camera** (problem 10). The R24 spray is coded but
-   the chips are too small; it needs real puffs (0.4-0.8 m soft sprites) or removing.
-3. **The mid-ground is now too pale.** Fixing the black rocks swung the other way — at 20-60 m the
-   boulders nearly vanish into the plain, so the annulus is close to empty again. They need a
-   *value* step from the regolith, not a colour change: slightly darker plus a stronger contact
-   shadow, or a rim-light pass.
-4. **Framing still leaves 25-40 % of the frame as empty regolith** on holes 13/16/21 (and the
-   bottom-left on hole 1). The fit is ball+flag at a 0.90 margin; the answer is a foreground anchor
-   (a lit mast or a rock cluster inside the near wedge), not a tighter fit.
-5. **Turf is still flat** (open since R22). The texture has mow bands and speckle but they mipmap
-   away at the play camera.
-6. **No new mechanic or hole this round** — content is still the 21 holes that landed by R23.
-7. **Nobody has played a full 21-hole round end to end.** Every sink test still uses __M.sink();
-   the stroke-cap pick-up path and the real end-of-round card are unverified since R23.
-8. **"HOLE 1 - FIRST TOUCH" duplicates the HUD card** for the first 1.5 s of every hole.
-9. **No daily seed, no modifiers, no fail state beyond the stroke cap.** "One more try" is still
-   carried only by the personal best and the rush clock.
-10. **The pylon light cones still have a visible silhouette** where they meet the turf (R25).
+1. **25-40 % of every frame is still empty regolith** (holes 13/16/21, top-right on 1/9). The plain
+   is clean now, which makes the emptiness MORE visible. It needs a foreground anchor (a lit mast or
+   a rock cluster inside the near wedge) or a tighter fit — not more texture.
+2. **The floating greens are appliances.** The upper platform on hole 9 is a box with a pale lid: a
+   fridge. The hull plating does not read at that distance.
+3. **The Earth is a pale washed ball** — more moon than "big pastel Earth" — and on the menu it is
+   the biggest art asset on screen. It wants deeper oceans, whiter clouds and a limb.
+4. **The regolith is clean but flat** at 40-120 m; the pebble field does not read there and the
+   annulus is again nearly empty. It needs a VALUE step (darker near, hazier far).
+5. **The turf stripes may now be too strong** on short platforms (hole 1 shows 5 bands over 12 m).
+6. **The pylon heads bloom into white blobs**; the bloom threshold (1.12) is low enough to eat them.
+7. **No new mechanic, hole or content** — still the 21 holes that landed by R23.
+8. **Nobody has played a full 21-hole round end to end**; every sink test still uses `__M.sink()`.
+9. **No daily seed, no modifiers, no fail state beyond the stroke cap.**
+10. **The scorecard and level-select panels are still plain tables** — readable, but the least
+    art-directed surfaces left in the game.
+
+## Iteration 30 (R26 — bugs, controls, camera and game feel)
+R26 fixed the near-black "paper scrap" rocks (a second rockMat that no earlier pass had touched),
+anchored the Earth out from under the menu scrim, made SELECT HOLE 7x3 so 21 holes fit above the
+fold, made every modal close every other one, added speed streaks driven by real ball speed, gave
+the bunkers a berm, and shrank the "your turn" pop ring. Its own honest list — hole 21 needs a
+rebuild, the roll dust is invisible at the play camera, the mid-ground is too pale, framing leaves
+25-40 % empty, turf is flat — is what R27 attacked (1, 3, 5 and the dust are now done; framing and
+hole 21 are not).
 
 ## Iteration 29 (R25 — full playthrough polish)
-17 frames. Fixed: the world was still NIGHT after R24 (real daylight pass on regolith, boulders,
-hull plating, hemi fill, fog, exposure); the scorecard showed 16 of 21 holes (rebuilt as two
-columns); the camera went claustrophobic near the pin and the roll/aim branches disagreed on
-distance; the HOT STREAK pill and the rush clock sat on top of the HUD card and the pip strip
-(HUD height is now measured); "MEDAL 3 stars" before the first putt; the black ring on the ball;
-pale bubble trail beads; grey locked gear and a ghost-text message fade.
+17 frames. The world was still NIGHT after R24: real daylight pass on regolith, boulders, hull
+plating, hemi fill, fog and exposure. Also the scorecard showed 16 of 21 holes (now two columns),
+the camera went claustrophobic near the pin, the HOT STREAK pill sat on the HUD card (HUD height is
+now measured), "MEDAL 3 stars" appeared before the first putt, the black ring on the ball, pale
+bubble trail beads, grey locked gear.
 
 ## Iteration 28 (R24 — light, HUD, camera, juice, scorecard)
 Exposure/fill lift, a full 21-row scorecard, a pin-following camera ceiling, stretched trail beads
