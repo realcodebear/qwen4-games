@@ -58,45 +58,77 @@ an explicit NDC box), HUD toast column replacing world-space objective text, end
 10. **A lost beach still printed "+300 pts"** next to every unearned goal row, and leaving the end
     card for the beach board left the island shoved sideways behind the grid.
 
-### What changed
-- **Objectives are silent until they are actually lost** (`resetObjectives` marks already-true goals
-  as achieved with no fanfare). The HUD chip still shows them green; only a real drop-and-recover
-  toasts. Zero false celebrations in the first second.
-- **`ghostFresh` flag**: the ghost tower, footprint and range ring only draw after a real pointermove,
-  and a placement clears it. No stale red arc, ever.
-- **End screen is now a side panel** (`#end` is a left column: card over a row of buttons) and
-  `updateEndCamera` slides the island to the right two thirds via a new **horizontal view offset**
-  (`setViewOff(x,y)` — `setLift` is now `setViewOff(0,y)`). The defended castle, the crabs and the
-  win confetti are all visible behind the panel. Card narrowed to 474 px, type rescaled to fit.
-- **Title screen rebuilt as a poster**: title, ONE line of promise, three numbered step chips, a big
-  pulsing PLAY, a progress line (stars / points / next beach, or the content counts on a fresh save)
-  and one thin key line. Menu camera pushed the island down and right so the type owns the middle.
-- **Damage numbers**: 22px/900 weight, 4.5px dark outline, a scale pop on spawn, and a colour per
-  weapon (cannon cream, mortar orange, sun ray gold, trap green, tidal blue); big hits print 1.25x.
-- **Wave telegraph**: the spawn plan is rolled when the build phase starts (`planFor()`/`makePlan()`,
-  reused by `startWave` so it is truthful). Every hole the wave will use glows amber, brighter with
-  more foes, then goes **red and rattles for the last 4 s** with rising ticks and the countdown pill
-  turning hot (`.urgent`). Now you can choose where to wall.
-- **Placement rejection has punctuation**: red ring + sand puff + shake .16 + a big "BLOCKED";
-  not enough shells gets a gold ring and "NEED n".
-- **Camera**: zoom range widened to .58-1.22 (a real 2x spread), focus drift halved to .16.
-- **Separation** radius x1.3 and push 1.15 — packs spread instead of stacking.
-- Loss card says "not earned" (dimmed) instead of promising points; the loop only runs the end camera
-  while the end card is actually up, so the beach board is never framed wrong.
-- Verified headless: menu, level board, build, four beaches of combat, draft, pause, win, lose,
-  retry — **zero console errors**, 60 fps, 300-490 draw calls.
+### What changed (short form)
+Objectives silent until actually lost (no frame-one fake toasts); `ghostFresh` kills the stale red
+range ring; the end screen became a **left side panel** with a horizontal view offset so the
+defended island and confetti stay visible; the title became a poster (promise + 3 step chips +
+progress); damage numbers got 22px/900 weight, a dark outline and a colour per weapon; the wave
+spawn plan is rolled at build time so the burrows **telegraph** in amber then rattle red for the
+last 4 s; rejected placements get a ring + puff + "BLOCKED" / "NEED n"; zoom range widened to
+.58-1.22 and focus drift halved; foe separation radius x1.3 / push 1.15.
 
-### Still weak (honest list for round 17)
-- **Draw calls are still 300-490.** Nothing was instanced or merged this round; the foe/tower merge
-  promise from R11/R12 is still unkept and is the biggest perf win left.
-- **Tower silhouettes are still similar at a glance** (mortar vs bucket vs sun ray). No hats/flags/
-  pennants were added this round — it is the clearest remaining readability win.
-- **Jellies, medics and hoppers are still low-contrast** on pale sand; they need a darker rim or a
-  stronger contact shadow, not a camera change.
-- **The hint pill still sits dead centre over the island** during the build phase, and the level
-  banner + sub pill still overlap the far shore.
-- **No per-beach objectives** (the same 3-5 chips on every beach) and **no music change** with the
-  fight — the ambience bed is static.
-- **The end camera has no transition polish**: the panel pops in while the camera is still sliding.
-- **No hover highlight on an existing tower** before you click it (only a cursor change), and no
-  keyboard placement — clicking is the only way to build.
+## Round 17 (this round) — ART DIRECTION PASS: WATER, LIGHT, COMPOSITION
+### The 10 worst things seen at the start of the round (14 screenshots)
+1. **The sea was fog, not water.** Wide `pow(x,3)` swell bands plus whitecaps at a 0.86 threshold
+   and 0.42 strength painted huge soft white clouds over the whole mid-distance ocean. With both
+   surf ribbons hidden the streaks were still there — they were in the sea shader itself.
+2. **The beach was a cookie dropped in milk.** The sea plane sat 86% opaque right over the sand, so
+   the terrain's hand-painted wet-sand band, trough and swash film were all 86% hidden. The coast
+   read as a hard cream cut with no surf, especially on the near shore.
+3. **The title screen key line was unreadable mush** — one `<p>` of inline `<kbd>` tags with nbsp
+   separators overflowed and the chips collided ("Elick place · select").
+4. **The menu island was cropped**: camera at d=29 with a 250 px lift cut the beach in half at the
+   bottom of the frame and hid the castle behind the PLAY button.
+5. **The whole frame was one value.** Pale cyan water, cream sand, white castle, pale HUD — no warm
+   light, no cool shadow, no grade. It read as a tech demo, not a game.
+6. **The six towers were interchangeable blobs.** At gameplay zoom a bucket cannon, a mortar and a
+   sun ray are three small blue/beige shapes; nothing distinguished them from across the island.
+7. **Nothing was grounded.** Towers and foes had no contact shadow, so they looked pasted onto the
+   sand (only the castle had one).
+8. **The end camera cut the celebration off.** d=35 pushed the island past the bottom and right
+   edges, so the win confetti fell outside the frame.
+9. **The hint pill sat dead centre of the island** during the build phase, right over the castle.
+10. **The surf ribbon tiles were 30 world units wide**, so the "lace" was a ring of 1.5-metre white
+    clouds instead of foam.
+
+### What changed
+- **Sea shader retuned** (the single biggest visual win): deeper, more saturated depth ramp (bright
+  aqua shelf → reef line → deep blue horizon), swell reduced to narrow high-exponent crest *lines*
+  instead of soft bands, whitecaps raised to a 0.955 threshold on 2.4x noise and cut to specks.
+- **Torn surf edge**: the breakers now have a hard wet front cut by two octaves of angular noise
+  plus a lacy landward tail, and the permanent waterline lace got a second noise octave. The wash
+  film was narrowed from 1.9 to 1.05 so it stopped milking the lagoon.
+- **The water fades out over the dry sand** (`alpha = smoothstep(-1.5,0.55,sh)`) so the painted
+  wet-sand band, trough and swash are finally visible; the coast reads as a beach again.
+- **Surf ribbons rebuilt**: 420 small dense lace speckles instead of 170 fat blobs, 24-30 tiles
+  around the coast instead of 4, wider and fully opaque inner band.
+- **Global CSS grade** (`#grade`, soft-light warm top-left / cool deep-blue bottom-right) plus a
+  rewritten vignette: warm key light, cool shadow, unified palette, zero render cost.
+- **Tower identity pennants**: every tower now carries a painted triangular pennant at its own
+  height and colour (blue bucket, red mortar, gold sun ray, orange trap, pink parasol, tan wall)
+  on a waving pole, so you can read the board at a glance.
+- **Contact shadow discs** under every tower (soft radial, 0.30 alpha) so nothing floats.
+- **Menu rebuilt as a real poster**: type anchored to the top with a soft bottom scrim, key hints
+  are now seven self-contained glass pills in a wrapping row, camera pulled back to d=34 / -152 px
+  so the whole island and the castle sit unobstructed in the bottom half.
+- **End camera pulled back to d=43** — the defended island, the surf and the confetti all fit.
+- **Hint pill moved** to just above the build bar over the empty near sand.
+- Verified headless: menu, beach board, build, real click-to-place flow, pause/resume, combat,
+  win — **zero console errors**, 60 fps, 179-311 draw calls.
+
+### Still weak (honest list for round 18)
+- **Draw calls 180-310 but nothing is instanced.** The foe/tower merge is still unkept since R11.
+- **The sand is still one flat tan value** with a repeating 52x speckle. It needs large-scale
+  colour breaks (shell hash, seaweed litter, darker damp patches) and stronger dune shading; the
+  beach reads as a smooth pancake at gameplay zoom.
+- **The near shore still has weak surf** — the far side reads well, the bottom edge is a soft
+  gradient. The ribbon may need to ride the terrain further inland, or a second foam ring.
+- **Foes have no contact shadow and jellies/medics/hoppers are still low-contrast** on pale sand.
+- **Damage numbers still read grey in shots** despite the R16 stroke — verify the stroke actually
+  paints in Chrome before trusting it; consider a solid dark plate behind the digits.
+- **Build-spot rings are flat cyan circles** that look debug-ish on the sand; they want a soft
+  sand-coloured pad with a glowing rim instead.
+- **Draft card icons are still generic emoji-in-a-circle** (cup / plus / %), not perk art.
+- **No per-beach objectives**, no music change with the fight, and the end-card panel pops in while
+  the camera is still sliding.
+- **No hover highlight on an existing tower** and no keyboard placement.
