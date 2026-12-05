@@ -37,75 +37,74 @@ banks (3 hull hearts). Clean runs stack a x1->x5 score multiplier.
 - Camera: one code path with a `dm` (demo/menu) branch. In play it is a **low chase cam at y≈3.8-4.1**,
   i.e. just under the gate banners, 8.9-10 m behind. `G.slowmo` gives death/finish slow motion.
 
-## Rounds 1-5 (condensed)
+## Rounds 1-6 (condensed)
 1. Bugs/feel: menu on boot, start banner, stroke rhythm pads, foam collars, progress readout,
    GET READY->GO, camera on bends, readable gates, slow-mo win/lose.
-2. Art overhaul: water rewritten as a shader, real whitewater, 10-point bank profile + ground texture,
+2. Art overhaul: water rewritten as a shader, real whitewater, bank profile + ground texture,
    tree silhouettes, sky shader, bloom + grade, raft/crew rebuild, arched gates, themed HUD.
 3. Content: 3 new rivers, drifting logs, kicker waves + star arcs, supply crates, whirlpool capsize,
    warmer dawn/sunset, per-level canyon factor, boulder belt, camera raised.
 4. Depth: Gauntlet mode, gates refill the clock, x1->x5 multiplier, PERFECT gates, procedural music,
    rapids in sections, best time + NEW RECORD, FOV kick on impacts.
-5. Playthrough polish: menu card fits the viewport, raft/camera scale, water shading balance, streak
-   whitewater, dark wet logs, bank strata, storm desaturated, CHAIN chip + teach pop, touch pads +
-   sound button, slow-motion death cam with the hazard named on the panel.
+5. Playthrough polish: menu card fits, raft/camera scale, water shading balance, streak whitewater,
+   dark wet logs, bank strata, storm desaturated, CHAIN chip + teach pop, touch pads + sound button,
+   slow-motion death cam with the hazard named on the panel.
+6. Camera/framing/HUD: chase cam lowered to y≈3.8 so it stops flying through the gate arch (banners
+   raised to 5.1), raft made bigger in frame, decor pushed out of the camera corridor, first gate moved
+   to z=56, two instanced distant ridge layers, HUD re-laid out (pads in the corners, boost bar alone
+   at the bottom), `#bigpop` call-outs, bank grinding turned into a spring, water/albedo retune,
+   capsized raft lightened so it still reads.
 
-## Round 6 (this round) — camera, framing, HUD and the first ten seconds
-Shot 20+ frames first (menu, GET READY, first strokes, gate pass, capsize, whirl, night, storm,
-gauntlet, win, lose, R-restart, real keyboard). The 10 worst problems and the fixes:
-1. **The camera flew straight through the gate arch** — a yellow tube and a pennant filled the whole
-   screen for ~0.3 s on every gate. The chase cam sat at y≈5.9, exactly in the banner/pennant band.
-   -> camera height is now a single `camY` (≈3.8-4.1, no hidden `+1.2`) and the gate banner, pennants
-   and night lamps were raised to y 5.1-5.75 so the camera passes cleanly underneath.
-2. **The raft was small, low and half off-screen.** The old camera was `dist 11.2 / hgt 5.35 +1.2`.
-   -> `dist 8.9 + spd*0.10`, `camY 3.8 + spd*0.022`, look-ahead raised to 26 m. The raft now fills the
-   lower third and the paddles read; the horizon still has room for the river.
-3. **Trees and boulders 2.6-4 m from the waterline were 3x the raft** and sat inside the camera
-   corridor, so a canopy filled half the frame. -> decor belt pushed to `HW+5.5..HW+28`, tree scale cut
-   ~35%, bank boulders moved out and shrunk, and two smaller shrub belts added close in so the shore is
-   not bare. Nothing large is ever inside ~9 m of the camera path now.
-4. **The first 12 seconds of every level were empty water** — first rock at z=60, first gate at z=106,
-   first boost pad at z=90. -> first gate at z=56 (~5 s in), three rocks seeded from z=30, and a
-   guaranteed current-boost pad at z=30-38. The run now has something to grab immediately.
-5. **The canyon wall ended in a hard straight edge against the sky** and read as a paper cutout.
-   -> two instanced cone ridge layers at 104-260 m, hazed toward the sky colour, every 26 m on both
-   sides. The wall now has distant mountains behind it in every weather.
-6. **The HUD was a mess of overlaps**: the D pad sat under the SOUND chip, the boost bar was hidden
-   behind the hint strip, the CHAIN chip was a dim orphan under the hearts and the progress bar was a
-   10 px grey line with no readout. -> pads moved to the bottom corners (68 px, pointer targets),
-   boost bar alone at bottom centre, SOUND moved to the top right, CHAIN to the left column under
-   GATES, progress bar 420x15 with live gate ticks and a `27 / 430 m` readout, and the hint strip
-   moved under the bar and auto-fades after 9 s.
-7. **Nothing loud happened on a gate, big air or a capsize.** -> new `#bigpop` centred call-out
-   (PERFECT! / GATE +3s / BIG AIR! / CAPSIZE!) with a spring scale animation on top of the existing
-   float text and ring burst.
-8. **Grinding a bank was a dead end** — the raft stuck to the wall, lost all speed and only played a
-   scrape sound. -> the bank is now a spring: it kicks you back into the current
-   (`vx -= sign*7.5`), keeps a little speed, sprays gravel and shows a pulsing `! BANK!` chip.
-9. **The water was a flat pastel sheet** with white paper-cloud foam patches around every rock.
-   -> depth ramp retuned to a real smoothstep, albedo contrast up (`0.46+streak*1.06`), brighter
-   scrolling downstream current lines, foam-decal collars shrunk 5.2->3.5 and opacity 0.75->0.40,
-   rapids patches tinted and dropped to 0.24, wake trail widened and cut to 0.20 so it reads as a
-   trail instead of two dashed stripes.
-10. **A capsized raft was an invisible black crescent** (roll 90°, near-black `raftDark`, and the
-    crew/paddle spun away in yaw). -> `raftDark` lightened to a wet grey, roll target 62° with a
-    smaller yaw offset and a lower seat so the tube, the crew and the paddle all still read, plus a
-    continuous churn of foam while you mash.
-Also: `#all` menu re-verified at 1280x720, 58-60 fps on storm/night/gauntlet, zero console errors.
+## Round 7 (this round) — art direction pass: gorge, light, colour, effects
+10 problems found by shooting the game (menu, first 10 s, gate, kicker, capsize, storm, night, gauntlet)
+and the fixes:
+1. **The kicker wave was a translucent white glass box** floating in the river — the single most
+   debug-looking thing in the game. -> `texRamp` repainted as opaque standing water (deep teal at the
+   foot, churning foam only in the top fifth, dark vertical grooves), `MAT.ramp` made opaque/non-additive,
+   the orange lip bar turned into a white foam roll, two additive foam aprons added at the foot and the
+   spill, and the wave now throws real spray particles every frame while you are near it.
+2. **The banks were smooth brown/green cones** — no gorge at all, the "wall" ended in a dune.
+   -> the bank profile was rewritten: wet shore -> scree -> a near-vertical cliff face (3 m of run for
+   10+ m of rise) -> talus ledge -> grass plateau, with the cliff line wandering along the river and a
+   wandering noise height. Decor was re-zoned onto the plateau/talus so trees no longer grow on the face.
+3. **Everything was washed out and flat.** -> fog pulled back (near 78->120, far 330->440) and its colour
+   de-milked, hemi/ambient lowered for real directional contrast, and the grade pass gained a filmic
+   S-curve, cool-shadow/warm-highlight split toning, stronger saturation (1.08->1.20) and a deeper vignette.
+4. **The shade-side cliff was a black hole** (sun ahead, walls backlit). -> two new no-shadow fill lights:
+   a sky `bounce` from behind the camera and a warm `bounce2`, both re-tinted per weather.
+5. **The whole palette was candy** (light grey rocks, saturated green, orange-red raft). -> bank/rock/sand
+   palettes rebalanced per weather, rocks darkened and de-blued, boulders shrunk ~35%, raft rubber made
+   wetter and deeper orange.
+6. **The raft was a plain orange donut.** -> grab rope laced around the tube (two rings + 10 stanchions),
+   10 segment seams, darker floor, wetter material.
+7. **HUD clutter:** the CHAIN chip was absolutely positioned and floated as a dim orphan under GATES, and
+   the hint strip was a wide bright bar under the progress bar. -> CHAIN is back in the left column flow
+   and dimmer at x1; the hint is smaller, dimmer and rounded; a top and bottom scrim was added behind the
+   HUD so the chips read against a bright sky.
+8. **Score pop-ups overlapped each other and were low-contrast grey.** -> `.float` got a hard 4-way
+   outline plus a glow, and simultaneous pop-ups now stack upward and grow slightly.
+9. **The far end of the river white-outed** into a flat cream blob. -> fog range/colour fix above plus a
+   less aggressive warm grade; the canyon now stays readable to the finish arch.
+10. **Exposure was muddy after the contrast pass** — first attempt crushed the banks to near-black.
+   -> `toneMappingExposure` 1.05 -> 1.22, S-curve softened to 1.09, warm lift cut to +0.12.
+Verified: dawn/day/night/storm/sunset + Gauntlet all load with **zero console errors**, 60 fps.
 
-## Still weak (honest, for round 7)
-- **The near bank is still a smooth ribbon.** Strata + shrubs + ridges help, but there are no vertical
-  rock faces meeting the water, no side-channels, no drop/waterfall set-piece. This is the single
-  biggest remaining art gap.
-- **Balance is still untested.** Nobody has played 11 rivers start to finish since gates started paying
-  time and the first gate moved to z=56. Rivers 1-4 are probably generous, 10-11 brutal, and the level
-  cards still do not show a target time.
-- **Water motion is texture-only** — no scrolling wake behind the raft, no rain splashes in storm,
-  no mist or god rays at dawn.
-- **The Gauntlet is still one long up-front build** (~0.3 s hitch) with a finish arch; true chunk
-  streaming is the right fix.
+## Still weak (honest, for round 8)
+- **The cliff faces are still geometrically smooth.** The profile now makes a real gorge, but the rock
+  texture barely reads at distance and there are no ledges, overhangs, scree fans or vertical striations.
+  A displacement/normal pass on the wall rows (or instanced ledge slabs) is the next big art win.
+- **The shade-side wall is lit but flat** — the bounce lights fix the black hole but not the shape; the
+  face still needs per-band value variation that survives the grade.
+- **Trees and bushes are still green blobs.** Shape variety (layered conifer tiers, a second leaf mesh,
+  autumn/bare trees on some rivers) is untouched.
+- **The water is still texture-only**: no scrolling wake behind the raft beyond the static decal, no
+  rain in storm, no mist/god rays at dawn, no reflection of the canyon in the channel.
+- **Balance is still untested.** Nobody has played 11 rivers start to finish since the first gate moved
+  to z=56 and gates started paying time; the level cards still show no target time.
+- **The Gauntlet is still one long up-front build** (~0.3 s hitch) rather than chunk streaming.
 - **No gamepad support**; touch works but there is still no on-screen hop button.
-- **The crew still read as two coloured bottles at a distance**; arms/paddles only read up close.
-- **Score pop-ups can still overlap** the gate banner and each other; the float pool is 10 and reuses
-  the oldest slot, so a busy stretch loses pop-ups.
-- **The low camera means a raft hugging a bank can hide behind near-bank boulders** for a moment.
+- **The crew still read as two coloured bottles at a distance.**
+- `MAT.cliff` is now unused (the reshaped bank profile replaced the separate wall mesh) — harmless,
+  but it can be deleted.
+- The `GO!` banner still sits over the horizon and can collide with the first gate banner.
+
