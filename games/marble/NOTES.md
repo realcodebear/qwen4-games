@@ -1,8 +1,123 @@
 # Marble Labyrinth — iteration notes
 
-## Round 31 (BUGS, CONTROLS, CAMERA & GAME FEEL — the catalogue gets legible)
+## Round 32 (ART DIRECTION — the room gets light, air and colour)
 
 ### The 10 worst things I saw when I started this round
+1. **THE SHADOW SIDE OF THE TOY WAS A BLACK HOLE.** The key comes from the back
+   left, so every face looking towards +X — the inside of the LEFT tray rail and
+   the left flank of every shelf — received literally zero light and rendered as
+   a pure black band a fifth of the tray wide. It has been in every single frame
+   since round 6 and it is the first thing a reviewer notices.
+2. **THE FRAME MATERIAL WAS PAINTED BLACK.** `MAT.frame = wall × 0.30`, so the
+   tray — a quarter of the picture — was the darkest object in it. A dark walnut
+   rail is not a hole in the desk.
+3. **THE BLOTTER WAS INVISIBLE (round 22, again).** A mid-grey hide vignetted to
+   86% black, tinted by the palette and put through ACES, lands at the same value
+   as the bench underneath it. Ten rounds of "the board stands on a colour" and
+   there was no colour: the whole bench was one brown gradient.
+4. **THE ROOM HAD NO AIR IN IT.** No beam, no haze, nothing connecting the bench
+   to the backdrop: the top third of every frame was empty flat brown and the
+   "warm lamp" was only ever something the objects received.
+5. **THE BRASS RULE WAS SLICED IN HALF BY THE WINDOW EDGE** in every frame since
+   round 5 — a cropped prop reads as a rendering bug, not scenery. The pencil
+   floated on the left with nothing to do.
+6. **THE BUMPER WAS A RED BILLIARD BALL ON A GREY WASHER.** At board scale a bare
+   hemisphere reads as scenery and you cannot tell a bumper from a marble until
+   you hit it. Nothing on it said "toy".
+7. **A GEM ON A PALE PLATE WAS A BLUE DOT.** Three pixels of facet at play
+   distance: the collectible read as a stain on the wood, not as a thing.
+8. **THE KEY LEGEND WAS THE LEAST READABLE TEXT IN THE GAME.** 9px, grey-brown,
+   62% opacity, painted straight onto a dark bench — and it lists the only three
+   controls a new player does not guess.
+9. **THE `cool`/`moss` PALETTES RENDERED AS GREY-OLIVE MUD** under that same dead
+   bench, so two of the six moods were "brown".
+10. **94 BOARDS AND NO NEW IDEA SINCE R30.** 90-93 were all "the cup moves".
+
+### What changed
+**THE DARK SIDE IS LIT NOW (1, 2).** A new shadowless `LIGHTS.bounce`
+(`#9fb6e8` 0.85) comes in from the opposite quarter to the key, so the faces the
+key cannot reach get a COOL side instead of no side, and `MAT.frame` went from
+wall × 0.30 to × 0.46. The left rail is walnut with a lit top, a mid side and a
+shadow behind it — the same reading the right rail has always had. Camera fill
+0.42 → 0.52.
+
+**THE BOARD STANDS ON A COLOUR (3).** The hide's base grey went 0x8d → 0xc2 and
+its vignette stops at 58% instead of 86%, and the palette tint is applied at
+×1.28. Every board now sits on a lit leather blotter — bottle green under the
+maple, oxblood under the rust — instead of on more wood. (×2.1 was tried first
+and turned the frame into a green screen; 1.28 is the value where it reads as a
+mat and not as a wall.)
+
+**THE ROOM HAS AIR (4).** `window.__shaft`: one additive cone from the lamp spot
+down over the tray, with a vertical fade (bright at the lamp, gone at the plate)
+multiplied by a feathered horizontal profile, drifting dust inside it. At 0.055
+it is a suggestion rather than a wedge — 0.115 showed a hard silhouette across
+the top of the frame, which is worse than nothing.
+
+**NOTHING IS CROPPED ANY MORE (5).** The rule is 4.7 long instead of 6.4 and sits
+at (-9.5, -4.4) rotated -0.62 — whole, in the lamp, filling the dead top-left.
+The pencil moved to the lit right-hand corner beside the rack.
+
+**THE BUMPER IS A TOY PART (6).** Lacquered oxblood dome with a cream racing band
+painted round its shoulder, a brass knob on top, a brass bezel (chrome is the
+marble's metal, not the toy's), a painted target ring on the plate so it is
+legible from straight above, and a contact shadow so it sits on the wood.
+
+**THE GEM HAS A COLUMN OF LIGHT (7).** A thin additive cone standing over each
+stone — the diamond-case trick — so a gem is findable from across the plate. It
+is deliberately thin and faint (r 0.055→0.20, opacity 0.10): the first pass was a
+fat blue cone that swallowed the crystal and turned every gem into a traffic
+cone.
+
+**THE LEGEND IS A BRASS TAB (8).** Its own plate, border and inner highlight,
+10px at 92% — readable over the bench at a glance.
+
+### NEW BOARD — 94 The Two Looms (94 total, all open, no locks)
+Two pulse-floor channels at RIGHT ANGLES whose waves run in OPPOSITE directions
+(the vertical loom uses a negative `step`), so the safe beat of one is the unsafe
+beat of the other and there is no rhythm you can memorise and repeat. The
+vertical loom also splits the top half of the plate in two, so the two gems up
+there are only reachable through the tiles; the third sits in the far bottom band
+behind a warden. moss, 200 s, sealed ×3, stars 74/130.
+
+### Verified with shot.mjs this round
+`#sweep` = **94 boards, 0 errors**. Photographed: the 94-card grid at 1280x720
+and 1280x420 (xs pass, every card inside the frame); boards 1, 12, 44 and 94 in
+play with the new light rig, blotter, rule, pencil, bumpers and gems. **Zero
+console errors** at every step.
+
+### Still weak (honest list for round 33)
+- **THE PICTURE IS STILL DARK AND THE CORNERS ARE STILL EMPTY.** The bench reads
+  now, but a 16:9 frame around a square tray still leaves ~250px of mat down each
+  side and nothing lives there. The tray cannot get bigger without hiding under
+  the HUD, so the answer is props or a shallower camera, not more light.
+- **THE LIGHT SHAFT IS A GUESS.** 0.055 is subtle enough to be safe but it is
+  also close to invisible on the dark palettes; it has never been tuned per
+  palette and it does not move with the board tilt.
+- **THE BLotter × 1.28 IS TUNED ON THE WARM PALETTE ONLY.** `ink` and `void` have
+  near-black pads and may still read as "no mat at all"; `cool` was not checked
+  since the change.
+- **No ghost / replay / dare mode** — NINTH round running. This is the single
+  biggest missing feature in the game.
+- **THE PAR TIMES ON 92-94 ARE GUESSES.** No par has ever been measured past
+  board 91; 94's 74/130 is a feel, not a measurement.
+- **WALLS STILL READ AS EXTRUDED BOXES.** The AO decal, the brass coping and the
+  new bounce all help, but there is no chamfered top edge and no base gradient on
+  the vertical faces — the maze is still boxes with a line on top (R28).
+- **THE PRESS FRAME IS HIDDEN BEHIND ITS HEAD** and the ramps still read as small
+  boxes (R28).
+- **Board 92's middle band is still sparse** and still the most drops of any
+  board tested.
+- **THE MARBLE IS A PEARL, NOT CHROME.** The studio bake is there but at board
+  scale the player's ball is a white bead with a blue ribbon; the "polished
+  steel" of the brief is the one hero asset that still does not deliver.
+- **The rolling sound has never been A/B'd** against speed on wood, and the
+  marble's own audio smear is still missing.
+
+### Earlier rounds (condensed)
+- **R31** grid fit at any height, hover magnifier + legend line, compact HUD tab,
+  wood win panel, foil confetti, marble motion smear, 92-93.
+  **R30** ball ground ring, slow-mo win, wood panel, struck medals, 90-91.
 1. **THE LEVEL GRID WAS SLICED OFF AT SHORT WINDOWS.** At 1280x400 the last three
    rows hung past the bottom edge of the frame with no scrollbar and no way to
    reach boards 73-91. Nine rounds of "the grid must fit at any size" and it never
