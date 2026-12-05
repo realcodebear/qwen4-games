@@ -189,7 +189,10 @@
   /* R20: three payouts can land on the same frame (trick + chain + stomp) and the stack grew
      upward from a fixed anchor, so "STOMPED +900" ended up printed straight through the trick
      name. The stack now hangs from a fixed ceiling and grows DOWN, with room for three lines. */
-  #pops{position:absolute;left:26%;top:48%;width:0;height:0;display:flex;flex-direction:column-reverse;
+  /* R21: the anchor was 26 % across — a quarter of the way into an empty half of the frame, so
+     every payout printed far away from the rider who earned it. It now sits just above and
+     behind the rider, where the eye already is. */
+  #pops{position:absolute;left:47%;top:44%;width:0;height:0;display:flex;flex-direction:column-reverse;
     align-items:center;gap:13px;pointer-events:none}
   /* R17: the pops were grey rounded rectangles — they read as debug tooltips floating over the
      sea. A scoring game should shout in gold: no box, a hard dark stroke, a warm glow and a
@@ -1000,7 +1003,7 @@ const oceanMat = new THREE.ShaderMaterial({
       float eh = 0.085;
       float h0 = rip(dp), hx = rip(dp + vec2(eh,0.0)), hz = rip(dp + vec2(0.0,eh));
       vec3 Ng = N;
-      N = normalize(N + vec3(-(hx-h0), 0.0, -(hz-h0)) * (4.2*det + 3.2*det2));
+      N = normalize(N + vec3(-(hx-h0), 0.0, -(hz-h0)) * (3.0*det + 2.2*det2));
       // ---- base water colour: pale surf at the sand, jade face, deep blue channel ----
       vec3 col = mix(uShallow*0.74, uMid*0.94, smoothstep(${(SHORE_X).toFixed(1)}, -13.0, vW.x));
       col = mix(col, uDeep*0.92, smoothstep(-2.0, 38.0, vW.x));
@@ -1015,12 +1018,16 @@ const oceanMat = new THREE.ShaderMaterial({
          or thrown — so the white lip has something to sit against. */
       col = mix(col, uMid*0.42 + uDeep*0.34, smoothstep(0.16,0.92,vFace)*0.80);
       // laminar bands: the face of a real wave has long diagonal striations running down it
+      /* R21 FACE STRUCTURE. The upper two thirds of the face is what fills the right half of
+         every frame and it was a smooth cyan gradient: the striation terms were only ±16-26 %,
+         which is invisible once bloom and tone mapping touch it. They are now deep enough to
+         read as water running down a wall. */
       float lam = sin((vW.x*1.7 - zc*0.85) + fbm(vec2(vW.x*0.5, zc*0.10))*5.0);
-      col *= 1.0 + lam*0.26*onFace0*det;
+      col *= 1.0 + lam*0.40*onFace0*det;
       // R11: broad light/dark bands running DOWN the face. This is the structure that stops
       // the near field reading as a smooth teal gradient — real wave faces are striped.
       float band2 = sin(vW.x*0.62 - zc*0.30 + fbm(vec2(vW.x*0.22, zc*0.05))*6.0);
-      col *= 1.0 + band2*0.16*onFace0;
+      col *= 1.0 + band2*0.30*onFace0;
       // the wave throws a shadow of itself onto the face just under the crest
       col *= 1.0 - 0.34*smoothstep(0.58,0.88,vFace)*(1.0-smoothstep(0.90,1.0,vFace));  // thin water under the lip
       // ---- flow streaks: fixed in WAVE space, so they stream past the rider ----
@@ -1053,15 +1060,18 @@ const oceanMat = new THREE.ShaderMaterial({
       // running water and not as speckles of dirt on a sheet
       float chop = fbm(vec2(vW.x*9.5, zc*1.5) + vec2(uTime*0.4,-uTime*3.4));
       float chop2 = fbm(vec2(vW.x*17.0, zc*2.6) - vec2(0.0,uTime*4.6));
-      col *= 1.0 + (chop-0.5)*0.30*det2 + (chop2-0.5)*0.14*det2;
+      col *= 1.0 + (chop-0.5)*0.30*det2 + (chop2-0.5)*0.07*det2;
       col = mix(col, uDeep*0.74, det2*0.40*(1.0-smoothstep(0.0,0.34,vFace)));
       // ---- R11 NEAR FIELD ---- at 20 m/s the eye needs something to track PAST the lens.
       // R12: the old version threw round white FLECKS over the face and it read as dust or
       // TV static. Real thrown water is STREAKED — long thin runners along the flow direction.
       float streakF = fbm(vec2(vW.x*7.5 + 2.0, zc*1.15) - vec2(0.0, uTime*5.2));
-      float fleck = smoothstep(0.60, 0.78, streakF) * smoothstep(0.30, 0.62,
+      /* R21: these near-field runners were a 1-px-wide high-contrast white line; through bloom
+         and the chroma pass they aliased into little white SCRIBBLES scattered over the face —
+         the single most "bug-looking" thing in every screenshot. Softer edge, lower contrast. */
+      float fleck = smoothstep(0.60, 0.90, streakF) * smoothstep(0.24, 0.72,
                     sin(vW.x*3.1 + zc*0.55 + streakF*7.0)*0.5+0.5);
-      col = mix(col, vec3(0.90,0.97,1.0), fleck*0.24*det2*onFace);
+      col = mix(col, vec3(0.90,0.97,1.0), fleck*0.11*det2*onFace);
       float shed2 = smoothstep(0.50,0.78, fbm(vec2(vW.x*2.6 - 1.0, zc*0.95 - uTime*2.2)))
                   * smoothstep(0.08,0.40,vFace) * (1.0-smoothstep(0.74,0.94,vFace));
       col = mix(col, col*1.42 + vec3(0.02,0.10,0.11), shed2*0.40*det);
@@ -1115,7 +1125,24 @@ const oceanMat = new THREE.ShaderMaterial({
          real sunny day. It is what makes the face read as water and not as painted plastic,
          and it gives the middle of the face a bright core between the dark foot and dark lip. */
       float thru = smoothstep(0.30,0.62,vFace)*(1.0-smoothstep(0.70,0.94,vFace));
-      col += mix(uMid, uShallow, 0.62) * thru * (0.28 + 0.40*pow(max(dot(V,-L),0.0),2.0));
+      col += mix(uMid, uShallow, 0.62) * thru * (0.18 + 0.30*pow(max(dot(V,-L),0.0),2.0));
+      /* R21: the thru-glow is a pure function of vFace, so the whole upper face — which is the
+         right half of every frame — collapsed into one smooth turquoise gradient and swallowed
+         every striation term above it. This mottling goes back in AFTER the glow, so the light
+         stays but the water has grain, chop and rolling lumps at 5-40 m. */
+      col *= 1.0 + (fbm(vec2(vW.x*2.1 + 7.0, zc*0.66 - uTime*1.15)) - 0.5) * 0.42 * onFace;
+      col *= 1.0 + (fbm(vec2(vW.x*0.55 - 3.0, zc*0.17 - uTime*0.35)) - 0.5) * 0.30 * onFace;
+      /* R21 THE BACK OF THE WAVE. Everything outboard of the lip — the whitewater slope, the
+         lagoon and the shore break — has vFace < 0, so every face-detail term above switches
+         OFF and the whole right half of the frame became one smooth turquoise sheet (it is what
+         the eye actually reads as "the wave" at chase-cam distance). It now gets its own churn:
+         rolling boils of foam, a value break-up and a hard shadow line under the crest. */
+      float outb = 1.0 - smoothstep(-17.5, -14.2, vW.x);          // 1 outboard of the lip
+      float boil = fbm(vec2(vW.x*1.35 + 2.0, zc*0.42 - uTime*1.9));
+      float boil2 = fbm(vec2(vW.x*3.4 - 6.0, zc*1.15 - uTime*3.2));
+      col *= 1.0 + (boil - 0.5) * 0.55 * outb + (boil2 - 0.5) * 0.26 * outb;
+      foam = max(foam, outb * smoothstep(0.52, 0.80, boil * 0.66 + boil2 * 0.34) * 0.72);
+      col = mix(col, uDeep * 0.62, outb * smoothstep(0.30, 0.05, boil) * 0.30);
       // thin translucent water just under the lip — darker jade so the white lip pops
       col = mix(col, uDeep*0.85 + vec3(0.0,0.09,0.07), crestBand*0.60);
       // a HARD dark line immediately under the white lip: this is the edge that makes the
@@ -1151,20 +1178,28 @@ const oceanMat = new THREE.ShaderMaterial({
       /* R17 SUN ROAD. With only a 240-exponent spike the face had no highlight at all: it was a
          matte teal sheet. A real face carries a broad sheen toward the sun plus a hard sparkle
          where the chop catches it, and that sheen is what makes water read as liquid. */
-      float spec = pow(ndh, 300.0)*3.6 + pow(ndh, 44.0)*0.55 + pow(ndh, 8.0)*0.24;
+      /* R21: a 300-exponent spike on ripple-perturbed normals fires in ISOLATED pixels — each
+         one blooms and smears into a thin white comma with a purple fringe. That was the
+         "squiggle" all over the face. A 110-exponent spike is still a hard sun hit but it is
+         wide enough to be a pixel or two, so it reads as glare instead of an artifact. */
+      float spec = pow(ndh, 110.0)*2.1 + pow(ndh, 34.0)*0.60 + pow(ndh, 8.0)*0.24;
       float fres = pow(1.0-max(dot(N,V),0.0), 5.0);
       vec3 refl = mix(uSkyCol*0.62, uMid, 0.58);
       col = mix(col, refl, clamp(fres*0.26,0.0,0.14)*(1.0-foam));
       // the sun path: a living sheet of glitter on the water
-      float glitter = smoothstep(0.58,0.95, vnoise(vW.xz*3.1 + vec2(uTime*1.5,-uTime*2.1)));
+      /* R21: at a grazing view angle a 3-5x-frequency noise dot is smaller than a pixel, so it
+         aliased into thin white/pink SCRIBBLES all over the water — the worst-looking artifact
+         in the game. Frequencies are halved and the amplitudes cut; the sheen stays, the
+         confetti goes. */
+      float glitter = smoothstep(0.62,0.98, vnoise(vW.xz*1.7 + vec2(uTime*1.5,-uTime*2.1)));
       /* R17: the sparkle must never be sub-pixel. Two high-frequency noise dots at a grazing
          angle alias into coloured moiré specks on the water (purple/green confetti next to the
          rider), so the frequencies are low and the whole term is gated by det^2. */
-      float spark   = smoothstep(0.66,0.94, vnoise(vW.xz*2.6 - vec2(uTime*1.6,-uTime*2.2)));
-      float spark2  = smoothstep(0.74,1.00, vnoise(vW.xz*4.8 + vec2(uTime*0.7,-uTime*1.0)));
+      float spark   = smoothstep(0.70,0.98, vnoise(vW.xz*1.5 - vec2(uTime*1.6,-uTime*2.2)));
+      float spark2  = smoothstep(0.78,1.00, vnoise(vW.xz*2.6 + vec2(uTime*0.7,-uTime*1.0)));
       float dd = det*det;
-      col += vec3(1.0,0.95,0.82)*(spec*0.85 + glitter*pow(ndh,30.0)*1.05*det
-             + spark*pow(ndh,60.0)*1.5*dd + spark2*pow(ndh,110.0)*1.1*dd)*(1.0-foam);
+      col += vec3(1.0,0.95,0.82)*(spec*0.85 + glitter*pow(ndh,30.0)*0.55*det
+             + spark*pow(ndh,60.0)*0.7*dd + spark2*pow(ndh,110.0)*0.45*dd)*(1.0-foam);
       // translucent glowing lip (light through the wave)
       float sss = pow(max(dot(V,-L),0.0),3.4)*smoothstep(0.45,1.0,vFace);
       col += mix(uMid,uShallow,0.55)*sss*0.26;
@@ -1280,7 +1315,10 @@ function buildLip(H) {
     const zz = oceanZ(s * 0.072);                   // only the near field needs a lip
     const h = H * waveEnv(zz);
     // a fat half-circle of water thrown forward over the face: this is the curl
-    const R = clamp(h * 0.185, 1.25, 3.0) * (0.58 + 0.42 * waveEnv(zz));
+    /* R21: the curl was a 3 m fat half-pipe that, at the new low chase height, filled half the
+       frame as a smooth white plastic tube. It is now a THIN thrown lip — the wave's white edge
+       comes from the crest band in the ocean shader, this is just the spray that comes off it. */
+    const R = clamp(h * 0.115, 0.75, 1.85) * (0.58 + 0.42 * waveEnv(zz));
     for (let j = 0; j < LC; j++) {
       const u = j / (LC - 1);
       const phi = lerp(-0.18, Math.PI * 1.06, Math.pow(u, 0.92));
@@ -1346,17 +1384,23 @@ const lipMat = new THREE.ShaderMaterial({
       /* The curl has to read as THROWN WATER, not as a sheet of haze: a fairly opaque
          white foam curtain at the root that breaks into spray at the tip. */
       float lace3 = fbm(vec2(vW.x*4.4 - 2.0, vW.z*2.6 - uTime*4.6));
-      float a = 0.90;
-      a *= 0.55 + 0.62*smoothstep(0.10,0.66, lace*0.62 + lace2*0.22 + lace3*0.16);
-      a *= 1.0 - smoothstep(0.58,1.0,vU)*0.62;                 // the tip breaks up
-      a *= 1.0 - smoothstep(150.0, 340.0, vDist);
-      a = clamp(a, 0.0, 0.98);
+      float lace4 = fbm(vec2(vW.x*11.0 + 5.0, vW.z*6.0 - uTime*7.5));
+      /* R21: thrown water, not a sheet. The alpha is driven HARD by high-frequency lace so the
+         curl breaks into individual plumes with open sky and water showing through it. */
+      float a = 0.66;
+      a *= 0.30 + 0.95*smoothstep(0.34,0.72, lace*0.44 + lace2*0.20 + lace3*0.20 + lace4*0.16);
+      a *= 1.0 - smoothstep(0.42,1.0,vU)*0.80;                 // the tip breaks up
+      a *= 1.0 - smoothstep(120.0, 300.0, vDist);
+      a = clamp(a, 0.0, 0.92);
       // fade the curl out right in front of the lens: otherwise the lip is a sheet in your face
-      a *= smoothstep(2.5, 11.0, vDist);
+      a *= smoothstep(5.0, 19.0, vDist);
       // white foam body, jade only at the very root where the water is still thick
-      vec3 col = mix(mix(uMid*0.70,uDeep,0.30), vec3(1.0,1.0,1.0), smoothstep(0.02,0.34,vU));
-      col = mix(col, vec3(0.86,0.97,1.0), smoothstep(0.34,0.95,vU)*0.55 + smoothstep(0.45,0.95,lace2)*0.30);
-      col *= 0.86 + 0.24*smoothstep(0.30,0.85,lace3);
+      /* R21: the curl was one flat white value, which is why it read as PVC. It is now shaded
+         like real thrown water: deep jade where the sheet is thick at the root, mid blue in the
+         body, blown white only in the plumes, with the fine lace cutting light and shadow. */
+      vec3 col = mix(mix(uMid*0.62,uDeep,0.42), vec3(0.80,0.93,1.0), smoothstep(0.02,0.40,vU));
+      col = mix(col, vec3(1.0), smoothstep(0.40,0.95,vU)*0.45 + smoothstep(0.42,0.88,lace2)*0.35);
+      col *= 0.62 + 0.62*smoothstep(0.22,0.80,lace3) + 0.18*smoothstep(0.35,0.9,lace4);
       // the underside of the curl is shaded and glassy
       float under = smoothstep(0.15,-0.55,N.y);
       col = mix(col, mix(uMid,uDeep,0.45)*0.72, under*0.62);
@@ -2568,10 +2612,19 @@ const FEVER_TIME = 9;
    SECOND and an autoplay run finished on 31,673 against a 7,500 target — the score bar filled in
    eight seconds and the beach was a formality. Time-based payouts are now capped at x5 (the
    jackpot still feels huge, it just cannot run away); event payouts use a softer curve. */
+/* R21: combo used to top out at x6 within five seconds of the drop. Five is still a big number
+   on the chip but it now takes a real string of tricks, tubes and close calls to reach. */
+const COMBO_MAX = 5;
 const smul = () => Math.min(G.mul, 5);
 const emul = () => 1 + (Math.min(G.mul, 12) - 1) * 0.22;
+/* R21: the style meter used to be at 69 % FIVE SECONDS into beach 1 — every gain was tuned
+   against a level where close calls fire every second, so the first ten seconds of every run
+   already had the jackpot stack running and there was nothing left to build to. All gains are
+   scaled once, here, so the meter is a mid-run reward instead of an opening one. */
+const FEVER_SCALE = 0.5;
 function addFever(v) {
   if (G.state !== 'play' || G.done) return;
+  v *= FEVER_SCALE;
   if (G.feverT > 0) { G.feverT = Math.min(FEVER_TIME, G.feverT + v * 0.02); return; }
   G.fever = clamp(G.fever + v, 0, 100);
   if (G.fever >= 100) {
@@ -2960,7 +3013,7 @@ function updateRips(dt) {
         popText('ESCAPED THE RIP  +' + pts, '#bff4ff');
         sfx.chime(1); sfx.sting('ripout'); addFever(14); flashIt(0.12);
         checkSection();
-        G.combo = Math.min(6, G.combo + 1); G.comboT = 3.2; updateChips();
+        G.combo = Math.min(COMBO_MAX, G.combo + 1); G.comboT = 3.2; updateChips();
       }
       ripIn = null; ripHold = 0;
     }
@@ -3289,7 +3342,7 @@ function land() {
   if (tr) {
     const pts = Math.round(tr.p * 0.8 * G.combo * emul());
     G.score += pts; G.tricks++;
-    G.combo = Math.min(6, G.combo + 1); G.comboT = 3.4;
+    G.combo = Math.min(COMBO_MAX, G.combo + 1); G.comboT = 3.4;
     popText(tr.n + '  +' + pts, '#ffe08a');
     banner(tr.n, G.combo > 1 ? 'combo x' + G.combo : 'nailed it');
     sparkle(px, py + 0.6, 0);
@@ -3317,7 +3370,7 @@ function land() {
     G.stomps++;
     const pts = Math.round((120 + height * 60) * G.combo * emul());
     G.score += pts;
-    G.combo = Math.min(6, G.combo + 1); G.comboT = 3.4;
+    G.combo = Math.min(COMBO_MAX, G.combo + 1); G.comboT = 3.4;
     popText('STOMPED  +' + pts, '#8affc4');
     sparkle(px, py + 0.5, 0); burst(px, py, 0, 20, 1.2, 0xd8fff0, 0.4, 0.7, 4);
     addFever(14); G.hitStop = Math.max(G.hitStop, 0.045); shakeIt(0.3); flashIt(0.1);
@@ -3337,7 +3390,7 @@ function exitTube(bonus) {
   sfx.duck(false);
   if (bonus) {
     const pts = Math.round((240 + G.tubeHold * 70) * G.combo * emul());
-    G.score += pts; G.combo = Math.min(6, G.combo + 1); G.comboT = 3.6;
+    G.score += pts; G.combo = Math.min(COMBO_MAX, G.combo + 1); G.comboT = 3.6;
     popText('BARRELLED!  +' + pts, '#8affd8');
     banner('BARRELLED', '+' + pts + ' points');
     sfx.cheer(1); sparkle(surferX(), G.y + 1, 0); flashIt(0.25); shakeIt(0.4);
@@ -3629,7 +3682,7 @@ function dolphinHit(o, air) {
   popText((air ? 'DOLPHIN HIT' : 'DOLPHIN LAUNCH') + '  +' + pts, '#bff4ff');
   banner(air ? 'DOLPHIN HIT' : 'DOLPHIN LAUNCH', air ? '+' + pts + ' — you jumped with them' : '+' + pts + ' — free air');
   sfx.chime(2); sfx.cheer(0.6); flashIt(0.16); shakeIt(0.3);
-  if (air) { G.combo = Math.min(6, G.combo + 1); G.comboT = 3.4; updateChips(); }
+  if (air) { G.combo = Math.min(COMBO_MAX, G.combo + 1); G.comboT = 3.4; updateChips(); }
 }
 function checkHits(dt0) {
   const px = surferX(), py = G.y;
@@ -3721,7 +3774,7 @@ function checkHits(dt0) {
       G.shellsGot++;
       const pts = Math.round(60 * G.combo * emul());
       G.score += pts;
-      G.combo = Math.min(6, G.combo + 1); G.comboT = 3.2;
+      G.combo = Math.min(COMBO_MAX, G.combo + 1); G.comboT = 3.2;
       sparkle(o.x, o.y, o.z);
       addFever(7);
       popText('+' + pts, '#9ef7ff');
@@ -3923,7 +3976,7 @@ function animateWorldObjs(t, dt) {
 
 /* ======================= 14. camera ======================= */
 const camPos = new THREE.Vector3(6, 8, -12), camLook = new THREE.Vector3(0, 3, 8);
-let camFov = 62, camState = 1, snapCam = false;
+let camFov = 62, camState = 1, snapCam = false, camBank = 0;
 function updateCamera(dt, real) {
   if (window.__freeCam) {
     const f = window.__freeCam;
@@ -3956,7 +4009,13 @@ function updateCamera(dt, real) {
      looking 24 m UP THE LINE and only slightly toward the lip. The wave then reads as what it
      is — a long wall peeling away to the right, curling at the top, with the trough and open
      ocean on the left and sky above the crest. Verified frame by frame against the old rig. */
-  const CT = window.__cam = window.__cam || { side: 2.6, h: 4.6, dist: 9.5, ahead: 24, lookX: -8.5, lookY: 1.6, fov: 60 };
+  /* R21 CAMERA RE-RIG — RIDER-CENTRED LOW CHASE. The R16 rig stood 9.5 m back and 4.6 m up and
+     looked 8.5 m OUTBOARD-LEFT of the rider: the rider was a 45 px sticker, the horizon sat on
+     the middle of the frame and the left half was an empty sheet of offshore sea. Measured with
+     a live sweep of the rig values: the frame only works when the lens is CLOSE (6.4 m), LOW
+     (2.8 m), pitched slightly DOWN (lookY -1.0) and aimed almost straight down the line. The
+     wave then towers on the right, the rider is 110 px and the sky is the top third. */
+  const CT = window.__cam = window.__cam || { side: 2.9, h: 2.8, dist: 6.4, ahead: 24, lookX: -5.6, lookY: -1.0, fov: 66 };
   let dist = CT.dist, h = CT.h, side = CT.side, ahead = CT.ahead, side2 = CT.lookX, fov = CT.fov, up = CT.lookY, over = 0.0, maxDrop = 4.2;
   /* the rig climbs as you ride up the face and sinks into the trough as you drop: the height of
      the lens IS the face meter, so you always see the wave from where you actually are. */
@@ -3965,10 +4024,13 @@ function updateCamera(dt, real) {
   const hN = clamp(waveHAt(0) / Math.max(1, G.lv.wave), 0.26, 1.35);
   const big = (hN - 0.80) * 2.2;                       // in a set the rig has to stand further back
   if (dist > 4) {
-    dist += hi * 1.3 + lo * 1.1 + big * 0.7; side += hi * 0.7 + lo * 0.9 + big * 0.8;
-    h += hi * 2.3 - lo * 1.7 + big * 1.0; up += hi * 1.3 + lo * 1.1 + big * 0.9;
-    ahead += hi * 2.2 + lo * 1.4; fov += hi * 2 - lo * 2;
-    side2 += hi * 1.2 + lo * 1.0;                       // riding high, look more down the line
+    // R21: these were tuned for a rig that stood twice as far back and pushed the rider into a
+    // corner of the frame. Scaled to ~45 % so the face meter still moves the lens without ever
+    // losing the subject.
+    dist += hi * 0.6 + lo * 0.5 + big * 0.4; side += hi * 0.35 + lo * 0.45 + big * 0.4;
+    h += hi * 1.1 - lo * 0.9 + big * 0.5; up += hi * 0.6 + lo * 0.5 + big * 0.5;
+    ahead += hi * 1.2 + lo * 0.8; fov += hi * 1.2 - lo * 1.2;
+    side2 += hi * 0.5 + lo * 0.4;                       // riding high, look more down the line
   }
   /* aerial: the old rig dropped to the water and looked UP, which threw the rider off the top
      edge of the frame. Now it pulls back, stays level with the launch and keeps the rider in
@@ -4004,7 +4066,7 @@ function updateCamera(dt, real) {
   /* the rig snaps almost instantly when the state changes (launch, tube, wipeout) and eases the
      rest of the time: a 6/s lerp left the rider hanging off the top of the frame for the first
      half-second of every aerial while the lens was still down on the water. */
-  const k = 1 - Math.exp(-real * (G.tube > 0 ? 12 : G.air || G.wipe > 0 ? 15 : 6.0));
+  const k = 1 - Math.exp(-real * (G.tube > 0 ? 14 : G.air || G.wipe > 0 ? 16 : 9.0));
   // hard cut into a new camera state so the first frame of an aerial is already framed
   const st = G.air ? 2 : G.wipe > 0 ? 3 : G.tube > 0 ? 4 : 1;
   if (st !== camState) { camState = st; if (st !== 1) snapCam = true; } else camState = st;
@@ -4052,7 +4114,11 @@ function updateCamera(dt, real) {
   camera.lookAt(camLook);
   /* R16: the bank used to be 2.5 degrees — invisible. A carve now tips the whole horizon,
      which is the cheapest and strongest "I am turning" cue a chase cam has. */
-  camera.rotation.z += -lead * 0.115 + Math.sin(G.t * 1.3) * 0.005 + (G.tube > 0 ? Math.sin(G.t * 3) * 0.02 : 0);
+  /* R21: the bank is now driven by the CARVE INPUT as well as the resulting face velocity, so
+     the horizon tips the instant you press A/D instead of a third of a second later. */
+  const bankIn = clamp((kA() ? 1 : 0) - (kD() ? 1 : 0), -1, 1);
+  camBank = lerp(camBank, -lead * 0.10 - bankIn * 0.085 + (G.tube > 0 ? Math.sin(G.t * 3) * 0.02 : 0), 1 - Math.exp(-real * 12));
+  camera.rotation.z += camBank + Math.sin(G.t * 1.3) * 0.005;
   camFov = lerp(camFov, fov, 1 - Math.exp(-real * 4));
   if (Math.abs(camera.fov - camFov) > 0.01) { camera.fov = camFov; camera.updateProjectionMatrix(); }
   sun.target.position.set(px, 0, 10);
