@@ -23,8 +23,8 @@
   /* sprint speed streaks: soft warm edge wash, not lens scratches */
   #speed{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .14s linear;
     background:
-      repeating-conic-gradient(from 0deg at 50% 52%,rgba(255,255,255,0) 0deg 7deg,rgba(255,246,214,.13) 7deg 8.1deg),
-      radial-gradient(ellipse 70% 62% at 50% 52%,rgba(255,238,196,0) 55%,rgba(255,228,170,.16) 100%);
+      repeating-conic-gradient(from 0deg at 50% 52%,rgba(255,255,255,0) 0deg 7deg,rgba(255,246,214,.30) 7deg 8.4deg),
+      radial-gradient(ellipse 66% 58% at 50% 52%,rgba(255,238,196,0) 44%,rgba(255,228,170,.30) 100%);
     -webkit-mask-image:radial-gradient(ellipse 78% 72% at 50% 52%,transparent 52%,rgba(0,0,0,.7) 82%,#000 100%);
     mask-image:radial-gradient(ellipse 78% 72% at 50% 52%,transparent 52%,rgba(0,0,0,.7) 82%,#000 100%)}
   #flash{position:fixed;inset:0;z-index:4;pointer-events:none;background:radial-gradient(circle at 50% 55%,rgba(255,236,170,.55),rgba(255,214,120,0) 62%);
@@ -502,7 +502,7 @@ const GRASS_STR = new THREE.Color(0xd3bd76);
 const DIRT = new THREE.Color(0xa8834f);
 const MUD = new THREE.Color(0x53401f);
 const _gc = new THREE.Color();
-function groundColor(x, z) {
+function groundColor(x, z, macroOnly) {
   const n = fbm(x * 0.035, z * 0.035);
   const n2 = fbm(x * 0.09 + 40, z * 0.09 - 17);
   // very low frequency drift: whole corners of the field are a different value,
@@ -518,13 +518,15 @@ function groundColor(x, z) {
      as coarse as the ground mesh (1.2 m per quad) - a saw-tooth tan wound in the
      meadow. Noise the edge and fade it out over a wider band so it reads as a
      worn path bleeding into the grass. */
-  const td = trailDist(x, z) + (fbm(x * 0.34 - 3, z * 0.34 + 9) - 0.5) * 3.4;
-  c.lerp(DIRT, smooth(clamp(1 - td / 4.6, 0, 1)) * 0.72);
-  for (const m of mud) {                                        // wet dark bog
-    const d = Math.hypot(x - m.x, z - m.z);
-    if (d < m.r + 1.2) c.lerp(MUD, smooth(clamp(1 - d / (m.r + 0.4), 0, 1)) * 0.92);
+  if (!macroOnly) {
+    const td = trailDist(x, z) + (fbm(x * 0.34 - 3, z * 0.34 + 9) - 0.5) * 3.4;
+    c.lerp(DIRT, smooth(clamp(1 - td / 4.6, 0, 1)) * 0.72);
+    for (const m of mud) {                                      // wet dark bog
+      const d = Math.hypot(x - m.x, z - m.z);
+      if (d < m.r + 1.2) c.lerp(MUD, smooth(clamp(1 - d / (m.r + 0.4), 0, 1)) * 0.92);
+    }
+    c.offsetHSL(0, 0, (h2(x * 3.1, z * 7.7) - 0.5) * 0.03);
   }
-  c.offsetHSL(0, 0, (h2(x * 3.1, z * 7.7) - 0.5) * 0.03);
   return c;
 }
 /* A tileable near-white speckle: multiplied over the vertex colours it gives the
@@ -868,10 +870,14 @@ function applyTod(key) {
   }
   if (starMat) starMat.opacity = key === 'night' ? 0.95 : key === 'dusk' ? 0.35 : 0;
   if (lantern) lantern.intensity = T.lantern || 0;
-  // the dog's white markings glow a little in low light so it never disappears
-  const glowK = key === 'night' ? 0.52 : key === 'dusk' ? 0.2 : 0;
+  /* The dog's white markings used to glow 0.52 at night - which made the player
+     character the brightest cream object on the field, i.e. a sheep. The coat lift
+     is now small and the RED BANDANA carries the readability instead, plus a cool
+     rim on the dark fur so the silhouette still separates from the ground. */
+  const glowK = key === 'night' ? 0.17 : key === 'dusk' ? 0.08 : 0;
   if (dogMats.cream) dogMats.cream.emissive.setRGB(glowK, glowK * 0.94, glowK * 0.76);
-  if (dogMats.ink) dogMats.ink.emissive.setRGB(glowK * 0.28, glowK * 0.3, glowK * 0.42);
+  if (dogMats.ink) dogMats.ink.emissive.setRGB(glowK * 0.5, glowK * 0.55, glowK * 0.8);
+  if (dogMats.red) dogMats.red.emissive.setRGB(glowK * 3.6, glowK * 0.5, glowK * 0.3);
   /* Night was so blue that every ewe turned into a grey boulder and the one
      thing you are counting became the least readable object on the field. The
      wool now carries a warm self-lift strong enough to beat the moonlight. */
@@ -1176,15 +1182,109 @@ function buildGround() {
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     pos.setY(i, terrainH(x, z));
-    groundColor(x, z); c.copy(_gc);
-    c.offsetHSL(0, 0, (h2(Math.round(x * 0.7) * 3.1, Math.round(z * 0.7) * 7.7) - 0.5) * 0.035);
+    groundColor(x, z, true); c.copy(_gc);
     col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.computeVertexNormals();
-  groundMesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, map: groundTex() }));
+  groundMesh = new THREE.Mesh(g, groundMat());
   groundMesh.receiveShadow = true;
   scene.add(groundMesh);
+}
+/* ---- R11: the ground detail moved into the fragment shader.
+   The trodden trail, the mud and the fine speckle were all baked per VERTEX on a
+   1.8 m mesh, so a smooth 3 m gradient was sampled at 1.8 m spacing: the result
+   was hard diagonal bands across the path - the meadow looked like a striped rug.
+   Only the low-frequency macro palette stays in the vertex colours now; everything
+   with detail is evaluated per pixel from the world position. ---- */
+const DIRT_LIN = new THREE.Color(0xa8834f);
+const MUD_LIN = new THREE.Color(0x53401f);
+let _groundMat = null;
+const groundU = {
+  uTrail: { value: [new THREE.Vector2(), new THREE.Vector2(), new THREE.Vector2(), new THREE.Vector2(),
+                    new THREE.Vector2(), new THREE.Vector2(), new THREE.Vector2(), new THREE.Vector2()] },
+  uMud: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(),
+                  new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
+  uMudN: { value: 0 },
+  uDirt: { value: new THREE.Vector3(DIRT_LIN.r, DIRT_LIN.g, DIRT_LIN.b) },
+  uMudCol: { value: new THREE.Vector3(MUD_LIN.r, MUD_LIN.g, MUD_LIN.b) },
+  uDetail: { value: 1 },
+};
+function groundMat() {
+  if (_groundMat) return _groundMat;
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: groundTex() });
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, groundU);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vWPos;
+        uniform vec2 uTrail[8];
+        uniform vec3 uMud[8];
+        uniform int uMudN;
+        uniform vec3 uDirt;
+        uniform vec3 uMudCol;
+        uniform float uDetail;
+        float gH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float gN(vec2 p){
+          vec2 i = floor(p), f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          float a = gH(i), b = gH(i + vec2(1.0, 0.0)), c = gH(i + vec2(0.0, 1.0)), d = gH(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+        }
+        float gF(vec2 p){ return gN(p) * 0.58 + gN(p * 2.4) * 0.29 + gN(p * 5.1) * 0.13; }
+        float gTrail(vec2 p){
+          float best = 1e9;
+          for (int i = 0; i < 6; i++) {
+            vec2 a = uTrail[i], b = uTrail[i + 1];
+            vec2 d = b - a;
+            float l2 = dot(d, d);
+            if (l2 > 1e-4) {
+              float t = clamp(dot(p - a, d) / l2, 0.0, 1.0);
+              best = min(best, length(p - (a + d * t)));
+            }
+          }
+          return best;
+        }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec2 wp = vWPos.xz;
+        /* trodden trail: wobbly edge, no banding, crisp enough to read as a path */
+        float td = gTrail(wp) + (gF(wp * 0.16 + vec2(-3.0, 9.0)) - 0.5) * 2.6
+                 + (gN(wp * 1.7) - 0.5) * 0.9;
+        float dirt = smoothstep(0.0, 1.0, clamp(1.0 - td / 4.4, 0.0, 1.0)) * 0.70 * uDetail;
+        /* ruts and wheel marks along the middle of the path */
+        float rut = smoothstep(0.55, 1.0, gN(wp * 0.9 + 11.0)) * dirt * 0.28;
+        diffuseColor.rgb = mix(diffuseColor.rgb, uDirt, dirt);
+        diffuseColor.rgb *= 1.0 - rut;
+        /* wet bog patches */
+        float mm = 0.0;
+        for (int i = 0; i < 8; i++) {
+          if (i >= uMudN) break;
+          vec3 m = uMud[i];
+          float dd = length(wp - m.xy) - m.z;
+          mm = max(mm, smoothstep(0.0, 1.6, 1.0 - clamp(dd / 1.6, 0.0, 1.0)));
+        }
+        diffuseColor.rgb = mix(diffuseColor.rgb, uMudCol, mm * 0.9 * uDetail);
+        /* fine per-pixel sward texture: this is what stops the vertex-coloured
+           macro palette reading as one flat sheet of paint */
+        float fine = gF(wp * 2.3);
+        float micro = gN(wp * 9.0);
+        diffuseColor.rgb *= (0.90 + fine * 0.20) * (0.96 + micro * 0.08);`);
+  };
+  m.customProgramCacheKey = () => 'sheepGround';
+  _groundMat = m;
+  return m;
+}
+function syncGroundUniforms() {
+  for (let i = 0; i < 8; i++) {
+    const p = TRAIL[Math.min(i, TRAIL.length - 1)] || [0, 0];
+    groundU.uTrail.value[i].set(p[0], p[1]);
+    const m = mud[i];
+    groundU.uMud.value[i].set(m ? m.x : 0, m ? m.z : 0, m ? m.r + 1.2 : -99);
+  }
+  groundU.uMudN.value = Math.min(8, mud.length);
 }
 /* straw floor + scattered straw in the pen, dirt apron in front of the gate */
 function buildPenFloor() {
@@ -1351,8 +1451,8 @@ function buildMeadow(inside) {
     const pal = dry ? STRAW : TUFT;
     // keep the lift SMALL: bright green spikes on a darker green field read as
     // scattered litter at any density. Grass has to be a texture, not an object.
-    const lift = base.clone().lerp(new THREE.Color(pick(pal)), dry ? 0.42 : 0.3)
-      .offsetHSL(0, 0.05, 0.045);
+    const lift = base.clone().lerp(new THREE.Color(pick(pal)), dry ? 0.40 : 0.22)
+      .offsetHSL(0, 0.06, 0.02);
     /* R10: the sward is a CARPET, not a scatter of thorns. Short, wide, dense,
        nearly the colour of the ground it grows from, so at chase-camera height
        the field reads as one fuzzy meadow surface instead of 40 000 green claws.
@@ -1998,7 +2098,7 @@ function buildMud() {
 const WHITE = 0xf6f2e6, BLACK = 0x1a1d28;
 /* the fence is 1.95 m, so an animal model built around a 2.3 m body reads as a
    fridge. Everything living is scaled to a believable height against it. */
-const DOG_S = 1.16, ANIMAL_S = 0.88;
+const DOG_S = 1.26, ANIMAL_S = 0.88;
 /* A border collie: BLACK body with white socks, chest, blaze and tail tip.
    A dark dog on a green field reads instantly from the chase camera - the old
    all-white dog turned into a grey slab with no silhouette. Faces +Z. */
@@ -2090,15 +2190,26 @@ function buildDog() {
     rbox(l[2] * 0.96, 0.15, l[2] * 1.24, SOOT, 0, -0.99, 0.06, p);
     legs.push(p);
   }
-  // ground marker: a dashed reticle, clearly a UI marker and not a bald patch
-  const ringM = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.5),
-    new THREE.MeshBasicMaterial({ map: dashRingTex(), color: 0xfff3cf, transparent: true,
-      opacity: 0.34, depthWrite: false, blending: THREE.AdditiveBlending }));
+  /* R11 ground marker: the old one was a 2.5 m pale dashed disc, which read as a
+     bald patch of grass under the dog and gave no information. This is a tight
+     warm arc plus a gold chevron pointing where the dog is FACING - the one thing
+     the player needs to know while driving a flock. */
+  const ringM = new THREE.Mesh(new THREE.PlaneGeometry(2.05, 2.05),
+    new THREE.MeshBasicMaterial({ map: dashRingTex(), color: 0xffd98a, transparent: true,
+      opacity: 0.30, depthWrite: false, blending: THREE.AdditiveBlending }));
   ringM.material.__own = true;
   ringM.rotation.x = -Math.PI / 2;
   ringM.position.y = 0.07;
   g.add(ringM);
-  g.userData = { head, tail, legs, eL, eR, ring: ringM, torso };
+  const chev = new THREE.Mesh(chevronGeo(), new THREE.MeshBasicMaterial({
+    color: 0xffc23a, transparent: true, opacity: 0.8, depthWrite: false,
+    blending: THREE.AdditiveBlending }));
+  chev.rotation.x = -Math.PI / 2;      // sits behind the dog so it is never
+                                       // hidden by the body it belongs to
+  chev.position.set(0, 0.13, -1.85);
+  chev.material.__own = true;
+  g.add(chev);
+  g.userData = { head, tail, legs, eL, eR, ring: ringM, chev, torso };
   g.scale.setScalar(DOG_S);
   scene.add(g);
   return g;
@@ -2151,6 +2262,17 @@ function dashRingTex() { return cachedTex('dash', () => {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }); }
+/* a flat triangle pointing down -Z in local space becomes "forward" once it is
+   laid on the ground with rotation.x = -PI/2 */
+function chevronGeo() {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0.62); s.lineTo(-0.46, -0.16); s.lineTo(-0.20, -0.16);
+  s.lineTo(-0.20, -0.52); s.lineTo(0.20, -0.52); s.lineTo(0.20, -0.16);
+  s.lineTo(0.46, -0.16); s.lineTo(0, 0.62);
+  const g = new THREE.ShapeGeometry(s);
+  g.rotateZ(Math.PI);       // point towards +Z (the dog's nose)
+  return g;
+}
 const dog = buildDog();
 addBlob(dog, 2.9);
 /* the dog's state lives in D (declared with the game state below) */
@@ -2242,10 +2364,24 @@ function buildSheep(kind, tint) {
   });
   // a coloured saddle mark so no two sheep look the same from behind
   if (prize) {
-    rbox(1.15, 0.3, 0.85, mat(0x3f8fd8), 0, 2.3, 0.1, g);
-    bx(0.3, 0.5, 0.14, mat(0x2f6fb0), 0, 1.7, 1.06, g);
-    bx(0.5, 0.3, 0.12, mat(0x5fb0f0), -0.34, 1.85, 1.04, g);
-    bx(0.5, 0.3, 0.12, mat(0x5fb0f0), 0.34, 1.85, 1.04, g);
+    /* R11: the prize ewe used to wear a flat blue slab on its back and two blue
+       plates on its face, which from the chase camera read as a rendering bug.
+       It is now a warm gold rosette on a short stalk plus a star that bobs above
+       it - the one animal in the flock that is worth 400 points, so it has to be
+       obvious from 25 m and it has to look like a prize. */
+    const GOLDM = mat(0xffcf4d), GOLDD = mat(0xd99b23);
+    bx(0.12, 0.42, 0.12, mat(0x8a6a34), 0, 2.28, -0.1, g);
+    const ros = new THREE.Mesh(rosetteGeo(), GOLDM);
+    ros.position.set(0, 2.62, -0.1); ros.rotation.x = -0.25;
+    g.add(ros);
+    const ros2 = new THREE.Mesh(rosetteGeo(), GOLDD);
+    ros2.position.set(0, 2.60, -0.02); ros2.scale.setScalar(0.62); ros2.rotation.x = -0.25;
+    g.add(ros2);
+    const star = new THREE.Mesh(starGeo(), mat(0xffe07a));
+    star.position.set(0, 3.5, -0.1);
+    g.add(star);
+    g.userData.spin = star;
+    bx(0.5, 0.16, 0.9, mat(0xffcf4d), 0, 2.24, 0.2, g);
   } else if (tint) {
     // warm marks only: a blue or green saddle turned a white sheep into a grey
     // blob at a distance, and the colour has to pop against cream wool
@@ -2498,6 +2634,33 @@ function textSprite(text, fill, outline, size) {
   spr.renderOrder = 20;
   return spr;
 }
+/* flat gold rosette and star for the prize ewe (built once, shared) */
+function rosetteGeo() {
+  const s = new THREE.Shape();
+  const N = 10;
+  for (let i = 0; i < N * 2; i++) {
+    const a = (i / (N * 2)) * TAU - Math.PI / 2, r = i % 2 ? 0.20 : 0.32;
+    const x = Math.cos(a) * r, y = Math.sin(a) * r;
+    i ? s.lineTo(x, y) : s.moveTo(x, y);
+  }
+  s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.08, bevelEnabled: false });
+  g.center();
+  return g;
+}
+function starGeo() {
+  const s = new THREE.Shape();
+  const N = 5;
+  for (let i = 0; i < N * 2; i++) {
+    const a = (i / (N * 2)) * TAU - Math.PI / 2, r = i % 2 ? 0.16 : 0.40;
+    const x = Math.cos(a) * r, y = Math.sin(a) * r;
+    i ? s.lineTo(x, y) : s.moveTo(x, y);
+  }
+  s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: false });
+  g.center();
+  return g;
+}
 const heartGeo = (() => {
   const px = 0.2, rows = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'], gs = [];
   rows.forEach((row, ry) => {
@@ -2525,12 +2688,16 @@ function ring(x, y, z, color, life, grow) {
 /* the bark: a thin shockwave, a puff of dust and a scatter of cut grass */
 function popWoof(x, z) {
   const y = terrainH(x, z);
-  const s = textSprite('WOOF!', '#fffbe8', '#a1530d', 92);
-  s.scale.multiplyScalar(0.62);
-  s.userData.sw *= 0.62; s.userData.sh *= 0.62;
-  s.position.set(x, y + 2.7, z);
+  /* R11: this was a 1.05 m-tall sprite parked on the dog, so every bark blanked
+     out the middle of the screen and the flock you were watching with it. It is
+     now a small caption that springs up BEHIND the dog and is gone in half a
+     second. */
+  const s = textSprite('WOOF!', '#fffbe8', '#a1530d', 64);
+  s.scale.multiplyScalar(0.46);
+  s.userData.sw *= 0.46; s.userData.sh *= 0.46;
+  s.position.set(x + Math.sin(D.yaw) * 1.1, y + 3.3, z + Math.cos(D.yaw) * 1.1);
   scene.add(s);
-  pops.push({ o: s, t: 0, life: 0.7, vy: 3.6, kind: 'spr' });
+  pops.push({ o: s, t: 0, life: 0.5, vy: 2.4, kind: 'spr', fade: 2.4 });
   // two quick tight waves instead of the old 15 m chalk circle drawn on the grass
   ring(x, y + 0.16, z, 0xffd98a, 0.22, 3.6);
   ring(x, y + 0.13, z, 0xfff4d8, 0.30, 2.0);
@@ -2577,7 +2744,8 @@ function updatePops(dt) {
       p.o.position.y += p.vy * dt;
       p.vy *= 0.92;
       const s = 1 + Math.sin(Math.min(k * 2.2, 1) * Math.PI * 0.5) * 0.35;
-      p.o.material.opacity = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
+      const ff = p.fade || 1;
+      p.o.material.opacity = k < 0.6 / ff ? 1 : Math.max(0, 1 - (k - 0.6 / ff) / (0.4 / ff));
       p.o.scale.set(p.o.userData.sw * s, p.o.userData.sh * s, 1);
     }
   }
@@ -2920,6 +3088,7 @@ function buildWorldFor(c) {
   levelRoot = new THREE.Group();
   scene.add(levelRoot);
   instRoot = levelRoot;
+  syncGroundUniforms();
   buildGround();
   buildPenFloor();
   buildMud();
@@ -3344,7 +3513,7 @@ function updateDog(dt, t) {
       // grass kicked up behind the dog: a few blades plus a soft puff. Without
       // this the run feels like a chess piece sliding over a texture.
       const bx0 = D.x - mx * 0.8, bz0 = D.z - mz * 0.8;
-      dust.spawn(bx0, D.y, bz0, 1, sprinting ? 2.4 : 1.2);
+      dust.spawn(bx0, D.y, bz0, sprinting ? 2 : 1, sprinting ? 3.4 : 1.4);
       if (Math.random() < (sprinting ? 0.85 : 0.4)) {
         bits.spawn(bx0, D.y + 0.12, bz0, {
           n: sprinting ? 3 : 1, spread: sprinting ? 2.6 : 1.4, up: sprinting ? 3.4 : 2.2,
@@ -3382,8 +3551,11 @@ function updateDog(dt, t) {
   const flap = moving ? Math.sin(D.phase) * 0.28 * run : Math.sin(t * 2.2) * 0.06;
   u.eL.rotation.x = -0.14 + flap; u.eR.rotation.x = -0.14 - flap;
   u.ring.rotation.z += dt * 0.5;
-  u.ring.material.opacity = (0.44 + Math.sin(t * 3) * 0.07 + (D.stun > 0 ? 0.3 : 0)) * (over ? 0.3 : 1);
-  u.ring.material.color.set(D.stun > 0 ? 0xff8a6a : 0xfff3cf);
+  u.ring.material.opacity = (0.30 + Math.sin(t * 3) * 0.05 + (D.stun > 0 ? 0.3 : 0)) * (over ? 0.3 : 1);
+  u.ring.material.color.set(D.stun > 0 ? 0xff8a6a : 0xffd98a);
+  // the facing chevron flares on a bark and dims when the dog is calm
+  u.chev.material.opacity = (0.50 + D.barkFx * 0.4 + Math.sin(t * 4) * 0.08) * (over ? 0.25 : 1);
+  u.chev.scale.setScalar(0.82 + D.barkFx * 0.3);
   D.barkCd = Math.max(0, D.barkCd - dt);
   D.barkFx = Math.max(0, D.barkFx - dt * 3);
 
@@ -3415,11 +3587,18 @@ function updateDog(dt, t) {
     if (victory) camYaw += dt * 0.16;
     const boost = (sprinting && !victory) ? 1 : 0;
     D.spd = lerp(D.spd || 0, boost, 1 - Math.exp(-7 * dt));
-    const dist = victory ? 23 : 12.8 + D.spd * 1.5, hgt = victory ? 15 : 8.3 + D.spd * 0.5;
+    /* R11: the old chase rig sat 8.3 m up and 12.8 m back, which put the dog's
+       own back across a third of the screen and hid the flock behind it, and let
+       fence posts, pen rails and tree trunks drive straight through the middle of
+       the view. The rig is now higher and further out (you look OVER the dog at
+       the sheep you are working), and the eye point is pulled in along the boom
+       whenever solid geometry is between it and the dog. */
+    const dist = victory ? 23 : 13.9 + D.spd * 1.6, hgt = victory ? 15 : 9.9 + D.spd * 0.6;
     const tx = victory ? PEN.cx : D.x, tz = victory ? PEN.cz : D.z;
-    const wx = clamp(tx - Math.sin(camYaw) * dist, -TERR + 8, TERR - 8);
-    const wz = clamp(tz - Math.cos(camYaw) * dist, -TERR + 8, TERR - 8);
-    const wy = Math.max((victory ? 0 : D.y) + hgt, terrainH(wx, wz) + 4.5);
+    let wx = clamp(tx - Math.sin(camYaw) * dist, -TERR + 8, TERR - 8);
+    let wz = clamp(tz - Math.cos(camYaw) * dist, -TERR + 8, TERR - 8);
+    let wy = Math.max((victory ? 0 : D.y) + hgt, terrainH(wx, wz) + 4.5);
+    if (!victory) { const c = camClear(tx, D.y + 1.2, tz, wx, wy, wz); wx = c[0]; wy = c[1]; wz = c[2]; }
     if (snap || !camInit) { camPos.set(wx, wy, wz); lookAt.set(D.x, D.y + 1.7, D.z); camInit = true; }
     camPos.x = lerp(camPos.x, wx, 1 - Math.exp(-5.5 * dt));
     camPos.y = lerp(camPos.y, wy, 1 - Math.exp(-4.5 * dt));
@@ -3450,6 +3629,32 @@ function updateDog(dt, t) {
 }
 const _v3 = new THREE.Vector3();
 let camInit = false;
+/* Walk the camera boom from the dog towards the desired eye point and keep the
+   furthest point that is not inside a fence, a pen rail, a race wall or a tree
+   trunk. Without this, driving a sheep towards the gate put a fence post across
+   the middle of the screen exactly when the gate had to be seen. */
+function camClear(tx, ty, tz, ex, ey, ez) {
+  const dx = ex - tx, dy = ey - ty, dz = ez - tz;
+  const len = Math.hypot(dx, dy, dz) || 1;
+  const STEPS = 10;
+  let bestT = 1;
+  for (let i = STEPS; i >= 1; i--) {
+    const t = i / STEPS;
+    const x = tx + dx * t, y = ty + dy * t, z = tz + dz * t;
+    if (y < terrainH(x, z) + 1.6) { bestT = Math.min(bestT, t); continue; }
+    let blocked = false;
+    for (const w of walls) {
+      const c = segClosest(w, x, z);
+      if (Math.hypot(c.x - x, c.z - z) < 1.15) { blocked = true; break; }
+    }
+    if (!blocked) for (const o of occluders) {
+      if (!o.trunk) continue;
+      if (Math.hypot(o.x - x, o.z - z) < 1.5 && y < o.top) { blocked = true; break; }
+    }
+    if (!blocked) { bestT = t; break; }
+  }
+  return [tx + dx * bestT, ty + dy * bestT, tz + dz * bestT];
+}
 
 /* ================================================================== *
  * Sheep, lambs, rams, crows, wolves: behaviour
@@ -3712,6 +3917,7 @@ function updateSheep(dt, t) {
     u.eL.rotation.z = 0.25 + (alert ? 0.3 : 0); u.eR.rotation.z = -0.25 - (alert ? 0.3 : 0);
     s.g.position.set(s.x, s.y + (speed > 0.4 ? Math.abs(Math.sin(s.phase * 2)) * 0.07 : 0), s.z);
     s.g.rotation.y = s.yaw;
+    if (s.g.userData.spin) { s.g.userData.spin.rotation.y += dt * 2.4; s.g.userData.spin.rotation.z = Math.sin(t * 2) * 0.2; }
     if (speed > 5 && Math.random() < 0.2) dust.spawn(s.x, s.y, s.z, 1, 1.4);
   }
   D.follow = Math.max(0, D.follow - dt);
