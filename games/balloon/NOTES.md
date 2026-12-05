@@ -1,149 +1,115 @@
 # EMBER WINDS — side-on balloon gauntlet
 
 Hold SPACE (or mouse / finger) = burner, S = vent ballast, R = restart, M = mute, ESC/P = pause.
-**TWENTY** paper-cut canyons PLUS an endless mode, **THE DRIFT**, which is now a genuine
-**stream of legs** — each canyon that ends streams a new one in behind a wall of dust.
-Fly the stone, ride the thermals, scoop embers, thread the golden gates, dodge windmills /
-fire vents / wisps / carrion crows / kiln fireballs / dust devils / cinder rain / THE BACKDRAFT /
-**THE ARC** / **THE CRUSH**, grab the caged lanterns, and light the beacon. **Every canyon
-carries THREE BOUNTIES**; 3 stars + a letter rank + a best score per canyon, 6 balloon skins,
-endless best-distance record.
+**TWENTY** paper-cut canyons PLUS an endless mode, **THE DRIFT** — a stream of legs, each canyon
+that ends streaming a new one in behind a wall of dust. Fly the stone, ride the thermals, scoop
+embers, thread the golden gates, dodge windmills / fire vents / wisps / carrion crows / kiln
+fireballs / dust devils / cinder rain / THE BACKDRAFT / **THE ARC** / **THE CRUSH**, grab the caged
+lanterns, and light the beacon. **Every canyon carries THREE BOUNTIES**; 3 stars + a letter rank +
+a best score per canyon, 6 balloon skins, endless best-distance record.
 `#all` unlocks everything, `#lvN` jumps to a canyon, `#autoN` runs the dev autopilot.
 `window.__eb` exposes startLevel / P / course / scene / world / st / AUTO for testing.
-Useful test line: `node shot.mjs games/balloon/index.html 3 "eval:[window.__eb.startLevel(0,true)]" wait:1500 "eval:[window.__eb.P.x=window.__eb.course.len-4]" wait:1500`
+Useful test line: `node shot.mjs games/balloon/index.html 3 "eval:[window.__eb.startLevel(0,false)]" wait:2500`
 
 ## Old rounds, summarised
 - **R1-R6** — unplayable demo -> a real game: flight model, camera, menus, juice, HUD, skins;
   then content (geysers, mills, gates, wisps), a beat-based course generator, instanced buttes.
-- **R7 / R12 / R17 — three art-direction passes**: stone fBm + butte wall textures, the
-  balloon rebuilt (lathe profile, gores, crown, cables, burner), cool accent moved into the
-  light rig, the painted far range replaced by instanced mesas, the cloud deck lit from below,
-  the sky given a four-zone value story, every UI panel recut from fired clay, DAWN/DUSK back
-  to warm rock, embers turned into crystals.
+- **R7 / R12 / R17 — three art-direction passes**: stone fBm + butte wall textures, the balloon
+  rebuilt (lathe profile, gores, crown, cables, burner), cool accent moved into the light rig,
+  instanced mesas, a cloud deck lit from below, every UI panel recut from fired clay.
 - **R8 / R13 / R18 — three content passes**: crows, kilns, dust devils, cinder rain, caged
-  lantern charms (AEGIS / MEND), THE BACKDRAFT (now a real 46-unit wall), THE ARC (a sweeping
-  lightning rail) and THE CRUSH (a monolith that slams on a beat); twenty canyons in all.
-- **R9-R11, R15, R16 — readability, juice and feel passes**: readable rings, `#floorshade`,
-  toasts out of the play area, one consolidated HUD panel, bloom + a custom grade pass, lethal
-  stone with an ink outline, the near shoulder pushed out of the lane, key-cap control row,
-  the burner re-tuned so it no longer dies in six seconds, a four-ember opening comb, ember
-  magnetism, and the balloon made the camera anchor with a cast shadow under it.
+  lantern charms, THE BACKDRAFT, THE ARC, THE CRUSH; twenty canyons in all.
+- **R9-R11, R15, R16 — readability, juice and feel**: readable rings, `#floorshade`, toasts out
+  of the play area, one consolidated HUD panel, bloom + a custom grade pass, lethal stone with an
+  ink outline, key-cap control row, a four-ember opening comb, ember magnetism, cast shadow.
 - **R14 — fun and depth**: three named bounties per canyon that tick off live and become the
-  stars, badges on the level-select card, risk-pays shaving, chain milestones, slow-mo on the
-  beacon catch.
-
-## Round 19 — ENDLESS DRIFT + the night/colour cleanup
-
-**THE DRIFT IS NOW ENDLESS** (it used to stop at 1150 m). `buildDriftCourse(legNo)` generates
-one 1150 m canyon per leg seeded from the leg number; crossing the end calls `nextDriftLeg()`,
-banking distance into `P.legOff` and streaming a new world in behind a dust flash. Scored
-distance is `driftTotal() = P.legOff + P.x`. Per-leg escalation: the pool starts 3 families
-further along, `k` +0.18, `chaseFrom` walks back to 240 m, legs 3+ hold arcs and crushes;
-sub-legs every 190 m pay +120 and a chime. Also fixed THE ARC's uncomposed node matrix (a
-20-unit blue cone across the frame) and gave it a charge tell; de-lavendered night/dusk
-(`nightK` 2.3 → 0.62); a second cirrus band; jittered half-buried pebbles.
+  stars, badges on the level-select card, risk-pays shaving, chain milestones, slow-mo catch.
+- **R19 — ENDLESS DRIFT**: `buildDriftCourse(legNo)` streams a 1150 m canyon per leg, distance
+  banked into `P.legOff`, per-leg escalation, sub-leg bonuses; ARC matrix fixed; night de-lavendered.
+- **R20 — playthrough polish**: camera rewritten to a screen-space anchor (balloon 0.53 at the
+  floor, 0.37 at the deck), burner moved into the open gap, juniper crowns, fit margin widened.
+- **R21 — bugs / controls / feel**: cloud deck pushed behind the lane, PULL UP demoted to a slim
+  bottom strip, scoring re-balanced (0.95 s cooldown), pops stack and cap, tutorial dies on first
+  burn, burner a third bigger, plants pulled to dead scrub, the upper third given SOARERS and
+  motes, level select rebuilt, lethal stone de-plastered.
 
 ---
 
-## Round 20 — FULL PLAYTHROUGH POLISH (condensed)
+## Round 22 (this round) — ART DIRECTION / DEPTH pass
 
-The 10 worst problems were: the balloon sat at 73% down the frame on top of the HUD;
-the corridor fit was 7% too tight; the burner was invisible inside the envelope; the trees
-were Christmas trees; the far scrub was the brightest thing in every warm canyon; a `+1.4`
-lookAt pitched the frame down; 141 lines of dead `if(false&&idx===N)` code; every level-select
-card was an identical grey rectangle; the bottom band was three stacked bars; and THE DRIFT
-opened on an empty plain.
-
-What changed: **camera rewrite** (screen-space anchor, ANCHOR 0.525, fit margin
-`ceiling + 2.6`, bogus pitch gone — balloon now 0.53 at the floor / 0.37 at the deck);
-**the burner moved down into the open gap** under the envelope; **juniper crowns** with
-per-tree yaw and the far stand pulled to 40% value. The dead `if(false…)` block is **still
-there** (five rounds flagged) — delete it first next round.
-
-### What changed
-- **CAMERA REWRITE (problems 1, 2, 6).** The vertical anchor is computed in SCREEN SPACE from
-  the same `fh` the fit uses (`camY = P.y + (ANCHOR-0.5)*fh`, ANCHOR 0.525, two clamps only),
-  the fit margin went from `ceiling*0.93` to `ceiling + 2.6`, and the bogus `+1.4` pitch is
-  gone. Re-measured: balloon centre 0.53 at the floor, 0.37 at the deck (was 0.73).
-- **THE BURNER MOVED INTO THE OPEN GAP** under the envelope — cone, white-hot core, orange
-  sheath, additive halo and a much stronger point light — so holding SPACE reads at a glance.
-- **TREES BECAME JUNIPERS (4, 5)** — angular cone tiers in wind-combed stacks with a random
-  yaw per tree, the whole stand pulled down in value so it sits behind the rock.
-- **(7) NOT DONE — be honest:** the 141-line dead `if(false&&idx===N)` block is still in
-  `buildCourse` (now at **lines 1745-1885**). Four rounds of trying to delete it have failed
-  for the same reason: this session's tooling refuses scripted edits to the game file, and
-  re-typing 141 lines into an edit costs more than it is worth. Next round: delete it first,
-  in one edit, before anything else.
-
----
-
-## Round 21 (this round) — BUGS / CONTROLS / CAMERA / GAME FEEL
-
-Everything below was found by playing with `shot.mjs` and looking at the PNGs, not guessed.
-
-### The 10 worst problems at the start of this round
-1. **THE CLOUD DECK WAS DRAWN IN FRONT OF THE PLAYER.** The bottom billow row sat at
-   `z = +0.6`, between the camera and the balloon. In STORMFRONT (ceiling 26) the deck
-   simply painted over the player's own balloon: 20 s of autopilot produced a frame with
-   no balloon in it at all, all lavender soup.
-2. **PULL UP was a 30 px red bill-board parked at 77% of the frame** — exactly over the patch
-   of ground you have to read to climb out — and it fired at a mere 6.5 m of clearance, so it
-   screamed in the first seconds of almost every run.
-3. **The score was meaningless.** Close shaves paid `30 + 18·combo` every **0.55 s**, so flying
-   *near* the wall printed 500+ points inside two seconds; the level-1 rank target was beaten
-   before the first hazard.
-4. **Score pops rendered on top of each other** as one unreadable smudge — a round-20 shot
-   literally showed `x4 +3 -x1 N` overlapping.
-5. **"HOLD SPACE TO CLIMB" stayed on screen after you were already burning.**
-6. **The burner was still a candle** (a 2.5 m cone under a 4.6 m envelope) and the "heat
-   shimmer" was three big **white** blobs per second that read as soap bubbles.
-7. **The trees were still green Christmas trees** — yellow-green fir cones, the brightest
-   things on the horizon, after 21 rounds of "the trees are broccoli".
-8. **The upper third of the frame was dead** in every canyon (flagged R19 and R20, never fixed).
-9. **THE DRIFT still opened on 60 m of empty plain**, and every level-select card was an
-   identical grey rectangle with no difficulty, no state and no scroll cue.
-10. **Lethal stone was painted plaster** — a 30% bone lerp made every pillar the flattest,
-    brightest cream slab in a terracotta canyon.
+### The 10 worst problems at the start of the round
+1. **No aerial perspective.** Foreground slab, mid pillar and far mesa were all the same
+   terracotta at the same value — the frame had no depth at all. Flagged in R17, R19, R20, R21.
+2. **The trees were still Christmas trees.** Every plant in the game was a CONE (6-sided far
+   stand + 374 flattened cones for the mid "junipers"). No amount of darkening fixes a cone.
+3. **The 200 scattered scrub bushes were pure black lumps of coal** (albedo at 30% of the rock),
+   littered right across the flight lane — the highest-contrast thing in every frame.
+4. **The floor was one smeared tan wash** over the bottom third: the largest area on screen and
+   the emptiest, with one blurry 512 px texture stretched across 900 m.
+5. **The burner flame was geometry** — a hard-edged additive cone. It read as a lamp, not fire.
+6. **The balloon envelope was the flattest thing on screen**: one striped ball, no lit edge, no
+   separation from the rock behind it.
+7. **Score pops landed on the toast banner** at the top of the sky and overlapped each other;
+   the field was capped at five and pruned at 900 ms while the DOM lived 1000 ms.
+8. **The bottom HUD was three unrelated strips** (bar at 50 px, hint at 26 px, a bare combo line
+   bottom-right) floating over bare sand — UI debris, not an instrument panel.
+9. **Checkpoints read as STREET LAMPS**: a 3.6-unit additive halo completely swallowed a 0.72-unit
+   lantern, leaving a white ball on a thin dark post in every single level.
+10. **Dust motes were big soft cream balls** (0.18-0.60 units at 30% opacity) hanging at the
+    bottom of the frame like lit globes.
 
 ### What changed
-- **Cloud deck pushed behind the lane (1).** All three billow rows and the bright collision
-  edge moved to `z ≤ -2.6`, so the balloon is always in front of the sky in every theme.
-- **PULL UP demoted to a slim strip hard against the bottom edge (2)**, re-worded to say what
-  to do (`▲▲ PULL UP · HOLD SPACE ▲▲`), and its threshold raised from 0.16 to 0.30 warn.
-  The red floor glow does the alarming; the banner only names it. The control strip moved up
-  to make room.
-- **Scoring re-balanced (3, 4).** A shave is now `16 + 9·combo + 7·skim` at most once per
-  **0.95 s** instead of every 0.55 s. Pops collide-test in screen space and stack upward, and
-  the field is capped at five, so a flurry can never cover the canyon.
-- **The tutorial dies on the first burn (5)**, replaced by `BURNER LIT · RELEASE TO SINK`.
-- **Burner is a third bigger (6)** — cone 3.3 m, wider core and sheath, halo 3.6 m, point
-  light +40%; the shimmer is a thin warm additive stream instead of white bubbles.
-- **Every plant is dead scrub (7):** crown, far stand and bushes pulled to olive/brown at
-  ~20-30% of the rock's value. No green survives in an ember canyon.
-- **THE UPPER THIRD HAS LIFE (8):** `skyLifeTick` adds 27 instanced SOARERS wheeling in three
-  flocks above the deck (flapping, wind-drifted, parallaxed) and 90 additive dust MOTES in the
-  high air. Two InstancedMeshes, zero per-frame allocation.
-- **Level select rebuilt (9):** theme colour strip, a five-step `◆` difficulty ramp, a
-  "not flown yet — start here" flag, and a scroll cue. **THE DRIFT opens with a launch
-  notch** — butte, hanging column, ember comb, gate — so the first ten seconds are a gap to
-  thread, not a plain.
-- **Lethal stone de-plastered (10):** bone lerp 0.30 → 0.17, value down ~18%; the ink outline
-  does the separating. Also fixed `1 EMBERS` → `1 EMBER`.
+- **REAL FOG (1).** `scene.fog` is now a proper aerial-perspective curve: a desaturated (max 26%
+  saturation), slightly brightened haze colour mixed from the theme fog and the horizon sky,
+  near 44 / far 250. The lane sits below `near` and is untouched; the mid layer takes ~27% and the
+  far range ~55%. The baked fog lerps in `farCol` were halved to match, or the far range turned
+  into a flat pastel slab. This is the single biggest change of the round — the canyon finally has
+  a front, middle and back.
+- **THE CONES ARE GONE (2).** A merged `snagGeo` — a wind-sheared trunk, seven leaning branches
+  and fourteen twigs, ~20 low-poly primitives in one geometry — replaced both stands. The far
+  stand is 54 snags, the mid stand 40 (down from 374 cone instances). They silhouette as bare
+  desert cottonwoods, which is what an ember canyon actually has.
+- **Scrub is scrub now (3).** Value raised from 30% to 72% of the rock, per-instance jitter,
+  flattened to wind-combed mounds, and clustered against the far bank instead of scattered in the
+  lane. Stones were darkened the same way — the pale end of the ramp was chalk-white confetti.
+- **The floor has marks (4).** `groundTexture` gained 15 families of wandering wind ripples (lit
+  crest + shadowed trough) and 54 cracked-mud polygons.
+- **A NEAR FIELD (4, cont).** 120 wind-carved boulders and slabs from z=-7 to z=-21, sized
+  0.5-3.1, half-sunk, casting shadows, in three value bands. This is the layer that was missing
+  between the lane and the mid rock; it fills the empty band and gives the shot parallax.
+- **THE FLAME IS A SHADER (5).** `FIRE_FRAG`: 4-octave value-noise fbm scrolling up the cone,
+  domain-warped, eroded from the tip upward, with a white-hot -> orange -> ember temperature ramp
+  keyed to distance from the nozzle and a two-sine flicker. Three shells (plume, core, sheath),
+  three uniforms per frame, no allocation. The old per-frame random scale was removed — it made
+  the plume strobe; the noise does the licking now.
+- **The balloon has an edge (6).** A `BackSide` fresnel shell over the envelope: warm sun rim from
+  the upper left, cool sky rim on the shadow side, and a warm bounce picked up off the sand below
+  the throat. Additive, depth-write off, one extra draw call.
+- **Pops (7).** Clamped to the 24-72% band (away from the toast), pushed consistently to the right
+  of the emitter, collision window widened to match a 1100 ms DOM life, field capped at three.
+- **ONE instrument dock (8).** `#dock` is a single fired-clay plate holding the label, the flight
+  bar and the control strip; the combo read-out got the same plate. PULL UP moved above the dock.
+- **Lanterns are lanterns (9).** Body 0.72 -> 1.02 with a stronger paper emissive, cap and post
+  thickened and darkened, halo 3.6 -> 2.2 at half the opacity.
+- **Motes are dust (10).** 0.10-0.30 units at 15% opacity, kept above 60% of the ceiling.
 
-Verified with 20+ screenshots, zero console errors on every run: start, level select, #1
-burning at three moments, #9 THE MILLS (burning and at the deck), #5 STORMFRONT on the
-autopilot (the deck bug), #18 ARC WEAVE, #20 with the backdraft, 25 s of DRIFT autopilot,
-the lose panel and the win panel.
+Verified with 19 screenshots at levels 1, 3, 5, 12, 18 and THE DRIFT, burning and coasting, plus
+the start screen, the level select and the end panel: **zero console errors on every run.**
 
 ### Still weak — start the next round here
-- **The rock value range is still one narrow band** (R17/R19/R20 all flagged): foreground slab
-  and far mesa are the same terracotta. A real aerial-perspective pass is still owed.
-- **The ground is still one texture** over the whole corridor and repeats in a long drift.
-- **The backdraft is still a flat gradient rectangle** with a hard vertical leading edge — it
-  reads as a UI overlay, not fire. It needs a horizontal alpha falloff and a ragged crest.
-- **The flame is geometry, not fire**; a scrolling noise shader would make it read as
-  combustion instead of a lamp.
-- **No drift bounties / no star rating for endless mode**, no music variation, bounties still
-  hand-authored, THE CRUSH monolith still a stretched box, the leg transition still a flat
-  white flash, and **the dead `if(false&&idx===N)` block is still in `buildCourse`** (six
-  rounds now — delete it first).
+- **One rock family for every canyon.** `stoneTint` keeps a single warm sandstone for all themes,
+  so DUSK and THERMALS are both monochrome red. A per-theme hue shift (cooler in the storm, more
+  ochre in the amber) is still owed; the fog now gives the room to do it safely.
+- **The rock has no surface detail at mid distance.** The stone map is tuned for the near slabs;
+  at 60-100 m the buttes are clean flat facets. A second, higher-frequency detail map or a
+  tri-planar blend would fix it.
+- **The sky is still the weakest layer.** No sun disc, no god rays, and the cloud deck is big flat
+  cream blobs with a hard lower edge. It is the last thing that reads as painted.
+- **The dead `if(false&&idx===N)` block is STILL in `buildCourse`** — seven rounds now. Delete it
+  first, before anything else.
+- **THE BACKDRAFT is still a flat gradient rectangle** with a hard vertical leading edge; it needs
+  a horizontal alpha falloff and a ragged crest.
+- **No drift bounties / no star rating for endless mode**; bounties are still hand-authored;
+  THE CRUSH monolith is still a stretched box; the leg transition is still a flat white flash.
+- **The grade pass is heavy.** Corners go muddy in every frame and the near ground is flattened;
+  a lift on the shadows and a slight desaturation of the mid tones would open the image up.
