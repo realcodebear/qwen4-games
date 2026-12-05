@@ -18,89 +18,90 @@
 - R16 bugs/feel: crop regraded twice (gold not olive), drill rows made structural,
   three-quarter chase rig, HUD value order, message diet, delivery rebuilt as a moment,
   ragged plot fringe, neighbour fields got real drill rows, intro-cutting bug fixed.
+- R17 art direction: canopy floor quad per cell (the crop stopped being confetti on
+  dirt), lighting rebalanced + warm rim light, final grade pass, sky gradient rewritten,
+  pasture rebuilt with baked vertex regions, follow rig in polar space, yard rig, dirt
+  furrows halved, bloom threshold up.
 
-## Round 17 (this round) - focus: VISUAL QUALITY & ART DIRECTION
-Shot the menu, first seconds, driving, turning, all three cameras, day/sunset/night,
-the yard approach and the overview; read every PNG as a harsh reviewer.
+## Round 18 (this round) - focus: NEW CONTENT (obstacle type + rival race + 5 levels)
+Played the menu, first seconds, driving/turning, all cameras, day/sunset/night, level 17
+and 18, the rival loss panel and the win panel; read every PNG as a harsh reviewer.
 
 ### The 10 worst problems found
-1. **The wheat was pale confetti on black soil.** 4096 tufts on a 2-unit grid leave
-   real gaps; from the chase camera you looked straight through them at near-black
-   tilled dirt, so the "field" was a scatter of bright specks, not a crop.
-2. **Everything was over-lit and washed out.** sun 2.05 + hemi 0.52 + fill 0.22
-   through ACES at 1.06 exposure clipped every gold surface to white. No contrast,
-   no shading, the classic flat tech-demo look.
-3. **The sky had no blue and no sun.** The gradient exponent (0.30) put the entire
-   visible dome within a hair of the horizon colour - a pale grey band. The sun was
-   never in shot and there was no warm side to the sky.
-4. **The fog greyed the whole world.** near 250 / far 780 turned the mountains into
-   flat white paper cutouts and left a featureless grey haze band on the horizon.
-5. **The pasture was a green tablecloth.** One 256 tile stretched over 21 world
-   units = no texture at all in frame, one flat saturated green, clashing with the
-   gold field and going fluorescent at sunset.
-6. **The dirt furrows read as corrugated metal.** At .30/.26 alpha the plough
-   striping came through every cut swath as rusty rails.
-7. **Sunset turned the wheat to mud and the grass to near-black.** The tint could
-   only desaturate the crop; with a low warm sun the canopy lost its gold entirely
-   while the sky stayed brilliant orange.
-8. **The chase camera fell off the machine in a turn.** It damped its world x/z, so
-   a fast turn lagged half a second and the combine slid off the bottom edge.
-9. **The barn approach - the climax of every level - framed a roof.** Camera y 24 vs
-   a 26-unit ridge: the last 40 m was a top-down view of shingles with a speck.
-10. **Bloom caught the clouds and the sun halo**, turning them into blown white
-    blobs (worst in the drone shot), and the HUD's hatched "in tank" bar read as
-    yellow/black caution tape.
+1. **Nothing new had happened in 17 rounds.** 16 levels, all the same loop: cut, unload,
+   repeat. No new threat, no new rule, no mode since the locusts in R8.
+2. **The tumbleweed idea had never been built at all** - the field had exactly two
+   hazards (boulders, mud) and one enemy (crows) plus one event (locusts).
+3. **A rival never existed.** The barn is shared scenery with no competitor, so the
+   "deliver X tonnes" goal had no opponent and no drama.
+4. **New mechanics would have been invisible in the HUD.** Every level stacked rows
+   (crows / locusts / medals) into one panel with no room for a second race bar.
+5. **The chain chip popped over the panel border.** `scale: 1.28` animates from the
+   centre of the text, so "CHAIN x2" hung half off the left edge of the screen.
+6. **Night headlights were a white fireball.** The additive ground patch at 0.55 plus a
+   165-intensity point light bloomed into a blown white blob parked on the machine.
+7. **Anything thin and straw-coloured disappears in the crop.** Directly fatal for the
+   new obstacle: the first tumbleweed was 28 twigs of 0.08 width and was literally
+   invisible from the chase camera (four debug rounds chasing a phantom).
+8. **`shapeBox` returns HALF extents `[hx, hz]`, not a min/max box.** The first weed
+   spawner indexed `bb[2]/bb[3]` (undefined -> NaN) and clamped every weed to one corner.
+9. **The rival would have been a faceless timer.** A competitor you never see is not a
+   race; it needed a body in the world, a dot on the map and a distance readout.
+10. **Frame rate is still 30-40 fps in standing wheat** (60 on cut ground / in the yard).
+    16k unculled crop instances is the cost; it was worse with a shadow-casting weed
+    added, so the new props were kept cheap.
 
-### What changed
-- **Canopy floor (the big one).** New `floorMesh`: one flat quad per cell at 45% of
-  plant height, tinted a shade darker and less saturated than the ears. The canopy
-  is now a continuous golden mass with visible drill rows instead of confetti on
-  dirt. Wired into paintWheat / setWheat / the tint list / every needsUpdate.
-- **Crop regrade #2**: heads HSL 0.122 / 0.93 / 0.505, stalks 0.108 / 0.82 / 0.235,
-  windrow 0.118 / 0.88 / 0.545 - true wheat gold that does not clip.
-- **Lighting rebalanced**: sun 1.72, hemi 0.42, exposure 0.98, plus a new warm
-  `rim` directional that follows the sky (day 0.36 / sunset 0.62 / night 0.12) so
-  props get an edge highlight and separate from the ground behind them.
-- **Final grade pass** (ShaderPass after OutputPass): saturation 1.10, contrast
-  1.06, warm-highlight / cool-shadow split tone and a soft vignette. Graded in
-  tone-mapped sRGB, not linear HDR, so nothing clips.
-- **Sky rewritten for depth**: gradient exponent 0.52 (real blue above), a warm
-  sun-side wash on the horizon, stronger layered haze. Fog pushed to near 420 /
-  far 1250 so the mountain rings keep their shape and colour.
-- **Pasture rebuilt**: 512 texture at a 3.7-unit tile with two-scale blade strokes,
-  dry drifts and clover specks, on a 120x120 subdivided plane carrying baked
-  vertex colour (dry/damp regions), so the ground has areas instead of one tone.
-- **Crop glow**: the four crop materials carry a small sky-driven emissive
-  (`CROP_MATS`), so the wheat stays gold at sunset and visible at night.
-- **Follow rig rewritten in polar space** (azimuth / distance / height damped
-  around the machine, shortest-arc): a turn now swings the camera around the
-  combine instead of falling behind it, and the machine cannot leave the frame.
-- **Yard rig**: inside 48 m of the delivery pad the chase camera eases down to
-  12.5 and swings to the side, framing the combine against the barn, silo,
-  windmill and GRAIN POINT sign. Verified by shooting the whole approach.
-- **Dirt furrows halved** in alpha and softened at the ends.
-- **Bloom threshold 0.86 -> 0.93**, cloud emissive toned down, headlight cones
-  dimmed 0.26 -> 0.15; goal-bar ghost hatch replaced by a soft gold wash.
+### What changed (all of it new content)
+- **TUMBLEWEEDS - a new hazard type.** Pooled `InstancedMesh` weed: a faceted dark
+  core plus 28 merged twig blades, rolling with a real angular velocity, wandering,
+  bouncing off the fence line, riding on top of the canopy so it is readable, with a
+  ground blot and a dust wake. Hit it slow: **-3 s, chain broken, header tangles, the
+  weed is knocked away**. Hit it over 13.5 m/s: **SMASHED**, points x multiplier, straw
+  burst, shake. Levels take `weed: n`.
+- **THE RIVAL FARM - a new mechanic / second clock.** A clone of the player's combine
+  in a blue-and-yellow livery (materials swapped on the clone, so no extra geometry)
+  that runs a circuit around the outside of the fence, fills its tank, drives into the
+  barn and unloads a load in one visible jump. It banks the same target tonnage the
+  player must, in four loads, on a clock that finishes at 0.84 x the daylight limit -
+  **if it gets there first you lose the day ("OUT-HARVESTED")**. Passing its tonnage on
+  the way up fires an **OVERTAKE!** banner and 700 x multiplier points.
+- **Five new levels (17-21)**: Weed Run (tumbleweeds), Rival Farm (the race),
+  Weed Storm (8 weeds + crows in the cross), Night Derby (ring plot, night, weeds +
+  rival), Harvest Derby (full plot, rival + weeds + locusts). All old levels untouched.
+- **HUD**: a rival row (label, live distance, tonnage, +/- delta, blue->red bar) and a
+  tumbleweed row (nearby count, turns hot); both only show on levels that have them.
+- **Minimap**: straw dots for every weed and a blue ring for the rival.
+- **Hint strip + level intros**: "swerve it, or hit it over 50 km/h to smash it" and
+  "the rival farm is pulling ahead - X t left for them"; the level-start toast now
+  names the new threat for the level.
+- **Fixes**: chain chip grows from the left edge; headlight patch 0.55 -> 0.26 and the
+  lamp 165 -> 95 (no more white blob); weed spawner uses the real half extents and
+  spawns 70% of the time already on the plot, 30 m clear of the machine.
 
 ### Verified
-Zero console errors on every run (menu, `#all`, all cameras, day/sunset/night,
-yard approach, level 7). 60 fps in the field and in the yard, 50-57 in the
-overview and mid-turn.
+Zero console errors on every run (menu, `#all`, levels 1/9/17/18, all three cameras,
+day/sunset/night, the rival loss panel, the win panel). 58-60 fps in the yard and on
+cut ground, 30-40 fps in standing wheat.
 
 ### Still weak (start the next round here)
-- **The crop is still noisy up close.** The floor fixed the mass, but individual
-  tufts are spiky boxes; a softer, rounder ear or a second, shorter "filler"
-  blade pass would close it further.
-- **Sky band is still pale from the chase camera.** The rig only ever shows the
-  bottom ~12 degrees of the dome, so the "nice" upper sky is never seen. The
-  horizon colour needs to carry the art direction, or the rig needs a higher
-  pitch for part of the time.
-- **The distant pasture still repeats.** Vertex colour regions help from above
-  but the tile is visible from the ground; it wants a second, larger-scale
-  texture or a world-space noise in the shader.
-- **The HUD is still a flat dark-green slab** with no material of its own; the
-  minimap is a plain yellow rectangle. Next round: real panel treatment.
-- **Balance is still unplaytested** - no human has finished a level; the star
-  thresholds are guesses.
-- **Auto drive has never been exercised** (watchdog, headland turn, tank-full).
+- **The rival is decoration, not an opponent.** It never enters the player's plot, so
+  you only meet it on the map and in the HUD. Next round: let it work a headland strip
+  INSIDE the fence (or a second rival plot) so you can see it, dodge it and be blocked
+  by it - and make its grain stream at the barn a real event.
+- **Tumbleweeds float.** They ride at y 2.8 with a blot under them; from some angles
+  they read as hovering. They want a contact shadow that follows the bob, or to roll
+  on cut ground only (which is also more believable).
+- **The weed hit was never seen on camera.** The -3 s and SMASH paths are exercised by
+  code reading, not by a screenshot; the popup/VFX timing is unproven.
+- **Frame rate in standing wheat is still 30-40 fps** headless. The crop is 16k
+  instances with no culling; a distance/row LOD (or dropping the stalk mesh outside
+  ~60 m) is the fix, and it has not been attempted.
+- **Sunset is still one hue.** Crop, pasture, barn and sky all go the same orange and
+  the pasture goes near-black. The global tint needs a per-material floor.
+- **Crows read as black bats** hovering over the canopy at sunset, and the golden
+  sheaves glow like orange mushrooms at night.
+- **Balance is still unplaytested by a human** - the star thresholds and now the rival
+  rate (0.84 x the clock) are guesses.
+- **Auto drive has never been exercised** on a weed/rival level (it will drive into
+  weeds and never dodge them).
 - **Sound has never been heard** (headless).

@@ -182,6 +182,9 @@
   /* NB: this class must NOT be called "pop" - the global .pop popup rule below
      also matches it, which made the chip absolutely positioned and slide it half
      off the left edge of the screen every time the chain incremented. */
+  /* R18: the pop animated `scale` from the centre of the text, which pushed the
+     first letters back over the panel border.  Grow it from the left edge. */
+  #comboTxt { transform-origin: left center }
   #comboWrap.cpop #comboTxt { animation: comboPop .28s }
   /* live medal chase: the two remaining stars, ticking green as they are earned */
   #medals { display: flex; gap: 5px; margin-top: 7px }
@@ -278,6 +281,11 @@
     </div>
     <div class="row" id="crowRow" style="display:none"><span>Crows in crop</span><b id="crowTxt" style="color:#ff9f7a">0</b></div>
     <div class="row" id="swarmRow" style="display:none"><span>Locusts</span><b id="swarmTxt" style="color:#ffcf3a">clear</b></div>
+    <div class="row" id="weedRow" style="display:none"><span>Tumbleweeds</span><b id="weedTxt" style="color:#ffcf3a">0</b></div>
+    <div id="rivWrap" style="display:none">
+      <div class="row" style="margin-bottom:1px"><span class="lbl" id="rivLbl">RIVAL</span><b id="rivTxt" style="font-variant-numeric:tabular-nums;white-space:nowrap">0.0 t</b></div>
+      <div class="bar sm"><i id="rivFill" style="background:linear-gradient(90deg,#7fb2ff,#2f6fd0)"></i></div>
+    </div>
     <div class="row" style="margin-top:5px"><span class="lbl">SCORE</span><b id="score" style="font-variant-numeric:tabular-nums;color:#ffe27a">0</b></div>
     <div id="comboWrap"><div id="comboTxt">CHAIN x1</div>
       <div class="bar" style="height:6px"><i id="comboFill" style="background-color:#ffcf3a;background-image:none"></i></div></div>
@@ -416,7 +424,23 @@ const LEVELS = [
   { n: 'Locust Season', d: 'Three swarms - run them down before they eat the plot', sky: 'day',
     shape: ['diamond', 116], fill: 0.5, tank: 900, diff: 1.5, rocks: 14, bales: 3, mud: 4, sheaves: 6, crows: 8, third: 0.8, swarm: 3 },
   { n: 'The Spiral', d: 'One long spiral - no straight rows to hide in', sky: 'night',
-    shape: ['spiral', 116, 14, 2.4], fill: 0.5, tank: 900, diff: 1.75, rocks: 12, bales: 3, mud: 5, sheaves: 7, crows: 10, third: 0.8, swarm: 2 }
+    shape: ['spiral', 116, 14, 2.4], fill: 0.5, tank: 900, diff: 1.75, rocks: 12, bales: 3, mud: 5, sheaves: 7, crows: 10, third: 0.8, swarm: 2 },
+  /* ---- R18: tumbleweeds and the rival farm ---- */
+  { n: 'Weed Run', d: 'Tumbleweeds roll the plot - swerve or lose seconds', sky: 'day',
+    shape: ['rect', 104, 104], fill: 0.44, tank: 700, diff: 1.5, rocks: 6, bales: 2, mud: 2,
+    sheaves: 4, crows: 0, third: 0.8, weed: 5 },
+  { n: 'Rival Farm', d: 'The farm down the road is racing you to the barn', sky: 'day',
+    shape: ['circle', 64], fill: 0.46, tank: 760, diff: 1.42, rocks: 12, bales: 3, mud: 3,
+    sheaves: 4, crows: 4, third: 0.8, rival: 1 },
+  { n: 'Weed Storm', d: 'A gale, eight weeds and crows in the cross', sky: 'sunset',
+    shape: ['cross', 124, 36], fill: 0.58, tank: 820, diff: 1.95, rocks: 12, bales: 3, mud: 4,
+    sheaves: 5, crows: 8, third: 0.8, weed: 8 },
+  { n: 'Night Derby', d: 'Headlights, tumbleweeds and a rival that never stops', sky: 'night',
+    shape: ['ring', 108, 42], fill: 0.55, tank: 880, diff: 1.9, rocks: 16, bales: 4, mud: 5,
+    sheaves: 6, crows: 10, third: 0.85, weed: 6, rival: 1 },
+  { n: 'Harvest Derby', d: 'Everything the valley has: rival, weeds, locusts', sky: 'sunset',
+    shape: ['full'], fill: 0.6, tank: 1150, diff: 1.3, rocks: 20, bales: 4, mud: 6,
+    sheaves: 8, crows: 12, third: 0.85, weed: 7, rival: 1, swarm: 2 }
 ];
 /* how many grid cells a shape covers (used to size the goal + the clock) */
 function countShape(sh) {
@@ -2513,6 +2537,7 @@ let pipeRest = 0.06;
   const tg = new THREE.BoxGeometry(3.1, 1.1, 2.9);
   tg.translate(0, 0.55, 0);
   tankGrain = new THREE.Mesh(tg, M(0xf0c04a, { emissive: 0x2a1c00 }));
+  tankGrain.name = 'grain';
   tankGrain.position.set(0, 3.98, -1.2);
   tankGrain.scale.y = 0.02;
   harv.add(tankGrain);
@@ -2535,6 +2560,7 @@ let pipeRest = 0.06;
   /* amber beacon on the roof */
   beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.5, 10),
     M(0xffa726, { emissive: 0x803f00 }));
+  beacon.name = 'beacon';
   beacon.position.set(0, 6.7, 3.1);
   harv.add(beacon);
 
@@ -2584,6 +2610,7 @@ let pipeRest = 0.06;
       const lug = box(0.22, r * 0.34, w + 0.06, M(0x1d1d20), 0, Math.cos(a) * r, Math.sin(a) * r, spin);
       lug.rotation.x = -a;
     }
+    spin.name = 'wheel';
     (big ? wheelRear : wheelFront).push({ g: spin, r: r });
     if (!big) steerPivots.push(pivot);
   }
@@ -2612,6 +2639,7 @@ let pipeRest = 0.06;
   box(0.3, 1.7, 0.3, matGreenDark, 2.6, 2.3, -1.0, head);
 
   reel = new THREE.Group();
+  reel.name = 'reel';
   reel.position.set(0, 2.5, 0.55);
   head.add(reel);
   const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, HEADER_HW * 2 - 0.4, 8), M(0x8a8f94));
@@ -2750,6 +2778,306 @@ const fireflies = (() => {
   world.add(pts);
   return pts;
 })();
+
+/* ==================================================================== */
+/* ==================== R18: TUMBLEWEEDS (hazard) ===================== */
+/* ==================================================================== */
+/* Dry weed balls roll across the plot on the wind.  They are a moving
+   obstacle you have to read and swerve around: clip one slowly and you lose
+   three seconds and your chain, run one over flat out and you smash it for
+   points.  Pooled, instanced, no per-frame allocation. */
+const WEED_MAX = 10;
+const weedGeo = (() => {
+  const r = mkRng(90210), L = [];
+  for (let i = 0; i < 22; i++) {
+    const yaw = r() * 6.283, lean = Math.acos(1 - 2 * r());
+    const len = 1.05 + r() * 0.85;
+    L.push([0.085 + r() * 0.05, len, 0.085,
+      (r() - 0.5) * 0.5, (r() - 0.5) * 0.5, (r() - 0.5) * 0.5, yaw, lean]);
+  }
+  /* a couple of seed heads so the ball has bright specks in it */
+  for (let i = 0; i < 6; i++) {
+    const yaw = r() * 6.283, lean = Math.acos(1 - 2 * r());
+    L.push([0.17, 0.2, 0.17, (r() - 0.5) * 1.3, (r() - 0.5) * 1.3, (r() - 0.5) * 1.3, yaw, lean]);
+  }
+  /* R18: a straw-coloured weed vanished into the straw-coloured crop.  It is a
+     dark dry bramble now - the one value the golden field does not have. */
+  return mergeBlades(L, [0.10, 0.06, 0.03], [0.34, 0.23, 0.11], [1, 1, 1]);
+})();
+const weedMesh = new THREE.InstancedMesh(weedGeo,
+  M(0xffffff, { vertexColors: true, shininess: 4, emissive: 0x120a03 }), WEED_MAX);
+weedMesh.frustumCulled = false;
+weedMesh.castShadow = true;
+world.add(weedMesh);
+/* R18: a ball made of 0.08-wide twigs is see-through - from the chase camera it
+   was literally nothing.  A faceted dark core gives the weed a solid silhouette
+   and the twigs only break up its edge. */
+const weedCore = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.02, 0),
+  M(0x513619, { shininess: 3, emissive: 0x140c04 }), WEED_MAX);
+weedCore.frustumCulled = false;
+world.add(weedCore);
+/* a soft blot under each ball: without it a weed looks pasted to the sky */
+const weedShadow = new THREE.InstancedMesh((() => {
+  const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); return g;
+})(), new THREE.MeshBasicMaterial({
+  color: 0x1d1608, transparent: true, opacity: 0.5, depthWrite: false
+}), WEED_MAX);
+weedShadow.frustumCulled = false;
+world.add(weedShadow);
+const ZERO_Q = new THREE.Quaternion();
+const weedList = [];
+let weedWind = 0.9;
+function weedSpawn() {
+  const bb = shapeBox(lv().shape);
+  const hx = harv.position.x, hz = harv.position.z;
+  let x, z;
+  const hX = bb[0], hZ = bb[1];           // shapeBox returns HALF extents
+  /* mostly they are already out on the plot, well clear of the machine: an
+     obstacle you only meet ten seconds in is not an obstacle */
+  if (Math.random() < 0.7) {
+    x = rnd(-hX + 5, hX - 5); z = rnd(-hZ + 5, hZ - 5);
+    for (let t = 0; t < 40 && Math.hypot(x - hx, z - hz) < 30; t++) {
+      x = rnd(-hX + 5, hX - 5); z = rnd(-hZ + 5, hZ - 5);
+    }
+  } else {
+    /* or they roll in over the fence from downwind */
+    const side = (Math.random() * 4) | 0;
+    x = side < 2 ? rnd(-hX, hX) : (side === 2 ? -1 : 1) * (hX + 20);
+    z = side < 2 ? (side === 0 ? -1 : 1) * (hZ + 20) : rnd(-hZ, hZ);
+  }
+  const a = Math.atan2(-z, -x) + rnd(-0.9, 0.9);
+  const sp = rnd(5.5, 11);
+  return {
+    x: x, z: z,
+    vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, r: 1.65, ph: rnd(0, 6.28),
+    roll: 0, cd: 0, life: rnd(26, 46)
+  };
+}
+function weedsReset(n) {
+  weedList.length = 0;
+  const want = Math.min(WEED_MAX, n | 0);
+  for (let i = 0; i < want; i++) { const w = weedSpawn(); if (w) weedList.push(w); }
+  weedWind = rnd(0.4, 1.5);
+}
+let weedHitT = 0;
+function weedStep(dt) {
+  const want = Math.min(WEED_MAX, lv().weed | 0);
+  while (weedList.length < want) { const w = weedSpawn(); if (!w) break; weedList.push(w); }
+  while (weedList.length > want) weedList.pop();
+  const active = state.started && !state.finished && !state.over && state.intro <= 0;
+  const bb = shapeBox(lv().shape);
+  const hx = harv.position.x, hz = harv.position.z;
+  weedWind = 0.9 + 0.5 * Math.sin(clockT * 0.11);
+  let n = 0;
+  for (const w of weedList) {
+    if (active) {
+      w.life -= dt;
+      /* a little wander so they never roll in a perfect straight line */
+      const a = Math.atan2(w.vx, w.vz) + Math.sin(clockT * 0.7 + w.ph) * 0.5 * dt;
+      const sp = Math.hypot(w.vx, w.vz);
+      w.vx = Math.sin(a) * sp; w.vz = Math.cos(a) * sp;
+      w.x += w.vx * dt; w.z += w.vz * dt;
+      w.roll += sp * dt / w.r;
+      w.cd = Math.max(0, w.cd - dt);
+      /* bounce off the fence line and off itself */
+      const lim = FENCE - 4;
+      if (Math.abs(w.x) > lim) { w.x = clamp(w.x, -lim, lim); w.vx *= -1; }
+      if (Math.abs(w.z) > lim) { w.z = clamp(w.z, -lim, lim); w.vz *= -1; }
+      if (w.life <= 0) { Object.assign(w, weedSpawn()); continue; }
+      /* ---- the hit ---- */
+      const d = Math.hypot(hx - w.x, hz - w.z);
+      if (d < w.r + 3.3 && w.cd <= 0) {
+        const fast = Math.abs(state.speed) > 13.5;
+        w.cd = 2.4;
+        if (fast) {
+          /* smash it: straw everywhere, a little speed lost, points banked */
+          const pts = Math.round(220 * state.mult);
+          state.score += pts;
+          popup('+' + pts + '  SMASHED', w.x, 2.6, w.z, 'good');
+          state.speed *= 0.9;
+          shake = Math.max(shake, 0.3);
+          audio.burst(900, 1.4, 0.1, 0.35, 0.6);
+          Object.assign(w, weedSpawn());
+        } else {
+          /* a slow clip tangles the header: three seconds and the chain */
+          state.left = Math.max(0, state.left - 3);
+          if (state.mult > 1) breakCombo();
+          state.speed *= 0.55;
+          shake = Math.max(shake, 0.44);
+          hitStop = Math.max(hitStop, 0.06);
+          popup('-3 s  TANGLED', w.x, 2.6, w.z, 'bad');
+          toast('Tumbleweed in the header! -3 s', 1500);
+          audio.fail();
+          /* knock it away from the machine */
+          const kx = (w.x - hx) / (d || 1), kz = (w.z - hz) / (d || 1);
+          w.vx = kx * 13; w.vz = kz * 13; w.life = Math.max(w.life, 6);
+        }
+        for (let i = 0; i < 22; i++) {
+          strawPool.spawn(w.x + rnd(-1, 1), 1 + rnd(0, 1.2), w.z + rnd(-1, 1),
+            rnd(-9, 9), rnd(2, 10), rnd(-9, 9), rnd(0.35, 0.7), rnd(0.7, 1.3),
+            Math.random() < 0.5 ? 0xd9b45c : 0x8a6a32, 16);
+        }
+        for (let i = 0; i < 6; i++) {
+          puffPool.spawn(w.x + rnd(-1.4, 1.4), 1.1, w.z + rnd(-1.4, 1.4),
+            rnd(-3, 3), rnd(1, 3), rnd(-3, 3), rnd(1.2, 2.2), rnd(0.6, 1.1), 0xb99a5e, 0.5);
+        }
+      }
+      /* dust trail: a rolling weed kicks up a thin wake */
+      if (Math.random() < 0.5) {
+        puffPool.spawn(w.x - w.vx * 0.25, 0.5, w.z - w.vz * 0.25,
+          rnd(-1, 1), rnd(0.3, 1.1), rnd(-1, 1), rnd(0.7, 1.3), rnd(0.4, 0.8), 0xa89468, 2);
+      }
+    }
+    /* draw it */
+    /* a weed rolling through standing wheat is invisible at ground level, so it
+       rides on top of the canopy: readable from the chase camera, and the blot
+       under it tells you where it really is */
+    const bob = Math.abs(Math.sin(clockT * 5 + w.ph)) * 0.22;
+    _q.setFromAxisAngle(_v2.set(w.vz, 0, -w.vx).normalize(), w.roll);
+    /* big enough to read from the chase camera: a weed you have to swerve has
+       to be obvious from 30 m away */
+    _m.compose(_v.set(w.x, 2.8 + bob, w.z), _q, _s.set(1.75, 1.75, 1.75));
+    weedMesh.setMatrixAt(n, _m);
+    _m.compose(_v.set(w.x, 2.8 + bob, w.z), _q, _s.set(1.65, 1.55, 1.65));
+    weedCore.setMatrixAt(n, _m);
+    _m.compose(_v.set(w.x, GROUND_Y + 0.04, w.z), ZERO_Q,
+      _s.set(w.r * 2.6, 1, w.r * 2.6));
+    weedShadow.setMatrixAt(n, _m);
+    n++;
+  }
+  weedMesh.count = weedShadow.count = weedCore.count = n;
+  weedMesh.instanceMatrix.needsUpdate = true;
+  weedCore.instanceMatrix.needsUpdate = true;
+  weedShadow.instanceMatrix.needsUpdate = true;
+}
+
+/* ==================================================================== */
+/* ================== R18: THE RIVAL FARM (race) ====================== */
+/* ==================================================================== */
+/* A second combine - the farm down the road - works the far side of the
+   valley and hauls its grain to the same barn.  It is a second clock with a
+   face on it: pass its tonnage and you get an OVERTAKE bonus, let it finish
+   first and the day is lost.  It is a clone of the player's machine in a blue
+   livery, so it is the same silhouette at no extra geometry cost. */
+const rival = (() => {
+  const g = harv.clone(true);
+  const body = M(0x2f6fd0, { shininess: 30, specular: 0x3c3c34 });
+  const dark = M(0x153f7d);
+  const trim = M(0xffe14a, { shininess: 24 });
+  const head = M(0x2a3038, { shininess: 26, specular: 0x4a4038 });
+  const headDark = M(0x171b21);
+  const map = new Map([[matGreenBody, body], [matGreenDark, dark], [matStripe, trim],
+    [matHeaderRed, head], [matHeaderDark, headDark]]);
+  let grain = null, reelG = null, beaconM = null;
+  const wheels = [];
+  g.traverse(o => {
+    if (o.isLight) o.visible = false;
+    if (o.isMesh && map.has(o.material)) o.material = map.get(o.material);
+    if (o.name === 'grain') grain = o;
+    if (o.name === 'reel') reelG = o;
+    if (o.name === 'beacon') beaconM = o;
+    if (o.name === 'wheel') wheels.push(o);
+  });
+  g.visible = false;
+  world.add(g);
+  return { g, grain, reel: reelG, beacon: beaconM, wheels };
+})();
+const riv = {
+  on: false, x: 0, z: 0, yaw: 0, spd: 0, tank: 0, cap: 1, delivered: 0, total: 1,
+  rate: 0, st: 'run', t: 0, wp: 0, over: false, name: 'RIVAL FARM'
+};
+/* the rival's circuit: the track around the outside of the fence */
+const RIV_WPS = [
+  [-86, 22], [-74, -48], [-34, -84], [34, -90], [80, -50], [86, 20], [56, 72], [-26, 80]
+];
+function rivalReset(tonnes) {
+  riv.on = tonnes > 0;
+  rival.g.visible = riv.on;
+  riv.delivered = 0; riv.over = false;
+  riv.st = 'run'; riv.t = 0; riv.wp = 0; riv.spd = 0; riv._ot = false;
+  riv.total = tonnes;
+  riv.cap = Math.max(0.8, tonnes / 4);          // four visible loads per level
+  riv.tank = 0;
+  /* it must finish a little before the daylight clock runs out: that is the
+     whole pressure of the level */
+  riv.rate = tonnes / Math.max(30, lv().time * 0.84);
+  riv.x = RIV_WPS[0][0]; riv.z = RIV_WPS[0][1];
+  riv.yaw = Math.atan2(RIV_WPS[1][0] - riv.x, RIV_WPS[1][1] - riv.z);
+  rival.g.position.set(riv.x, GROUND_Y, riv.z);
+  rival.g.rotation.y = riv.yaw;
+  if (riv.grain) riv.grain.scale.y = 0.02;
+}
+function rivSteal() {
+  /* it reached the barn first */
+  if (riv.over || !state.started || state.finished || state.over) return;
+  riv.over = true;
+  toast(riv.name + ' finished its harvest first!', 2600);
+  endGame('rival');
+}
+function rivStep(dt) {
+  if (!riv.on) return;
+  const active = state.started && !state.finished && !state.over;
+  if (active) {
+    /* the rival banks grain in loads: the tank fills, it drives to the barn,
+       the load lands on the counter in one visible jump */
+    riv.tank += riv.rate * dt;
+    if (riv.tank >= riv.cap && riv.st !== 'unload') {
+      riv.tank = riv.cap;
+      riv.st = 'unload'; riv.t = 0;
+    }
+    if (riv.delivered >= riv.total && !riv.over) rivSteal();
+    /* OVERTAKE: pass the rival's banked tonnage on the way up */
+    if (!riv._ot && riv.delivered > 0 && state.delivered > riv.delivered) {
+      riv._ot = true;
+      const pts = Math.round(700 * state.mult);
+      state.score += pts;
+      banner('OVERTAKE!', '+' + pts + ' - you are ahead of the rival farm');
+      audio.chime();
+      shake = Math.max(shake, 0.3);
+    }
+  }
+  if (!active && state.started === false) return;
+  /* ---- drive ---- */
+  const unloading = riv.st === 'unload';
+  const tx = unloading ? UNLOAD.x : RIV_WPS[riv.wp][0];
+  const tz = unloading ? UNLOAD.z : RIV_WPS[riv.wp][1];
+  const dx = tx - riv.x, dz = tz - riv.z;
+  const dist = Math.hypot(dx, dz);
+  if (unloading && dist < 9) {
+    /* the load is in the barn */
+    riv.delivered = Math.min(riv.total, riv.delivered + riv.cap);
+    riv.tank = 0; riv.st = 'run'; riv.t = 0;
+    riv.wp = (riv.wp + 1) % RIV_WPS.length;
+    if (riv.delivered >= riv.total && !riv.over) rivSteal();
+  } else if (!unloading && dist < 6) {
+    riv.wp = (riv.wp + 1) % RIV_WPS.length;
+  }
+  const want = Math.atan2(dx, dz);
+  riv.yaw = lerpAngle(riv.yaw, want, clamp(dt * 2.2, 0, 1));
+  const target = unloading && dist < 9 ? 0 : 15.5;
+  riv.spd = damp(riv.spd, target, 1.6, dt);
+  riv.x += Math.sin(riv.yaw) * riv.spd * dt;
+  riv.z += Math.cos(riv.yaw) * riv.spd * dt;
+  rival.g.position.set(riv.x, GROUND_Y, riv.z);
+  rival.g.rotation.y = riv.yaw;
+  const spin = riv.spd * dt / 1.8;
+  for (const w of rival.wheels) w.rotation.x -= spin;
+  if (riv.reel) riv.reel.rotation.x -= dt * 5;
+  if (riv.beacon) riv.beacon.material.emissiveIntensity = 0.6 + 0.4 * Math.sin(clockT * 7);
+  if (riv.grain) riv.grain.scale.y = clamp(0.04 + riv.tank / riv.cap, 0.02, 1);
+  /* exhaust + dust, and a grain stream while it unloads at the barn */
+  riv.t += dt;
+  if (riv.spd > 1 && Math.random() < 0.6) {
+    puffPool.spawn(riv.x - Math.sin(riv.yaw) * 5, 0.5, riv.z - Math.cos(riv.yaw) * 5,
+      rnd(-2, 2), rnd(0.6, 2), rnd(-2, 2), rnd(1.1, 2), rnd(0.5, 1), 0xa89468, 1);
+  }
+  if (unloading && dist < 12 && riv.tank <= 0.01) {
+    for (let i = 0; i < 3; i++) {
+      grainPool.spawn(UNLOAD.x + rnd(-1, 1), 7 + rnd(0, 2), UNLOAD.z + rnd(-1, 1),
+        rnd(-1.5, 1.5), rnd(-2, 0), rnd(-1.5, 1.5), rnd(0.7, 1.2), rnd(0.6, 1.1), 0xf0c04a, 22);
+    }
+  }
+}
 
 /* ---- unload pad: golden ring + beacon at the barn ---- */
 const padRing = new THREE.Mesh(new THREE.RingGeometry(7.4, 9.2, 40),
@@ -3034,6 +3362,8 @@ const ui = {
   vig: $('vig'),
   crowRow: $('crowRow'), crowTxt: $('crowTxt'),
   swarmRow: $('swarmRow'), swarmTxt: $('swarmTxt'),
+  weedRow: $('weedRow'), weedTxt: $('weedTxt'),
+  rivWrap: $('rivWrap'), rivTxt: $('rivTxt'), rivFill: $('rivFill'), rivLbl: $('rivLbl'),
   pops: $('pops'), lvGrid: $('lvGrid'), lvInfo: $('lvInfo'), skinRow: $('skinRow'), starBar: $('starBar'),
   starsOut: $('starsOut'), newBest: $('newBest'), bAgain: $('bAgain'), bRetry: $('bRetry'), bMenu: $('bMenu'),
   banner: $('banner'), flash: $('flash'), m1: $('m1'), m2: $('m2'), m3: $('m3'),
@@ -3218,6 +3548,24 @@ function mapDraw() {
     mctx.fillStyle = 'rgba(120,60,10,.45)';
     mctx.fill();
   }
+  /* R18: tumbleweeds (straw dots) and the rival combine (a blue chevron) */
+  if (weedList.length) {
+    mctx.fillStyle = '#e0b25c';
+    for (const w of weedList) {
+      mctx.beginPath();
+      mctx.arc(mp(w.x), mp(w.z), 1.9, 0, 7);
+      mctx.fill();
+    }
+  }
+  if (riv.on) {
+    const rx = mp(riv.x), ry = mp(riv.z);
+    mctx.fillStyle = '#5aa0ff';
+    mctx.strokeStyle = '#0d2f5e';
+    mctx.lineWidth = 1;
+    mctx.beginPath();
+    mctx.arc(rx, ry, 3.1, 0, 7);
+    mctx.fill(); mctx.stroke();
+  }
   /* harvester */
   const x = mp(harv.position.x), y = mp(harv.position.z);
   mctx.save();
@@ -3261,6 +3609,9 @@ function beginGame(withAuto) {
   banner('LEVEL ' + (state.lv + 1) + '  ' + L.n.toUpperCase(),
     'DELIVER ' + L.target.toFixed(1) + ' t  ·  ' + fmt(L.time) + ' of daylight');
   if (L.crows) setTimeout(() => { if (state.started) toast(L.crows + ' CROWS IN THE CROP', 1500); }, 4200);
+  /* R18: name the new threat for the level, once the intro banner has cleared */
+  if (L.rival) setTimeout(() => { if (state.started) toast('RIVAL FARM is hauling to the same barn - beat it', 2200); }, 5200);
+  if (L.weed) setTimeout(() => { if (state.started) toast(L.weed + ' TUMBLEWEEDS ON THE PLOT - swerve or smash them', 2200); }, 6200);
   audio.chime();
 }
 
@@ -3298,6 +3649,8 @@ function renderMenu() {
     (L.mud ? ' &middot; <b>mud</b>' : '') + (L.sheaves ? ' &middot; <b>' + L.sheaves + ' golden sheaves</b>' : '') +
     (L.crows ? ' &middot; <b style="color:#ff9f7a">' + L.crows + ' crows</b>' : '') +
     (L.swarm ? ' &middot; <b style="color:#ffb03a">' + L.swarm + ' locust swarms</b>' : '') +
+    (L.weed ? ' &middot; <b style="color:#e0b25c">' + L.weed + ' tumbleweeds</b>' : '') +
+    (L.rival ? ' &middot; <b style="color:#7fb2ff">rival farm - beat it to the barn</b>' : '') +
     (L.sky === 'night' ? ' &middot; <b style="color:#9fc4ff">night &mdash; headlights on</b>' : '') + '</div>' +
     '<div class="g" style="margin-top:3px;opacity:.8;font-size:11.5px">' +
     '&#9733;&#9733;&#9733; = finish &middot; finish with ' + (L.time * 0.25 | 0) + 's to spare &middot; cut ' +
@@ -3459,7 +3812,7 @@ function setSky(which) {
   /* night: light cones out of the headlights, a moon disc and fireflies */
   const night = which === 'night';
   if (headConeL) { headConeL.visible = headConeR.visible = headLampPatch.visible = night; }
-  headLamp.intensity = night ? 165 : 0;
+  headLamp.intensity = night ? 95 : 0;
   if (window.__towerLamp) window.__towerLamp.intensity = night ? 90 : 0;
   skyUni.uStars.value = night ? 1 : 0;
   fireflies.visible = night;
@@ -3660,8 +4013,10 @@ function updateCamera(dt) {
     const cd = Math.hypot(cx, cz) || 1;
     const face = (cx / cd) * fx + (cz / cd) * fz;      // 1 = camera dead in front
     const k = 1 - clamp((face - 0.15) / 0.6, 0, 1) * clamp(1 - (cd - 8) / 34, 0.25, 1);
-    headConeMat.opacity = 0.15 * k;
-    if (headLampPatch) headLampPatch.material.opacity = 0.55 * (0.4 + 0.6 * k);
+    /* R18: the ground patch used to sit at 0.55 additive right under the cab and
+       bloom turned it into a white fireball parked on the machine.  Halved. */
+    headConeMat.opacity = 0.13 * k;
+    if (headLampPatch) headLampPatch.material.opacity = 0.26 * (0.4 + 0.6 * k);
   }
 
   const wantFov = 55 + Math.min(1, Math.abs(state.speed) / MAXF) * 9 + (camMode === 'over' ? -8 : 0)
@@ -4461,10 +4816,17 @@ function endGame(kind) {
     hitStop = 0.12;
   } else {
     state.over = true;
-    ui.doneTitle.textContent = 'DAYLIGHT RAN OUT';
-    ui.doneMsg.innerHTML = 'Only <b>' + state.delivered.toFixed(1) + ' t</b> of the ' +
-      L.target.toFixed(1) + ' t target made it to the barn (' + gp + '%).<br>' +
-      'The plot is ' + pc + '% cut - go again?';
+    if (kind === 'rival') {
+      ui.doneTitle.textContent = 'OUT-HARVESTED';
+      ui.doneMsg.innerHTML = 'The rival farm got <b>' + riv.total.toFixed(1) + ' t</b> into the barn '
+        + 'before you did - you made it to <b>' + state.delivered.toFixed(1) + ' t</b> (' + gp + '%).<br>' +
+        'Cut tighter rows and make every load count. Go again?';
+    } else {
+      ui.doneTitle.textContent = 'DAYLIGHT RAN OUT';
+      ui.doneMsg.innerHTML = 'Only <b>' + state.delivered.toFixed(1) + ' t</b> of the ' +
+        L.target.toFixed(1) + ' t target made it to the barn (' + gp + '%).<br>' +
+        'The plot is ' + pc + '% cut - go again?';
+    }
     ui.bAgain.textContent = 'Try again';
     ui.bAgain._mode = 'retry';
     ui.bRetry.style.display = 'none';
@@ -4525,6 +4887,27 @@ function updateHUD() {
     else if (swarm.warn) { ui.swarmTxt.textContent = 'INBOUND'; ui.swarmTxt.style.color = '#ffcf3a'; }
     else { ui.swarmTxt.textContent = sLeft + ' left this level'; ui.swarmTxt.style.color = '#9be15d'; }
   }
+  /* R18: tumbleweeds on the plot and the rival farm's grain load */
+  const hasWeed = (lv().weed | 0) > 0;
+  ui.weedRow.style.display = hasWeed ? '' : 'none';
+  if (hasWeed) {
+    let near = 0;
+    for (const w of weedList) if (Math.hypot(w.x - harv.position.x, w.z - harv.position.z) < 26) near++;
+    ui.weedTxt.textContent = near ? near + ' nearby' : weedList.length + ' on the plot';
+    ui.weedTxt.style.color = near > 1 ? '#ff8f6b' : '#ffcf3a';
+  }
+  const hasRiv = riv.on;
+  ui.rivWrap.style.display = hasRiv ? '' : 'none';
+  if (hasRiv) {
+    const lead = state.delivered - riv.delivered;
+    ui.rivTxt.innerHTML = riv.delivered.toFixed(1) + ' t'
+      + ' <span style="color:' + (lead >= 0 ? '#9be15d' : '#ff8f6b') + ';font-size:11px">'
+      + (lead >= 0 ? '+' : '') + lead.toFixed(1) + '</span>';
+    ui.rivFill.style.width = Math.min(100, riv.delivered / Math.max(0.01, riv.total) * 100).toFixed(1) + '%';
+    ui.rivFill.style.background = riv.delivered / Math.max(0.01, riv.total) > 0.75
+      ? 'linear-gradient(90deg,#ff9f6b,#e0341a)' : 'linear-gradient(90deg,#7fb2ff,#2f6fd0)';
+    ui.rivLbl.innerHTML = 'RIVAL &middot; ' + Math.round(Math.hypot(riv.x - harv.position.x, riv.z - harv.position.z)) + ' m';
+  }
   ui.score.textContent = state.score.toLocaleString();
   ui.time.textContent = fmt(state.left);
   ui.timeRow.classList.toggle('low', state.left < 40);
@@ -4577,6 +4960,14 @@ function updateHUD() {
   else if (perched > 3 && state.tank < state.tankCap * 0.8) {
     msg = '<b>' + perched + ' crows</b> are eating the crop &mdash; drive through the flock to scare them'; hot = true;
   }
+  /* R18: the two new threats get their own line in the hint strip */
+  else if ((lv().weed | 0) > 0 && weedList.some(w =>
+    Math.hypot(w.x - harv.position.x, w.z - harv.position.z) < 16)) {
+    msg = '<b>Tumbleweed!</b> swerve it, or hit it over 50 km/h to smash it'; hot = true;
+  }
+  else if (riv.on && riv.delivered >= riv.total * 0.6 && state.delivered < riv.delivered) {
+    msg = '<b>The rival farm is pulling ahead</b> - ' + (riv.total - riv.delivered).toFixed(1) + ' t left for them'; hot = true;
+  }
   else if (needT <= 0) msg = 'Target met!';
   else if (state.over || state.finished) msg = '';
   else if (state.left < 30) msg = 'Last <b>' + Math.max(1, Math.ceil(state.left)) + ' s</b> - deliver <b>' + needT.toFixed(1) + ' t</b> more';
@@ -4626,6 +5017,8 @@ function startLevel(i) {
   state.heading = Math.PI;
   harv.rotation.y = Math.PI;
   crowsReset(L.crows | 0);
+  weedsReset(L.weed | 0);
+  rivalReset(L.rival ? L.target : 0);
   unloading = false; pipeSwing = 0; pipeYaw = pipeRest; pipePitch = 0;
   pipeGroup.rotation.set(0, pipeRest, 0);
   tankGrain.scale.y = 0.02;
@@ -4668,6 +5061,7 @@ updateDustScale();
 
 window.DBG = {
   state, harv, endGame, startLevel, openMenu, setAuto, setSky, setCam, swarm,
+  weedList, riv, rival, weedMesh, weedStep,
   st: () => ({ cut: state.cut | 0, need: needTotal | 0, del: +state.delivered.toFixed(1),
     target: lv().target, tank: +state.tank.toFixed(1), left: +state.left.toFixed(1),
     score: state.score, over: state.over, fps: Math.round(fps), x: +harv.position.x.toFixed(1),
@@ -4736,6 +5130,8 @@ function tick() {
   harvestStep(clockT);
   crowStep(sdt);
   locustStep(sdt);
+  weedStep(sdt);
+  rivStep(sdt);
   sheafStep();
   unloadStep(sdt);
   updateSheaves(clockT);
