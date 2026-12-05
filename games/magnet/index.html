@@ -124,6 +124,24 @@ button:active{transform:translateY(2px);box-shadow:0 2px 0 #7a3c10}
 #care div:first-child{font-size:10px;letter-spacing:2.4px;color:#a8e6ff;text-shadow:0 2px 3px #000}
 #careBar{height:7px;margin-top:3px;background:rgba(10,14,18,.8);border:1px solid rgba(140,220,255,.5)}
 #careIn{height:100%;width:100%;background:linear-gradient(90deg,#7ad9ff,#d8f6ff);box-shadow:0 0 10px rgba(120,220,255,.7)}
+/* round-8: coil heat gauge */
+#coil{position:fixed;bottom:170px;left:50%;transform:translateX(-50%);width:262px;z-index:5;display:none;pointer-events:none;text-align:center}
+#coil .ct{font-size:10px;letter-spacing:2.4px;color:#ffca8a;text-shadow:0 2px 3px #000;display:flex;justify-content:space-between}
+#coil .ct b{color:#fff}
+#coilBar{height:9px;margin-top:3px;background:rgba(18,10,6,.85);border:1px solid rgba(255,150,60,.55);position:relative;overflow:hidden}
+#coilIn{height:100%;width:0%;background:linear-gradient(90deg,#6ad0ff,#ffd23e 55%,#ff5a1e);box-shadow:0 0 12px rgba(255,140,40,.8);transition:width .1s linear}
+#coilBar:after{content:"";position:absolute;inset:0;pointer-events:none;
+ background:repeating-linear-gradient(90deg,transparent 0 25px,rgba(0,0,0,.5) 25px 27px)}
+#coil.hot .ct{color:#ff8a5a;animation:pulse .35s infinite alternate}
+#coil.dead .ct{color:#ff5a3a}
+#coil.dead #coilIn{background:#7a1e0a}
+/* round-8: magnet skins on the level-select screen */
+#skins{display:flex;gap:8px;justify-content:center;margin:2px 0 12px;flex-wrap:wrap;max-width:520px}
+.sk{border:1px solid #6d421d;background:linear-gradient(180deg,#241407,#120a04);border-radius:3px;
+ padding:6px 10px 7px;color:#d9ad7c;font-size:9.5px;font-weight:bold;letter-spacing:1.4px;cursor:pointer;min-width:88px}
+.sk.on{border-color:var(--amber);color:#ffe6b8;box-shadow:0 0 14px rgba(255,160,60,.4)}
+.sk.lk{opacity:.4;cursor:default}
+.sk .sw{display:block;width:100%;height:9px;border-radius:2px;margin-bottom:4px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.5)}
 </style>
 <script type="importmap">{"imports":{"three":"../../vendor/three.module.js","three/addons/":"../../vendor/addons/"}}</script>
 </head>
@@ -142,6 +160,7 @@ button:active{transform:translateY(2px);box-shadow:0 2px 0 #7a3c10}
 <div id="barWrap"><div id="barLab"><span id="barTxt">TRUCK 0 / 800 kg</span><span id="barBest"></span></div><div id="barOut"><div id="barIn"></div></div></div>
 <div id="prompt"><span id="promptTxt">SPACE — DROP MAGNET</span></div>
 <div id="care"><div>CRT INTEGRITY — CARRY GENTLY</div><div id="careBar"><div id="careIn"></div></div></div>
+<div id="coil"><div class="ct"><span>COIL HEAT</span><span><b id="coilPct">0%</b></span></div><div id="coilBar"><div id="coilIn"></div></div></div>
 <div id="contracts"></div>
 <div id="loadTag"><div class="lt1">0 kg</div><div class="lt2">LOAD</div></div>
 <div class="parrow" id="paTruck"><div class="ar" style="color:#7aff9a">➤</div><div class="dl" style="color:#7aff9a">TRUCK</div></div>
@@ -187,8 +206,9 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 const KEY='magnetSave1';
 let save={stars:[],best:[],endless:0};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.stars)save=Object.assign(save,s);}catch(e){}
-while(save.stars.length<12)save.stars.push(0);
-while(save.best.length<12)save.best.push(0);
+while(save.stars.length<16)save.stars.push(0);
+while(save.best.length<16)save.best.push(0);
+save.skin=save.skin||0;
 save.endless=save.endless||0;
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save));}catch(e){}};
 const allUnlocked=location.hash.includes('all');
@@ -211,6 +231,11 @@ const LEVELS=[
  {name:'Bulldozer',   target:5300, time:112, wind:3.4, boxes:12, scrap:32, heavy:5, gust:1, dozer:1, gold:1},
  {name:'Night Crew',  target:5900, time:115, wind:3.8, boxes:13, scrap:34, heavy:5, gust:1, dozer:2, haz:3, fragile:2},
  {name:'Foreman Day', target:6700, time:118, wind:4.2, boxes:14, scrap:36, heavy:5, gust:1, dozer:2, haz:4, fragile:3, gold:3},
+ // ---- round 8: four new shifts, each one a NEW idea ----
+ {name:'Coil Strain',  target:7000, time:112, wind:3.0, boxes:12, scrap:34, heavy:5, gust:1, heat:1, dozer:1, ctr:['coil','chain']},
+ {name:'Iron Rain',    target:7600, time:115, wind:3.2, boxes:12, scrap:34, heavy:5, beams:6, gust:1, gold:2, ctr:['big','chain']},
+ {name:'Smelter Rush', target:8000, time:108, wind:4.0, boxes:13, scrap:36, heavy:5, beams:5, heat:1, gust:1, dozer:2, haz:3, ctr:['coil','loads']},
+ {name:'Last Shift',   target:9000, time:130, wind:4.6, boxes:14, scrap:40, heavy:5, beams:8, heat:1, gust:1, dozer:2, haz:4, fragile:3, gold:3, ctr:['coil','big']},
 ];
 // ---------- bonus contracts: two per shift, each worth a star ----------
 // `p` returns the live progress string so the chip shows "3/6", never just a promise
@@ -222,6 +247,8 @@ const CTR={
  big   :{lab:'ONE 300+ kg LOAD',                f:s=>s.big>0,        short:'BIG LOAD', p:s=>(s.bigMax?s.bigMax:0)+' kg'},
  loads :{lab:'HAUL SIX LOADS',                  f:s=>s.loads>=6,     short:'6 LOADS', p:s=>Math.min(6,s.loads)+'/6'},
  gentle:{lab:'UNCRACKED CRT DELIVERY',          f:s=>s.crt>0,        short:'CRT INTACT', p:s=>Math.min(1,s.crt)+'/1'},
+ coil  :{lab:'NO COIL BURNOUTS',                hold:1, f:s=>s.burns===0&&s.loads>=4,
+                                       short:'COOL COIL', p:s=>s.burns?s.burns+' BURN':'0 BURN'},
 };
 LEVELS[0].ctr=['loads','nodrop'];
 LEVELS[1].ctr=['chain','nodrop'];
@@ -235,6 +262,10 @@ LEVELS[8].ctr=['haz','chain'];
 LEVELS[9].ctr=['haz','chain'];
 LEVELS[10].ctr=['haz','big'];
 LEVELS[11].ctr=['haz','chain'];
+LEVELS[12].ctr=['coil','chain'];
+LEVELS[13].ctr=['big','chain'];
+LEVELS[14].ctr=['coil','loads'];
+LEVELS[15].ctr=['coil','big'];
 // endless bonus mode, unlocked once you have earned 6 stars
 const ENDLESS={name:'Endless Night Shift',target:0,time:70,wind:1.6,boxes:8,scrap:20,heavy:5,gust:1,haz:1,fragile:1,dozer:0,endless:1};
 let endlessUnlockedCache=0;
@@ -346,7 +377,7 @@ const finish=new ShaderPass({
   c=mix(c,c*cool,sh*.52);
   c+=vec3(.005,.016,.040)*sh;                      // and lift a little blue into them
   c=mix(c,c*vec3(1.10,1.00,.86),hi*.52);           // warm the highlights
-  c=mix(vec3(l),c,1.30);                           // real saturation — the yard needs hue variety
+  c=mix(vec3(l),c,1.10);                           // some hue variety, but not a candy filter
   c*=1.0-smoothstep(.26,1.12,r2)*.20;              // vignette
   c+=vec3(1.0,.85,.55)*uFlash*.35;              // impact flash
   // last-seconds panic: a pulsing red rim closing in from the edges
@@ -563,8 +594,11 @@ function fadeMat(base,near,far,along){
  };
  m.customProgramCacheKey=()=>'fade'+near+'_'+far+'_'+(along?along.join():'');
  return m;}
-const girderM=fadeMat(steelM,2.5,7.5,[2.0,5.4]);
-const girderHazM=fadeMat(hazM,2.5,7.5,[2.0,5.4]);
+// dark rusted iron, not bright construction yellow: at this camera the whole web fills the top of
+// the frame, and a saturated ochre slab up there reads as an orange boat, not a crane.
+const girderSteelM=new THREE.MeshStandardMaterial({color:0x6a4a33,roughness:.74,metalness:.5,envMapIntensity:.7});
+const girderM=fadeMat(girderSteelM,1.6,5.2,[1.4,3.4]);
+const girderHazM=fadeMat(hazM,1.6,5.2,[1.4,3.4]);
 const RAILX=[YARD.x0-3.5,TRUCK_X+3.5];
 { // runway rails along Z + support legs at both ends
  const railG=new THREE.BoxGeometry(.7,.45,46);
@@ -585,7 +619,7 @@ const bridge=new THREE.Group();scene.add(bridge);
  const H=1.5,HALF=.62;
  const webM=new THREE.MeshStandardMaterial({color:0x6d5a3c,roughness:.55,metalness:.6,envMapIntensity:1.1});
  for(const sz of [-HALF,HALF]){
-  const wp=new THREE.Mesh(new THREE.BoxGeometry(BL,H-.16,.13),girderM);
+  const wp=new THREE.Mesh(new THREE.BoxGeometry(BL,H-.26,.10),girderM);
   wp.position.set(MX,H/2,sz);bridge.add(wp);}
  for(const cy of [H,0]){ // heavy top + bottom flanges, both sides
   for(const sz of [-HALF,HALF]){
@@ -711,9 +745,21 @@ const magnet=new THREE.Group();scene.add(magnet);
   new THREE.MeshStandardMaterial({color:0xff5a30,emissive:0xff4020,emissiveIntensity:1.6,roughness:.4}));
  magLamp.position.set(0,.62,1.0);magnet.add(magLamp);magnet.userData.lamp=magLamp;
  // magnetic field cone (visible only when the magnet is energised)
- const cone=new THREE.Mesh(new THREE.ConeGeometry(2.9,3.6,26,1,true),
-  new THREE.MeshBasicMaterial({color:0xffb040,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
- cone.position.y=-2.1;cone.rotation.x=Math.PI;magnet.add(cone);magnet.userData.cone=cone;
+ // field cage: thin marching bands of light under the drum. A solid orange cone read as a traffic
+ // wedge glued to the magnet and it swallowed the whole carried load.
+ const cone=new THREE.Mesh(new THREE.CylinderGeometry(2.4,1.5,3.4,28,1,true),
+  new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
+   blending:THREE.AdditiveBlending,uniforms:{uOp:{value:0},uT:{value:0}},
+   vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+   fragmentShader:'varying vec2 vUv; uniform float uOp; uniform float uT;'+String.fromCharCode(10)
+    +'void main() {'+String.fromCharCode(10)
+    +' float t=fract(vUv.y*3.0-uT*0.5);'+String.fromCharCode(10)
+    +' float b=smoothstep(0.40,0.5,abs(t-0.5));'+String.fromCharCode(10)
+    +' float f=pow(1.0-vUv.y,1.7)*0.9;'+String.fromCharCode(10)
+    +' gl_FragColor=vec4(vec3(1.0,0.66,0.30)*b*f*uOp, b*f*uOp);'+String.fromCharCode(10)
+    +'}'}));
+ cone.position.y=-2.0;cone.rotation.x=Math.PI;magnet.add(cone);magnet.userData.cone=cone;
+ magnet.userData.coneU=cone.material.uniforms;
  // a warm pool of light under the magnet keeps it the focal point against the dark dirt
  const focal=new THREE.PointLight(0xffb066,0,13,2);focal.position.y=-1.4;magnet.add(focal);magnet.userData.focal=focal;
  const disc=new THREE.Mesh(new THREE.RingGeometry(.4,2.2,28),
@@ -738,8 +784,8 @@ let retMats=[];
  dash.material.uniforms.uCol.value=RET_IDLE.clone();retMats.push(dash.material);reticle.add(dash);
  const r2=new THREE.Mesh(new THREE.RingGeometry(.10,.26,16),mk(0xffd9a0));reticle.add(r2);
  // soft filled centre so the target reads even on bright dirt
- const fillm=new THREE.Mesh(new THREE.CircleGeometry(1.26,32),
-  new THREE.MeshBasicMaterial({color:0xffc070,transparent:true,opacity:.10,depthWrite:false,blending:THREE.AdditiveBlending}));
+ const fillm=new THREE.Mesh(new THREE.RingGeometry(.55,1.02,36),
+  new THREE.MeshBasicMaterial({color:0xffc070,transparent:true,opacity:.07,depthWrite:false,blending:THREE.AdditiveBlending}));
  retMats.push(fillm.material);reticle.add(fillm);
  for(let i=0;i<4;i++){const t=new THREE.Mesh(new THREE.PlaneGeometry(.42,.09),mk(0xffd9a0));
   const a=i*Math.PI/2+.785;t.position.set(Math.cos(a)*1.95,Math.sin(a)*1.95,0);t.rotation.z=a;reticle.add(t);}
@@ -760,7 +806,7 @@ const bedGlow=new THREE.Mesh(new THREE.PlaneGeometry(bedW.w,bedW.d),
    void main(){
     vec2 e=min(vUv,1.-vUv);float m=min(e.x,e.y);
     float border=1.-smoothstep(.012,.055,m);           // crisp edge line
-    float halo=(1.-smoothstep(.0,.16,m))*.35;          // soft inner bleed
+    float halo=(1.-smoothstep(.0,.09,m))*.22;          // soft inner bleed
     float dash=step(.45,fract((vUv.x+vUv.y)*22.-uT*.9));
     float corner=step(.16,min(e.x,e.y));              // dashes only along the middle of each side
     float scan=(1.-smoothstep(.0,.05,abs(fract(vUv.y-uT*.12)-.5)*2.-.94))*.6;
@@ -918,7 +964,7 @@ const truck=new THREE.Group();scene.add(truck);
   new THREE.MeshStandardMaterial({color:0x2a2622,roughness:.95,metalness:.25}));
  deck.rotation.x=-Math.PI/2;deck.position.set(truckBed.x,2.065,0);deck.receiveShadow=true;truck.add(deck);
  // painted teal-green drop sides — the truck keeps its identity without being a green mat
- const wallM=new THREE.MeshStandardMaterial({color:0x24563f,roughness:.62,metalness:.42,envMapIntensity:.9});
+ const wallM=new THREE.MeshStandardMaterial({color:0x253b2c,roughness:.80,metalness:.28,envMapIntensity:.5});
  const mkWall=(w,h,d,x,y,z)=>{const m=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,2,.06),wallM);
   m.position.set(x,y,z);m.castShadow=true;truck.add(m);return m;};
  mkWall(.3,1.35,bedW.d+.6,truckBed.x-bedW.w/2-.16,2.6,0);
@@ -969,18 +1015,21 @@ const truck=new THREE.Group();scene.add(truck);
 // ---------- scrap items ----------
 // the weight ladder (unchanged order/indices so old levels keep their difficulty) …
 const BASE_TYPES=[
- {id:'can',  kg:30,  col:0xaab6c8, rough:.46,metal:.68},
- {id:'drum', kg:70,  col:0x8f4522, rough:.62,metal:.42},
- {id:'door', kg:110, col:0x3f6f80, rough:.48,metal:.55},
- {id:'fridge',kg:170,col:0x8e9c92, rough:.58,metal:.28},
- {id:'engine',kg:240,col:0x5a6270, rough:.55,metal:.80},
- {id:'axle', kg:320, col:0x9a7038, rough:.50,metal:.85},
+ {id:'can',  kg:30,  col:0x8d9aa6, rough:.52,metal:.55},
+ {id:'drum', kg:70,  col:0x7c4526, rough:.74,metal:.28},
+ {id:'door', kg:110, col:0x35606d, rough:.56,metal:.40},
+ {id:'fridge',kg:170,col:0x6f7d70, rough:.68,metal:.16},
+ {id:'engine',kg:240,col:0x49525f, rough:.55,metal:.72},
+ {id:'axle', kg:320, col:0x86612e, rough:.52,metal:.78},
 ];
 // … plus special scrap that changes the rules of a shift
 const SPECIAL_TYPES=[
  {id:'tv',   kg:95,  col:0x30363f, rough:.26,metal:.30,fragile:1,tag:'FRAGILE'},  // CRT — shatters if swung
  {id:'haz',  kg:150, col:0xff8a1e, rough:.40,metal:.55,haz:1,tag:'HAZMAT'},       // gas bottle — skip only!
  {id:'gold', kg:300, col:0xffc93a, rough:.14,metal:1.0,gold:1,tag:'PRIZE'},       // brass prize, +2 s chain fuel
+ // SUPERLOAD: a rolled steel coil. Worth a fortune and it swings like a wrecking ball —
+ // the gantry crawls, the cable whips and the coil heats up fast. Round-8 content.
+ {id:'coil', kg:520, col:0x7d7a70, rough:.42,metal:.85,heavy:1,tag:'SUPERLOAD'},
 ];
 const SCRAP_TYPES=BASE_TYPES.concat(SPECIAL_TYPES);
 const T_BY_ID={};for(const t of SCRAP_TYPES)T_BY_ID[t.id]=t;
@@ -1031,6 +1080,18 @@ function buildScrap(type){
    const lamp=new THREE.Mesh(new THREE.SphereGeometry(.11,8,6),
     new THREE.MeshStandardMaterial({color:0x9dff6a,emissive:0x54ff3a,emissiveIntensity:2.4,roughness:.3}));
    lamp.position.set(0,.95,.5);g.add(lamp);g.userData.lamp=lamp;}
+ else if(type.id==='coil'){ // rolled steel coil lying on its side: a heavy ring with a hollow core
+   const w=new THREE.Mesh(new THREE.CylinderGeometry(1.15,1.15,1.25,26,1,true),m);
+   w.rotation.z=Math.PI/2;g.add(w);
+   const inner=new THREE.Mesh(new THREE.CylinderGeometry(.52,.52,1.25,20,1,true),
+    new THREE.MeshStandardMaterial({color:0x2a2622,roughness:.9,metalness:.3,side:THREE.BackSide}));
+   inner.rotation.z=Math.PI/2;g.add(inner);
+   for(const sx of [-.62,.62]){ // end faces so it does not read as an open tube
+    const f=new THREE.Mesh(new THREE.RingGeometry(.52,1.15,26),m);
+    f.rotation.y=sx>0?Math.PI/2:-Math.PI/2;f.position.x=sx;g.add(f);}
+   const strap=new THREE.Mesh(new THREE.TorusGeometry(1.19,.055,6,26),
+    new THREE.MeshStandardMaterial({map:hazardTex,roughness:.6,metalness:.3}));
+   strap.rotation.y=Math.PI/2;g.add(strap);}
  else if(type.id==='gold'){ // a lumpy brass/copper prize that catches the sun
    const b=new THREE.Mesh(new THREE.IcosahedronGeometry(.85,0),m);g.add(b);
    const b2=new THREE.Mesh(new THREE.IcosahedronGeometry(.55,0),m);b2.position.set(.6,.35,-.3);g.add(b2);
@@ -1279,8 +1340,11 @@ let state='menu',level=0,endless=false,wave=1,score=0;
 let timeLeft=0,delivered=0,target=0,wind=0,windPhase=0;
 let shake=0,hitStop=0,truckLeaving=false,leaveT=0;
 let hazLeft=0,hazDone=0,gustT=0,gustWarn=0,gustMul=1,gustNext=99,care=1;
+// ROUND 8 — coil heat: the electromagnet is an electro-magnet, so holding the current down cooks
+// the coil. Overheat and it browns out: the load drops and the magnet is dead for a moment.
+let heat=0,burnT=0,smokeT=0;
 // per-shift run stats — they drive the bonus contracts and the medal screen
-let ST={loads:0,drops:0,maxChain:0,gold:0,big:0,crt:0,hazNeed:0};
+let ST={loads:0,drops:0,maxChain:0,gold:0,big:0,crt:0,hazNeed:0,burns:0};
 let ctrList=[],milestone=1;
 const G={
  bx:(YARD.x0+YARD.x1)/2, bz:0, vx:0, vz:0,
@@ -1307,6 +1371,7 @@ function spawnScrap(){
  for(let i=0;i<(L.haz||0);i++)pool.push(T_BY_ID.haz);
  for(let i=0;i<(L.fragile||0);i++)pool.push(T_BY_ID.tv);
  for(let i=0;i<(L.gold||0);i++)pool.push(T_BY_ID.gold);
+ for(let i=0;i<(L.beams||0);i++)pool.push(T_BY_ID.coil);   // rolled steel superloads
  hazLeft=pool.filter(t=>t.haz).length;
  // pile the scrap into heaps so the yard reads as a scrapyard and the trips have a rhythm
  const piles=[];
@@ -1341,7 +1406,8 @@ function startLevel(i,isEndless){
  level=i;endless=!!isEndless;const L=LV();
  timeLeft=L.time;target=L.target;delivered=0;score=0;wave=1;wind=L.wind;windPhase=0;
  hazLeft=hazDone=0;care=1;gustWarn=0;gustMul=1;gustNext=L.gust?9+Math.random()*6:1e9;gustT=0;
- ST={loads:0,drops:0,maxChain:0,gold:0,big:0,bigMax:0,crt:0,haz:0,hazStart:0};playT=0;milestone=1;
+ ST={loads:0,drops:0,maxChain:0,gold:0,big:0,bigMax:0,crt:0,haz:0,hazStart:0,burns:0};playT=0;milestone=1;
+ heat=0;burnT=0;
  ctrList=(L.ctr||[]).map(id=>({id,done:false,el:null}));
  for(const c of containers)scene.remove(c.mesh);containers.length=0;
  clearDozers();addDozers(L.dozer||0);
@@ -1387,6 +1453,8 @@ function levelBrief(L){
  if(L.fragile)bits.push('CRTs shatter if you swing them');
  if(L.haz)bits.push('gas bottles go in the ORANGE skip, not the truck');
  if(L.dozer)bits.push('a bulldozer is working the yard');
+ if(L.heat)bits.push('THE COIL COOKS — lift early, it browns out');
+ if(L.beams)bits.push('rolled steel coils = 520 kg superloads');
  return bits.join(' • ');}
 // big centred toast at the start of a shift
 let toastT=0;
@@ -1420,6 +1488,14 @@ function updateHUD(){
  document.getElementById('barIn').style.width=(endless?Math.min(100,(delivered%1200)/12):
   Math.min(100,delivered/target*100))+'%';
  document.getElementById('objChip').innerHTML='<b>'+hazDone+'</b> / '+hazLeft+' secured';
+ // coil heat gauge (round 8)
+ const coilEl=document.getElementById('coil');
+ if(LV().heat){coilEl.style.display='block';
+  document.getElementById('coilIn').style.width=(heat*100).toFixed(0)+'%';
+  document.getElementById('coilPct').textContent=burnT>0?'COOLING '+burnT.toFixed(1)+'s':(heat*100).toFixed(0)+'%';
+  coilEl.classList.toggle('hot',heat>.62&&burnT<=0);
+  coilEl.classList.toggle('dead',burnT>0);}
+ else coilEl.style.display='none';
  // fragile care meter while a CRT is on the magnet
  const cv=document.getElementById('care');
  if(t&&t.fragile){cv.style.display='block';
@@ -1437,8 +1513,11 @@ function updateHUD(){
   else if(t.fragile)setPrompt(care<.4?'SLOW DOWN — the screen is cracking!':'FRAGILE — carry it gently to the truck',care<.4?'warn':'');
   else if(t.gold)setPrompt('PRIZE brass! Carry it to the truck','go');
   else setPrompt('Carry the load to the green truck bed','');}
- else if(G.mode==='down')setPrompt(G.grounded?(scrapNear()?'SPACE — haul up':'SPACE — nothing caught, haul up'):'SPACE — stop lowering','');
- else setPrompt('SPACE — drop the magnet on scrap','');}
+ else if(burnT>0)setPrompt('COIL COOKED — wait for it to cool down','warn');
+ else if(G.mode==='down')setPrompt((scrapNear()?'SPACE — haul up':'SPACE — nothing caught, haul up')
+  +(LV().heat&&heat>.7?'   ⚠ coil almost cooked':''),'');
+ else setPrompt('SPACE — drop the magnet on scrap','');
+ if(G.held&&LV().heat&&heat>.72)setPrompt('⚠ COIL ALMOST COOKED — release it or lift!','warn');}
 // ---------- bonus contracts: build the chips, tick them, report them ----------
 function buildContracts(){
  const box=document.getElementById('contracts');box.innerHTML='';
@@ -1625,6 +1704,8 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>keys[e.code]=false);
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;if(state==='play')pause();});
 function toggleMagnet(){
+ if(burnT>0){floatText('COIL COOLING — '+burnT.toFixed(1)+'s',G.magX,G.magY+1.4,G.magZ,'#ffb070');
+  sndBad();return;}
  if(G.held){releaseHeld();return;}          // carrying: SPACE always lets go
  if(G.mode==='down'){G.mode='up';G.wantLen=LENUP;sndHoist();return;}
  G.mode='down';G.wantLen=LENDROP;sndHoist();}
@@ -1659,7 +1740,40 @@ function resume(){state='play';document.getElementById('pauseScr').style.display
 // ---------- physics ----------
 const GRAV=17;
 let windX=0,windZ=0;
+// ---------- coil heat (round 8) ----------
+const COOL_RATE=.155,HEAT_BASE=.085;
+function coilBurnout(){
+ burnT=2.8;heat=0;ST.burns++;
+ sndBad();sndShatter();shake=.75;flashAmt=.8;hitStop=.08;
+ burst(G.magX,G.magY-.5,G.magZ,34,[1,.55,.15],7,.5,.7,5);
+ burst(G.magX,G.magY-.5,G.magZ,18,[1,.95,.8],10,.28,.45,8);
+ burst(G.magX,G.magY-.3,G.magZ,20,[.28,.26,.25],2.2,1.7,1.8,-.6);
+ ringWave(G.magX,.2,G.magZ,0xff7a30,7);
+ if(G.held){floatText('COIL BURNOUT!  LOAD DROPPED',G.magX,G.magY+1.2,G.magZ,'#ff8a4a');releaseHeld(true);}
+ else floatText('COIL BURNOUT!  COOLING DOWN',G.magX,G.magY+1.2,G.magZ,'#ff8a4a');
+ G.mode='up';G.wantLen=LENUP;sndSlam();}
+function stepHeat(dt){
+ const L=LV();
+ if(!L.heat){heat=0;burnT=0;return;}
+ if(burnT>0){burnT-=dt;return;}
+ const load=G.held?G.held.kg:0;
+ let r=COOL_RATE;                                  // the coil recovers when the current is off
+ if(G.mode==='down'||G.held){
+  r=-(HEAT_BASE+load/9000+(G.held&&G.held.type.heavy?.11:0)+(wind>3?.014:0));
+ }
+ heat=THREE.MathUtils.clamp(heat+r*dt,0,1);
+ if(heat>=1)coilBurnout();
+ // smoke and a rising whine as it gets hot
+ if(heat>.55){smokeT-=dt;
+  if(smokeT<=0){smokeT=.06;
+   const k=(heat-.55)/.45;
+   spawnP(G.magX+(Math.random()-.5)*1.6,G.magY+.5,G.magZ+(Math.random()-.5)*1.6,
+    (Math.random()-.5)*.7,1.1+Math.random(),(Math.random()-.5)*.7,
+    .30+.25*k,.27,.26,.9+Math.random(),1.4,-.25,.97);
+   if(Math.random()<k*.5)spawnP(G.magX+(Math.random()-.5)*2,G.magY-.3,G.magZ+(Math.random()-.5)*2,
+    0,.5,0,1,.45+.4*k,.15,.5,.5,0,1);}}}
 function stepPhysics(dt){
+ stepHeat(dt);
  const spd=12.5/(1+(G.held?G.held.kg/430:0));
  let ax=0,az=0;
  if(keys.KeyA||keys.ArrowLeft)ax-=1;if(keys.KeyD||keys.ArrowRight)ax+=1;
@@ -1878,7 +1992,9 @@ function updateCamera(dt){
  const bias=Math.abs(G.magX-truckBed.x)<9?.5:.18;
  const fx=THREE.MathUtils.lerp(G.magX,G.bx,.3)+(truckBed.x-G.magX)*bias*.2+G.vx*.12;
  const fz=THREE.MathUtils.lerp(G.magZ,G.bz,.3)+G.vz*.12;
- const fy=2.9+(G.held?.5:0);
+ // the aim point rides up with the magnet: when the drum is stowed high the load used to leave the
+ // top of the frame entirely, so you were carrying scrap you could not see
+ const fy=2.6+Math.min(7.2,G.magY)*.40;
  camFocus.x+=(fx-camFocus.x)*Math.min(1,6*dt);
  camFocus.z+=(fz-camFocus.z)*Math.min(1,6*dt);
  camFocus.y+=(fy-camFocus.y)*Math.min(1,3*dt);
@@ -1886,11 +2002,11 @@ function updateCamera(dt){
  // LOW OPERATOR'S EYE: 34 degrees down, close enough that the scrap heaps have silhouette and
  // a sliver of golden sky stays at the top of the frame. It swings round as you cross the yard.
  const t=THREE.MathUtils.clamp((camFocus.x-YARD.x0)/(TRUCK_X-YARD.x0),0,1);
- let ox=(-10.6-2.6*t)*zoom, oz=(15.6-2.2*t)*zoom;
+ let ox=(-11.6-2.8*t)*zoom, oz=(17.0-2.4*t)*zoom;
  // never let the camera slide west past the runway rail — swing it south instead
  const push=Math.max(0,-21.5-(camFocus.x+ox));
  if(push>0){ox+=push*.70;oz+=push*.40;}
- const want=new THREE.Vector3(camFocus.x+ox,15.4+zoom*1.5,camFocus.z+oz);
+ const want=new THREE.Vector3(camFocus.x+ox,16.6+zoom*1.5+Math.min(7.2,G.magY)*.22,camFocus.z+oz);
  want.z=THREE.MathUtils.clamp(want.z,-12,17.5);
  want.x=Math.max(want.x,-21.5);
  // and never let a container wall fill the frame: walk back towards the magnet until it is clear
@@ -1977,7 +2093,7 @@ function loop(now){
      (Math.random()-.5)*2,.8+Math.random(),(Math.random()-.5)*2,.5,.42,.34,.9,.9,-.4,.96);
     if(Math.abs(dz.z-G.bz)<5&&Math.abs(dz.x-G.bx)<9&&Math.random()<dt*1.2)sndHorn2();}
    bedUniforms.uT.value=now*.001;
-   bedUniforms.uOp.value=.42+Math.sin(now*.005)*.12;
+   bedUniforms.uOp.value=.20+Math.sin(now*.005)*.06;
    skip.userData.lamp.material.emissiveIntensity=1.2+Math.pow(Math.max(0,Math.sin(now*.005)),3)*3.5;
    skip.userData.light.intensity=1+Math.pow(Math.max(0,Math.sin(now*.005)),3)*3;
    skip.userData.glow.material.opacity=.3+Math.sin(now*.005)*.14;
@@ -2004,8 +2120,9 @@ function loop(now){
   const rg=magnet.userData.ring.material;
   if(on){rg.emissive.setHex(0xff8830);rg.emissiveIntensity=1.1+Math.sin(now*.02)*.35;}
   else rg.emissive.setHex(0x000000);
-  magnet.userData.cone.material.opacity=on?.10+Math.sin(now*.012)*.03:0;
-  magnet.userData.disc.material.opacity=on?.10:0;
+  magnet.userData.coneU.uOp.value=on?.55+Math.sin(now*.012)*.18:0;
+  magnet.userData.coneU.uT.value=now*.001;
+  magnet.userData.disc.material.opacity=on?.09:0;
   magnet.userData.focal.intensity=(on?3.4:G.held?1.8:1.0)*(1+Math.sin(now*.01)*.12);
   magnet.userData.ring.material.color.setHex(G.held?0xffd090:0x8e8e99);
   // prize brass and gas bottles glint so you can spot them from the cab
@@ -2054,7 +2171,7 @@ function loop(now){
   camera.position.set(TRUCK_X-3+Math.cos(t)*18,11.4+Math.sin(t*.7)*1.6,Math.sin(t)*18);
   camera.lookAt(TRUCK_X-4,3.4,0);
   magnet.userData.ring.material.emissive.setHex(0x000000);
-  magnet.userData.cone.material.opacity=magnet.userData.disc.material.opacity=0;
+  magnet.userData.coneU.uOp.value=0;magnet.userData.disc.material.opacity=0;
   magnet.userData.focal.intensity=0;
   updateParticles(dt);updateFloats(dt);updateRings(dt);
   renderFrame(dt,now);return;
@@ -2074,7 +2191,7 @@ function loop(now){
   magnet.position.set(-2+Math.sin(now*.001)*6,6.2+Math.sin(now*.0016)*.9,Math.cos(now*.0007)*6);
   magnet.userData.ring.material.emissive.setHex(0xff8830);
   magnet.userData.ring.material.emissiveIntensity=.9;
-  magnet.userData.cone.material.opacity=.1;
+  magnet.userData.coneU.uOp.value=.45;magnet.userData.coneU.uT.value=now*.001;
   magnet.userData.disc.material.opacity=.12;
   cable.position.set(magnet.position.x,ANCHOR_Y,magnet.position.z);
   cable.scale.y=Math.max(.2,ANCHOR_Y-magnet.position.y);
