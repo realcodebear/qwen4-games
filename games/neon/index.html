@@ -1333,8 +1333,11 @@ const roadMat = new THREE.ShaderMaterial({
       halo *= step(0.5, a2) * step(a2, DW - 0.5);
       lane *= 1.0 - smoothstep(80.0, 210.0, vD);
       halo *= 1.0 - smoothstep(60.0, 190.0, vD);
-      col += s2l(vec3(0.72,0.96,1.0)) * lane * 0.52;
-      col += s2l(vec3(0.20,0.70,1.0)) * halo * 0.30;
+      /* R14: the lane dashes were the brightest thing on the road and they
+         fought every hazard for attention. Two stops down: the tarmac is now
+         a surface you read obstacles against instead of a light box. */
+      col += s2l(vec3(0.72,0.96,1.0)) * lane * 0.26;
+      col += s2l(vec3(0.20,0.70,1.0)) * halo * 0.14;
 
       /* ---- the lane you are in: R5 replaced the flat "blue carpet" with a
              tracker — two bright edge lines plus chevrons running forward ---- */
@@ -1344,7 +1347,7 @@ const roadMat = new THREE.ShaderMaterial({
       float trkPh = fract((s * 0.30 - uT * 2.6) / 3.4);
       float trkChev = (1.0 - smoothstep(0.05, 0.15, abs(trkPh - 0.5)))
                     * (1.0 - smoothstep(LW * 0.08, LW * 0.30, dl));
-      col += s2l(vec3(0.36,0.92,1.0)) * (trkEdge * 0.34 + trkChev * 0.20) * uLaneGlow * laneFade;
+      col += s2l(vec3(0.36,0.92,1.0)) * (trkEdge * 0.20 + trkChev * 0.12) * uLaneGlow * laneFade;
 
       /* ---- edges: hot core, wide bloom, plus a cyan inner pinstripe ---- */
       vec3 edgeC = s2l(vec3(1.0,0.16,0.63));
@@ -1593,6 +1596,18 @@ const carEdge = (() => {
   }));
 })();
 carBody.add(carEdge);
+/* R14: SIDE CHINES. From the chase camera the car was a flat dark slab with a
+   bright bar on the back - no waist, no nose, it read as a bath tub. Two hot
+   blades laid exactly on the hard chine give the silhouette an edge you can
+   see the lean on, and they light up when the boost kicks. */
+const chines = [];
+for (const sx of [-1, 1]) {
+  const ch = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.055, 2.95), neonMat(0x6ff0ff, 0.9));
+  ch.position.set(sx * 0.955, 0.05, 0.45); carBody.add(ch); chines.push(ch);
+  const cg = glowQuad(0.5, 3.4, 0x39d8ff, 0.20);
+  cg.rotation.x = -Math.PI / 2; cg.rotation.z = Math.PI / 2;
+  cg.position.set(sx * 1.02, 0.02, 0.45); carBody.add(cg); chines.push(cg);
+}
 /* a tight back-face shell: only a couple of pixels of cyan rim around the
    silhouette, which is what makes a small car read against a dark road */
 const carOutline = new THREE.Mesh(hullGeo, new THREE.MeshBasicMaterial({
@@ -2847,6 +2862,118 @@ function getSweeper() {
   g.visible = true; return g;
 }
 
+/* ---- R14: NITRO STRIP + CHECKPOINT LINE. Two tarmac decals built from the
+   same thing: a scrolling chevron field laid on the road. The cyan one is a
+   lane-sized nitro pad (drive over it: boost, a burst of speed, score) and the
+   gold one is full width and marks a sector checkpoint. Both are placed OFF
+   the safe line on purpose - taking the pad means steering somewhere. ---- */
+const NITROTEX = (() => {
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256;
+  const x = cv.getContext('2d');
+  x.clearRect(0, 0, 128, 256);
+  x.lineCap = 'round'; x.lineJoin = 'round';
+  /* three fat chevrons + a soft bed of light under them */
+  const bed = x.createLinearGradient(0, 0, 128, 0);
+  bed.addColorStop(0, 'rgba(255,255,255,0)'); bed.addColorStop(0.5, 'rgba(255,255,255,0.16)');
+  bed.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = bed; x.fillRect(0, 0, 128, 256);
+  for (let k = 0; k < 3; k++) {
+    const cy = 44 + k * 84;
+    x.strokeStyle = 'rgba(255,255,255,' + (0.55 + k * 0.15) + ')';
+    x.lineWidth = 20; x.shadowColor = 'rgba(255,255,255,0.9)'; x.shadowBlur = 16;
+    x.beginPath(); x.moveTo(14, cy + 34); x.lineTo(64, cy - 12); x.lineTo(114, cy + 34); x.stroke();
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+})();
+/* a wordmark, drawn in code, so the pad and the checkpoint say what they are */
+const LABELTEX = (() => {
+  const mk = txt => {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
+    const x = cv.getContext('2d');
+    x.clearRect(0, 0, 512, 128);
+    x.font = '800 74px Helvetica, Arial, sans-serif';
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.shadowColor = '#fff'; x.shadowBlur = 22;
+    x.fillStyle = '#fff';
+    /* hand-spaced, because canvas has no letter-spacing everywhere */
+    const sp = 12, w = x.measureText(txt).width + sp * (txt.length - 1);
+    let cx0 = 256 - w / 2;
+    for (const ch of txt) {
+      const cw = x.measureText(ch).width;
+      x.fillText(ch, cx0 + cw / 2, 68); cx0 += cw + sp;
+    }
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  return { nitro: mk('NITRO'), cp: mk('CHECKPOINT') };
+})();
+const NITRO_MATS = [];
+function stripMesh(w, len, color, op) {
+  const tex = NITROTEX.clone(); tex.needsUpdate = true;
+  tex.repeat.set(1, Math.max(1, Math.round(len / 6)));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, len), new THREE.MeshBasicMaterial({
+    map: tex, color, transparent: true, blending: THREE.AdditiveBlending,
+    depthWrite: false, fog: false, opacity: op
+  }));
+  m.rotation.x = -Math.PI / 2;
+  NITRO_MATS.push(tex);
+  return m;
+}
+function makeNitro() {
+  const g = new THREE.Group();
+  const pad = stripMesh(LANE_W * 0.94, 15, 0x9ffcff, 0.95);
+  pad.position.y = 0.07; g.add(pad);
+  /* two hot edges so it reads at 140 m, plus a low light column */
+  for (const sx of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 15), neonMat(0x5ef2ff, 0.9));
+    e.position.set(sx * LANE_W * 0.47, 0.06, 0); g.add(e);
+    const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.20, 0), neonMat(0xd6fbff, 0.95));
+    cap.position.set(sx * LANE_W * 0.47, 1.15, -7.2); g.add(cap);
+    const beam = makeBeam(0x35f0ff, 2.4);
+    beam.position.set(sx * LANE_W * 0.47, 0, -7.2); g.add(beam);
+  }
+  const holo = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.85),
+    new THREE.MeshBasicMaterial({
+      map: LABELTEX.nitro, color: 0x9ffcff, transparent: true, blending: THREE.AdditiveBlending,
+      depthWrite: false, fog: false, opacity: 0.95, side: THREE.DoubleSide
+    }));
+  holo.position.set(0, 1.75, -6.4); g.add(holo);
+  g.userData = { pad, holo };
+  return g;
+}
+const nitroPool = [];
+function getNitro() {
+  let g = nitroPool.find(x => !x.visible);
+  if (!g) { g = makeNitro(); nitroPool.push(g); scene.add(g); }
+  g.visible = true; return g;
+}
+function makeCP() {
+  const g = new THREE.Group();
+  const line = stripMesh(RW * 0.99, 9, 0xffd75e, 0.95);
+  line.position.y = 0.08; g.add(line);
+  for (const sx of [-1, 1]) {
+    const beam = makeBeam(0xffd75e, 7.5);
+    beam.position.set(sx * (ROAD_HALF + 0.4), 0, 0); g.add(beam);
+  }
+  const holo = new THREE.Mesh(new THREE.PlaneGeometry(7.4, 1.85),
+    new THREE.MeshBasicMaterial({
+      map: LABELTEX.cp, color: 0xffd75e, transparent: true, blending: THREE.AdditiveBlending,
+      depthWrite: false, fog: false, opacity: 0.9, side: THREE.DoubleSide
+    }));
+  holo.position.set(0, 3.9, 0); g.add(holo);
+  g.userData = { line, holo };
+  return g;
+}
+const cpPool = [];
+function getCP() {
+  let g = cpPool.find(x => !x.visible);
+  if (!g) { g = makeCP(); cpPool.push(g); scene.add(g); }
+  g.visible = true; return g;
+}
+
 /* ---- 3. the interceptor: a red hostile that races you for the whole sector ---- */
 function makeRival() {
   const g = new THREE.Group();
@@ -3017,9 +3144,14 @@ const AU = {
   tick(intensity) {
     if (!this.ctx || !this.on) return;
     this.intensity = intensity;
+    /* R14: the soundtrack never reacted to anything. `heat` is the combo /
+       overdrive / nitro level; when it is up the track opens a second layer -
+       a backbeat kick, an octave-up stab and a busier hat - so a x6 chain
+       SOUNDS like the run is going well and dropping it is audible. */
+    const heat = clamp(this.heat || 0, 0, 1);
     const M = this.MOODS[this.mood];
     const now = this.ctx.currentTime;
-    const bpm = M.bpm + intensity * 34;
+    const bpm = M.bpm + intensity * 34 + heat * 8;
     const st = 60 / bpm / 4;
     let guard = 0;
     while (this.next < now + 0.25 && guard++ < 40) {
@@ -3027,8 +3159,13 @@ const AU = {
       const root = M.root;
       this.bass(t, root * Math.pow(2, M.bass[s] / 12), M.wave);
       if (s % 4 === 0) this.kick(t);
-      if (s % 2 === 1) this.hat(t, 0.032 + intensity * 0.03);
+      if (s % 2 === 1) this.hat(t, 0.032 + intensity * 0.03 + heat * 0.02);
       if (s % 2 === 0) this.arp(t, root * 4 * Math.pow(2, M.arp[(this.step >> 1) % 8] / 12), M.lead);
+      if (heat > 0.35) {
+        if (s % 8 === 4) this.kick(t);
+        if (s % 4 === 2) this.arp(t, root * 8 * Math.pow(2, M.arp[(this.step >> 1) % 8] / 12), 'square');
+        if (s % 2 === 0) this.hat(t, 0.02 + heat * 0.022);
+      }
       this.step++; this.next += st;
     }
     if (this.next < now) this.next = now + 0.05;
@@ -3166,6 +3303,15 @@ const AU = {
     } else if (type === 'slip') {
       /* slipstream engage: a short upward sweep */
       this.tone(300, 1400, t, 0.30, 0.09, 'triangle');
+    } else if (type === 'nitro') {
+      /* R14: a nitro pad. A fast rising saw through a sweeping filter plus a
+         noise whoosh, so it sounds like being thrown rather than collected. */
+      this.tone(220, 1800, t, 0.42, 0.13, 'sawtooth');
+      this.tone(330, 2700, t + 0.02, 0.34, 0.07, 'square');
+      const s = this.ctx.createBufferSource(); s.buffer = this.noise; s.loop = true;
+      const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.9;
+      bp.frequency.setValueAtTime(700, t); bp.frequency.exponentialRampToValueAtTime(7000, t + 0.5);
+      this.env(bp, t, 0.02, 0.5, 0.20); s.start(t); s.stop(t + 0.6);
     } else if (type === 'launch') {
       /* ramp: a rising swept chord plus a noise whoosh */
       this.tone(180, 1500, t, 0.55, 0.13, 'sawtooth');
@@ -3258,9 +3404,11 @@ const PALS = [
   { top: 0x06001a, mid: 0x1a0640, hz: 0x3a1a8a, low: 0x04000f, b1: 0xc34bff, b2: 0x5ef2ff, sT: 0xd6f4ff, sB: 0x6a2aff, halo: 0x9a5cff, fog: 0x14043a, gc: 0x9a5cff, gm: 0x5ef2ff, ha: 0x9a5cff, hb: 0x5ef2ff, key: 0x8a5cff, bl: 0.58 },
   { top: 0x03000a, mid: 0x140226, hz: 0x2a0652, low: 0x020006, b1: 0xff2e9a, b2: 0x5ef2ff, sT: 0xffd85e, sB: 0xff2d6f, halo: 0xff4d8f, fog: 0x12032a, gc: 0x21ccff, gm: 0xff2599, ha: 0xff3389, hb: 0x4d6bff, key: 0xa45cff, bl: 0.60 },
   /* R13: redline club (sector 12) is a blood-orange sprint under a dying sun */
-  { top: 0x120204, mid: 0x3c0608, hz: 0x8a1408, low: 0x0c0102, b1: 0xff5e2e, b2: 0xffd75e, sT: 0xfff0c0, sB: 0xff3a10, halo: 0xff6a1e, fog: 0x320608, gc: 0xff8a3c, gm: 0xff2e6a, ha: 0xff5a2e, hb: 0xffb020, key: 0xff6a3c, bl: 0.60 },
+  { top: 0x120204, mid: 0x3c0608, hz: 0x8a1408, low: 0x0c0102, b1: 0xff5e2e, b2: 0xffd75e, sT: 0xfff0c0, sB: 0xff3a10, halo: 0xff6a1e, fog: 0x2a0608, gc: 0xff8a3c, gm: 0xff2e6a, ha: 0xff5a2e, hb: 0xffb020, key: 0xff6a3c, bl: 0.52 },
   /* R13: the interceptor (sector 13) is gunmetal and siren red */
-  { top: 0x05000a, mid: 0x1a0210, hz: 0x5e0418, low: 0x030006, b1: 0xff2038, b2: 0x9ff6ff, sT: 0xffd0d8, sB: 0xff1030, halo: 0xff2038, fog: 0x1a0210, gc: 0xff3a52, gm: 0x5ef2ff, ha: 0xff2038, hb: 0x9ff6ff, key: 0xff4a5e, bl: 0.66 },
+  /* R14: at bl 0.66 the whole carriageway bloomed into one molten orange
+     smear with a white-hot bottom third. Back to a readable night. */
+  { top: 0x05000a, mid: 0x1a0210, hz: 0x4a0414, low: 0x030006, b1: 0xd42038, b2: 0x9ff6ff, sT: 0xffd0d8, sB: 0xe81030, halo: 0xd02038, fog: 0x14020c, gc: 0xff3a52, gm: 0x5ef2ff, ha: 0xd02038, hb: 0x9ff6ff, key: 0xff4a5e, bl: 0.50 },
   /* time attack keeps its old toxic-lime world */
   { top: 0x08001c, mid: 0x1c0446, hz: 0x46108a, low: 0x050010, b1: 0xff2ea6, b2: 0x21ccff, sT: 0xfff0b0, sB: 0xc34bff, halo: 0xff5ec8, fog: 0x180436, gc: 0x9dff5e, gm: 0xff2ea6, ha: 0xff2ea6, hb: 0x21ccff, key: 0xc34bff, bl: 0.62 }
 ];
@@ -3696,11 +3844,23 @@ function pTractor() {
   addPickup(G.nextSpawn + 6, lane, 'magnet');
   spawnOrbPath(G.nextSpawn + 20, clamp(lane + (Math.random() < 0.5 ? 1 : -1), 0, LANES - 1), 7);
 }
+/* ---- R14: nitro pads. Deliberately NOT in the middle: they sit in an edge
+       lane or one you have to swing into, so grabbing the speed costs you a
+       line. An orb ribbon rides over each one so the reward reads. ---- */
+function pNitro() {
+  const d = diffNow();
+  const edge = Math.random() < 0.55;
+  const lane = edge ? (Math.random() < 0.5 ? 0 : LANES - 1) : Math.floor(Math.random() * LANES);
+  const s = G.nextSpawn + 6;
+  ents.push({ kind: 'nitro', s, laneF: lane, mesh: getNitro(), used: false });
+  spawnOrbLine(s - 5, lane, 3, 4.6);
+  if (d > 0.35) spawnOrbLine(s + 26, clamp(lane + (Math.random() < 0.5 ? 1 : -1), 0, LANES - 1), 3, 4.6);
+}
 const PATTERNS = {
   gate: pGate, orbs: pOrbs, pods: pPods, void: pVoid, chain: pChain,
   slalom: pSlalom, gauntlet: pGauntlet, traffic: pTraffic, drone: pDrones,
   pulse: pPulse, ramp: pRamp, oncom: pOncom, weave: pWeave,
-  sweep: pSweepers, tractor: pTractor
+  sweep: pSweepers, tractor: pTractor, nitro: pNitro
 };
 /* a hazard is anything you have to steer around: pure orb runs and pickups
    do not count. Used both to teach a new threat and to keep the road from
@@ -3751,7 +3911,10 @@ function spawnPattern() {
      weave every 3rd, so the road always has something worth steering for even
      between hazards. Before this the filler was two fixed beats and the rest
      of the time was a single gate 100 m ago and nothing. */
-  if (G.patN % 7 === 6 && !needHazard) pPickups();
+  /* R14: a nitro pad every 6th beat, everywhere. It is the reward beat of the
+     rhythm - the road needs something to steer TOWARDS, not only around. */
+  if (G.patN % 6 === 5 && !needHazard) pNitro();
+  else if (G.patN % 7 === 6 && !needHazard) pPickups();
   else if (G.patN % 4 === 0 && !needHazard) pOrbs();
   else if (G.patN % 3 === 1 && !needHazard) pWeave();
   /* the warm-up sector spends its first 700 m on orbs and single gates only */
@@ -3786,8 +3949,11 @@ function spawnPattern() {
     } else (PATTERNS[pick] || pGate)();
   }
   /* time attack is paced by the clock, not by the finish line */
-  const gapScale = S.ta ? 0.86 : 1;
-  G.nextSpawn += (lerp(94, 66, diffNow()) + Math.random() * 12) * gapScale;
+  /* R14: the road was empty. 94 m between beats at 34 m/s is a three second
+     gap of nothing in the warm-up sector and 66 m is still a lull at the end
+     of a hard one. Tightened, and tightened harder as the difficulty climbs. */
+  const gapScale = (S.ta ? 0.86 : 1) * (S.pace || 1);
+  G.nextSpawn += (lerp(76, 47, diffNow()) + Math.random() * 11) * gapScale;
 }
 
 /* ------------------------------------------------------------------ flow */
@@ -3815,8 +3981,11 @@ function resetRun() {
     shield: 0, shieldPop: 0, inv: 0, od: 0,
     chain: 0, chainT: 0, bestChain: 0, flawless: true, hits: 0, mile: 0, teachT: 0,
     bestCombo: 0, topSpeed: 0, badges: 0,
-    mag: 0, slip: 0, rivKills: 0, rivClosest: 999,
-    tMax: S0.ta ? S0.time : 42, tLeft: S0.ta ? S0.time : 0
+    mag: 0, slip: 0, rivKills: 0, rivClosest: 999, nitro: 0, cpN: 0, cpHit: 0,
+    tMax: S0.ta ? S0.time : 42, tLeft: S0.ta ? S0.time : 0,
+    /* R14: the checkpoints for this run, in metres. Long sectors are three
+       stages with a payoff between them instead of one long grey stretch. */
+    cpList: (S0.len > 1500 && isFinite(S0.len)) ? [S0.len * 0.33, S0.len * 0.66] : []
   });
   rivStop();
   applyPalette(G.si);
@@ -4322,8 +4491,9 @@ function frame() {
        twenty seconds had no sense of acceleration. Start slow and let the
        sector + progress + boost all climb. */
     const base = G.state === 'menu' ? 30 : 28 + S.base * 20 + prog * 15;
-    const target = base + (G.boosting ? 42 : 0);
-    G.speed = damp(G.speed, target, G.boosting ? 3.4 : 1.0, dt);
+    /* R14: a nitro pad throws you forward for a beat and a half */
+    const target = base + (G.boosting ? 42 : 0) + (G.nitro > 0 ? 30 : 0);
+    G.speed = damp(G.speed, target, G.boosting || G.nitro > 0 ? 3.4 : 1.0, dt);
   } else if (G.state !== 'pause') {
     G.speed = damp(G.speed, 0, 2.2, dt);
   }
@@ -4771,13 +4941,24 @@ function frame() {
     }
   }
 
+  /* ---- R14: checkpoints drop into the world 230 m ahead of you ---- */
+  if (playing) {
+    while (G.cpN < G.cpList.length && G.travel > G.cpList[G.cpN] - 230) {
+      ents.push({ kind: 'cp', s: G.cpList[G.cpN], laneF: (LANES - 1) / 2, mesh: getCP(), used: false });
+      G.cpN++;
+    }
+    if (G.nitro > 0) G.nitro = Math.max(0, G.nitro - dt);
+  }
+
   /* ---- collisions + rewards ---- */
   let laneDanger = 0;
   if (playing) {
     const h = HOVER + G.jumpY;
     const bottom = h - 0.42;
     for (const e of ents) {
-      if (e.kind === 'orb' || e.kind === 'ramp') continue;
+      /* R14: a nitro pad or a checkpoint line is not a threat - the red edge
+         vignette must not flare because you are about to be rewarded. */
+      if (e.kind === 'orb' || e.kind === 'ramp' || e.kind === 'nitro' || e.kind === 'cp') continue;
       const ds = e.s - G.travel;
       if (ds > 0 && ds < 60) {
         const ex2 = roadX(e.s) + (e.laneNow !== undefined ? laneX(e.laneNow) : laneX(e.laneF));
@@ -4915,6 +5096,24 @@ function frame() {
           e.used = true;
           launchRamp(e);
         }
+      } else if (e.kind === 'nitro') {
+        if (!e.used && Math.abs(ds) < 5.0 && Math.abs(dx) < 1.6 && G.jumpY < 1.3) {
+          e.used = true;
+          G.nitro = 1.5;
+          G.boost = Math.min(1, G.boost + 0.34);
+          G.combo = Math.min(9, G.combo + 1); G.comboT = 3.0;
+          const gain = 200 * (G.od > 0 ? 2 : 1);
+          G.score += gain;
+          AU.fx('nitro');
+          pop('NITRO  +' + gain, '#9ffcff');
+          flashScreen(0.16);
+          G.shake = Math.max(G.shake, 0.44); G.hitStop = 0.045;
+          emit(car.position, 28, { color: 0x9ffcff, speed: 9, up: 2, size: 0.34, life: 0.55, grav: 2, back: 9 });
+          spawnRing(car.position.x, surfaceY(G.travel, G.x) + 0.1, 0.6, 0x5ef2ff, 0.6, 13, 4.4, 0.42);
+          if (e.mesh.userData.holo) e.mesh.userData.holo.visible = false;
+        }
+      } else if (e.kind === 'cp') {
+        if (!e.used && ds < 1.2) { e.used = true; checkpoint(); }
       }
     }
     ents = ents.filter(e => !e.dead);
@@ -4938,6 +5137,8 @@ function frame() {
   roadUni.uTravel.value = G.travel - VIEW_BACK;
   roadUni.uCar.value = G.travel;
   roadUni.uT.value = elapsed;
+  /* R14: the nitro / checkpoint chevrons run towards you */
+  for (let i = 0; i < NITRO_MATS.length; i++) NITRO_MATS[i].offset.y = -(elapsed * 0.6) % 1;
   roadUni.uLane.value = G.laneTo;
   roadUni.uLaneGlow.value = damp(roadUni.uLaneGlow.value, playing ? 1 : 0.4, 6, dt);
   updateRoad(G.travel);
@@ -4962,7 +5163,10 @@ function frame() {
   camX = damp(camX, roadX(cs) + G.x * 0.94, 13, dt);
   /* R10: in the menu the lens also rises, so the hero car sits clear of the
      bottom edge instead of being cropped by it (open since R7). */
-  camY = damp(camY, surfaceY(cs, G.x) + 3.20 + (G.state === 'menu' ? 1.05 : 0) + G.jumpY * 0.40 + G.camDip, 10, dt);
+  /* R14: 3.20 m looked straight down on the roof, which is why the car read as
+     a slab. 2.88 m puts the horizon line level with the canopy so you see the
+     body, the chines and the tail instead of a plan view. */
+  camY = damp(camY, surfaceY(cs, G.x) + 2.88 + (G.state === 'menu' ? 1.05 : 0) + G.jumpY * 0.40 + G.camDip, 10, dt);
   camY = Math.max(camY, surfaceY(cs, G.x) + 0.95);
   const sh = G.shake * G.shake;
   G.shake = Math.max(0, G.shake - dt * 1.9);
@@ -4998,6 +5202,9 @@ function frame() {
   updateParticles(sdt, dz);
   AU.tick(clamp((G.speed - 40) / 70, 0, 1));
   AU.setEngine(G.speed, G.boosting);
+  /* the music heats up with the run: combo, overdrive, tractor, nitro */
+  AU.heat = playing ? clamp(Math.max((G.combo - 1) / 5, G.od > 0 ? 1 : 0,
+    G.nitro > 0 ? 1 : 0, G.mag > 0 ? 0.7 : 0), 0, 1) : 0;
   AU.wind(G.speed, G.boosting);
 
   /* ---- HUD ---- */
@@ -5103,6 +5310,27 @@ function launchRamp(e) {
   }
   spawnRing(car.position.x, gy + 0.1, 0.5, 0x5ef2ff, 1.1, 16, 6.0, 0.45);
   spawnRing(car.position.x, gy + 0.6, 0.5, 0xffffff, 0.6, 22, 4.0, 0.3);
+}
+/* R14: a sector checkpoint. Full boost, a nitro burst, a big combo bump and a
+   lot of noise. It turns a 4 km sector into three stages you can feel. */
+function checkpoint() {
+  const S5 = SECTORS[G.si];
+  const gain = 1200 * (G.od > 0 ? 2 : 1);
+  G.score += gain;
+  G.cpHit++;
+  G.boost = 1;
+  G.combo = Math.min(9, G.combo + 2); G.comboT = 3.6;
+  G.nitro = Math.max(G.nitro, 1.4);
+  if (S5.ta) G.tLeft = Math.min(G.tMax, G.tLeft + 7);
+  banner('CHECKPOINT  ' + G.cpHit + '/' + (G.cpList.length || 1), S5.ta ? '+7 SECONDS' : 'BOOST REFILLED');
+  pop('+' + gain, '#ffd75e');
+  AU.fx('checkpoint'); AU.fx('tier', 7);
+  flashScreen(0.28);
+  G.shake = Math.max(G.shake, 0.55); G.hitStop = 0.06;
+  emit(car.position, 42, { color: 0xffd75e, speed: 11, up: 4, size: 0.42, life: 0.85, grav: 3 });
+  emit(car.position, 18, { color: 0xffffff, speed: 6, up: 2, size: 0.5, life: 0.5, grav: 1 });
+  spawnRing(car.position.x, surfaceY(G.travel, G.x) + 0.1, 0.4, 0xffd75e, 0.9, 18, 5.4, 0.5);
+  spawnRing(car.position.x, surfaceY(G.travel, G.x) + 0.6, 0.4, 0xffffff, 0.5, 24, 3.6, 0.3);
 }
 function landBonus() {
   const n = G.airOrbs | 0;
