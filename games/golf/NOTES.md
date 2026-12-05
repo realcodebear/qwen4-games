@@ -1,112 +1,107 @@
 # golf — NOTES
 
-## Iteration 11 (R07 — ART DIRECTION: LIGHTING, MATERIALS, COMPOSITION, EFFECTS, HUD)
+## Iteration 12 (R08 — NEW CONTENT: three new holes, three new obstacle types, a second mode)
 
-Focus this round: nothing may look placeholder, flat or debug-like.
+Focus this round: real content, nothing old broken.
 
-### The 10 worst problems seen this round (16 screenshots: menu, tee, aim, mid-roll,
-### shard pickup, scorecard, level select, two holes)
-1. **No single lens.** Every material was lit and tonemapped independently, so the pastel
-   course and the black sky lived in two different pictures. Blacks were dead grey, highlights
-   clipped, and the frame had no filmic unity.
-2. **The shards read as glowing lamps** — the single weakness carried over from R06. A rounded
-   emissive core inside a halo sprite *is* a light fixture; three of them on a fairway looked
-   like street furniture, not the goal of the hole.
-3. **The aim preview was a white plume.** Bead placement used a fixed stride over a
-   time-sampled polyline, so a 1.4 m preview was 31 beads stacked on top of each other and a
-   hard drive was a sparse dotted line. The one thing the player aims with looked like a bug.
-4. **The regolith had a blue "survey grid" tiled across it.** At any opacity, thin blue squares
-   over the plain read as a debug overlay, not as a moon.
-5. **The regolith was the wrong grey** — R06 overcorrected to near-black basalt (the brief says
-   *grey*), and R07's first pass overcorrected to a bright lavender field that erased the
-   "floating in space" read. Both ends of the range were wrong at once.
-6. **The plain had no relief.** A flat normal map at 0.55 with a 26x repeat made the whole
-   lower half of the frame a featureless grey sheet.
-7. **The light pylons were balls on sticks** — literal lamps, and the brightest thing on most
-   holes, pulling the eye off the ball.
-8. **The message chip sat on top of the Earth.** `top:78px` and the planet's disc both live in
-   the top-centre band; "HOLE 1 · FIRST TOUCH" and "TWO MORE" landed across the hero landmark.
-9. **The onboarding ghost covered the tee.** A 78%-opaque chip 26 px right of the ball, over
-   the fairway, on the exact pixels the first drag has to travel through.
-10. **The turf was a barcode.** Strong alternating mow bands at 0.20 alpha plus a desaturated
-    base made the green read as pale sage stripes rather than pastel hydroponic mint.
+### The 10 worst problems I found when I started this round
+1. **No second mode.** Since R05 the single biggest "why keep playing" gap — one mode only.
+2. **Only nine holes and every one of them a corridor.** No new idea had arrived since R03.
+3. **No moving *enemy*.** The windmill, sweeper and ferry are all static-track machinery;
+   nothing on the course ever comes *at* you.
+4. **No hazard the player can see and lose to** other than the void off the edge — falling
+   off is invisible until it happens.
+5. **`#hole10` did not work** (`/^hole\d$/`), so the harness could not reach past hole 9.
+6. **Drifter rails were built outside the walls** on my first pass — the pods slid through
+   the fairway wall and half way into space.
+7. **The rift read as a pink smudge.** It was drawn with AdditiveBlending over pale mint
+   turf, so the dark part of the texture added *nothing*: the hole in the green was
+   literally unpaintable that way.
+8. **The rift's crack texture was degenerate** — both jagged lips were drawn within ±0.16 h
+   of the same centre line, so the filled polygon collapsed into a sliver.
+9. **The jet blast was three giant hoops in the sky.** Rings of r·0.8 floating 1.5 m up and
+   a 3.5 m tall plume read as hula-hoops and sky-billboards, not as ground equipment.
+10. **Shard placement had no idea the new hazards existed** — it would have buried shards
+    under a drifter rail or inside a crevasse.
 
-### What changed
-- **A grade pass is now the last pass in the composer.** Custom `ShaderPass`: lateral
-  chromatic aberration (0 at centre, ~1.2 px at the corners), an S-curve around 0.5 with cool
-  starlight-blue lifted shadows and a sun-warm shoulder, +12% saturation, a soft 42% corner
-  falloff, and animated film grain so the sky gradients do not band. `screenFlash` now also
-  drives a warm in-shader bloom (`uFlash`) so a sink blooms through the same lens as everything
-  else instead of pasting a DOM gradient over the picture.
-- **Shards rebuilt as crystals** (the halo sprite is gone, `SHARD_HALO = 0`): a long faceted
-  hexagonal bipyramid with a metallic low-roughness core, a **fresnel glass shell** shader,
-  three orbiting glint sprites on a lissajous path, a **vertical light shaft** that lands on a
-  **hex sigil decal** on the turf which counter-rotates under it. The crystal wobbles instead
-  of tumbling, the shaft breathes, and a near miss flares shaft + shell together.
-- **Aim beads are arc-length spaced**: the preview polyline is walked and a bead is dropped
-  every 0.72 m regardless of shot speed, so the line is an even dotted ribbon at every power.
-- **Light masts replace the lamp pylons**: foot plate, tapered post, mid collar, a hooded cone
-  shade with a recessed additive lens and a neon ring, plus a soft light cone falling toward
-  the course.
-- **Regolith**: base `#4c4959` / material `0x6b6880`, normal scale 0.55 → **1.15** at a 38x
-  repeat for real crater relief, fog pulled to `0x171433 @ 30–152` so the plain falls into
-  black instead of washing out, and the survey grid deleted.
-- **Lighting/exposure rebalanced** around one target: exposure 1.14, key 4.4, hemi 0.52, cyan
-  rim 1.05, pink rim 0.62, regolith bounce 0.68, env 0.62; bloom retuned to 0.28 / 0.68 / 0.90
-  (threshold up so the neon trim stops blowing the whole platform into milk).
-- **Turf**: base `#a8e9c6`, mow bands cut to 0.13/0.09 alpha, roughness 0.86 and envMap 0.32 so
-  it reads as grown turf with a sheen rather than flat paint.
-- **Earth** day-side gain 1.42 → 1.95 and cloud alpha up, so it is a landmark again instead of
-  a dark sticker.
-- **HUD**: message chip moved to `top:136px` (clear of the planet), ghost label moved to
-  lower-left with a hairline leader back to the ball (off the fairway), thruster halos and the
-  neon trim toned down so the platform edge glows instead of glaring.
+### What changed (all of it new code; no old system was rewritten)
+- **SHARD RUSH — a whole second mode.** The clock never stops, not even while you are
+  lining up a putt. 70 s on the clock at the tee; a shard buys **+9 s / +250 pts** (a sweep
+  adds +6 s / +400), the cup banks **+600 pts, +15 s** plus 120 pts and 2 s per stroke under
+  par. Clock at zero = **TIME UP** game-over panel with score, shards, holes and best;
+  sinking hole 12 = **COURSE CLEARED**. Best score in `moongolf-rush`, shown on the start
+  screen and on the end card. A big top-centre clock panel (tabular numerals, drain bar,
+  turns pink and pulses under 15 s, beeps every second under 10). Third start-screen button,
+  mode note explaining both modes, `#rush` debug entry, and Restart re-runs the rush.
+- **JET VENT** (new obstacle): a recessed slatted grate with a hot throat, a scrolling gas
+  plume, shockwave rings that travel downwind and a chevron decal showing the reach of the
+  blast. Inside the column the ball gets a steady downwind force (4.6 m/s², strongest at the
+  grate). The **shot preview curves around it for free** because the preview runs `stepBall`.
+- **ROGUE POD / DRIFTER** (new obstacle): an armoured sphere with a pink shell, a gold band
+  and a beacon eye, sliding along a drawn rail with end stops. It is a *moving* solid —
+  `collideSphere` now bounces the ball off the body's **own velocity**, so a pod sliding into
+  your ball shoves it instead of eating it.
+- **RIFT / CREVASSE** (new hazard): a torn gash across the green — a dark opaque crack with
+  two glowing lips and hot strands, jagged turf chunks hanging over the edges, a sunk pit
+  box and pink vapour. Roll in and you are **lost**: +2 strokes, sparks, shake, hit-stop,
+  back to your last shot. All "ball is gone" handling now goes through one `lostBall()`.
+- **Three new holes (12 total, par 43)**: **10 JET STREAM** (par 4, three grates on both
+  walls blowing across the lane in opposite directions), **11 ROGUE PODS** (par 4, two pods
+  patrolling the fairway at different speeds, plus ice and sand), **12 THE RIFT** (par 5, a
+  crevasse across three quarters of the green with a ramp to jump it *or* a narrow safe
+  lane on the right guarded by a sweeper).
+- `clearCourse` resets the three new lists; shard placement refuses to put a shard over a
+  rift, in a jet blast or under a drifter rail; `#holeN` accepts two digits.
 
 ### Still weak (honest — the next round starts here)
-1. **The regolith is still a big empty field.** It is greyer and has relief now, but the lower
-   left third of every frame is 200 m of nothing. It needs *foreground* interest near the
-   course: a rover wreck, a lander leg, an antenna farm, a survey beacon within 15 m.
-2. **The masts still read slightly like lampshades** from a distance — the cone shade is bright
-   lavender and catches the key light. They want a darker housing and a warmer lens.
-3. **Shards are better but not gems yet.** They read as amber blades; they still lack internal
-   refraction/faceted sparkle (a cheap trick: a second inverted core with a screen-space-ish
-   gradient, or a per-face normal jitter).
-4. **Composition is still "course in the middle, void everywhere".** The camera fit is fine but
-   the framing never uses the foreground; a slight lens offset + a closer default distance on
-   short holes would help.
-5. **No second mode** (time attack / shard rush / daily). Still the biggest "why keep playing"
-   gap, and still untouched since R05.
-6. **Difficulty unvalidated** — pars for holes 6-9 are still guesses.
-7. **No music**; ambient pad + SFX only.
-8. **The scorecard is plain**: a table with dashes. It should show stars, the shard sigils and
-   a per-hole par-break colour code.
-9. **Hole 1 is still free to sweep** — three shards on one straight line.
-10. **The pin progress bar's gold end tick** still reads as a stray artefact (R06 item, again).
+1. **The rift still reads as a dark stain, not a chasm**, from the default camera. It needs
+   real geometry: cut the turf (two platform halves with a gap) instead of painting a crack,
+   or a rim of raised kerb stones so the depth is silhouetted.
+2. **The vent blast still reads as floating hoops** at a distance. The rings should be
+   flattened arcs *on* the turf, and the grate itself is too dark to see as the source.
+3. **The pods are chrome-grey** against a pastel course — they want the mint/pink palette
+   and a brighter eye so they read as friendly-but-dangerous machinery.
+4. **SHARD RUSH has no per-hole time table and no difficulty ramp**: 70 s for twelve holes
+   is a guess, and the first run probably ends around hole 6. It needs play-testing and a
+   time bonus for a birdie that scales with the hole.
+5. **Rush mode has no leaderboard beyond the single best score**, and the scorecard/score
+   panel does not show how the points were earned (shards vs. holes vs. time).
+6. **Holes 10-12 are corridors again** — three straight lanes. The next content round should
+   add at least one multi-level or multi-island hole using the new obstacles.
+7. **No way to start SHARD RUSH from a selected hole**, and the level-select grid does not
+   show the rush best.
+8. **The regolith is still 200 m of nothing** in the lower left of every frame (R07 item,
+   untouched).
+9. **Pars for holes 6-12 are still guesses**; no validation pass has ever been run.
+10. **No music**; ambient pad + SFX only.
 
 ## History (earlier rounds, summarised)
 
-### Iteration 10 (R06) — controls, camera and first-10-seconds feel
-Honest REACHES readout (furthest point along the shot line, "PAST THE PIN" when you would sail
-it); camera distance 11-16 → 7.6-13 with a 0.40 rad pitch ceiling so the sky never leaves the
-frame; aim beads/rings made contrasty (NormalBlending, depthTest off, renderOrder 12); power
-panel moved off the hint chip; instant grab feedback; regolith darkened; ball Fresnel rim shell;
-Earth anchored to the live camera yaw; ghost label enlarged.
+### Iteration 11 (R07) — art direction: lighting, materials, composition, HUD
+A grade pass is now the last pass in the composer (lateral chromatic aberration, S-curve,
++12% saturation, corner falloff, animated grain); shards rebuilt as faceted crystals with a
+fresnel shell, orbiting glints, a light shaft and a hex sigil decal (no more halo sprites);
+aim beads are arc-length spaced so the preview reads as an even ribbon at every power;
+lamp pylons replaced by light masts; regolith darkened with real crater relief and the
+survey grid deleted; turf mow bands cut; Earth brightened; HUD message chip and ghost label
+moved clear of the course and the planet.
+
+### Iteration 10 (R06) — controls, camera and the first ten seconds
+Honest REACHES readout, camera distance/pitch ceilings so the sky never leaves the frame,
+contrasty aim beads, power panel off the hint chip, instant grab feedback, ball Fresnel rim,
+Earth anchored to the live camera yaw.
 
 ### Iteration 9 (R05) — full playthrough polish
-Compact HUD message chip; bloom retuned; regolith fogged; camera floor so the hole is never
-cropped; ball contact disc + tracking ring; shards became a −1 stroke mulligan (capped at one);
-gear perks applied to shot, physics and preview; round-end totals; adaptive quality.
+Compact HUD chip, bloom retune, regolith fog, camera floor, ball contact disc + tracking
+ring, shards became a −1 stroke mulligan (capped at one), gear perks, round totals, adaptive
+quality.
 
 ### Iteration 8 (R04) — collectible goal + unlockable gear
-MOON SHARDS placed by a platform-tile search, pickup FX + persistence, sweep celebration, six
-unlockable ball skins with their own trail hue, basalt horizon rocks, Earth rebuilt, sink beam.
+Moon shards placed by a platform-tile search, pickup FX and persistence, sweep celebration,
+six unlockable ball skins, basalt horizon rocks, Earth rebuilt, sink beam.
 
-### Iteration 7 (R03) — new content
-Frost patch, bounce pad, gravity well, sweeper arm, linked wormholes; four new holes (nine
-total, par 30); level select with best/stars/locks; a solo-hole result card.
-
-### Iterations 1-6 — first build to art pass
-Moon theme, windmill / loop / mover, audio and particles; lighting rig + bloom, sky/stars/Earth,
-analytic camera fit, real shot preview; hit-stop / fov punch / squash; IBL, the Moon as real
-ground, pastel turf + plated hulls, cup as a recessed well, confetti, redesigned HUD; stroke
-budget, x-ray decor, per-hole framing solved analytically; localStorage best round + stars.
+### Iterations 7 and earlier (R01-R03) — first build
+Frost, bounce pad, gravity well, sweeper arm, wormholes; nine holes to start; level select
+with best/stars/locks; moon theme, windmill/loop/mover, audio and particles; lighting rig +
+bloom, sky/stars/Earth, analytic camera fit, real shot preview; hit-stop / fov punch /
+squash; IBL, pastel turf, recessed cup, confetti; stroke budget and localStorage progress.

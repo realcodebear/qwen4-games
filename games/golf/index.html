@@ -132,6 +132,21 @@
   .btn:hover{filter:brightness(1.12);transform:translateY(-2px)}
   .btn:active{transform:translateY(0)}
   #start .credit{position:absolute;right:22px;bottom:18px;font-size:9.5px;letter-spacing:2.2px;color:#55628a}
+  #start .modenote{margin-top:14px;font-size:10.5px;letter-spacing:1.1px;color:#7f8fb5;max-width:520px;line-height:1.6}
+  #start .modenote b{color:#ffcf6b}
+  /* the rush clock: a wide bar under the HUD so the countdown is impossible to miss */
+  #clock{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:4;display:none;
+    flex-direction:column;align-items:center;gap:5px;padding:8px 20px 9px}
+  #clock.on{display:flex}
+  #clock .t{font-size:27px;font-weight:800;letter-spacing:1px;line-height:1;color:#eaf6ff;
+    font-variant-numeric:tabular-nums;text-shadow:0 0 18px rgba(95,228,255,.5)}
+  #clock .l{font-size:8px;letter-spacing:3.4px;color:#7fb6d6;font-weight:700}
+  #clock .s{font-size:12px;font-weight:800;letter-spacing:1.6px;color:var(--gold);font-variant-numeric:tabular-nums}
+  #clock.warn .t{color:#ff8fbe;text-shadow:0 0 20px rgba(255,111,178,.8);animation:ck .5s ease-in-out infinite}
+  @keyframes ck{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
+  #clockbar{width:150px;height:4px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}
+  #clockfill{height:100%;width:100%;background:linear-gradient(90deg,var(--cyan),var(--mint));transition:width .2s linear}
+  #clock.warn #clockfill{background:linear-gradient(90deg,var(--gold),var(--pink))}
 
   .modal{position:fixed;inset:0;z-index:11;display:flex;align-items:center;justify-content:center;
     background:radial-gradient(ellipse at 50% 45%,rgba(6,5,20,.5),rgba(4,3,14,.9))}
@@ -208,6 +223,8 @@
   <div id="mute">SOUND ON</div>
 </div>
 
+<div id="clock" class="panel"><div class="l">TIME LEFT</div><div class="t" id="clockt">90.0</div><div id="clockbar"><div id="clockfill"></div></div><div class="s" id="clocks">0 PTS</div></div>
+
 <div id="hint" class="panel"><span><kbd>Drag</kbd> anywhere, then release to putt</span><span><kbd>←</kbd><kbd>→</kbd> fine aim</span><span><kbd>Right-drag</kbd> or <kbd>Q</kbd><kbd>E</kbd> orbit</span><span><kbd>Tab</kbd> scorecard</span><span><kbd>R</kbd> reset view</span></div>
 
 <div id="power" class="panel">
@@ -227,11 +244,13 @@
     <div class="kicker">LOW GRAVITY &middot; <span id="holecount">NINE HOLES</span></div>
     <h1>MOON<br>MINI GOLF</h1>
     <p class="sub"><b>Drag back from the ball</b> and release to putt. The dotted arc previews every shot. <b style="color:#ffcf6b">Roll over a moon shard and it takes a stroke off your score</b> &mdash; three on a hole is a sweep.</p>
-    <div class="chips"><span class="chip">3.6 m/s&sup2; GRAVITY</span><span class="chip">LOOP &middot; WINDMILL &middot; FERRY</span><span class="chip">ICE &middot; PADS &middot; WELLS &middot; RINGS</span><span class="chip">◆ SHARD = &minus;1 STROKE MULLIGAN</span><span class="chip">6 BALLS WITH REAL PERKS</span><span class="chip" id="parchip">PAR 30</span><span class="chip" id="bestchip">BEST &mdash;</span></div>
+    <div class="chips"><span class="chip">3.6 m/s&sup2; GRAVITY</span><span class="chip">LOOP &middot; WINDMILL &middot; FERRY</span><span class="chip">ICE &middot; PADS &middot; WELLS &middot; RINGS</span><span class="chip">JETS &middot; ROGUE PODS &middot; RIFTS</span><span class="chip">◆ SHARD = &minus;1 STROKE MULLIGAN</span><span class="chip">6 BALLS WITH REAL PERKS</span><span class="chip" id="parchip">PAR 30</span><span class="chip" id="bestchip">BEST &mdash;</span></div>
     <div class="btnrow">
       <button class="btn" id="playbtn">TEE OFF &rarr;</button>
+      <button class="btn ghost" id="rushbtn">◆ SHARD RUSH</button>
       <button class="btn ghost" id="selectbtn">SELECT HOLE</button>
     </div>
+    <div class="modenote" id="modenote">ROUND &mdash; 12 holes against par. &nbsp;|&nbsp; <b>SHARD RUSH</b> &mdash; the clock never stops: shards buy you time, the cup banks points. Best <b id="rushbest">&mdash;</b></div>
   </div>
   <div class="credit">THREE.JS &middot; EVERY ASSET BUILT IN CODE</div>
 </div>
@@ -1158,6 +1177,7 @@ function clearCourse() {
   courseDispose = [];
   colBoxes = []; colSpheres = []; colLoops = []; moverList = []; pulsers = []; dynParts = []; sweepers = [];
   sandZones = []; frostZones = []; padList = []; wells = []; sweepArms = []; portals = [];
+  ventList = []; driftList = []; riftList = [];
   platRects = []; wallRects = []; shards = [];
   fitMarks = []; xrayMeshes = [];
   flagGroup = null;
@@ -2112,6 +2132,237 @@ function wormhole(x, topY, z, r, color, dirZ = 1) {
 }
 function linkPortals(a, b) { a.partner = b; b.partner = a; }
 
+// ---- 6. JET VENT: a grate set into the turf that blows a column of gas across the fairway.
+//         The ball is pushed while it is inside the blast, so the line has to be aimed with
+//         the drift in mind. The shot preview curves around it for free: it runs stepBall().
+let ventList = [];
+const VENT_TEX = (() => {
+  const t = canvasTex(64, 256, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, h, 0, 0);
+    g.addColorStop(0, 'rgba(255,255,255,0.95)');
+    g.addColorStop(0.45, 'rgba(190,240,255,0.35)');
+    g.addColorStop(1, 'rgba(150,220,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'destination-out';
+    const g2 = ctx.createLinearGradient(0, 0, w, 0);
+    g2.addColorStop(0, 'rgba(0,0,0,1)'); g2.addColorStop(0.5, 'rgba(0,0,0,0)'); g2.addColorStop(1, 'rgba(0,0,0,1)');
+    ctx.fillStyle = g2; ctx.fillRect(0, 0, w, h);
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.userData.keep = true;
+  return t;
+})();
+function vent(x, topY, z, r, dx, dz, power, color = C.cyan) {
+  const g = new THREE.Group();
+  g.position.set(x, topY, z);
+  courseGroup.add(g);
+  // the grate: a recessed dark throat with radial slats and a hot ring
+  const dish = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, 0.14, 34),
+    matOf(0x2b3350, { metalness: 0.8, roughness: 0.3 }));
+  dish.position.y = 0.01; dish.receiveShadow = true;
+  g.add(dish);
+  const slatM = matOf(0x9a95c2, { metalness: 0.7, roughness: 0.35 });
+  for (let i = 0; i < 6; i++) {
+    const s = new THREE.Mesh(new THREE.BoxGeometry(r * 1.8, 0.05, 0.07), slatM);
+    s.position.y = 0.09; s.rotation.y = i / 6 * Math.PI;
+    g.add(s);
+  }
+  const throat = new THREE.Mesh(new THREE.CircleGeometry(r * 0.94, 32),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
+  throat.rotation.x = -Math.PI / 2; throat.position.y = 0.1;
+  g.add(throat);
+  pulsers.push({ mat: null, obj: throat, base: 0.4, amp: 0.22, speed: 5.5, phase: x + z });
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 1.02, 0.035, 8, 40), neon(color, 1.2));
+  rim.rotation.x = Math.PI / 2; rim.position.y = 0.1;
+  g.add(rim);
+  pulsers.push({ mat: rim.material, base: 0.9, amp: 0.5, speed: 4.2, phase: z });
+  // the blast column: a tapered plane pair pointing downwind, with a scrolling flow texture
+  const f = new THREE.Vector3(dx, 0, dz).normalize();
+  const yaw = Math.atan2(f.x, f.z);
+  const jet = new THREE.Group();
+  jet.position.set(x, topY + 0.08, z);
+  jet.rotation.y = yaw;
+  courseGroup.add(jet);
+  for (let i = 0; i < 2; i++) {
+    const m = new THREE.MeshBasicMaterial({ map: VENT_TEX, color, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(r * 1.6, 1.25), m);
+    pl.position.set(0, 0.62, 0);
+    pl.rotation.y = i * Math.PI / 2;
+    jet.add(pl);
+    dynParts.push({ obj: pl, spin: 0, y0: 0.62, bob: 0, tex: VENT_TEX, flow: 0.55, mat: m, phase: i });
+  }
+  // three rings travelling downwind: the readable "how far does it push" cue
+  const rings = [];
+  for (let i = 0; i < 3; i++) {
+    // the torus axis is local +z = downwind, so each ring is a shockwave travelling outward
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.46, 0.02, 6, 20), neon(color, 1.4));
+    ring.position.set(0, 0.13, 0.35 + i * 0.85);
+    jet.add(ring);
+    rings.push(ring);
+  }
+  // hazard decal on the turf: the strip the gas covers
+  const zoneTex = canvasTex(128, 256, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    const gr = ctx.createLinearGradient(0, h, 0, 0);
+    gr.addColorStop(0, 'rgba(150,230,255,0.30)'); gr.addColorStop(1, 'rgba(150,230,255,0)');
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(190,245,255,0.55)'; ctx.lineWidth = 4;
+    for (let i = 0; i < 5; i++) {
+      const y = h - (i + 0.5) / 5 * h;
+      ctx.beginPath(); ctx.moveTo(w * 0.2, y + 16); ctx.lineTo(w * 0.5, y - 6); ctx.lineTo(w * 0.8, y + 16); ctx.stroke();
+    }
+  });
+  courseDispose.push(zoneTex);
+  const zone = new THREE.Mesh(new THREE.PlaneGeometry(r * 1.9, 3.4),
+    new THREE.MeshBasicMaterial({ map: zoneTex, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
+  zone.rotation.x = -Math.PI / 2; zone.rotation.z = -yaw;
+  zone.position.set(x + f.x * 1.7, topY + 0.035, z + f.z * 1.7);
+  courseGroup.add(zone);
+  const v = { c: new THREE.Vector3(x, topY, z), r, f, power, jet, rings, zone };
+  ventList.push(v);
+  return v;
+}
+function inVent(p) {
+  for (const v of ventList) {
+    const dx = p.x - v.c.x, dz = p.z - v.c.z;
+    if (dx * dx + dz * dz < v.r * v.r * 1.15 && p.y < v.c.y + 1.6) return v;
+  }
+  return null;
+}
+
+// ---- 7. DRIFTER: a rogue survey pod sliding along its rail across the fairway. It is a
+//         moving solid: get in front of it and it shoves the ball (or stops the shot dead).
+let driftList = [];
+function drifter(x, topY, z, r, axis, amp, speed, phase = 0) {
+  const g = new THREE.Group();
+  g.position.set(x, topY + r + 0.06, z);
+  courseGroup.add(g);
+  const body = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1),
+    matOf(0x8f8ab8, { metalness: 0.62, roughness: 0.38 }));
+  body.castShadow = body.receiveShadow = true;
+  g.add(body);
+  // panelled shell + a hot beacon so it reads as machinery, not a rock
+  const shell = new THREE.Mesh(new THREE.TorusGeometry(r * 0.92, 0.05, 8, 30), neon(C.pink, 1.1));
+  shell.rotation.x = Math.PI / 2;
+  g.add(shell);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(r * 1.02, 0.03, 6, 30), neon(C.gold, 0.9));
+  band.rotation.y = Math.PI / 2;
+  g.add(band);
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(r * 0.26, 14, 12), neon(C.gold, 2.4));
+  eye.position.set(0, 0, r * 0.92);
+  g.add(eye);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex(C.pink, true), color: C.pink, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }));
+  halo.scale.setScalar(r * 4.2);
+  g.add(halo);
+  pulsers.push({ mat: null, obj: halo, base: 0.26, amp: 0.14, speed: 2.4, phase: x });
+  // the rail it travels on, drawn on the turf
+  const railM = neon(C.pink, 0.5);
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(axis === 'x' ? amp * 2 + r * 2 : 0.06, 0.02, axis === 'x' ? 0.06 : amp * 2 + r * 2), railM);
+  rail.position.set(x, topY + 0.035, z);
+  courseGroup.add(rail);
+  pulsers.push({ mat: railM, base: 0.45, amp: 0.2, speed: 1.8, phase: z });
+  for (const s of [-1, 1]) {
+    const stop = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.3, 10), matOf(C.hullLit, { metalness: 0.7, roughness: 0.35 }));
+    const px = x + (axis === 'x' ? s * (amp + r + 0.1) : 0), pz = z + (axis === 'z' ? s * (amp + r + 0.1) : 0);
+    stop.position.set(px, topY + 0.15, pz);
+    courseGroup.add(stop);
+  }
+  const ob = addSphere(x, topY + r + 0.06, z, r, { color: C.pink, rest: 1.2 });
+  ob.mesh.visible = false;
+  ob.vel = new THREE.Vector3();
+  ob.mover = true;
+  driftList.push({ ob, g, axis, amp, speed, phase, base: axis === 'x' ? x : z, spin: 0.9 });
+  return driftList[driftList.length - 1];
+}
+
+// ---- 8. RIFT: a crevasse torn through the green. Roll in and the ball is gone — back to
+//         your last shot with a stroke added, and a lot less turf to aim at.
+let riftList = [];
+const RIFT_TEX = (() => {
+  const t = canvasTex(512, 160, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    // two clearly separated jagged lips: the band between them IS the hole
+    const edge = i => h * 0.26 + Math.sin(i * 1.7) * h * 0.08 + (i % 2 ? 1 : -1) * h * 0.05;
+    const edge2 = i => h * 0.76 + Math.sin(i * 2.3 + 1.2) * h * 0.09 + (i % 3 ? 1 : -1) * h * 0.05;
+    ctx.beginPath();
+    for (let i = 0; i <= 24; i++) { const x = i / 24 * w, y = edge(i); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    for (let i = 24; i >= 0; i--) ctx.lineTo(i / 24 * w, edge2(i));
+    ctx.closePath();
+    const gr = ctx.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, 'rgba(58,16,52,0.95)');
+    gr.addColorStop(0.35, 'rgba(12,4,20,0.99)');
+    gr.addColorStop(0.7, 'rgba(4,2,10,1)');
+    gr.addColorStop(1, 'rgba(40,12,44,0.9)');
+    ctx.fillStyle = gr; ctx.fill();
+    // both lips of the tear glow, so the danger reads at a glance
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.shadowColor = 'rgba(255,110,180,0.95)'; ctx.shadowBlur = 16;
+    ctx.strokeStyle = 'rgba(255,170,215,0.95)'; ctx.lineWidth = 4;
+    for (const f of [edge, edge2]) {
+      ctx.beginPath();
+      for (let i = 0; i <= 24; i++) { const x = i / 24 * w, y = f(i); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.stroke();
+    }
+    // a few hot strands bridging the gap
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,140,200,0.5)';
+    for (let i = 0; i < 9; i++) {
+      const x = (0.08 + i * 0.1) * w;
+      ctx.beginPath(); ctx.moveTo(x, edge2(i + 3) - 4); ctx.lineTo(x + 6, edge(i + 5) + 4); ctx.stroke();
+    }
+  });
+  t.userData.keep = true;
+  return t;
+})();
+function rift(cx, topY, cz, w, d) {
+  const g = new THREE.Group();
+  g.position.set(cx, topY, cz);
+  courseGroup.add(g);
+  // the void itself: a dark box sunk below the turf, so looking across it reads as depth
+  const pit = new THREE.Mesh(new THREE.BoxGeometry(w, 1.6, d),
+    new THREE.MeshBasicMaterial({ color: 0x0a0418 }));
+  pit.position.y = -0.85;
+  g.add(pit);
+  // the gash itself has to be drawn ON the turf with normal blending: an additive crack over
+  // pale mint only added light, so the rift read as a faint pink smudge instead of a hole
+  const lip = new THREE.Mesh(new THREE.PlaneGeometry(w, d * 1.25),
+    new THREE.MeshBasicMaterial({ map: RIFT_TEX, transparent: true, opacity: 0.98, depthWrite: false }));
+  lip.rotation.x = -Math.PI / 2;
+  lip.position.y = 0.055;
+  g.add(lip);
+  pulsers.push({ mat: lip.material, base: 0.98, amp: 0.02, speed: 2.2, phase: cx });
+  // a hot rim of light hugging the tear, plus heat haze rising out of it
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.04, d * 1.5),
+    new THREE.MeshBasicMaterial({ map: radialTex(C.pink, true), color: C.pink, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }));
+  glow.rotation.x = -Math.PI / 2; glow.position.y = 0.07;
+  g.add(glow);
+  pulsers.push({ mat: glow.material, base: 0.18, amp: 0.1, speed: 3.1, phase: cz });
+  // the broken edges: jagged chunks of turf hanging over the gap
+  const chunkM = matOf(0x8f8ab8, { metalness: 0.4, roughness: 0.5 });
+  for (const s of [-1, 1]) for (let i = 0; i < 9; i++) {
+    const c = new THREE.Mesh(new THREE.DodecahedronGeometry(0.1 + (i % 3) * 0.05, 0), chunkM);
+    c.position.set(-w / 2 + (i + 0.5) / 9 * w, 0.02, s * (d / 2 - 0.04));
+    c.rotation.set(i, i * 2.1, i * 0.7);
+    c.castShadow = true;
+    g.add(c);
+  }
+  // vapour rising out of it
+  const mist = new THREE.Mesh(new THREE.PlaneGeometry(w, d * 1.5),
+    new THREE.MeshBasicMaterial({ map: radialTex(C.pink, true), color: C.pink, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }));
+  mist.rotation.x = -Math.PI / 2; mist.position.y = 0.14;
+  g.add(mist);
+  pulsers.push({ mat: mist.material, base: 0.13, amp: 0.07, speed: 1.3, phase: cz });
+  const r = { c: new THREE.Vector3(cx, topY, cz), w, d, g };
+  riftList.push(r);
+  fitMarks.push(V(cx - w / 2, topY, cz), V(cx + w / 2, topY, cz));
+  return r;
+}
+function inRift(p) {
+  for (const r of riftList) {
+    if (Math.abs(p.x - r.c.x) < r.w / 2 && Math.abs(p.z - r.c.z) < r.d / 2 && p.y < r.c.y + 0.34) return r;
+  }
+  return null;
+}
+
 // ================= MOON SHARDS: the collectible on every hole =================
 // Three shards per hole, dropped automatically onto the turf of the hole that is being
 // built (no per-hole authoring: the placement reads the platform rectangles that plat()
@@ -2204,6 +2455,10 @@ function placeShards(tee, cup) {
         for (const s of padList) if (Math.hypot(x - s.c.x, z - s.c.z) < s.r + hazR + 0.2) bad = true;
         for (const s of portals) if (Math.hypot(x - s.c.x, z - s.c.z) < s.r + hazR + 0.3) bad = true;
         for (const s of wells) if (Math.hypot(x - s.c.x, z - s.c.z) < s.coreR + 0.9) bad = true;
+        // and never over a rift, in a jet blast or under a drifter rail
+        for (const s of riftList) if (Math.abs(x - s.c.x) < s.w / 2 + 0.5 && Math.abs(z - s.c.z) < s.d / 2 + 0.5) bad = true;
+        for (const s of ventList) if (Math.hypot(x - s.c.x, z - s.c.z) < s.r + hazR + 0.9) bad = true;
+        for (const s of driftList) if (Math.abs(x - (s.axis === 'x' ? s.base : s.ob.c.x)) < (s.axis === 'x' ? s.amp + s.ob.r : 0.9) && Math.abs(z - (s.axis === 'z' ? s.base : s.ob.c.z)) < (s.axis === 'z' ? s.amp + s.ob.r : 0.9)) bad = true;
         // never inside a wall: a shard the ball physically cannot reach is a broken promise
         for (const w of wallRects) {
           const dx = x - w.x, dz = z - w.z;
@@ -2282,6 +2537,7 @@ function checkShards() {
     setTimeout(() => tone(1560, 0.14, 'triangle', 0.13, 1980), 70);
     const all = shards.length && shards.every(q => q.got);
     if (all) S.shardBonus = 1;
+    if (S.mode === 'rush' && S.rush) { S.rush.got++; rushAward(RUSH_SHARD_P + (all ? 400 : 0), RUSH_SHARD_T + (all ? 6 : 0), null); }
     // a shard is worth a stroke: that is the whole reason to steer over one
     showMsg(all ? 'SHARD SWEEP  ' + S.shards + ' / ' + shards.length : 'MOON SHARD  ' + S.shards + ' / ' + shards.length,
       all ? 'MULLIGAN + SWEEP MEDAL' : 'MULLIGAN BANKED · −1 STROKE ON THE GREEN', all ? 1700 : 1100, 'gold');
@@ -2946,10 +3202,106 @@ const HOLES = [
       return { tee: V(0, BALL_R, -7.1), cup: makeCup(0, 0, 4.2), marks: [V(0, 1.2, -4.0), V(0, 1.2, 1.7)] };
     },
   },
+  {
+    name: 'JET STREAM', par: 4, tip: 'The grates blow you sideways — aim upwind and ride the curve',
+    cam: { pitch: 0.50, angle: 0.54 },
+    build() {
+      plat(0, 0, 0, 5.0, 15, { trim: C.cyan });
+      wall(-2.35, 0, 0, 15, 0, { trim: C.cyan }); wall(2.35, 0, 0, 15, 0, { trim: C.cyan });
+      wall(0, 0, 7.4, 5.0, Math.PI / 2, { trim: C.pink });
+      wall(0, 0, -7.4, 5.0, Math.PI / 2, { trim: C.pink });
+      startGate(0, 0, -6.4, 1.7, C.cyan);
+      chevrons(0, 0, -5.6, 0, -4.4, 2, C.cyan);
+      // two grates on opposite walls, blowing across the lane in opposite directions
+      vent(-2.3, 0, -3.0, 0.85, 1, 0, 4.6, C.cyan);
+      vent(2.3, 0, 0.4, 0.85, -1, 0, 4.6, C.mint);
+      vent(-2.3, 0, 3.8, 0.85, 1, 0, 4.6, C.cyan);
+      chevrons(0.9, 0, -1.4, 0.9, -0.4, 2, C.cyan);
+      chevrons(-0.9, 0, 1.8, -0.9, 2.8, 2, C.mint);
+      bunker(1.4, 0, -1.0, 0.8);
+      bunker(-1.5, 0, 1.6, 0.7);
+      addSphere(-0.9, 0.32, 5.0, 0.38, { color: C.pink });
+      addSphere(1.1, 0.32, 6.0, 0.38, { color: C.gold });
+      landTarget(0, 0, 6.0, 1.15, C.cyan);
+      for (const s of [-1, 1]) { pylon(s * 2.8, -0.5, -5.4, 1.5, C.cyan); pylon(s * 2.8, -0.5, 5.4, 1.5, C.pink); }
+      for (const z of [-6.0, -4.4, -1.6, 1.2, 4.0, 6.2]) turfDressing(-2.0, 0, z, C.mint);
+      for (const z of [-5.2, -2.6, 0.2, 3.0, 5.6]) turfDressing(2.0, 0, z, C.cyan);
+      sceneryGround(-0.9, -0.34, 1.35, 'solar', C.cyan);
+      sceneryGround(0.9, -0.30, 1.25, 'dome', C.mint);
+      sceneryGround(-1.02, -0.09, 2.0, 'tower', C.gold);
+      teeMarker(0, 0, -6.4);
+      return { tee: V(0, BALL_R, -6.4), cup: makeCup(0, 0, 6.4), marks: [V(0, 1.4, -3.0), V(0, 1.4, 0.4)] };
+    },
+  },
+  {
+    name: 'ROGUE PODS', par: 4, tip: 'Two survey pods patrol the fairway — time the gaps',
+    cam: { pitch: 0.50, angle: 0.60 },
+    build() {
+      plat(0, 0, 0, 7.0, 13, { trim: C.mint });
+      wall(-3.35, 0, 0, 13, 0, { trim: C.mint }); wall(3.35, 0, 0, 13, 0, { trim: C.mint });
+      wall(0, 0, 6.4, 7.0, Math.PI / 2, { trim: C.pink });
+      wall(0, 0, -6.4, 7.0, Math.PI / 2, { trim: C.pink });
+      startGate(0, 0, -5.5, 1.7, C.mint);
+      chevrons(0, 0, -4.8, 0, -3.6, 2, C.mint);
+      // the pods slide across the whole width: wait, then thread
+      // both pods patrol the middle of the lane: the rails stay inside the walls
+      drifter(0, 0, -2.4, 0.5, 'x', 2.55, 0.85, 0);
+      drifter(0, 0, 1.4, 0.5, 'x', 2.55, 1.25, 2.1);
+      chevrons(0, 0, -0.8, 0, 0.2, 2, C.cyan);
+      bunker(-2.2, 0, 4.0, 0.85);
+      bunker(2.3, 0, -4.0, 0.8);
+      frost(0, 0, 3.0, 1.2);
+      addSphere(-2.6, 0.32, -0.4, 0.36, { color: C.pink });
+      addSphere(2.6, 0.32, 2.6, 0.36, { color: C.gold });
+      landTarget(0, 0, 5.2, 1.2, C.mint);
+      for (const s of [-1, 1]) { pylon(s * 3.9, -0.5, -4.8, 1.6, C.mint); pylon(s * 3.9, -0.5, 4.8, 1.6, C.pink); }
+      for (const z of [-5.0, -3.4, -1.0, 1.0, 3.4, 5.4]) turfDressing(-2.9, 0, z, C.cyan);
+      for (const z of [-4.2, -2.0, 0.2, 2.4, 4.6]) turfDressing(2.9, 0, z, C.mint);
+      sceneryGround(-0.92, -0.34, 1.35, 'dome', C.mint);
+      sceneryGround(0.92, -0.30, 1.25, 'lander', C.gold);
+      sceneryGround(-1.04, -0.09, 2.0, 'tower', C.cyan);
+      teeMarker(0, 0, -5.5);
+      return { tee: V(0, BALL_R, -5.5), cup: makeCup(0, 0, 5.4), marks: [V(0, 1.2, -2.4), V(0, 1.2, 1.4)] };
+    },
+  },
+  {
+    name: 'THE RIFT', par: 5, tip: 'A crevasse splits the green — ramp over it or slip past on the right',
+    cam: { pitch: 0.52, angle: 0.56 },
+    build() {
+      plat(0, 0, 0, 6.4, 16, { trim: C.lav });
+      wall(-3.05, 0, 0, 16, 0, { trim: C.lav }); wall(3.05, 0, 0, 16, 0, { trim: C.lav });
+      wall(0, 0, 7.9, 6.4, Math.PI / 2, { trim: C.pink });
+      wall(0, 0, -7.9, 6.4, Math.PI / 2, { trim: C.pink });
+      startGate(0, 0, -6.9, 1.7, C.lav);
+      chevrons(0, 0, -6.2, 0, -5.0, 2, C.lav);
+      // the crevasse: it eats the left three quarters of the fairway
+      rift(-1.2, 0, 0.6, 3.7, 1.5);
+      // a ramp on the far left that throws the ball clean over it
+      ramp(-1.6, 0, -1.9, 1.9, 1.7, 0.62, 0, { trim: C.gold });
+      launchPad(-1.6, 0, -2.0, 0.9, C.gold);
+      arcBeads(-1.6, 0.7, -0.9, -1.6, -0.4, 2.4, 1.0, 6, C.gold);
+      chevrons(1.9, 0, -1.2, 1.9, 0.4, 2, C.mint);
+      // the safe lane on the right is narrow and a sweeper guards its mouth
+      makeSweeper(1.9, 0, 2.6, 2.0, 1.3, 0.7);
+      bunker(-2.0, 0, -4.2, 0.8);
+      frost(1.9, 0, -0.2, 0.8);
+      addSphere(2.0, 0.32, 4.6, 0.38, { color: C.pink });
+      addSphere(-1.6, 0.32, 4.0, 0.38, { color: C.lav });
+      landTarget(0, 0, 6.2, 1.25, C.mint);
+      for (const s of [-1, 1]) { pylon(s * 3.5, -0.5, -5.8, 1.6, C.lav); pylon(s * 3.5, -0.5, 5.8, 1.6, C.pink); }
+      for (const z of [-6.4, -4.6, -2.8, 3.4, 5.0, 6.6]) turfDressing(-2.6, 0, z, C.lav);
+      for (const z of [-5.4, -3.0, 4.2, 6.0]) turfDressing(2.6, 0, z, C.mint);
+      sceneryGround(-0.94, -0.34, 1.35, 'tower', C.lav);
+      sceneryGround(0.94, -0.30, 1.25, 'solar', C.pink);
+      sceneryGround(-1.06, -0.09, 2.0, 'dome', C.mint);
+      teeMarker(0, 0, -6.9);
+      return { tee: V(0, BALL_R, -6.9), cup: makeCup(0, 0, 6.4), marks: [V(0, 1.3, 0.6), V(0, 1.2, -1.9)] };
+    },
+  },
 ];
 // ================= game state =================
 const S = {
-  state: 'menu', holeIdx: 0, strokes: 0, scores: [], solo: false,
+  state: 'menu', holeIdx: 0, strokes: 0, scores: [], solo: false, mode: 'round', rush: null,
   cup: V(0, 0, 0), par: 2, windmill: null, loopAnim: null, shards: 0, shardBonus: 0, net: 0,
   lastShot: V(0, 0, 0), marks: [], bounds: null, baseYaw: Math.PI, center: V(0, 0, 0),
   fallT: 0, sinkT: 0, msgT: 0, stillT: 0, popT: 1, flash: 0,
@@ -3262,9 +3614,15 @@ function collideSphere(b, ob) {
   if (d >= rr || d < 1e-6) return;
   _v1.divideScalar(d);
   b.pos.copy(ob.c).addScaledVector(_v1, rr + 0.001);
-  const vn = b.vel.dot(_v1);
+  // a moving body (a drifter on its rail) has to bounce the ball off its OWN velocity, not
+  // off zero: otherwise a pod sliding into the ball only ever absorbs it and never shoves.
+  _v2.copy(b.vel);
+  if (ob.vel) _v2.sub(ob.vel);
+  const vn = _v2.dot(_v1);
   if (vn < 0) {
-    b.vel.addScaledVector(_v1, -vn * (1 + ob.rest * GEARFX.rest));
+    _v2.addScaledVector(_v1, -vn * (1 + ob.rest * GEARFX.rest));
+    if (ob.vel) _v2.add(ob.vel);
+    b.vel.copy(_v2);
     const sp = b.vel.length();
     if (sp > 13) b.vel.multiplyScalar(13 / sp);
     ob.pulse = 1;
@@ -3289,6 +3647,17 @@ function stepBall(b, dt) {
       _v1.divideScalar(d);
       const k = (1 - d / w.range);
       b.vel.addScaledVector(_v1, w.strength * k * k * dt);
+    }
+  }
+  // jet vents: a steady downwind push inside the gas column, strongest at the grate
+  for (const v of ventList) {
+    const dx = b.pos.x - v.c.x, dz = b.pos.z - v.c.z;
+    const d = Math.sqrt(dx * dx + dz * dz);
+    if (d < v.r + 1.7 && b.pos.y < v.c.y + 1.5) {
+      const k = Math.max(0, 1 - d / (v.r + 1.7));
+      b.vel.x += v.f.x * v.power * (0.35 + 0.65 * k) * dt;
+      b.vel.z += v.f.z * v.power * (0.35 + 0.65 * k) * dt;
+      if (!b.silent && Math.random() < dt * 9) puffs.burst(b.pos, dustColors, 2, 1.2, 1.4);
     }
   }
   b.vel.y -= G_MOON * dt;
@@ -3455,6 +3824,27 @@ function updateDynamics(t, dt) {
     w.cage.rotation.z += dt * 0.28;
     w.core.rotation.y += dt * 0.8;
   }
+  for (const d of driftList) {
+    const off = Math.sin(t * d.speed + d.phase) * d.amp;
+    const vel = Math.cos(t * d.speed + d.phase) * d.amp * d.speed;
+    d.ob.c.set(d.axis === 'x' ? d.base + off : d.base, d.ob.c.y, d.axis === 'z' ? d.base + off : d.base);
+    d.ob.vel.set(d.axis === 'x' ? vel : 0, 0, d.axis === 'z' ? vel : 0);
+    d.g.position.copy(d.ob.c);
+    d.g.rotation.y += dt * d.spin;
+    d.g.rotation.x += dt * d.spin * 0.6;
+  }
+  for (const v of ventList) {
+    // rings travel downwind and are reborn at the grate, so the blast reads as flowing
+    for (let i = 0; i < v.rings.length; i++) {
+      const ring = v.rings[i];
+      ring.position.z += dt * 1.9;
+      ring.position.y = 0.13 + ring.position.z * 0.05;
+      if (ring.position.z > 2.9) { ring.position.z -= 2.9; ring.position.y = 0.13; }
+      const k = ring.position.z / 2.9;
+      ring.scale.setScalar(1 + k * 0.5);
+      ring.material.emissiveIntensity = 0.9 * (1 - k) * (0.6 + 0.4 * Math.sin(t * 9 + i));
+    }
+  }
   for (const m of moverList) {
     const x = m.baseX + Math.sin(t * m.speed + m.phase) * m.amp;
     m.ob.vel.x = Math.cos(t * m.speed + m.phase) * m.amp * m.speed;
@@ -3478,7 +3868,7 @@ function updateDynamics(t, dt) {
     sweepers[i].rotation.z = Math.sin(t * 0.22 + i * 1.7) * 0.35;
   }
   for (const d of dynParts) {
-    if (d.flow) { d.tex.offset.x += d.flow * dt; continue; }
+    if (d.flow) { d.tex.offset.y -= d.flow * dt; continue; }
     d.obj.rotation.y += d.spin * dt;
     d.obj.position.y = d.y0 + Math.sin(t * 1.4 + d.bob) * 0.09;
   }
@@ -3511,6 +3901,7 @@ const hudEl = $('hud'), msgEl = $('msg'), hintEl = $('hint'), pipsEl = $('pips')
 const powerEl = $('power'), powFill = $('powfill'), powVal = $('powerval'), lockEl = $('locksnap');
 const reachEl = $('reach'), pinEl = $('pind');
 const fadeEl = $('fade'), flashEl = $('flash');
+const clockEl = $('clock'), clockT = $('clockt'), clockS = $('clocks'), clockFill = $('clockfill');
 
 let msgTimer = 0;
 function showMsg(text, sub, ms = 1700, kind = '') {
@@ -3717,6 +4108,8 @@ function refreshMenuChips() {
       ? 'BEST ' + getBest() + ' &middot; ★ ' + ts + '/' + HOLES.length * 3 + ' &middot; ◆ ' + totalShards() + '/' + HOLES.length * 3
       : 'BEST &mdash;';
   }
+  const rb = document.getElementById('rushbest');
+  if (rb) rb.textContent = getRushBest() ? getRushBest().toLocaleString('en-US') + ' PTS' : '—';
 }
 // ---- level select ----
 function buildLevelGrid() {
@@ -3745,7 +4138,8 @@ function buildLevelGrid() {
         $('start').style.display = 'none';
         document.body.classList.remove('menu');
         S.scores = [];
-        S.solo = true;
+        S.solo = true; S.mode = 'round'; S.rush = null;
+        $('clock').classList.remove('on');
         loadHole(i);
       });
     };
@@ -4476,6 +4870,12 @@ function loadHole(i) {
 function nextHole() {
   if (S.solo) { holeResult(); return; }
   fadeThen(() => {
+    if (S.mode === 'rush') {
+      if (!S.rush) return;
+      if (S.holeIdx < HOLES.length - 1) loadHole(S.holeIdx + 1);
+      else rushEnd(true);
+      return;
+    }
     if (S.holeIdx < HOLES.length - 1) loadHole(S.holeIdx + 1);
     else endRound();
   });
@@ -4502,6 +4902,81 @@ function holeResult() {
   paused = true; document.body.classList.add('modal');
   confetti.burst(V(0, 3, 0), confettiColors, 140, 4, 4);
   refreshBestChip(); refreshMenuChips();
+}
+
+// ================= SHARD RUSH — the second mode =================
+// The clock never stops, not even while you are lining up a putt. Shards buy seconds and
+// points, the cup banks a big score plus a time bonus for finishing under par. Run out of
+// clock and the run is over: a completely different reason to replay the same twelve holes.
+const RUSH_START = 70, RUSH_SHARD_T = 9, RUSH_SHARD_P = 250, RUSH_SINK_P = 600, RUSH_SINK_T = 15;
+function getRushBest() { try { return parseInt(localStorage.getItem('moongolf-rush') || '0', 10) || 0; } catch (e) { return 0; } }
+function saveRushBest(s) {
+  if (s <= getRushBest()) return false;
+  try { localStorage.setItem('moongolf-rush', '' + s); } catch (e) { }
+  return true;
+}
+function startRush() {
+  S.mode = 'rush';
+  S.rush = { t: RUSH_START, score: 0, got: 0, holes: 0, beep: 99 };
+  S.scores = []; S.solo = false;
+  $('clock').classList.add('on');
+  updateClock();
+  loadHole(0);
+  showMsg('SHARD RUSH', 'THE CLOCK NEVER STOPS · SHARDS BUY TIME', 2200, 'big gold');
+  bloomBoost = 0.3;
+}
+function rushTick(dt) {
+  const R = S.rush;
+  if (!R) return;
+  R.t -= dt;
+  if (R.t <= 0) { R.t = 0; updateClock(); rushEnd(false); return; }
+  const s = Math.ceil(R.t);
+  if (R.t < 10.5 && s !== R.beep) { R.beep = s; tone(1320, 0.07, 'square', 0.09); }
+  updateClock();
+}
+function updateClock() {
+  const R = S.rush;
+  if (!R) return;
+  clockT.textContent = R.t.toFixed(1);
+  clockS.textContent = R.score.toLocaleString('en-US') + ' PTS · ' + R.got + ' ◆';
+  clockFill.style.width = Math.max(0, Math.min(100, R.t / RUSH_START * 100)) + '%';
+  clockEl.classList.toggle('warn', R.t < 15);
+}
+function rushAward(points, seconds, label) {
+  const R = S.rush;
+  if (!R) return;
+  R.score += points;
+  if (seconds) R.t += seconds;
+  updateClock();
+  if (label) showMsg(label, '+' + points + ' PTS' + (seconds ? ' · +' + seconds + 'S' : ''), 900, 'gold');
+}
+function rushEnd(win) {
+  S.state = 'end';
+  const R = S.rush || { score: 0, got: 0, holes: 0, t: 0 };
+  const rec = saveRushBest(R.score);
+  $('clock').classList.remove('on');
+  $('endtitle').textContent = win ? 'COURSE CLEARED' : 'TIME UP';
+  $('endsub').textContent = (win ? 'ALL ' + HOLES.length + ' HOLES' : R.holes + ' HOLES PLAYED') +
+    ' · ' + R.got + ' SHARDS · FINAL ' + R.score.toLocaleString('en-US') + ' PTS' + (rec ? ' · NEW RECORD!' : ' · BEST ' + getRushBest().toLocaleString('en-US'));
+  const stars = totalStars(), sh = totalShards();
+  $('endbody').innerHTML =
+    '<table class="sc">' +
+    '<tr><th>SHARD RUSH</th><th>VALUE</th></tr>' +
+    '<tr><td>SHARDS RECOVERED</td><td style="color:#ffcf6b">◆ ' + R.got + '</td></tr>' +
+    '<tr><td>HOLES SANK</td><td>' + R.holes + ' / ' + HOLES.length + '</td></tr>' +
+    '<tr><td>TIME REMAINING</td><td>' + R.t.toFixed(1) + ' S</td></tr>' +
+    '<tr class="tot"><td>SCORE</td><td style="color:#fff">' + R.score.toLocaleString('en-US') + '</td></tr>' +
+    '<tr><td>BEST EVER</td><td style="color:#7ff0c4">' + getRushBest().toLocaleString('en-US') + '</td></tr>' +
+    '</table>' +
+    '<div style="margin-top:12px;font-size:10.5px;letter-spacing:2px;color:#8494bb">CAREER ★ <b style="color:#ffcf6b">' + stars + '</b> &nbsp;·&nbsp; ◆ <b style="color:#ffcf6b">' + sh + '/' + HOLES.length * 3 + '</b></div>' +
+    (win ? '' : '<div style="margin-top:10px;font-size:10.5px;letter-spacing:2px;color:#ff8fbe">THE CLOCK WON &mdash; GO AGAIN AND TAKE MORE SHARDS</div>');
+  $('restartbtn').textContent = 'RUN IT AGAIN';
+  $('lvbtn2').classList.add('hidden');
+  $('end').classList.remove('hidden');
+  paused = true; document.body.classList.add('modal');
+  if (win) { confetti.burst(V(0, 3, 0), confettiColors, 200, 4, 5); screenFlash(0.12); }
+  [0, 140, 300].forEach((d, i) => setTimeout(() => tone(win ? [660, 880, 1320][i] : [440, 330, 220][i], 0.3, 'triangle', 0.13), d));
+  refreshMenuChips();
 }
 
 function endRound() {
@@ -4538,8 +5013,17 @@ $('playbtn').onclick = () => {
   fadeThen(() => {
     $('start').style.display = 'none';
     document.body.classList.remove('menu');
-    S.scores = []; S.solo = false;
+    S.scores = []; S.solo = false; S.mode = 'round'; S.rush = null;
+    $('clock').classList.remove('on');
     loadHole(0);
+  });
+};
+$('rushbtn').onclick = () => {
+  ac();
+  fadeThen(() => {
+    $('start').style.display = 'none';
+    document.body.classList.remove('menu');
+    startRush();
   });
 };
 $('lvbtn2').onclick = () => {
@@ -4556,6 +5040,7 @@ $('restartbtn').onclick = () => {
   $('restartbtn').textContent = 'PLAY AGAIN';
   paused = false; document.body.classList.remove('modal');
   S.scores = [];
+  if (S.mode === 'rush') { fadeThen(() => startRush()); return; }
   fadeThen(() => loadHole(S.solo ? S.holeIdx : 0));
 };
 function anyModalOpen() { return !$('scorecard').classList.contains('hidden') || !$('end').classList.contains('hidden'); }
@@ -4596,11 +5081,10 @@ function postStep(dt) {
     cupCheck(dt);
     checkShards();
     if (S.state !== 'rolling') return;
+    const rf = inRift(B.pos);
+    if (rf) { lostBall('LOST DOWN THE RIFT', rf, true); return; }
     if (B.pos.y < -9 || Math.abs(B.pos.x) > 45 || Math.abs(B.pos.z) > 45) {
-      S.strokes++; S.state = 'falling'; S.fallT = 0;
-      sndFall(); showMsg('ADRIFT IN SPACE', '+1 STROKE · BACK TO YOUR LAST SHOT', 1600);
-      updateHUD();
-      rollSound(false, 0);
+      lostBall('ADRIFT IN SPACE', null, false);
       return;
     }
     if (B.vel.length() < 0.24) {
@@ -4628,6 +5112,37 @@ function postStep(dt) {
       updateHUD();
     }
   }
+}
+
+// One place for "the ball is gone": +1 stroke, back to the last spot, with the right FX for
+// how it was lost (adrift into space, or swallowed by a crevasse).
+function lostBall(msg, at, inRift) {
+  S.strokes++;
+  if (inRift) {
+    S.strokes++;  // the rift is harsher than the void: it costs a stroke on top of the loss
+    sndFall();
+    tone(90, 0.5, 'sawtooth', 0.16, 40);
+    addShake(0.3); hitStop(0.09); fovKick(0.5);
+    sparks.burst(B.pos, shardColors, 18, 3, 2.6);
+    puffs.burst(B.pos, dustColors, 16, 2.4, 2.2);
+    screenFlash(0.06);
+    showMsg(msg, '+2 STROKES · BACK TO YOUR LAST SHOT', 1700);
+    B.pos.copy(S.lastShot);
+    B.vel.set(0, 0, 0);
+    cam.focus.copy(B.pos);
+    trail.clear();
+    S.popT = 0;
+    S.state = 'ready';
+    readyT = 0;
+    rollSound(false, 0);
+    if (S.strokes >= maxStrokes()) { pickup(); return; }
+    updateHUD();
+    return;
+  }
+  S.state = 'falling'; S.fallT = 0;
+  sndFall(); showMsg(msg, '+1 STROKE · BACK TO YOUR LAST SHOT', 1600);
+  updateHUD();
+  rollSound(false, 0);
 }
 
 function cupCheck(dt) {
@@ -4751,6 +5266,13 @@ function sinkBall() {
   S.scores[S.holeIdx] = S.net;
   saveHoleProgress(S.holeIdx, S.net, S.shards);
   checkUnlocks();
+  if (S.mode === 'rush' && S.rush) {
+    const R = S.rush;
+    R.holes++;
+    const under = Math.max(0, S.par + 2 - S.net);
+    rushAward(RUSH_SINK_P + under * 120 + S.shards * 100, RUSH_SINK_T + under * 2, null);
+    tone(1560, 0.16, 'triangle', 0.13, 2100);
+  }
   sndSink();
   hitStop(0.14);
   // The old version fired 400 confetti + a bloom punch + a full flash and the cup vanished
@@ -4815,6 +5337,9 @@ function frame(now) {
   if (S.state === 'menu') view.yawOff = Math.sin(t * 0.13) * 0.2; // gentle sway, never drifts out of the fit
 
   updateDynamics(t, dt);
+
+  // SHARD RUSH: the clock runs during aiming, rolling and the sink celebration alike
+  if (S.mode === 'rush' && S.rush && !paused && S.state !== 'menu' && S.state !== 'end') rushTick(rdt);
 
   if (S.state === 'rolling' || S.state === 'falling') {
     S.travelT += dt;
@@ -4935,9 +5460,10 @@ if (has('all')) {
   const p = getProg(); p.unlocked = HOLES.length; setProg(p);
   $('start').style.display = 'none'; S.scores = []; loadHole(0);
 }
+if (has('rush')) { $('start').style.display = 'none'; document.body.classList.remove('menu'); startRush(); }
 if (has('levels')) { $('start').style.display = ''; S.state = 'menu'; setTimeout(openLevels, 200); }
-const hm = dbg.find(s => /^hole\d$/.test(s));
-if (hm) { const n = parseInt(hm.slice(4)); if (n >= 1 && n <= 9) { $('start').style.display = 'none'; S.solo = true; loadHole(n - 1); } }
+const hm = dbg.find(s => /^hole\d+$/.test(s));
+if (hm) { const n = parseInt(hm.slice(4)); if (n >= 1 && n <= HOLES.length) { $('start').style.display = 'none'; S.solo = true; loadHole(n - 1); } }
 if (has('aim')) {
   $('start').style.display = 'none';
   S.state = 'aiming';
@@ -4989,6 +5515,15 @@ window.__dbg = () => {
     pads: padList.map(p => [Math.round(p.c.z * 10) / 10, Math.round(p.r * 10) / 10, p.launch ? 1 : 0]),
     shards: shards.map(s => [Math.round(s.p.x * 10) / 10, Math.round(s.p.z * 10) / 10, s.got ? 1 : 0]),
     got: S.shards,
+    marks: (() => {
+      const pr = v => { const p = v.clone().project(camera); return [Math.round((p.x * .5 + .5) * innerWidth), Math.round((-p.y * .5 + .5) * innerHeight)]; };
+      return {
+        rifts: riftList.map(r => pr(V(r.c.x, r.c.y + 0.1, r.c.z))),
+        vents: ventList.map(v => pr(V(v.c.x, v.c.y + 0.3, v.c.z))),
+        drifts: driftList.map(d => pr(d.g.position)),
+        rush: [S.mode, Math.round((S.rush ? S.rush.t : 0) * 10) / 10, S.rush ? S.rush.score : 0],
+      };
+    })(),
   };
 };
 requestAnimationFrame(frame);
