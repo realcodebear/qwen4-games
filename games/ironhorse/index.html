@@ -315,7 +315,7 @@ button.sm{font-size:15px;padding:8px 16px}
       <div class="krow"><span class="ic" style="color:#ffd166">&#9733;</span> WANTED RIDERS pay a 1500 bounty — swerve TOWARD them</div>
       <div class="krow"><span class="ic" style="color:#ffd166">&#9650;</span> 4 STAGES fire part-way in</div>
       <div class="krow"><span class="ic" style="color:#7ce38b">&#10004;</span> the first few hundred metres are a WARM-UP: hits cost nothing</div>
-      <div class="krow dim"><span class="ic">&infin;</span> 19 runs, then the endless LONG HAUL</div>
+      <div class="krow dim"><span class="ic">&infin;</span> 21 runs, then the endless LONG HAUL</div>
     </div>
   </div>
   <div id="campBar"></div>
@@ -469,9 +469,19 @@ const LEVELS=[
   mix:['flat','gun','rot','tank','pipe','break','band','coal','drum','box','trestle','swing','hole','oil'],night:1,
   foes:[['gunner',0.34],['bull',0.62],['thrower',0.85],['sharp',1]],
   tip:'THE GAUNTLET — 2.9 km. Gun cars, rotten decks, torn decks, everything at once.'},
+ /* ---- ROUND 18: two new runs, each built around a NEW piece of content: the CATTLE
+     CAR (living obstacles that charge) and THE IRONCLAD (a foe a punch cannot kill). ---- */
+ {name:'Cattle Drive',dist:2100,speed:25.5,loot:20,band:7,wind:0.95,halfW:2.25,pal:3,
+  mix:['flat','cat','tank','pipe','crate','break','band','coal','cat','oil'],night:1,
+  foes:[['iron',0.4],['bull',0.72],['sharp',1]],
+  tip:'NEW: CATTLE CARS. Steers paw the dust, then CHARGE — JUMP them, or punch one over the side.'},
+ {name:'The Armour Train',dist:2380,speed:27.0,loot:23,band:9,wind:1.15,halfW:2.15,pal:11,
+  mix:['flat','cat','gun','rot','tank','pipe','break','band','coal','drum','cat','trestle'],night:1,
+  foes:[['iron',0.45],['gunner',0.7],['thrower',0.9],['sharp',1]],
+  tip:'NEW: IRONCLADS in riveted steel — a punch only rings off. STOMP or blow them up.'},
  // bonus mode: endless
- {name:'THE LONG HAUL',dist:99999,speed:20.0, loot:999,band:3, wind:0.6, halfW:2.6, mix:['flat','tank','pipe','crate','break','band','coal','oil','drum','box','trestle','swing','hole','gun','rot'], night:1, sharp:1, endless:1,
-  foes:[['sharp',0.3],['bull',0.55],['gunner',0.8],['thrower',1]], waves:1,
+ {name:'THE LONG HAUL',dist:99999,speed:20.0, loot:999,band:3, wind:0.6, halfW:2.6, mix:['flat','tank','pipe','crate','break','band','coal','oil','drum','box','trestle','swing','hole','gun','rot','cat'], night:1, sharp:1, endless:1,
+  foes:[['sharp',0.26],['bull',0.5],['gunner',0.74],['iron',0.9],['thrower',1]], waves:1,
   tip:'ENDLESS with waves: every 400 m a modifier hits — double score, gales, a posse surge, iron rain.'}
 ];
 const RUNS=LEVELS.length-1;               // index of the endless bonus run
@@ -1368,7 +1378,21 @@ const M={
   // with the black gaps between the slabs doing the "this will not hold" work
   rot:new THREE.MeshStandardMaterial({color:0xa08c6a,roughness:1.0}),
   gunmetal:new THREE.MeshStandardMaterial({color:0x2e2a2e,roughness:0.45,metalness:0.85}),
-  sand:new THREE.MeshStandardMaterial({color:0xb59a68,roughness:1.0})
+  sand:new THREE.MeshStandardMaterial({color:0xb59a68,roughness:1.0}),
+  /* ---- ROUND 18 content materials: the CATTLE CAR and THE IRONCLAD ---- */
+  // longhorns: three coat values (cream, rust, black) so a herd reads as a herd, not a blob
+  hide:new THREE.MeshStandardMaterial({color:0xd2c2a2,roughness:0.95}),
+  hide2:new THREE.MeshStandardMaterial({color:0x8a4a2a,roughness:0.95}),
+  hide3:new THREE.MeshStandardMaterial({color:0x2a2422,roughness:0.95}),
+  muzzle:new THREE.MeshStandardMaterial({color:0xd8a898,roughness:0.9}),
+  horn:new THREE.MeshStandardMaterial({color:0xdccfae,roughness:0.6,metalness:0.1}),
+  hay:new THREE.MeshStandardMaterial({color:0xd8b25a,roughness:1.0}),
+  slat:new THREE.MeshStandardMaterial({color:0x6a4630,roughness:0.95}),
+  // THE IRONCLAD: bright riveted plate — the one thing that makes him readable at 40 m
+  steel:new THREE.MeshStandardMaterial({color:0xb9c2cc,roughness:0.32,metalness:0.9,
+    emissive:0x2a3038,emissiveIntensity:0.5}),
+  // sun-bleached shirt: every bandit wears one, so a bandit is never a dark silhouette
+  shirt:new THREE.MeshStandardMaterial({color:0xd8c49a,roughness:0.92})
 };
 /* ROUND 14 — THE RIDER WAS A DRESS. `coat` and `skin` were each declared TWICE in this
    object: the later pair silently overwrote the earlier ones, so the hero's "bone-white
@@ -1909,7 +1933,7 @@ const LUMP=new THREE.IcosahedronGeometry(1,2);
   LUMP.computeVertexNormals();})();
 const SLICKGEO=new THREE.CircleGeometry(2.5,18);
 function makeCar(kind,ci,plain){
-  const g=new THREE.Group();const obs=[],items=[],bands=[],drums=[],vents=[],swings=[],guns=[],rot=[];
+  const g=new THREE.Group();const obs=[],items=[],bands=[],drums=[],vents=[],swings=[],guns=[],rot=[],crit=[];
   let len=CAR_LEN,slick=null,ground=null,lip=null;
   if(kind==='break')len=CAR_LEN-6.2;
   /* ROUND 8 NEW CAR: 'hole' — the deck has been torn out. A 4 m rectangle of missing
@@ -2255,6 +2279,44 @@ function makeCar(kind,ci,plain){
       sp.scale.setScalar(3.4);sp.position.copy(l.position);g.add(sp);
     }
   }
+  /* ---- ROUND 18 NEW CAR: THE CATTLE CAR. Slatted stalls, bedding hay and a herd of
+     longhorns loose on the deck. */
+  if(kind==='cat'&&!plain){
+    // stalls: vertical bars just outside the deck edge, so the rider never clips one
+    for(const sx of [-1,1]){
+      const x=sx*(halfW+0.1);
+      addBox(g,M.slat,0.17,0.2,len*0.98,x,1.52,len/2,false);        // top rail
+      addBox(g,M.rust,0.14,0.15,len*0.98,x,0.84,len/2,false);       // mid rail
+      addBox(g,M.rust,0.13,0.13,len*0.98,x,0.2,len/2,false);        // bottom rail
+      const NB=Math.round(len/1.35);
+      for(let i=0;i<NB;i++){
+        const b=addBox(g,M.slat,0.13,1.5,0.15,x,0.78,0.7+i*(len-1.4)/NB,false);
+        b.rotation.x=rnd(-0.05,0.05);
+      }
+      // a corner post and a sliding door frame at both ends
+      for(const zz of [0.35,len-0.35])addBox(g,M.iron,0.24,1.75,0.24,x,0.87,zz,false);
+    }
+    // bedding: straw on the planks, and a feed trough at the far end
+    for(let i=0;i<7;i++){
+      const s=addBox(g,M.hay,rnd(0.5,1.5),0.07,rnd(0.5,1.3),rnd(-halfW*0.8,halfW*0.8),0.05,rnd(1.5,len-1.5),false);
+      s.rotation.y=rnd(0,3.1);
+    }
+    addBox(g,M.plank,halfW*0.9,0.34,0.5,0,0.17,len-0.9,false);
+    addBox(g,M.hay,halfW*0.82,0.16,0.36,0,0.32,len-0.9,false);
+    // hazard chevrons so the wagon reads as "livestock" from 60 m
+    addBox(g,M.haz,halfW*1.5,0.12,0.42,0,0.04,1.2,false);
+    const nS=1+(ci%2);
+    for(let i=0;i<nS;i++){
+      const sg=makeSteer(ci,i);
+      const bx=rnd(-halfW*0.45,halfW*0.45),bz=rnd(len*0.28,len-2.2);
+      sg.position.set(bx,0,bz);
+      sg.rotation.y=rnd(0,6.28);
+      g.add(sg);
+      crit.push({g:sg,x:bx,z:bz,hx:bx,hz:bz,alive:true,t:rnd(0,6.3),ph:rnd(0,6.3),
+        st:0,cd:rnd(0.6,2.4),vx:0,vz:0,bolt:0,bt:0,head:sg.userData.head,
+        legs:sg.userData.legs,mark:sg.userData.mark,tail:sg.userData.tail,sp:rnd(0.8,1.25)});
+    }
+  }
   // ---- DECK HAZARDS: a flat car is never an empty runway. Hurdles to jump,
   // stacks to dodge, and (from run 5) steam vents that scald one half of the deck.
   const openDeck=(kind==='flat'||kind==='band'||kind==='drum'||kind==='oil'||kind==='break');
@@ -2314,7 +2376,67 @@ function makeCar(kind,ci,plain){
     }
   }
   g.userData.len=len;
-  return {grp:g,obs,items,bands,drums,vents,swings,guns,rot,kind,len,ci,slick,ground,lip};
+  return {grp:g,obs,items,bands,drums,vents,swings,guns,rot,crit,kind,len,ci,slick,ground,lip};
+}
+/* ==================== ROUND 18: THE CATTLE CAR ====================
+   A stock car: slatted stalls down both edges, bedding hay on the planks, and a herd of
+   longhorns loose on the deck. The steers are LIVING obstacles — they mill, they paw the
+   dust, then they charge the lane you are standing in. Jump one, side-step one, or punch
+   one hard enough to send it over the side. */
+const HORN=new THREE.TorusGeometry(0.26,0.055,5,9,Math.PI*0.95);
+const STEER_S=1.2;      // a longhorn is a big animal; at this size it reads at 40 m
+const BODYG=new THREE.SphereGeometry(1,12,9);
+function makeSteer(ci,idx){
+  const coats=[M.hide,M.hide2,M.hide3];
+  const coat=coats[(ci+idx)%3];
+  const dark=(coat===M.hide)?M.hide3:M.hide;
+  const g=new THREE.Group();
+  /* ROUND 18: the body is a BARREL, not a crate — a scaled sphere with a squared-off
+     rump reads as an animal from the chase camera, where the old box read as a white
+     brick with legs under it. */
+  const body=new THREE.Mesh(BODYG,coat);
+  body.scale.set(0.5,0.47,0.9);body.position.y=1.06;body.castShadow=true;g.add(body);
+  const rump=new THREE.Mesh(G.sph,coat);rump.scale.set(0.47,0.44,0.34);
+  rump.position.set(0,1.1,0.78);g.add(rump);
+  const hump=new THREE.Mesh(G.sph,coat);hump.scale.set(0.46,0.32,0.5);
+  hump.position.set(0,1.4,-0.34);g.add(hump);
+  // a spine ridge: the line that says "cow" in silhouette
+  const spine=new THREE.Mesh(G.box,coat);spine.scale.set(0.13,0.1,1.5);
+  spine.position.set(0,1.5,0.05);g.add(spine);
+  // a couple of coat patches so a steer is not one flat colour at 20 m
+  for(let i=0;i<2;i++){
+    const p=new THREE.Mesh(G.sph,dark);p.scale.set(0.4,0.34,0.46);
+    p.position.set((i?1:-1)*0.2,1.02+i*0.16,rnd(-0.6,0.6));g.add(p);
+  }
+  const head=new THREE.Group();head.position.set(0,1.14,-0.98);g.add(head);
+  const nk=new THREE.Mesh(G.box,coat);nk.scale.set(0.54,0.54,0.42);nk.position.set(0,0.04,0.14);head.add(nk);
+  const sk=new THREE.Mesh(G.box,coat);sk.scale.set(0.4,0.38,0.6);sk.position.set(0,-0.06,-0.3);head.add(sk);
+  const mz=new THREE.Mesh(G.box,M.muzzle);mz.scale.set(0.3,0.24,0.2);mz.position.set(0,-0.15,-0.62);head.add(mz);
+  for(const s of [-1,1]){
+    const h=new THREE.Mesh(HORN,M.horn);
+    h.position.set(s*0.2,0.16,-0.14);h.rotation.set(0.25,s*1.15,s*Math.PI*0.42);head.add(h);
+    const e=new THREE.Mesh(G.box,dark);e.scale.set(0.1,0.15,0.22);e.position.set(s*0.25,0.06,0.02);head.add(e);
+  }
+  // a brass bell on the neck collar: it reads gold down the deck and it jingles
+  const bell=new THREE.Mesh(G.sph,M.gold);bell.scale.setScalar(0.17);bell.position.set(0,-0.2,0.06);head.add(bell);
+  const col=new THREE.Mesh(new THREE.TorusGeometry(0.27,0.05,5,12),M.red);
+  col.rotation.x=Math.PI/2;col.position.set(0,0.02,0.18);head.add(col);
+  const legs=[];
+  for(const s of [-1,1])for(const z of [-0.52,0.58]){
+    const l=new THREE.Mesh(G.box,dark);
+    l.scale.set(0.17,0.74,0.19);l.position.set(s*0.33,0.37,z);l.castShadow=true;
+    g.add(l);legs.push(l);
+  }
+  const tail=new THREE.Group();tail.position.set(0,1.36,0.95);g.add(tail);
+  const tl=new THREE.Mesh(G.box,dark);tl.scale.set(0.08,0.62,0.08);tl.position.y=-0.3;tail.add(tl);
+  const tuft=new THREE.Mesh(G.sph,dark);tuft.scale.set(0.11,0.16,0.11);tuft.position.y=-0.62;tail.add(tuft);
+  // the charge telegraph: a hot-iron brand glow on the flank + a dust-red halo
+  const mk=new THREE.Sprite(new THREE.SpriteMaterial({map:SOFT,color:0xff5a2a,
+    blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:0}));
+  mk.scale.setScalar(3.0);mk.position.y=1.2;g.add(mk);
+  g.scale.setScalar(STEER_S);
+  g.userData.head=head;g.userData.legs=legs;g.userData.mark=mk;g.userData.tail=tail;
+  return g;
 }
 function carSpan(ci){return [ci*PITCH,ci*PITCH+CAR_LEN];}
 
@@ -2433,6 +2555,14 @@ function makeBandit(etype){
     const hand=new THREE.Mesh(G.sph,M.skin);hand.scale.setScalar(0.16);hand.position.y=-0.45;piv.add(hand);
     g.userData['arm'+s]=piv;
   }
+  /* ROUND 18 — THE BANDITS WERE DARK BLOBS, SEVENTEEN ROUNDS RUNNING. M.band is 0x2a2c3e
+     on a dark deck at 40 m: a silhouette with no read at all. Every bandit now wears a
+     sun-bleached shirt panel over the chest and a pale hat band, so the enemy is three
+     values (dark hat, cream shirt, red bandolier) and pops off the planks. */
+  const sh2=new THREE.Mesh(G.box,M.shirt);sh2.scale.set(0.56,0.46,0.52);
+  sh2.position.set(0,1.2,0.03);g.add(sh2);
+  const hband=new THREE.Mesh(new THREE.CylinderGeometry(0.455,0.475,0.07,14),M.sand);
+  hband.position.y=1.9;g.add(hband);
   const mk=new THREE.Sprite(new THREE.SpriteMaterial({map:SOFT,color:0xff4a2a,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:0.0}));
   mk.scale.set(2.6,2.6,1);mk.position.y=1.2;g.add(mk);g.userData.mark=mk;
   if(sharp){
@@ -2474,6 +2604,35 @@ function makeBandit(etype){
     }
     const mk2=g.userData.mark;mk2.material.color.setHex(0xff8a2a);
     g.scale.setScalar(1.28);
+  }
+  if(etype==='iron'){
+    /* ---- ROUND 18 THE IRONCLAD: a rust-gang bruiser in riveted steel. A punch rings
+       off the plate and staggers him for a beat — nothing more. You STOMP him, or you
+       blow him up. Bright plate + helm so he is the brightest thing on a night deck. */
+    g.traverse(o=>{if(o.isMesh){
+      if(o.material===M.band)o.material=M.gunmetal;
+      else if(o.material===M.dark)o.material=M.gunmetal;
+    }});
+    const plate=new THREE.Mesh(G.box,M.steel);plate.scale.set(0.7,0.62,0.56);
+    plate.position.set(0,1.18,0.02);plate.castShadow=true;g.add(plate);
+    // rivets: the detail that makes it read as armour and not a grey box
+    for(const sx of [-1,1])for(let i=0;i<3;i++){
+      const r=new THREE.Mesh(G.sph,M.coat);r.scale.setScalar(0.055);
+      r.position.set(sx*0.28,1.0+i*0.2,0.3);g.add(r);
+    }
+    for(const s of [-1,1]){
+      const pl=new THREE.Mesh(G.box,M.steel);pl.scale.set(0.36,0.2,0.44);
+      pl.position.set(s*0.44,1.5,0);g.add(pl);
+    }
+    const helm=new THREE.Mesh(new THREE.SphereGeometry(0.29,12,8,0,6.283,0,1.5),M.steel);
+    helm.position.y=1.78;g.add(helm);
+    const brim=new THREE.Mesh(new THREE.TorusGeometry(0.3,0.05,6,14),M.steel);
+    brim.rotation.x=Math.PI/2;brim.position.y=1.68;g.add(brim);
+    // a gauntlet on the right fist: the punch that rings off steel
+    const gt=new THREE.Mesh(G.box,M.steel);gt.scale.set(0.22,0.24,0.24);
+    gt.position.set(0.37,0.98,0.06);g.add(gt);
+    g.scale.setScalar(1.12);
+    g.userData.mark.material.color.setHex(0xcfe4ff);
   }
   if(etype==='thrower'){
     // ---- THE THROWER: a bundle of dynamite in each hand and a lit fuse he keeps
@@ -2636,7 +2795,10 @@ function startLevel(i){
   P.x=0;P.y=0;P.z=6;P.vx=0;P.vy=0;P.grounded=true;P.slide=0;P.punch=0;P.inv=0;P.face=0;
   P.coyote=0;P.jumpBuf=0;P.squash=0;P.stretch=0;pace0=1;
   for(const k in K)K[k]=false;
-  applyPal(PALS[i]||PALS[i%PALS.length]);
+  /* ROUND 18: a run can name its own mood (a level may carry `pal`). Cattle Drive and the
+     Armour Train were inheriting the blood-dusk palette by index, which turned the whole
+     frame magenta and made the new livestock and steel unreadable. */
+  applyPal(PALS[L.pal!==undefined?L.pal:(i%PALS.length)]);
   // goal marker
   goalMesh=new THREE.Group();
   const gl=addBox(goalMesh,M.goal,0.3,7,0.3,-halfW,3.5,0,false);
@@ -3116,13 +3278,16 @@ function endPanel(win){
   pr.style.borderColor=RANKCOL[rank];
   pr.style.boxShadow='0 4px 0 #7a2d06,0 0 26px '+RANKCOL[rank];
   const secs=Math.round(S.runT||0);
+  /* ROUND 18: a run finished inside a second used to print "0s RUN" and hand out a GOLD
+     TIME for it. Sub-second runs print "<1s" and are never medalled. */
+  const instant=(S.runT||0)<1.5;
   /* ROUND 14 — MEDALS AND A BEST TIME. Clearing a run used to bank a star and a score and
      nothing else: no time, no medal, nothing to beat on the next attempt. Every run now
      has a par time (the length divided by the run's own pace, with a fair margin) and pays
      GOLD / SILVER / BRONZE for beating it, saved per run and shown on the level card. */
   const par=L.dist/Math.max(12,L.speed*0.86)+6;
   let medal='';
-  if(win&&!L.endless){
+  if(win&&!L.endless&&!instant){
     medal=secs<=par*1.0?'GOLD':(secs<=par*1.35?'SILVER':'BRONZE');
     if(!save.times)save.times=[];
     if(!save.times[S.li]||secs<save.times[S.li]){save.times[S.li]=secs;save.timeNew=true;}
@@ -3133,7 +3298,7 @@ function endPanel(win){
       '</span>'+(save.timeNew?' <b style="color:#7ce38b">NEW BEST</b>':' <span style="opacity:.6">par '+par.toFixed(0)+'s</span>');
     saveNow();
   }
-  $('pmeta').innerHTML=(L.endless?(Math.floor(S.dist)+' m RUN'):(secs+'s RUN &nbsp;·&nbsp; '+
+  $('pmeta').innerHTML=(L.endless?(Math.floor(S.dist)+' m RUN'):((instant?'&lt;1s':secs+'s')+' RUN &nbsp;·&nbsp; '+
     S.loot+' / '+L.loot+' LOOT &nbsp;·&nbsp; '+S.down+' K.O.'))+
     /* ROUND 16: a LOSS used to print "best 6410" next to a score of 6410 — the fallback
        was the run's own score, so every failed run claimed to have set a record it never
@@ -3261,6 +3426,22 @@ function jump(){
   P.jumpBuf=0.16;
   if(P.grounded||P.coyote>0){P.jumpBuf=0;doJump();}
 }
+/* ROUND 18: a steer you hit hard enough goes over the stall side. It is the most
+   satisfying thing on the deck — 40 kg of longhorn leaving the train at speed. */
+function boltSteer(s,c,dir,via){
+  if(s.bolt)return;
+  s.bolt=1;s.bt=0;s.vx=dir*8.2;s.vz=rnd(-2.5,2.5);
+  s.mark.material.opacity=0;s.g.scale.setScalar(STEER_S);
+  const wz=c.z0+s.z;
+  burst(DUST,s.x,1.1,wz,26,{s0:1.2,s1:6,u0:.3,u1:4,r:.28,z0:.28,z1:.7,l0:.5,l1:1.1,g:1.4,d:1.7,cols:[C4,C3,C8]});
+  burst(SPARK,s.x,1.2,wz,10,{s0:1,s1:4,u0:.5,u1:2.5,r:.1,z0:.08,z1:.2,l0:.2,l1:.5,g:6,d:.6,cols:[C9,C3]});
+  ring(s.x,wz,3.4,0.55,0xffcf8a,0.34);
+  addScore((via==='stomp'?320:260)*comboMult(),s.x,2.3,wz,
+    (via==='stomp'?'BULL-DOGGE! +':'BOLTED! +')+((via==='stomp'?320:260)*comboMult()),'#ffd166');
+  S.combo++;S.comboT=4.2;adrAdd(0.09);
+  S.shake=Math.min(1,S.shake+0.45);S.hitstop=0.06;sfx('boom');
+  updateHUD();
+}
 function doPunch(){
   if(P.punch>0)return;
   P.punch=0.3;sfx('punch');
@@ -3276,6 +3457,16 @@ function doPunch(){
     if(Math.abs(dz)<2.1&&Math.abs(dx)<1.5){
       /* ROUND 8: the BULL shrugs a punch off — it only staggers him for a beat, and
          the pop-up says so. Land on his hat instead. */
+      /* ROUND 18: THE IRONCLAD. A fist on riveted steel rings off — sparks, a clang, a
+         stagger, and a pop-up that tells you the verb that DOES work. */
+      if(b.type==='iron'&&b.stun<=0){
+        b.stun=1.3;b.hit=0.5;S.score+=80;S.combo++;S.comboT=4.2;
+        popText(wx,2.6,wz,'CLANG! STOMP HIM','#cfe4ff');
+        burst(SPARK,wx,1.3,wz,22,{s0:2,s1:9,u0:0,u1:5,r:0.09,z0:0.06,z1:0.2,l0:0.2,l1:0.55,g:9,d:0.6,cols:[C1,C3,C7]});
+        ring(wx,wz,2.4,0.5,0xcfe4ff,0.28);
+        S.shake=Math.min(1,S.shake+0.34);S.hitstop=0.05;sfx('hit');updateHUD();
+        hit=true;continue;
+      }
       if(b.type==='bull'&&b.stun<=0){
         b.stun=1.9;b.hit=0.4;S.score+=60;S.combo++;S.comboT=4.2;
         popText(wx,2.4,wz,'STAGGERED +60','#ffb060');
@@ -3303,6 +3494,14 @@ function doPunch(){
       boom(d.x,0.7,wz,2.8);
       addScore(180,d.x,1.7,wz,'BARREL DOWN +180');S.combo++;S.comboT=4.2;
       hit=true;S.shake=Math.min(1,S.shake+0.4);
+    }
+  }
+  /* ROUND 18: a fist through a longhorn's shoulder bolts it off the train. */
+  if(!hit)for(const c of cars)for(const s of c.crit){
+    if(!s.alive||s.bolt)continue;
+    const wz=c.z0+s.z;
+    if(wz-P.z<2.5&&wz-P.z>-1.8&&Math.abs(s.x-P.x)<1.7){
+      boltSteer(s,c,Math.sign(s.x-P.x)||1,'punch');hit=true;
     }
   }
   if(!hit){
@@ -3406,9 +3605,15 @@ function takedown(b,c,wx,wz){
     updateHUDLight();updateHUD();
     return;
   }
-  /* ROUND 8: a bull is worth twice a bandit and drops with a much bigger hit */
-  const n=(b.type==='bull'?480:200)*comboMult();
-  if(b.type==='bull')S.hitstop=0.11;
+  /* ROUND 8: a bull is worth twice a bandit and drops with a much bigger hit.
+     ROUND 18: an IRONCLAD is worth three — he is the only foe on the deck you cannot
+     punch, and the plate goes flying when he does. */
+  const n=(b.type==='bull'?480:(b.type==='iron'?620:200))*comboMult();
+  if(b.type==='bull'||b.type==='iron')S.hitstop=0.11;
+  if(b.type==='iron'){
+    burst(SPARK,wx,1.2,wz,20,{s0:1,s1:6,u0:1,u1:5,r:0.12,z0:0.1,z1:0.24,l0:0.3,l1:0.7,g:8,d:0.7,cols:[C7,C1,C3]});
+    popText(wx,2.6,wz,'PLATE DOWN! +'+n,'#cfe4ff');
+  }
   burst(SPARK,wx,1.3,wz,26,{s0:2,s1:8,u0:1,u1:7,r:0.2,z0:0.12,z1:0.3,l0:0.4,l1:0.9,g:9,d:0.5,cols:[C1,C2,C3]});
   burst(DUST,wx,0.9,wz,12,{s0:1,s1:4,u0:0.5,u1:3,r:0.3,z0:0.3,z1:0.7,l0:0.5,l1:0.9,g:2,d:1.6,cols:[C4,C3]});
   popText(wx,2.2,wz,'BONK! +'+n);
@@ -4012,14 +4217,17 @@ function pumpBanner(){
   const b=BQ.shift();bOn=1;
   let e=$('waveb');
   if(!e){e=document.createElement('div');e.id='waveb';
-    e.style.cssText='position:fixed;top:13%;left:50%;transform:translateX(-50%);z-index:5;'+
-      'pointer-events:none;text-align:center;font-size:34px;font-weight:bold;letter-spacing:4px;'+
-      'padding:6px 26px 10px;border-radius:10px;'+
-      'background:linear-gradient(rgba(20,9,3,.62),rgba(8,3,1,.42));'+
-      'text-shadow:0 4px 0 #4a1c00,0 0 26px rgba(0,0,0,.9);opacity:0;'+
+    /* ROUND 18 — THE STAGE BANNER WAS A DARK PLATE ACROSS THE MIDDLE OF THE FRAME, at the
+       exact moment you have to read the next obstacle. It is now a soft-edged ribbon of
+       light: no rectangle, no hard edges, tucked under the HUD rows, capped in width. */
+    e.style.cssText='position:fixed;top:11.5%;left:50%;transform:translateX(-50%);z-index:5;'+
+      'pointer-events:none;text-align:center;font-size:31px;font-weight:bold;letter-spacing:4px;'+
+      'max-width:640px;padding:2px 30px 8px;'+
+      'background:radial-gradient(ellipse at 50% 55%,rgba(10,4,1,.55),rgba(10,4,1,0) 72%);'+
+      'text-shadow:0 3px 0 rgba(60,20,0,.85),0 0 22px rgba(0,0,0,.95),0 0 44px rgba(0,0,0,.7);opacity:0;'+
       'transition:opacity .16s,transform .16s';
     document.body.appendChild(e);}
-  e.innerHTML=(b.tag?'<div style="font-size:14px;letter-spacing:6px;opacity:.85;font-weight:normal">'+
+  e.innerHTML=(b.tag?'<div style="font-size:12.5px;letter-spacing:6px;opacity:.8;font-weight:normal">'+
     b.tag+'</div>':'')+b.txt;
   e.style.color=b.col;
   e.style.transform='translateX(-50%) scale(1.14)';
@@ -4137,11 +4345,23 @@ function autoPilot(){
         if(d>0.5&&d<5&&Math.abs(P.x)<halfW){needJump=d<2.6;}
       }
     }
+    /* ROUND 18: the bot learns the cattle. A charging steer is jumped at the last
+       moment if it is in the lane, otherwise the bot goes round it. */
+    for(const s of c.crit){
+      if(!s.alive||s.bolt)continue;
+      const wz=c.z0+s.z,d=wz-P.z;
+      if(d<-1.5||d>16)continue;
+      const inX=Math.abs(P.x-s.x)<1.5;
+      if(s.st===2&&d<9&&inX)needJump=d<2.4;
+      else if(inX&&d<8)tx=s.x+(s.x>=0?-1:1)*2.4;
+    }
     for(const b of c.bands){
       if(!b.alive)continue;
       const wz=c.z0+b.z,d=wz-P.z;
       if(d<-1||d>7)continue;
       if(Math.abs(b.x-P.x)<2.4&&Math.abs(d)<3.2){
+        // ROUND 18: an IRONCLAD shrugs a punch off, so the bot threads him instead
+        if(b.type==='iron'){tx=b.x+(b.x>=0?-1:1)*2.7;continue;}
         if(b.wanted||d<2.2){tx=b.x;punch=d<2.4;}else tx=b.x+(b.x>=0?-1:1)*2.6;
       }
     }
@@ -4456,7 +4676,7 @@ function update(dt){
       }
       /* ROUND 8: the BULL is half again as fast and hits half again as hard-looking,
          so the reaction window is shorter — that is the whole point of him. */
-      const bkw=(b.type==='bull'?1.55:1)*(b.wanted?1.3:1);
+      const bkw=(b.type==='bull'?1.55:(b.type==='iron'?1.2:1))*(b.wanted?1.3:1);
       if(ad<9*bkw&&Math.abs(dx)<halfW*1.4&&b.stun<=0){
         if(b.wind>0){
           // TELEGRAPH: crouch, glow, then lunge — you always get a beat to react
@@ -4555,6 +4775,81 @@ function update(dt){
           hurt('STEAMED!');if(S.mode!=='play')break;
         }
       }else v.hiss=0;
+    }
+  }
+  /* ---- ROUND 18: THE CATTLE. Living obstacles: they graze, they paw the dust, then they
+     charge the lane you are standing in. Jump one, side-step one, or put a fist through
+     its shoulder and watch it go over the side. */
+  for(const c of cars){
+    for(const s of c.crit){
+      if(!s.alive)continue;
+      const wz=c.z0+s.z,dz=P.z-wz,dx=P.x-s.x,adz=Math.abs(dz);
+      s.t+=dt;
+      /* -- BOLTED: punched or stomped. It goes over the stall side and into the canyon. */
+      if(s.bolt){
+        s.bt+=dt;
+        s.x+=s.vx*dt;s.z+=s.vz*dt;
+        s.g.position.set(s.x,s.g.position.y-(1.4+s.bt*15)*dt,s.z);
+        s.g.rotation.z+=dt*4.2;s.g.rotation.x-=dt*1.6;
+        if(s.g.position.y<-9){s.alive=false;c.grp.remove(s.g);}
+        continue;
+      }
+      if(c.z0+c.len<P.z-4||wz>P.z+190){s.alive=false;c.grp.remove(s.g);continue;}
+      s.cd-=dt;
+      const near=adz<30&&dz<-1.5&&Math.abs(dx)<halfW*1.5;
+      if(s.st===0){
+        // GRAZE: mill about its patch of deck, head down, slow trot
+        s.x=lerp(s.x,s.hx+Math.sin(s.t*0.7*s.sp)*0.9,1-Math.exp(-dt/0.7));
+        s.z=lerp(s.z,s.hz+Math.sin(s.t*0.43*s.sp+1.2)*1.5,1-Math.exp(-dt/0.9));
+        s.g.rotation.y=lerp(s.g.rotation.y,Math.atan2(Math.sin(s.t*0.7)*0.6,1),1-Math.exp(-dt/0.4));
+        s.head.rotation.x=lerp(s.head.rotation.x,0.22+Math.sin(s.t*1.5)*0.12,1-Math.exp(-dt/0.2));
+        s.mark.material.opacity=lerp(s.mark.material.opacity,0,1-Math.exp(-dt/0.2));
+        if(near&&s.cd<=0){s.st=1;s.pt=0.8;sfx('warn');}
+      }else if(s.st===1){
+        // PAW: the telegraph — head drops, hoof scrapes, the brand glow comes up
+        s.pt-=dt;
+        s.head.rotation.x=lerp(s.head.rotation.x,0.72,1-Math.exp(-dt/0.1));
+        s.mark.material.opacity=0.35+Math.sin(s.t*22)*0.25;
+        s.g.scale.set(STEER_S*(1+Math.sin(s.t*20)*0.04),STEER_S*(1-Math.abs(Math.sin(s.t*20))*0.07),STEER_S);
+        if(Math.random()<dt*26)burst(DUST,s.x+rnd(-.5,.5),0.1,wz+rnd(-.6,.6),1,
+          {s0:.4,s1:1.8,u0:.1,u1:.7,r:.1,z0:.1,z1:.26,l0:.3,l1:.6,g:.6,d:1.5,cols:[C4,C8]});
+        if(s.pt<=0){s.st=2;s.ct=1.35;s.cdx=Math.sign(dx||1);s.cdz=Math.sign(dz||-1);sfx('hit');}
+      }else{
+        // CHARGE
+        s.ct-=dt;
+        s.head.rotation.x=lerp(s.head.rotation.x,-0.1,1-Math.exp(-dt/0.08));
+        s.g.scale.x=lerp(s.g.scale.x,STEER_S*1.06,1-Math.exp(-dt/0.1));
+        s.g.scale.y=lerp(s.g.scale.y,STEER_S*0.94,1-Math.exp(-dt/0.1));
+        s.g.scale.z=lerp(s.g.scale.z,STEER_S*1.06,1-Math.exp(-dt/0.1));
+        s.mark.material.opacity=0.8;
+        s.x+=s.cdx*7.4*s.sp*dt;s.z+=s.cdz*6.2*s.sp*dt;
+        if(Math.random()<dt*40)burst(DUST,s.x+rnd(-.6,.6),0.1,wz+rnd(-.7,.7),2,
+          {s0:.6,s1:3,u0:.1,u1:1.2,r:.14,z0:.14,z1:.34,l0:.35,l1:.75,g:.8,d:1.4,cols:[C4,C3,C8]});
+        if(Math.abs(c.z0+s.z-P.z)<16)S.shake=Math.min(0.5,S.shake+dt*0.5);
+        if(s.ct<=0){s.st=0;s.cd=rnd(1.8,3.6);s.hx=clamp(s.x,-halfW*0.5,halfW*0.5);
+          s.hz=clamp(s.z,1.5,c.len-1.5);}
+      }
+      // the gait: four legs, faster while charging
+      const gs=s.st===2?13:3.4,amp=s.st===2?0.7:0.28;
+      for(let i=0;i<4;i++)s.legs[i].rotation.x=Math.sin(s.t*gs+i*1.7)*amp;
+      s.tail.rotation.x=Math.sin(s.t*2.3)*0.3;
+      s.x=clamp(s.x,-halfW*0.78,halfW*0.78);s.z=clamp(s.z,1.2,c.len-1.2);
+      s.g.position.set(s.x,0,s.z);
+      // CONTACT: a charging steer is a shove into the rail, not an instant death sentence
+      if(P.inv<=0&&adz<1.25&&Math.abs(dx)<0.95&&P.y<1.35){
+        P.inv=0.85;
+        P.vx=(Math.sign(dx)||1)*(s.st===2?11:6);
+        P.vy=Math.max(P.vy,3.4);P.grounded=false;
+        burst(DUST,s.x,1.0,wz,18,{s0:1,s1:5,u0:.3,u1:3,r:.24,z0:.24,z1:.6,l0:.4,l1:.9,g:1.6,d:1.6,cols:[C4,C3,C8]});
+        ring(s.x,wz,3.0,0.5,0xffb060,0.3);
+        sfx('skid');S.shake=Math.min(1.2,S.shake+0.7);S.hitstop=0.05;
+        hurt('GORED!');if(S.mode!=='play')return;
+        continue;
+      }
+      // STOMP: land on its back and it goes over the side
+      if(!P.grounded&&P.vy<0&&adz<1.5&&Math.abs(dx)<1.15&&P.y>1.3&&P.y<2.9){
+        boltSteer(s,c,s.x>0?-1:1,1);P.vy=9.4;P.grounded=false;
+      }
     }
   }
   // ---- rolling drums
@@ -4911,6 +5206,16 @@ window.DBG={S,P,cars,LEVELS,startLevel,jump,hurt,loco,scene,camera,
     }
     return 'none';
   },
+  /* ROUND 18: build one car of a kind right in front of the rider. A test aid for the
+     new content — the streamer is random, so a rare wagon may not exist yet. */
+  mk(kind){const c=makeCar(kind,900+cars.length,false);
+    // clear the deck ahead so the new wagon is the one in front of the lens
+    for(let i=cars.length-1;i>=0;i--)if(cars[i].z0>P.z+18){scene.remove(cars[i].grp);cars.splice(i,1);}
+    nextCar=Math.max(1,Math.floor((P.z+40)/PITCH));
+    const z=P.z+40;
+    c.z0=z;c.grp.position.z=z;scene.add(c.grp);cars.push(c);
+    P.x=0;P.z=z-15;P.y=0;P.vy=0;P.grounded=true;P.inv=99;S.dist=Math.max(S.dist,P.z-6);
+    return 'mk '+kind+'@'+z.toFixed(0);},
   /* ROUND 14: jump to the first WANTED rider still on the line */
   wanted(off){for(const c of cars)for(const b of c.bands){if(!b.alive||!b.wanted)continue;
       P.x=b.x*0.5;P.z=c.z0+b.z-(off===undefined?14:off);P.y=0;P.vy=0;P.grounded=true;P.inv=99;
@@ -4948,7 +5253,8 @@ setInterval(()=>{fpsNow=fpsN;fpsN=0;},1000);
   const t=h.match(/\+(\w+)/);
   if(m){setTimeout(()=>{startLevel(clamp(+m[1]-1,0,LEVELS.length-1));
     if(t)setTimeout(()=>{const off=+(h.match(/off(\d+)/)||[0,13])[1];
-      t[1]==='adr'?window.DBG.adr(1):window.DBG.go(t[1],off);},1200);},120);}
+      if(t[1]==='adr')window.DBG.adr(1);
+      else{const r=window.DBG.go(t[1],off);if(r==='none')window.DBG.mk(t[1]);}},1200);},120);}
   else if(t){setTimeout(()=>{startLevel(clamp(LEVELS.length-2,0,LEVELS.length-1));
     setTimeout(()=>window.DBG.go(t[1],13),1200);},120);}
   else if(h.indexOf('win')>=0){setTimeout(()=>{startLevel(0);setTimeout(()=>{S.loot=S.lvl.loot;endPanel(true);},400);},120);}
