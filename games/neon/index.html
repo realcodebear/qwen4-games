@@ -165,14 +165,14 @@
     background:linear-gradient(90deg,#ff2e9a,rgba(255,46,154,0))}
   #startPanel::after{content:'';position:absolute;right:0;bottom:0;width:52%;height:2px;
     background:linear-gradient(270deg,#5ef2ff,rgba(94,242,255,0))}
-  #title{font-size:clamp(34px,5.2vw,54px);line-height:.95;letter-spacing:.14em;font-weight:800;margin:0;color:#fff;
+  #title{font-size:clamp(26px,3.6vw,38px);line-height:.95;letter-spacing:.14em;font-weight:800;margin:0;color:#fff;
     text-shadow:0 0 3px #fff,0 0 14px #ff2ea6,0 0 40px #ff2ea6,0 0 90px #a800ff}
   #title span{color:#e6feff;text-shadow:0 0 3px #fff,0 0 14px #35f0ff,0 0 40px #14d6ff,0 0 90px #0090ff}
   #sub{font-size:10px;letter-spacing:.56em;color:#ff8ad2;margin:6px 0 12px;text-shadow:0 0 12px rgba(255,46,166,.9)}
   #grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:7px}
   /* the two non-sector modes sit on their own row so the grid never has an
      orphan cell hanging off the end */
-  .cell.mode{grid-column:span 2;background:linear-gradient(165deg,rgba(48,4,64,.78),rgba(6,1,22,.72));
+  .cell.mode{grid-column:span 1;background:linear-gradient(165deg,rgba(48,4,64,.78),rgba(6,1,22,.72));
     box-shadow:inset 0 0 0 1px rgba(255,46,154,.34)}
   #skinRow{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:10px}
   #skins{display:flex;gap:6px}
@@ -447,12 +447,13 @@ const GradeShader = {
   uniforms: {
     tDiffuse: { value: null }, uBlur: { value: 0 }, uAber: { value: 0.6 },
     uTime: { value: 0 }, uHit: { value: 0 }, uBoost: { value: 0 },
-    uExp: { value: 1.02 }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) }
+    uExp: { value: 1.02 }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) },
+    uTint: { value: new THREE.Color(1, 1, 1) }
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
   fragmentShader: `
     uniform sampler2D tDiffuse; uniform float uBlur,uAber,uTime,uHit,uBoost,uExp;
-    uniform vec2 uRes; varying vec2 vUv;
+    uniform vec2 uRes; uniform vec3 uTint; varying vec2 vUv;
     /* linear below the knee, compressed above: keeps mid-tones as authored */
     vec3 shoulder(vec3 c){
       vec3 a = max(c - 0.72, 0.0);
@@ -488,6 +489,9 @@ const GradeShader = {
       col = mix(col, col*col*(3.0-2.0*col), 0.14);
 
       col = mix(col, col + vec3(0.02,0.26,0.40) * smoothstep(0.28,0.90,r), uBoost);
+      /* R8: one global colour cast per sector, so every stage reads as its
+         own place even though the geometry is shared. */
+      col *= uTint;
       /* vignette (replaces the CSS one) */
       col *= 1.0 - 0.34 * smoothstep(0.44, 1.14, r);
       /* crt scanlines + a slow rolling brighten band */
@@ -527,27 +531,28 @@ const GLOW = (() => {
 /* ============================================================ atmosphere */
 const sky = new THREE.Group();
 scene.add(sky);
-{
-  const m = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    vertexShader: 'varying float vY; void main(){ vY = position.y/1600.0; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader: `varying float vY;
-      vec3 s2l(vec3 c){ return pow(c, vec3(2.2)); }
-      void main(){
-        float h = clamp(vY*0.5+0.5, 0.0, 1.0);
-        vec3 top = s2l(vec3(0.018,0.007,0.066));
-        vec3 mid = s2l(vec3(0.062,0.012,0.170));
-        vec3 hz  = s2l(vec3(0.260,0.038,0.280));
-        vec3 low = s2l(vec3(0.018,0.005,0.050));
-        vec3 col = h > 0.5 ? mix(mid, top, smoothstep(0.5,0.92,h))
-                           : mix(hz,  low, smoothstep(0.5,0.34,h));
-        col += s2l(vec3(0.70,0.14,0.36)) * pow(max(0.0, 1.0 - abs(h-0.5)*13.0), 3.0) * 0.62;
-        col += s2l(vec3(0.24,0.50,0.95)) * pow(max(0.0, 1.0 - abs(h-0.5)*34.0), 2.0) * 0.18;
-        gl_FragColor = vec4(col, 1.0);
-      }`
-  });
-  sky.add(new THREE.Mesh(new THREE.SphereGeometry(1600, 32, 20), m));
-}
+/* R8: every sector used to share one sky. The palette is now driven by uniforms
+   and swapped per sector, so each stage has its own mood. */
+const skyU = {
+  uTop: { value: new THREE.Color(0x04011a) }, uMid: { value: new THREE.Color(0x100330) },
+  uHz: { value: new THREE.Color(0x420948) }, uLow: { value: new THREE.Color(0x040110) },
+  uBand: { value: new THREE.Color(0xb3245c) }, uBand2: { value: new THREE.Color(0x3d80f2) }
+};
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
+  vertexShader: 'varying float vY; void main(){ vY = position.y/1600.0; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader: `varying float vY; uniform vec3 uTop,uMid,uHz,uLow,uBand,uBand2;
+    vec3 s2l(vec3 c){ return pow(c, vec3(2.2)); }
+    void main(){
+      float h = clamp(vY*0.5+0.5, 0.0, 1.0);
+      vec3 col = h > 0.5 ? mix(s2l(uMid), s2l(uTop), smoothstep(0.5,0.92,h))
+                         : mix(s2l(uHz),  s2l(uLow), smoothstep(0.5,0.34,h));
+      col += s2l(uBand)  * pow(max(0.0, 1.0 - abs(h-0.5)*13.0), 3.0) * 0.62;
+      col += s2l(uBand2) * pow(max(0.0, 1.0 - abs(h-0.5)*34.0), 2.0) * 0.18;
+      gl_FragColor = vec4(col, 1.0);
+    }`
+});
+sky.add(new THREE.Mesh(new THREE.SphereGeometry(1600, 32, 20), skyMat));
 const sunMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
   uniforms: { uTop: { value: new THREE.Color(0xffd85e) }, uBot: { value: new THREE.Color(0xff2d6f) }, uT: { value: 0 } },
@@ -566,13 +571,11 @@ const sunMat = new THREE.ShaderMaterial({
 });
 const sun = new THREE.Mesh(new THREE.CircleGeometry(210, 96), sunMat);
 sun.position.set(0, 168, -1250); sky.add(sun);
-{
-  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: GLOW, color: 0xff4d8f, blending: THREE.AdditiveBlending,
-    transparent: true, depthWrite: false, opacity: 0.30, fog: false
-  }));
-  halo.scale.set(900, 900, 1); halo.position.set(0, 148, -1300); sky.add(halo);
-}
+const sunHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: GLOW, color: 0xff4d8f, blending: THREE.AdditiveBlending,
+  transparent: true, depthWrite: false, opacity: 0.30, fog: false
+}));
+sunHalo.scale.set(900, 900, 1); sunHalo.position.set(0, 148, -1300); sky.add(sunHalo);
 {
   const N = 950, pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
   const c1 = new THREE.Color(0xffffff), c2 = new THREE.Color(0x7ef2ff), c3 = new THREE.Color(0xff9ad8);
@@ -642,33 +645,39 @@ sky.add(ridgeMesh(4200, 30, 60, 210, 5521, 0x5f8cff, -1400, -40, 0x060214, 0x180
 sky.add(ridgeMesh(3000, 24, 42, 150, 7331, 0x2ad4ff, -1000, -26, 0x070218, 0x1c0a38));
 sky.add(ridgeMesh(2400, 17, 26, 90, 4211, 0xff3d9e, -800, -30, 0x0a0220, 0x220c3c));
 sky.add(ridgeMesh(1900, 12, 13, 50, 9187, 0x9a5cff, -660, -34, 0x08011a, 0x16062c));
+let hzMat;
 /* R7: a hot atmospheric band sitting exactly on the horizon line. It ties the
    sun, the ridges and the grid into one image instead of three cut-outs. */
 {
   const hz = new THREE.Mesh(new THREE.PlaneGeometry(5200, 420), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+    uniforms: { uA: { value: new THREE.Color(0xff3389) }, uB: { value: new THREE.Color(0x4d6bff) } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader: `varying vec2 vUv;
+    fragmentShader: `varying vec2 vUv; uniform vec3 uA,uB;
       void main(){
         float band = exp(-pow((vUv.y-0.36)*13.0, 2.0));
         float side = smoothstep(0.0, 0.20, vUv.x) * smoothstep(1.0, 0.80, vUv.x);
-        vec3 c = mix(vec3(1.0,0.20,0.54), vec3(0.30,0.42,1.0), smoothstep(0.20,0.60,vUv.y));
+        vec3 c = mix(uA, uB, smoothstep(0.20,0.60,vUv.y));
         gl_FragColor = vec4(c * band * side, band * 0.20);
       }`
   }));
   hz.position.set(0, -30, -1370); sky.add(hz);
+  hzMat = hz.material;
 }
 
 const gridMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
   blending: THREE.AdditiveBlending,
-  uniforms: { uScroll: { value: 0 }, uNear: { value: 130 }, uFar: { value: 400 }, uT2: { value: 0 } },
+  uniforms: {
+    uScroll: { value: 0 }, uNear: { value: 130 }, uFar: { value: 400 }, uT2: { value: 0 },
+    uCyan: { value: new THREE.Color(0x21ccff) }, uMag: { value: new THREE.Color(0xff2599) }
+  },
   vertexShader: `varying vec2 vP; varying float vD;
     void main(){ vP = position.xy;
       vec4 mv = modelViewMatrix*vec4(position,1.0); vD = -mv.z;
       gl_Position = projectionMatrix*mv; }`,
   fragmentShader: `varying vec2 vP; varying float vD;
-    uniform float uScroll, uNear, uFar, uT2;
+    uniform float uScroll, uNear, uFar, uT2; uniform vec3 uCyan, uMag;
     void main(){
       float cell = 17.0;
       vec2 g = vec2(vP.x, vP.y + uScroll) / cell;
@@ -679,7 +688,7 @@ const gridMat = new THREE.ShaderMaterial({
       float hazeY = 1.0 / (1.0 + fw.y * 9.0);
       float fade = 1.0 - smoothstep(uNear, uFar, vD);
       float near = exp(-length(vP) * 0.0026);
-      vec3 cyan = vec3(0.13,0.80,1.0), mag = vec3(1.0,0.14,0.62);
+      vec3 cyan = uCyan, mag = uMag;
       /* R7: the ground beside the road was a dead flat field. A finer second
          lattice plus long light-runners streaming away from the camera gives
          the off-road area its own motion and depth. */
@@ -799,6 +808,7 @@ function towerMaterial(map) {
   });
 }
 const TWR_N = 48, TWR_SP = 19, TWR_MIN = 78, TWR_VAR = 4, TWR_PER = TWR_N / TWR_VAR;
+const TOWER_MATS = [];
 const towers = [];
 for (let v = 0; v < TWR_VAR; v++) {
   const g = new THREE.BoxGeometry(1, 1, 1);
@@ -809,6 +819,7 @@ for (let v = 0; v < TWR_VAR; v++) {
   g.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 3));
   g.setAttribute('aLit', new THREE.InstancedBufferAttribute(lit, 1));
   const m = new THREE.InstancedMesh(g, towerMaterial(facadeTex(v)), TWR_PER);
+  TOWER_MATS.push(m.material);
   m.frustumCulled = false;
   scene.add(m);
   towers.push({ mesh: m, rep, off, tint, lit });
@@ -2323,6 +2334,139 @@ function getPhase() {
   g.visible = true; return g;
 }
 
+/* ==================================================== R8 new content
+   LAUNCH RAMP - a three-lane kicker over a chasm. Hit it and you fly a long
+   arc through a line of high orbs; miss it and the road is not there.
+   HEAD-ON CAR - traffic coming the wrong way, closing at twice your speed
+   with headlights you can see from 140 m. */
+const RAMPTTEX = (() => {
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
+  const x = cv.getContext('2d');
+  x.clearRect(0, 0, 128, 128);
+  x.strokeStyle = 'rgba(255,255,255,0.95)'; x.lineWidth = 13; x.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    const cy0 = 26 + i * 40;
+    x.beginPath(); x.moveTo(20, cy0 + 22); x.lineTo(64, cy0 - 6); x.lineTo(108, cy0 + 22); x.stroke();
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+})();
+function wedgeGeo(w, len, h) {
+  const hw = w / 2, g = new THREE.BufferGeometry();
+  const v = [
+    /* slope */ -hw, 0, len / 2, hw, 0, len / 2, hw, h, -len / 2,
+    -hw, 0, len / 2, hw, h, -len / 2, -hw, h, -len / 2,
+    /* back */ -hw, 0, -len / 2, hw, 0, -len / 2, hw, h, -len / 2,
+    -hw, 0, -len / 2, hw, h, -len / 2, -hw, h, -len / 2,
+    /* left side */ -hw, 0, len / 2, -hw, h, -len / 2, -hw, 0, -len / 2,
+    /* right side */ hw, 0, len / 2, hw, 0, -len / 2, hw, h, -len / 2
+  ];
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  g.computeVertexNormals();
+  return g;
+}
+function makeRamp(lanes) {
+  const w = lanes * LANE_W * 0.92, len = 13, h = 3.6;
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(wedgeGeo(w, len, h), new THREE.MeshStandardMaterial({
+    color: 0x0a0a2c, metalness: 0.6, roughness: 0.35, flatShading: true,
+    emissive: 0x0e2a6a, emissiveIntensity: 0.7, side: THREE.DoubleSide
+  }));
+  g.add(body);
+  /* the running surface: scrolling chevrons pointing up the ramp */
+  const slope = new THREE.Mesh(new THREE.PlaneGeometry(w, Math.hypot(len, h) * 0.99), fieldMat(0x35f0ff, RAMPTTEX));
+  slope.rotation.x = -Math.PI / 2 + Math.atan2(h, len);
+  slope.position.set(0, h / 2 + 0.06, 0);
+  g.add(slope);
+  const slope2 = slope.clone(); slope2.material = slope.material;
+  slope2.position.y += 0.02; g.add(slope2);
+  /* edge rails + pylons + a tall light column so it reads at 120 m */
+  const caps = [], beams = [];
+  for (const sx of [-1, 1]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, Math.hypot(len, h)),
+      neonMat(0x9ffcff));
+    rail.rotation.x = Math.atan2(h, len);
+    rail.position.set(sx * w / 2, h / 2 + 0.12, 0); g.add(rail);
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.0, 0.2), hazardMat());
+    p.position.set(sx * w / 2, 1.5, len / 2 - 0.2); g.add(p);
+    const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), neonMat(0x9ffcff));
+    cap.position.set(sx * w / 2, 3.2, len / 2 - 0.2); g.add(cap); caps.push(cap);
+    const beam = makeBeam(0x35f0ff, 6.0);
+    beam.position.set(sx * w / 2, 0, len / 2 - 0.2); g.add(beam); beams.push(beam);
+  }
+  const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.09, 0.09), neonMat(0xd6fbff));
+  top.position.set(0, h + 0.05, -len / 2); g.add(top);
+  /* the instruction, printed on the ramp itself */
+  const holo = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.15),
+    new THREE.MeshBasicMaterial({
+      map: JUMPTEX, color: 0x9ffcff, transparent: true, blending: THREE.AdditiveBlending,
+      depthWrite: false, fog: false, opacity: 0.9, side: THREE.DoubleSide
+    }));
+  holo.position.set(0, h + 1.9, -len / 2 + 0.4); g.add(holo);
+  const foot = groundDecal(w + 3.0, 5.0, 0x35f0ff, 0.55);
+  foot.position.set(0, 0.06, len / 2 + 1.2); g.add(foot);
+  g.userData = { w, slope: slope.material, caps, beams, holo, foot, top };
+  return g;
+}
+const rampPools = new Map();
+function getRamp(lanes) {
+  let arr = rampPools.get(lanes);
+  if (!arr) { arr = []; rampPools.set(lanes, arr); }
+  let g = arr.find(x => !x.visible);
+  if (!g) { g = makeRamp(lanes); arr.push(g); scene.add(g); }
+  g.visible = true; return g;
+}
+
+/* ---- head-on car: dark hull, two blazing headlights coming at you ---- */
+function makeOncom() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.78, 4.5),
+    new THREE.MeshStandardMaterial({
+      color: 0x10060e, metalness: 0.75, roughness: 0.28, envMap: ENV, envMapIntensity: 1.3,
+      emissive: 0x3a0510, emissiveIntensity: 0.9, flatShading: true
+    }));
+  body.position.y = 0.62; g.add(body);
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.52, 2.0),
+    new THREE.MeshStandardMaterial({
+      color: 0x060310, metalness: 0.5, roughness: 0.14, envMap: ENV, envMapIntensity: 1.6,
+      emissive: 0x120a2a, emissiveIntensity: 0.8, flatShading: true
+    }));
+  cab.position.set(0, 1.22, -0.25); g.add(cab);
+  /* the tell: two headlight cores + a wide glare you can see from far away */
+  const eyes = [];
+  for (const sx of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }));
+    e.position.set(sx * 0.62, 0.72, 2.24); g.add(e); eyes.push(e);
+    const b = glowSprite(0xdff4ff, 2.6, 2.6, 0.85);
+    b.position.set(sx * 0.62, 0.72, 2.30); g.add(b); eyes.push(b);
+  }
+  const glare = glowSprite(0xbfe8ff, 16.0, 9.0, 0.5);
+  glare.position.set(0, 1.1, 3.0); g.add(glare);
+  /* a warning sign so the threat names itself at 120 m */
+  const warn = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.5),
+    new THREE.MeshBasicMaterial({
+      map: WARNTEX, color: 0xff5a5a, transparent: true, blending: THREE.AdditiveBlending,
+      depthWrite: false, fog: false, opacity: 0.9, side: THREE.DoubleSide
+    }));
+  warn.position.set(0, 3.3, 1.4); g.add(warn);
+  const wash = groundDecal(4.2, 16.0, 0xcfe8ff, 0.34);
+  wash.position.set(0, 0.05, 8.0); g.add(wash);
+  const under = groundDecal(3.4, 5.0, 0xff2e6a, 0.45);
+  under.position.y = 0.06; g.add(under);
+  const halo = glowSprite(0xff3a6a, 3.6, 3.6, 0.42);
+  halo.position.y = 0.7; g.add(halo);
+  g.userData = { eyes, glare, wash, under, halo, body, warn };
+  return g;
+}
+const oncomPool = [];
+function getOncom() {
+  let g = oncomPool.find(x => !x.visible);
+  if (!g) { g = makeOncom(); oncomPool.push(g); scene.add(g); }
+  g.visible = true; g.scale.setScalar(1); return g;
+}
+
 /* ---- shield pickup: a gold hex plate ---- */
 function makeShield() {
   const g = new THREE.Group();
@@ -2635,13 +2779,57 @@ const SECTORS = [
   { name: 'Singularity', len: 5500, base: 0.80, mix: ['gate', 'orbs', 'pods', 'void', 'chain', 'slalom', 'gauntlet'], orbGoal: 50, tag: 'TWO LANES CLOSED' },
   { name: 'Crossfire', len: 6600, base: 0.86, mix: ['gate', 'orbs', 'pods', 'void', 'chain', 'traffic', 'drone', 'gauntlet'], orbGoal: 56, tag: 'DRONES PAINT YOUR LANE' },
   { name: 'Blackout', len: 8000, base: 0.92, mix: ['gate', 'orbs', 'pods', 'void', 'pulse', 'traffic', 'drone', 'chain', 'slalom'], orbGoal: 64, tag: 'PHASE WALLS' },
-  { name: 'Endless', len: Infinity, base: 0.30, mix: ['gate', 'orbs', 'pods', 'void', 'chain', 'slalom', 'gauntlet', 'traffic', 'drone', 'pulse'], orbGoal: 0, tag: 'HOW FAR CAN YOU GO' },
+  { name: 'Head-On', len: 6200, base: 0.74, mix: ['gate', 'orbs', 'pods', 'void', 'oncom', 'oncom', 'traffic', 'drone', 'chain'], orbGoal: 52, tag: 'TRAFFIC COMING AT YOU' },
+  { name: 'Skybridge', len: 7400, base: 0.82, mix: ['gate', 'orbs', 'void', 'void', 'ramp', 'ramp', 'oncom', 'chain', 'slalom', 'pulse'], orbGoal: 58, tag: 'LAUNCH RAMPS OVER THE VOID' },
+  { name: 'Endless', len: Infinity, base: 0.30, mix: ['gate', 'orbs', 'pods', 'void', 'chain', 'slalom', 'gauntlet', 'traffic', 'drone', 'pulse', 'ramp', 'oncom'], orbGoal: 0, tag: 'HOW FAR CAN YOU GO' },
   /* a completely different loop: a draining clock, no finish line */
-  { name: 'Time Attack', len: 0, ta: true, time: 42, base: 0.44, mix: ['gate', 'orbs', 'pods', 'void', 'chain', 'slalom', 'traffic', 'drone', 'pulse', 'gauntlet'], orbGoal: 0, tag: 'ORBS = TIME' }
+  { name: 'Time Attack', len: 0, ta: true, time: 42, base: 0.44, mix: ['gate', 'orbs', 'pods', 'void', 'chain', 'slalom', 'traffic', 'drone', 'pulse', 'gauntlet', 'ramp', 'oncom'], orbGoal: 0, tag: 'ORBS = TIME' }
 ];
 SECTORS.forEach(s => { s.stars2 = s.orbGoal; s.stars3 = Math.round(s.orbGoal * 1.7); });
 /* time attack grades on distance instead of orbs */
 const TA_STARS = [1600, 3200, 5200];
+
+/* ------------------------------------------------------------------ R8
+   Each sector gets its own colour world: sky gradient, sun, horizon haze,
+   off-road grid, fog and key light. Before this every stage looked identical
+   and "Blackout" was not dark at all. */
+const PALS = [
+  { top: 0x04011a, mid: 0x100330, hz: 0x420948, low: 0x050112, b1: 0xb3245c, b2: 0x3d80f2, sT: 0xffd85e, sB: 0xff2d6f, halo: 0xff4d8f, fog: 0x160530, gc: 0x21ccff, gm: 0xff2599, ha: 0xff3389, hb: 0x4d6bff, key: 0xa45cff, bl: 0.52 },
+  { top: 0x010a1c, mid: 0x062043, hz: 0x0b4d7a, low: 0x01060f, b1: 0x1e7fd6, b2: 0x59f4ff, sT: 0xa8f4ff, sB: 0x1f7bff, halo: 0x2fd8ff, fog: 0x061a35, gc: 0x35f0ff, gm: 0x2e7bff, ha: 0x2fb6ff, hb: 0x7be8ff, key: 0x4fb8ff, bl: 0.48 },
+  { top: 0x0d0210, mid: 0x2a0620, hz: 0x6b0f3a, low: 0x0a0109, b1: 0xd62a5e, b2: 0xff7a2e, sT: 0xfff0a0, sB: 0xff3a1e, halo: 0xff5a2e, fog: 0x2a0620, gc: 0xff8a3c, gm: 0xff2e6a, ha: 0xff5a3c, hb: 0xff9a3c, key: 0xff6a4f, bl: 0.56 },
+  { top: 0x05010f, mid: 0x180538, hz: 0x3a0f6e, low: 0x05010d, b1: 0x8a2ad6, b2: 0xff2e9a, sT: 0xffc8f0, sB: 0x9a2aff, halo: 0xb03aff, fog: 0x1c0640, gc: 0x9a5cff, gm: 0xff2ea6, ha: 0xa63aff, hb: 0x5ec8ff, key: 0x9a5cff, bl: 0.58 },
+  { top: 0x00100c, mid: 0x03281c, hz: 0x0a5c3c, low: 0x000c08, b1: 0x18ffa8, b2: 0x9dff5e, sT: 0xe8ffb0, sB: 0x18ffa8, halo: 0x2bff9e, fog: 0x032417, gc: 0x39ff9e, gm: 0x9dff5e, ha: 0x2bff9e, hb: 0xc8ff5e, key: 0x39ff9e, bl: 0.50 },
+  { top: 0x0a0010, mid: 0x240034, hz: 0x5c0a7a, low: 0x07000c, b1: 0xff2ea6, b2: 0x8a2aff, sT: 0xffd0ff, sB: 0xff2e9a, halo: 0xff2ea6, fog: 0x24002e, gc: 0xff5ec8, gm: 0x8a5cff, ha: 0xff2ea6, hb: 0x8a5cff, key: 0xc34bff, bl: 0.62 },
+  { top: 0x100004, mid: 0x360210, hz: 0x7a0a22, low: 0x0a0002, b1: 0xff2038, b2: 0xff8a00, sT: 0xffe08a, sB: 0xff2038, halo: 0xff3a2e, fog: 0x2e0410, gc: 0xff8a3c, gm: 0xff2038, ha: 0xff3a2e, hb: 0xffb020, key: 0xff4f4f, bl: 0.64 },
+  { top: 0x000003, mid: 0x02030c, hz: 0x0a0620, low: 0x000002, b1: 0x3a1a6e, b2: 0x1e3a8a, sT: 0xcfe8ff, sB: 0x3a2a8a, halo: 0x5a4aff, fog: 0x05040f, gc: 0x2a5aff, gm: 0x6a2aff, ha: 0x3a2aff, hb: 0x1e3a8a, key: 0x5a6aff, bl: 0.30 },
+  { top: 0x000814, mid: 0x04203a, hz: 0x0a4a6e, low: 0x00050d, b1: 0x2ad4ff, b2: 0xffd75e, sT: 0xffe08a, sB: 0x1f9ad6, halo: 0x2fa8e8, fog: 0x04203a, gc: 0x35b0d6, gm: 0xd6a03c, ha: 0x2f9ad6, hb: 0xd6a03c, key: 0x5ef2ff, bl: 0.48 },
+  { top: 0x06001a, mid: 0x1a0640, hz: 0x3a1a8a, low: 0x04000f, b1: 0xc34bff, b2: 0x5ef2ff, sT: 0xd6f4ff, sB: 0x6a2aff, halo: 0x9a5cff, fog: 0x14043a, gc: 0x9a5cff, gm: 0x5ef2ff, ha: 0x9a5cff, hb: 0x5ef2ff, key: 0x8a5cff, bl: 0.58 },
+  { top: 0x03000a, mid: 0x140226, hz: 0x2a0652, low: 0x020006, b1: 0xff2e9a, b2: 0x5ef2ff, sT: 0xffd85e, sB: 0xff2d6f, halo: 0xff4d8f, fog: 0x12032a, gc: 0x21ccff, gm: 0xff2599, ha: 0xff3389, hb: 0x4d6bff, key: 0xa45cff, bl: 0.60 },
+  { top: 0x08001c, mid: 0x1c0446, hz: 0x46108a, low: 0x050010, b1: 0xff2ea6, b2: 0x21ccff, sT: 0xfff0b0, sB: 0xc34bff, halo: 0xff5ec8, fog: 0x180436, gc: 0x9dff5e, gm: 0xff2ea6, ha: 0xff2ea6, hb: 0x21ccff, key: 0xc34bff, bl: 0.62 }
+];
+let palApplied = -1;
+function applyPalette(i) {
+  if (i === palApplied) return;
+  palApplied = i;
+  const p = PALS[i % PALS.length];
+  skyU.uTop.value.setHex(p.top); skyU.uMid.value.setHex(p.mid);
+  skyU.uHz.value.setHex(p.hz); skyU.uLow.value.setHex(p.low);
+  skyU.uBand.value.setHex(p.b1); skyU.uBand2.value.setHex(p.b2);
+  sunMat.uniforms.uTop.value.setHex(p.sT); sunMat.uniforms.uBot.value.setHex(p.sB);
+  sunHalo.material.color.setHex(p.halo);
+  if (hzMat) { hzMat.uniforms.uA.value.setHex(p.ha); hzMat.uniforms.uB.value.setHex(p.hb); }
+  gridMat.uniforms.uCyan.value.setHex(p.gc); gridMat.uniforms.uMag.value.setHex(p.gm);
+  scene.fog.color.setHex(p.fog);
+  roadUni.uFog.value.setHex(p.fog);
+  for (const m of TOWER_MATS) m.uniforms.uFog.value.setHex(p.fog);
+  keyLight.color.setHex(p.key);
+  bloom.strength = p.bl;
+  const tc = new THREE.Color(p.hz), av = (tc.r + tc.g + tc.b) / 3;
+  grade.uniforms.uTint.value.setRGB(
+    clamp(1 + (tc.r - av) * 0.62, 0.80, 1.20),
+    clamp(1 + (tc.g - av) * 0.62, 0.80, 1.20),
+    clamp(1 + (tc.b - av) * 0.62, 0.80, 1.20));
+}
 
 const SAVE = (() => {
   let v = { stars: SECTORS.map(() => 0), best: SECTORS.map(() => 0), open: 1, sel: 0, seen: {}, skin: 0, runs: 0, bestDist: SECTORS.map(() => 0) };
@@ -2933,14 +3121,59 @@ function pPickups() {
   if (lane < 0) return;
   addPickup(G.nextSpawn + 6, lane, Math.random() < 0.55 ? 'shield' : 'od');
 }
+/* ---- R8: launch ramp over a chasm. Three of the five lanes are the deck;
+       the other two are open road that is about to stop existing. ---- */
+const RAMP_LANES = 3;
+function addRamp(s, lane) {
+  const m = getRamp(RAMP_LANES);
+  ents.push({ kind: 'ramp', s, laneF: lane + 1, lanes: RAMP_LANES, w: m.userData.w, mesh: m, used: false });
+  return new Set([lane, lane + 1, lane + 2]);
+}
+function pRamp() {
+  const s = G.nextSpawn;
+  const lane = Math.floor(Math.random() * (LANES - RAMP_LANES + 1));
+  const deck = addRamp(s, lane);
+  const d = diffNow();
+  const L = 26 + d * 24;
+  const g0 = s + 11.5, g1 = g0 + L;
+  gaps.push({ s0: g0, s1: g1 });
+  ents.push({ kind: 'gapmark', s: s - 26, laneF: (LANES - 1) / 2, mesh: getGapMark(), rotY: false });
+  /* an arc of orbs riding the launch trajectory: fly through them all */
+  for (let i = 0; i < 6; i++) {
+    const ds = 12 + i * 8;
+    const y = 1.2 + 5.4 * Math.sin(Math.PI * clamp((ds - 6) / 70, 0, 1));
+    ents.push({ kind: 'orb', s: s + ds, laneF: lane + 1, mesh: getOrb(), y, spin: Math.random() * 6, air: true });
+  }
+  rewardLane(deck, g1 + 14, 4);
+}
+/* ---- R8: oncoming traffic. It closes at your speed + 30 m/s. ---- */
+function addOncom(s, lane) {
+  const m = getOncom();
+  ents.push({ kind: 'oncom', s, laneF: lane, mesh: m, vAbs: -(30 + Math.random() * 16), wob: Math.random() * 6.28 });
+  return new Set([lane]);
+}
+function pOncom() {
+  const d = diffNow();
+  const blocked = new Set();
+  const n = Math.random() < 0.26 + d * 0.42 ? 2 : 1;
+  for (let i = 0; i < n; i++) {
+    if (blocked.size >= LANES - 2) break;
+    let lane = Math.floor(Math.random() * LANES), guard = 0;
+    while (blocked.has(lane) && guard++ < 20) lane = Math.floor(Math.random() * LANES);
+    blocked.add(lane);
+    addOncom(G.nextSpawn + i * 52, lane);
+  }
+  rewardLane(blocked, G.nextSpawn + 26, 4);
+}
 const PATTERNS = {
   gate: pGate, orbs: pOrbs, pods: pPods, void: pVoid, chain: pChain,
-  slalom: pSlalom, gauntlet: pGauntlet, traffic: pTraffic, drone: pDrones, pulse: pPulse
+  slalom: pSlalom, gauntlet: pGauntlet, traffic: pTraffic, drone: pDrones,
+  pulse: pPulse, ramp: pRamp, oncom: pOncom
 };
 /* a hazard is anything you have to steer around: pure orb runs and pickups
    do not count. Used both to teach a new threat and to keep the road from
    ever being empty. */
-const HAZ_KIND = { gate: 1, pods: 1, void: 1, chain: 1, slalom: 1, gauntlet: 1, traffic: 1, drone: 1, pulse: 1 };
+const HAZ_KIND = { gate: 1, pods: 1, void: 1, chain: 1, slalom: 1, gauntlet: 1, traffic: 1, drone: 1, pulse: 1, ramp: 1, oncom: 1 };
 const THREATS = {
   gate: ['Barrier Gate', 'SWERVE — OR JUMP IT'],
   pods: ['Slide Pod', 'DODGE SIDEWAYS'],
@@ -2950,7 +3183,9 @@ const THREATS = {
   gauntlet: ['Gauntlet', 'TWO LANES CLOSED'],
   traffic: ['Rival Traffic', 'OVERTAKE FOR BONUS'],
   drone: ['Hunter Drone', 'LEAVE THE RED LANE'],
-  pulse: ['Phase Wall', 'CYAN IS A SHORTCUT']
+  pulse: ['Phase Wall', 'CYAN IS A SHORTCUT'],
+  ramp: ['Launch Ramp', 'FLY THE ORB ARC'],
+  oncom: ['Head-On Traffic', 'WRONG WAY — MOVE']
 };
 function hazardAhead(min, max) {
   for (const e of ents) {
@@ -2984,8 +3219,11 @@ function spawnPattern() {
   else if (S.warm && G.travel < 700 && G.patN % 3 === 2) pOrbs();
   else if (S.warm && G.travel < 420 && Math.random() < 0.55) pOrbs();
   else {
-    let r = Math.random();
-    for (const k of mix) { if ((r -= 0.34) <= 0) { pick = k; break; } }
+    /* R8 BUG: this used to subtract 0.34 per entry, so with r starting at
+       Math.random() nothing after the third entry of a mix could ever be
+       picked - drones, traffic, phase walls, ramps and head-on cars were
+       all dead content in the sectors that were supposed to feature them. */
+    pick = mix[Math.floor(Math.random() * mix.length)];
     if (!pick || (!HAZ_KIND[pick] && needHazard)) pick = 'gate';
     if (HAZ_KIND[pick]) {
       teach(pick);
@@ -3037,6 +3275,8 @@ function resetRun() {
     chain: 0, chainT: 0, bestChain: 0, flawless: true, hits: 0, mile: 0, teachT: 0,
     tMax: S0.ta ? S0.time : 42, tLeft: S0.ta ? S0.time : 0
   });
+  applyPalette(G.si);
+  G.airOrbs = 0; G.airT = 0;
   shieldBubble.visible = false;
   for (const r of rings) r.m.visible = false;
   for (let k = 0; k < P_N; k++) PD[k].life = PD[k].max;
@@ -3087,6 +3327,7 @@ function pickSel(i) {
   const n = clamp(i, 0, SAVE.open - 1);
   if (n === SAVE.sel) return;
   SAVE.sel = n; save(); AU.fx('ui');
+  applyPalette(n);
   buildGrid();
 }
 function starsFor(si, score, orbs) {
@@ -3400,9 +3641,11 @@ function frame() {
     const wasAir = G.air;
     G.vy -= GRAV * dt;
     G.jumpY += G.vy * dt;
+    if (G.jumpY > 1.4) G.airT += dt;
     if (G.jumpY <= 0) {
       G.jumpY = 0; G.vy = 0; G.air = false;
       if (wasAir) {
+        landBonus();
         G.camDipV -= 3.0;
         AU.fx('land');
         emit(_pv.set(car.position.x, surfaceY(G.travel, G.x) + 0.15, 0.4), 14,
@@ -3576,6 +3819,13 @@ function frame() {
     e.mesh.position.set(ex, ey + (e.y || 0), z);
     if (e.rotY !== false) { e.mesh.rotation.y = yaw; e.mesh.rotation.z = -roadBank(e.s); }
     const cf = clamp((-z - 4) / 12, 0, 1);
+    /* R8: an uncollected orb passing 4 m from the lens filled a quarter of the
+       screen with a white bloom blob. Shrink pickups out as they go behind. */
+    if (e.kind === 'orb' || e.kind === 'shield' || e.kind === 'od') {
+      const k = clamp((-z - 1.5) / 6.5, 0, 1);
+      e.mesh.scale.setScalar(Math.max(0.001, k));
+      e.mesh.visible = k > 0.02;
+    }
     if (e.kind === 'orb') {
       e.spin += dt * 2.4;
       e.mesh.userData.core.rotation.set(e.spin, e.spin * 1.3, 0);
@@ -3637,6 +3887,29 @@ function frame() {
         ud.col.visible = false; ud.reticle.visible = false;
         ud.foot.material.opacity = hot * 0.5 * cf;
       }
+    } else if (e.kind === 'ramp') {
+      const ud = e.mesh.userData;
+      const far = Math.max(cf, 0.55);
+      ud.slope.uniforms.uT.value = elapsed * 1.6;
+      ud.slope.uniforms.uOp.value = (0.85 + 0.25 * Math.sin(elapsed * 6)) * far;
+      ud.foot.material.opacity = (0.35 + 0.25 * Math.sin(elapsed * 5)) * far;
+      ud.holo.material.opacity = (0.55 + 0.35 * Math.sin(elapsed * 3)) * far;
+      ud.holo.position.y = 5.5 + Math.sin(elapsed * 2.2) * 0.14;
+      for (const c of ud.caps) c.scale.setScalar(0.9 + 0.35 * Math.sin(elapsed * 7));
+      for (const b of ud.beams) b.material.uniforms.uOp.value = (0.8 + 0.3 * Math.sin(elapsed * 5)) * cf;
+    } else if (e.kind === 'oncom') {
+      const ud = e.mesh.userData;
+      const pu = 0.6 + 0.4 * Math.sin(elapsed * 15 + e.wob);
+      const far = Math.max(cf, 0.55);
+      ud.glare.material.opacity = (0.34 + 0.20 * pu) * far;
+      ud.glare.scale.set(16.0 + pu * 2.4, 9.0 + pu * 1.6, 1);
+      ud.warn.material.opacity = (0.5 + 0.3 * pu) * far;
+      ud.warn.position.y = 3.3 + Math.sin(elapsed * 3 + e.wob) * 0.14;
+      ud.wash.material.opacity = (0.20 + 0.14 * pu) * far;
+      ud.under.material.opacity = (0.34 + 0.18 * pu) * far;
+      ud.halo.material.opacity = (0.30 + 0.18 * pu) * far;
+      for (let i = 1; i < ud.eyes.length; i += 2) ud.eyes[i].material.opacity = (0.6 + 0.3 * pu) * far;
+      e.laneNow = e.laneF + Math.sin(elapsed * 0.9 + e.wob) * 0.05;
     } else if (e.kind === 'phase') {
       const ud = e.mesh.userData;
       const cyc = (elapsed + e.ph) % e.per;
@@ -3692,7 +3965,7 @@ function frame() {
     const h = HOVER + G.jumpY;
     const bottom = h - 0.42;
     for (const e of ents) {
-      if (e.kind === 'orb') continue;
+      if (e.kind === 'orb' || e.kind === 'ramp') continue;
       const ds = e.s - G.travel;
       if (ds > 0 && ds < 60) {
         const ex2 = roadX(e.s) + (e.laneNow !== undefined ? laneX(e.laneNow) : laneX(e.laneF));
@@ -3751,6 +4024,7 @@ function frame() {
       } else if (e.kind === 'orb') {
         if (Math.abs(ds) < 2.0 && Math.abs(dx) < 1.8 && Math.abs(h - e.y) < 2.2) {
           e.mesh.visible = false; e.dead = true;
+          if (G.jumpY > 1.4) G.airOrbs++;
           G.orbCount++; G.comboT = 2.8; G.combo = Math.min(9, G.combo + 1);
           const gain = 25 * G.combo;
           G.score += gain;
@@ -3782,6 +4056,19 @@ function frame() {
       } else if (e.kind === 'pod') {
         if (Math.abs(ds) < 1.4 && Math.abs(dx) < 1.0 && h < 3.4) { hit('Clipped a pod'); break; }
         if (!e.near && ds < -1.2 && Math.abs(dx) < 2.3) { e.near = true; nearMiss('CLOSE CALL'); }
+      } else if (e.kind === 'oncom') {
+        if (Math.abs(ds) < 3.0 && Math.abs(dx) < 1.72 && h < 2.6) { hit('Head-on collision'); break; }
+        if (!e.near && ds < -2.4 && Math.abs(dx) < 3.0) {
+          e.near = true; G.score += 90 * (G.od > 0 ? 2 : 1);
+          G.boost = Math.min(1, G.boost + 0.09);
+          nearMiss('HEAD-ON');
+        }
+      } else if (e.kind === 'ramp') {
+        if (!e.used && Math.abs(ds) < 4.2 && G.jumpY < 1.1 &&
+            Math.abs(dx) < e.w / 2 + 0.45) {
+          e.used = true;
+          launchRamp(e);
+        }
       }
     }
     ents = ents.filter(e => !e.dead);
@@ -3904,6 +4191,35 @@ function frame() {
 
   composer.render();
 }
+/* R8: the ramp is the only thing in the game that changes the *shape* of a
+   run - you leave the road, thread an arc of orbs and land somewhere else. */
+function launchRamp(e) {
+  G.vy = 19.5; G.air = true; G.jumpBuf = 0; G.airOrbs = 0; G.airT = 0;
+  G.boost = Math.min(1, G.boost + 0.35);
+  G.score += 120 * (G.od > 0 ? 2 : 1);
+  G.shake = Math.max(G.shake, 0.55); G.hitStop = 0.045;
+  AU.fx('boost'); AU.fx('jump');
+  flashScreen(0.22);
+  pop('LAUNCH  +' + (120 * (G.od > 0 ? 2 : 1)), '#5ef2ff');
+  const gy = surfaceY(e.s, 0);
+  for (let i = 0; i < 26; i++) {
+    emit(_pv.set(car.position.x + (Math.random() - 0.5) * 3.4, gy + 0.2 + Math.random() * 1.4, (Math.random() - 0.5) * 2),
+      1, { color: i % 2 ? 0x5ef2ff : 0xd6fbff, speed: 7, up: 4, size: 0.36, life: 0.6, grav: 3, back: 10 });
+  }
+  spawnRing(car.position.x, gy + 0.1, 0.5, 0x5ef2ff, 1.1, 16, 6.0, 0.45);
+  spawnRing(car.position.x, gy + 0.6, 0.5, 0xffffff, 0.6, 22, 4.0, 0.3);
+}
+function landBonus() {
+  const n = G.airOrbs | 0;
+  if (n <= 0) return;
+  const gain = n * 90 + Math.floor(G.airT * 140);
+  G.score += gain * (G.od > 0 ? 2 : 1);
+  AU.fx('checkpoint');
+  pop('AIR x' + n + '  +' + (gain * (G.od > 0 ? 2 : 1)), '#ffd75e');
+  spawnRing(car.position.x, surfaceY(G.travel, G.x) + 0.1, 0.6, 0xffd75e, 0.9, 14, 4.2, 0.4);
+  G.shake = Math.max(G.shake, 0.3);
+  G.airOrbs = 0; G.airT = 0;
+}
 function nearMiss(label) {
   /* chaining near misses is the skill expression: the same clean overtake is
      worth x1 alone and x5 in a chain */
@@ -3940,15 +4256,18 @@ window.__neon = {
     this._auto = setInterval(() => {
       if (G.state !== 'play') return;
       const near = [];
+      let rampLane = null;
       for (const e of ents) {
         const ds = e.s - G.travel;
+        if (e.kind === 'ramp') { if (ds > -4 && ds < 70) rampLane = Math.round(e.laneF); continue; }
         if (e.kind === 'orb' || ds < 0 || ds > 55) continue;
         const lf = e.laneNow !== undefined ? e.laneNow : e.laneF;
         near.push({ ds, e, lf });
       }
-      near.sort((a, b) => a.ds - b.ds);
       let want = Math.round(G.laneTo);
-      for (const n of near) {
+      if (rampLane !== null) want = rampLane;
+      near.sort((a, b) => a.ds - b.ds);
+      if (rampLane === null) for (const n of near) {
         if (n.ds > 70) break;
         const blocked = [];
         for (const m of near) {
@@ -3963,7 +4282,7 @@ window.__neon = {
           if (opts.length) want = opts[0];
         }
       }
-      for (const g of gaps) {
+      if (rampLane === null) for (const g of gaps) {
         const ds = g.s0 - G.travel;
         if (ds > 2 && ds < 14 && Math.round(G.laneTo) === want) G.jumpBuf = 0.17;
       }
