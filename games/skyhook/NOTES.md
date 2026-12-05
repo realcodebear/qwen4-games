@@ -4,7 +4,7 @@
 Hold the mouse to fire a hook at a gold ring, release at the bottom of the swing to sail on.
 Chain swings across floating isles to the golden beacon before the countdown dies; grab orbs,
 thread the CYAN SKY GATES, disarm STORM MINES, collapse VOID WELLS, skate the ICE RUNWAYS,
-**time the ARC LANCES**, **detour for CHRONO SHARDS**, and survive skies that change the RULES.
+time the ARC LANCES, detour for CHRONO SHARDS, and survive skies that change the RULES.
 WASD move, SPACE jump, Q/E turn camera, P pause.
 **18 skies** (three named challenges each) + an ENDLESS "SKY RUN" that changes a rule every 400 m.
 Test hashes: `#all` unlocks every sky, `#lose` drops the clock, `#win` jumps to the win panel.
@@ -16,91 +16,88 @@ Test hashes: `#all` unlocks every sky, `#lose` drops the clock, `#win` jumps to 
 - **R6-R8**: generated 9-14-isle S-curved courses; sky shader + shader sun; SKY GATES, STORM MINES.
 - **R9-R10**: perf (~800 -> ~60 draw calls), SKY FLOW meter, gate pillars + edge arrow, mine
   telegraph, 3 named challenges per sky; far-isle "mesa" rewrite, HUD declutter.
-- **R11**: the hooked-camera rewrite, the crumble NaN, the sky-rescue reel-in, the establishing
-  shot, the clock retune, HUD layout.
-- **R12**: art direction — sky shader rewrite, lighting contrast, player ink outline, grade pass.
-- **R13**: VOID WELLS, ICE SHELVES, the first four RULE MUTATORS, 3 new skies, endless escalation.
-- **R14**: cloud deck rewrite, THE SKY LINE, wells as puzzle+goal+sound, ICE RUNWAYS + SKATE,
-  3 more mutators (7 of 15 skies change a rule), the clock bites.
-- **R15**: beacon beam and gate curtain de-white-walled, cloud sea as a floor, light rig -30 %,
-  bead route, courses +30 % longer, HUD and start screen rebuilt, sky select fits 720.
-- **R16**: no dead clicks (fallback ring + ghost reticle), the chain system resurrected, scale
-  +28 %, reticle sized to the ring, cape rebuilt, HUD aim corridor, one bottom pill.
-- **R17**: THE LIGHT AND THE IMAGE — the light rig restored, the palette turned to stone, the
-  grade un-crushed, the courier rebuilt (12 parts + a riding light), the cloud deck cooled, the
-  start screen turned into a key-art layout, the permanent cream circle bug fixed.
+- **R11-R12**: the hooked-camera rewrite, crumble NaN, sky-rescue reel-in, establishing shot,
+  clock retune; then art direction — sky shader rewrite, lighting contrast, ink outline, grade.
+- **R13-R14**: VOID WELLS, ICE SHELVES + ICE RUNWAYS, THE SKY LINE, cloud-deck rewrite, the first
+  seven RULE MUTATORS, 6 new skies, endless escalation.
+- **R15-R16**: beacon/gate de-white-walled, cloud sea as a floor, bead route, courses +30 %,
+  HUD + start screen rebuilt; no dead clicks, chain system resurrected, scale +28 %, cape rebuilt.
+- **R17**: THE LIGHT AND THE IMAGE — light rig restored, palette to stone, courier rebuilt
+  (12 parts + riding light), cloud deck cooled, key-art start screen.
+- **R18**: THE TEMPEST PACK — ARC LANCES (a TIMED hazard with a grounding counterplay),
+  CHRONO SHARDS (+6 s off the line), skies 16-18, 3 more mutators, endless integration.
 
-## R18 — THE TEMPEST PACK (new content round)
-### The 10 worst things I saw (start, select with 15 skies, sky 1 run, sky 16, 17, 18, endless, lose, win)
-1. **THE CONTENT WAS FOUR ROUNDS OLD.** Since R14 nothing new has arrived: skies 13-15 are the
-   same trap count with a different adjective, and the R13/R14 mechanics (wells, runways) were
-   never even seen in a screenshot. The brief asked for real content and the game had none.
-2. **EVERY HAZARD IN THE GAME IS A PLACE.** Mines, wisps, wells, lances-to-come: you can see them
-   and steer around them. Nothing in 17 rounds tested **when** — there was no timing puzzle.
-3. **THERE WAS NEVER A REASON TO LEAVE THE RACING LINE.** The route is ring to ring and the orbs
-   hang on it; the best line is the shortest one, so risk had no payout.
-4. **THE HUD HAD NO SLOT FOR A SECOND OBJECTIVE.** Orbs, gates and wells share one chip; anything
-   new would have had nowhere to be counted.
-5. **18 CARDS HAD TO FIT A 720 px SCREEN** next to the endless card and the suit row.
-6. **THE THREE NEW SKIES NEEDED THEIR OWN RULES**, not just "sky 15 with more mines" — the mutator
-   system was the only thing making late skies feel different and it had run dry.
-7. **ENDLESS IGNORES EVERYTHING NEW.** It builds its own course from `genAhead`, so any new
-   obstacle would have been invisible in the mode people replay most.
-8. **THE WIN PANEL'S THIRD CHALLENGE WAS HARD-CODED** to gates / wells / "perfect chain x5", so
-   new content would have arrived with no goal attached to it.
-9. **FIRST DRAFT OF THE LANCE WAS A WHITE WALL.** A 28 m additive column at alpha 2.4 + bloom put
-   a blown-out white slab over the middle of the frame — exactly the R15 gate mistake, repeated.
-10. **FIRST DRAFT OF THE LANCE WAS ALSO INVISIBLE.** A 2 m near-black pebble against a bright sky
-    at 60 m, with no hint of where the column was about to fire — a timing hazard you cannot see
-    before it fires is a spike, not a puzzle. (Bonus: 12 m-off-line shards were a coin flip, and
-    the lose panel did not mention the new objectives at all.)
+## R19 — THE SCORE, THE CLOCK AND THE HUD (fun + depth round)
+### The 10 worst things I saw (start, select, sky 1 early/mid/late, sky 16, sky 18, endless, win, lose)
+1. **THE CLOCK WAS DECORATION.** Sky 1 handed out 90 s for a crossing the bot did in 17 s and
+   still showed 1:19 left at two thirds. The only fail condition in the game never once fired,
+   so there was no tension and no "one more try".
+2. **THE SCORE WAS INFLATION.** "PERFECT x58" chips against a score capped at x8 — the number on
+   screen lied — and a 20-second tutorial ended at 116 893 points with no target, no rank and
+   nothing to compare it to. Every sky's best score was noise.
+3. **THE CHAIN NEVER ENDED.** It only ever counted up, so the optimal line was hook-hook-hook
+   and a x58 chain cost nothing. No tempo, no risk, no skill.
+4. **A 24 px "PERFECT x34 +1440" SLAB WAS FIRED FROM THE PLAYER'S OWN POSITION** — dead centre,
+   on top of the ring you aim at, the timer and the milestone line. Two overlapping strings in
+   the middle of the play area on literally every perfect.
+5. **THE HUD WAS ELEVEN UNRELATED SLABS**, and the tallest, widest thing on screen was the
+   STORM FRONT chip — a two-line paragraph explaining rules you already read on the card.
+6. **THE WIN PANEL ENDED ON THREE TICKS AND A NUMBER.** No rank, no comparison to your best, no
+   target while playing. Nothing told you to play the sky again.
+7. **SEVENTEEN OF EIGHTEEN SELECT CARDS WERE A GREY SLAB READING "SKY n — SEALED".** A wall of
+   locks with no promise behind any of them; the earned rank was invisible; the title was clipped.
+8. **A LOSS WAS A DEAD END.** "0% of the crossing, orbs 0/10, try again" — no number to chase,
+   no mention of the falls that cost you the run.
+9. **NOTHING IN THE GAME HAD A FRAME-LEVEL EVENT.** Hit-stop, shake and particles on every
+   action, but a x8 chain, a grounded lance and picking up an orb all looked the same weight.
+10. **SCORE NUMBERS WERE UNGROUPED SIX-DIGIT STRINGS** ("116893") that read as a phone number.
 
-### R18 — what I changed (all of the above)
-- **NEW HAZARD — THE ARC LANCE.** An obsidian pylon on a cycle: DARK -> CHARGE (0.8 s, core
-  flares, ring tightens, rising tone) -> LIVE (a 28 m lightning column, -4 s and a violent
-  knockback). **Counterplay: a PERFECT release within 17 m of a DARK lance GROUNDS it for the
-  rest of the sky** (+450, and +1200 for every lance on the course) — the same "get close on
-  purpose and it pays" contract as the mines and the wells, applied to a *timing* puzzle.
-  It is drawn as a **ghost column at all times** (the corridor it will fire down), 45 % bigger,
-  and the live column is a hollow rim-lit tube instead of a solid slab.
-- **NEW PICKUP — THE CHRONO SHARD.** Gold time crystals parked 9-14 m OFF the racing line:
-  **+6 seconds** each, +600, +1500 for the set. They announce themselves 50 m out and magnet in
-  inside 13 m so the detour costs a swing, not luck. The first thing in the game that pays in
-  clock instead of score.
-- **3 NEW SKIES (16-18)** with their own palettes: TEMPEST SPIRE (blue storm front, 5 lances),
-  SHARD FALL (hot gold dust, 5 shards), THE ECLIPSE (7 lances + 4 shards, everything at once).
-  The select screen fits all 18 at 720 with the mod chips.
-- **3 NEW RULE MUTATORS (10 of 18 skies now bend a rule)**: STORM FRONT (lances barely rest +
-  headwind), FEVER SKY (score x3, clock burns 1.4x), THE ECLIPSE (x1.5 score AND a real change to
-  the light rig — hemi 0.32x, sun 0.20x, exposure 0.82, fog pulled to 390 — so the sky you fly is
-  actually dark and the emissives are the only light).
-- **ENDLESS INTEGRATION**: lances from ~1.1 k and shards from ~0.8 k of difficulty, recycled with
-  the rest of the course; a shard is +6 s there too, and the HUD shows a running shard count.
-- **NEW HUD CHIP** (`◆ shards  ⚡ lances grounded`) that lights up when the set is complete, plus
-  shard/lance lines on both the win and the lose panel, and the win panel's third challenge now
-  follows the sky's own new idea (all shards -> all lances grounded -> gates -> wells -> chain).
-- **NEW SOUNDS** for both: a charge ramp, a strike crack, a grounding thud, a three-note chime.
-- `#win` test hash added (jumps to the win panel on sky 16 with the new challenges met).
+### R19 — what I changed
+- **THE CLOCK BITES.** The budget was `par * 2.3 + 16` — 5-6x the time a good line takes. It is
+  now derived from the real path length at a metres-per-second a human manages (9.4 m/s on the
+  first skies easing to 11.4 on the last), plus a 13 s start allowance. Par tightened to
+  `clen/12.5+7`. Sky 1 is a ~50 s sky now; the bot finishes with a third of it left and a messy
+  run dies in the last ten seconds. The existing red-pulse + tick + vignette under 12 s now
+  actually happens.
+- **THE CHAIN IS A LIVE METER.** Every perfect buys 4.6 s of multiplier; the bar under the chip
+  drains and the chain collapses (with a sound, a shake and a "CHAIN LOST") if you miss the
+  tempo. The chip advertises the multiplier that is actually PAID (capped x8) plus the raw run
+  length, so the number stops lying. Tiers at x4 / x6 / x8 fire a chain call-out.
+- **A TARGET AND A RANK.** Every sky computes a `target` from its own content (rings, orbs,
+  gates, mines, wells, lances, shards). A HUD chip counts up to it and flips green with a burst
+  the moment you pass it. The win panel ends on a big **S / A / B / C badge** built from the
+  challenges met AND the score against the target, with a NEW BEST flag, and the rank is saved
+  and shown on the select card.
+- **THE HUD WAS CUT AND TIDIED.** One-line rule chip, the target chip in the right column, the
+  chain as a meter, scores grouped with thousands separators everywhere.
+- **FLOATING TEXT REBUILT.** 24 px -> 15 px, projected out of the centre aim corridor (clamped
+  away from the top band and the sides), so a chain reads as a small list beside the courier.
+- **A POOLED SCREEN FLASH** (`mix-blend-mode:screen`, 160 ms, tinted per event) on chain tiers,
+  a beaten target and a grounded lance — the frame-level event the game never had.
+- **LEVEL SELECT:** every card names its sky (locked ones dimmed, lock kept as the number),
+  shows the earned rank badge, best time and score in k. The title is no longer clipped.
+- **LOSE PANEL** now names the target you were chasing and the fall count.
 
 ## Verified with shot.mjs (zero console errors in every run)
-Start screen (18 skies badge) · sky select with 18 cards · sky 16 autopilot (lances + ghost
-columns + shard shafts in frame) · sky 17 (FEVER chip, 5 shards) · sky 18 (ECLIPSE relighting,
-7 lances) · endless SKY RUN with the new chip · lose panel · win panel with "GROUND ALL 5 LANCES".
+Start screen · sky select with 18 named cards + rank badges · sky 1 early/mid/late (chain meter
+draining, target chip counting, float text out of the corridor) · sky 16 TEMPEST SPIRE with the
+one-line STORM FRONT chip · sky 18 THE ECLIPSE · ENDLESS SKY RUN (target chip correctly hidden)
+· win panel with the S badge, TARGET line and NEW BEST · lose panel with target + falls.
 
-## Still weak (honest — R19 starts here)
-- **THE LANCE HAS NEVER BEEN SHOT LIVE IN A SCREENSHOT.** The ghost column and the pylon read, but
-  no captured frame shows a firing column or a strike. Verify the live column, the hit and the
-  grounding burst actually look right at play distance — they are tuned by arithmetic, not by eye.
-- **THE SHARDS HAVE NEVER BEEN COLLECTED.** The magnet should make them fair, but nobody has flown
-  a line that takes one; +6 s may still be too weak to justify a 12 m detour.
-- **THE ECLIPSE IS DARKER, NOT DARK.** The cloud deck still lifts the whole lower frame to violet,
-  so "the sun is dead" is a lighting change more than an image change. It wants a dark deck.
-- **THE HUD IS STILL FIVE GREY SLABS** and the giant centre-screen "PERFECT x43 +2160" still sits
-  on top of the timer and the milestone line.
-- **THE ROCK IS STILL FLAT** (no texture, no crevice AO) and the **mantle still breaks up at
-  speed** — both carried over from R17, both still the biggest art gaps.
-- **NO TOUCH CONTROLS**, and the test bot still never touches a well, a runway or an ice isle, so
-  R13/R14 content remains unproven as well as R18's.
-- **THE CLOCK STILL NEVER BITES FOR A GOOD PLAYER**: the bot crosses sky 1 with 80 s left and the
-  chain multiplier reaches x80, so the "one more try" pressure is still missing.
-- **THE FALL PENALTY IS STILL SILENT** on the clock chip itself.
+## Still weak (honest — R20 starts here)
+- **THE TARGET NUMBERS ARE TUNED BY ARITHMETIC, NOT BY EYE.** The formula (rings x6000 +
+  orbs x1000 + extras) gives sky 1 a 71 200 target the bot beats by 68 %, and sky 18 a 137 200
+  that has never been reached in a screenshot. Rank thresholds are guesswork until someone
+  logs real scores for skies 1, 9 and 18.
+- **THE CLOCK TIGHTENING IS UNPLAYTESTED BY A HUMAN.** The bot is a perfect player. A beginner
+  who falls four times on a 50 s sky may find sky 1 unfair — the difficulty curve at the very
+  bottom needs a real first-time player, or a wider margin on skies 1-3 only.
+- **THE WORLD IS STILL A FIELD OF IDENTICAL CONES.** Every isle is the same silhouette in the
+  same stone colour, and the bottom 60 % of every frame is empty cloud deck. This is still the
+  single biggest art gap and it makes the game read harder than it is.
+- **THE FALL PENALTY IS STILL SILENT ON THE CLOCK CHIP** and there is no escalating penalty for
+  repeated falls — a player can bleed 20 s without the HUD ever saying so.
+- **NO TOUCH CONTROLS**, and the test bot still never touches a well, a runway or an ice isle,
+  so R13/R14 content remains unproven — as are R18's lances and shards, never shot live.
+- **THE ECLIPSE IS DARKER, NOT DARK** (the cloud deck still lifts the lower frame to violet).
+- **THE ROCK IS STILL FLAT** — no texture, no crevice AO. Carried over from R17.
