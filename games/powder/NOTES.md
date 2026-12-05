@@ -7,98 +7,97 @@ objectives per run.
 
 - Hook in 10 s: already at 120 km/h with snow spraying off the board.
 - Loop: gate (+250) + ring (+200/+350) + boost (+120) + powder (+150) + trick score vs countdown;
-  bail = tumble + −4 s; **bonus objectives** light up mid-run (+500…+900 each);
-  1–3 stars from score targets, **CLEAN RUN** badge (no missed gate, no bail) saved per mountain;
-  best saved per mountain; `#all` unlocks, `#lvlN` / `#lvlNnear`, `DBG.start(i)`.
+  bail = tumble + −4 s; **bonus objectives** (+500…+900 each, NO BAILS resolved at the flag);
+  1–3 stars from score targets, **CLEAN RUN** badge, best saved per mountain; `#all`, `#lvlN`,
+  `DBG.start(i)`, `window.tp(z)`.
 - Controls: ←/→ carve, ↑ tuck, SPACE hold=ollie, in the air ←/→ spin, ↑/↓ flip, SHIFT grab,
   R restart, Esc menu.
 
 ## Round history
-- **R0**: first build. **R1**: feel rewrite (carve model, chase cam, landing grades, chain, audio).
-- **R2**: art direction — per-mountain light rig, sky, procedural snow, rebuilt rider, glass HUD.
-- **R3**: content — 3 new mountains (9 total), logs, blue ice, air rings, boost strips, avalanche
-  chaser, mechanic banners; bloom threshold 1.05→1.9 killed the "everything is milk" problem.
+- **R0** first build. **R1** feel rewrite (carve model, chase cam, landing grades, chain, audio).
+- **R2** art direction — per-mountain light rig, sky, procedural snow, rebuilt rider, glass HUD.
+- **R3** content — 9 mountains, logs, blue ice, air rings, boost strips, avalanche chaser, banners.
+- **R4** contrast + depth — hard sun rig, baked snow shading, de-whitened sky/fog, rear-view
+  avalanche mirror, landing ring + spin dial, 3 bonus objectives, chain pill, procedural music,
+  HUD declutter.
 
-## R4 (this round) — DEPTH, JUICE, AND THE CONTRAST FIX
-### The 10 worst problems (20+ shot.mjs screenshots)
-1. **Every daytime level was still a white/blue-grey wash.** Hemi .7 + fill .8 + rim .55 on top of
-   a 4.3 sun, exposure .94, fog colour near-white: no shadow side, no depth, no drama. The night
-   level in the same engine looked great, which proved it was a rig problem, not an engine one.
-2. **The horizon was a blown-out white band.** Sky bottom stop lerped to white and the snow skirt
-   was *brighter* than the fog, so the mid-ground dissolved into a smear.
-3. **The piste was a flat sheet with no light and shade.** Vertex colour used a nonsense
-   "hollow" term instead of the real sun direction, so rolls and banks read as one tone.
-4. **The avalanche was still only a HUD number.** Nothing visible, nothing to be afraid of.
-5. **Trick grading was guesswork.** No landing indicator, no rotation readout, no idea whether you
-   were going to come down square. You only found out from the post-landing verdict.
-6. **The trick readout, the landing verdict, the "GO!!"/"GET UP!" banner and the new bonus row all
-   fought for the same 25 % of the screen** — "GET UP!" was drawn exactly on top of "MISSED GATE".
-7. **Goals were a single number.** Score vs 2 star targets. Nothing else to chase, nothing that
-   rewarded a different line, no reason to replay a mountain you had already 3-starred.
-8. **The chain multiplier had no visible weight.** An empty grey pill sat bottom-left for the whole
-   run; the ×1.0–×3.0 multiplier was never shown.
-9. **No music, no ambience, no countdown.** The last 10 s were as quiet as the first 60.
-10. **Bugs/eyesores**: the log's snow cap was a half-cylinder rotated the wrong way and stuck up as
-    a white blade across the piste; the powder-bowl rim mounds were up to 16 m wide domes that
-    filled the frame; Log Jam / The Chute snow rendered **tan/sand** (warm sun + warm grade tint);
-    the level-select header was clipped off the top of the screen.
+## R5 (this round) — FULL PLAYTHROUGH POLISH
+### The 10 worst problems (24 shot.mjs screenshots, menu → win → fail → restart)
+1. **NO BAILS paid out on frame 1.** `get:pl=>pl.bails===0` is true before you move, so every
+   mountain that rolled it handed out **+800 free** (level 1 showed 800 points at t = 1.2 s).
+2. **HUD text stacked on top of itself.** The trick readout sat exactly on the mechanic banner
+   ("BS 360" through "FALLEN LOGS ahead — ollie them"), "BAILED!" landed on the trick text, and
+   the avalanche chip was completely hidden behind the banner on mountain 8.
+3. **The stale trick readout never cleared.** After a bail the giant "BS 540 / 630 PTS" stayed
+   pinned over the piste for the whole recovery, together with the spin dial.
+4. **Everything was microscopic.** halfW 20–30 m + a 62–82° FOV + a 9 m chase distance meant the
+   rider was a speck, the gates were 4 px marks and 40 % of the frame was empty snow and sky.
+   This was the single biggest reason the game read as a tech demo.
+5. **Gates were unreadable at speed.** 3.7 m poles, a 1 m pennant and no ground reference: you
+   could not tell where the gate was until you were on top of it.
+6. **The end screens had no panel.** "FINISH!" was drawn straight onto the world and collided
+   with the 3D finish banner behind it; the fail screen was four lines of text floating in a blur.
+7. **The valley floor was a flat ring at a fixed height**, so on a 0.35 slope it cut straight
+   through the banks and showed up as bright wedges in the corners of every frame.
+8. **Distant peaks were Lambert-lit cones standing in the corridor**, reading as white party hats
+   planted on the piste right behind the rider.
+9. **The level-select cards were nine copies of the same CSS gradient** — you could not tell
+   Moonlight Run from First Tracks at a glance, and locked cards were indistinguishable too.
+10. **The menu backdrop was half dead blue fog** (the camera looked straight down the fall line,
+    where everything past 200 m is haze) and the start screen forgot you existed: no stars, no
+    rank, no "next mountain".
 
 ### What I changed
-- **Light rig rewritten for contrast.** Hemi .70→.19 (day), fill .80→.34, rim .55→.22, sun 3.5→4.3,
-  exposure .94→.70, saturation 1.06→1.45, vignette .58→.68, bloom threshold 1.95→2.35. One hard warm
-  sun now rakes the snow and the shadow side is genuinely blue.
-- **New grade-shader S-curve** (`uContrast`): deepens shadows and rolls the highlights off instead
-  of clipping them to white.
-- **Terrain now has baked sun/shade.** Per-vertex `dot(normal, sunDir)` against the level's own sun
-  direction: lit crests go white, back-slopes go `#7fa3d4`, deep hollows go `#4f74ad`. The piste
-  finally has light and shadow bands, and the valley walls frame the shot.
-- **Sky + fog + skirt de-whitened.** Daytime skies are pushed toward a high-altitude deep blue even
-  at the horizon; the fog colour is mixed 46 % toward `#3d63a8`; the snow skirt is now *darker* than
-  the fog instead of glowing.
-- **Sun/grade colours de-tanned** on Log Jam, The Chute, Avalanche Run and First Tracks — snow is
-  snow again, not sand.
-- **Avalanche rear-view mirror**: a second camera + scissored viewport renders the slope behind you
-  into a framed inset (top right) on mountain 8 only. The slab is now a 62 m wall plus a rolling
-  100 m snow dome, and the rubber band was tightened to hover 13–38 m back so it actually shows up.
-- **Landing aid**: a ground ring under the rider in the air that scales with height and turns green
-  (square) / gold (going) / red (bail), plus four rotating "square" ticks that close as the board
-  lines up.
-- **Air trick dial** (right of centre): needle = current spin, gold arc = wind-up, green target arc
-  = the nearest 180°, readout `180° SNAP IT` / `OFF 43°`. This turns trick grading from guesswork
-  into a skill.
-- **3 bonus objectives per mountain** (ALL RINGS / 6 TRICKS / CHAIN x5 / NO BAILS / ALL BOOSTS),
-  shown as chips top-left that pop green + fire a chime, spark burst and score when earned.
-- **Chain now has weight**: the combo pill fades in only above x2 and shows the live multiplier.
-- **Procedural music**: a minor-pentatonic pad + heartbeat kick + arp pluck, tempo and octave rising
-  with urgency; countdown beeps in the last 10 s; a chain-pitched blip on every combo landing.
-- **Replay hooks**: tricks landed / best chain / rings / bails on the end panel, **CLEAN RUN** saved
-  and badged on the mountain card, total stars + clean-run count + **rank** (ROOKIE → MOUNTAIN LEGEND)
-  on the level select.
-- **HUD declutter**: bonus row moved to the left column, landing verdict dropped from 27 % to 37 %
-  so it can never sit under a banner again, level-select header no longer clipped.
-- **Fixes**: log snow cap rebuilt as a squashed cylinder (no more white blade); powder-bowl rim
-  mounds shrunk ~3× and pushed outward so they read as drifts, not domes.
+- **Scale + framing pass**: piste narrowed on every mountain (30→21 … 24→18, The Chute 20→15),
+  chase cam 5.6→4.5 m back, FOV 62–82 → 53–67, camera height 2.35→2.05. The run now reads as a
+  corridor you are racing down; the rider, the gates and the trees are all 40 % bigger on screen.
+- **Gates rebuilt for readability**: 5.2 m poles with a dark base collar, 2.1 m emissive bands,
+  2.1×1.25 m pennants that flap, and — the real fix — a **luminous gate line baked onto the
+  terrain across the whole piste** that pulses on the next gate only. You can time the pass from
+  across the valley now. (The line is 26 segments pinned to `terrH`, because one flat quad cut a
+  chord through every roll and read as a floating white sheet.)
+- **Bonus objectives fixed**: NO BAILS is resolved in `endRun()` (+800 at the flag, shown in the
+  score row) and is struck through the moment you bail. No more free points.
+- **HUD re-laid out as a vertical stack that cannot overlap**: mechanic banner moved to the
+  bottom (above the hint bar), big message 24 %, live trick readout 29 %, landing verdict 41 %.
+  Trick text and dial are force-hidden on crash and on run end.
+- **End screen is a real card**: mountain name kicker, star row, a score/progress bar
+  ("NEXT ★ AT 5600" or "YOU GOT 41% DOWN"), a 6-cell stat grid (gates, tricks, best chain, rings,
+  bails, time bonus), clean-run line and a coaching hint. Fail screen uses the same card.
+- **Crash juice**: shake 1.1→1.5, hit-stop .08→.16, cam kick, 70-particle spray + 40 mist +
+  sparks + two shockwave rings, a two-line "LOG! / −4 SECONDS" message, and the tumbling rider is
+  lifted and bounced so you see a body instead of a board sinking through the snow.
+- **The camera can no longer end up inside a tree.** Instanced spruces within 5.5 m of the lens
+  (and below 8.5 m of canopy) are scaled to nothing for the frames they are in the way, and put
+  back when the camera moves on — The Chute used to bury the cam after every tree bail.
+- **Valley floor** is now a 3.6 km plane tilted onto the fall line (`rotateX(asin(slope))`) and
+  sunk 7 m under the piste — no more white wedges, and the horizon has a floor to land on.
+- **Peaks are unlit, hazier and pushed out of the corridor** (dist 700/1150/1750 → 1250/1900/2600,
+  nothing within ±560 m of the fall line, caps mixed 72 % toward the fog colour). They now read
+  as distant massifs instead of cones on the snow.
+- **Level-select thumbnails are painted per mountain** (canvas): sky gradient from the level's
+  own colours, three ridge bands tinted from its palette, tree silhouettes from `treeOn`, ice
+  sheen, avalanche plume, fog wash, night sky with stars and a moon, dark scrim when locked.
+- **Menu**: three-quarter camera across the piste instead of straight down the fall line, and the
+  start screen now shows stars / clean runs / rank / next mountain when you have a save.
 
-Verified with shot.mjs: menu, level select, L1/L2/L4/L5/L6/L7/L8/L9, ollie + dial + landing ring,
-bonus chips lighting up, mirror on the avalanche, win panel with the new stats, fail panel —
-**no console errors**.
+Verified with shot.mjs: menu, level select (with saves and without), levels 1/2/3/5/6/7/8/9,
+ollie + spin dial + trick readout, missed-gate, bail + recovery, win card, fail card, R restart,
+Esc to menu — **zero console errors** in every run.
 
-## Still weak (be honest — R5 starts here)
-- **The avalanche mirror is a compromise.** It is a real rear view and the dome reads, but the
-  camera has to sit high/behind, so it looks like a drone rather than a helmet cam, and the slab is
-  still mostly felt through shake + the HUD chip. A proper "slab crests the ridge ahead" moment, or
-  powder/debris particles streaming past the lens, would sell it far better.
-- **Trees are still one silhouette** (four cones + four snow shelves) at three scales, no colour
-  jitter, no wind sway, no boulder clusters on the banks. This is now the single biggest thing
-  making the world look procedurally cheap.
-- **Mid-ground is still empty** on straights: no cliff bands, rock arches, lodge, lift pylons or
-  grooming machine — the frame is 40 % sky and 30 % blank snow between gates.
-- **Ice reads as a pale disc**, not as ice: no reflection, no blue depth, no skating sound.
-- **Level-select caps are CSS gradients**, not thumbnails of the real mountains; all nine cards
-  still look similar at a glance.
-- **Difficulty curve is untuned against a human.** Only the scripted autopilot has played it; the
-  autopilot cannot ollie, so logs / rings / bonus objectives are effectively untested by it. The
-  star targets and the 72–100 s clocks are guesses.
-- **No gamepad, no touch controls.** No pause screen. No settings (music/SFX volume).
-- Music is a two-oscillator loop; it works but it is not a tune, and it never stops for the end
-  panel or the menu.
+## Still weak (be honest — R6 starts here)
+- **The mid-ground is still thin.** Trees are one silhouette family at three scales, no wind sway,
+  no colour jitter beyond HSL lightness, no rock/arch/lodge/pylon set dressing. Straight sections
+  are still 40 % sky.
+- **The avalanche is still mostly a number.** The rear-view mirror works but the camera has to sit
+  high and behind, so it looks like a drone; on mountain 8 the mirror often shows the inside of
+  the snow dome (a grey blob) rather than a slab. Debris past the lens is the missing beat.
+- **Difficulty is still untuned against a human.** Only the autopilot and teleports have played
+  it, and the autopilot cannot ollie, so logs/rings/bonuses are untested. Narrowing the piste
+  (R5) probably made the later mountains *harder* than the star targets assume — nobody has
+  verified a 3-star run is still achievable, or that 72–100 s is right.
+- **Ice still reads as a pale disc** (no reflection, no skating audio), and the kicker still reads
+  as a white sheet from above rather than a jump.
+- **No pause screen, no settings, no touch/gamepad.** Music never stops for the end panel.
+- **Perf unmeasured.** No fps counter was ever added; the gate lines, thumbnails and denser forest
+  have not been profiled on a weak GPU.
