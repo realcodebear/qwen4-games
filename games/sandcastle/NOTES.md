@@ -8,7 +8,7 @@ a **PEARLS meta shop** (6 permanent upgrades).
   (start, give, place, spawn, skip, win, lose, state, towers, foes, paths, draft, zoom,
   pearls, buy, ups, surf, ...).
 
-## Rounds before R20 (summary)
+## Rounds before R21 (summary)
 - **R00-R06** built: 6 towers, wall-blocking AI, predictive lobs, pooled particles/chunks/rings/
   floats/HP bars, Web Audio sfx, menus, stars, burrow telegraphs, shake, hit-stop, camera rig,
   art direction (shader ocean, sand + bump, PMREM env, ACES, sky dome); content, unlock curve,
@@ -21,87 +21,80 @@ a **PEARLS meta shop** (6 permanent upgrades).
   end-card side panel, burrow TELEGRAPH, INKSQUID / LEECH / WARDEN, honest goal chips.
 - **R19** PEARLS + TIDE SHOP (6 permanent upgrades), 8 build pads on a full ring, THREAT AURAS,
   sea hash fix, draft scrim, board refit to 720p.
-- **R20** SEA rewritten as a real tessellated ring disc with `fwidth` footprint AA (killed the
-  square water patches); SAND got large-scale colour breaks; end camera + win eruption rebuilt.
+- **R20** SEA rewritten as a real tessellated ring disc with `fwidth` footprint AA; SAND got
+  large-scale colour breaks; end camera + win eruption rebuilt.
+- **R21** RESPONSIVENESS: worn-sand crab lanes (instanced), pads rebuilt as sand not bullseyes,
+  pad snapping + hover rings, keyboard placement (arrows + Enter), HUD stack de-overlapped,
+  bigger damage numbers, camera "glance" at the burrows a wave is leaving from, money-denial
+  shake on the shell counter, menu poster no longer touching the island.
 
-## Round 21 (this round) — RESPONSIVENESS: what the beach looks like and what the cursor does
-### The 10 worst things seen at the start of the round (played menu -> build -> wave -> draft -> win/lose with real input)
-1. **The build pads were eleven navy BULLSEYES covering the beach.** R19's "dark halo under a
-   bright amber rim" made the pads the loudest objects on the island — louder than the castle,
-   the burrows and the foes combined. The beach read as a target range, not sand.
-2. **Nothing on the beach told you where the crabs walk.** No lanes, no paths, no wear. The whole
-   fight happens along invisible lines from the burrows to the keep, so you could not plan a
-   layout and the island read as an empty plate with holes in it.
-3. **Every build fired a 30px letterspaced "BUCKET CANNON BUILT" banner** straight across the top
-   of the island, on top of the wave-briefing pill. It happened on every single placement.
-4. **The top-centre HUD was four independently positioned blocks** (#foes 62, #msg 96, #bossbar
-   104, #sub 150) that overlapped each other and buried the far beach.
-5. **Damage numbers were unreadable.** 19px base with a 4.5px stroke on a 30-unit camera: pale
-   smudges over pale sand.
-6. **Placement was clumsy.** The ghost stuck to the raw mouse point, so you had to hunt for the
-   centre of a pad, and clicking near a palm gave a red BLOCKED arc you could not act on. No
-   keyboard placement at all (open since R11).
-7. **No hover feedback.** Pointing at a tower changed nothing but the OS cursor, so clicking one
-   felt like a lottery (open since R20).
-8. **"Not enough shells" answered in the wrong place.** One small amber word over the sand, while
-   your eyes are on the shell counter.
-9. **The camera sat perfectly still at the wave start**, the most important moment in the game,
-   while foes crawled in behind a wall of HUD text.
-10. **The menu poster and the island overlapped** — the PLAY button sat on the beach and the key
-    pills crossed the palm line.
+## Round 22 (this round) — ART DIRECTION: kill the flat, grey, placeholder look
+### The 10 worst things seen at the start of the round (menu -> build -> wave -> board -> win)
+1. **No atmosphere at all.** The sea haze only started at d=52, past the far edge of the play
+   frame, so every pixel of open water was the same saturated azure. The island read as a cookie
+   on a flat blue table with no depth, and the frame had no light direction.
+2. **The sand rendered as one flat pale-yellow value.** `sandTexture()` repeated **52x** across a
+   23-unit island = one 512px tile per 0.44 world units. At the play camera that is sub-pixel, so
+   every speckle, ripple and blotch averaged away. The single biggest reason the beach looked like
+   paper, and it had been "fixed" three times with vertex-colour tricks instead.
+3. **The lighting had no warm/cool split.** Neutral-white key + pale-cyan fill = every sunlit
+   surface came out the same milky cream; only the shadows had colour.
+4. **The castle was white plastic.** The one object the game is about was the least interesting
+   thing on the beach — a porcelain wedding cake with cyan piping.
+5. **Burrows were fat dark-brown DONUTS** on pale sand: the highest-contrast shape in the frame,
+   reading as potholes or blobs of chocolate.
+6. **A perfect lit ring circled the island.** The dune belt was a ring of *constant* width, which
+   drew a smooth artificial ridge you could see from space, right across the build area.
+7. **Two different UIs on one screen.** Goal chips were cold teal glass and the Tide Shop was a
+   navy slab with ice-blue cards, sitting next to a board of warm cream beach cards. The shop and
+   chips read as debug panels.
+8. **Locked tower cards were flat grey slabs** with a cramped grey `B3` badge — half the build bar
+   looked unrendered rather than locked.
+9. **Every boulder was the identical cool grey**, which under a cyan fill read as grey placeholder
+   stones dropped on a tropical beach.
+10. **The surf lace stacked into a solid white plastic crust** around the whole island (worst on
+    the far shore, a blob of toothpaste), and the CSS vignette had a visible elliptical edge.
 
 ### What changed
-- **WORN SAND LANES (new system).** Every burrow now leaves a trail of packed, damp footprints
-  running to the keep: one `InstancedMesh` (max 560, one draw call), positions baked at level
-  start with a sine wiggle so they do not read as ruler lines. This is the single biggest
-  readability change in the game — you can now plan a wall line before the wave fires, and
-  Endless Tide with 7 burrows looks like a real crab runway.
-- **Pads rebuilt as sand, not targets.** A damp-sand imprint, a lighter packed centre and a pale
-  wind-blown lip; the amber rim only appears when a card is actually in your hand. Contrast now
-  comes from the dark imprint against pale sand instead of a neon ring, so they read without
-  shouting. A new per-pad `hi` value eases in/out (12/s), which is what makes the next two
-  features possible.
-- **Snap + hover.** With a card in hand the build point snaps to the nearest FREE pad within 2.4m
-  in both `pointermove` and `pointerdown`, so the ghost and the click always agree; the cursor
-  becomes `copy` over a pad. With no card in hand the pad under the cursor still lights up, and a
-  tower under the cursor gets a warm range ring (`hoverRing`) before you click it.
-- **Keyboard placement.** Arrow keys step the build cursor around the pad ring (scored by screen
- -space progress along the arrow, sideways drift penalised), Enter buys. Listed on the menu and
-  in the in-game hint.
-- **HUD stack fixed.** `#foes` 58 / `#msg` 84 (now a compact glass pill, 20px) / `#bossbar` 118 /
-  `#sub` 160 (max 560px, wraps). Nothing overlaps, the island keeps its top third. "X BUILT" is a
-  left-column toast now, not a banner.
-- **Damage numbers**: base 19 -> 24px, stroke 4.5 -> 3.4px, big hits 1.35x. Readable at a glance.
-- **Camera glance.** `camGlance(x,z,amt,dur)` biases the focus drift toward the burrows a wave is
-  actually coming out of (read from the spawn queue) for 1.25s, easing out over the last .45s.
-  Strong enough to notice, weak enough (still clamped through the existing 2.2-unit drift limit)
-  that the island never swims.
-- **Money denial** now shakes and reddens the shell counter itself (`#shellbox.deny`) and says
-  "NEED n MORE" — the shortfall, not the price.
-- **Menu**: title 66 -> 54px, tighter rhythm, camera d 42 -> 43 with view-lift -116 -> -152, so
-  the poster and the island no longer touch.
-- Wall tower panel no longer prints "HP 280 / 280" twice.
-- Verified headless with real input: menu -> board -> beach 1 (mouse clicks snap onto pads and
-  place) -> wave at 1x with readable damage numbers -> draft -> BEACH HELD 3 stars GOLD ->
-  Retry; endless tide with 7 burrows; beach 13 mid-fight; pause/resume; lose card.
-  **Zero console errors, 60 fps, 219-535 draw calls.**
+- **AERIAL PERSPECTIVE (sea shader).** Haze is now `pow(smoothstep(24,124,d),1.25)` at 94% toward
+  a warmer horizon colour, plus a warm sun-side horizon bloom and a cool lift on the true
+  distance. The water finally has a value range and the frame has air in it. The depth ramp was
+  re-stopped: brighter, wider turquoise shelf, navy pushed out past d=20.
+- **SAND RESOLVES.** Repeat 52 -> **13** (one tile ~1.7 m), bump 0.85 -> 0.42, roughness .95 ->
+  .93, envMapIntensity .06 -> .16; the texture itself got two stronger low-frequency blotch layers
+  and twice the wind ripples. Grain, ripples and shell flecks now read at every zoom, at any
+  camera distance — no other change to the island was needed.
+- **LIGHT GRADE.** Key 0xfff0cd @3.25, hemi 0x6fc8f0/0xd89a4e @.34, rim 0x7fd8ff @.42, bounce
+  0xffb060. Sun side is gold, shadow side is blue.
+- **CASTLE IS A SANDCASTLE.** Coarser sand map + bump on all three tiers, warmer values
+  (0xfff3da / 0xefd49b / 0xb2814a) and a deeper, glossier teal trim.
+- **BURROWS.** Shaft narrowed .66 -> .52 and sunk, mound widened to 1.62 and lightened to match
+  the beach, lip warmed, plus a pale blown-sand collar so the mound blends in. It reads as a heap
+  of sand with a slit, which is what it is.
+- **DUNE BELT WANDERS.** Belt centre now follows `cr - 1.30 - .80 sin(2.7a) - .45 sin(5.3a) -
+  .30 sin(8.1a)`, so the dunes come and go instead of forming a moat ring.
+- **HUD ONE PALETTE.** Goal chips are cream driftwood plaques with a coloured spine (gold on
+  track / green banked / coral lost); Tide Shop is the same cream with a cool pearl counter;
+  locked cards are sun-bleached with a `BEACH n` pill instead of a grey slab.
+- **DECOR.** Boulders get per-instance colour (sandstone / coral / olive). Surf lace dropped to
+  .80/.26 so the coast is surf, not a plastic crust. Vignette ellipse widened and softened.
 
-### Still weak (honest list for round 22)
-- **Draw calls are still unbounded and uninstanced.** 535 on beach 13 mid-wave. The lanes are
-  instanced; the decor (grass, rocks, shells, starfish), the burrow clods and every tower/foe
-  body are still individual meshes. This is the last big architectural gap.
-- **The leech still reads as an egg.** Pale ovals with no segments, no wet trail decal. The squid
-  is still a lump too. Auras say what they do; the bodies do not.
-- **The paths are geometry-free** — they do not react to anything. Enemies do not actually walk
-  the lanes (they beeline, and walls reroute them), so on a beach where you wall the lane the
-  trail is a lie. A cheap fix would be to fade a lane segment when a wall blocks it.
-- **No countdown ring on the tower itself** for an ink jam (only drips), and towers have no
-  level pips readable from the play camera.
-- **Draft cards still have no rarity and no stack count**; picking the same perk twice gives no
-  hint. The draft scrim is still too weak — world-space float text bleeds through the title.
-- **The win confetti still reads small** from the end camera (0.24-unit chunks at 35 units).
-- **Pearl economy still untested** past a handful of clears; MOON TIDE at 70 is a guess.
-- **Difficulty is hand-tuned per beach**; Endless scales HP linearly, so a strong build faces no
-  ceiling and there is no optional-hard mode.
-- The ambience never changes with the fight, and the locked beach cards still put the lock glyph
-  on its own cramped line.
+### Still weak (honest list for round 23)
+- **The far shore still has a visible pale band** where the dune belt meets the flat interior.
+  Softer than R21 but not gone; it needs a noise-driven, angle-varying *colour* break, not just
+  height.
+- **Crabs are still bright salmon blobs.** They are the most saturated thing on the beach and have
+  no shell shading, no leg articulation and no wet highlight. The leech still reads as an egg,
+  the squid still a lump.
+- **Towers are tiny blue buckets on pale discs.** At the fit distance you cannot read what a tower
+  is; the pedestal disc is still brighter than the sand it sits on.
+- **Damage numbers still collide.** Two hits on one foe stack into an unreadable pile; there is no
+  per-source colour and no crit size step.
+- **The win confetti is still tiny** (0.24-unit chunks at 35 units) and lands off the top of the
+  frame on the end camera.
+- **Draw calls are still unbounded** (decor is instanced, but every tower/foe body is individual).
+- **No post-processing at all** — no bloom on the sun glitter or the tower beams, no depth fade.
+  A cheap bloom would pay for itself now that the sea has highlights.
+- **Menu still uses a heavy dark scrim** over a now much brighter island; the poster and the
+  beach are fighting again.
+- Difficulty is still hand-tuned per beach; Endless scales HP linearly with no ceiling.
