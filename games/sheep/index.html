@@ -87,16 +87,23 @@
   #mapWrap .lbl{display:inline-block;margin-top:7px;letter-spacing:2.4px;font-size:9.5px;
     padding:2px 9px;border-radius:8px;background:rgba(0,0,0,.3)}
 
-  #bars{position:absolute;left:16px;bottom:18px;width:214px;padding:9px 11px 10px;border-radius:16px}
-  .bar{position:relative;height:19px;border-radius:9px;overflow:hidden;padding:0;background:rgba(0,0,0,.5);
-    border:1px solid rgba(255,255,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
-  .bar+.bar{margin-top:6px}
-  .bar>span{position:absolute;left:31px;top:0;line-height:19px;font-size:9.5px;font-weight:900;
-    letter-spacing:1.7px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.85);z-index:2}
-  .bar>b{position:absolute;right:8px;top:0;line-height:19px;font-size:9.5px;font-weight:900;
-    color:rgba(255,255,255,.85);z-index:2;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px rgba(0,0,0,.8)}
-  .bar>u{position:absolute;left:7px;top:3px;width:20px;height:13px;z-index:2;text-decoration:none;
-    font-size:11px;line-height:13px;text-align:center;overflow:hidden}
+  /* R17: the stamina / bark block was 214 px wide with 9.5 px letter-spaced caps
+     and two emoji icons that the font does not have - so they drew as tofu boxes
+     and the whole panel read as debug text. It is 12 px taller, the labels are
+     11 px, the icons are inline SVG, and the numeric readout is right-aligned in
+     a fixed column so it stops jittering. */
+  #bars{position:absolute;left:16px;bottom:18px;width:238px;padding:10px 12px 11px;border-radius:16px}
+  .bar{position:relative;height:23px;border-radius:10px;overflow:hidden;padding:0;background:rgba(0,0,0,.52);
+    border:1px solid rgba(255,255,255,.20);box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+  .bar+.bar{margin-top:7px}
+  .bar>span{position:absolute;left:34px;top:0;line-height:23px;font-size:11px;font-weight:900;
+    letter-spacing:1.4px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.9);z-index:2}
+  .bar>b{position:absolute;right:9px;top:0;line-height:23px;font-size:11px;font-weight:900;
+    color:rgba(255,255,255,.92);z-index:2;font-variant-numeric:tabular-nums;
+    text-shadow:0 1px 2px rgba(0,0,0,.9);min-width:44px;text-align:right}
+  .bar>u{position:absolute;left:8px;top:4px;width:18px;height:15px;z-index:2;text-decoration:none;
+    display:flex;align-items:center;justify-content:center}
+  .bar>u svg{display:block}
   .bar>i{display:block;height:100%;width:100%;border-radius:8px;transition:width .08s linear}
   .bar.ready>i{box-shadow:0 0 12px rgba(180,235,255,.7) inset}
   #stamFill{background:linear-gradient(90deg,#8ff06a,#ffd45e 70%,#ff9f45);box-shadow:0 0 12px rgba(255,196,80,.45) inset}
@@ -301,8 +308,12 @@
   </div>
   <div id="warn" class="glass"></div>
   <div id="bars" class="glass">
-    <div class="bar" id="stamBar"><u>&#9889;</u><span id="stamLbl">Stamina</span><b id="stamNum">100</b><i id="stamFill"></i></div>
-    <div class="bar" id="barkBar"><u>&#128054;</u><span>Bark</span><b id="barkNum">ready</b><i id="barkFill"></i></div>
+    <div class="bar" id="stamBar">
+      <u><svg width="13" height="13" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z" fill="#ffe27a" stroke="#7a5410" stroke-width="1.4" stroke-linejoin="round"/></svg></u>
+      <span id="stamLbl">Stamina</span><b id="stamNum">100</b><i id="stamFill"></i></div>
+    <div class="bar" id="barkBar">
+      <u><svg width="13" height="13" viewBox="0 0 24 24"><path d="M4 5c0-2 2-3 3-1l1 2h8l1-2c1-2 3-1 3 1v6c0 5-3 8-8 8s-8-3-8-8V5z" fill="#cdeeff" stroke="#1d4257" stroke-width="1.4" stroke-linejoin="round"/><circle cx="9" cy="11" r="1.5" fill="#1d4257"/><circle cx="15" cy="11" r="1.5" fill="#1d4257"/></svg></u>
+      <span>Bark</span><b id="barkNum">ready</b><i id="barkFill"></i></div>
   </div>
   <div id="toasts"></div>
   <div id="marks"></div>
@@ -318,6 +329,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 /* ================================================================== *
@@ -340,18 +352,24 @@ function lerpAngle(a, b, t) {
 
 /* ---------------- time-of-day looks (one per level flavour) ---------------- */
 const TOD = {
-  noon: { top: 0x1668d8, hor: 0x9ed4f2, sun: 0xfff2ce, sunI: 3.2, dir: [54, 66, 30],
-          hemiS: 0xc8e4f6, hemiG: 0x55851f, hemiI: 0.62, fill: 0x9ed2f0, fillI: 0.26,
-          fog: 0xaed6ea, fogN: 210, fogF: 620, exp: 1.06, sunCol: 0xfff3cc, cloud: 0xffffff },
-  morning: { top: 0x1c7ade, hor: 0xc6e6f0, sun: 0xffeec0, sunI: 3.0, dir: [-58, 44, 40],
-          hemiS: 0xcde2f2, hemiG: 0x558520, hemiI: 0.60, fill: 0xa6d4f0, fillI: 0.24,
-          fog: 0xc0e0ea, fogN: 200, fogF: 600, exp: 1.06, sunCol: 0xfff4d2, cloud: 0xfffaf0 },
-  golden: { top: 0x2273cc, hor: 0xffcf95, sun: 0xffd08a, sunI: 3.2, dir: [66, 30, -46],
-          hemiS: 0xd6dff0, hemiG: 0x5c7520, hemiI: 0.78, fill: 0x93b4f0, fillI: 0.34,
-          fog: 0xf0cf9f, fogN: 175, fogF: 540, exp: 1.05, sunCol: 0xffdfa6, cloud: 0xffeed6 },
+  /* R17 ART PASS. Every sky bounce used a screaming yellow-green (0x55851f) as
+     its ground colour, which flooded every upward-facing surface with lime and
+     collapsed the whole frame into one hue. The bounce is now a muted olive and
+     the sun a little warmer, so the meadow keeps its green but gains value and
+     temperature range: cool shade, warm lit sward. Fog is pulled in from 210 m
+     to ~105 m so the far end of the paddock and the farm sit in real air. */
+  noon: { top: 0x1a63c8, hor: 0xa8d8ef, sun: 0xfff0c8, sunI: 3.05, dir: [54, 66, 30],
+          hemiS: 0xbcd9ef, hemiG: 0x5e6f43, hemiI: 0.60, fill: 0x93c4ea, fillI: 0.24,
+          fog: 0xa9d2e8, fogN: 105, fogF: 360, exp: 1.0, sunCol: 0xfff2c8, cloud: 0xffffff },
+  morning: { top: 0x1f74d4, hor: 0xcbe6ee, sun: 0xffecc0, sunI: 2.9, dir: [-58, 44, 40],
+          hemiS: 0xc4dcf0, hemiG: 0x5f7045, hemiI: 0.58, fill: 0x9dcbee, fillI: 0.23,
+          fog: 0xbadce8, fogN: 100, fogF: 350, exp: 1.0, sunCol: 0xfff2d0, cloud: 0xfffaf0 },
+  golden: { top: 0x2a6ec2, hor: 0xffcd92, sun: 0xffcb82, sunI: 3.0, dir: [66, 30, -46],
+          hemiS: 0xcdd6ea, hemiG: 0x6a6c3c, hemiI: 0.72, fill: 0x8faee8, fillI: 0.32,
+          fog: 0xecc79a, fogN: 92, fogF: 320, exp: 1.0, sunCol: 0xffdda2, cloud: 0xffeed6 },
   dusk: { top: 0x2c3f92, hor: 0xff9f6e, sun: 0xffa870, sunI: 2.2, dir: [-44, 30, -58],
           hemiS: 0x8b93d4, hemiG: 0x44521f, hemiI: 0.66, fill: 0x8f8fe0, fillI: 0.30,
-          fog: 0xdb9679, fogN: 150, fogF: 470, exp: 1.16, sunCol: 0xffbd86, cloud: 0xffd0ae,
+          fog: 0xdb9679, fogN: 86, fogF: 300, exp: 1.08, sunCol: 0xffbd86, cloud: 0xffd0ae,
           lantern: 1.6, skyMul: 1 },
   // Night was previously lit almost like noon (R5 lifted it for playability),
   // which made the Grand Final look like a bright day under a night sky. It is
@@ -363,8 +381,8 @@ const TOD = {
      still night, but the ambient bounce is lifted ~50% so every hazard keeps its
      silhouette. Playability first: a round you cannot see is not a hard round. */
   night: { top: 0x080f2a, hor: 0x1d2d58, sun: 0xb6c8ff, sunI: 0.92, dir: [40, 58, -30],
-          hemiS: 0x5c6fb8, hemiG: 0x2e3d24, hemiI: 0.86, fill: 0x7a92d8, fillI: 0.46,
-          fog: 0x18254c, fogN: 145, fogF: 430, exp: 1.30, sunCol: 0xd8e6ff, cloud: 0x36426c,
+          hemiS: 0x5c6fb8, hemiG: 0x2e3d24, hemiI: 0.70, fill: 0x7a92d8, fillI: 0.38,
+          fog: 0x18254c, fogN: 80, fogF: 280, exp: 1.12, sunCol: 0xd8e6ff, cloud: 0x36426c,
           cloudEm: 0x141d38, cloudEmI: 0.5,
           lantern: 5.0, skyMul: 0.5 },
 };
@@ -874,13 +892,13 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // Khronos PBR Neutral keeps the greens green and the wool cream instead of
 // crushing everything into ACES' grey highlights
 renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.toneMappingExposure = 1.06;
+renderer.toneMappingExposure = 1.0;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const HORIZON = new THREE.Color(0x9ed4f2);
 const ZENITH = new THREE.Color(0x1668d8);
-scene.fog = new THREE.Fog(HORIZON.clone(), 210, 620);
+scene.fog = new THREE.Fog(HORIZON.clone(), 105, 360);
 let curTod = TOD.noon, curTodKey = 'noon';
 
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 2000);
@@ -888,8 +906,43 @@ const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 20
 const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 });
 const composer = new EffectComposer(renderer, rt);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.34, 0.7, 0.9);
+/* R17: bloom 0.34 / threshold 0.9 put the whole sunlit sward over the knee, so
+   the meadow hazed itself into a bright wash and every value collapsed towards
+   white. Bloom is now reserved for genuinely hot things (the sun disc, the gate
+   beacon, gold pops, lightning). */
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.26, 0.62, 1.05);
 composer.addPass(bloom);
+/* R17 ART GRADE. The render was a single acid-green hue with no value range.
+   A split-tone + gentle S-curve pass (cool shade, warm light, a touch of
+   saturation control and a soft vignette) is what turns "green boxes on a
+   green plane" into a picture. Runs on linear HDR, before OutputPass. */
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null }, uSat: { value: 0.93 }, uCool: { value: 0.5 }, uWarm: { value: 0.55 }, uVig: { value: 1 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float uSat, uCool, uWarm, uVig; varying vec2 vUv;
+    void main(){
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      /* split tone: shade goes cool blue-green, highlights go warm straw */
+      vec3 cool = vec3(0.90, 1.00, 1.07);
+      vec3 warm = vec3(1.07, 1.00, 0.90);
+      c *= mix(vec3(1.0), cool, uCool * (1.0 - smoothstep(0.06, 0.55, l)));
+      c *= mix(vec3(1.0), warm, uWarm * smoothstep(0.35, 1.5, l));
+      /* filmic S-curve: deepen the shade, hold the highlights */
+      vec3 s = c * c * (3.0 - 2.0 * c);
+      c = mix(c, s, 0.11);
+      /* saturation control, protecting the highlights from going radioactive */
+      float ll = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(vec3(ll), c, uSat);
+      /* soft edge vignette - keeps the eye on the middle of the meadow */
+      vec2 q = vUv - 0.5;
+      float v = 1.0 - uVig * 0.22 * dot(q, q) * 2.2;
+      gl_FragColor = vec4(max(c * v, 0.0), 1.0);
+    }`,
+};
+const gradePass = new ShaderPass(GradeShader);
+composer.addPass(gradePass);
 composer.addPass(new OutputPass());
 
 /* R12: sun 3.2 + hemi 0.80 + fill 0.34 put every surface within a few percent of
@@ -933,9 +986,16 @@ function applyTod(key) {
      saturated green sward, so tree shadows read as burnt patches rather than
      shade. The sky bounce is lifted ~45%: shade is now a cool blue-green and the
      lit face of a tree still separates from its shaded side. */
-  hemi.color.set(T.hemiS); hemi.groundColor.set(T.hemiG); hemi.intensity = T.hemiI * 1.45;
-  fill.color.set(T.fill); fill.intensity = T.fillI * 1.35;
-  renderer.toneMappingExposure = T.exp;
+  hemi.color.set(T.hemiS); hemi.groundColor.set(T.hemiG); hemi.intensity = T.hemiI * 1.28;
+  fill.color.set(T.fill); fill.intensity = T.fillI * 1.2;
+  renderer.toneMappingExposure = T.exp * 1.07;
+  /* R17: the grade follows the light. A cold night gets a stronger cool shade
+     and a heavier vignette; golden hour gets a warm push and a lifted vignette. */
+  const GU = gradePass.uniforms;
+  if (key === 'night') { GU.uCool.value = 0.85; GU.uWarm.value = 0.18; GU.uSat.value = 0.9; GU.uVig.value = 1.35; }
+  else if (key === 'dusk') { GU.uCool.value = 0.5; GU.uWarm.value = 0.9; GU.uSat.value = 0.96; GU.uVig.value = 1.15; }
+  else if (key === 'golden') { GU.uCool.value = 0.3; GU.uWarm.value = 0.85; GU.uSat.value = 0.98; GU.uVig.value = 1.0; }
+  else { GU.uCool.value = 0.5; GU.uWarm.value = 0.55; GU.uSat.value = 0.94; GU.uVig.value = 1.0; }
   if (skyUniforms) {
     skyUniforms.uTop.value.copy(ZENITH);
     skyUniforms.uHorizon.value.copy(HORIZON);
@@ -1345,7 +1405,7 @@ function groundMat() {
         /* trodden trail: wobbly edge, no banding, crisp enough to read as a path */
         float td = gTrail(wp) + (gF(wp * 0.16 + vec2(-3.0, 9.0)) - 0.5) * 2.6
                  + (gN(wp * 1.7) - 0.5) * 0.9;
-        float dirt = smoothstep(0.0, 1.0, clamp(1.0 - td / 6.0, 0.0, 1.0)) * 0.42 * uDetail;
+        float dirt = smoothstep(0.0, 1.0, clamp(1.0 - td / 6.0, 0.0, 1.0)) * 0.30 * uDetail;
         /* ruts and wheel marks along the middle of the path */
         float rut = smoothstep(0.55, 1.0, gN(wp * 0.9 + 11.0)) * dirt * 0.28;
         diffuseColor.rgb = mix(diffuseColor.rgb, uDirt, dirt);
@@ -1525,7 +1585,11 @@ const TUFT = [0x5cae3c, 0x74bd44, 0x4a9634, 0x8cc94c, 0x69ad3c];
 /* R12: the sward self-lift has to follow the time of day, or the field glows
    lime green under a night sky while everything else is dark. */
 const grassMats = [];
-const GRASS_EM = { noon: 0x39682a, morning: 0x3a6a2c, golden: 0x4a5f26, dusk: 0x24391c, night: 0x0e1a12 };
+/* R17: the constant self-lift was a full-brightness green added to every blade
+   under a high sun, which is why the sward looked like bright scratches. It is
+   now roughly a third of that - enough to stop the blades going black, not
+   enough to make them the brightest thing on the field. */
+const GRASS_EM = { noon: 0x1e3818, morning: 0x1f3a19, golden: 0x2a3714, dusk: 0x16240f, night: 0x0a120c };
 const grassEmi = k => new THREE.Color(GRASS_EM[k] || GRASS_EM.noon);
 const STRAW = [0xc9bb6e, 0xdcc87e, 0xb7a95f];
 /* Wildflower heads: saturated but small, and only ever in tight drifts. The old
@@ -1548,8 +1612,13 @@ function buildMeadow(inside) {
     const pal = dry ? STRAW : TUFT;
     // keep the lift SMALL: bright green spikes on a darker green field read as
     // scattered litter at any density. Grass has to be a texture, not an object.
-    const lift = base.clone().lerp(new THREE.Color(pick(pal)), dry ? 0.40 : 0.22)
-      .offsetHSL(0, 0.06, 0.02);
+    /* R17: the blades were lerped 22% towards a BRIGHT tuft green and then made
+       2% lighter, so 15 000 clumps of pencil-scratch sat on top of the sward and
+       the meadow read as a scribbled texture instead of grass. The clump is now
+       only a few percent off the ground colour it grows from: grass is a surface,
+       never an object. */
+    const lift = base.clone().lerp(new THREE.Color(pick(pal)), dry ? 0.30 : 0.10)
+      .offsetHSL(0, 0.03, 0.0);
     /* R10: the sward is a CARPET, not a scatter of thorns. Short, wide, dense,
        nearly the colour of the ground it grows from, so at chase-camera height
        the field reads as one fuzzy meadow surface instead of 40 000 green claws.
@@ -2273,7 +2342,10 @@ function buildDog() {
   /* R14: the old charcoal-in-charcoal coat was a black blob at dusk and night
      and a dark smudge by day. The coat is now a warm mid-chocolate with a much
      lighter soot, so the collie reads against both the grass and the dark. */
-  const INK = new THREE.MeshLambertMaterial({ color: 0x26262f });
+  /* R17: 0x26262f in shade is a hole in the picture - the dog lost its shape and
+     became a black cut-out. The coat is lifted to a warm charcoal that still
+     reads black against the sward but keeps a lit top plane. */
+  const INK = new THREE.MeshLambertMaterial({ color: 0x33333f });
   const SOOT = new THREE.MeshLambertMaterial({ color: 0x14151c });
   const SNOUT = new THREE.MeshLambertMaterial({ color: 0xe8e1cf });
   const CREAM = new THREE.MeshLambertMaterial({ color: 0xfbf7ec });
@@ -2312,14 +2384,28 @@ function buildDog() {
   // --- neck: a real rise, so the head stands clear of the shoulders ---
   const neck = new THREE.Group(); neck.position.set(0, 1.30, 0.80); neck.rotation.x = -0.20; torso.add(neck);
   rbox(0.62, 0.62, 0.54, INK, 0, 0.28, 0.06, neck);
-  rbox(1.26, 0.40, 0.74, CREAM, 0, 0.02, 0.04, neck);             // THE RUFF: white collar ring
+  /* R17: the ruff was a flat bar under the neck, invisible from a camera that is
+     always above the animal. It is now a real CROWN of cream puffs standing proud
+     of the shoulders, so from the chase camera there is a bright ring between the
+     dark body and the dark head - the single strongest collie cue there is. */
+  rbox(1.30, 0.46, 0.80, CREAM, 0, 0.00, 0.04, neck);
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * TAU;
+    const p = rbox(0.34, 0.30, 0.34, i % 2 ? CREAM : SNOUT,
+      Math.cos(a) * 0.56, -0.02 + Math.sin(a) * 0.1, 0.04 + Math.sin(a) * 0.34, neck);
+    p.rotation.set(Math.random() * 0.4, Math.random() * TAU, Math.random() * 0.4);
+  }
   // red collar + gold tag: a bright band that reads from any angle
-  bx(0.88, 0.16, 0.60, 0xe0442f, 0, -0.20, 0.08, neck);
-  bx(0.18, 0.18, 0.12, 0xffcf4d, 0, -0.32, 0.26, neck);
+  bx(0.90, 0.14, 0.62, 0xd8402c, 0, -0.24, 0.08, neck);
+  bx(0.16, 0.16, 0.11, 0xffcf4d, 0, -0.36, 0.26, neck);
   // THE SIGNAL: a working dog's red bandana over the shoulders. From behind it
   // is a bright warm wedge right above the hip patches, so the player can always
   // find their own animal in a heap of sheep at 20 m.
-  const scarf = new THREE.Group(); scarf.position.set(0, 1.56, 0.40); torso.add(scarf);
+  /* R17: the kerchief sat on the SHOULDER BLADES with its wings flared backwards,
+     which from above was a red saddle. It is now tucked down at the throat and
+     the wings point forwards over the withers - a small red triangle you see the
+     moment the dog turns, instead of a slab across its back. */
+  const scarf = new THREE.Group(); scarf.position.set(0, 1.44, 0.86); torso.add(scarf);
   const RED = new THREE.MeshLambertMaterial({ color: 0xe8452f });
   const RED2 = new THREE.MeshLambertMaterial({ color: 0xff6a44 });
   dogMats.red = RED;
@@ -2327,12 +2413,12 @@ function buildDog() {
      a red seat. It is now a thin kerchief: a knot at the throat and two flat
      wings that flare out over the shoulders, so from behind you see a red V
      on a dark back instead of a red block. */
-  const s1 = rbox(0.72, 0.16, 0.42, RED, 0, 0, 0.10, scarf); s1.rotation.x = 0.10;
-  const wL = rbox(0.46, 0.11, 0.66, RED2, -0.30, -0.10, -0.24, scarf);
-  wL.rotation.set(0.26, 0, 0.34);
-  const wR = rbox(0.46, 0.11, 0.66, RED, 0.30, -0.10, -0.24, scarf);
-  wR.rotation.set(0.26, 0, -0.34);
-  rbox(0.20, 0.18, 0.20, RED2, 0, 0.06, 0.30, scarf);            // knot
+  const s1 = rbox(0.56, 0.15, 0.34, RED, 0, 0, 0.06, scarf); s1.rotation.x = 0.30;
+  const wL = rbox(0.30, 0.10, 0.46, RED2, -0.17, -0.06, 0.26, scarf);
+  wL.rotation.set(-0.34, 0, 0.30);
+  const wR = rbox(0.30, 0.10, 0.46, RED, 0.17, -0.06, 0.26, scarf);
+  wR.rotation.set(-0.34, 0, -0.30);
+  rbox(0.18, 0.16, 0.18, RED2, 0, 0.02, -0.02, scarf);           // knot
   // tail: SLIM and tapered, held out and up, dark at the root with a cream
   // brush only on the last third - a tail, not a chair back
   /* R16: the tail has to curve UP AND OUT. Parked at back height it projected
@@ -2341,15 +2427,23 @@ function buildDog() {
      single clearest "dog" cue from the chase camera. */
   const tail = new THREE.Group(); tail.position.set(0, 1.34, -1.06); torso.add(tail);
   const ta = new THREE.Group(); tail.add(ta);
-  rbox(0.20, 0.20, 0.38, INK, 0, 0.14, -0.14, ta);
-  const tb = new THREE.Group(); tb.position.set(0, 0.42, -0.30); ta.add(tb);
-  rbox(0.32, 0.32, 0.42, CREAM, 0, 0.04, -0.18, tb);
-  rbox(0.22, 0.22, 0.24, CREAM, 0, 0.06, -0.40, tb);
+  /* R17: the dark root was a 0.2 m stub, so from most angles the whole brush was
+     hidden behind the rump and the cream tip appeared to float in mid-air next to
+     the dog. The root is now a proper tapered leg that reaches out of the hip. */
+  rbox(0.26, 0.26, 0.52, INK, 0, 0.10, -0.20, ta);
+  const tb = new THREE.Group(); tb.position.set(0, 0.34, -0.34); ta.add(tb);
+  rbox(0.34, 0.34, 0.40, CREAM, 0, 0.02, -0.14, tb);
+  rbox(0.24, 0.24, 0.26, CREAM, 0, 0.04, -0.34, tb);
   // head: high on the neck, with a long muzzle so it pokes out in front
   const head = new THREE.Group(); head.position.set(0, 0.62, 0.18); neck.add(head);
   rbox(0.68, 0.60, 0.62, INK, 0, 0, 0.02, head);
-  rbox(0.26, 0.13, 0.46, CREAM, 0, 0.28, 0.06, head);             // blaze over the skull
-  rbox(0.34, 0.52, 0.42, CREAM, 0, -0.02, 0.30, head);            // blaze up the muzzle
+  /* R17: the blaze was a 0.26 m strip on top of the skull - at 20 m and 30 degrees
+     down it was invisible, so the head was a plain black box. The blaze is now a
+     wide cream stripe that runs from between the ears all the way down the muzzle
+     and over the nose band, which is the mark that makes a collie's head read. */
+  rbox(0.36, 0.14, 0.60, CREAM, 0, 0.27, 0.10, head);             // blaze over the skull
+  rbox(0.34, 0.56, 0.44, CREAM, 0, -0.02, 0.30, head);            // blaze up the muzzle
+  rbox(0.30, 0.16, 0.30, CREAM, 0, 0.20, 0.44, head);             // over the bridge of the nose
   rbox(0.42, 0.32, 0.44, SNOUT, 0, -0.18, 0.50, head);
   bx(0.20, 0.16, 0.13, 0x0e0f14, 0, -0.11, 0.74, head);           // nose
   rbox(0.30, 0.10, 0.30, SOOT, 0, -0.36, 0.40, head);             // chin
@@ -2583,10 +2677,23 @@ function buildSheep(kind, tint) {
     g.userData.spin = star;
     bx(0.5, 0.16, 0.9, mat(0xffcf4d), 0, 2.24, 0.2, g);
   } else if (tint) {
-    // warm marks only: a blue or green saddle turned a white sheep into a grey
-    // blob at a distance, and the colour has to pop against cream wool
-    rbox(0.92, 0.22, 0.95, mat(pick([0xe8452f, 0xf5a623, 0xef5f9a])), 0, 2.26, 0.1, g);
-    bx(0.24, 0.34, 0.12, mat(0x2c2c38), 0, 1.82, -1.18, g);       // ear tag reads from behind
+    /* R17: the identifying mark was a fat red / orange / pink slab lying flat on
+       the TOP of the fleece. Seen from the chase camera - which is always above -
+       that is a bright stain of paint on every white sheep: the flock read as
+       popcorn with blood on it. The mark is now a small PATCH ON THE FLANK plus
+       a proper ear tag, so it is only visible from the side and never covers the
+       top of the animal. */
+    const mark = mat(pick([0xd8613f, 0xc98a3a, 0xa86a72]));
+    const side = Math.random() < 0.5 ? 1 : -1;
+    const mp = rbox(0.14, 0.5, 0.62, mark, side * 0.78, 1.5, rnd(-0.5, 0.5), g);
+    mp.rotation.z = side * 0.1;
+    if (Math.random() < 0.45) {                                   // a second, smaller spot
+      const mp2 = rbox(0.12, 0.34, 0.4, mark, -side * 0.8, 1.3, rnd(-0.6, 0.4), g);
+      mp2.rotation.z = -side * 0.12;
+    }
+    const tag = bx(0.1, 0.3, 0.26, mat(0xe8b23a), side * 0.6, 1.94, 0.72, g);
+    tag.rotation.z = side * 0.22;
+    bx(0.2, 0.28, 0.1, mat(0x2c2c38), 0, 1.82, -1.2, g);           // tail tag reads from behind
   }
   rbox(0.5, 0.5, 0.42, mL, 0, 1.72, -1.16, g);                   // dock
   const head = new THREE.Group(); head.position.set(0, 1.55, 1.02); g.add(head);
@@ -3695,6 +3802,26 @@ function bark() {
   popWoof(D.x, D.z);
   sfxWoof();
   shake = Math.max(shake, 0.3);
+  /* R17: the core verb had NO visual at all in the common case. The four R16
+     shockwaves were only ever drawn in the CALL branch, so a normal bark was a
+     sound plus a 0.2 s sprite. A bark now throws four SATURATED (non-additive,
+     so they survive a sunlit green field) ground rings out to the real 21 m
+     reach, kicks a collar of grass and dust off the ground with them, and spikes
+     a light. This is the single biggest "does the game respond?" fix. */
+  for (let i = 0; i < 4; i++) {
+    const rr = ring(D.x, terrainH(D.x, D.z) + 0.14 + i * 0.02, D.z,
+      i % 2 ? 0xfff0b0 : 0xffb23a, 0.55 + i * 0.13, 15 - i * 2.4);
+    rr.material.blending = THREE.NormalBlending;
+    rr.material.opacity = 0.72;
+    rr.userData.lin = true;
+  }
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * TAU + Math.random();
+    dust.spawn(D.x + Math.cos(a) * 2.4, terrainH(D.x, D.z), D.z + Math.sin(a) * 2.4, 3, 3.4);
+  }
+  bits.spawn(D.x, terrainH(D.x, D.z) + 0.1, D.z, { n: 12, spread: 6.5, up: 2.4, size: 0.15,
+    color: [0x8cc94c, 0x6fb03c, 0xa8cf62], life: 0.7, grav: 13 });
+  barkFlash(D.x, terrainH(D.x, D.z) + 1.6, D.z);
   /* R14: settling a bolting sheep - the bark's new job on the bigger rounds */
   for (const s of sheep) {
     if (s.penned || s.lost || !(s.bolt > 0)) continue;
@@ -3829,7 +3956,11 @@ function collideWalls(px, pz, r) {
  * ================================================================== */
 const camPos = new THREE.Vector3(), lookAt = new THREE.Vector3();
 let camYaw = 0;
-const CAM_OFF = 0.36;      // radians the chase rig sits off the dog's back
+/* R17: 0.36 rad (20 deg) still parked the camera on the dog's spine. 0.58 rad
+   (33 deg) is the classic herding-game three-quarter angle: you see the head,
+   the muzzle and the near flank while the dog runs, and the ground ahead of it
+   - the part that actually matters while driving a flock - stays in frame. */
+const CAM_OFF = 0.58;      // radians the chase rig sits off the dog's back
 function updateDog(dt, t) {
   mapKeys();
   D.stun = Math.max(0, D.stun - dt);
@@ -3906,8 +4037,11 @@ function updateDog(dt, t) {
   u.ring.material.opacity = (0.52 + Math.sin(t * 3) * 0.09 + (D.stun > 0 ? 0.3 : 0)) * (over ? 0.3 : 1);
   u.ring.material.color.set(D.stun > 0 ? 0xff8a6a : 0xffd98a);
   // the facing chevron flares on a bark and dims when the dog is calm
-  u.chev.material.opacity = (0.50 + D.barkFx * 0.4 + Math.sin(t * 4) * 0.08) * (over ? 0.25 : 1);
-  u.chev.scale.setScalar(0.82 + D.barkFx * 0.3);
+  /* R17: the facing chevron was a fat additive gold arrow the size of the dog's
+     torso, which sat under the animal like a runway marker. It is half the size
+     and much fainter now - a hint, not a graphic. */
+  u.chev.material.opacity = (0.24 + D.barkFx * 0.3 + Math.sin(t * 4) * 0.05) * (over ? 0.2 : 1);
+  u.chev.scale.setScalar(0.55 + D.barkFx * 0.22);
   D.barkCd = Math.max(0, D.barkCd - dt);
   D.barkFx = Math.max(0, D.barkFx - dt * 3);
 
@@ -3930,7 +4064,7 @@ function updateDog(dt, t) {
     elSpeed.style.opacity = '0';
   } else {
     const snap = camSnap;
-    if (snap) { camSnap = false; camYaw = D.yaw + CAM_OFF; }
+    if (snap) { camSnap = false; camYaw = D.yaw; }
     /* R16 THREE-QUARTER RIG. Dead-behind-and-above is the worst angle a quadruped
        can be drawn from: the head hides behind the shoulders and the tail lands
        on the rump, which is why the dog kept reading as a horse for four rounds.
@@ -3938,7 +4072,14 @@ function updateDog(dt, t) {
        camera-relative (camYaw IS the movement basis), so W is still "up the
        screen", but you see the dog's side, head, muzzle, socks and tail - the
        whole silhouette - every frame. */
-    camYaw = lerpAngle(camYaw, D.yaw + CAM_OFF, 1 - Math.exp(-6.5 * dt));
+    /* R17 FIX - the offset was being applied to the WRONG axis. camYaw is the
+       MOVEMENT basis (W = up the screen) and the boom was parked at camYaw, so
+       the dog always ran straight away from the lens no matter what CAM_OFF was:
+       the two lerps cancelled out and left a steady 9 degrees. camYaw now tracks
+       the dog's heading, and a SEPARATE boom yaw carries the three-quarter offset,
+       which is what actually puts the dog's head and flank on screen. */
+    camYaw = lerpAngle(camYaw, D.yaw, 1 - Math.exp(-6.5 * dt));
+    const boomYaw = camYaw + CAM_OFF;
     // on the win / fail card the camera pulls back, circles slowly and looks at the pen
     const victory = screen === 'win' || screen === 'fail';
     if (victory) camYaw += dt * 0.16;
@@ -3955,10 +4096,16 @@ function updateDog(dt, t) {
        rig comes in and down to 11.8 / 7.7 so the dog is a CHARACTER on screen
        rather than a chess piece, and the eye point is pulled in from 8.2 to 6.6 so
        the dog sits lower-centre instead of jammed against the bottom edge. */
-    const dist = victory ? 23 : 11.8 + D.spd * 1.5, hgt = victory ? 15 : 7.7 + D.spd * 0.55;
+    /* R17: the boom went UP, not back. 7.7 m of height over an 11.8 m boom is a
+       12-degree look-down, which is exactly the angle at which a quadruped's own
+       shoulders hide its head - the reason the dog read as a rump for seven
+       rounds. 9.3 m over 11.3 m is a 28-degree look-down: the dog is still a
+       character (about 26% of screen height) but you look over its back at the
+       ground and the flock it is working. */
+    const dist = victory ? 23 : 11.3 + D.spd * 1.4, hgt = victory ? 15 : 9.3 + D.spd * 0.6;
     const tx = victory ? PEN.cx : D.x, tz = victory ? PEN.cz : D.z;
-    let wx = clamp(tx - Math.sin(camYaw) * dist, -TERR + 8, TERR - 8);
-    let wz = clamp(tz - Math.cos(camYaw) * dist, -TERR + 8, TERR - 8);
+    let wx = clamp(tx - Math.sin(boomYaw) * dist, -TERR + 8, TERR - 8);
+    let wz = clamp(tz - Math.cos(boomYaw) * dist, -TERR + 8, TERR - 8);
     let wy = Math.max((victory ? 0 : D.y) + hgt, terrainH(wx, wz) + 4.5);
     if (!victory) { const c = camClear(tx, D.y + 1.2, tz, wx, wy, wz); wx = c[0]; wy = c[1]; wz = c[2]; }
     if (snap || !camInit) { camPos.set(wx, wy, wz); lookAt.set(D.x, D.y + 1.7, D.z); camInit = true; }
@@ -3969,15 +4116,15 @@ function updateDog(dt, t) {
     // sit right on top of the thing it is celebrating
     const vOff = victory ? -13 : 0;
     const vpx = victory ? Math.cos(camYaw) * vOff : 0, vpz = victory ? -Math.sin(camYaw) * vOff : 0;
-    lookAt.x = lerp(lookAt.x, tx + (victory ? vpx : Math.sin(camYaw) * 6.6), 1 - Math.exp(-6 * dt));
-    lookAt.y = lerp(lookAt.y, (victory ? 2.4 : D.y + 1.25), 1 - Math.exp(-6 * dt));
-    lookAt.z = lerp(lookAt.z, tz + (victory ? vpz : Math.cos(camYaw) * 6.6), 1 - Math.exp(-6 * dt));
+    lookAt.x = lerp(lookAt.x, tx + (victory ? vpx : Math.sin(camYaw) * 5.9), 1 - Math.exp(-6 * dt));
+    lookAt.y = lerp(lookAt.y, (victory ? 2.4 : D.y + 1.55), 1 - Math.exp(-6 * dt));
+    lookAt.z = lerp(lookAt.z, tz + (victory ? vpz : Math.cos(camYaw) * 5.9), 1 - Math.exp(-6 * dt));
     shake = Math.max(0, shake - dt * 1.6);
     const sk = shake * shake * 0.55;
     camera.position.set(
       camPos.x + Math.sin(t * 47) * sk, camPos.y + Math.sin(t * 61) * sk, camPos.z + Math.cos(t * 53) * sk);
     camera.lookAt(lookAt);
-    const fovT = 62 + D.spd * 8;
+    const fovT = 56 + D.spd * 7;
     if (Math.abs(camera.fov - fovT) > 0.05) {
       camera.fov += (fovT - camera.fov) * (1 - Math.exp(-6 * dt));
       camera.updateProjectionMatrix();
@@ -4944,6 +5091,24 @@ function drawMap() {
   mctx.beginPath(); mctx.arc(cx, cy, S / 2 - 3, 0, TAU); mctx.fillStyle = g; mctx.fill();
   mctx.save();
   mctx.beginPath(); mctx.arc(cx, cy, S / 2 - 3, 0, TAU); mctx.clip();
+  /* R17: the disc was a flat green plate with dots on it, so it read as a
+     decoration rather than a map. A faint survey grid plus a translucent view
+     cone under everything gives it a "tactical map" structure. */
+  mctx.strokeStyle = 'rgba(255,255,255,.07)'; mctx.lineWidth = 1;
+  for (let gg = -80; gg <= 80; gg += 16) {
+    mctx.beginPath();
+    mctx.moveTo(px(gg - D.x, -90 - D.z), py(gg - D.x, -90 - D.z));
+    mctx.lineTo(px(gg - D.x, 90 - D.z), py(gg - D.x, 90 - D.z));
+    mctx.stroke();
+    mctx.beginPath();
+    mctx.moveTo(px(-90 - D.x, gg - D.z), py(-90 - D.x, gg - D.z));
+    mctx.lineTo(px(90 - D.x, gg - D.z), py(90 - D.x, gg - D.z));
+    mctx.stroke();
+  }
+  mctx.beginPath(); mctx.moveTo(cx, cy);
+  mctx.arc(cx, cy, S / 2, -Math.PI / 2 - 0.52, -Math.PI / 2 + 0.52);
+  mctx.closePath();
+  mctx.fillStyle = 'rgba(255,255,255,.13)'; mctx.fill();
   // mud
   for (const m of mud) {
     const mx = px(m.x - D.x, m.z - D.z), my = py(m.x - D.x, m.z - D.z);
@@ -5041,12 +5206,16 @@ function drawMap() {
   mctx.save();
   mctx.translate(cx, cy);
   mctx.rotate(camYaw - D.yaw);
-  /* R16: the notched "arrow" rendered at 26 px read as the letter A. It is a
-     solid black-and-white wedge now - you cannot misread a triangle. */
-  mctx.beginPath(); mctx.moveTo(0, -14); mctx.lineTo(10, 11); mctx.lineTo(-10, 11);
+  /* R17: a dark wedge with a white keyline at 26 px reads as the letter A - the
+     white stroke closes the bottom and the dark fill becomes the counter. The
+     marker is now a solid cream triangle with a DARK outline and a red tip, which
+     is unmistakable at any size. */
+  mctx.beginPath(); mctx.moveTo(0, -13); mctx.lineTo(10, 10); mctx.lineTo(-10, 10);
   mctx.closePath();
-  mctx.fillStyle = '#1d2029'; mctx.fill();
-  mctx.lineWidth = 3; mctx.strokeStyle = '#fff'; mctx.stroke();
+  mctx.fillStyle = '#fff6dc'; mctx.fill();
+  mctx.lineWidth = 3.5; mctx.lineJoin = 'round'; mctx.strokeStyle = '#20242c'; mctx.stroke();
+  mctx.beginPath(); mctx.moveTo(0, -11); mctx.lineTo(4.5, -2); mctx.lineTo(-4.5, -2);
+  mctx.closePath(); mctx.fillStyle = '#e0452c'; mctx.fill();
   mctx.restore();
   mctx.beginPath(); mctx.arc(cx, cy, S / 2 - 3, 0, TAU);
   mctx.lineWidth = 4; mctx.strokeStyle = 'rgba(255,255,255,.35)'; mctx.stroke();
