@@ -848,6 +848,16 @@ const seaMat = new THREE.ShaderMaterial({
     float band(float x,float w){ float t=x/w; return exp(-t*t); }
     void main(){
       float d=length(vXZ); float ang=atan(vXZ.y,vXZ.x);
+      // ---- R20: ANTIALIAS BY FOOTPRINT. Every high-frequency term below used to be
+      // faded by a fixed world distance, which is wrong: at a grazing camera the
+      // ground footprint of one pixel is tens of metres wide, so 2-3 unit noise
+      // under-samples and the result is the big soft SQUARE moire that sat on the
+      // open water in every screenshot (it survived two rounds of "fix the hash").
+      // fwidth() gives the real footprint in world units, so detail now fades with
+      // the actual pixel size instead of a guessed distance.
+      float pxw=max(fwidth(vXZ.x),fwidth(vXZ.y));
+      float detFine=1.0/(1.0+pxw*46.0);   // kills 2-4 unit noise
+      float detMid =1.0/(1.0+pxw*9.0);    // kills the 0.5-1.5 unit chop
       // the shoreline follows the same bumpy coast the terrain mesh uses
       float wob=(texture2D(uCoast,vec2(ang*0.15915494+0.5,0.5)).r*2.0-1.0)*uAmp;
       float cr=uR+wob; float sh=d-cr;
@@ -880,13 +890,13 @@ const seaMat = new THREE.ShaderMaterial({
       col+=vec3(0.030,0.060,0.066)*pow(max(0.0,s1),3.0)*swell*0.7;
       col+=vec3(0.018,0.040,0.048)*pow(max(0.0,s2),4.0)*swell*0.6;
       float c1=pow(max(0.0,s1),18.0), c2=pow(max(0.0,s2),22.0);
-      col+=vec3(0.10,0.16,0.18)*c1*swell*0.45;
-      col+=vec3(0.07,0.12,0.15)*c2*swell*0.35;
+      col+=vec3(0.10,0.16,0.18)*c1*swell*detMid*0.45;
+      col+=vec3(0.07,0.12,0.15)*c2*swell*detMid*0.35;
       // R18: whitecaps. Even at the R17 numbers the crest specks smeared into long
       // soft white arcs that read as fog lying on the water. They are now a sparse
       // sparkle right on the crest line only, at a third of the strength.
       float cap=smoothstep(0.985,1.0,s1*0.6+s2*0.4)*(fbm(vXZ*3.4+vec2(uT*0.4,-uT*0.3))-0.62);
-      col=mix(col,vec3(0.86,0.95,1.0),clamp(cap,0.0,1.0)*0.30*swell);
+      col=mix(col,vec3(0.86,0.95,1.0),clamp(cap,0.0,1.0)*0.30*swell*detMid);
       // ---- surface texture: soft rolling chop so the sea is never flat paper
       // R19: at a grazing angle a 1.9x noise cell is smaller than a pixel, and the
       // result was a coarse square moire over the whole far ocean. Fade every
@@ -894,10 +904,10 @@ const seaMat = new THREE.ShaderMaterial({
       float hnz=1.0-smoothstep(20.0,86.0,d);
       float rip=fbm(vXZ*0.55+vec2(uT*0.14,-uT*0.10))-0.5;
       float fine=vn(vXZ*1.9-vec2(uT*0.30,uT*0.12))-0.5;
-      col+=vec3(0.030,0.055,0.062)*rip*(0.35+0.65*hnz)+vec3(0.020,0.036,0.042)*fine*hnz;
+      col+=vec3(0.030,0.055,0.062)*rip*(0.16+0.84*detMid)+vec3(0.020,0.036,0.042)*fine*detFine*hnz;
       // ---- caustic shimmer in the shallows (this is what sells a tropical beach)
       float caus=pow(max(0.0,fbm(vXZ*1.35+vec2(uT*0.32,-uT*0.26))*1.55-0.62),2.0);
-      col+=vec3(0.20,0.34,0.28)*caus*smoothstep(9.0,-1.5,sh);
+      col+=vec3(0.20,0.34,0.28)*caus*smoothstep(9.0,-1.5,sh)*detMid;
       // WL is the waterline: the sea plane sits at y=SEA_Y, and the terrain crosses
       // that height about 0.9 units seaward of cr. Everything that has to touch
       // the sand (lace, wash, breakers) is measured from WL, not from cr — measuring
@@ -953,12 +963,12 @@ const seaMat = new THREE.ShaderMaterial({
       // gentle exponent keep them actual sparkles.
       float lobe=pow(max(0.0,cos(ang-2.61)),10.0);
       float g=pow(vn(vXZ*2.1+vec2(uT*0.30,0.0)),12.0)*smoothstep(40.0,2.0,sh)*lobe*1.5;
-      col+=vec3(1.0,0.94,0.78)*g*0.38;
+      col+=vec3(1.0,0.94,0.78)*g*0.38*detFine;
       float sp=pow(vn(vXZ*2.6+vec2(uT*0.55,-uT*0.35)),20.0);
-      col+=vec3(0.9,0.97,1.0)*sp*smoothstep(4.0,16.0,sh)*smoothstep(46.0,18.0,d)*0.65;
+      col+=vec3(0.9,0.97,1.0)*sp*detFine*detFine*smoothstep(4.0,16.0,sh)*smoothstep(46.0,18.0,d)*0.65;
       // ---- foam shading: lace the mask with soft texture, never sharpen it
       float ftex=fbm(vXZ*1.5+vec2(uT*0.45,-uT*0.30));
-      foam=clamp(foam*(0.66+0.62*ftex),0.0,1.0);
+      foam=clamp(foam*(0.66+0.62*ftex*detMid),0.0,1.0);
       col=mix(col,mix(vec3(0.80,0.93,0.98),vec3(1.0),smoothstep(0.25,0.85,foam)),foam);
       // ---- atmospheric haze so the far water melts into the sky
       // The wide frustum reaches d=60+ at the frame edges, so a haze starting at 30
@@ -980,7 +990,34 @@ const seaMat = new THREE.ShaderMaterial({
       #include <colorspace_fragment>
     }`
 });
-const seaGeo=CIR(210,110); seaGeo.rotateX(-Math.PI/2);
+// R20: the sea used to be a CircleGeometry(210,110) — a FAN of 110 triangles that all
+// share the island centre, so every far-water pixel sat inside a triangle 200 units
+// long. vXZ is interpolated linearly in screen space across that triangle while the
+// true world position is not, and the perspective-interpolation error showed up as the
+// big soft SQUARE patches on the open water (clearly visible on the end camera and the
+// menu, and mistaken for a shader-hash bug for two rounds). A tessellated ring disc
+// keeps every triangle small, which removes the error entirely.
+const seaGeo=(()=>{
+  const R_IN=0.5, R_OUT=215, SEG=132, RINGS=60;
+  const pos=[],idx=[],uv=[];
+  for(let i=0;i<=RINGS;i++){
+    // power spacing: fine near the island where the surf lives, coarser offshore
+    const r=R_IN+(R_OUT-R_IN)*Math.pow(i/RINGS,1.30);
+    for(let j=0;j<SEG;j++){
+      const a=j/SEG*6.2831853;
+      pos.push(Math.cos(a)*r,0,Math.sin(a)*r); uv.push(j/SEG,i/RINGS);
+    }
+  }
+  for(let i=0;i<RINGS;i++) for(let j=0;j<SEG;j++){
+    const j2=(j+1)%SEG, b0=i*SEG, b1=b0+SEG;
+    idx.push(b0+j,b1+j2,b1+j, b0+j,b0+j2,b1+j2); // CCW seen from +Y
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+})();
 const sea = new THREE.Mesh(seaGeo, seaMat);
 sea.position.y = -.55; sea.renderOrder = 1; scene.add(sea);
 // Distant land. In R11 these were bright green half-spheres at r=45..84, i.e. right
@@ -1057,6 +1094,7 @@ const TERR_OUT=23, TERR_RINGS=76, TERR_SEG=132;
   const DAMP=new THREE.Color(0xc0964f), WET=new THREE.Color(0x7d5726);
   const TROUGH=new THREE.Color(0x1f6c78);
   const CREST=new THREE.Color(0xfff4d2), SCRUB=new THREE.Color(0x9db263);
+  const SHELL=new THREE.Color(0xfff6e2), SEAW=new THREE.Color(0x8e9a52);
   const SUB=new THREE.Color(0x6fc4bd), SUB2=new THREE.Color(0x2f8ba0);
   pos.push(0,terrainY(0,0),0); uv.push(.5,.5); col.push(1,1,1);
   for(let i=0;i<=TERR_RINGS;i++){
@@ -1068,6 +1106,22 @@ const TERR_OUT=23, TERR_RINGS=76, TERR_SEG=132;
       const cr=coastR(a);
       const n=(Math.sin(x*.62+Math.cos(z*.47)*1.7)*.5+Math.sin(z*.88-x*.34)*.5);
       c.copy(DRY).lerp(DRY2,clamp(.5+n*.5,0,1)*.5+clamp((r-cr+3)/6,0,1)*.42);
+      // ---- R20 LARGE-SCALE SAND BREAKS. Every earlier round left the dry sand at
+      // one flat tan value, so the beach read as a paper cut-out. Three low-frequency
+      // terms now move the value around the island: broad warm/cool blotches (the
+      // sand is never one colour), a pale crushed-shell hash on the windward side,
+      // and damp darker patches in the sheltered hollows. All deterministic, so the
+      // beach looks the same every run.
+      if(r<cr-1.2){
+        const bl=Math.sin(x*.21+1.7)*Math.cos(z*.19-.6)+Math.sin((x+z)*.13+2.4)*.6;
+        c.lerp(DRY2,clamp(bl*.5+.25,0,1)*.34);                       // broad blotches
+        const sh2=clamp(Math.sin(x*1.7+z*1.1)*Math.sin(z*1.9-x*.7),0,1);
+        c.lerp(SHELL,sh2*sh2*.30*sstep(cr-2.0,cr-5.5,r));            // shell hash
+        const wp=clamp(-bl*.5,0,1);
+        c.lerp(DAMP,wp*.20*sstep(cr-2.5,cr-6.0,r));                  // damp hollows
+        c.lerp(SEAW,clamp(Math.sin(x*.42-z*.31+1.1)*.5+.5-.62,0,1)*.9
+                 *sstep(cr-3.0,cr-7.0,r)*(1-sstep(cr-9.0,cr-13.0,r))*.30); // seaweed litter
+      }
       if(y>0.22) c.lerp(DRY,clamp((y-.22)*.85,0,1));
       // sun-bleached dune crests and scrubby green in the sheltered hollows
       const dh=clamp((y-.45)/1.5,0,1);
@@ -1691,8 +1745,11 @@ function layoutBuildSpots(){
     const m=new THREE.Mesh(spotGeo,new THREE.MeshBasicMaterial({color:0xffb02e,
       transparent:true, opacity:.9, depthWrite:false, side:THREE.DoubleSide}));
     m.rotation.x=-Math.PI/2; m.position.y=.02; g2.add(m);
-    const dark=new THREE.Mesh(RING(1.02,1.52,32),new THREE.MeshBasicMaterial({color:0x0d4f63,
-      transparent:true, opacity:.55, depthWrite:false, side:THREE.DoubleSide}));
+    // R20: the dark ring sat at exactly the same radius as the amber one, so it only
+    // added contrast on two hairlines and the pad still read as a faint pencil ellipse
+    // on tan sand. It is now a WIDE dark halo under and around the amber rim.
+    const dark=new THREE.Mesh(RING(.86,1.66,36),new THREE.MeshBasicMaterial({color:0x0a3d4d,
+      transparent:true, opacity:.72, depthWrite:false, side:THREE.DoubleSide}));
     dark.rotation.x=-Math.PI/2; dark.position.y=.015; g2.add(dark);
     const pad=new THREE.Mesh(CIR(1.05,24),new THREE.MeshBasicMaterial({color:0xfff6dd,
       transparent:true, opacity:.55, depthWrite:false}));
@@ -1714,12 +1771,12 @@ function updateBuildSpots(dt){
     const u=g2.userData;
     u.t+=dt*3.4;
     const p=.5+.5*Math.sin(u.t);
-    const hi=selected?1:.60;
-    u.ring.material.opacity=(.58+p*.36)*hi;
+    const hi=selected?1:.82;
+    u.ring.material.opacity=(.72+p*.28)*hi;
     u.ring.scale.setScalar(.9+p*.14);
-    u.dark.material.opacity=(.40+p*.22)*hi;
-    u.pad.material.opacity=(.24+p*.16)*hi;
-    u.glow.material.opacity=(.28+p*.30)*hi;
+    u.dark.material.opacity=(.58+p*.20)*hi;
+    u.pad.material.opacity=(.34+p*.18)*hi;
+    u.glow.material.opacity=(.34+p*.32)*hi;
     u.glow.scale.setScalar(.9+p*.14);
     if(u.shell){ u.shell.position.y=.85+p*.22; u.shell.rotation.z=u.t*.6;
       u.shell.material.opacity=.6+p*.4; }
@@ -4604,15 +4661,25 @@ function loseLevel(){
 }
 function showEnd(won){
   $('hud').style.display='none';
+  // R20: the burrow telegraph rings froze at their last glow and pulsed orange on
+  // top of the win/lose card, which read like the beach was still under attack.
+  for(const b of burrows){ b.glow=0; b.warn.material.opacity=0; b.warn.scale.setScalar(1); }
   const stars=won?(castleHP>=92?3:castleHP>=60?2:1):0;
   if(won){
-    for(let k=0;k<8;k++) setTimeout(()=>{
-      chunks((Math.random()-.5)*11,9+Math.random()*4,(Math.random()-.5)*11,8,
-        [0xff5a5a,0xffd94e,0x5fd4f0,0x7dff9e,0xffffff],4.5);
-      burst((Math.random()-.5)*9,7+Math.random()*3,(Math.random()-.5)*9,
-        {n:10,colors:[0xffe28a,0xffffff,0xffd94e],spd:3.5,life:1.1,size:2.6,grav:2,upY:0,drag:1.2});
-      ring((Math.random()-.5)*8,(Math.random()-.5)*8,3,.6,0xffe28a);
-      sfx.pop();
+    // R20: the win celebration used to be a few 8-chunk puffs 10 units up, which at
+    // the end camera landed as four tiny specks in the top corner. The victory now
+    // erupts AROUND the castle you held: a column of shells, sand and confetti from
+    // the ramparts, two shockwave rings and a flash, over ~1.6 s.
+    flash(.45,.5); addShake(.55); zoomPunch=2.2;
+    for(let k=0;k<14;k++) setTimeout(()=>{
+      const a=Math.random()*6.283, r=1.5+Math.random()*5.5;
+      const cx=Math.cos(a)*r, cz=Math.sin(a)*r, cy=2.5+Math.random()*5;
+      chunks(cx,cy,cz,7,[0xff5a5a,0xffd94e,0x5fd4f0,0x7dff9e,0xffffff],4.2);
+      burst(cx,cy,cz,{n:16,colors:[0xffe28a,0xffffff,0xffd94e,0x7dd3ff],
+        spd:6,life:1.5,size:4,grav:-1.6,upY:3.2,drag:1.1});
+      burst(cx*.5,1.2,cz*.5,{n:8,colors:SANDC,spd:3.4,life:1.2,size:3.4,grav:-.6,upY:1.4});
+      if(k%3===0){ ring(cx,cz,4.5,.7,0xffe28a); sfx.pop(); }
+      else sfx.pop();
     },k*190);
   }
   const sc=levelScore(), pct=Math.round(castleHP), perfect=won&&pct>=100;
@@ -4801,12 +4868,16 @@ function updateEndCamera(dt){
   const k=1-Math.exp(-dt*1.9);
   // R16: island to the RIGHT of the end panel (the panel owns the left 40%), so the
   // confetti and the castle you just defended are actually on screen.
-  setViewOff(-innerWidth*.22, -18);
+  setViewOff(-innerWidth*.22, -6);
   camRig.az+=dt*.055;
-  camRig.el=lerp(camRig.el,.46,k);
+  camRig.el=lerp(camRig.el,.40,k);
   // R17: at d=35 the island was cropped by the bottom and right of the frame, so
   // the celebration was literally cut off. Pulled back, the whole beach fits.
-  camRig.dist=lerp(camRig.dist,43,k);
+  // R20: at d=43 the beach was a postage stamp in the corner with a wall of empty
+  // ocean under it (and that grazing far water is exactly where the sea shader's
+  // detail aliased). Closer and flatter: the castle you just held fills the right
+  // half and the frame is mostly island.
+  camRig.dist=lerp(camRig.dist,35,k);
   camRig.focus.x=lerp(camRig.focus.x,0,k); camRig.focus.z=lerp(camRig.focus.z,0,k);
   camRig.focus.y=lerp(camRig.focus.y,1.9,k);
   camPos(camRig.dist,camRig.el,camRig.focus,camera.position);

@@ -3,94 +3,88 @@
 ## Pitch
 Beach tower defense on a small 3D island. **14 foe kinds**, **19 beaches** + an **Endless Tide**
 bonus mode, 5 bonus goals per beach, 3-card tide gift draft, 2 tide powers, 6 towers,
-and (R19) a **PEARLS meta shop** with 6 permanent upgrades.
+a **PEARLS meta shop** (6 permanent upgrades).
 - Debug hashes: `#all`, `#lvlN`, `#win`, `#lose`, `#cast`, `#dbg`; `window.DBG`
-  (start, give, place, spawn, skip, win, lose, state, towers, foes, draft, zoom, pearls, buy, ups, ...).
+  (start, give, place, spawn, skip, win, lose, state, towers, foes, draft, zoom, pearls, buy, ups, surf, ...).
 
-## Rounds before R18 (summary)
-- **R00-R02** built: 6 towers, wall-blocking AI, predictive lobs, pooled particles/chunks/rings/
-  floats/HP bars, Web Audio sfx, menus, stars, burrow telegraphs, shake, hit-stop; camera rig,
-  ghost footprint, art direction (shader ocean, sand + bump, PMREM env, ACES, sky dome).
-- **R03-R06** content + camera: shellback, sandworm, sun ray, crab trap, beaches 9-12, unlock curve,
-  score/medals/GOLD, mission strip, ambience, real terrain, end screens, camera rewrite.
-- **R07-R08** coast wobble, dunes, tide jelly, reef medic, beaches 13-15, ENDLESS TIDE, decor.
-- **R09-R10** tide powers, 3-card gift draft (12 perks), wave escalation, camera refit, damage
-  numbers, castle damage state; enemy models rebuilt into real crabs/worms/jellies.
-- **R11-R12** shared geometry cache, combat feedback, lighting contrast, SVG draft icons; ART
-  DIRECTION pass: ocean shader rewritten, surf ribbons on the real coastline, grading, HUD.
-- **R13-R14** spitter goo / broodmother / sandhopper + AI; camera pitch, beaches 16/17, 5 bonus
-  objectives with live HUD chips, king boss bar, streak as a shell multiplier.
-- **R15-R16** full-run polish: coastline-fit camera, toast column, end-card side panel, no fake
-  frame-one objective toasts, burrow TELEGRAPH before every wave, wider zoom, firmer separation.
-- **R17-R18** sea shader retuned twice, torn surf edge, tower pennants, contact shadows, poster
-  menu; then INKSQUID (jams a tower 5 s), LEECH (drinks shells), WARDEN (shield bubble),
-  beaches 18/19, honest amber/green goal chips, restyled build pads.
+## Rounds before R19 (summary)
+- **R00-R06** built: 6 towers, wall-blocking AI, predictive lobs, pooled particles/chunks/rings/
+  floats/HP bars, Web Audio sfx, menus, stars, burrow telegraphs, shake, hit-stop, camera rig,
+  art direction (shader ocean, sand + bump, PMREM env, ACES, sky dome); content, unlock curve,
+  score/medals/GOLD, mission strip, ambience, real terrain, end screens.
+- **R07-R12** coast wobble, dunes, tide jelly, reef medic, beaches 9-15, ENDLESS TIDE, decor,
+  tide powers, 3-card gift draft (12 perks), wave escalation, damage numbers, castle damage state;
+  enemy models rebuilt; shared geometry cache; ART pass (ocean rewrite, surf ribbons, grading).
+- **R13-R18** spitter goo / broodmother / sandhopper, camera pitch, beaches 16-19, bonus objectives
+  with live HUD chips, king boss bar, streak multiplier, coastline-fit camera, toast column,
+  end-card side panel, burrow TELEGRAPH, INKSQUID / LEECH / WARDEN, honest goal chips.
 
-## Round 19 (this round) — FUN + DEPTH: a meta layer, readable threats, readable sand
-### The 10 worst things seen at the start of the round (screenshots: menu, board, build,
-### combat, draft, win, lose, beaches 18/19)
-1. **Build pads were invisible.** Pale amber at .2-.4 opacity on pale tan. You could not see
-   where a tower would go, so placement was guesswork.
-2. **Only 3 pads for a 25-unit beach**, and they vanished after the first tower — so half the
-   run had no placement feedback at all.
-3. **The wave chip said "Wave 1/3" on every beach** until the first wave fired. Beach 19
-   announced itself as a 3-wave beach for 14 seconds.
-4. **Nothing in the game spent your progress.** GOLD was a 0/1 badge, stars were a number.
-   Clearing beach 4 for the third time had no reward at all — no unlock, no upgrade, no shop.
-5. **The rule-breaking foes were unidentifiable blobs.** At fit distance an INKSQUID (which
-   switches your guns OFF) and a red crab looked the same. The R18 models read as coloured
-   lumps and had no ground marker.
-6. **The tide gift draft blacked the island out** to near-black olive, so the reward moment
-   looked like a failure screen.
-7. **Large square grid artefacts in the water** at grazing angles (visible on the win screen
-   and the end camera) — an old hash plus un-faded high-frequency noise.
-8. **The beach board was a wall of 19 identical cream cards.** No star thresholds, no locked
-   state that read, no sense of where the run was going. Back button fell off-screen at 720p.
-9. **The lose card lied**: "reached wave 1 of 19 beaches" mixes waves with beaches.
-10. **Beach select had no reason to revisit** an old beach; the only pull was a star.
+## Round 19 — FUN + DEPTH: pearls meta layer, readable threats, readable sand
+- PEARLS + TIDE SHOP (6 permanent upgrades, 1-3 ranks, `sandcastle.save.v2`), 8 build pads on a
+  full ring that stay all run, THREAT AURAS on every rule-breaking foe, sea hash fix,
+  draft scrim instead of a black curtain, board refit to 720p, lose-card wording.
+
+## Round 20 (this round) — full-run polish: the sea artifact, flat sand, dead end screens
+### The 10 worst things seen at the start of the round
+1. **Big soft SQUARE patches on the open water.** The single ugliest thing in the game; it sat on
+   the menu poster and every win/lose card. Blamed (and "fixed") as a shader-hash bug in R18 and
+   R19 — it was never the hash.
+2. **The sea mesh was a CircleGeometry fan**: 110 triangles all sharing the island centre, so far
+   water pixels lived inside 200-unit triangles.
+3. **Every high-frequency water term was faded by a guessed world distance**, not by the real pixel
+   footprint, so grazing angles still under-sampled the chop into blocky moire.
+4. **The sand was one flat tan value** (open since R17): no shell hash, no damp patches, no litter —
+   the beach read as a paper cut-out under nice lighting.
+5. **Burrow telegraph rings froze lit on the win/lose card**, pulsing orange over the end screen —
+   it looked like the beach was still being attacked after the run ended.
+6. **The end camera framed a postage-stamp island** in the corner with a wall of empty ocean under
+   it (which is also exactly where the sea artifact showed).
+7. **The win celebration was invisible**: a few 8-chunk puffs 10 units up read as four specks in
+   the top corner of the frame.
+8. **Build pads still read as faint pencil ellipses** on tan sand (R19's dark outline sat at the
+   same radius as the amber rim, so it added contrast on two hairlines only).
+9. **The draft could say "WAVE 0 CLEARED"** and its title had leftover float text bleeding through.
+10. **Nothing in the loop was verified end to end**: nobody had played menu -> build -> 3 waves ->
+    draft -> win -> Next/Retry in one sitting this round.
 
 ### What changed
-- **PEARLS + TIDE SHOP (new meta layer).** Every run pays pearls (`score/260 + stars`, min 1,
-  win or lose) shown on the end card. A **TIDE SHOP** panel on the beach board sells six
-  permanent upgrades in 1-3 ranks: DEEP PURSE (+12% start shells), REEF RAMPART (-8% castle
-  damage), BARGAIN (-7% tower cost), TIDE SURGE (-14% power cooldown), SHELL DIVE (+20% kill
-  shells), MOON TIDE (unlock Endless immediately). All of them are hooked into the real rules
-  (`startLevel`, `damageCastle`, `costOf`, kill reward, `resetPowers`, `endlessUnlocked`) and
-  persist in `sandcastle.save.v2` (padded, old saves keep their stars). Rank pips, MAXED and
-  "can't afford" states, buy toast + sfx. `DBG.pearls(n) / DBG.buy(id) / DBG.ups()`.
-- **Build pads rebuilt**: 8 pads on a full ring at r=7.9 instead of 3, dark-teal outline under
-  a bright amber rim so they read on any sand value, and they now stay for the WHOLE run
-  (bright while a card is picked, dimmer otherwise) with a taken pad hiding.
-- **THREAT AURAS**: every foe that breaks a rule (spitter, brood, medic, squid, leech, warden,
-  king) gets a pulsing coloured ground ring in its own colour, hidden while burrowed. Plus
-  squid/warden scaled 1.14 -> 1.42 and leech -> 1.30 so their silhouettes read at d=30.
-- **Sea shader fixed**: hash replaced with the well-tested fract/dot triplanar hash, and every
-  high-frequency octave (`fine`, part of `rip`) fades out past d=20-86 so grazing angles no
-  longer moire into square blocks.
-- **Tide gift draft** backdrop is a thin warm scrim with a halo behind the cards instead of a
-  black curtain — the beach you just held stays visible and lit.
-- **Board reworked to fit 720p with the shop**: tighter beach cards, star thresholds moved into
-  the header ("★★★ castle 92%+ · ★★ 60%+"), endless card and Back button on screen.
-- Wave chip set correctly in `startLevel`; lose-card hook text says "fell on wave N of M".
-- Verified headless: menu, board+shop, buys, beaches 1/5/19, pads, combat with all three R18
-  foes + auras, draft, win card with pearls, lose card, pause — **zero console errors**, 58-60 fps.
+- **SEA: real tessellation + footprint AA.** The fan was replaced by a proper ring disc
+  (132 x 60, power-spaced so the surf stays dense). The shader now measures the pixel footprint
+  with `fwidth(vXZ)` and derives `detFine` / `detMid`, which fade the chop, whitecaps, glitter,
+  sparkles, caustics and foam lace by ACTUAL pixel size instead of a hard-coded distance. The
+  blocky lattice is gone from the play view and the end view.
+- **SAND: large-scale colour breaks.** Three deterministic low-frequency terms now move the value
+  around the island: broad warm/cool blotches, a pale crushed-shell hash on the dry side, damp
+  hollows and a seaweed-litter band under the dune line. The beach finally has value structure.
+- **End screen fixed**: burrow glows are zeroed in `showEnd`, and the end camera moved from
+  d=43/el .46/lift -18 to d=35/el .40/lift -6 — the held beach fills the right half instead of
+  floating in ocean.
+- **Win celebration rebuilt**: a 2.6 s eruption around the castle — 14 staggered volleys of
+  chunks + a big particle burst + a sand kick + shockwave rings every third volley, with a flash,
+  shake and zoom punch on entry.
+- **Build pads**: wide dark halo under a brighter amber rim, idle opacity floor raised .60 -> .82.
+  They now read on any sand value without a card selected.
+- Verified headless with real input: menu -> beach board -> beach 1 build (mouse clicks place on
+  pads) -> 3 waves at 2x with damage numbers -> gift draft -> **BEACH HELD, 3 stars, GOLD, +15
+  pearls** -> Retry restarts a clean run; plus the lose card, beach 19 with all seven rule-breaking
+  foes, and the pause/HUD states. **Zero console errors, 60 fps, 205-390 draw calls.**
 
-### Still weak (honest list for round 20)
-- **Draw calls 380-510, still nothing instanced** (open since R11). Beach 19 with a full pack
-  measured 507. Foe/tower merge and instanced decor are both still undone.
-- **The squid and leech models are still crude.** The aura ring tells you WHAT they do, but the
-  bodies are still lumps: the squid needs a real mantle + tentacle trail, the leech a segment
-  body and a wet trail decal on the sand.
-- **The sand is still one flat tan value.** Large-scale colour breaks (shell hash, seaweed
-  litter, damp patches) proposed in R17 have never been done.
-- **Pearls are new and untested for balance** — 6 upgrades x 3 ranks at 18-110 pearls; nobody
-  has played 20 runs, so the curve is guesswork. MOON TIDE at 70 may be too cheap/expensive.
-- **No hover highlight on an existing tower, no keyboard placement**, and the ink jam still has
-  no countdown ring on the tower itself (only drips).
-- **Draft icons are still gradient circles with line glyphs**; the cards have no rarity and no
-  "what this changes" line.
-- **Difficulty is still hand-tuned per beach only.** Endless scales HP linearly; there is no
-  adaptive or optional-hard mode, so a strong build faces no ceiling.
-- **Hermit crabs and jellies are still pale-on-pale** against dry sand.
-- The end card still pops in while the camera is sliding, and the ambience never changes with
-  the fight.
+### Still weak (honest list for round 21)
+- **The sea still shows pale streaks** in the near-mid water at grazing angles. Much weaker than
+  before but not clean; the two crossing sine crest trains (`pow(s1,18)`) are the last suspect and
+  they are NOT yet footprint-faded.
+- **The win confetti still reads small** at the end camera: the bursts are centred on the castle
+  but the chunks are 0.24-unit boxes seen from 35 units. Needs bigger sprites or a screen-space
+  confetti layer, not more 3D chunks.
+- **Nothing is instanced** (open since R11): 205-390 draw calls. Decor (grass, rocks, shells,
+  starfish) and the foe/tower bodies are all individual meshes.
+- **The squid and leech are still lumps.** Auras tell you what they do; the bodies do not look
+  like a mantle+tentacles or a segmented leech, and there is no wet trail decal.
+- **No tower hover highlight, no keyboard placement, and the ink jam still has no countdown ring
+  on the tower itself** (only drips).
+- **Draft cards have no rarity and no stack count**; picking the same perk twice gives no hint.
+- **Pearl economy is still untested** (nobody has run 20 clears); MOON TIDE at 70 is a guess.
+- **Difficulty is hand-tuned per beach only**; Endless scales HP linearly, so a strong build faces
+  no ceiling and there is no optional-hard mode.
+- The locked beach cards still put the lock glyph on its own cramped line, and the ambience never
+  changes with the fight.
