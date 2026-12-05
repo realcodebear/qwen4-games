@@ -20,79 +20,92 @@ retuned, verge assist, road widened, skid marks, drift FX, gate HUD pill), art p
 real `hide is not defined` crash, intro tips turned into a queue.
 **R15** geometric gate fade, camera re-framed (boom 26.5 m), BACK ON THE LANE chevron, WINCH,
 real pause, water shader fixed, sky haze/cirrus, ranks earned on the lane, tips re-stacked.
+**R16** 3-2-1-GO countdown, gate arch dissolves as a whole and early, OFF ROAD threshold 8.5 m,
+HUD decluttered (banners moved to the bottom band), pale gravel lane edges painted into
+`dirtTex`, milestone posts sunk, a real loss card, debug cameras re-framed.
 
-## Round 16 - focus: bugs, controls, camera, game feel
+## Round 17 - focus: visual quality and art direction
 
-### The 10 worst problems, found by playing 20+ screenshots
-1. **The camera was a strategy map.** A 26.5 m boom at 54-70 deg fov made the tractor a toy and the
-   load unreadable, and it got *farther* the faster you went - exactly backwards for urgency.
-2. **The checkpoint arch dissolved into a semi-transparent plank stretched across the bottom half
-   of the screen** every single time you crossed a gate (R15 faded by distance-to-lens, so the
-   worst part of the pass was the most opaque part).
-3. **OFF ROAD fired while the rig was still on the dirt.** The test used 7.7 m from the centreline
-   but the verge strip is drawn to 7.1 m and the trailer is 4.8 m wide, so a rig sitting neatly on
-   the shoulder got a red banner and a combo break.
-4. **Four HUD banners stacked dead centre over the road ahead** (OFF ROAD + BACK ON THE LANE +
-   "perfect line!" + "checkpoint +2.5s"), i.e. exactly where you have to look.
-5. **The first ten seconds were dead.** No countdown, the clock already running, a wall of toast
-   over the first gate, and 0.9 s of throttle to reach 23 km/h with no launch feedback at all.
-6. **There was no cue for where the lane ended.** Dirt road, dirt verge, no edge - players kept
-   leaving the road and being told they had.
-7. **Milestone posts rendered as floating squares.** The 1.24 m shaft sat exactly on `groundH()`,
-   so on any local dip the terrain swallowed it and all you saw was a red square and a cream
-   square hovering over the grass next to the camera.
-8. **The fail card was the pale cream win card with a pink tint** and a nine-row stat dump.
-9. **The debug warp cameras** (`w2`/`warp`/`near`) still used the old 26.5 m framing, so every
-   scripted check of a level looked different from a real run.
-10. **Nothing on screen told you the run had started.** No GO, no straw, no shake - the transition
-    from menu to play was a cut plus a toast.
+### The 10 worst problems, found by playing 8+ screenshots
+1. **A tree could hand you a top-down camera.** The foliage-avoidance candidate list craned the
+   eye up to 3.4x (24 m) while keeping a 21 m boom. From there the trailer sat ~35 deg below the
+   aim axis in a 28 deg half-fov, so the load was ALWAYS off the bottom edge - and it happened in
+   ordinary play, not just in a rare corner case (2 of 6 screenshots had a cropped rig).
+2. **The whole world was one saturated sheet of green.** A 48x62 m hash resolved to "mostly
+   meadow", so from the cab there was no field structure at all: no boundaries, no furrows, no
+   tonal change until the fog.
+3. **The turf was cottage cheese.** 46% of `groundTex` flecks were near-white straw over a
+   near-white base, so the grass read as pale blotches rather than pasture.
+4. **Everything was washed out.** Fog started at 105 m (half of every field was already 40% haze)
+   and exposure was 1.16 on top of a 3.1 sun, so the frame had no blacks and no colour.
+5. **The horizon was a single pale wash.** Three hill rings, all pale blue-grey, no depth
+   separation, and a hard line where they met the sky.
+6. **The right edge was three unrelated objects**: a bare floating dial, a wood score chip 26 px
+   under it with a gap, and nothing tying the corner together. It read as stickers.
+7. **The toast and the OFF ROAD banner sat dead centre bottom** - exactly on top of the trailer
+   and its load, so every message covered the thing you were watching.
+8. **The checkpoint arch was two sticks and a plank.** At 60 m it was a scratch on the screen
+   with unreadable text; no silhouette, no mass.
+9. **The menu's background scene was the same flat green slab**, and the panel is one huge opaque
+   brown rectangle covering half the frame.
+10. **Ground vertex colours were initialised to black.** (Found by testing: I deleted the only
+    assignment to `c` in the ground loop while re-writing the palette and the entire terrain past
+    200 m went black. Worth writing down because it is exactly the kind of edit that ships.)
 
 ### What changed
-- **Camera re-framed for the third time, and this time verified at rest / 20 / 47 km/h**: boom
-  26.5 -> 21 m, eye 8.6 -> 7.2 m, aim point 34 m out and 0.9 m *below* axle height (was 1.2 m
-  above). The lower, closer aim pitches the camera down over the near lane: the whole rig including
-  the trailer rear is inside the frame with margin at every speed, and the lane owns the middle of
-  the screen instead of the sky. FOV 54+16v -> 56+9v so the rig stops shrinking with speed.
-- **3-2-1-GO** on every start (2.4 s, `cdT`): rig held still, clock held, a blip per tick, and on
-  GO a straw burst, a 16-puff dust kick and 0.3 of camera shake. `canDrive` and the clock are both
-  gated on `cdT <= 0`, so nothing ticks behind the countdown.
-- **The arch dissolves as a whole and early.** Plank, bunting (now a per-gate material) and light
-  bar all fade together, starting the moment the gate is level with the rig and fully gone 6 m
-  later; the posts and lamps stay, so it still reads as something you drove through. The group is
-  no longer hidden by `g.visible`, only the three faded parts.
-- **OFF ROAD threshold** 7.7 -> 8.5 m from the centreline (the `back` chevron distance matches).
-- **HUD decluttered**: the warn banner moved to bottom:100 and the toast to bottom:56, above the
-  key chips. The centre of the screen is now only ever the progress bar and the countdown.
-- **Lane readability**: two pale compacted-gravel edges (plus light chips) painted into `dirtTex`
-  at u = 0.03 / 0.97, so the driveable surface finally has a boundary.
-- **Milestone posts** are 2.0 m and sunk 0.5 m into the ground, with a bigger red cap and cream
-  band. No more floating squares.
-- **Fail card is a loss**: scorched-wood gradient, red stencil title, dimmed stars and bale icons,
-  a red pulsing primary Retry, and the hook line is now "BEST HERE: n - PRESS R - YOU GOT x% OF
-  THE RUN".
-- Debug warp cameras updated to the new framing so scripted checks match real play.
+- **Foliage avoidance no longer changes the composition.** `CANDS` is now
+  `[backScale, upScale, sideOffset]` and every candidate keeps the boom/eye ratio (~0.34) - the
+  camera **dodges sideways around the canopy instead of craning over it**, and it eases back with
+  `camSide`. Max eye height is 1.14x instead of 3.4x, so the framing angle (and therefore the
+  composition) is now identical everywhere.
+- **Hill crests no longer throw the rig off screen**: the terrain `lift` that raises the eye is
+  now fed 55% into the aim point, so the whole rig stays in the lower third on a climb.
+- **NEW: a 2048 px world-aligned "macro" map for the terrain.** `macroTex()` paints the entire
+  1500x1900 m ground once at ~0.75 m/px: six paddock treatments (rough pasture, deep pasture,
+  dry grass, wheat stubble, plough, rushy verge) on a 30x34 m grid, **dark hedgerow seams drawn
+  on every boundary between two different paddocks**, 3 m plough furrows, 5 m mown stripes, worn
+  dry patches and scattered bracken. It is folded into `<map_fragment>` via `onBeforeCompile`
+  (MeshLambertMaterial has one map slot) and multiplied in linear space. Costs nothing per frame
+  and finally gives the ground a structure you can read at 200 m.
+- **Ground palette rebuilt.** Vertex colour is now only the slow large-scale drift (base meadow
+  lerped to deep grass / dry hillside); all the field structure comes from the macro map.
+  `groundTex` base dropped from `#eef2e2` to `#dfe8cf` and the fleck mix is now 34/32/22/12
+  mostly-dark instead of 46% near-white.
+- **Colour and air**: exposure 1.16 -> 1.05, grade saturation 1.06 -> 1.15, vignette 0.40 -> 0.42,
+  fog 105/620 -> 190/820 m. Four hill rings instead of three, each darker and greener the closer
+  it is, so the horizon has real depth instead of one pale band.
+- **Right edge is one instrument panel**: `#rcol` (oak, brass hairline) now holds the dial, the
+  score and the combo chip in a single column. No floating stickers.
+- **Messages moved out of the sightline**: `#toast` and `#warn` now live in the empty left gutter
+  (left:18, bottom 56 / 106, left-aligned, slide up on enter). The centre-bottom of the screen is
+  only ever the rig.
+- **Checkpoint arch has timber mass**: posts 0.44 m, bigger footings and lamp cubes, a taller
+  1.5 m plank, and diagonal knee braces under it so it reads as a structure from 60 m away.
 
 ### Verified this round
-Menu -> 3-2-1-GO -> launch -> cruise -> handbrake -> gate passes -> fail card (out of time) ->
-pause/resume -> warp to 90% -> delivery -> win card (RANK B, 2 stars, best score, contract 2
-unlocked). **Zero console errors** on every run.
+Menu -> contract 1 -> countdown -> launch -> cruise -> handbrake -> gate pass (perfect line) ->
+off-road + BACK ON THE LANE -> warp to 90% -> delivery -> win card (RANK B, 2 stars, best score,
+contract 2 unlocked) -> pause/resume -> restart. Zero console errors on every run.
 
 ### Still weak (start the next round here)
+- **The near-field meadow is still printed.** No blade geometry beyond the verge bank; the first
+  20 m of grass is texture only. Real (instanced, swaying) grass in the near band is the single
+  biggest remaining art gap.
+- **The macro quilt is subtle.** Seams read at 40-80 m but the paddock tints are close enough in
+  value that a field boundary can still be easy to miss. Widen the tonal spread between adjacent
+  paddock types (and make sure no two neighbours are both green).
+- **The crop fields (`FIELDS`) are separate geometry and ignore the macro map**, so a wheat field
+  still has a hard rectangular edge and a wall of hedge blobs. They should be feathered into the
+  surrounding paddock.
+- **The road is blown out** at speed - the sun + grade push the dirt past 1.0 and the wheel ruts
+  disappear. Needs its own exposure or a darker albedo.
 - **Still ONE route and one mode.** Sixteen contracts on the same 866 m lane; nothing after 48
-  stars. Still by far the biggest gap - a second track, or a lap/time-attack mode.
-- **The meadow is one saturated green.** Half the frame is flat grass with a blotchy texture; the
-  crop fields are a mustard blob with a hard edge. Needs tonal variety (dry stubble, ploughed
-  brown, hedgerow lines) far from the lane.
-- **The horizon is still a wash**: pale hills, one haze band, chunky cloud blobs. The cirrus from
-  R15 is invisible from the chase camera.
-- **The river reads as a dotted white ribbon** at a grazing angle and the terrain around it is a
-  hard olive cliff; there are visible polygon colour seams in the ground mesh in places.
-- **Steering is still binary** (A/D are on/off). A tap is a tap; there is no analog ramp and no
-  counter-steer assist, so the load still slides off faster than most players can catch it.
+  stars. Still by far the biggest *gameplay* gap - a second track, or a lap/time-attack mode.
+- **Steering is still binary** (A/D are on/off): no analog ramp, no counter-steer assist.
 - **The trailer is still not pulled back by the verge assist** (carried from R11).
-- **The gate fade is still a dissolve**, just a better-timed one. A depth-tested "see-through near
-  the lens" shader, or no arch at all, would be the real fix.
+- **The gate fade is still a dissolve.** A depth-tested "see-through near the lens" shader, or no
+  arch at all, would be the real fix.
 - **Bulls are still hard to see** at 40 m and charge in a straight line with no tell.
-- **The near-field meadow is still printed** (no blade geometry beyond the verge bank).
+- **The menu panel is one big opaque brown slab** covering half the frame; the rig behind it is
+  parked on grass rather than on the lane.
 - **Sound has never been heard by a human**; perf only verified in headless Chrome.
-- **The countdown adds 2.4 s before every retry** - worth making it skip on a key press.
