@@ -359,7 +359,7 @@
     <div id="menuPanel" class="cream">
       <h1 id="title">SURF <em>RUSH</em></h1>
       <div id="sub">chase the perfect wave</div>
-      <p id="howto">Carve <b>A / D</b>, pump <b>W</b>, <b>Space</b> off the lip for aerials. Every ride is cut into <b>SECTIONS</b> with their own objective &mdash; clear it for a bonus. Thread the <b>GATES</b>, ride the <b>DOLPHINS</b>, fight out of the <b>RIPS</b> that drag you down the face, and grab the <b>PEARL</b> for triple points.</p>
+      <p id="howto">Carve <b>A / D</b>, pump <b>W</b>, <b>Space</b> off the lip for aerials. Every ride is cut into <b>SECTIONS</b> with their own objective &mdash; clear it for a bonus. Thread the <b>GATES</b>, ride the <b>DOLPHINS</b>, fight out of the <b>RIPS</b> that drag you down the face, and grab the <b>PEARL</b> for triple points. When a <b>CLOSE-OUT</b> wall of whitewater comes across the face there is no line through it &mdash; carve out of its band or <b>Space</b> over it.</p>
       <div class="keys">
         <span class="kk"><b>A</b><b>D</b> carve</span>
         <span class="kk"><b>W</b> pump</span>
@@ -505,13 +505,25 @@ const LEVELS = [
   {
     name: 'Big Wave Day', sub: 'the swell of the year — nothing is safe', len: 2400, baseSpeed: 26, wave: 20.5, curl: 1.9, life: 2,
     sky: [0x1a6fae, 0x74b9e2, 0xefc98e], sea: [0x03324f, 0x07708a, 0x63b9bd], sand: 0xdcb872, fog: 0x8bc6e2,
-    haz: { rocks: 1.2, surfers: 1.0, jellies: 1.0, shark: 1.1, logs: 1.1, kelp: 0.9, rips: 1.3, dolphins: 1.2 },
+    haz: { rocks: 1.2, surfers: 1.0, jellies: 1.0, shark: 1.1, logs: 1.1, kelp: 0.9, rips: 1.3, dolphins: 1.2, surges: 0.8 },
     shells: 44, pearls: 5, gates: 10, goals: { score: 13000, tricks: 8, tubes: 6 }, star3: 32000,
+  },
+  {
+    name: 'Whiteout Alley', sub: 'the wave closes out on you', len: 1980, baseSpeed: 24, wave: 17.6, curl: 1.45, life: 3,
+    sky: [0x2790cc, 0x93d5f1, 0xf8e0b2], sea: [0x04506f, 0x0e9fac, 0x7edcd0], sand: 0xe9d193, fog: 0xa8dcf0,
+    haz: { rocks: 1.0, logs: 0.9, surfers: 0.7, surges: 1.5 }, shells: 38,
+    goals: { score: 10500, tricks: 5, tubes: 3 }, star3: 28000,
+  },
+  {
+    name: 'Barrel Jam', sub: 'barrel after barrel — thread eight', len: 1500, baseSpeed: 23, wave: 16.6, curl: 2.45, life: 3,
+    jam: true, sky: [0x2a9ad2, 0x9ddcf6, 0xfdeec6], sea: [0x055f80, 0x14b6ba, 0x8ceada], sand: 0xf1dc9f, fog: 0xade2f4,
+    haz: { rocks: 0.7, surfers: 0.6, jellies: 0.6, surges: 0.9 }, shells: 44, pearls: 3,
+    goals: { score: 9000, tricks: 3, tubes: 8 }, star3: 30000,
   },
   {
     name: 'Score Attack', sub: 'endless wave — survive & stack', len: 0, baseSpeed: 24, wave: 16.4, curl: 1.35, life: 3,
     mode: 'endless', sky: [0x1f7fc4, 0x8ccbef, 0xf7dcaa], sea: [0x04456a, 0x0d93a2, 0x7ad5c8], sand: 0xecd698, fog: 0x9fd6ee,
-    haz: { rocks: 1.0, surfers: 0.9, jellies: 0.9, shark: 0.7, logs: 1.0, kelp: 1.1, dolphins: 1.1, rips: 1.2 }, shells: 9999, gates: 9999, pearls: 9999,
+    haz: { rocks: 1.0, surfers: 0.9, jellies: 0.9, shark: 0.7, logs: 1.0, kelp: 1.1, dolphins: 1.1, rips: 1.2, surges: 0.7 }, shells: 9999, gates: 9999, pearls: 9999,
     goals: { score: 0, tricks: 0, tubes: 0 }, star3: 55000,
   },
 ];
@@ -530,7 +542,14 @@ try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s
 while (save.stars.length < LEVELS.length) save.stars.push(0);
 while (save.best.length < LEVELS.length) save.best.push(0);
 const totalStars = () => save.stars.reduce((a, b) => a + b, 0);
-const unlocked = i => ALL || i === 0 || (LEVELS[i] && LEVELS[i].mode === 'endless' ? totalStars() >= 4 : save.stars[i - 1] > 0);
+const MODE_LABEL = { endless: 'BONUS MODE', jam: 'CHALLENGE MODE' };
+const MODE_NEED = { endless: 4, jam: 9 };
+const unlocked = i => {
+  if (ALL || i === 0) return true;
+  const L = LEVELS[i]; if (!L) return false;
+  const need = MODE_NEED[L.mode || ''];
+  return need ? totalStars() >= need : save.stars[i - 1] > 0;
+};
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { } };
 
 /* ======================= 2. renderer / scene / post ======================= */
@@ -2176,7 +2195,82 @@ const pearlHaloG = (() => { const c = document.createElement('canvas'); c.width 
   x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
 
-const POOL_N = { rock: 8, surfer: 6, jelly: 8, shark: 2, log: 5, shell: 26, gate: 14, dolphin: 9, kelp: 8, rip: 6, pearl: 3 };
+/* ================= R18 NEW CONTENT: THE CLOSE-OUT — A WALL OF WHITEWATER =================
+   Every other hazard is a POINT you thread past. A close-out is a WALL: a section of the wave
+   that has already peeled throws a rolling mass of whitewater across HALF the face, and there is
+   no line through it. You have exactly two answers — carve out of its band, or launch clean over
+   it. High surges (fp .44-1.0) force you down, low surges (fp 0-.52) force you up, and the
+   telegraph says which. Miss the read and the foam eats the run. */
+const SURGE_RISE = 0.50;   // wall height above the face, as a fraction of the live wave height
+const surgeTex = (() => {
+  const w = 128, h = 128, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'), R = mulberry(31);
+  x.fillStyle = '#e9f8ff'; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < 260; i++) {
+    const px = R() * w, py = R() * h, r = 3 + R() * 17, a = 0.10 + R() * 0.5;
+    const g = x.createRadialGradient(px, py, 0, px, py, r);
+    g.addColorStop(0, 'rgba(255,255,255,' + a.toFixed(3) + ')');
+    g.addColorStop(0.55, 'rgba(210,238,250,' + (a * 0.5).toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(150,205,225,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, TAU); x.fill();
+  }
+  // weight at the base, and the crest dissolves into spray
+  const lg = x.createLinearGradient(0, h, 0, 0);
+  lg.addColorStop(0, 'rgba(46,110,138,0.80)'); lg.addColorStop(0.42, 'rgba(120,182,204,0.10)');
+  lg.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = lg; x.fillRect(0, 0, w, h);
+  x.globalCompositeOperation = 'destination-in';
+  const mg = x.createLinearGradient(0, 0, 0, h);
+  mg.addColorStop(0, 'rgba(0,0,0,0)'); mg.addColorStop(0.20, 'rgba(0,0,0,1)');
+  mg.addColorStop(1, 'rgba(0,0,0,1)');
+  x.fillStyle = mg; x.fillRect(0, 0, w, h);
+  x.globalCompositeOperation = 'source-over';
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+})();
+const surgeMat = new THREE.MeshBasicMaterial({
+  map: surgeTex, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  color: 0xffffff, opacity: 1.0,
+});
+const surgeBackMat = new THREE.MeshBasicMaterial({
+  map: surgeTex, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  color: 0x8fc8dc, opacity: 0.6,
+});
+/* unit-face geometry: x is the real face coordinate, y is faceY divided by the wave height, so
+   one scale.y = live wave height puts the wall exactly on the water and stands it SURGE_RISE tall */
+function surgeGeo(fp0, fp1, seed) {
+  const NF = 24, NZ = 8, pos = [], uvs = [], idx = [], R = mulberry(seed), jit = [];
+  for (let i = 0; i <= NF; i++) jit.push((R() - 0.5) * 0.30);
+  for (let j = 0; j <= NZ; j++) {
+    const v = j / NZ;
+    for (let i = 0; i <= NF; i++) {
+      // the sheet ALWAYS spans the whole face — a wall you can see from trough to lip — and only
+      // the part inside its danger band stands tall. (Math.pow of a negative base was NaN.)
+      const u = i / NF, fp = u * 1.02;
+      const w = clamp((fp - (fp0 - 0.10)) / 0.12, 0, 1) * clamp(((fp1 + 0.10) - fp) / 0.12, 0, 1);
+      const hgt = SURGE_RISE * (0.09 + 0.91 * w);
+      // the mass leans out to sea as it rises and rolls over at the crest
+      const z = Math.sin(v * Math.PI * 0.92) * 0.44 - v * 0.20;
+      const y = Math.pow(Math.max(0, fp), 2.15) + v * hgt * (1 + jit[i]);
+      pos.push(faceX(fp) + Math.sin(v * Math.PI) * 0.35, y, z);
+      uvs.push(u * 3.2, v);
+    }
+  }
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NF; i++) {
+    const a = j * (NF + 1) + i, b = a + 1, c = a + NF + 1, d = c + 1;
+    idx.push(a, c, b, b, c, d);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(idx);
+  return g;
+}
+const surgeGeoHi = surgeGeo(0.36, 1.02, 41);
+const surgeGeoLo = surgeGeo(-0.02, 0.60, 77);
+
+const POOL_N = { rock: 8, surfer: 6, jelly: 8, shark: 2, log: 5, shell: 26, gate: 14, dolphin: 9, kelp: 8, rip: 6, pearl: 3, surgeH: 2, surgeL: 2 };
 const pools = {};
 function buildPools() {
   for (const k in POOL_N) {
@@ -2254,6 +2348,21 @@ function buildPools() {
         }));
         halo.scale.set(4.5, 7, 1); g.add(halo);
         g.userData.sheet = sheet; g.userData.foam = foam; g.userData.halo = halo;
+        m = g;
+      } else if (k === 'surgeH' || k === 'surgeL') {
+        // nominal height: the pool is built before the game state exists, and both the spawn and
+        // the per-frame update re-scale the sheets to the live wave height anyway
+        const H = 15;
+        const g = new THREE.Group();
+        const geo = k === 'surgeH' ? surgeGeoHi : surgeGeoLo;
+        const back = new THREE.Mesh(geo, surgeBackMat); back.scale.set(1, H, 9); back.position.z = -2.6; g.add(back);
+        const sheet = new THREE.Mesh(geo, surgeMat); sheet.scale.set(1, H, 9); g.add(sheet);
+        const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: glowTexture('rgba(236,252,255,0.40)', 'rgba(120,200,225,0.11)'),
+          blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.38,
+        }));
+        halo.scale.set(30, 13, 1); halo.position.set(faceX(0.5), H * 0.4, 0); g.add(halo);
+        g.userData.sheet = sheet; g.userData.back = back; g.userData.halo = halo;
         m = g;
       } else if (k === 'pearl') {
         const g = new THREE.Group();
@@ -2372,6 +2481,7 @@ function resetRun() {
   shellsLeft = G.lv.shells; G_spawn.shell = 0.72; G_spawn.barrel = 0.35;
   G_spawn.rock = G_spawn.surfer = G_spawn.jelly = G_spawn.shark = 0;
   G_spawn.kelp = G_spawn.dolphin = 0.9; G_spawn.rip = 0.5; G_spawn.pearl = 0.6;
+  G_spawn.surge = G.lv.haz.surges ? 0.35 : 0;
   pearlsLeft = G.lv.pearls || (G.lv.mode === 'endless' ? 99 : 3);
   ripIn = null; ripHold = 0; G.pearlT = 0; G.ripsEscaped = 0; G.pearlsGot = 0;
   gatesLeft = G.lv.gates || 0; gateStreak = 0; gateBest = 0; gateTotal = 0;
@@ -2455,6 +2565,7 @@ const SEC = {
   drift: { id: 'drift', name: 'DRIFTWOOD', sub: 'logs rolling across the face', mul: 1.45, haz: 1.5, shell: 0.9, wave: 1.0, curl: 1.0, obj: ['nm', 4] },
   sprint: { id: 'sprint', name: 'SPRINT FINISH', sub: 'double points — bring it home', mul: 2.0, haz: 1.7, shell: 1.5, wave: 1.14, curl: 1.3, obj: ['trick', 2] },
   rip: { id: 'rip', name: 'THE CHANNEL', sub: 'rips on the face — fight up and out', mul: 1.5, haz: 1.2, shell: 0.9, wave: 1.1, curl: 0.9, obj: ['rip', 3] },
+  jam: { id: 'jam', name: 'THE JAM', sub: 'double-over doubles — hold S and go', mul: 1.85, haz: 1.05, shell: 1.15, wave: 1.16, curl: 2.35, obj: ['tube', 2] },
 };
 const SEC_KEY = { shell: 'shellsGot', gate: 'gates', trick: 'tricks', tube: 'tubes', dol: 'dolphins', nm: 'nearMisses', rip: 'ripsEscaped' };
 const SEC_VERB = { shell: 'COLLECT', gate: 'THREAD', trick: 'LAND', tube: 'RIDE', dol: 'HIT', nm: 'SKIM', rip: 'ESCAPE' };
@@ -2469,7 +2580,9 @@ function buildSections() {
   if (hasL) mid.push('drift');
   mid.push('bowl', 'pack');
   for (let i = mid.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const t = mid[i]; mid[i] = mid[j]; mid[j] = t; }
-  const seq = ['warm'].concat(mid, ['sprint']);
+  /* BARREL JAM is its own rhythm: the wave never stops hollowing, so the run is jam after jam
+     with a warm-up and a sprint bolted on, instead of the usual tour of section types. */
+  const seq = L.jam ? ['warm', 'jam', 'bowl', 'jam', 'pack', 'jam', 'sprint'] : ['warm'].concat(mid, ['sprint']);
   if (L.mode === 'endless') while (seq.length < 14) seq.push(mid[(seq.length - 1) % mid.length]);
   const w = seq.map((id, i) => i === 0 ? 0.17 : i === seq.length - 1 && L.len ? 0.19 : 0.72 + Math.random() * 0.5);
   const sum = w.reduce((a, b) => a + b, 0);
@@ -2481,7 +2594,8 @@ function buildSections() {
     if (s.obj) {
       const span = s.d1 - s.d0;
       s.need = Math.max(1, Math.round(s.obj[1] * clamp(span / 430, 0.55, 1.6)));
-      s.txt = SEC_VERB[s.obj[0]] + ' ' + s.need + ' ' + { shell: 'SHELLS', gate: 'GATES', trick: 'TRICKS', tube: 'BARRELS', dol: 'DOLPHINS', nm: 'CLOSE CALLS', rip: 'RIPS' }[s.obj[0]];
+      const NU = { shell: 'SHELL', gate: 'GATE', trick: 'TRICK', tube: 'BARREL', dol: 'DOLPHIN', nm: 'CLOSE CALL', rip: 'RIP' }[s.obj[0]];
+      s.txt = SEC_VERB[s.obj[0]] + ' ' + s.need + ' ' + (s.need === 1 ? NU : NU + 'S');
     }
     out.push(s);
   }
@@ -2542,7 +2656,7 @@ function checkSection() {
 
 /* ======================= 10. spawning ======================= */
 const SPAWN_Z = 168, KILL_Z = -70;
-const G_spawn = { rock: 0, surfer: 0, jelly: 0, shark: 0, log: 0, shell: 0, barrel: 0, gate: 0, dolphin: 0, kelp: 0, rip: 0, pearl: 0 };
+const G_spawn = { rock: 0, surfer: 0, jelly: 0, shark: 0, log: 0, shell: 0, barrel: 0, gate: 0, dolphin: 0, kelp: 0, rip: 0, pearl: 0, surge: 0 };
 /* the wave BUILDS as the ride goes on: hazards thicken and the swell lifts,
    so every beach has a difficulty curve inside it, not just between beaches */
 function ramp() {
@@ -2563,6 +2677,7 @@ function hazGap(k) {
     case 'kelp': return h.kelp ? 120 / h.kelp / r : 1e9;
     case 'dolphin': return h.dolphins ? 210 / h.dolphins / r : 1e9;
     case 'rip': return h.rips ? 260 / h.rips / r : 1e9;
+    case 'surge': return h.surges ? 330 / h.surges / r : 1e9;
   }
   return 1e9;
 }
@@ -2574,7 +2689,28 @@ function placeOnFace(o, fp, lift) {
   o.mesh.position.set(o.x, o.y, o.z);
   o.ph = Math.random() * TAU;
 }
+/* THE CLOSE-OUT spawn. It is not placed on the face like every other hazard: it is a wall that
+   spans a band of the face, so it carries its band and is scaled to the live wave every frame. */
+function spawnSurge() {
+  const hi = Math.random() < 0.5;
+  const o = grab(hi ? 'surgeH' : 'surgeL'); if (!o) return null;
+  o.band = hi ? [0.36, 1.02] : [-0.02, 0.60];
+  o.x = 0; o.fp = undefined; o.lift = 0; o.r = 6;
+  o.z = SPAWN_Z + rnd(-10, 10); o.y = -0.15;
+  o.on = true; o.nm = false; o.ph = Math.random() * TAU;
+  o.mesh.visible = true;
+  o.mesh.position.set(0, -0.15, o.z);
+  o.mesh.children[0].scale.y = o.mesh.children[1].scale.y = waveHAt(o.z);
+  // the first one of the session always gets a teaching line: it is the only hazard with no line
+  if (!G.surgeTaught) {
+    G.surgeTaught = true;
+    banner('CLOSE-OUT', 'a wall of whitewater — CARVE out of it, or SPACE over it');
+    sfx.sting('set'); flashIt(0.1);
+  }
+  return o;
+}
 function spawnOne(kind) {
+  if (kind === 'surge') return spawnSurge();
   const o = grab(kind); if (!o) return null;
   if (kind === 'rock') {
     const fp = rnd(0.10, 0.72), s = rnd(0.85, 1.55);
@@ -2761,7 +2897,7 @@ function spawnBarrel() {
   if (barrels.length > 10) barrels.shift();
 }
 function updateSpawning(d) {
-  for (const k of ['rock', 'surfer', 'jelly', 'shark', 'log', 'kelp', 'dolphin', 'rip']) {
+  for (const k of ['rock', 'surfer', 'jelly', 'shark', 'log', 'kelp', 'dolphin', 'rip', 'surge']) {
     G_spawn[k] += d / hazGap(k);
     while (G_spawn[k] >= 1) { G_spawn[k] -= 1; spawnOne(k); }
   }
@@ -3325,6 +3461,36 @@ function checkHits(dt0) {
       }
     }
   }
+  /* ---- THE CLOSE-OUT: a wall, not a point. There is no line through it — get out of the band
+     or fly over it. Both answers pay, and the pay is the reason to keep launching. ---- */
+  for (const k of ['surgeH', 'surgeL']) {
+    for (const o of pools[k]) {
+      if (!o.on || Math.abs(o.z) > 3.6) continue;
+      const a = o.band[0], b = o.band[1];
+      const inBand = G.fp > a - 0.05 && G.fp < b + 0.05;
+      const rise = waveHAt(0) * (G.envMul || 1) * SURGE_RISE;
+      const clear = (py - waveY(G.fp)) > rise + 0.7;
+      if (inBand && !clear) {
+        o.on = false; o.mesh.visible = false;
+        bigSplash(px, waveY(G.fp), 0);
+        burst(px, G.y + 0.4, 0, 40, 2.2, 0xffffff, 0.6, 1.0, 6.5);
+        wipeOut('the close-out swallowed you');
+        return;
+      }
+      if (!o.nm && Math.abs(o.z) < 2.8) {
+        o.nm = true;
+        const air = G.air || clear;
+        const pts = Math.round((air ? 420 : 260) * G.combo * G.mul);
+        G.score += pts; G.surges = (G.surges || 0) + 1;
+        addFever(26); G.nearMisses++;
+        popText((air ? 'AIR DODGE +' : 'SHAVED IT +') + pts, '#9ef7ff');
+        burst(px, G.y + 0.5, 0, 22, 1.4, 0xf2fdff, 0.5, 0.8, 5);
+        shakeIt(0.2); flashIt(0.08); sfx.whoosh(1); sfx.ping();
+        G.hitStop = Math.max(G.hitStop, 0.04);
+        updateChips();
+      }
+    }
+  }
   for (const o of pools.shell) {
     if (!o.on) continue;
     const dx = o.x - px, dy = o.y - (py + 0.7);
@@ -3384,7 +3550,7 @@ function checkGates() {
   }
 }
 function animateWorldObjs(t, dt) {
-  for (const k of ['rock', 'surfer', 'jelly', 'shark', 'log', 'shell', 'gate', 'dolphin', 'kelp', 'rip', 'pearl']) {
+  for (const k of ['rock', 'surfer', 'jelly', 'shark', 'log', 'shell', 'gate', 'dolphin', 'kelp', 'rip', 'pearl', 'surgeH', 'surgeL']) {
     for (const o of pools[k]) {
       if (!o.on) continue;
       const m = o.mesh;
@@ -3486,6 +3652,28 @@ function animateWorldObjs(t, dt) {
             const fp = rnd(0.15, 0.85);
             spawn(faceX(fp) + rnd(-0.4, 0.4), faceY(fp, h) + 0.2, o.z + rnd(-o.len * 0.45, o.len * 0.45),
               rnd(-0.8, 0.8), rnd(0.8, 3.4), rnd(-3, 3), rnd(0.2, 0.42), rnd(0.5, 1.1), 0xdcf4fb, 1.1, 0.93);
+          }
+        }
+      }
+      else if (k === 'surgeH' || k === 'surgeL') {
+        /* the close-out is a rolling mass, not a wall of cards: it stretches with the live wave,
+           the foam texture boils upward through it, and it throws spray off the crest while it is
+           still up the line — that spray is the telegraph. */
+        const h = waveHAt(o.z) * (G.envMul || 1);
+        const sh = m.userData.sheet, bk = m.userData.back;
+        sh.scale.y = h * (1 + Math.sin(t * 3.4 + o.ph) * 0.05);
+        bk.scale.y = sh.scale.y * 1.06;
+        bk.position.y = -h * 0.012;
+        surgeTex.offset.y = -t * 0.55;
+        surgeTex.offset.x = Math.sin(t * 0.6 + o.ph) * 0.05;
+        m.userData.halo.position.y = h * 0.42;
+        m.userData.halo.material.opacity = 0.26 + 0.24 * (1 - smooth(20, 140, o.z));
+        if (o.z > -14 && o.z < 120) {
+          const [a, b] = o.band, n = o.z < 45 ? 3 : 1;
+          for (let q = 0; q < n; q++) {
+            const fp = rnd(a, b), hh = waveYAt(clamp(fp, 0, 1), o.z);
+            spawn(faceX(fp) + rnd(-0.7, 0.7), hh + h * SURGE_RISE * rnd(0.45, 1.08), o.z + rnd(-3.5, 3.5),
+              rnd(-2.6, 2.6), rnd(1.2, 5.2), rnd(-7, 1.5), rnd(0.32, 0.85), rnd(0.45, 1.0), 0xf2fdff, 1.15, 0.93);
           }
         }
       }
@@ -3800,7 +3988,7 @@ const elScore = $('score'), elGoalFill = $('goalFill'), elGoalDist = $('goalDist
   elSetChip = $('setChip'), elSetN = $('setN'), elSetBar = $('setBar'),
   elWarn = $('warn'), elWarnTxt = $('warnTxt'),
   elFeverFill = $('feverFill'), elFeverTxt = $('feverTxt'), elScorePanel = $('scorePanel');
-const HAZ_NAME = { rock: 'rock', surfer: 'surfer', jelly: 'jellyfish', shark: 'shark', log: 'driftwood', kelp: 'kelp bed', gate: 'ribbon gate', rip: 'rip current' };
+const HAZ_NAME = { rock: 'rock', surfer: 'surfer', jelly: 'jellyfish', shark: 'shark', log: 'driftwood', kelp: 'kelp bed', gate: 'ribbon gate', rip: 'rip current', surge: 'whitewater surge' };
 let selIdx = 0, hudT = 0, hintT = 7;
 
 /* R14 pop column: pops are inserted at the BOTTOM of a reverse-flow stack, so a chain of
@@ -3953,6 +4141,15 @@ function updateWarn() {
         if (!best || lead < best.z) best = { k: 'rip', z: lead, fp: 0.5 };
       }
     }
+    // the close-out is a wall: call it out with the answer, not just the distance
+    if (!best) {
+      for (const k of ['surgeH', 'surgeL']) {
+        for (const o of pools[k]) {
+          if (!o.on || o.z < 5 || o.z > 96) continue;
+          if (!best || o.z < best.z) best = { k: 'surge', z: o.z, fp: 0.5, hi: o.band[0] > 0.3 };
+        }
+      }
+    }
     // gates are information, not danger: only show them when nothing else is close
     if (!best) {
       for (const o of pools.gate) {
@@ -3972,14 +4169,17 @@ function updateWarn() {
   const key = best.k + d + move;
   if (key === warnKey) return;
   warnKey = key;
-  const isGate = best.k === 'gate', isRip = best.k === 'rip';
+  const isGate = best.k === 'gate', isRip = best.k === 'rip', isSurge = best.k === 'surge';
   elWarnTxt.textContent = (isGate ? (gateStreak ? 'LINE x' + gateStreak + ' · ' : '') + HAZ_NAME.gate
-    : isRip ? HAZ_NAME.rip + '  ' + d + ' m · CARVE UP ▲' : HAZ_NAME[best.k]) + (isRip ? '' : '  ' + d + ' m' + move);
+    : isRip ? HAZ_NAME.rip + '  ' + d + ' m · CARVE UP ▲'
+      : isSurge ? 'CLOSE-OUT  ' + d + ' m · ' + (best.hi ? 'GO LOW ▼' : 'GO HIGH ▲') + ' or SPACE'
+        : HAZ_NAME[best.k]) + (isRip || isSurge ? '' : '  ' + d + ' m' + move);
   elWarn.classList.add('on');
-  elWarn.classList.toggle('hi', !isGate && !isRip && best.z < 26);
+  elWarn.classList.toggle('hi', !isGate && !isRip && !isSurge && best.z < 26);
   elWarn.style.background = isGate ? 'linear-gradient(180deg,rgba(206,247,255,.96),rgba(150,226,246,.94))'
-    : isRip ? 'linear-gradient(180deg,rgba(214,238,244,.96),rgba(120,190,206,.94))' : '';
-  elWarn.style.color = isGate ? '#0d6d84' : isRip ? '#123c4c' : '';
+    : isRip ? 'linear-gradient(180deg,rgba(214,238,244,.96),rgba(120,190,206,.94))'
+      : isSurge ? 'linear-gradient(180deg,rgba(255,255,255,.97),rgba(196,228,240,.95))' : '';
+  elWarn.style.color = isGate ? '#0d6d84' : isRip ? '#123c4c' : isSurge ? '#0f4d66' : '';
 }
 
 function renderMenu() {
@@ -4002,14 +4202,14 @@ function renderMenu() {
     c.className = 'cell' + (ok ? '' : ' lock') + (i === selIdx ? ' sel' : '');
     const st = save.stars[i];
     const en = L.mode === 'endless';
-    c.className += en ? ' mode' : '';
-    c.innerHTML = '<div class="edge"></div><div class="pips"></div><div class="n">' + (en ? 'BONUS MODE' : 'BEACH ' + (i + 1)) + '</div><div class="t"></div><div class="d"></div><div class="s' + (st ? '' : ' off') + '"></div>';
+    c.className += en || L.jam ? ' mode' : '';
+    c.innerHTML = '<div class="edge"></div><div class="pips"></div><div class="n">' + (MODE_LABEL[L.mode || ''] || 'BEACH ' + (i + 1)) + '</div><div class="t"></div><div class="d"></div><div class="s' + (st ? '' : ' off') + '"></div>';
     const diff = en ? 5 : DIFF[i];
     const pipBox = c.children[1];
     for (let p = 0; p < 5; p++) { const d2 = document.createElement('i'); d2.className = p < diff ? 'on' : ''; pipBox.appendChild(d2); }
     c.children[0].style.background = DC[diff - 1];
     c.children[3].textContent = L.name;
-    c.children[4].textContent = ok ? (en ? L.sub + (save.best[i] ? ' · best ' + save.best[i].toLocaleString() : '') : L.sub + ' · ' + L.len + 'm') : (en ? 'earn 4 stars to open' : 'clear beach ' + i + ' to open');
+    c.children[4].textContent = ok ? (en || L.jam ? L.sub + (save.best[i] ? ' · best ' + save.best[i].toLocaleString() : '') : L.sub + ' · ' + L.len + 'm') : (MODE_NEED[L.mode || ''] ? 'earn ' + MODE_NEED[L.mode] + ' stars to open' : 'clear beach ' + i + ' to open');
     c.children[5].innerHTML = ok
       ? (st ? '<span style="color:#ffb02e">' + '★'.repeat(st) + '</span><span style="color:#c9bda6">' + '☆'.repeat(3 - st) + '</span>'
         + (save.best[i] ? '  ' + save.best[i].toLocaleString() : '') : 'not ridden')
@@ -4193,6 +4393,7 @@ function endRun(win, reason) {
   sl2(G.shellsGot, 'shells'); sl2(G.gates, 'gates'); sl2(G.stomps || 0, 'stomps');
   sl2(G.ripsEscaped || 0, 'rips escaped'); sl2(G.pearlsGot || 0, 'pearls');
   sl2((G.secBonus || 0) + '/' + G.sections.length, 'sections');
+  sl2(G.surges || 0, 'close-outs dodged');
   $('nextBtn').style.display = (win && !en && G.level < LEVELS.length - 1 && LEVELS[G.level + 1].mode !== 'endless') ? '' : 'none';
   if (win && goalsMet) { sfx.cheer(1); sfx.chime(3); flashIt(0.4); }
   else if (!win) sfx.thud();
@@ -4457,6 +4658,17 @@ window.__S = {
   get st() { return { state: G.state, dist: G.dist, score: G.score, lives: G.lives, sec: G.secI, fp: G.fp, spd: G.spd }; },
   jump(d) { G.dist = d; }, addScore(v) { G.score += v; }, end(win) { endRun(win !== false, 'test'); },
   start(i) { startRun(i | 0); },
+  surge(hi, z) { spawnSurge(); const o = pools[hi ? 'surgeH' : 'surgeL'].find(q => q.on); if (o) o.z = z === undefined ? 70 : z; },
+  nanScan() {
+    const bad = [];
+    scene.traverse(o => {
+      const at = o.geometry && o.geometry.attributes && o.geometry.attributes.position;
+      if (!at) return;
+      const a = at.array;
+      for (let i = 0; i < a.length; i++) if (!isFinite(a[i])) { bad.push('i=' + i + ' v=' + Math.floor(i / 3) + ' ax=' + (i % 3) + ' first=' + a[0] + ',' + a[1] + ',' + a[2]); break; }
+    });
+    console.error('NANSCAN ' + (bad.join(' | ') || 'clean'));
+  },
 };
 </script>
 </body>
