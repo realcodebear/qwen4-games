@@ -185,7 +185,7 @@
 
   .overlay{position:fixed;inset:0;z-index:10}
   #start{display:flex;align-items:flex-end;
-    background:linear-gradient(100deg,rgba(5,4,16,.95) 0%,rgba(6,5,20,.82) 30%,rgba(6,5,20,.16) 58%,rgba(6,5,20,0) 78%)}
+    background:linear-gradient(100deg,rgba(5,4,16,.95) 0%,rgba(6,5,20,.86) 24%,rgba(6,5,20,.50) 40%,rgba(6,5,20,.10) 54%,rgba(6,5,20,0) 68%)}
   #start .block{padding:0 0 7vh 5vw;max-width:600px}
   #start .kicker{font-size:10.5px;letter-spacing:6px;color:var(--cyan);font-weight:700;margin-bottom:15px}
   #start h1{margin:0;font-size:clamp(44px,6.6vw,82px);line-height:.94;letter-spacing:-1px;font-weight:800;
@@ -297,7 +297,11 @@
      fifths of the course was invisible on the screen whose job is to sell the course. */
   /* R19: 5 columns made 18 holes into four rows, and the fourth row was sliced in half by the
      gear strip. Six columns is three clean rows on any screen and the whole course fits. */
-  .lvgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin-top:12px}
+  /* R26: SIX columns made 21 holes into four rows, and the fourth row (19-21) was sliced in half
+     by the gear strip — the scroll fade made it look like a rendering bug rather than a scrollbar.
+     SEVEN columns is exactly three rows for 21 holes, so the whole course fits above the fold with
+     no scrolling and nothing clipped. */
+  .lvgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;margin-top:12px}
   .lv{position:relative;min-width:0;background:rgba(255,255,255,.045);border:1px solid rgba(140,220,255,.16);
     border-radius:11px;padding:9px 7px 7px;cursor:pointer;text-align:left;transition:transform .12s,border-color .12s,background .12s}
   .lv:hover{transform:translateY(-3px);border-color:rgba(95,228,255,.55);background:rgba(95,228,255,.1)}
@@ -593,10 +597,16 @@ const GradeShader = {
     tDiffuse: { value: null }, uTime: { value: 0 }, uFlash: { value: 0 },
     uLift: { value: 0.009 }, uGain: { value: 1.05 }, uSat: { value: 1.30 },
     uVig: { value: 0.82 }, uAber: { value: 1.0 },
+    // R26 — SPEED STREAKS (open since R23). A full-power putt travelled at 13 m/s and looked
+    // exactly as slow as a 3 m/s tap-out: the only motion cue was the ball trail, and at the play
+    // camera that is a 40 px ribbon. uSpeed now drives radial motion streaks in the outer third of
+    // the frame plus a faint pull-in of the whole image — the same cue every racing game uses, for
+    // the price of eight ALU ops in a pass that was already running.
+    uSpeed: { value: 0 },
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float uTime, uFlash, uLift, uGain, uSat, uVig, uAber;
+    uniform sampler2D tDiffuse; uniform float uTime, uFlash, uLift, uGain, uSat, uVig, uAber, uSpeed;
     varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     void main(){
@@ -627,6 +637,24 @@ const GradeShader = {
       // a whisper of grain so flat gradients do not band, animated per frame
       float g = hash(uv * vec2(1024.0, 768.0) + fract(uTime) * 91.7) - 0.5;
       col += g * 0.016;
+      // R26 — radial speed streaks. 46 angular sectors, each with its own hash so the streaks
+      // are irregular instead of a clean sunburst; they only exist in the outer band of the
+      // frame (the ball and the line stay clean) and they animate inward with time so they read
+      // as motion, not as a texture. uSpeed is 0 unless the ball is actually travelling fast.
+      if (uSpeed > 0.004) {
+        float rad = length(d);
+        float ang = atan(d.y, d.x);
+        float band = smoothstep(0.30, 0.62, rad);
+        float sec = floor((ang + 3.14159265) / 6.28318530 * 64.0);
+        float h1 = hash(vec2(sec, 7.3));
+        float ph = fract(h1 + uTime * (1.4 + h1 * 2.2));
+        // thin, fast dashes travelling inward — a soft wide wedge reads as a lens flare, a
+        // narrow one reads as motion
+        float streak = smoothstep(0.10, 0.20, ph) * (1.0 - smoothstep(0.22, 0.34, ph));
+        streak *= step(0.55, h1);
+        col += vec3(0.80, 0.93, 1.0) * streak * band * uSpeed * 0.55;
+        col *= 1.0 - uSpeed * 0.09 * band;
+      }
       col += vec3(1.0, 0.86, 0.7) * uFlash;
       gl_FragColor = vec4(max(col, 0.0), 1.0);
     }`,
@@ -1167,7 +1195,17 @@ const islands = [];
   // else (a cool grey-violet that matches the regolith albedo, real env bounce) and pushed out
   // past the darkened ring, so they read as distant silhouettes on the skyline instead of litter
   // in the play area.
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x5c5772, roughness: 0.95, metalness: 0.0, flatShading: true, envMapIntensity: 0.4 });
+  // R26 — THESE WERE THE DARKEST THING IN EVERY FRAME. 0x5c5772 (92,87,114) on a plain that R25
+  // lifted to ~0xdad8e6, with envMapIntensity 0.4, rendered 34 clusters of 1-4 flat-shaded
+  // boulders as near-black navy polygons lying on bright regolith. They read as holes in the
+  // ground / a rendering bug, and at 86-206 m they were 30-60 px wide, i.e. impossible to miss.
+  // Aerial perspective is the real answer: distant stone on a lit plain is LIGHTER than near
+  // stone, not darker, so these are now a pale grey-violet with real environment bounce and a
+  // slight emissive lift so their unlit facets never fall below the value of the plain.
+  const rockMat = new THREE.MeshStandardMaterial({
+    color: 0xa9a6bd, roughness: 0.95, metalness: 0.0, flatShading: true,
+    envMapIntensity: 0.85, emissive: 0x2a2a3e, emissiveIntensity: 0.55, fog: true,
+  });
   for (let i = 0; i < 34; i++) {
     const g = new THREE.Group();
     const a = Math.random() * Math.PI * 2, r = 86 + Math.random() * 120;
@@ -2539,9 +2577,26 @@ function bunker(x, topY, z, r) {
   }
   im.castShadow = true;
   courseGroup.add(im);
-  // a low lip of rim light so the edge is readable from any angle
-  const lip = new THREE.Mesh(new THREE.RingGeometry(r * 1.1, r * 1.2, 48),
-    new THREE.MeshBasicMaterial({ color: C.gold, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  // R26 — THE BUNKER WAS A BEIGE STICKER. It was one flat alpha-faded plane on the turf, so at
+  // the play camera it read as a painted ellipse, not a trap: no edge, no depth, no shadow.
+  // It is now a real depression: a raised sand lip (a squashed torus, lit like the rest of the
+  // course) around a slightly sunk sand disc, with the old additive rim light kept only as a
+  // faint highlight on the sunward side of the lip.
+  const lipM = matOf(0xe8d6b0, { roughness: 1.0, metalness: 0, envMapIntensity: 0.35 });
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 1.09, r * 0.085, 8, 44), lipM);
+  rim.rotation.x = -Math.PI / 2;
+  rim.scale.z = 0.5;                       // squash the tube so it is a berm, not a doughnut
+  rim.position.set(x, topY + 0.012, z);
+  rim.castShadow = true;
+  courseGroup.add(rim);
+  // inner shadow where the sand meets the lip: the one cue that sells "it goes down"
+  const inner = new THREE.Mesh(new THREE.RingGeometry(r * 0.72, r * 1.06, 44),
+    new THREE.MeshBasicMaterial({ color: 0x8a7148, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false }));
+  inner.rotation.x = -Math.PI / 2;
+  inner.position.set(x, topY + 0.034, z);
+  courseGroup.add(inner);
+  const lip = new THREE.Mesh(new THREE.RingGeometry(r * 1.14, r * 1.22, 48),
+    new THREE.MeshBasicMaterial({ color: C.gold, transparent: true, opacity: 0.15, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
   lip.rotation.x = -Math.PI / 2;
   lip.position.set(x, topY + 0.036, z);
   courseGroup.add(lip);
@@ -6144,7 +6199,25 @@ function buildLevelGrid() {
     ' &nbsp;SWEPTS <b style="color:#7ff0c4">' + sweeps + '</b>';
   buildGearRow();
 }
-function openLevels() { buildLevelGrid(); $('levels').classList.remove('hidden'); paused = true; document.body.classList.add('modal'); }
+// R26 — ONE PANEL AT A TIME, ENFORCED FROM BOTH SIDES.
+// R20 only fixed it half way: openScorecard() closed the level grid, but nothing else did.
+// Opening the grid over an open scorecard stacked two backdrops (the harness caught it: the
+// scorecard sat on top of SELECT HOLE), starting Shard Rush from a stale panel ran the clock
+// behind a modal, and loading a hole from the number keys left the grid open with paused=true —
+// a game that renders but eats every input. closeAllModals() is now the single door out.
+function closeAllModals() {
+  $('levels').classList.add('hidden');
+  $('scorecard').classList.add('hidden');
+  const en = $('end'); if (en) en.classList.add('hidden');
+  paused = false;
+  document.body.classList.remove('modal');
+}
+function openLevels() {
+  closeAllModals();
+  buildLevelGrid();
+  $('levels').classList.remove('hidden');
+  paused = true; document.body.classList.add('modal');
+}
 function closeLevels() { $('levels').classList.add('hidden'); paused = false; document.body.classList.remove('modal'); }
 
 // ================= camera =================
@@ -6964,8 +7037,10 @@ function updateAimVisuals(dt) {
     if (readyT < 1) {
       const k = readyT;
       readyRing.position.set(B.pos.x, B.pos.y - BALL_R + 0.03, B.pos.z);
-      readyRing.scale.setScalar(1 + k * 3.2);
-      readyRing.material.opacity = Math.max(0, 0.34 * (1 - k));
+      // R26: this pop used to reach 4.2x, i.e. a 3.5 m white ring around the ball — at the play
+      // camera that is a 300 px halo that swallowed the ball and the line you were reading.
+      readyRing.scale.setScalar(1 + k * 1.5);
+      readyRing.material.opacity = Math.max(0, 0.26 * (1 - k));
     } else if (S.state === 'ready' && !paused) {
       const br = 0.5 + 0.5 * Math.sin(performance.now() * 0.0031);
       readyRing.position.set(B.pos.x, B.pos.y - BALL_R + 0.03, B.pos.z);
@@ -7152,9 +7227,15 @@ function anchorEarthSky() {
   _eR2.set(1, 0, 0).applyQuaternion(camera.quaternion);
   _eU2.set(0, 1, 0).applyQuaternion(camera.quaternion);
   const _th = Math.tan(FOV * Math.PI / 360);
+  // R26 — THE TITLE SCREEN EARTH WAS A GREY-OLIVE DISC while the in-game one was a blue marble.
+  // Same object, same shader, same per-frame anchor — the difference was the #start scrim: a
+  // 100deg gradient that is still rgba(6,5,20,.58) at x=40 %, exactly where the planet sits.
+  // On the menu the planet now slides right into the clear sky band (x ~62 %) where the scrim
+  // is under 12 %, so the first screen shows the same pastel marble as every hole.
+  const menu = S.state === 'menu';
   _eS.copy(_eF2)
-    .addScaledVector(_eR2, -0.19 * _th * camera.aspect)
-    .addScaledVector(_eU2, 0.75 * _th)
+    .addScaledVector(_eR2, (menu ? 0.30 : -0.19) * _th * camera.aspect)
+    .addScaledVector(_eU2, (menu ? 0.70 : 0.75) * _th)
     .normalize();
   earthGroup.position.copy(camera.position).addScaledVector(_eS, 400);
   // R17 — THE EARTH WAS LIT FROM BEHIND. _eF2 is the camera's FORWARD vector, so a positive
@@ -7199,6 +7280,9 @@ function placeEarth(center, yaw, pitch, azOff, el) {
 }
 
 function loadHole(i) {
+  // R26: entering a hole always clears every panel first — the level grid, the scorecard and the
+  // round card used to be able to stay up over the new hole (paused=true, input swallowed).
+  closeAllModals();
   clearCourse();
   sndLoop(false);
   setHoleChord(i);
@@ -7393,6 +7477,7 @@ function saveRushBest(s) {
 function resetRun() { S.pts = 0; S.streak = 0; S.bestStreak = 0; trailHeat = 0; }
 
 function startRush() {
+  closeAllModals();
   S.mode = 'rush';
   S.rush = { t: RUSH_START, score: 0, got: 0, holes: 0, beep: 99 };
   S.scores = []; S.solo = false; resetRun();
@@ -7567,7 +7652,7 @@ function openScorecard() {
   // R20: the scorecard could be opened on top of the level-select modal — two stacked backdrops
   // dimmed the whole screen to mud and the card sat over a grid you could not read. Only one
   // panel at a time: opening one closes the other first.
-  if (!$('levels').classList.contains('hidden')) closeLevels();
+  closeAllModals();
   $('scbody').innerHTML = courseCardHTML();
   $('scorecard').classList.remove('hidden');
   paused = true; document.body.classList.add('modal');
@@ -8078,6 +8163,13 @@ function frame(now) {
   grade.uniforms.uTime.value = t;
   flashV = Math.max(0, flashV - rdt * 2.2);
   grade.uniforms.uFlash.value = flashV * 0.5;
+  // R26: streak strength follows the ball's real speed (ramps in over 4 m/s, full at 12 m/s) and
+  // eases out so a putt that stops does not snap the picture.
+  {
+    const wantSp = (S.state === 'rolling') ? Math.max(0, Math.min(1, (B.vel.length() - 4) / 8)) : 0;
+    const curSp = grade.uniforms.uSpeed.value;
+    grade.uniforms.uSpeed.value = curSp + (wantSp - curSp) * Math.min(1, rdt * (wantSp > curSp ? 9 : 4));
+  }
 
   hudClock += dt;
   if (hudClock > 0.25 && S.state !== 'menu') { hudClock = 0; updateHUD(); }
