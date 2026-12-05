@@ -9,80 +9,80 @@ bullseye on the beacon pad.
 **20 drops + SKY RUN + CHAIN. 7 biomes.** Every drop carries 2-3 live BONUS OBJECTIVES.
 1-3 stars + S/A/B/C rank + medal, 4 suits, endless top-3 board, `#all` unlocks all.
 
-## Round 20 — focus: FULL PLAYTHROUGH POLISH (menu -> win/lose -> restart, 60 fps, zero errors).
+## Round 21 — focus: BUGS, CONTROLS, CAMERA, GAME FEEL.
 
-### What I verified with shot.mjs this round (18+ frames)
-Menu, level select (`#all` removes every LOCKED tag — confirmed), the first 2 s of a drop,
-gates 1-29 threaded by the follow bot, the chute phase, the LANDED banner + confetti, the WIN
-card (stars / rank A / GOLD medal / objectives / RETRY / NEXT DROP / LEVELS), the MISS-BUDGET
-fail card, and 60 fps on the F readout on two biomes. **Zero console errors in every run.**
+### Verified with shot.mjs (17 frames, zero console errors in every run)
+Menu, level select, drops 1 and 5 start-to-finish, the chute phase, the LANDED cinematic and the
+WIN card. Every frame below was photographed and read.
 
 ### The 10 worst problems I saw, and what I did
-1. **THE CORRIDOR WAS 49 METRES DEEP — the rig could not see three gates.** Pure geometry: 11 m
-   up, 33 m back, 19 deg look-down, 37 deg half-lens => the bottom of the lens was 56 deg below
-   horizontal, and a gate straight under the hero is only 33 m out, so the deepest visible point
-   was 33*tan(56) = 49 m. The FIRST GATE OF EVERY DROP (70 m down) was never on screen at all:
-   the first two seconds of the game were empty sky, and every later gate popped in half-clipped
-   at the bottom edge. **Fixed:** 12.5 m up / 36 m back / 25 deg look-down = 62 deg to the bottom
-   edge = 68 m of corridor. Three gates now read as a line receding away from the hero, and the
-   horizon only drops 6 deg so the sky keeps the top third. This is the single biggest change of
-   the round — every frame got better.
-2. **THE LANDING PAD WAS HALF OFF THE BOTTOM EDGE FOR THE WHOLE FINALE.** At 46 m the chute rig
-   looked 29 deg down and the target sat below the lens. **Fixed:** the chute rig tips 7 deg
-   further (lookY 1 -> -6, lookZ 15 -> 12); the whole pad is now in the bottom third with the hero
-   clear of the top HUD.
-3. **FROST REACH WAS STILL GREEN FARMLAND** (open since round 18, root cause known: `ground` is a
-   MULTIPLY, so no tint can whiten it). **Fixed with an EMISSIVE sheet**: `B.gEm/gEmI` add light
-   instead of multiplying, so the field art still shows through but it now sits UNDER SNOW.
-   Frost Reach (drops 11/15/17) finally reads as snow.
-4. **THE STORM BIOME WAS GREY-GREEN MUSH WITH NOTHING IN THE AIR.** A storm has no identity
-   without weather. **Fixed:** a new pooled WEATHER layer (900 Points, one draw call, no per-frame
-   allocation, rides the camera) — RAIN for the four storm drops, SNOW for ice, both fade in per
-   biome and double as a speed cue. Storm sky deepened to a cold navy, ground tint slate-blue plus
-   a grey emissive so the green fields stop showing through.
-5. **THE FAIL CINEMATIC WAS A 250 px CLOSE-UP OF THE HERO'S BACK, CLIPPED.** The results rig
-   lerped horizontally at 9/s while the vertical axis tracked at 16/s, so after a mid-air fail the
-   lens arrived ~8 m away instead of 27 m. **Fixed:** horizontal arrival now matches the vertical
-   (18/s); win and fail share one framing.
-6. **THE JET PACK STAYED LIT THROUGH THE CRASH AND ON THE RESULTS CARD** — a burning cone out of a
-   kid lying face-down in the grass. updatePlay does not run once the drop is over, so the flame
-   froze mid-burn. **Fixed:** switched off in `endLevel()` where it can actually take effect.
-7. **FOUR LAYERS OF TEXT ON THE HERO.** Round 19's budget of three live floats still allowed
-   bullseye + combo + objective + banner at once (I photographed it). **Fixed:** TWO, hard.
-8. **THE DUSK MOON IS A BLOWN-OUT WHITE BLOB** over the altitude column on Golden Hour drops.
-   Not fixed — see below.
-9. **A SMALL DARK BLOB SITS ON THE GROUND NEXT TO EVERY LANDING PAD** (same world position in
-   every level-1 frame; a prop, not a shadow). Not fixed.
-10. **A LONG STRAIGHT WHITE BAR APPEARS ACROSS THE SKY** on storm drops (Eye of Storm frame).
-    Not identified. It is the only remaining piece of the old "grey quad" complaint.
+1. **HIGH DESERT AND AMBER VALE WERE GREEN PASTURE.** `ground` is a MULTIPLY, so no tint can turn
+   grass into sand — the identical hole round 20 fixed for Frost Reach, left open in three more
+   biomes. **Fixed:** `dry` gets `gEm:0xeac88c/.56` and `autumn` `0xd8a25e/.34`, so High Desert is
+   finally SAND. This is the most obvious "the game is broken" thing in the whole build.
+2. **THE LANDING PAD WAS CLIPPED BY THE BOTTOM EDGE THROUGH THE WHOLE FINALE.** Rounds 12, 15, 16
+   and 20 each hand-tuned the chute look-down and every one shipped with half the target off
+   screen, because the pad's screen angle depends on altitude + crosswind + lens — three moving
+   numbers. **Fixed by maths, not taste:** the chute pitch is now SOLVED every frame so the pad
+   sits at a fixed 44 % of the way from centre to the bottom edge, whatever the altitude. The whole
+   pad, the reticle and the hero are in frame from 200 m down to the grass, and the pitch eases as
+   you descend (it reads as a cameraman tracking the landing).
+3. **NO AIM CURSOR.** The entire control scheme is "point at the gate and fly at it" and the only
+   instrument was the OS arrow plus a dim pip projected in 3D. **Fixed:** a real screen-space
+   crosshair that tracks the mouse, hides the OS cursor while playing, and snaps mint + grows when
+   the pointer is over the next gate. Controls are legible in the first second now.
+4. **"THE UNIDENTIFIED DARK BLOB" IS NOT A BUG — IT IS A TREE.** Four rounds of notes carried a
+   dark ellipse near every pad. It is a `broad` broadleaf instance (icosahedron, HSL lightness
+   .27) seen from above: a flat dark smudge. **Fixed separately:** the real dark blob that DID
+   exist was `gShadow`, which stayed visible to 300 m with a 0.14 opacity floor — a grey ellipse on
+   the fields with no hero above it. It now dies by 62 m.
+5. **THE MOUNTAINS WERE TORN PAPER.** Two causes, both measured: the crest profile carried a
+   per-vertex `rr()*.09` white-noise term (a 108 m sawtooth on a 27 km ring) and the ranges were
+   one flat hue foot-to-crest. **Fixed:** noise removed, two smooth high-frequency terms added, and
+   a per-vertex SNOW CAP above 70 % of crest height (stored in `userData.sn` so `applyBiome`'s
+   re-bake does not erase it, and scaled by a per-biome `cold` factor so a desert does not get
+   arctic peaks).
+6. **THE RANGES WERE A WALL, NOT A HORIZON.** 1620 m at 8.2 km is a 5-degree wedge eating the top
+   third of every frame. **Fixed:** 1290 m / 960 m — 1.5-2 degrees above the horizon line.
+7. **THE MILKY BAND / "SMALL PLANET" LOOK.** Fog far at `near+4200` saturated into a flat pale
+   sheet whose iso-distance contour read as the rim of a dome across the middle of every tall
+   frame. I first pushed far OUT to 9.5 km — that made it WORSE (a bigger, cleaner dome). **Fixed
+   by pulling it back in:** near = alt*.85, far = near+2800, so the haze is a tight band hugging
+   the horizon instead of a sheet over the plain.
+8. **FLOATS PRINTED ON TOP OF EACH OTHER AND ON THE ALTITUDE METER.** The side slot was
+   0.79*width, which is exactly where the altitude column lives ("BULLSEYE! +1,200 x2" over
+   "71 m"), and two floats pushed into the same slot overlapped into unreadable mush. **Fixed:**
+   the safe box excludes the right instrument column, and a float landing within 46 px of one
+   already live is stacked below it.
+9. **THE HERO WAS THE LEAST LEGIBLE THING ON SCREEN.** 45 px teal capsule, no readable face or
+   arms, for the 90 seconds you play him. **Fixed:** PSC 2.6 -> 3.05.
+10. **WHITE POPCORN ON THE MEADOW.** 20 wisp puffs at 30-70 m off the line littered every frame
+    with cotton wool sitting on the fields. **Fixed:** 13 puffs, smaller, 46-92 m out. Sky zenith
+    lightened (the menu read as dusk) and the banner moved up out of the hero's space.
 
 ### What is still weak — honest list, start the next round here
-- **THE AIM MAPPING MOVED WITH THE RIG.** The mouse ray is cast onto the plane at the next gate's
-  altitude, so a deeper look-down means the same screen position now means a CLOSER target. I did
-  not re-measure it. Symptom to watch: with the pointer parked at screen centre the kid flies
-  FORWARD past the gate line and burns the miss budget (that is exactly what a static test does).
-  A real player points AT the gate and the follow bot threads 24/34, so the game is playable —
-  but if dropping the first three gates feels wrong, the fix is in the `ayp` plane, not the rig.
-- **THE DUSK MOON BLOB** (problem 8). It is a 300 m additive sprite at 0.46 opacity plus the sky
-  shader's own sun in the same corner. Needs to be smaller, dimmer, or moved off +z high.
-- **THE UNIDENTIFIED WHITE BAR** (problem 10) and the **dark blob by the pad** (problem 9).
-- **THE PALE HAZE BAND IS STILL THE UGLIEST THING IN A TALL FRAME.** Fog near tracks altitude
-  (alt*1.05) so the ground under you is crisp, but everything past ~1 km is one pale sheet, and
-  the ridge ranges read as flat paper wedges from 1800 m up. Aerial perspective is better than it
-  has ever been but it is not solved.
-- **THE LEVEL SELECT STARS ARE INVISIBLE** — three pale grey stars on a white card. They need to
-  be filled gold/outline, not grey/grey.
-- **THE MENU KEY ART IS STILL ABSTRACT** and shows none of the 2024 content (mines, pulse, link).
-- **THE DIFFICULTY CURVE IS STILL UNPROVEN.** 20 drops exist; this round I played 1, 4, 7, 8, 11,
-  19. Objective thresholds and the 3.4 s LINK window are still guesses.
+- **THE CHUTE STILL READS AS A BEACH UMBRELLA.** A pink/white lathe dome with a visible white hoop
+  under it. It is the last 6 seconds of every run and it looks like a prop, not a canopy. Real fix:
+  gores (segmented panels with alternating tint), a skirt that flares, and lines from the risers to
+  the hero's hands — the risers are currently not drawn at all.
+- **THE GATE HOOPS ARE FLAT PAINTED RINGS.** A 0.075-radius torus reads as an ellipse drawn on the
+  ground, not something you fly THROUGH. Thicker tube + a visible inner lip + a slight tilt would
+  do most of it. This is the biggest remaining "does this look like a game" gap.
+- **THE GROUNDS STILL READ AS A WATERCOLOUR MAP AT RANGE.** The field texture is 2048 px over
+  24 km (11.7 m/texel) so it is blurry up close and blobby from 900 m. Round 21's fog fix made it
+  worse in the middle distance because there is no longer haze to hide it.
+- **THE FINALE CAMERA IS NOW CORRECT BUT STATIC.** The solved pitch is right; there is no pull-back
+  or roll on touchdown, so the last 2 s are a fixed shot.
+- **NO TOUCH / NARROW-VIEWPORT PASS.** The crosshair is mouse-only; touch has no cursor at all.
+- **THE DIFFICULTY CURVE IS STILL UNPROVEN.** This round I played drops 1 and 5 only. Objective
+  thresholds and the 3.4 s LINK window are still guesses.
 - **SKY RUN and CHAIN have never been seen end to end** since the rig change.
-- **NO TOUCH / NARROW-VIEWPORT PASS.** Handlers exist; nobody has used them.
-- **NO AUDIO VERIFICATION, EVER (20 rounds).** Headless Chrome cannot prove a sound plays.
-- **THE WEATHER LAYER IS NEW AND UNTESTED FOR PERF UNDER LOAD.** It is one draw call and 900
-  points, and I measured 60 fps on storm and ice, but it has not been seen in SKY RUN (endless,
-  storm biome, more hazards alive at once).
+- **NO AUDIO VERIFICATION, EVER (21 rounds).** Headless Chrome cannot prove a sound plays.
+- **THE LEVEL-SELECT STARS ARE STILL PALE GREY** on a white card (open since round 19).
+- **THE MENU KEY ART IS STILL ABSTRACT** and shows none of the 2024 content (mines, pulse, link).
+- **THE WEATHER LAYER IS UNTESTED IN SKY RUN** (endless, storm biome, more hazards alive).
 
-### Rounds 1-19, still true
+### Rounds 1-20, still true
 - `shock()` is camera-facing and must NOT be used for anything on the ground (use `dustRing`).
 - Keep `window.__dbg()` and `window.__go(i)` — the follow bot needs `nscr`, `pad`, `chute`, `ended`.
 - There are two `.float` CSS rules historically; the SECOND one wins.
@@ -93,7 +93,9 @@ fail card, and 60 fps on the F readout on two biomes. **Zero console errors in e
   new fields must be added there too.
 - Bloom is intentionally OFF (a sunlit cartoon sky is already above the bloom threshold).
 - `ground.material.color` is a MULTIPLY: it can only darken/tint, never whiten or desaturate.
-  Use `emissive`/`emissiveIntensity` (B.gEm/gEmI) when a biome needs to get BRIGHTER.
+  Use `emissive`/`emissiveIntensity` (B.gEm/gEmI) when a biome needs to get BRIGHTER — and give
+  every biome that needs a different ground COLOUR one, or it stays green (round 21's bug 1).
 - Weather is `B.weather:'rain'|'snow'`, wired in applyBiome -> setWeather -> updateWeather(dt,_fall).
-- shot.mjs gotcha: pass the hash ON THE PAGE PATH (`games/dive/index.html#all`) — `URLHASH` and a
-  separate `#all` argument both break the action list.
+- `B.cold` (new, round 21) scales the ridge snow caps per biome; default is derived from the key.
+- shot.mjs gotcha: pass the hash ON THE PAGE PATH (`games/dive/index.html#all`).
+- shot.mjs gotcha: `follow:` only starts steering in mode 'play'; use `eval:window.__go(0)` first.

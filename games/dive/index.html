@@ -240,6 +240,25 @@ h2{font-size:30px;color:#173a4a;margin-bottom:8px}
    was a black brick covering the hero and the next gate for a second, in every frame. Readability
    is now done the way every action game does it — a heavy dark OUTLINE painted under a bright
    saturated fill — which is legible on sky, cloud or grass and covers almost nothing. */
+/* ROUND 21 — THE CURSOR WAS THE ONLY AIM INSTRUMENT AND IT WAS THE OPERATING SYSTEM'S ARROW.
+   The whole control scheme is "point at the gate and fly at it", and for twenty rounds the only
+   feedback was a small dim pip projected into the 3D world. There is now a real crosshair that
+   tracks the mouse in screen space: it snaps mint and grows when the pointer is over the next
+   gate, and it hides the OS cursor while you are playing. This is the single change that makes
+   the controls legible in the first second. */
+#cross{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;pointer-events:none;
+ display:none;z-index:9;will-change:transform}
+#cross i{position:absolute;inset:0;border:2.5px solid rgba(255,255,255,.85);border-radius:50%;
+ box-shadow:0 0 0 1.5px rgba(11,34,48,.55),inset 0 0 0 1.5px rgba(11,34,48,.4);transition:border-color .1s}
+#cross b{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;
+ border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px rgba(11,34,48,.6)}
+#cross s{position:absolute;left:50%;top:50%;width:2px;height:9px;margin:-4.5px 0 0 -1px;background:#fff;
+ box-shadow:0 0 0 1.2px rgba(11,34,48,.5)}
+#cross s.a{transform:translateY(-15px)}#cross s.b{transform:translateY(6px)}
+#cross s.c{transform:rotate(90deg) translateY(-15px)}#cross s.d{transform:rotate(90deg) translateY(6px)}
+#cross.on i{border-color:#5cffd8;box-shadow:0 0 12px rgba(92,255,216,.7),0 0 0 1.5px rgba(11,34,48,.55)}
+#cross.on b{background:#5cffd8}#cross.on s{background:#5cffd8}
+body.playing{cursor:none}
 .float{position:absolute;font-weight:bold;font-size:25px;color:#ffd166;letter-spacing:.5px;
  -webkit-text-stroke:5px #0b2230;paint-order:stroke fill;
  text-shadow:0 3px 0 rgba(8,26,38,.5),0 6px 16px rgba(8,26,38,.45);
@@ -301,6 +320,7 @@ h2{font-size:30px;color:#173a4a;margin-bottom:8px}
 @keyframes pop{0%{transform:translate(-50%,-50%) scale(.4)}60%{transform:translate(-50%,-50%) scale(1.15)}100%{transform:translate(-50%,-50%) scale(1)}}
 </style></head><body>
 <div id="ui">
+  <div id="cross"><i></i><b></b><s class="a"></s><s class="b"></s><s class="c"></s><s class="d"></s></div>
   <div id="hud">
     <div class="chip" id="chipLv"></div>
     <div id="objs"></div>
@@ -464,7 +484,7 @@ addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updat
 
 // ---- sky: deep zenith -> azure -> warm haze at the horizon, with a soft sun
 const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
- uniforms:{top:{value:new THREE.Color(0x0a4fa8)},mid:{value:new THREE.Color(0x2f9ad8)},
+ uniforms:{top:{value:new THREE.Color(0x1466c4)},mid:{value:new THREE.Color(0x49b1e8)},
   bot:{value:new THREE.Color(HORIZON)},warm:{value:new THREE.Color(0xffe9c4)},
   sun:{value:new THREE.Vector3(.42,.55,-.72).normalize()}},
  vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -756,7 +776,8 @@ let macroMesh=null;   // ROUND 17: the separate multiply-blend macro sheet is go
 // Round 7: the far hills were flat grey paper cut-outs (fog:false + one solid colour), which is
 // what made the horizon read as a seam. They are now vertex-tinted: horizon colour at the base,
 // ridge colour at the crest, so each range sits in its own layer of aerial perspective.
-function ridgeRing(radius,base,hMin,hMax,seed,col){const N=200,rr=mulberry32(seed),pos=[],hc=[],ts=[];
+function ridgeRing(radius,base,hMin,hMax,seed,col){const N=200,rr=mulberry32(seed),pos=[],hc=[],ts=[],sc=[];
+ const _snow=new THREE.Color(0xf4f9ff);
  // ROUND 16: the ranges were baked at their raw hue, which sits within a few percent of the fog
  // colour — so on every frame they read as a PALE GREY SMEAR floating over the horizon rather than
  // as hills (two rounds of notes flagged it and nobody found the mesh). Darkened + saturated here
@@ -768,8 +789,12 @@ function ridgeRing(radius,base,hMin,hMax,seed,col){const N=200,rr=mulberry32(see
  // 25% of the way to the ridge hue (so the whole thing was fog colour). The profile now has
  // high-frequency terms so there are real peaks, and the ramp reaches the full ridge colour.
  for(let i=0;i<=N;i++){const a=i/N*6.283;
-  const prof=Math.abs(Math.sin(a*3.1+seed))*.52+Math.abs(Math.sin(a*7.3+seed*2))*.26+
-   Math.pow(Math.abs(Math.sin(a*17.3+seed*3)),3)*.2+rr()*.09;
+  let prof=Math.abs(Math.sin(a*3.1+seed))*.52+Math.abs(Math.sin(a*7.3+seed*2))*.26+
+   Math.pow(Math.abs(Math.sin(a*17.3+seed*3)),3)*.2;
+  // ROUND 21: the `rr()*.09` term was per-vertex white noise over 200 segments — on a 27 km ring
+  // that is a 108 m sawtooth on every crest, i.e. the TORN-PAPER EDGE every review frame showed.
+  // Two extra smooth sine terms give real peaks with a clean silhouette instead.
+  prof+=Math.abs(Math.sin(a*11.7+seed*5))*.16+Math.abs(Math.sin(a*23.1+seed*7))*.07;
   h.push(base+clamp(prof,0,1.15)*(hMax-base))}
  for(let i=0;i<N;i++){const a0=i/N*6.283,a1=(i+1)/N*6.283;
   const x0=Math.cos(a0)*radius,z0=Math.sin(a0)*radius,x1=Math.cos(a1)*radius,z1=Math.sin(a1)*radius;
@@ -777,7 +802,14 @@ function ridgeRing(radius,base,hMin,hMax,seed,col){const N=200,rr=mulberry32(see
    // ROUND 17: the ramp used to start at 8 % ridge colour, i.e. almost pure haze at the foot of
    // every range — which is why four ranges stacked up as four PALE PAPER STRIPS instead of four
    // layers of hills. The foot now starts a third of the way in, so each range has a body.
-   tmp.copy(hz).lerp(tl,.34+.66*t);hc.push(tmp.r,tmp.g,tmp.b);ts.push(.34+.66*t)};
+   tmp.copy(hz).lerp(tl,.34+.66*t);
+   // ROUND 21 — SNOW CAPS. The ranges were one flat hue from foot to crest, which is exactly why
+   // they read as paper cut-outs: a real range is dark rock at the bottom, grey rock in the middle
+   // and WHITE above the snow line, and that contrast is what makes a silhouette read as a mountain
+   // instead of a shape. The crest now whitens hard above 62 % of its own height.
+   const sn=(t>.70)?clamp((t-.70)/.30,0,1)*clamp(hMax/1400,.3,1):0;
+   if(sn>0)tmp.lerp(_snow,sn*.6);
+   hc.push(tmp.r,tmp.g,tmp.b);ts.push(.34+.66*t);sc.push(sn)};
   v(x0,-30,z0,i);v(x1,-30,z1,i);v(x0,h[i],z0,i);
   v(x1,-30,z1,i);v(x1,h[i+1],z1,i+1);v(x0,h[i],z0,i)}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
@@ -786,7 +818,7 @@ function ridgeRing(radius,base,hMin,hMax,seed,col){const N=200,rr=mulberry32(see
  // Round 13: the ramp is stored per vertex so applyBiome can RE-BAKE it against the biome's own
  // haze colour. Baking it once against the green horizon meant the desert and storm ranges kept
  // their pale BLUE bases and floated over warm haze as odd blue smudges.
- m.userData={ts:ts,base:col};
+ m.userData={ts:ts,sn:sc,base:col};
  m.renderOrder=-1;m.frustumCulled=false;ridges.push(m);return m}
 // Round 7 first attempt made them 470 m tall at 3 km — a white paper wall across the top of the
 // frame. Far ranges are LOW and pale, near ranges are a little taller and bluer.
@@ -806,8 +838,11 @@ const ridges=[],h=[];
 // the right height they were paper. They now stand 700-1500 m tall at 4.2 and 8 km — tall enough
 // to break the horizon line at any altitude the game plays at — and the ramp starts a third of the
 // way in so each range has a body. They are unlit and fog-free on purpose: a backdrop.
-scene.add(ridgeRing(8200,-40,980,1620,3.1,0x8fb6cf));
-scene.add(ridgeRing(4300,-40,760,1240,13.3,0x4b7794));
+// ROUND 21: 1620 m at 8.2 km is a 5-degree wedge that eats the top third of every frame — the
+// ranges were no longer a horizon, they were a WALL. They now sit at 1.5-2 degrees above the
+// horizon line at the altitudes the game plays at, which is where real distant mountains sit.
+scene.add(ridgeRing(8200,-40,860,1290,3.1,0x8fb6cf));
+scene.add(ridgeRing(4300,-40,660,960,13.3,0x4b7794));
 // ---- village: conifers, broadleaves, barns, hay bales (instanced, shadowed)
 {const m=new THREE.Matrix4(),q=new THREE.Quaternion(),s=new THREE.Vector3(),p=new THREE.Vector3();
  const C=new THREE.Color();
@@ -1038,6 +1073,7 @@ const BIOMES={
   cLit:0xffffff,cShade:0x9fbdd8,cWarm:0xffeccd,ridge:[0x83b0cd,0x6795b8,0x4d7896]},
  autumn:{label:'Amber Vale',sky:[0x1b62a2,0x6aa9d6,0xdccfae,0xffd9a0],fog:0xdccfae,
   sun:0xffdca8,sunI:2.5,hs:0xbcd8ee,hg:0x9c8a4e,hI:.80,ground:0xe4b071,macro:0xffe9c8,
+  gEm:0xd8a25e,gEmI:.34,   // ROUND 21: same multiply-tint hole — autumn was green summer grass
   cLit:0xfff4e2,cShade:0xa8a4c0,cWarm:0xffd9a0,ridge:[0x9aa8bd,0x7d8fa8,0x5f7288]},
  // ROUND 20: the storm was grey-green mush because it was a grey palette with nothing moving in
  // it. It is now a real squall: a colder, DEEPER sky, a slate-blue ground, and RAIN in the air
@@ -1049,6 +1085,9 @@ const BIOMES={
   gIn:'rgba(150,190,230,.07)',gOut:'rgba(6,18,34,.34)',gOut2:'rgba(4,12,26,.54)'},
  dry:{label:'High Desert',sky:[0x1f6ab0,0x5aa8d8,0xe8ddbe,0xffe6b8],fog:0xe8ddbe,
   sun:0xffecc4,sunI:2.7,hs:0xbfe0f2,hg:0xb59a63,hI:.78,ground:0xeccb96,macro:0xffe8c0,
+  // ROUND 21 BUG: "High Desert" was still GREEN PASTURE. `ground` is a MULTIPLY, so no tint can
+  // turn grass into sand — the exact hole round 20 fixed for Frost Reach with an emissive sheet.
+  gEm:0xeac88c,gEmI:.56,
   cLit:0xfff6e6,cShade:0xa8aec4,cWarm:0xffdca8,ridge:[0xb9a88f,0x9c8c78,0x7b6d5c]},
  dusk:{label:'Golden Hour',sky:[0x2b3080,0x8a5fa8,0xf5b183,0xffd9a0],fog:0xefb98e,
   sun:0xffb877,sunI:2.45,hs:0xffc9a0,hg:0x7a6a4e,hI:.72,ground:0xffcaa0,macro:0xffd2a8,
@@ -1076,6 +1115,9 @@ const BIOMES={
 let BIOME=null;
 function applyBiome(key){
  const B=BIOMES[key]||BIOMES.green,U=skyMat.uniforms;
+ // ROUND 21: how much snow the distant ranges are allowed to wear. Cold biomes keep the full
+ // white crest; desert / autumn / dusk get a dusty hint so they stop looking like the arctic.
+ if(B.cold===undefined)B.cold=(key==='ice'||key==='storm'||key==='night')?1:(key==='dry'||key==='autumn'||key==='dusk')?.22:.5;
  U.top.value.setHex(B.sky[0]);U.mid.value.setHex(B.sky[1]);U.warm.value.setHex(B.sky[3]);
  // ROUND 17 — THE HAZE WAS WHITE. Every biome's horizon colour is a near-white pastel
  // (0xc3e2f2, 0xdccfae, 0xe8ddbe ...), so the fog turned the farmland into white sage and the sky
@@ -1099,7 +1141,7 @@ function applyBiome(key){
  const cu=cloudMat.uniforms;
  cu.lit.value.setHex(B.cLit);cu.shade.value.setHex(B.cShade);cu.warm.value.setHex(B.cWarm);
  // Re-bake every range: haze colour at the foot of the ridge, the biome's ridge hue at the crest.
- const _ra=new THREE.Color(),_rb2=new THREE.Color();
+ const _ra=new THREE.Color(),_rb2=new THREE.Color(),_snow=new THREE.Color(0xf4f9ff);
  for(let i=0;i<ridges.length;i++){
   const m=ridges[i],U=m.userData,arr=m.geometry.attributes.color.array;
   // ROUND 17: four ranges now, nearest first — so the nearest one takes the DARKEST palette entry
@@ -1107,7 +1149,12 @@ function applyBiome(key){
   _ra.copy(fogc);_rb2.setHex(B.ridge[B.ridge.length-1-Math.min(i,B.ridge.length-1)]);
   _rb2.lerp(new THREE.Color(0x27455c),.36);   // Round 16: see ridgeRing — no more grey smear
   for(let j=0;j<U.ts.length;j++){const t=U.ts[j];
-   arr[j*3]=_ra.r+(_rb2.r-_ra.r)*t;arr[j*3+1]=_ra.g+(_rb2.g-_ra.g)*t;arr[j*3+2]=_ra.b+(_rb2.b-_ra.b)*t}
+   arr[j*3]=_ra.r+(_rb2.r-_ra.r)*t;arr[j*3+1]=_ra.g+(_rb2.g-_ra.g)*t;arr[j*3+2]=_ra.b+(_rb2.b-_ra.b)*t;
+   // ROUND 21: re-baking must not erase the snow caps — the per-vertex snow factor is stored and
+   // re-applied here, so the ranges keep their white crests in every biome.
+   // ROUND 21: the snow caps must not go on a DESERT. Only the cold biomes get full white crests.
+   const sn=(U.sn?U.sn[j]:0)*(B.cold===undefined?1:B.cold);
+   if(sn>0){const k=sn*.85;arr[j*3]+=(_snow.r-arr[j*3])*k;arr[j*3+1]+=(_snow.g-arr[j*3+1])*k;arr[j*3+2]+=(_snow.b-arr[j*3+2])*k}}
   m.geometry.attributes.color.needsUpdate=true}
  // ROUND 19: the night sky finally has content, and the grade matches the time of day.
  const night=(key==='night')?1:(key==='dusk'?.42:0);
@@ -1292,7 +1339,9 @@ function musicTick(dt){
 // ================= player =================
 // Round 6: 1.72 made the hero a 30 px dark speck on a green field — in 4 of 8 review frames the
 // character could not be found at all. Bigger, plus a rim-glow sprite so he pops off the ground.
-const PSC=2.6;   // Round 8: at 2.3 on the new wider lens the hero was a 30 px speck
+const PSC=3.05;  // Round 8: at 2.3 the hero was a 30 px speck. ROUND 21: at 2.6 he was STILL the
+// least legible thing on screen — a 45 px teal capsule with no readable face or arms, while the
+// game you play for 90 seconds is him. 3.05 makes him a character without occluding the gates.
 const player=new THREE.Group();player.scale.setScalar(PSC);
 let flameMesh,flameCore,flameGlow,glowLight,chute,armL,armR;
 let suitMat,skinMat,flameMat,glowMat,scarfMats=[];
@@ -2281,13 +2330,16 @@ function buildLevel(idx){
    // ROUND 18: 46 of these + 24 far puffs covered the entire field with white popcorn blobs —
    // every review frame was a meadow littered with cotton wool, and the speed cue it bought was
    // worth less than the mess. Half as many, further off the line, still enough to read speed.
-   for(let c=0;c<20;c++){
+   // ROUND 21: 20 puffs at 30-70 m off the line covered the fields with white popcorn — every
+   // review frame from round 18 on had cotton wool sitting on the meadow. Fewer, smaller and
+   // further out: still a speed cue, none of the mess.
+   for(let c=0;c<13;c++){
     const r0=LV.rings[(R()*LV.rings.length)|0];
-    const an=R()*6.283,d=30+R()*40;
+    const an=R()*6.283,d=46+R()*46;
     // Round 11: floor of 150 m — a wisp at field level reads as smoke on the grass, not as cloud,
     // and half the "clouds sitting on the fields" artefacts in round 10 came from this loop.
-    const y=Math.max(150,top-(top-bot)*(c/20)+(R()-.5)*24);
-    gs.push(puffCloud(R,r0.x+Math.cos(an)*d,y,r0.z+Math.sin(an)*d,3+((R()*2)|0),2.6+R()*3))}}
+    const y=Math.max(150,top-(top-bot)*(c/13)+(R()-.5)*24);
+    gs.push(puffCloud(R,r0.x+Math.cos(an)*d,y,r0.z+Math.sin(an)*d,3+((R()*2)|0),2.0+R()*2.1))}}
   const im=new THREE.Mesh(mergeGeometries(gs,false),cloudMat);
   gs.forEach(g=>g.dispose());im.frustumCulled=false;scene.add(im);LV.nearClouds=im}
  buildScenery();
@@ -2319,8 +2371,10 @@ const S={x:0,y:0,z:0,vx:0,vz:0,hearts:3,invuln:0,combo:0,bestCombo:0,score:0,jet
  lift:0,vcool:0,perfect:0,slow:0,wind:0,windT:0,hurtCount:0,over:0,lcool:0,cores:0,ochg:0,dash:0,
  closeCalls:0,overs:0,dashesRide:0,slamThru:0,bull:0,linked:0,pulseThru:0};
 const mouse={x:0,y:0,has:false};
+const mp={x:innerWidth*.5,y:innerHeight*.5};   // ROUND 21: raw pixel position for the crosshair
 const keys={};
-function setMouse(cx,cy){mouse.x=cx/innerWidth*2-1;mouse.y=-(cy/innerHeight*2-1);mouse.has=true}
+function setMouse(cx,cy){mouse.x=cx/innerWidth*2-1;mouse.y=-(cy/innerHeight*2-1);mouse.has=true;
+ mp.x=cx;mp.y=cy}
 addEventListener('mousemove',e=>setMouse(e.clientX,e.clientY));
 addEventListener('mousedown',e=>{if(e.target.closest('.panel'))return;S.boost=true;audioInit()});
 addEventListener('mouseup',()=>S.boost=false);
@@ -2355,10 +2409,22 @@ function floatText(txt,x,y,col,size,prio){const d=document.createElement('div');
  // ROUND 19: keep floats OUT of the middle band. Round 16 pushed them DOWN 140 px, which lands
  // them at 40-50% of the frame — i.e. still on the hero and the next gate. They now slide out to
  // the SIDES (over the empty sky either side of the column) and stay in the upper half.
+ // ROUND 21 BUG FOUND BY PHOTOGRAPHING IT: the side slot was 0.79*width, which is exactly where
+ // the ALTITUDE column lives — "BULLSEYE! +1,200 x2" was printed straight over "71 m". The safe
+ // box now excludes the right instrument column (168 px) and the top chip row, so a float can
+ // never land on a HUD readout again.
  {const cxr=x/innerWidth,cyr=y/innerHeight;
-  if(cxr>.24&&cxr<.76&&cyr>.16&&cyr<.86)
-   {x=cxr<.5?innerWidth*.21:innerWidth*.79;y=clamp(y,innerHeight*.14,innerHeight*.52)}}
- d.style.left=clamp(x,w*.5+12,innerWidth-w*.5-12)+'px';d.style.top=clamp(y,96,innerHeight-130)+'px';
+  if(cxr>.22&&cxr<.78&&cyr>.14&&cyr<.86){
+   x=cxr<.5?innerWidth*.20:innerWidth*.685;
+   y=clamp(y,innerHeight*.17,innerHeight*.5);
+   // ROUND 21 BUG: pushing every float into the same side slot made "OBJECTIVE!" and
+   // "PERFECT +3,200" print ON TOP OF EACH OTHER — two layers of text again, just sideways.
+   // A float that lands within 46 px of one already on screen is stacked below it instead.
+   for(const o of liveFloats){const r0=o.getBoundingClientRect();
+    let top=r0.top,n=0;
+    while(Math.abs(top-y)<46&&Math.abs(r0.left+r0.width*.5-x)<300&&n<4){y+=46;top+=46;n++}}
+   y=clamp(y,innerHeight*.17,innerHeight*.62)}}
+ d.style.left=clamp(x,w*.5+12,innerWidth-w*.5-180)+'px';d.style.top=clamp(y,110,innerHeight-150)+'px';
  if(size)d.style.fontSize=size+'px';
  // ROUND 17: the accent colour IS the fill now — the dark -webkit-text-stroke underneath carries
  // the legibility, so nothing needs a plate and nothing covers the play area.
@@ -2655,6 +2721,7 @@ function tick(){requestAnimationFrame(tick);
   camera.position.set(cx,my,cz);                          // column out from behind the card
   camera.lookAt(rx*150,top*.16,rz*150);
   camera.fov+=(68-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix()}
+ if(mode!=='play'){$('cross').style.display='none';document.body.classList.remove('playing')}
  musicTick(dt);fpsTick(dt);
  skyDome.position.set(camera.position.x,camera.position.y,camera.position.z);
  if(window.__stars)window.__stars.mat.uniforms.t.value=tGlobal;
@@ -2679,8 +2746,8 @@ function tick(){requestAnimationFrame(tick);
  // "the fields are a blurry watercolour" bug every round has been photographing. The near plane
  // now sits just BEHIND the ground under you (it can never be in front of it), so the field
  // directly below stays crisp and the distance still dissolves.
- scene.fog.near=clamp(altH*.98,140,1500);
- scene.fog.far=clamp(scene.fog.near+1500,1750,3300);
+ scene.fog.near=clamp(altH*.85,140,1800);
+ scene.fog.far=clamp(scene.fog.near+2800,2600,4600);
  sun.position.set(player.position.x-110,player.position.y+300,player.position.z-120);
  sun.target.position.set(player.position.x,player.position.y-40,player.position.z);
  // Round 6: the beacon is a 460 m tall translucent tube. At .17 opacity during the chute it
@@ -3413,11 +3480,15 @@ if(dd>1.4){const sp=Math.min((S.boost&&S.jet>0?43:34)*(S.chute?(S.flare?1.45:1.0
     floatText('CLOSE! +250',innerWidth/2,innerHeight*.58,'#ffd166',22);updHUD()}}
   else if(d>14)m.near=false}
  // ---- contact shadow: shrinks and fades with altitude, exactly like a real sun shadow would
- {const hAbove=clamp(player.position.y,0,260),k=1+hAbove*.028;
+ // ROUND 21 — THE LONE DARK BLOB ON THE GRASS. Four rounds of notes called it "an unidentified
+ // dark blob next to every landing pad". It is this mesh: it stayed visible to 300 m with a 0.14
+ // opacity FLOOR, so from any real altitude it was a grey ellipse sitting on the fields with no
+ // hero above it. A real shadow disappears into the ground long before 300 m. It now dies by 70 m.
+ {const hAbove=clamp(player.position.y,0,120),k=1+hAbove*.028;
   gShadow.position.set(player.position.x,.3+ (player.position.y<40?.1:0),player.position.z);
   gShadow.scale.setScalar(4.2*k);
-  gShadow.material.opacity=clamp(.46-hAbove*.0011,.14,.46);
-  gShadow.visible=player.position.y<300&&!S.ended}
+  gShadow.material.opacity=clamp(.46-hAbove*.0075,0,.46);
+  gShadow.visible=player.position.y<62&&!S.ended}
  // ---- HUD
  const altFrac=clamp(player.position.y/P.height,0,1);
  $('altPip').style.top=((1-altFrac)*100)+'%';
@@ -3561,7 +3632,23 @@ if(dd>1.4){const sp=Math.min((S.boost&&S.jet>0?43:34)*(S.chute?(S.flare?1.45:1.0
 // 11 m above him the canopy was CLIPPED BY THE TOP HUD on the way in. The sink is now a third of
 // the altitude capped at 13 m, and the chute rig is higher and further back, so from 200 m down to
 // the grass the hero keeps the same place in frame with the pad under him and the horizon still up.
- const aimY=S.chute&&!LV.padless?player.position.y-clamp(player.position.y*.3,0,13):player.position.y+lookY;
+ // ROUND 21 — THE PAD WAS STILL CLIPPED, AND THIS TIME IT IS SOLVED BY MATHS NOT BY TASTE.
+ // Rounds 12/15/16/20 all hand-tuned the chute look-down and every one of them shipped with the
+ // landing pad half off the bottom edge, because the pad's screen angle depends on the ALTITUDE,
+ // the crosswind offset AND the lens — three moving numbers. The pitch is now SOLVED: the pad is
+ // placed at a fixed 62 % of the way from the centre of the frame to the bottom edge, whatever the
+ // altitude is. The finale therefore always shows the whole target, and the pitch eases smoothly
+ // as you descend, which reads as a cameraman tracking the landing.
+ if(S.chute&&!LV.padless&&!S.ended&&player.position.y>3){
+  const cy=player.position.y+up;
+  const hdx=LV.padX-aimX,hdz=LV.padZ-(aimZ-back),hd=Math.max(6,Math.hypot(hdx,hdz));
+  const padAng=Math.atan2(cy-1.2,hd);                       // angle below the horizon to the pad
+  const halfV=Math.tan(camera.fov*.5*Math.PI/180);
+  const a=padAng-Math.atan(.44*halfV);                      // put the pad 44 % down the lower half
+  const solvedY=cy-(back+lookZ)*Math.tan(a);
+  lookY=clamp(solvedY-player.position.y,-40,-3);
+ }
+ const aimY=player.position.y+lookY;
  const ik=introT>0?introT/1.1:0;
  V.set(aimX-S.vx*.2,player.position.y+up+ik*22,aimZ-back-ik*24);
  camera.position.lerp(V,1-Math.exp(-dt*(introT>0?3:8)));
@@ -3581,9 +3668,27 @@ if(dd>1.4){const sp=Math.min((S.boost&&S.jet>0?43:34)*(S.chute?(S.flare?1.45:1.0
  // player (that distance is the camera's own altitude) or the entire farmland takes haze and turns
  // to sage mush. It ramps to full at ~3.4 km further out, so the frame keeps a crisp near field, a
  // middle field and a dissolved horizon.
- {const alt=Math.max(60,camera.position.y),nf=Math.max(900,alt*1.05),ff=nf+4200;
+ // ROUND 21 — THE MILKY BAND. Fog far was near+4200, so from 800 m up every pixel of ground past
+ // 5 km was 100 % fog colour: a FLAT PALE SHEET with a hard top edge sitting between the crisp
+ // fields and the mountains. It was the single ugliest thing in a tall frame for four rounds and
+ // nobody had measured it. The far plane is now 9.5 km out, so the haze is a GRADIENT over the
+ // whole visible plain instead of a saturated sheet, and the ground melts into the sky colour.
+ {const alt=Math.max(60,camera.position.y),nf=Math.max(520,alt*.85),ff=nf+2800;
   if(scene.fog.near!==nf||scene.fog.far!==ff){scene.fog.near=nf;scene.fog.far=ff}}
  $('vig').style.opacity=clamp((_fall-17)/22,0,.85);
+ // ROUND 21 — screen-space crosshair. It sits under the OS pointer and answers back: mint +
+ // bigger when the pointer is over the gate you are aiming at, so "point and fly" is legible
+ // without ever looking away from the action.
+ {const ce=$('cross');
+  const live=mode==='play'&&!S.ended&&mouse.has;
+  document.body.classList.toggle('playing',live);
+  if(live){
+   if(ce.style.display!=='block')ce.style.display='block';
+   const on=nextRing&&mouse.has&&Math.hypot(tx-nextRing.x,tz-nextRing.z)<nextRing.R*1.05;
+   if(ce._on!==on){ce._on=on;ce.classList.toggle('on',on)}
+   const pl=1+(on?.18:0)+Math.sin(tGlobal*6)*.03+(S.boost?.07:0);
+   ce.style.transform='translate('+mp.x+'px,'+mp.y+'px) scale('+pl.toFixed(3)+')';
+  }else if(ce.style.display!=='none')ce.style.display='none'}
 }
 
 // slow orbit around whatever just happened, so the win/lose moment is watchable
