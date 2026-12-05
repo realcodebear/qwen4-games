@@ -96,10 +96,17 @@
   #goalTop{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
   #goalName{font-size:10px;letter-spacing:.24em;font-weight:800;color:#7fe6ff;text-transform:uppercase}
   #goalDist{font-size:12px;font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
-  #goalBar{height:9px;margin-top:5px;border-radius:6px;background:rgba(0,0,0,.42);overflow:hidden;
+  #goalBar{position:relative;height:9px;margin-top:5px;border-radius:6px;background:rgba(0,0,0,.42);overflow:visible;
     box-shadow:inset 0 1px 3px rgba(0,0,0,.2)}
   #goalFill{height:100%;width:0%;border-radius:6px;background:linear-gradient(90deg,#12b3c6,#7de8b6 60%,#ffd166);
     box-shadow:0 0 10px rgba(255,209,102,.7)}
+  #secRow{display:flex;align-items:baseline;justify-content:center;gap:8px;margin-top:6px;white-space:nowrap;
+    font-size:10px;letter-spacing:.16em;text-transform:uppercase}
+  #secRow b{color:#ffd166;font-weight:800;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+  #secRow span{color:#eaf7ff;font-weight:700;opacity:.92}
+  #secRow span.hit{color:#8affc4}
+  #secTicks{position:absolute;left:0;top:0;height:100%;width:0%;pointer-events:none}
+  #secTicks i{position:absolute;top:-2px;width:2px;height:13px;background:rgba(6,30,44,.75);border-radius:1px}
   #objRow{display:flex;gap:5px;margin-top:6px;justify-content:center;flex-wrap:nowrap}
   #objRow .chip{padding:4px 8px 5px;font-size:11px;gap:4px;white-space:nowrap}
   #objRow .chip small{font-size:8px;letter-spacing:.12em}
@@ -175,6 +182,13 @@
     margin-bottom:14px}
   #gearRow .lbl{margin-right:0;white-space:nowrap;justify-self:end;color:#0d6d84;letter-spacing:.2em;font-size:10px}
   #gearCells{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-start}
+  #modeRow{display:flex;align-items:center;justify-content:center;gap:10px;margin:-4px 0 12px}
+  #modeRow #modeTxt{font-size:9px;letter-spacing:.14em;color:#8a7a5f;text-transform:uppercase;font-weight:700}
+  .mode{cursor:pointer;border:none;font:inherit;font-size:10px;font-weight:800;letter-spacing:.16em;padding:6px 14px 7px;
+    border-radius:11px;text-transform:uppercase;background:linear-gradient(180deg,#fff0c8,#ffd88a);color:#7a4a08;
+    box-shadow:0 3px 9px rgba(6,44,64,.16),inset 0 0 0 2px #fff}
+  .mode.off{background:linear-gradient(180deg,#f4efe4,#e2d9c6);color:#948872}
+  .mode.lock{opacity:.5;cursor:not-allowed}
   .gcell{cursor:pointer;padding:5px 11px 6px;border-radius:11px;font-size:10px;font-weight:800;letter-spacing:.1em;
     background:linear-gradient(180deg,#fffaf0,#f2e6cf);color:#0d5468;box-shadow:0 3px 9px rgba(6,44,64,.14),inset 0 0 0 2px #fff;
     text-transform:uppercase}
@@ -231,7 +245,8 @@
     <div id="warn"><span class="wicon">!</span><span id="warnTxt">ROCK</span></div>
     <div id="goal" class="cream">
       <div id="goalTop"><div id="goalName">Turtle Cove</div><div id="goalDist">0 / 900 m</div></div>
-      <div id="goalBar"><div id="goalFill"></div></div>
+      <div id="goalBar"><div id="goalFill"></div><i id="secTicks"></i></div>
+      <div id="secRow"><b id="secName">OPEN BEACH</b><span id="secObj"></span></div>
       <div id="objRow"></div>
     </div>
     <div id="tr" class="cream">
@@ -257,7 +272,7 @@
     <div id="menuPanel" class="cream">
       <h1 id="title">SURF <em>RUSH</em></h1>
       <div id="sub">chase the perfect wave</div>
-      <p id="howto">Carve <b>A / D</b>, pump <b>W</b>, <b>Space</b> off the lip for aerials. Thread the <b>RIBBON GATES</b>, dive into the trough to <b>RIDE THE DOLPHINS</b>, and dodge the <b>KELP</b> &mdash; it eats your speed, not your run.</p>
+      <p id="howto">Carve <b>A / D</b>, pump <b>W</b>, <b>Space</b> off the lip for aerials. Every ride is cut into <b>SECTIONS</b> with their own objective &mdash; clear it for a bonus. Thread the <b>RIBBON GATES</b>, drop into the trough to <b>RIDE THE DOLPHINS</b>, and clear the <b>KELP</b>: two tangles in a row and you drown it.</p>
       <div class="keys">
         <span class="kk"><b>A</b><b>D</b> carve</span>
         <span class="kk"><b>W</b> pump</span>
@@ -269,6 +284,7 @@
       </div>
       <div id="grid"></div>
       <div id="gearRow"><span class="lbl">Board</span><div id="gearCells"></div></div>
+      <div id="modeRow"><button id="proBtn" class="mode off">PRO MODE &middot; off</button><span id="modeTxt">hazards x1.7 &middot; score x1.7 &middot; +1 star</span></div>
       <div class="row"><button class="btn" id="playBtn">Ride</button></div>
       <div class="tiny">stars unlock beaches &amp; boards &middot; #all unlocks everything</div>
     </div>
@@ -860,10 +876,17 @@ const WAVE_P = 600;
 /* The swell is NOT a constant wall: it peels in sets. In a lull the wave drops to a third of
    its height and the whole beach opens up over the lip; in a set it doubles and swallows you.
    This is what stops the frame being one unbroken smear of water from end to end. */
-const waveEnv = z => 0.26 + 0.86 * (0.58 * (0.5 + 0.5 * Math.sin(z * 0.020944 + 0.9))
-  + 0.42 * (0.5 + 0.5 * Math.sin(z * 0.043633 + 2.4))) * (0.72 + 0.28 * Math.sin(z * 0.0091 + 0.3));
+/* Sets and lulls, but with a SANE range: the old 0.26..1.12 swing made a set four times taller
+   than a lull, and in a set the wave became a 30 m wall that swallowed the whole frame and hid
+   the beach. 0.58..1.06 still reads as swelling and shrinking without ever walling you in. */
+const waveEnv = z => 0.58 + 0.48 * (0.58 * (0.5 + 0.5 * Math.sin(z * 0.020944 + 0.9))
+  + 0.42 * (0.5 + 0.5 * Math.sin(z * 0.043633 + 2.4))) * (0.82 + 0.18 * Math.sin(z * 0.0091 + 0.3));
 let waveOff = 0;
-const waveHAt = z => G.lv.wave * waveEnv(z + waveOff) * (G.setMul || 1);
+/* WH_SCALE: the raw level wave numbers built a near-vertical cliff out of the upper face (the
+   surface slope at fp 0.9 was about 4:1), so from any camera outboard of the rider the frame was
+   one flat teal wall. Scaling the whole swell down keeps the wave big but makes it READABLE. */
+const WH_SCALE = 0.62;
+const waveHAt = z => G.lv.wave * WH_SCALE * waveEnv(z + waveOff) * (G.envMul || 1);
 const NZ = 900, NA = 74;
 const OZ0 = -90, OZMID = 300, OZ1 = 3300;
 const oceanZ = s => s < 0.20 ? lerp(OZ0, OZMID, s / 0.20) : OZMID + (OZ1 - OZMID) * Math.pow((s - 0.20) / 0.80, 1.28);
@@ -1261,18 +1284,21 @@ function buildProps(level) {
     group.add(cliffSet);
     // --- islets & sea stacks out in the channel (fills the offshore half of the frame) ---
     {
+      /* the channel islets used to carry a huge white foam torus each, which littered the whole
+         offshore half of the horizon with white blobs. They are now further out, fewer, and
+         barely ringed — the sea reads as sea again instead of a field of debris. */
       const isl = rockGeo(777, 2.2);
-      const NI = 22;
+      const NI = 12;
       const ims = new THREE.InstancedMesh(isl, propMat, NI);
-      const rings = new THREE.InstancedMesh(ringG, foamRingMat, NI);
+      const rings = new THREE.InstancedMesh(ringG, islRingMat, NI);
       ims.castShadow = false;
       for (let i = 0; i < NI; i++) {
-        const s = 0.7 + R() * 1.5;
+        const s = 1.1 + R() * 2.4;
         const far = R();
-        d.position.set(34 + far * 190 + R() * 40, -1.6 * s, -160 + R() * 1000);
-        d.rotation.set(0, R() * TAU, 0); d.scale.set(s, s * (0.6 + R() * 0.6), s);
+        d.position.set(78 + far * 260 + R() * 60, -1.9 * s, -220 + R() * 1100);
+        d.rotation.set(0, R() * TAU, 0); d.scale.set(s, s * (0.55 + R() * 0.6), s);
         d.updateMatrix(); ims.setMatrixAt(i, d.matrix);
-        d.position.y = 0.14; d.scale.set(s * 1.9, s * 1.9, s * 1.9); d.rotation.set(-Math.PI / 2, 0, 0);
+        d.position.y = 0.1; d.scale.set(s * 1.15, s * 1.15, s * 1.15); d.rotation.set(-Math.PI / 2, 0, 0);
         d.updateMatrix(); rings.setMatrixAt(i, d.matrix);
       }
       ims.instanceMatrix.needsUpdate = rings.instanceMatrix.needsUpdate = true;
@@ -1525,6 +1551,7 @@ function updateTrail(px, py, pz, dirX, dirZ, width, dz) {
 // wet slate, not sand-brown: a rock has to read as a hard hazard against turquoise water
 const hazMat = new THREE.MeshStandardMaterial({ color: 0x4d5a66, roughness: 0.72, flatShading: true, emissive: 0x101c26, emissiveIntensity: 0.5 });
 const foamRingMat = new THREE.MeshBasicMaterial({ color: 0xe8fbff, transparent: true, opacity: 0.8, depthWrite: false });
+const islRingMat = new THREE.MeshBasicMaterial({ color: 0xbfe4f0, transparent: true, opacity: 0.30, depthWrite: false });
 const rockG = (() => { const g = new THREE.IcosahedronGeometry(1.5, 0); const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * (0.8 + (i % 3) * 0.2), p.getY(i) * 1.25, p.getZ(i) * (0.8 + (i % 2) * 0.3));
   g.computeVertexNormals(); return g; })();
@@ -1795,9 +1822,12 @@ function resetRun() {
   G.tube = 0; G.tubeSec = null; G.wipe = 0; G.inv = 1.2; G.done = false;
   G.timeScale = 1; G.shake = 0; G.hitStop = 0; G.wallFp = 0; G.slowT = 0;
   G.tubeHold = 0; G.clipCd = 0; G.flash = 0; G.spaceLatch = false;
-  G.setMul = 1; G.setFlag = false; G.setT = 0; G.setCd = 20; G.mul = 1;
+  G.setMul = 1; G.envMul = 1; G.setFlag = false; G.setT = 0; G.setCd = 20; G.mul = 1;
+  G.sections = buildSections(); G.secI = 0; G.secBonus = 0;
+  oceanUni.uCurl.value = G.lv.curl * (G.sections[0] ? G.sections[0].curl : 1);
   G.fever = 0; G.feverT = 0; G.nearMisses = 0; G.bestCombo = 1; G.topSpeed = 0;
-  G.chain = 1; G.chainT = 0; G.chainBest = 1;
+  G.chain = 1; G.chainT = 0; G.chainBest = 1; G.kelpT = -99; G.secBonus = 0; G.stomps = 0;
+  buildSecTicks();
   elScorePanel.classList.remove('hot');
   shellsLeft = G.lv.shells; G_spawn.shell = 0.72; G_spawn.barrel = 0.35;
   G_spawn.rock = G_spawn.surfer = G_spawn.jelly = G_spawn.shark = 0;
@@ -1811,12 +1841,20 @@ function resetRun() {
   applyLevelLook();
   bodyG.visible = true;
   boardFly.on = false;
+  G.bestPassed = false;
+  // the first ten seconds used to be empty water. Now the run opens with a shell arc already
+  // coming at you and one hazard, so there is something to do from frame one.
+  G.sections[0].entered = false; enterSection(0);
+  if (G.state === 'play') { banner(G.sections[0].name, G.sections[0].sub); }
+  spawnShellRun(64); spawnShellRun(112);
+  G_spawn.rock = G.lv.haz.rocks ? 0.9 : 0;
+  G_spawn.surfer = G.lv.haz.surfers ? 0.55 : 0;
 }
 const boardFly = { on: false, v: new THREE.Vector3(), r: new THREE.Vector3(), t: 0 };
 
 function applyLevelLook() {
   const L = G.lv;
-  oceanUni.uWaveH.value = L.wave;
+  oceanUni.uWaveH.value = L.wave * WH_SCALE;
   oceanUni.uCurl.value = L.curl;
   oceanUni.uDeep.value.setHex(L.sea[0]);
   oceanUni.uMid.value.setHex(L.sea[1]);
@@ -1839,21 +1877,122 @@ function applyLevelLook() {
     renderer.toneMappingExposure = 1.06;
   }
   grade.uniforms.uWarm.value = L.night ? -0.6 : G.level === 6 ? 1.15 : 0.5;
-  buildOcean(L.wave);
+  buildOcean(L.wave * WH_SCALE);
   buildSand(L.sand);
   buildProps(L.name);
 }
+/* ======================= 9b. RUN SECTIONS =======================
+   A run is not one flat 2 km of the same thing. It is cut into 4-6 named SECTIONS, each with
+   its own wave size, hazard pressure, score multiplier and a short bonus objective. The HUD
+   shows the section and its objective, the water visibly swells or drops for it, and clearing
+   the objective pays a big bonus. This is the rhythm of a run: warm up, peel, technical shoals,
+   the bowl, the pack, then a sprint to the beach. */
+const SEC = {
+  warm: { id: 'warm', name: 'OPEN BEACH', sub: 'warm up — grab every shell', mul: 1.0, haz: 0.5, shell: 1.6, wave: 0.94, curl: 0.72, obj: ['shell', 5] },
+  peel: { id: 'peel', name: 'THE PEEL', sub: 'thread the ribbon line', mul: 1.25, haz: 0.95, shell: 1.2, wave: 1.02, curl: 1.05, obj: ['gate', 4] },
+  shoals: { id: 'shoals', name: 'THE SHOALS', sub: 'kelp and rock — small wave, tight lines', mul: 1.4, haz: 1.55, shell: 0.85, wave: 0.80, curl: 0.66, obj: ['nm', 4] },
+  bowl: { id: 'bowl', name: 'THE BOWL', sub: 'the wave hollows out — go barrel', mul: 1.5, haz: 1.0, shell: 1.0, wave: 1.18, curl: 1.75, obj: ['tube', 1] },
+  pack: { id: 'pack', name: 'THE PACK', sub: 'everyone is out — skim them for style', mul: 1.45, haz: 1.35, shell: 1.1, wave: 1.05, curl: 1.0, obj: ['nm', 5] },
+  pods: { id: 'pods', name: 'THE PODS', sub: 'dolphins in the trough — drop down', mul: 1.5, haz: 0.9, shell: 1.0, wave: 1.06, curl: 0.95, obj: ['dol', 2] },
+  drift: { id: 'drift', name: 'DRIFTWOOD', sub: 'logs rolling across the face', mul: 1.45, haz: 1.5, shell: 0.9, wave: 1.0, curl: 1.0, obj: ['nm', 4] },
+  sprint: { id: 'sprint', name: 'SPRINT FINISH', sub: 'double points — bring it home', mul: 2.0, haz: 1.7, shell: 1.5, wave: 1.14, curl: 1.3, obj: ['trick', 2] },
+};
+const SEC_KEY = { shell: 'shellsGot', gate: 'gates', trick: 'tricks', tube: 'tubes', dol: 'dolphins', nm: 'nearMisses' };
+const SEC_VERB = { shell: 'COLLECT', gate: 'THREAD', trick: 'LAND', tube: 'RIDE', dol: 'HIT', nm: 'SKIM' };
+function buildSections() {
+  const L = G.lv, total = L.len || 1600;
+  const hasG = !!(L.gates && L.gates < 9000), hasD = !!L.haz.dolphins, hasK = !!L.haz.kelp, hasL = !!L.haz.logs;
+  const mid = [];
+  if (hasG) mid.push('peel');
+  if (hasK) mid.push('shoals');
+  if (hasD) mid.push('pods');
+  if (hasL) mid.push('drift');
+  mid.push('bowl', 'pack');
+  for (let i = mid.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const t = mid[i]; mid[i] = mid[j]; mid[j] = t; }
+  const seq = ['warm'].concat(mid, ['sprint']);
+  if (L.mode === 'endless') while (seq.length < 14) seq.push(mid[(seq.length - 1) % mid.length]);
+  const w = seq.map((id, i) => i === 0 ? 0.17 : i === seq.length - 1 && L.len ? 0.19 : 0.72 + Math.random() * 0.5);
+  const sum = w.reduce((a, b) => a + b, 0);
+  let d = 0; const out = [];
+  for (let i = 0; i < seq.length; i++) {
+    const s = Object.assign({}, SEC[seq[i]]);
+    s.d0 = d; s.d1 = d + total * w[i] / sum; d = s.d1;
+    s.i = i; s.n = seq.length; s.doneObj = false; s.base = 0; s.need = 0;
+    if (s.obj) {
+      const span = s.d1 - s.d0;
+      s.need = Math.max(1, Math.round(s.obj[1] * clamp(span / 430, 0.55, 1.6)));
+      s.txt = SEC_VERB[s.obj[0]] + ' ' + s.need + ' ' + { shell: 'SHELLS', gate: 'GATES', trick: 'TRICKS', tube: 'BARRELS', dol: 'DOLPHINS', nm: 'CLOSE CALLS' }[s.obj[0]];
+    }
+    out.push(s);
+  }
+  return out;
+}
+/* tick marks on the progress bar show where the next section starts, so the run has a shape
+   you can read at a glance instead of one long anonymous bar */
+function buildSecTicks() {
+  const host = $('secTicks'); if (!host) return;
+  host.innerHTML = '';
+  const S = G.sections; if (!S || S.length < 2) return;
+  const tot = G.lv.len || S[S.length - 1].d1;
+  for (let i = 1; i < S.length; i++) {
+    const t = document.createElement('i');
+    t.style.left = (100 * S[i].d0 / tot).toFixed(1) + '%';
+    host.appendChild(t);
+  }
+}
+function secAt(dist) {
+  const S = G.sections; if (!S || !S.length) return null;
+  // endless never ends: the section list simply cycles forever, so the ride keeps changing shape
+  if (G.lv.mode === 'endless') {
+    const unit = Math.max(240, S[0].d1);
+    return S[Math.floor(dist / unit) % S.length];
+  }
+  for (let i = 0; i < S.length; i++) if (dist < S[i].d1) return S[i];
+  return S[S.length - 1];
+}
+function enterSection(i) {
+  const s = G.sections[i]; if (!s || s.i === G.secI && s.entered) return;
+  G.secI = i; s.entered = true;
+  s.base = G[SEC_KEY[s.obj ? s.obj[0] : 'shell']] || 0;
+  banner(s.name, s.sub);
+  sfx.chime(2); flashIt(0.09);
+  // every section stocks its own line of collectables so the objective is always reachable
+  if (s.id === 'warm' || s.id === 'peel' || s.id === 'sprint') shellsLeft += 8;
+  if (s.id === 'peel' && G.lv.gates) gatesLeft += 8;
+  if (s.id === 'bowl') { spawnBarrel(); spawnBarrel(); }
+  elSecName.textContent = s.name;
+}
+function checkSection() {
+  const s = G.sections[G.secI];
+  if (!s || s.doneObj || !s.obj) return;
+  const cur = G[SEC_KEY[s.obj[0]]] || 0;
+  s.got = cur - s.base;
+  if (s.got >= s.need) {
+    s.doneObj = true; G.secBonus++;
+    const pts = Math.round(1100 * G.mul);
+    G.score += pts;
+    addFever(46); flashIt(0.22); shakeIt(0.3); G.hitStop = 0.05;
+    sparkle(surferX(), G.y + 1.1, 0); burst(surferX(), G.y + 0.6, 0, 26, 1.5, 0xffd166, 0.5, 0.9, 4);
+    popText('SECTION CLEAR  +' + pts, '#ffd166');
+    banner('SECTION CLEAR', s.name + ' — bonus +' + pts.toLocaleString());
+    sfx.cheer(0.9); sfx.chime(3);
+  }
+}
+
 /* ======================= 10. spawning ======================= */
 const SPAWN_Z = 168, KILL_Z = -70;
 const G_spawn = { rock: 0, surfer: 0, jelly: 0, shark: 0, log: 0, shell: 0, barrel: 0, gate: 0, dolphin: 0, kelp: 0 };
 /* the wave BUILDS as the ride goes on: hazards thicken and the swell lifts,
    so every beach has a difficulty curve inside it, not just between beaches */
 function ramp() {
-  if (G.lv.mode === 'endless') return clamp(0.35 + G.t / 95, 0.35, 2.1);
-  return 0.55 + 1.05 * clamp(G.dist / Math.max(1, G.lv.len), 0, 1);
+  if (G.lv.mode === 'endless') return clamp(0.35 + G.t / 95, 0.35, 2.1) * (G.pro ? 1.5 : 1);
+  return (0.55 + 1.05 * clamp(G.dist / Math.max(1, G.lv.len), 0, 1)) * (G.pro ? 1.35 : 1);
 }
+/* the SECTION you are in is the second difficulty axis: it thickens or clears the hazards
+   independently of how far into the run you are, so the run has peaks and valleys */
+function secHaz() { const s = G.sections[G.secI]; return s ? s.haz : 1; }
 function hazGap(k) {
-  const h = G.lv.haz, r = ramp();
+  const h = G.lv.haz, r = ramp() * secHaz();
   switch (k) {
     case 'rock': return h.rocks ? 105 / h.rocks / r : 1e9;
     case 'surfer': return h.surfers ? 150 / h.surfers / r : 1e9;
@@ -1945,7 +2084,7 @@ function spawnGateRun() {
   }
 }
 let shellsLeft = 0;
-function spawnShellRun() {
+function spawnShellRun(zBase) {
   if (shellsLeft <= 0) return;
   const n = Math.min(shellsLeft, 4 + Math.floor(rnd(0, 3)));
   // bias the line toward where the rider actually is so it is always reachable
@@ -1954,7 +2093,7 @@ function spawnShellRun() {
   for (let i = 0; i < n; i++) {
     const o = grab('shell'); if (!o) { shellsLeft += n - i; return; }
     const fp = clamp(fp0 + dir * (i - n / 2) * 0.13, 0.12, 0.97);
-    o.z = SPAWN_Z + i * 9; o.fp = fp; o.lift = 1.1 + Math.sin(i * 0.9) * 0.35;
+    o.z = (zBase === undefined ? SPAWN_Z : zBase) + i * 9; o.fp = fp; o.lift = 1.1 + Math.sin(i * 0.9) * 0.35;
     o.x = faceX(fp); o.y = waveYAt(fp, o.z) + o.lift;
     o.on = true; o.r = 1.25; o.ph = Math.random() * TAU;
     o.mesh.visible = true; o.mesh.position.set(o.x, o.y, o.z);
@@ -1975,7 +2114,8 @@ function updateSpawning(d) {
     while (G_spawn.gate >= 1 && gatesLeft > 0) { G_spawn.gate -= 1; spawnGateRun(); }
   }
   if (shellsLeft > 0) {
-    G_spawn.shell += d / Math.max(38, (G.lv.len - 160) / Math.ceil(G.lv.shells / 5));
+    const s = G.sections[G.secI];
+    G_spawn.shell += d / (Math.max(38, (G.lv.len - 160) / Math.ceil(G.lv.shells / 5)) / (s ? s.shell : 1));
     while (G_spawn.shell >= 1 && shellsLeft > 0) { G_spawn.shell -= 1; spawnShellRun(); }
   }
   G_spawn.barrel += d / (300 / clamp(G.lv.curl, 0.3, 2));
@@ -2040,6 +2180,7 @@ function wipeOut(reason) {
   if (G.wipe > 0 || G.inv > 0 || G.done) return;
   G.wipe = 2.3; G.lives--; G.combo = 1; G.comboT = 0;
   G.air = false; G.tube = 0; G.tubeSec = null; G.timeScale = 0.42; G.slowT = 0.75;
+  showTrick(false); G.spin = G.flip = G.spinV = G.flipV = 0;   // the trick readout must not linger
   G.spd *= 0.3;
   const px = surferX(), py = G.y;
   bigSplash(px, Math.max(py, waveY(G.fp)), 0);
@@ -2141,6 +2282,20 @@ function land() {
     } else G.chain = 1;
     G.chainT = 7.5;
   }
+  /* ---- STOMP: land dead straight, fast and high on the face and the wave pays a clean bonus.
+     This is the skill ceiling — a landed trick you can hold perfectly is worth more. ---- */
+  const straight = spinErr < 0.30 && flipErr < 0.30 && Math.abs(G.spinV) < 3 && Math.abs(G.flipV) < 3;
+  const height = Math.max(0, py - waveY(G.fp));
+  if (straight && (attempted || height > 1.6) && G.fp > 0.55) {
+    G.stomps++;
+    const pts = Math.round((180 + height * 90) * G.combo * G.mul);
+    G.score += pts;
+    G.combo = Math.min(6, G.combo + 1); G.comboT = 3.4;
+    popText('STOMPED  +' + pts, '#8affc4');
+    sparkle(px, py + 0.5, 0); burst(px, py, 0, 20, 1.2, 0xd8fff0, 0.4, 0.7, 4);
+    addFever(14); G.hitStop = Math.max(G.hitStop, 0.045); shakeIt(0.3); flashIt(0.1);
+    sfx.ping(); sfx.chime(1);
+  }
   updateChips();
 }
 function enterTube(sec) {
@@ -2228,10 +2383,15 @@ function updatePlayer(dt) {
       spawn(surferX(), G.y + rnd(0.1, 0.9), rnd(-1.5, 1.5), rnd(-2, 2), rnd(1.5, 5), rnd(-3, 1),
         rnd(0.12, 0.3), rnd(0.4, 0.9), Math.random() < 0.5 ? 0xffd166 : 0xfff3c0, 0.35, 0.92);
   } else if (G.fever > 0) G.fever = Math.max(0, G.fever - dt * 4.5);
-  G.mul = (G.setFlag ? 2 : 1) * (G.feverT > 0 ? 2 : 1);
+  // the swell envelope AND the current section both scale the water: in THE SHOALS the wave
+  // visibly drops and tightens, in THE BOWL it swells over your head
+  const cur = G.sections[G.secI] || SEC.warm;
+  G.mul = (G.setFlag ? 2 : 1) * (G.feverT > 0 ? 2 : 1) * (cur ? cur.mul : 1) * (G.pro ? 1.7 : 1);
   G.setMul = lerp(G.setMul, G.setFlag ? 1.22 : 1, clamp(dt * 0.85, 0, 1));
-  if (ocean) ocean.scale.y = G.setMul;
-  if (lip) lip.scale.y = G.setMul;
+  G.envMul = lerp(G.envMul || 1, G.setMul * cur.wave, clamp(dt * 0.55, 0, 1));
+  if (ocean) ocean.scale.y = G.envMul;
+  if (lip) lip.scale.y = G.envMul;
+  oceanUni.uCurl.value = lerp(oceanUni.uCurl.value, G.lv.curl * (0.72 + 0.34 * cur.curl), clamp(dt * 0.5, 0, 1));
 
   // ---- carve ----
   let carve = 0;
@@ -2362,10 +2522,15 @@ function tangle(o) {
   if (G.feverT > 0) G.feverT = Math.max(0, G.feverT - 3);
   burst(o.x, o.y + 0.6, o.z, 34, 1.3, 0x3d7f45, 0.5, 0.9, 5.5);
   burst(surferX(), G.y + 0.4, 0, 18, 1.0, 0x24552e, 0.42, 0.8, 4);
-  popText(lost ? 'TANGLED — combo gone' : 'TANGLED — lost speed', '#9fe8a8');
-  banner('IN THE KELP', 'speed gone — shake it off');
+  // the tangle also drops the whitewater wall straight up the face, so a kelp hit puts you in
+  // real danger of a close-out: that is what stops kelp being free to steer around
+  G.wallFp = Math.min(0.86, G.wallFp + 0.22);
   shakeIt(0.35); flashIt(0.08); sfx.thud();
   G.hitStop = Math.max(G.hitStop, 0.05);
+  if (G.t - G.kelpT < 9) wipeOut('the kelp swallowed your board');
+  G.kelpT = G.t;
+  popText(lost ? 'TANGLED — combo gone' : 'TANGLED — lost speed', '#9fe8a8');
+  banner('IN THE KELP', G.kelpHits ? 'AGAIN — the kelp is closing' : 'speed gone — climb the face NOW');
   updateChips();
 }
 /* ---- GATES: threading a run builds a LINE multiplier ---- */
@@ -2576,7 +2741,17 @@ function updateCamera(dt, real) {
   /* LOW BOARD CAM: the lens sits just above the rider's helmet, only a few metres back.
      Everything is rider-relative, never crest-relative, so the wall always towers over you
      and the beach sits over the lip instead of being a thumbnail on the horizon. */
-  let dist = 6.3, h = 2.25, side = 2.75, ahead = 19.0, side2 = -3.0, fov = 64, up = 3.5, over = 0.0, maxDrop = 3.4;
+  let dist = 7.6, h = 3.5, side = 4.3, ahead = 24.0, side2 = -1.1, fov = 64, up = 3.5, over = 0.0, maxDrop = 3.4;
+  /* the rig backs off the wall as you ride high: at fp 0.9 the camera used to sit almost inside
+     the face and the wave filled the frame as one flat teal sheet. Pulling out and up shows the
+     crest silhouette, the beach over the lip and the whole profile of the wave. */
+  const hi = clamp((G.fp - 0.34) / 0.42, 0, 1);
+  const hN = clamp(waveHAt(0) / Math.max(1, G.lv.wave), 0.26, 1.35);
+  const big = (hN - 0.72) * 2.4;                       // in a set the rig has to stand further back
+  if (dist > 6) {
+    dist += hi * 2.6 + big; side += hi * 1.9 + big * 1.25;
+    h += hi * 1.1 + big * 1.5; up += hi * 1.3 + big * 1.6; ahead += hi * 4.0; fov += hi * 5;
+  }
   // aerial: swing wide and low, look back up at the rider against the sky so height reads
   // in the air the rig drops to the water and looks UP: the height and the rotation read
   // against the sky instead of being a small doll on a big sheet of water
@@ -2750,6 +2925,7 @@ const elScore = $('score'), elGoalFill = $('goalFill'), elGoalDist = $('goalDist
   elHeat = $('heat'), elHud = $('hud'), elMenu = $('menu'), elOver = $('over'), elGrid = $('grid'),
   elGear = $('gearRow'), elStars = $('stars'), elScoreRow = $('scoreRow'), elNewRec = $('newRec'),
   elCause = $('cause'), elGTitle = $('gTitle'), elObjRow = $('objRow'),
+  elSecName = $('secName'), elSecObj = $('secObj'),
   elTrick = $('trick'), elTrickDeg = $('trickDeg'), elTrickSub = $('trickSub'),
   elSetChip = $('setChip'), elSetN = $('setN'), elSetBar = $('setBar'),
   elWarn = $('warn'), elWarnTxt = $('warnTxt'),
@@ -2792,6 +2968,7 @@ function buildObjRow() {
   if (g.dolphins) mk('oDol', ['DOLPHINS', g.dolphins]);
 }
 function refreshHUD() {
+  const cur2 = G.sections[G.secI];
   elScore.textContent = Math.round(G.score).toLocaleString();
   const L = G.lv, end = L.mode === 'endless';
   const p = end ? clamp(G.score / (L.star3 * 1.25), 0, 1) : clamp(G.dist / L.len, 0, 1);
@@ -2802,7 +2979,17 @@ function refreshHUD() {
   $('timer').textContent = G.t.toFixed(1) + 's';
   elGoalFill.style.width = (p * 100).toFixed(1) + '%';
   elGoalDist.textContent = end ? Math.round(G.dist).toLocaleString() + ' m ridden' : Math.round(G.dist) + ' / ' + L.len + ' m';
-  elGoalName.textContent = L.name;
+  elGoalName.textContent = L.name + (G.pro ? '  ·  PRO' : '');
+  const s = G.sections[G.secI];
+  if (s) {
+    elSecName.textContent = (L.mode === 'endless' ? 'SECTION ' : (G.secI + 1) + '/' + G.sections.length + '  ')
+      + s.name + (s.doneObj ? '  ✓' : '');
+    if (s.obj) {
+      const got = Math.min(s.need, s.got || 0);
+      elSecObj.textContent = s.txt + '  ' + got + '/' + s.need + (s.doneObj ? '  CLEAR' : '');
+      elSecObj.classList.toggle('hit', s.doneObj);
+    } else elSecObj.textContent = s.sub;
+  }
   elFaceDot.style.left = (clamp(G.fp, 0, 1) * 100).toFixed(1) + '%';
   elWallMark.style.width = (clamp(G.wallFp, 0, 1) * 100).toFixed(1) + '%';
   elSpd.textContent = G.spd.toFixed(1) + ' m/s';
@@ -2825,7 +3012,8 @@ function refreshHUD() {
   elFeverFill.style.width = G.fever.toFixed(0) + '%';
   elScorePanel.classList.toggle('hot', hot);
   elFeverTxt.textContent = hot ? 'FEVER x2  ·  ' + G.feverT.toFixed(1) + 's'
-    : G.fever > 6 ? Math.round(G.fever) + '% fever — keep skimming' : 'fever — skim hazards for style';
+    : G.fever > 6 ? Math.round(G.fever) + '% fever — keep skimming'
+      : 'points x' + G.mul.toFixed(1) + (cur2 ? '  ·  ' + cur2.name.toLowerCase() : '');
   elFeverTxt.style.color = hot ? '#ffd166' : '#ffcf8a';
   updateLives();
   updateWarn();
@@ -2910,10 +3098,25 @@ function renderMenu() {
     d.onclick = () => { if (!ok) return; save.suit = i; persist(); buildSurfer(); renderMenu(); };
     kitCells.appendChild(d);
   });
+  updateProBtn();
 }
+
+let proMode = false;
+const PRO_NEED = 6;
+function updateProBtn() {
+  const b = $('proBtn'), ok = ALL || totalStars() >= PRO_NEED;
+  b.className = 'mode' + (proMode && ok ? '' : ' off') + (ok ? '' : ' lock');
+  b.innerHTML = 'PRO MODE &middot; ' + (ok ? (proMode ? 'ON' : 'off') : 'locked · ' + PRO_NEED + '★');
+  $('modeTxt').textContent = ok ? (proMode ? 'hazards x1.7 · score x1.7 · +1 star' : 'turn it on for a harder, richer ride') : 'earn ' + PRO_NEED + ' stars to unlock';
+}
+$('proBtn').onclick = () => {
+  if (!(ALL || totalStars() >= PRO_NEED)) return;
+  proMode = !proMode; updateProBtn(); sfx.init(); sfx.ping();
+};
 
 function startRun(i) {
   G.level = i; selIdx = i; save.lvl = i; persist();
+  G.pro = proMode && (ALL || totalStars() >= PRO_NEED);
   sfx.init(); sfx.resume();
   G.auto = false;
   resetRun();
@@ -2925,7 +3128,7 @@ function startRun(i) {
   const bits = [g.score.toLocaleString() + ' pts', g.tricks + ' trick' + (g.tricks > 1 ? 's' : ''), g.tubes + ' tube' + (g.tubes > 1 ? 's' : '')];
   if (g.gates) bits.push(g.gates + ' gates');
   if (g.dolphins) bits.push(g.dolphins + ' dolphin hits');
-  banner(G.lv.name.toUpperCase(), bits.join(' · '));
+  banner(G.lv.name.toUpperCase() + (G.pro ? ' · PRO' : ''), bits.join(' · '));
   elHint.textContent = 'A / D carve · W pump · Space off the lip · S duck into the barrel';
   elHint.classList.add('on');
   hintT = 7;
@@ -2946,6 +3149,8 @@ function endRun(win, reason) {
   let stars = 0;
   if (en) { stars = sc >= L.star3 ? 3 : sc >= L.star3 * 0.54 ? 2 : sc >= L.star3 * 0.25 ? 1 : 0; }
   else if (win) { stars = 1; if (goalsMet) stars++; if (sc >= L.star3) stars++; }
+  // PRO mode pays a bonus star for simply finishing the beach
+  if (G.pro && win && stars < 3) { stars++; G.score += 0; }
   const prevBest = save.best[G.level] || 0;
   const rec = sc > prevBest;
   if (rec) save.best[G.level] = sc;
@@ -2978,6 +3183,8 @@ function endRun(win, reason) {
   st(G.nearMisses, 'close calls');
   st(G.gates, 'gates');
   st('x' + G.chainBest, 'best chain');
+  st(G.stomps || 0, 'stomped landings');
+  st((G.secBonus || 0) + '/' + G.sections.length, 'sections cleared');
   st('x' + G.bestCombo, 'best combo');
   st(G.topSpeed.toFixed(0) + ' m/s', 'top speed');
   $('nextBtn').style.display = (win && !en && G.level < LEVELS.length - 1 && LEVELS[G.level + 1].mode !== 'endless') ? '' : 'none';
@@ -3092,8 +3299,17 @@ function frame(now) {
     scrollWorld(d);
     if (G.state === 'play') {
       updateSpawning(d);
+      const ns = secAt(G.dist);
+      if (ns && ns.i !== G.secI) { enterSection(ns.i); flashIt(0.12); }
+      checkSection();
       checkHits(dt);
       checkGates();
+      // "passing your best" mid-run: the one thing worth chasing on a re-ride
+      if (!G.bestPassed && save.best[G.level] > 400 && G.score > save.best[G.level]) {
+        G.bestPassed = true;
+        banner('PASSING YOUR BEST', 'beaten — ' + save.best[G.level].toLocaleString());
+        popText('BEST BEATEN!', '#8affc4'); sfx.cheer(0.8); addFever(25); flashIt(0.16);
+      }
       if (G.lv.len > 0 && G.dist >= G.lv.len && !G.done) endRun(true, '');
     }
     scrollAcc += d;
