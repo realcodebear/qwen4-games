@@ -94,6 +94,24 @@
   #pnl #gates{color:#ffd9a8;opacity:.92;font-size:12.5px}
   #pnl #emb.done,#pnl #gates.done{color:#8ff0d8}
   #row2{display:flex;align-items:center;gap:6px}
+  /* ROUND 24 — RANK CHASE. The rank used to be revealed only on the end panel, so a
+     run had no visible goal between "collect embers" and "you got a B". The chip sits
+     under the score for the whole flight, fills toward the next letter, and pops when
+     you climb a tier — a goal every twenty seconds. */
+  #rank{display:inline-flex;align-items:center;gap:7px;padding:4px 11px;border-radius:12px;
+    font-size:11px;font-weight:bold;letter-spacing:.12em;color:#c89a86;
+    background:rgba(19,10,13,.68);border:1px solid rgba(255,196,130,.22);
+    text-shadow:0 2px 4px rgba(0,0,0,.7)}
+  #rank b{font-size:17px;line-height:1;letter-spacing:0;color:inherit;
+    text-shadow:0 0 12px currentColor,0 2px 4px rgba(0,0,0,.8)}
+  #rank i{display:block;width:52px;height:5px;border-radius:3px;overflow:hidden;
+    background:rgba(0,0,0,.55);box-shadow:inset 0 1px 2px rgba(0,0,0,.7)}
+  #rank i u{display:block;height:100%;width:0%;background:currentColor;box-shadow:0 0 8px currentColor;
+    transition:width .25s ease-out}
+  #rank.t0{color:#c89a86} #rank.t1{color:#e0a882} #rank.t2{color:#ffca6a}
+  #rank.t3{color:#ffe08a} #rank.t4{color:#8ff0d8;box-shadow:0 0 16px rgba(130,240,215,.45)}
+  #rank.up{animation:rankup .55s cubic-bezier(.2,1.7,.4,1)}
+  @keyframes rankup{0%{transform:scale(1)}40%{transform:scale(1.28);filter:brightness(1.8)}100%{transform:scale(1)}}
   #best{padding:4px 11px;border-radius:12px;font-size:11.5px;font-weight:bold;letter-spacing:.10em;
     color:#ffc98f;background:rgba(19,10,13,.68);border:1px solid rgba(255,196,130,.22);
     text-shadow:0 2px 4px rgba(0,0,0,.7);font-variant-numeric:tabular-nums}
@@ -219,6 +237,11 @@
     background:linear-gradient(0deg,rgba(255,58,26,.42),rgba(255,58,26,.10) 22%,rgba(255,58,26,0) 42%);
     box-shadow:inset 0 -130px 130px -34px rgba(255,70,30,.85)}
   #flash{position:fixed;inset:0;z-index:11;pointer-events:none;opacity:0;background:#fff6e0}
+  /* ROUND 24 — the maw's warning is now at the EDGE of the frame: a violet bleed that
+     grows with the pull, so the well is legible before the particles start. */
+  #mawedge{position:fixed;inset:0;z-index:8;pointer-events:none;opacity:0;transition:opacity .12s;
+    background:radial-gradient(120% 96% at 50% 50%,rgba(120,60,255,0) 44%,rgba(120,60,255,.28) 74%,rgba(150,80,255,.62) 100%);
+    mix-blend-mode:screen}
   /* ROUND 13 — the backdraft bleeds in from the left edge of the frame, so the
      player feels the wall closing without having to look away from the lane. */
   #bdedge{position:fixed;left:0;top:0;bottom:0;width:34%;z-index:8;pointer-events:none;opacity:0;
@@ -278,6 +301,7 @@
 </head>
 <body>
 <div id="grain"></div><div id="vig"></div><div id="floorshade"></div><div id="lowg"></div><div id="flash"></div>
+<div id="mawedge"></div>
 <div id="hud" class="hide">
   <div id="tl">
     <div id="pnl">
@@ -289,6 +313,7 @@
     <div id="row2">
       <span class="chip" id="score">SCORE 0</span>
       <span id="best">BEST 0</span>
+      <span id="rank" title="the rank this run is worth right now">RANK <b>D</b><i id="rankbar"><u></u></i></span>
     </div>
     <span class="chip" id="heat">
       <canvas id="heatico" width="30" height="38"></canvas>
@@ -447,6 +472,24 @@ const AU = {
   },
   resume(){ if(this.ctx && this.ctx.state==='suspended') this.ctx.resume(); },
   burner(on){ if(!this.hissGain) return; this.hissGain.gain.setTargetAtTime(on?0.13:0.0, this.ctx.currentTime, 0.05); },
+  /* ROUND 24 — THE MAW WAS SILENT. A void that eats you with no sound and no warning
+     is not a hazard, it is a bug. A persistent two-oscillator sub hum now rises with
+     the pull, so you HEAR the well before you see the particles. */
+  maw(k){
+    if(!this.ctx) return;
+    if(!this.mawGain){
+      const g = this.ctx.createGain(); g.gain.value = 0;
+      const f = this.ctx.createBiquadFilter(); f.type='lowpass'; f.frequency.value = 340; f.Q.value=3;
+      const o1 = this.ctx.createOscillator(); o1.type='sawtooth'; o1.frequency.value=44;
+      const o2 = this.ctx.createOscillator(); o2.type='sine'; o2.frequency.value=29.3;
+      o1.connect(f); o2.connect(f); f.connect(g); g.connect(this.master);
+      o1.start(); o2.start(); this.mawGain = g; this.mawO1 = o1; this.mawO2 = o2;
+    }
+    const t = this.ctx.currentTime;
+    this.mawGain.gain.setTargetAtTime(clamp(k,0,1)*0.20, t, 0.10);
+    this.mawO1.frequency.setTargetAtTime(40 + k*34, t, 0.12);
+    this.mawO2.frequency.setTargetAtTime(27 + k*20, t, 0.12);
+  },
   tone(f, dur, type, vol, slide){
     if(!this.ctx) return;
     const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
@@ -564,8 +607,12 @@ const LEVELS = [
     tip:'The last hunt. Hounds, maws, arcs, slabs and the BACKDRAFT — everything the canyon has.'}
 ];
 // ENDLESS DRIFT — a separate mode: no beacon, no par, speed ramps the whole way.
-const ENDLESS = {name:'THE DRIFT', len:1150, speed:8.4, ceiling:27, amp:1.8, theme:'dusk',
-  tip:'ENDLESS RUN — no beacon. Fly as far as the wind lets you; a new hazard joins every 190 m.'};
+/* ROUND 24: a drift leg was 1150 m — two and a half minutes of one idea before the
+   world ever changed, and the flight bar sat at 2% the whole time. A leg is now
+   ~620 m (about 70 seconds): short enough to feel like a stage with a clear-out,
+   long enough to build a score. Every leg clear is now a REWARD BEAT, not a load. */
+const ENDLESS = {name:'THE DRIFT', len:620, speed:8.4, ceiling:27, amp:1.8, theme:'dusk',
+  tip:'ENDLESS RUN — no beacon. Clear each LEG for bonus score; a new hazard joins every 190 m.'};
 const SHOT_G = 15.0;   // gravity on a kiln fireball
 const KILN_MOUTH = 8.4; // world height of a kiln bowl (the statue is scaled 1.95x)
 
@@ -681,6 +728,7 @@ const THEMES = {
   night: {sky:['#050818','#101a3d','#22305e','#3d4d84'], fog:0x141c3a, hills:['#0b1026','#141c3a','#222c50'], ground:'#2c4438', grass:'#4d6f52', sun:0x9fb6ff, hemi:0x5f6fa8, exp:1.15},
   dusk:  {sky:['#1c1440','#63306a','#c25a4e','#ffd39a'], fog:0x82475c, hills:['#33203f','#5c3050','#8a4a52'], ground:'#6d844c', grass:'#aebc60', sun:0xff9a6a, hemi:0xffc0a0, exp:1.08}
 };
+for(const k in THEMES) THEMES[k].__name = k;   // ROUND 24: themes need a name, not a grass hex
 
 /* ---- canvas textures ---- */
 function cvs(w,h){ const c=document.createElement('canvas'); c.width=w; c.height=h; return [c, c.getContext('2d')]; }
@@ -794,8 +842,14 @@ function hillTexture(theme, layer){
 // scrub — the valley reads as the bottom of a gorge, not as farmland
 function groundTexture(theme){
   const T = THEMES[theme], S = 512, [c,x] = cvs(S,S);
-  const rock = new THREE.Color(T.hills[2]).lerp(new THREE.Color('#b08a68'), 0.62).multiplyScalar(0.86);
+  const rock = new THREE.Color(T.hills[2]).lerp(new THREE.Color(STONE_BASE[theme]||'#b08a68'), 0.52).multiplyScalar(0.82);
   x.fillStyle = '#'+rock.getHexString(); x.fillRect(0,0,S,S);
+  /* ROUND 24 — a theme wash over the whole floor: every canyon now has its own
+     ground hue (teal-slate in storm, plum at dusk, bone in day) instead of one
+     sandstone that came out of the grade as the same brown twenty-three times. */
+  x.globalAlpha = 0.30;
+  x.fillStyle = '#'+new THREE.Color(T.fog).getHexString(); x.fillRect(0,0,S,S);
+  x.globalAlpha = 1;
   // soft blotches only — hard rectangles tiled across the floor read as a
   // patchwork quilt of farmland, which is exactly what a gorge floor is not
   for(let i=0;i<64;i++){
@@ -1478,17 +1532,23 @@ function burst(pool, x,y,z, count, opt){
 /* ============================ world / course ============================ */
 // One warm sandstone for every canyon, only nudged by the theme light, so the
 // obstacle stone never turns green or grey and always reads as rock.
+/* ROUND 24 — ONE ROCK COLOUR FOR TWENTY-THREE CANYONS was the single biggest thing
+   flattening this game: canyons 1, 4, 8, 13 and 21 all looked like the same photograph
+   in a different exposure. The rock now has a base hue per theme (still one warm
+   sandstone FAMILY, so it always reads as rock, but dawn is rose, day is pale
+   limestone, amber is oxblood, dusk is plum), and the value/saturation nudge is kept
+   small so nothing stops being readable. */
+const STONE_BASE = {
+  dawn:'#c98a76', day:'#cdb894', warm:'#cf8a52', amber:'#b86a4c',
+  storm:'#8a8194', night:'#8892c4', dusk:'#a8718c'
+};
 function stoneTint(T){
-  // Deliberately independent of T.hills: the 'day' and 'warm' themes carry GREEN
-  // hill colours, and mixing them into the rock turned every plateau grey-green.
-  const night = T.grass === '#4d6f52';
-  const storm = T.grass === '#7d9560';
-  const c = new THREE.Color('#c08a5e');
+  const name = T.__name;
+  const c = new THREE.Color(STONE_BASE[name] || '#c08a5e');
   // night must stay READABLE: a black pillar in a black sky is invisible death
-  if(night) c.lerp(new THREE.Color('#8892c4'), 0.60).multiplyScalar(1.05);
-  else if(storm) c.lerp(new THREE.Color('#6e7391'), 0.42).multiplyScalar(0.86);
-  else c.lerp(new THREE.Color(T.hills[2]), 0.06);
-  return c;
+  if(name==='night') c.multiplyScalar(1.05);
+  else if(name==='storm') c.multiplyScalar(0.88);
+  return c.lerp(new THREE.Color(T.hills[2]), 0.10);
 }
 const DEPTH = 5.0;   // depth of every stone block (the game is a 2.5D side-scroll)
 let world = null, course = null, disposables = [];
@@ -2242,7 +2302,7 @@ function buildDriftCourse(legNo){
   }
   // the drift gets a lantern every 300 m and the backdraft wakes at 620 m
   for(let x=170; x<c.len-90; x+=300) charm(x, mid+(R()-0.5)*8, R()<0.45?'mends':'aegis');
-  c.chaseFrom = legNo===0 ? 620 : Math.max(240, 620 - legNo*120);
+  c.chaseFrom = Math.max(300, 520 - legNo*80);
   c.embers.push({x:22,y:mid,taken:false,ph:R()*6.28});
   c.embers.sort((a,b)=>a.x-b.x);
   c.embers.forEach(e=>{ e.y = clamp(e.y, 7.5, c.ceiling-4.5); });
@@ -3927,8 +3987,9 @@ const elScore=$('score');
 const elBar=$('barf'), elBarWrap=$('bar'), elBarMark=$('barmark'), elToast=$('toast'), elCombo=$('combo');
 const elVig=$('vig'), elLow=$('lowg'), elFlash=$('flash'), elHint=$('hint'), elWarn=$('warn');
 const elBest=$('best'), elComboB=$('combob').firstElementChild;
-const elBd=$('bd'), elBdEdge=$('bdedge'), elAegis=$('aegis');
+const elBd=$('bd'), elBdEdge=$('bdedge'), elAegis=$('aegis'), elMawEdge=$('mawedge');
 const elHeat=$('heat'), elHeatFill=$('heatfill'), elBarLbl=$('barlbl'), elBarGoal=$('bargoal');
+const elRank=$('rank'), elRankB=elRank.firstElementChild, elRankU=$('rankbar').firstElementChild;
 /* the little burner icon on the gauge, drawn once */
 {
   const c = $('heatico'), x = c.getContext('2d');
@@ -4023,9 +4084,22 @@ let mode = 'canyon';           // 'canyon' | 'drift'
 function driftTotal(){ return (P.legOff||0) + P.x; }
 function nextDriftLeg(){
   const carried = driftTotal();
-  const legNo = (P.driftLeg|0) + 1;
+  const doneLeg = (P.driftLeg|0);
+  const legNo = doneLeg + 1;
   const c = buildDriftCourse(legNo);
   const keepHearts = P.hearts, keepScore = Math.round(P.score||0), keepEmb = P.emb;
+  /* ROUND 24 — CLEARING A LEG IS NOW A REWARD, not a load screen. A leg is a stage:
+     it pays a bonus that grows with the leg number, every third leg mends a heart,
+     and the clear is celebrated with rings, a spark column and a rising chord. */
+  if(doneLeg >= 0){
+    const bonus = 500 + doneLeg*260 + P.hearts*120;
+    P.score = keepScore + bonus;
+    P.legsCleared = (P.legsCleared||0) + 1;
+    const mend = (P.legsCleared % 3 === 0);
+    if(mend && P.hearts < 3) P.hearts++;
+    AU.tone(523,0.22,'triangle',0.13); AU.tone(659,0.26,'triangle',0.11,0.09); AU.tone(784,0.42,'sine',0.10,0.18);
+    P.legClear = {bonus, mend};
+  }
   P.legOff = carried; P.driftLeg = legNo;
   course = c; GC = c;
   buildWorld(levelIdx, c);
@@ -4048,8 +4122,19 @@ function nextDriftLeg(){
   elBdEdge.style.opacity = '0';
   AU.tone(120, 0.7, 'sawtooth', 0.10, 60); AU.tone(320, 0.5, 'triangle', 0.07, 140);
   const nm = DRIFT_LEGS[Math.min(DRIFT_LEGS.length-1, legNo + 1)];
-  toast('LEG ' + (legNo+1) + ' · ' + nm.toUpperCase(), '#ffd9a0');
-  setTimeout(()=>toast(Math.round(carried) + ' m AND COUNTING', '#8ff0d8'), 1300);
+  if(P.legClear){
+    toast('LEG ' + (legNo) + ' CLEARED  ·  +' + P.legClear.bonus + (P.legClear.mend?'  ·  +1 HEART':''), '#8ff0d8');
+    // the celebration rides the door: sparks and a teal ring straight past the seam
+    const cy = clamp(P.y, 8, c.ceiling-6);
+    ring(6, cy, '#8ff0d8', 0.6, 8.5, 0.75);
+    burst(pAdd, 4, cy, 0, 120, {cols:['#8ff0d8','#ffd257','#ff7a3c','#fff3c4'], spd:13, size:0.75,
+      life:1.6, grav:-7, drag:0.5, rad:3.0, depth:5});
+    floatText('+' + P.legClear.bonus, 12, cy+5, '#8ff0d8');
+    addShake(0.5);
+    P.legClear = null;
+  } else {
+    toast('LEG ' + (legNo+1) + ' · ' + nm.toUpperCase(), '#ffd9a0');
+  }
   buildBarTicks(); syncHUD();
 }
 function startLevel(i, endless){
@@ -4064,6 +4149,7 @@ function startLevel(i, endless){
   elGates.classList.toggle('hide', course.hoops.length===0);
   P.heat = 1; P.cold = false; P.lift = 0; P.auto = 0; P.grace = 5.0; P.pop = 0; P.popping = false; P.sq = 1; P.tilt = 0;
   P.leg = 0; P.driftRec = null; P.lastHit = null; P.legOff = 0; P.driftLeg = 0;
+  P.legsCleared = 0; P.legClear = null;
   /* ---- round 14 trackers that the bounties read ---- */
   P.nearMisses = 0; P.maxCombo = 0; P.hits = 0; P.minGap = null; P.charmsGot = 0; P.rainHits = 0;
   P.skim = 0; P.wallT = 0; P.houndsDodged = 0; P.mawT = 0;
@@ -4120,7 +4206,12 @@ function startLevel(i, endless){
 
 function buildBarTicks(){
   [...elBarWrap.querySelectorAll('.tick')].forEach(t=>t.remove());
-  if(mode==='drift') return;         // the drift bar counts one leg, not the whole run
+  if(mode==='drift'){                // ROUND 24: a leg now has structure — a tick a fifth of the way
+    for(let k=1;k<5;k++){ const t=document.createElement('div'); t.className='tick';
+      t.dataset.x = Math.round(course.len*k/5);
+      t.style.left = (k*20)+'%'; elBarWrap.appendChild(t); }
+    return;
+  }
   course.checkpoints.forEach(k=>{
     const t = document.createElement('div'); t.className='tick'; t.dataset.x = k;
     t.style.left = clamp(k/course.len*100,0,100)+'%';
@@ -4138,11 +4229,19 @@ function rankFor(score){
   const t = scoreTarget();
   return score >= t*1.35 ? 'S' : score >= t*1.05 ? 'A' : score >= t*0.72 ? 'B' : score >= t*0.42 ? 'C' : 'D';
 }
-// a par score: what a clean run of this canyon is worth
+const RANKS = ['D','C','B','A','S'];
+/* ROUND 24 — the rank a run is worth RIGHT NOW, plus how far to the next letter.
+   The drift has no ember target, so its ladder is built out of distance instead. */
 function scoreTarget(){
-  const L = LEVELS[levelIdx];
+  if(mode==='drift') return Math.round(3200 + driftTotal()*7.0 + (P.driftLeg|0)*900);
   return Math.round((course.need*130 + course.hoops.length*200 + 700) * (0.8 + levelIdx*0.045));
 }
+function rankTier(s){ const t = scoreTarget();
+  return s >= t*1.35 ? 4 : s >= t*1.05 ? 3 : s >= t*0.72 ? 2 : s >= t*0.42 ? 1 : 0; }
+function rankProgress(s){ const t = scoreTarget();
+  const tier = rankTier(s), lo = [0, t*0.42, t*0.72, t*1.05, t*1.35][tier];
+  const hi = tier===4 ? t*1.35 : [t*0.42, t*0.72, t*1.05, t*1.35, t*1.35][tier];
+  return clamp((s-lo)/Math.max(1,(hi-lo)), 0, 1); }
 
 function syncHUD(){
   elScore.textContent = 'SCORE ' + Math.round(P.score||0);
@@ -4162,6 +4261,24 @@ function syncHUD(){
     elBest._v = hb; elBest._c = cur;
     elBest.textContent = hb ? (cur>hb ? 'NEW BEST' : 'BEST ' + hb) : 'NO RECORD';
     elBest.classList.toggle('beat', !!hb && cur>hb);
+  }
+  /* ROUND 24 — the rank ladder, live */
+  {
+    const s = Math.round(P.score||0), tier = rankTier(s);
+    if(elRank._t !== tier){
+      const up = elRank._t != null && tier > elRank._t;
+      elRank._t = tier;
+      elRankB.textContent = RANKS[tier];
+      elRank.className = 't'+tier;
+      if(up && state==='play'){
+        elRank.classList.remove('up'); void elRank.offsetWidth; elRank.classList.add('up');
+        AU.tone(660+tier*120, 0.20, 'triangle', 0.11, 1320+tier*120);
+        floatText('RANK ' + RANKS[tier], P.x+3, P.y+5.5, '#8ff0d8');
+        burst(pAdd, P.x, P.y, 0, 26, {cols:['#8ff0d8','#fff3c4'], spd:6, size:0.6, life:0.7,
+          grav:-3, drag:1.2, rad:1.4, depth:2});
+      }
+    }
+    elRankU.style.width = (rankProgress(s)*100).toFixed(0)+'%';
   }
   if(elHearts.dataset.n !== String(P.hearts)){
     const prev = elHearts.dataset.prev==null ? 3 : +elHearts.dataset.prev;
@@ -4184,8 +4301,8 @@ function syncHUD(){
   elTimer.textContent = time.toFixed(1)+'s';
   elTimer.classList.toggle('late', mode!=='drift' && time > LEVELS[levelIdx].par);
   if(mode==='drift'){
-    elBarLbl.textContent = 'LEG ' + ((P.driftLeg|0)+1) + ' · ' + Math.round(driftTotal()) +
-      ' m FLOWN · BEST ' + Math.round(driftBest()) + ' m';
+    elBarLbl.textContent = 'LEG ' + ((P.driftLeg|0)+1) + ' · ' + Math.max(0,Math.round(course.len - P.x)) +
+      ' m TO THE NEXT LEG · ' + Math.round(driftTotal()) + ' m FLOWN';
   } else elBarLbl.textContent = 'FLIGHT PATH · ' + Math.max(0, Math.round(course.len - P.x)) + ' m TO THE BEACON';
   const pc = mode==='drift' ? (P.x/course.len*100) : clamp(P.x/course.len*100,0,100);
   elBar.style.width = pc.toFixed(1)+'%';
@@ -4520,6 +4637,7 @@ function showDriftEnd(won, s){
     '<span>DISTANCE <b>'+dist+' m</b></span>'+
     '<span>BEST <b>'+ (rec.best||0) +' m</b></span>'+
     '<span>TIME <b>'+time.toFixed(1)+'s</b></span>'+
+    '<span>LEGS CLEARED <b>'+(P.legsCleared||0)+'</b></span>'+
     '<span>EMBERS <b>'+P.emb+'</b></span>'+
     '<span>RANK <b style="color:'+rkCol+';font-size:22px">'+rk+'</b></span>'+
     '<span>SCORE <b>'+Math.round(P.score||0)+'</b></span>'+
@@ -5140,6 +5258,11 @@ function update(dt){
     AU.windSet(clamp(Math.abs(P.vy)/VYMAX,0,1)*0.55 + c.speed/26 + warn*0.5);
     AU.music(dt, clamp(warn + (P.heat<0.3?0.5:0)));
   } else AU.windSet(0.05);
+
+  /* ---- ROUND 24: the maw hum + the violet edge bleed, one line, every frame ---- */
+  AU.maw(playing ? (P.mawK||0) : 0);
+  elMawEdge.style.opacity = (playing ? Math.pow(P.mawK||0, 0.7)*0.9 : 0).toFixed(3);
+  P.mawK = 0;
 
   /* ---- combo display ---- */
   if(P.combo>1){ elCombo.style.opacity='1'; elCombo.firstElementChild.textContent = 'x'+P.combo;
@@ -5996,6 +6119,9 @@ function hunterTick(dt, t, live){
       const inField = live && d < mw.reach;
       if(inField){
         const k = 1 - d/mw.reach;
+        // ROUND 24: the hum and the violet bleed are driven by the SAME k, so the
+        // well announces itself audibly and at the edge of the screen.
+        P.mawK = Math.max(P.mawK||0, k);
         // ROUND 23 tuning: the first cut pulled at 30 m/s^2, which is more than the
         // burner (27) — the maw could stop the run dead. It is now a force you can
         // always fight with a clean burn, and it only bites hard in the last third.
