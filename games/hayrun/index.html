@@ -238,7 +238,7 @@
     color:#ffd75e;background:rgba(0,0,0,.28);border-radius:9px;padding:5px 10px}
   #srule{width:72%;height:2px;margin:8px auto 0;
     background:linear-gradient(90deg,transparent,rgba(233,207,154,.55),transparent)}
-  #lvgrid{margin:9px auto 0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  #lvgrid{margin:8px auto 0;display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
   .lv{position:relative;background:linear-gradient(180deg,rgba(255,240,205,.10),rgba(0,0,0,.22));
     border:2px solid rgba(233,207,154,.28);border-radius:10px;padding:5px 5px 4px;cursor:pointer;
     transition:transform .12s,border-color .12s,background .12s;overflow:hidden}
@@ -252,6 +252,17 @@
   .lv .st .off{color:rgba(230,215,180,.28);text-shadow:none}
   .lv .bs{font-size:8px;font-weight:700;letter-spacing:.4px;color:#d9c39a;opacity:.8;margin-top:1px}
   .lv .ic{font-size:15px;position:absolute;left:5px;top:4px;opacity:.85}
+  /* the bonus mode card spans the whole grid so it reads as a mode, not a level */
+  .lv.rush{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr auto;align-items:center;
+    gap:10px;padding:6px 12px;text-align:left;
+    background:linear-gradient(90deg,rgba(255,178,58,.30),rgba(120,60,10,.30));
+    border-color:rgba(255,196,90,.55)}
+  .lv.rush .nm{min-height:0;justify-content:flex-start;font-size:13px;margin:0;
+    background:none;letter-spacing:1px}
+  .lv.rush .n{display:none}
+  .lv.rush .st{font-size:13px}
+  .lv.rush .bs{margin:0;text-align:right;white-space:nowrap}
+  .lv.rush.sel{border-color:#ffd75e;box-shadow:0 0 0 2px rgba(255,215,110,.3),0 8px 18px rgba(0,0,0,.4)}
   .lv.lock{cursor:not-allowed}
   .lv.lock .nm,.lv.lock .st,.lv.lock .bs,.lv.lock .n{opacity:.4}
   .lv.lock:hover{transform:none;border-color:rgba(233,207,154,.28)}
@@ -2628,19 +2639,61 @@ const LEVELS = [
     prize: 3, mud: 6, logs: 5, cattle: 3, rain: 1, fog: .7, night: 1, gates: 8,
     sheep: 6, ramps: 4, traffic: 2, stray: 6, bulls: 3, barriers: 3,
     sky: [0x0a1222, 0x152540, 0x2a3c54, 0x24344a], sunAz: -1.1, sunEl: 0.42,
-    sunCol: 0xa2b8de, sunInt: 0.68, hemiInt: 0.66, fogNear: 46, fogFar: 245, expo: 1.24 }
+    sunCol: 0xa2b8de, sunInt: 0.68, hemiInt: 0.66, fogNear: 46, fogFar: 245, expo: 1.24 },
+  /* ---- round 18: the river is up. FLOODED FORDS across the lane. ---- */
+  { name: 'The River is Up', sub: 'thaw, fords across the lane', load: 8, quota: 7, time: 132,
+    prize: 2, mud: 4, logs: 2, cattle: 1, rain: .4, fog: .45, night: 0, gates: 8,
+    sheep: 3, ramps: 2, traffic: 1, stray: 4, bulls: 1, barriers: 2, ford: 3,
+    sky: [0x4c6f92, 0x8fb0c6, 0xd8e2e4, 0xccd8da], sunAz: -1.35, sunEl: 0.4,
+    sunCol: 0xdfe9ea, sunInt: 1.75, hemiInt: 1.0, fogNear: 90, fogFar: 480, expo: 1.18 },
+  { name: 'Night of the Fords', sub: 'black night, water over the lane', load: 8, quota: 7, time: 134,
+    prize: 3, mud: 6, logs: 4, cattle: 2, rain: 1, fog: .75, night: 1, gates: 8,
+    sheep: 4, ramps: 3, traffic: 2, stray: 5, bulls: 2, barriers: 2, ford: 5,
+    sky: [0x08101f, 0x12203a, 0x263850, 0x1f2e44], sunAz: -1.05, sunEl: 0.36,
+    sunCol: 0x93aad2, sunInt: 0.64, hemiInt: 0.63, fogNear: 44, fogFar: 235, expo: 1.23 }
 ];
+/* ---- round 18: a second MODE. HAY RUSH is not a contract: no quota, no
+   patience, one long sprint against a clock that only ever grows at a gate, a
+   windfall bale or a perfect line. Same lane, completely different driving. ---- */
+const RUSH = {
+  name: 'Hay Rush', sub: 'time attack - the clock is everything', rush: true,
+  load: 8, quota: 6, time: 62, prize: 3, mud: 4, logs: 3, cattle: 1, rain: 0, fog: .22, night: 0,
+  gates: 10, sheep: 3, ramps: 4, traffic: 2, stray: 6, bulls: 2, barriers: 2, ford: 3,
+  gateSecs: 6, gatePerfectSecs: 11,
+  sky: [0x2b5fa8, 0xd08a63, 0xf3d3a4, 0xe6bd92], sunAz: -2.2, sunEl: 0.3,
+  sunCol: 0xffc98c, sunInt: 2.9, hemiInt: 0.74, fogNear: 140, fogFar: 720, expo: 1.15
+};
+const ALL_LV = LEVELS.concat([RUSH]);
 const ALL_UNLOCKED = (location.hash || '').indexOf('all') >= 0;
 
 /* ---- progress ---- */
 const SAVE_KEY = 'hayrun.contracts.v4';
 function loadSave() {
-  const s = { st: LEVELS.map(() => 0), bs: LEVELS.map(() => 0) };
+  const s = { st: LEVELS.map(() => 0), bs: LEVELS.map(() => 0), rushSt: 0, rushBs: 0 };
   try {
     const o = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
     if (o && o.st) { for (let i = 0; i < LEVELS.length; i++) { s.st[i] = o.st[i] | 0; s.bs[i] = o.bs[i] | 0; } }
+    if (o) { s.rushSt = o.rushSt | 0; s.rushBs = o.rushBs | 0; }
   } catch (e) { /* first run */ }
   return s;
+}
+/* the rush mode is a virtual contract at the end of the list: everything that
+   walks LEVELS keeps walking the sixteen contracts, and only these two helpers
+   know that index 16 exists. */
+const RUSH_I = LEVELS.length;
+const isRush = i => i >= RUSH_I;
+const bestOf = i => isRush(i) ? SAVE.rushBs : SAVE.bs[i];
+const starsOf = i => isRush(i) ? SAVE.rushSt : SAVE.st[i];
+function setBest(i, score, stars) {
+  if (isRush(i)) {
+    if (score > SAVE.rushBs) { SAVE.rushBs = score; return true; }
+    if (stars > SAVE.rushSt) SAVE.rushSt = stars;
+    return false;
+  }
+  let nw = false;
+  if (score > SAVE.bs[i]) { SAVE.bs[i] = score; nw = true; }
+  if (stars > SAVE.st[i]) SAVE.st[i] = stars;
+  return nw;
 }
 const SAVE = loadSave();
 function saveSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) { } }
@@ -2651,7 +2704,7 @@ const mudMap = tex(mudTex(), 1, 1, 4);
 mudMap.wrapS = mudMap.wrapT = THREE.ClampToEdgeWrapping;
 MAT.mud = new THREE.MeshLambertMaterial({ map: mudMap, transparent: true, depthWrite: false });
 const HAZ = { mud: [], log: [], rock: [], cow: [], prize: [], sheep: [], truck: [], ramp: [],
-  stray: [], bull: [], barrier: [] };
+  stray: [], bull: [], barrier: [], ford: [] };
 const mudGeo = new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2);
 (function buildHazards() {
   // mud puddles
@@ -2718,6 +2771,54 @@ const mudGeo = new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2);
         depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending }));
     beam.position.y = 4.4; g.add(beam);
     HAZ.prize.push({ g, halo, beam, x: 0, z: 0, y: 0, on: false, got: false, t: rr(0, 6) });
+  }
+  /* ---- round 18: FLOODED FORDS. A shallow river bed laid across the lane:
+     standing water, gravel banks either side and two amber marker posts. Drive
+     into it and the rig bogs down, the load sloshes and the wheels throw a
+     real spray - the first hazard in the game that is not a thing you can hit. */
+  MAT.fordWater = new THREE.MeshStandardMaterial({
+    color: 0x74a9bd, transparent: true, opacity: .66, roughness: .1, metalness: .1,
+    emissive: 0x16323d, emissiveIntensity: .5,
+    map: tex(waterTex(), 3, 2, 8), envMapIntensity: 1.1 });
+  MAT.fordFoam = new THREE.MeshBasicMaterial({ color: 0xdff0f2, transparent: true, opacity: .5, depthWrite: false });
+  for (let i = 0; i < 5; i++) {
+    const g = new THREE.Group(); g.visible = false; scene.add(g);
+    const W = ROAD_HALF * 2 + 1.0, D = 9.5;
+    // the wet gravel under the water so the ford reads as shallow, not as a hole
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(W + 1.2, 0.5, D + 1.6), lam(0xa89468));
+    bed.position.y = -0.2; bed.receiveShadow = true; g.add(bed);
+    // a low dam of earth either side so the water is visibly held IN the lane
+    for (const s of [-1, 1]) {
+      const kerb = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.42, D + 1.4), lam(0x877350));
+      kerb.position.set(s * (W / 2 + 0.6), 0.06, 0); kerb.castShadow = kerb.receiveShadow = true; g.add(kerb);
+    }
+    const mat = MAT.fordWater.clone();
+    mat.map = mat.map.clone(); mat.map.needsUpdate = true;
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(W, D, 1, 1), mat);
+    water.rotation.x = -Math.PI / 2; water.position.y = 0.24; water.renderOrder = 3; g.add(water);
+    // a little foam lip on the upstream edge, and a wake line downstream
+    for (const s of [-1, 1]) {
+      const foam = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.96, 0.9), MAT.fordFoam);
+      foam.rotation.x = -Math.PI / 2;
+      foam.position.set(0, 0.2, s * D * 0.42); g.add(foam);
+      foam.userData.ph = s;
+    }
+    // gravel banks + amber ford markers
+    for (const s of [-1, 1]) {
+      for (let k = 0; k < 5; k++) {
+        const st = new THREE.Mesh(new THREE.DodecahedronGeometry(rr(.35, .7), 0), MAT.stone);
+        st.position.set(s * (W / 2 - rr(0, 1.4)), 0.22, rr(-D / 2, D / 2));
+        st.rotation.set(rr(0, 3), rr(0, 3), rr(0, 3));
+        st.castShadow = st.receiveShadow = true; g.add(st);
+      }
+      const post = new THREE.Group(); post.position.set(s * (W / 2 + 0.7), 0, 0); g.add(post);
+      box(post, MAT.woodDark, 0.2, 2.0, 0.2, 0, 1.0, 0);
+      const cap = box(post, lam(0xffb23a, { emissive: 0x914a00, flatShading: true }), 0.42, 0.42, 0.42, 0, 2.1, 0);
+      box(post, lam(0xf2ead6), 0.5, 0.16, 0.24, 0, 1.5, 0);
+      post.userData.cap = cap;
+    }
+    HAZ.ford.push({ g, water, mat, foams: g.children.filter(c => c.material === MAT.fordFoam),
+      x: 0, z: 0, tx: 0, tz: 1, y: 0, r: 6, on: false, t: rr(0, 6), spl: 0, deep: false });
   }
 })();
 
@@ -3113,7 +3214,23 @@ function placeGates(L) {
        empty lane before anything happened. The first arch now sits 40 m in, so
        the player has a target to chase within four seconds of the green light. */
     const f = 0.05 + (n > 1 ? k * (0.83 / (n - 1)) : 0.4);
-    const i = clamp(Math.round(f * (SAMPLES.length - 1)), 20, SAMPLES.length - 30);
+    let i = clamp(Math.round(f * (SAMPLES.length - 1)), 20, SAMPLES.length - 30);
+    /* round 18: an arch standing in the middle of a flooded ford read as one
+       object and swallowed the water. Nudge the gate clear of any ford bed. */
+    for (let tries = 0; tries < 8; tries++) {
+      let clash = -1;
+      for (const h of HAZ.ford) {
+        if (!h.on) continue;
+        let bi = 0, bd = 1e18;
+        for (let j = 0; j < SAMPLES.length; j += 4) {
+          const d = (SAMPLES[j].x - h.x) * (SAMPLES[j].x - h.x) + (SAMPLES[j].z - h.z) * (SAMPLES[j].z - h.z);
+          if (d < bd) { bd = d; bi = j; }
+        }
+        if (Math.abs(bi - i) < 34) clash = bi;
+      }
+      if (clash < 0) break;
+      i = clamp(clash + 40, 20, SAMPLES.length - 30);
+    }
     const s = SAMPLES[i];
     const off = (k === 0 ? 0 : rr(-1, 1) < 0 ? -1 : 1) * Math.min(ROAD_HALF - 1.4, 0.7 + k * 0.62);
     G.i = i; G.frac = f; G.x = s.x; G.z = s.z; G.tx = s.tx; G.tz = s.tz;
@@ -3205,7 +3322,7 @@ function updateGates(dt) {
     const base = perfect ? 320 : 120;
     const gain = Math.round(base * mult);
     score += gain; gateBonus += gain;
-    const secs = perfect ? 5 : 2.5;
+    const secs = perfect ? (LV.gatePerfectSecs || 5) : (LV.gateSecs || 2.5);
     timeLeft = Math.min(timeLeft + secs, LV.time);
     if (perfect) { gateStreak++; gateBest = Math.max(gateBest, gateStreak); }
     else gateStreak = 0;
@@ -3325,6 +3442,7 @@ function placeHazards(L) {
   HAZ.cow.forEach(hide); HAZ.prize.forEach(hide);
   HAZ.sheep.forEach(hide); HAZ.truck.forEach(hide); HAZ.ramp.forEach(hide);
   HAZ.stray.forEach(hide); HAZ.bull.forEach(hide); HAZ.barrier.forEach(hide);
+  HAZ.ford.forEach(hide);
   const put = (arr, n, fn, kind) => {
     for (let k = 0; k < n; k++) {
       const h = arr[k]; if (!h) continue;
@@ -3461,6 +3579,19 @@ function placeHazards(L) {
     h.g.rotation.set(0, ry, 0);
     h.arm.rotation.z = 1.15;
     h.c.x = x; h.c.z = z; h.c.on = true;
+  }
+  /* --- flooded fords: water laid ACROSS the lane, always centred on it --- */
+  for (let k = 0; k < HAZ.ford.length; k++) {
+    const h = HAZ.ford[k];
+    if (k >= (L.ford || 0)) { hide(h); continue; }
+    const p = spot(0.14, 0.9);
+    if (!p) { hide(h); continue; }
+    used.push(p.i);
+    h.on = true; h.deep = false; h.spl = 0;
+    h.x = p.s.x; h.z = p.s.z; h.y = p.s.y; h.tx = p.s.tx; h.tz = p.s.tz;
+    h.g.visible = true;
+    h.g.position.set(h.x, h.y - 0.02, h.z);
+    h.g.rotation.set(0, Math.atan2(h.tx, h.tz), 0);
   }
   placeGates(L);
   applyLevelLook(L);
@@ -3804,7 +3935,7 @@ const slotTaken = SLOTS.map(() => true);
 let LVL = 0, LV = LEVELS[0];
 let timeLeft = 0, score = 0, combo = 1, smoothT = 0, cleanBonus = 0, distScore = 0;
 let prizeLoaded = 0, delivered = 0, hitStop = 0, tickAt = 99, massK = 1;
-let selLvl = 0, inMud = false, mudCool = 0, mudT = 0, splashCool = 0, onBridgeNow = false;
+let selLvl = 0, inMud = false, inFord = false, mudCool = 0, mudT = 0, splashCool = 0, onBridgeNow = false;
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
 
 function surfaceAt(x, z) {
@@ -4585,9 +4716,11 @@ function updateHUD(loaded) {
   const got = state === 'play' ? loaded : delivered;
   // "6/6" next to "NEED 5" read as a contradiction; say what the number is
   elQ.textContent = got + (state === 'play' ? '' : ' / ' + (LV.load + prizeLoaded));
-  elQLbl.textContent = state === 'play'
-    ? 'ON BOARD · NEED ' + LV.quota
-    : 'DELIVERED · NEED ' + LV.quota;
+  elQLbl.textContent = LV.rush
+    ? (state === 'play' ? 'ON BOARD · EVERY BALE IS POINTS' : 'DELIVERED · KEEP THE LOAD')
+    : state === 'play'
+      ? 'ON BOARD · NEED ' + LV.quota
+      : 'DELIVERED · NEED ' + LV.quota;
   elQ.classList.toggle('done', got >= LV.quota);
   elScore.textContent = score;
   const d = Math.max(0, Math.round(TOTAL_LEN - roadProg * TOTAL_LEN));
@@ -4682,6 +4815,17 @@ const lvEls = LEVELS.map((L, i) => {
   elGrid.appendChild(d);
   return d;
 });
+/* the bonus mode card: same grid, gold, and it starts the rush instead */
+const rushEl = document.createElement('div');
+rushEl.className = 'lv rush';
+rushEl.innerHTML = '<div class="n">BONUS MODE</div><div class="nm"></div>' +
+  '<div class="st"></div><div class="bs"></div><div class="lk"></div>';
+rushEl.querySelector('.nm').textContent = 'HAY RUSH  ·  TIME ATTACK';
+rushEl.querySelector('.lk').style.display = 'none';
+rushEl.addEventListener('click', () => {
+  audioOn(); selectLevel(RUSH_I, false); startContract(RUSH_I);
+});
+elGrid.appendChild(rushEl);
 function paintGrid() {
   let medals = 0;
   for (let i = 0; i < LEVELS.length; i++) {
@@ -4698,17 +4842,30 @@ function paintGrid() {
     d.querySelector('.n').textContent = 'CONTRACT ' + (i + 1);
   }
   document.getElementById('medals').innerHTML = '&#9733; ' + medals + ' / ' + (LEVELS.length * 3);
+  /* the rush card lives under the sixteen contracts and keeps its own record */
+  const rd = rushEl;
+  rd.classList.toggle('sel', selLvl === RUSH_I);
+  rd.querySelector('.st').innerHTML = (function () {
+    let s = '';
+    for (let k = 0; k < 3; k++) s += '<span class="' + (k < SAVE.rushSt ? '' : 'off') + '">&#9733;</span>';
+    return s;
+  })();
+  rd.querySelector('.bs').textContent = SAVE.rushBs ? 'best ' + SAVE.rushBs : '8 bales · 62s clock';
+  rd.querySelector('.n').textContent = 'BONUS MODE';
 }
+const canPlay = i => isRush(i) || unlocked(i);
 function selectLevel(i, go) {
-  if (!unlocked(i)) { toast('Finish contract ' + i + ' first', 1300); return; }
+  if (!canPlay(i)) { toast('Finish contract ' + i + ' first', 1300); return; }
   selLvl = i; paintGrid();
-  document.getElementById('go').textContent = 'START ' + (i + 1) + ' - ' + LEVELS[i].name.toUpperCase();
+  document.getElementById('go').textContent = isRush(i)
+    ? 'START HAY RUSH - 8 BALES, 62 SECONDS'
+    : 'START ' + (i + 1) + ' - ' + LEVELS[i].name.toUpperCase();
   previewLevel(i);
   if (go) startContract(i);
 }
 /* the menu scene shows the weather of the selected contract */
 function previewLevel(i) {
-  const L = LEVELS[i];
+  const L = ALL_LV[i];
   applyLevelLook(L);
   placeHazards(L);
 }
@@ -4763,7 +4920,13 @@ function showCard(win, why) {
   score += timeBonus + perfectBonus;
   const gAll = GATES.filter(G => G.on).length;
   let stars = 0;
-  if (win) {
+  if (win && L.rush) {
+    /* the rush is scored on what is LEFT on the clock, nothing else */
+    stars = 1;
+    if (timeLeft >= 10) stars = 2;
+    if (timeLeft >= 18) stars = 3;
+    if (delivered < all) stars = Math.max(1, stars - 1);
+  } else if (win) {
     stars = 1;
     if (delivered >= L.quota + 1 || timeLeft > L.time * 0.25) stars = 2;
     /* R15: 3 stars used to fall out of "full load, no losses, any time left", so
@@ -4777,11 +4940,17 @@ function showCard(win, why) {
     ? 'S' : stars === 3 ? 'A' : stars === 2 ? 'B' : 'C';
   const card = document.getElementById('card');
   card.classList.toggle('fail', !win);
-  document.getElementById('oTitle').textContent =
-    !win ? (why || 'Out of time!') : stars === 3 ? 'Perfect run!  ·  RANK ' + rank
-      : stars === 2 ? 'Delivered!  ·  RANK ' + rank : 'Made it  ·  RANK ' + rank;
-  document.getElementById('osub').textContent = 'CONTRACT ' + (LVL + 1) + ' - ' + L.name.toUpperCase() +
-    (!win ? ' - FAILED' : '');
+  const mm = Math.floor(Math.max(0, timeLeft) / 60), ss = Math.floor(Math.max(0, timeLeft) % 60);
+  document.getElementById('oTitle').textContent = !win
+    ? (why || 'Out of time!')
+    : L.rush
+      ? (stars === 3 ? 'BLISTERING  ·  RANK ' + rank : stars === 2 ? 'Delivered  ·  RANK ' + rank
+        : 'Made it  ·  RANK ' + rank)
+      : stars === 3 ? 'Perfect run!  ·  RANK ' + rank
+        : stars === 2 ? 'Delivered!  ·  RANK ' + rank : 'Made it  ·  RANK ' + rank;
+  document.getElementById('osub').textContent = L.rush
+    ? 'TIME ATTACK · ' + L.sub.toUpperCase() + (!win ? ' - FAILED' : '')
+    : 'CONTRACT ' + (LVL + 1) + ' - ' + L.name.toUpperCase() + (!win ? ' - FAILED' : '');
   const st = document.getElementById('ostars');
   st.innerHTML = '';
   for (let i = 0; i < 3; i++) {
@@ -4803,15 +4972,19 @@ function showCard(win, why) {
      "one more try". The distance to the barn at the moment of failure is the hook. */
   const dLeft = Math.round((1 - roadProg) * TOTAL_LEN);
   document.getElementById('oLine').textContent = win
-    ? delivered + ' / ' + all + ' bales delivered (quota ' + L.quota + ')'
+    ? L.rush
+      ? delivered + ' / ' + all + ' bales home, ' + mm + ':' + String(ss).padStart(2, '0') + ' left on the clock'
+      : delivered + ' / ' + all + ' bales delivered (quota ' + L.quota + ')'
     : /time/i.test(why || '')
       ? 'out of time ' + dLeft + ' m from the barn - ' + delivered + ' of ' + L.quota + ' bales'
       : 'only ' + delivered + ' of ' + L.quota + ' bales made it';
   const m = Math.floor(elapsed / 60), sec = Math.floor(elapsed % 60);
   const rows = [
     ['Bales delivered', delivered + ' / ' + all],
-    ['Time used', m + ':' + String(sec).padStart(2, '0') + '  (limit ' + Math.floor(L.time / 60) + ':' +
-      String(L.time % 60).padStart(2, '0') + ')'],
+    L.rush
+      ? ['Time left at the barn', mm + ':' + String(ss).padStart(2, '0')]
+      : ['Time used', m + ':' + String(sec).padStart(2, '0') + '  (limit ' + Math.floor(L.time / 60) + ':' +
+        String(L.time % 60).padStart(2, '0') + ')'],
     ['Time bonus', '+' + timeBonus],
     ['Clean driving bonus', '+' + cleanBonus + (combo > 1 ? '  (x' + combo + ')' : '')],
     ['Bales lost', lost ? lost + '  (-' + lost * 100 + ')' : 'none'],
@@ -4827,17 +5000,17 @@ function showCard(win, why) {
   document.getElementById('ostats').innerHTML = html;
   const elB = document.getElementById('obest');
   let isNew = false;
-  if (win && score > SAVE.bs[LVL]) { SAVE.bs[LVL] = score; isNew = true; }
-  if (win && stars > SAVE.st[LVL]) SAVE.st[LVL] = stars;
+  if (win) isNew = setBest(LVL, score, stars);
   saveSave();
   elB.className = isNew ? 'new' : '';
   elB.style.color = win ? '' : '#ff9d86';
   /* R16: "NO PAY - TRY AGAIN" was a shrug. The fail line now says how close the
      run was, what the best score on this contract is, and that R restarts. */
   elB.textContent = !win
-    ? (SAVE.bs[LVL] ? 'BEST HERE: ' + SAVE.bs[LVL] + '  ·  ' : '') +
+    ? (bestOf(LVL) ? 'BEST HERE: ' + bestOf(LVL) + '  ·  ' : '') +
       'PRESS R - YOU GOT ' + Math.round(roadProg * 100) + '% OF THE RUN'
-    : isNew ? 'NEW BEST SCORE!' : 'best on this contract: ' + SAVE.bs[LVL];
+    : isNew ? (L.rush ? 'NEW RUSH RECORD!' : 'NEW BEST SCORE!')
+      : 'best ' + (L.rush ? 'rush score' : 'on this contract') + ': ' + bestOf(LVL);
   document.getElementById('again').classList.toggle('pri', !win);
   document.getElementById('bNext').style.display =
     (win && LVL < LEVELS.length - 1) ? '' : 'none';
@@ -4876,8 +5049,8 @@ function toMenu() {
 
 function startContract(i) {
   paused = false; document.getElementById('pause').classList.remove('on');
-  LVL = clamp(i, 0, LEVELS.length - 1);
-  LV = LEVELS[LVL];
+  LVL = clamp(i, 0, ALL_LV.length - 1);
+  LV = ALL_LV[LVL];
   selLvl = LVL;
   document.getElementById('start').classList.add('gone');
   document.getElementById('over').classList.remove('on');
@@ -4894,7 +5067,7 @@ function reset(play) {
   offRoad = false; dangerCount = 0; slideCount = 0; loadForce = 0;
   score = 0; combo = 1; smoothT = 0; cleanBonus = 0; prizeLoaded = 0; delivered = 0;
   distScore = 0;
-  hitStop = 0; tickAt = 99; massK = 1; inMud = false; hornCool = 0;
+  hitStop = 0; tickAt = 99; massK = 1; inMud = false; inFord = false; hornCool = 0;
   timeLeft = LV.time;
   state = play ? 'play' : 'menu';
   document.body.classList.toggle('menu', !play);
@@ -4911,14 +5084,21 @@ function reset(play) {
     cdT = 2.4; cdN = -1;
     burst(car.x, car.y + 0.6, car.z, 10, 0xd8c08a, 2.2);
     setTimeout(() => kk.classList.remove('on'), 7000);
-    document.getElementById('tcName').childNodes[0].nodeValue = LVL + 1 + '. ' + LV.name;
+    document.getElementById('tcName').childNodes[0].nodeValue =
+      LV.rush ? 'HAY RUSH' : (LVL + 1) + '. ' + LV.name;
     document.getElementById('tcSub').textContent = LV.sub;
-    document.getElementById('qlbl').textContent = 'NEED ' + LV.quota;
-    toast('CONTRACT ' + (LVL + 1) + ': deliver ' + LV.quota + ' bales in ' + LV.time + 's', 2600);
+    document.getElementById('qlbl').textContent = LV.rush ? 'TIME ATTACK' : 'NEED ' + LV.quota;
+    document.getElementById('tbox').classList.toggle('rush', !!LV.rush);
+    toast(LV.rush
+      ? 'HAY RUSH: ' + LV.time + 's on the clock - gates and windfalls buy more'
+      : 'CONTRACT ' + (LVL + 1) + ': deliver ' + LV.quota + ' bales in ' + LV.time + 's', 2600);
     /* R13: one wall of text across the middle of the screen for three seconds.
        Now the genuinely new idea of THIS contract, one line at a time, and the
        generic gate tip only the first time it is ever seen. */
     const extra = [];
+    if (LV.rush) extra.push('HAY RUSH: a gate pays +' + (LV.gateSecs || 6) + 's, a perfect line +' +
+      (LV.gatePerfectSecs || 11) + 's');
+    if (LV.ford) extra.push('flooded fords across the lane - they bog the rig down');
     if (LV.bulls) extra.push('a bull is loose - honk with H to turn it');
     if (LV.barriers) extra.push('farm barriers swing down - watch the amber lamp');
     if (LV.stray) extra.push('windfall bales on the lane - drive through them');
@@ -4963,6 +5143,43 @@ const hazardCol = new THREE.Color();
 function updateHazards(dt) {
   const sp = Math.abs(car.v);
   updateGates(dt);
+  /* ---- round 18: fords. Standing water across the lane: it drags the rig,
+     throws a real spray off both front wheels and sloshes the load. ---- */
+  const wasFord = inFord;
+  inFord = false;
+  for (const h of HAZ.ford) {
+    if (!h.on) continue;
+    h.t += dt;
+    h.mat.map.offset.y = h.t * 0.06;
+    h.mat.map.offset.x = Math.sin(h.t * 0.4) * 0.03;
+    for (const f of h.foams) f.material.opacity = 0.34 + 0.2 * Math.sin(h.t * 2.6 + f.userData.ph);
+    const dx = car.x - h.x, dz = car.z - h.z;
+    const along = dx * h.tx + dz * h.tz, lat = dx * (-h.tz) + dz * h.tx;
+    const inside = Math.abs(along) < 6.2 && Math.abs(lat) < ROAD_HALF + 2.6;
+    if (!inside) continue;
+    inFord = true;
+    if (sp > 1.4) {
+      h.spl -= dt;
+      if (h.spl <= 0) {
+        h.spl = 0.055;
+        for (let k = 0; k < 3; k++) {
+          const side = k % 2 ? 1 : -1;
+          tmpV.set(side * rr(1.2, 1.9), rr(0.1, 0.5), rr(-1.2, 1.6));
+          tractor.localToWorld(tmpV);
+          puff(tmpV.x, tmpV.y + 0.1, tmpV.z, { s0: 0.3, s1: rr(1.1, 2.2), vy: rr(2.2, 4.6), grav: 11,
+            vx: rr(-2.6, 2.6), vz: rr(-2.6, 2.6), life: rr(0.35, 0.7), col: k ? 0xdff1f4 : 0x9fc6d2, op: 0.9 });
+        }
+        if (rnd() < 0.3) splashSnd();
+        shake = Math.min(1, shake + 0.035);
+        if (rnd() < 0.35) baleJolt(rr(-0.7, 0.7), rr(-0.9, 0.3));
+      }
+      if (!wasFord) {
+        floatText('FORD!', car.x, car.y + 4.6, car.z, '');
+        toast('flooded ford - keep the throttle on', 1300);
+        hitStop = Math.max(hitStop, 0.03);
+      }
+    }
+  }
   /* mud puddles */
   inMud = false;
   for (const h of HAZ.mud) {
@@ -4993,6 +5210,15 @@ function updateHazards(dt) {
     h.t += dt;
     h.halo.rotation.z += dt * 1.2;
     h.halo.material.opacity = 0.32 + 0.22 * Math.sin(h.t * 3.4);
+    /* R18: the additive beacon column is beautiful at 80 m and a full-screen
+       yellow wash at 6 m (the camera sits 20 m back, so you drive THROUGH it
+       every time). Fade it out inside 22 m instead. */
+    {
+      const d = camera.position.distanceTo(h.g.position);
+      const k = clamp((d - 9) / 13, 0, 1);
+      h.beam.visible = k > 0.01;
+      h.beam.material.opacity = 0.085 * k;
+    }
     h.g.children[0].rotation.y += dt * 0.5;
     if (rnd() < dt * 6)
       puff(h.x + rr(-1, 1), h.y + rr(0.4, 1.8), h.z + rr(-1, 1), {
@@ -5158,6 +5384,12 @@ function updateHazards(dt) {
     h.mark.rotation.y += dt * 2.2;
     h.mark.position.y = 2.5 + Math.sin(h.t * 2.4) * 0.22;
     h.glow.material.opacity = (0.05 + 0.04 * Math.sin(h.t * 2.2)) * (LV.night ? 2.1 : 1);
+    {   // same fix as the prize beacon: no yellow wash when the lens is inside it
+      const d = camera.position.distanceTo(h.g.position);
+      const k = clamp((d - 8) / 12, 0, 1);
+      h.glow.visible = k > 0.01;
+      h.glow.material.opacity *= k;
+    }
     h.m.rotation.y += dt * 0.35;
     if (rnd() < dt * 4)
       puff(h.x + rr(-1, 1), h.y + rr(0.3, 1.4), h.z + rr(-1, 1),
@@ -5352,7 +5584,7 @@ function frame(now) {
     }
   }
   /* ---- driving */
-  const grip = offRoad ? 0.74 : 1;
+  const grip = (offRoad ? 0.74 : 1) * (inFord ? 0.72 : 1);
   let acc = 0;
   const canDrive = (live && cdT <= 0) || state === 'deliver';
   /* R11: the handbrake used to be an emergency stop (0 -> 0 km/h in 0.4 s),
@@ -5372,6 +5604,9 @@ function frame(now) {
      rig now rolls; only the road surface and the handbrake really slow you. */
   if (!keys.w && !keys.s) car.v -= car.v * 0.26 * dt;
   car.v -= car.v * Math.abs(car.v) * (offRoad ? 0.055 : 0.007) * dt;
+  /* round 18: standing water over the ford bed drags the rig - the one hazard in
+     the game that is not something you crash into, only something you push through */
+  if (inFord) car.v -= car.v * 0.95 * dt;
   car.v = clamp(car.v, -7, MAXV);
   if (Math.abs(car.v) < 0.03 && !keys.w && !keys.s) car.v = 0;
   vehAcc = lerp(vehAcc, (car.v - prevV) / dt, 0.3);
@@ -5630,7 +5865,7 @@ function frame(now) {
       distScore += car.v * dt;
       if (distScore >= 20) { distScore -= 20; score += 5; }
     }
-    const clean = !offRoad && !inMud && dangerCount === 0 && slideCount === 0 &&
+    const clean = !offRoad && !inMud && !inFord && dangerCount === 0 && slideCount === 0 &&
       Math.abs(car.v) > 2 && car.hitCool <= 0;
     if (clean) {
       smoothT += dt;
@@ -5757,7 +5992,8 @@ window.__hr = {
     ramp: HAZ.ramp.filter(h => h.on).map(h => [h.x, h.z]),
     stray: HAZ.stray.filter(h => h.on).map(h => [Math.round(h.x), Math.round(h.z)]),
     bull: HAZ.bull.filter(h => h.on).map(h => [Math.round(h.x), Math.round(h.z), h.st]),
-    barrier: HAZ.barrier.filter(h => h.on).map(h => [Math.round(h.x), Math.round(h.z)])
+    barrier: HAZ.barrier.filter(h => h.on).map(h => [Math.round(h.x), Math.round(h.z)]),
+    ford: HAZ.ford.filter(h => h.on).map(h => [Math.round(h.x), Math.round(h.z)])
   }),
   d13: () => HAZ.stray.map(h => [h.on, h.g.visible, h.g.position.toArray().map(v => +v.toFixed(1)),
     h.g.children.length, +h.g.scale.x.toFixed(2), +h.x.toFixed(1), +h.z.toFixed(1), h.got]),
