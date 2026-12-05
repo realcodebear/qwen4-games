@@ -136,6 +136,15 @@ h2{font-size:32px;color:#ffd166;letter-spacing:2px;text-shadow:0 4px 0 #7a2d06}
   letter-spacing:1.5px;color:#ffdfae;margin:2px 0 8px;font-weight:bold;flex-wrap:wrap}
 #campBar b,.campBar b{color:#ffd166}
 #campBar .sep,.campBar .sep{opacity:.3}
+/* ROUND 14: outfit swatches on the menu */
+#skinRow{display:flex;gap:7px;margin:9px 0 3px;flex-wrap:wrap;justify-content:center}
+.sk{display:flex;align-items:center;gap:6px;font-size:10.5px;letter-spacing:1.4px;font-weight:bold;
+  padding:4px 9px;border-radius:9px;border:2px solid rgba(255,196,110,.35);cursor:pointer;
+  background:linear-gradient(rgba(38,19,9,.8),rgba(20,10,5,.86));color:#e6c79c;pointer-events:auto}
+.sk i{width:13px;height:13px;border-radius:4px;display:inline-block;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.5),0 1px 3px rgba(0,0,0,.6)}
+.sk.on{border-color:#ffd166;color:#ffd166;box-shadow:0 0 12px rgba(255,190,80,.45)}
+.sk.lk{opacity:.45;cursor:not-allowed}
 button{font-family:inherit;font-size:20px;font-weight:bold;letter-spacing:1px;color:#2a1204;
   background:linear-gradient(#ffd97a,#f2a03c);border:3px solid #7a2d06;border-radius:12px;
   padding:11px 26px;margin:7px;cursor:pointer;box-shadow:0 5px 0 #7a2d06}
@@ -190,6 +199,9 @@ button.sm{font-size:15px;padding:8px 16px}
   <div class="chip" id="hearts">&#9829;&#9829;&#9829;</div>
   <div class="chip" id="lootChip"><span class="lbl">LOOT</span> <span class="v" id="lootV">0/4</span></div>
   <div class="chip" id="downChip"><span class="lbl">K.O.</span> <span class="v" id="downV">0</span></div>
+  <!-- ROUND 14: WANTED RIDERS — a second, greedy objective laid over the run -->
+  <div class="chip" id="bountyChip" style="border-color:#ffd166;color:#ffe6ad;display:none">
+    <span class="lbl" style="color:#ffd166">&#9733; BOUNTY</span> <span class="v" id="bountyV">0/3</span></div>
   <div class="chip" id="bombChip" style="display:none"><span class="lbl">DYNO</span> <span class="v" id="bombV">×1</span> <span class="lbl">[E]</span></div>
   <div class="chip warn" id="windChip" style="display:none">&#9729; GUST!</div>
   <div class="chip" id="cleanChip" style="border-color:#8ad8ff;color:#d6f2ff;font-size:11px;padding:5px 9px">FLAWLESS <span class="v">+2500</span></div>
@@ -231,12 +243,15 @@ button.sm{font-size:15px;padding:8px 16px}
       <div class="krow"><span class="ic" style="color:#ff8a5c">&#10006;</span> lose 3 hearts and the run ends</div>
       <div class="krow"><span class="ic" style="color:#8ad8ff">&#9889;</span> CLOSE! and AIR! fill your ADRENALINE</div>
       <div class="krow"><span class="ic" style="color:#8ad8ff">&#9889;</span> spend it: 3 s of double score, smashing through the wreck</div>
+      <div class="krow"><span class="ic" style="color:#ffd166">&#9733;</span> WANTED RIDERS pay a 1500 bounty — swerve TOWARD them</div>
       <div class="krow"><span class="ic" style="color:#ffd166">&#9650;</span> 4 STAGES fire part-way in</div>
       <div class="krow"><span class="ic" style="color:#7ce38b">&#10004;</span> the first few hundred metres are a WARM-UP: hits cost nothing</div>
       <div class="krow dim"><span class="ic">&infin;</span> 19 runs, then the endless LONG HAUL</div>
     </div>
   </div>
   <div id="campBar"></div>
+  <!-- ROUND 14: RIDER OUTFITS — banked stars unlock coats, the choice is kept -->
+  <div id="skinRow"></div>
   <div><button id="bPlay">RIDE &#9656;</button><button class="sm" id="bLevels">LEVELS</button></div>
 </div>
 
@@ -1241,10 +1256,35 @@ const M={
   // with the black gaps between the slabs doing the "this will not hold" work
   rot:new THREE.MeshStandardMaterial({color:0xa08c6a,roughness:1.0}),
   gunmetal:new THREE.MeshStandardMaterial({color:0x2e2a2e,roughness:0.45,metalness:0.85}),
-  sand:new THREE.MeshStandardMaterial({color:0xb59a68,roughness:1.0}),
-  coat:new THREE.MeshStandardMaterial({color:0x2a2028,roughness:0.9}),
-  skin:new THREE.MeshStandardMaterial({color:0xa8714a,roughness:0.9})
+  sand:new THREE.MeshStandardMaterial({color:0xb59a68,roughness:1.0})
 };
+/* ROUND 14 — THE RIDER WAS A DRESS. `coat` and `skin` were each declared TWICE in this
+   object: the later pair silently overwrote the earlier ones, so the hero's "bone-white
+   duster" was rendering near-black (0x2a2028) over a cream skirt — a dark jacket and a
+   white petticoat, which is exactly what thirteen rounds of screenshots showed. The
+   duplicate keys are gone and the duster is cream again. */
+/* ROUND 14: RIDER SKINS — a real reward. Banked stars unlock outfits; the choice is
+   saved and shown on the menu. */
+const SKINS=[
+  {n:'RAW CANVAS',coat:0xf2e6cd,coat2:0xdccbaa,hat:0x6b3f27,band:0xd8402a,need:0},
+  {n:'MIDNIGHT',    coat:0x39404f,coat2:0x2b3140,hat:0x1d2230,band:0x8ad8ff,need:9},
+  {n:'BLOOD SILK',  coat:0x8e2434,coat2:0x6f1a28,hat:0x2a1014,band:0xffc23c,need:21},
+  {n:'SILVER SAGE', coat:0x9fb39a,coat2:0x86997f,hat:0x3d4a3a,band:0xffe08a,need:36},
+  {n:'GOLD RAIL',   coat:0xffd166,coat2:0xe0a83c,hat:0x3a2408,band:0xfff3d0,need:54}
+];
+M.pband=M.red.clone();     // the rider's own accent colour (see applySkin)
+let skinI=0;
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&typeof s.skin==='number')skinI=s.skin;}catch(e){}
+function skinUnlocked(i){return (campaign().stars)>=(SKINS[i]?SKINS[i].need:0);}
+function applySkin(i){
+  const s=SKINS[clamp(i,0,SKINS.length-1)];skinI=i;
+  M.coat.color.setHex(s.coat);M.coat2.color.setHex(s.coat2);
+  M.hat.color.setHex(s.hat);
+  /* the rider's bandana is its OWN material: M.red is shared with the bandits'
+     bandoliers, so recolouring it would have turned the whole gang cyan. */
+  M.pband.color.setHex(s.band);
+  save.skin=i;saveNow();
+}
 M.bed.map=(function(){const t=ROCKTEX.clone();t.needsUpdate=true;t.wrapS=t.wrapT=THREE.RepeatWrapping;
   t.repeat.set(3,60);return t;})();
 M.bed.color.set(0x6a5648);
@@ -2034,6 +2074,42 @@ function makeItem(kind,x,y,z){
 /* ROUND 8: one bandit factory, four kinds. '' = brawler, 'sharp' = marksman with a laser,
    'thrower' = lobs dynamite at where you are going, 'bull' = a heavyweight you must STOMP
    (a punch only staggers him). */
+/* ROUND 14: the WANTED poster tag that floats over a bounty rider. Drawn in code. */
+const WANTEDTEX=(function(){
+  const c=document.createElement('canvas');c.width=256;c.height=112;const x=c.getContext('2d');
+  x.fillStyle='#e8d6a8';x.fillRect(6,6,244,100);
+  x.strokeStyle='#4a2a10';x.lineWidth=6;x.strokeRect(9,9,238,94);
+  x.fillStyle='#7a1f12';x.font='bold 40px Verdana,sans-serif';x.textAlign='center';
+  x.fillText('WANTED',128,50);
+  x.fillStyle='#3a1c08';x.font='bold 26px Verdana,sans-serif';
+  x.fillText('★ ★ ★  $1500',128,86);
+  for(let i=0;i<70;i++){x.fillStyle='rgba(90,58,26,'+(0.05+Math.random()*0.14).toFixed(2)+')';
+    x.fillRect(rnd(6,250),rnd(6,106),rnd(2,14),rnd(1,3));}
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+})();
+function markWanted(b){
+  b.wanted=true;
+  const g=b.g;
+  const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:WANTEDTEX,transparent:true,
+    depthWrite:false,fog:false,opacity:0.96}));
+  tag.scale.set(2.0,0.88,1);tag.position.set(0,2.78,0);g.add(tag);
+  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:SOFT,color:0xffc23c,
+    blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:0.7,fog:false}));
+  halo.scale.set(3.8,3.8,1);halo.position.y=1.2;g.add(halo);
+  /* a thin gold shaft over his head: at 60 m down a sunlit deck the poster is two pixels,
+     but a vertical glint is findable and reads as "objective, not obstacle" */
+  const beam=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.30,7,7,1,true),
+    new THREE.MeshBasicMaterial({color:0xffc23c,transparent:true,opacity:0.16,
+      blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));
+  beam.position.y=5.4;g.add(beam);g.userData.wbeam=beam;
+  // gold hat band and gold shoulder plates so he reads gold even at 40 m
+  const band=new THREE.Mesh(new THREE.CylinderGeometry(0.26,0.26,0.09,14),M.gold);
+  band.position.y=1.88;g.add(band);
+  for(const s of [-1,1]){const pl=new THREE.Mesh(G.box,M.gold);
+    pl.scale.set(0.3,0.12,0.34);pl.position.set(s*0.4,1.46,0);g.add(pl);}
+  g.userData.wtag=tag;g.userData.whalo=halo;
+  return b;
+}
 function makeBandit(etype){
   const sharp=(etype==='sharp'),bull=(etype==='bull');
   const g=new THREE.Group();
@@ -2137,7 +2213,7 @@ const P={grp:new THREE.Group(),x:0,y:0,z:6,vx:0,vy:0,grounded:true,slide:0,punch
   // shoulders + collar
   const sh=new THREE.Mesh(G.box,M.coat);sh.scale.set(0.78,0.16,0.44);sh.position.y=1.5;sh.castShadow=true;g.add(sh);
   // crimson sash across the chest and a gun belt
-  const sash=new THREE.Mesh(G.box,M.red);sash.scale.set(0.2,0.62,0.5);sash.position.set(0.06,1.2,0);
+  const sash=new THREE.Mesh(G.box,M.pband);sash.scale.set(0.2,0.62,0.5);sash.position.set(0.06,1.2,0);
   sash.rotation.z=0.42;g.add(sash);
   const belt=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.34,0.13,10),M.boot);
   belt.scale.z=0.74;belt.position.y=0.99;g.add(belt);
@@ -2148,8 +2224,8 @@ const P={grp:new THREE.Group(),x:0,y:0,z:6,vx:0,vy:0,grounded:true,slide:0,punch
      bank and lag behind the strafe instead of the body sliding under a rigid head. */
   const hd=new THREE.Group();hd.position.y=1.5;g.add(hd);g.userData.head=hd;
   const h=new THREE.Mesh(G.sph,M.skin);h.scale.setScalar(0.44);h.position.y=0.24;h.castShadow=true;hd.add(h);
-  const bn=new THREE.Mesh(new THREE.CylinderGeometry(0.26,0.3,0.16,10),M.red);bn.position.y=0.12;hd.add(bn);
-  const tail=new THREE.Mesh(G.box,M.red);tail.scale.set(0.1,0.34,0.05);tail.position.set(0,0,-0.26);
+  const bn=new THREE.Mesh(new THREE.CylinderGeometry(0.26,0.3,0.16,10),M.pband);bn.position.y=0.12;hd.add(bn);
+  const tail=new THREE.Mesh(G.box,M.pband);tail.scale.set(0.1,0.34,0.05);tail.position.set(0,0,-0.26);
   hd.add(tail);g.userData.tail=tail;
   const brim=new THREE.Mesh(new THREE.CylinderGeometry(0.44,0.47,0.05,16),M.hat);brim.position.y=0.4;
   brim.castShadow=true;hd.add(brim);
@@ -2197,7 +2273,10 @@ function startLevel(i){
     warm:warmMetres(i),
     mScore:1,wave:'',waveC:'#ffd166',waveT:L.waves?8:0,stage:0,red:0,rank:'',best0:save.best[i]||0,
     stBase:warmMetres(i)+60,stNext:warmMetres(i)+60,
-    takedowns:0,nearMisses:0,goldGot:0,runT:0,adr:0,adrT:0});
+    takedowns:0,nearMisses:0,goldGot:0,runT:0,adr:0,adrT:0,
+    /* ROUND 14: bounty hunt setup — N wanted riders spaced through the run */
+    bountyN:L.endless?4:(i<4?2:3),bounty:0,bountyPlaced:0,bCount:0,bNext:2,
+    bSpacing:L.endless?7:Math.max(4,Math.round((L.dist/PITCH)/(L.endless?4:(i<4?2:3))+1))});
   const wc=$('waveChip');if(wc)wc.style.display='none';
   $('cleanChip').className='chip';
   $('cleanChip').style.display='flex';
@@ -2301,9 +2380,20 @@ function spawnAhead(force){
         const bx=sharp?rnd(-halfW*0.5,halfW*0.5):rnd(-halfW*0.6,halfW*0.6);
         const bz=et==='thrower'?rnd(len*0.6,len-1.5):rnd(3,len-3);
         g.position.set(bx,0,bz);c.grp.add(g);
-        c.bands.push({g,x:bx,z:bz,dir:Math.random()<.5?-1:1,alive:true,ph:rnd(0,6.3),t:0,stun:0,
-          wind:0,lunge:0,sharp,aim:0,cool:rnd(1,2.4),hit:0,type:et,wind2:0});
+        const bb={g,x:bx,z:bz,dir:Math.random()<.5?-1:1,alive:true,ph:rnd(0,6.3),t:0,stun:0,
+          wind:0,lunge:0,sharp,aim:0,cool:rnd(1,2.4),hit:0,type:et,wind2:0};
+        c.bands.push(bb);
+        /* ROUND 14 — WANTED RIDERS. Every run used to be "run straight and jump things";
+           the bandits were road-blocking scenery you punched by accident. Now a run hides
+           N marked outlaws: they wear a WANTED poster and a gold halo, they fight back
+           harder, and dropping one pays 1500 x combo plus a third of your adrenaline. It
+           is a reason to swerve TOWARD trouble instead of away from it. */
+        if(S.bountyPlaced<(S.bountyN||3)&&S.bCount>=S.bNext){
+          S.bountyPlaced++;S.bNext+=S.bSpacing;
+          markWanted(bb);
+        }
       }
+      S.bCount=(S.bCount||0)+1;
     }
     scene.add(c.grp);cars.push(c);
   }
@@ -2359,7 +2449,7 @@ function setMode(m){
   $('right').style.display=playing?'block':'none';
   $('bar').style.display=playing?'block':'none';
   if(!playing){$('edge').style.display='none';$('hint').style.opacity=0;}
-  if(m==='menu')$('campBar').innerHTML=campHTML();
+  if(m==='menu'){$('campBar').innerHTML=campHTML();buildSkins();}
   else renderer.toneMappingExposure=1.06;
   if(m==='play'){audio();musicStart();MUS.level=(S.starN||0);MUS.step=0;}
   else musicDuck(m==='menu'||m==='levels'?0.14:0.10);
@@ -2379,6 +2469,9 @@ function popText(x,y,z,txt,col){
 }
 const pops=[];const _pv=new THREE.Vector3();
 function comboMult(){return 1+Math.min(4,Math.floor(S.combo/3));}
+/* ROUND 14: named combo tiers — the multiplier gets a voice. */
+const COMBO_TIERS=['','SWELL','HARD RIDING','IRON NERVE','LEGEND'];
+const COMBO_COL=['#ffd166','#ffd166','#ffb060','#8ad8ff','#ff8ad8'];
 /* three score gates per run, shown live in the HUD — the "how am I doing" answer */
 function drawStars(){
   const n=starsNow(),el=$('starpip');
@@ -2439,8 +2532,17 @@ function updateHUD(){
   $('downV').textContent=S.down;
   $('bombChip').style.display=S.bombs>0?'flex':'none';
   $('bombV').textContent='×'+(S.bombs||0);
+  /* ROUND 14: the bounty chip. Hidden until the first wanted rider is on the consist,
+     then it counts down and turns gold when the board is cleared. */
+  {const bc=$('bountyChip');
+   if(S.bountyPlaced>0&&bc){bc.style.display=(S.bounty>0&&S.bounty>=(S.bountyN||3))?'none':'flex';
+     $('bountyV').textContent=(S.bounty||0)+'/'+(S.bountyN||3);
+     bc.classList.toggle('done',(S.bounty||0)>0);}}
   $('score').textContent=S.score;
-  $('combo').textContent=S.combo>=2?('COMBO x'+comboMult()+'  ('+S.combo+')'):'';
+  /* ROUND 14: the combo now has a NAME, so a x5 streak feels like an achievement and
+     not just a bigger number. */
+  $('combo').textContent=S.combo>=3?('COMBO x'+comboMult()+'  '+COMBO_TIERS[Math.min(4,comboMult()-1)]):'';
+  $('combo').style.color=COMBO_COL[Math.min(4,Math.max(0,comboMult()-1))];
   $('comboBar').style.width=(clamp(S.comboT/4.2,0,1)*100).toFixed(0)+'%';
   drawStars();
   $('lname').textContent=(L.endless?'BONUS RUN · ':'LEVEL '+(S.li+1)+' · ')+L.name;
@@ -2464,12 +2566,39 @@ function campaign(){
   const letter=tot>=3.7?'S':tot>=3?'A':tot>=2.2?'B':tot>=1.2?'C':clears?'D':'—';
   return {stars,clears,letter,best,col:RANKCOL[letter]||'#ffdfae'};
 }
+/* ROUND 14: outfit picker. Stars banked across the campaign unlock coats; the pick is
+   saved and is what you actually ride in. */
+function buildSkins(){
+  const el=$('skinRow');if(!el)return;
+  const st=campaign().stars;el.innerHTML='';
+  SKINS.forEach((s,i)=>{
+    const ok=st>=s.need,d=document.createElement('div');
+    d.className='sk'+(i===skinI?' on':'')+(ok?'':' lk');
+    d.innerHTML='<i style="background:#'+s.coat.toString(16).padStart(6,'0')+'"></i>'+
+      (ok?s.n:(s.need+'&#9733; LOCKED'));
+    if(ok)d.onclick=()=>{sfx('ui');applySkin(i);buildSkins();};
+    el.appendChild(d);
+  });
+}
 function campHTML(){
   const c=campaign();
   return '<span>&#9733; <b>'+c.stars+'</b> / '+(RUNS*3)+' STARS</span><span class="sep">|</span>'+
     '<span>RUNS CLEARED <b>'+c.clears+'</b> / '+RUNS+'</span><span class="sep">|</span>'+
     '<span>CAMPAIGN RANK <b style="color:'+c.col+'">'+c.letter+'</b></span>'+
     (c.best?'<span class="sep">|</span><span>BEST RUN <b>'+c.best+'</b></span>':'');
+}
+/* ROUND 14: medal chip on a level card — the thing you go back and beat. */
+const MEDALCOL={GOLD:'#ffd166',SILVER:'#d8e2ea',BRONZE:'#d08a4a'};
+function medalOf(i){
+  const L=LEVELS[i];if(!L||L.endless)return null;
+  const t=save.times&&save.times[i];if(!t)return null;
+  const par=L.dist/Math.max(12,L.speed*0.86)+6;
+  return t<=par?'GOLD':(t<=par*1.35?'SILVER':'BRONZE');
+}
+function medalHTML(i){
+  const m=medalOf(i);if(!m)return '';
+  return '<div style="color:'+MEDALCOL[m]+';font-size:10px;letter-spacing:1.5px;margin-top:1px">'+
+    '&#9679; '+m+' TIME</div>';
 }
 function buildLevelList(){
   const el=$('lvls');el.innerHTML='';
@@ -2479,9 +2608,13 @@ function buildLevelList(){
     const rk=save.ranks&&save.ranks[i];
     const d=document.createElement('div');d.className='lv'+(ok?'':' lock')+(L.endless?' endless':'');
     d.innerHTML='<div class="n">'+(L.endless?'BONUS MODE':'RUN '+(i+1))+(ALL&&!ok?' · ':'')+
-      (rk?'<span style="float:right;color:'+RANKCOL[rk]+';font-weight:bold">'+rk+'</span>':'')+'</div><div class="t">'+L.name+
+      (rk?'<span style="float:right;color:'+RANKCOL[rk]+';font-weight:bold">'+rk+'</span>':'')+
+      (L.endless?'':'<span style="float:right;color:#ffd166;margin-right:7px" title="wanted riders">'+
+        '&#9733;'+(i<4?2:3)+'</span>')+'</div><div class="t">'+L.name+
       '</div><div class="st">'+(L.endless?('∞'):'<span class="on">★</span>'.repeat(st)+'<span class="off">★</span>'.repeat(3-st))+'</div>'+
-      '<div class="n" style="margin-top:3px">'+(save.best[i]?('best '+save.best[i]):(ok?(L.endless?'endless':L.dist+' m'):'locked'))+'</div>'+
+      '<div class="n" style="margin-top:3px">'+(save.best[i]?('best '+save.best[i]):(ok?(L.endless?'endless':L.dist+' m'):'locked'))+
+      (save.times&&save.times[i]?' &nbsp;·&nbsp; '+save.times[i]+'s':'')+'</div>'+
+      (medalHTML(i))+(ALL&&!ok?'':'')+
       (L.endless?'':('<div class="n" style="color:#ffd166">★★★ at '+starTargets(L)[2]+'</div>'))+
       (L.tip?'<div class="tip">'+L.tip+'</div>':'');
     if(ok)d.onclick=()=>{sfx('ui');startLevel(i);};
@@ -2517,6 +2650,8 @@ function scorecardHTML(L,stars,win){
     row(S.score>=t[2],'STAR 3 &middot; '+t[2],S.score>=t[2]?'OK':Math.max(0,t[2]-S.score)+' short');
     row(S.down>=Math.ceil(L.band*1.5),'K.O. '+S.down+'/'+Math.ceil(L.band*1.5),S.down>=Math.ceil(L.band*1.5)?'OK':'—');
     row(S.nearMisses>=15,'CLOSE '+S.nearMisses+'/15',S.nearMisses>=15?'OK':'—');
+    row((S.bounty||0)>=(S.bountyN||3),'WANTED '+(S.bounty||0)+'/'+(S.bountyN||3),
+      (S.bounty||0)>=(S.bountyN||3)?'BOARD CLEARED':(S.bounty||0)+' down');
     row(win&&S.clean,'FLAWLESS','+'+(win&&S.clean?2500:0));
     row(win,'REACHED THE GATE',Math.floor(S.dist)+' / '+L.dist+' m');
   }
@@ -2547,6 +2682,8 @@ function nextGoalHTML(L,win){
     if(n<3)bits.push('<b style="color:#ffd166">'+Math.max(0,t[n]-S.score)+'</b> more points for &#9733;'+(n+1));
     if(S.loot<L.loot)bits.push('grab all <b>'+L.loot+'</b> bags (you got '+S.loot+')');
     if(!S.clean)bits.push('go <b>FLAWLESS</b> for +2500');
+    if((S.bounty||0)<(S.bountyN||3))
+      bits.push('hunt the <b style="color:#ffd166">'+((S.bountyN||3)-(S.bounty||0))+' WANTED</b> riders left (+1500 each)');
   }else bits.push('long-haul stars at 600 / 1400 / 2500 m');
   const b=S.best0||0;
   if(b)bits.push('best here <b>'+b+'</b>');
@@ -2595,9 +2732,27 @@ function endPanel(win){
   pr.style.borderColor=RANKCOL[rank];
   pr.style.boxShadow='0 4px 0 #7a2d06,0 0 26px '+RANKCOL[rank];
   const secs=Math.round(S.runT||0);
+  /* ROUND 14 — MEDALS AND A BEST TIME. Clearing a run used to bank a star and a score and
+     nothing else: no time, no medal, nothing to beat on the next attempt. Every run now
+     has a par time (the length divided by the run's own pace, with a fair margin) and pays
+     GOLD / SILVER / BRONZE for beating it, saved per run and shown on the level card. */
+  const par=L.dist/Math.max(12,L.speed*0.86)+6;
+  let medal='';
+  if(win&&!L.endless){
+    medal=secs<=par*1.0?'GOLD':(secs<=par*1.35?'SILVER':'BRONZE');
+    if(!save.times)save.times=[];
+    if(!save.times[S.li]||secs<save.times[S.li]){save.times[S.li]=secs;save.timeNew=true;}
+    else save.timeNew=false;
+    const MC={GOLD:'#ffd166',SILVER:'#d8e2ea',BRONZE:'#d08a4a'};
+    medal='<span style="color:'+MC[medal]+';font-weight:bold;letter-spacing:2px">'+
+      (medal==='GOLD'?'&#9679; GOLD TIME':medal==='SILVER'?'&#9679; SILVER TIME':'&#9679; BRONZE TIME')+
+      '</span>'+(save.timeNew?' <b style="color:#7ce38b">NEW BEST</b>':' <span style="opacity:.6">par '+par.toFixed(0)+'s</span>');
+    saveNow();
+  }
   $('pmeta').innerHTML=(L.endless?(Math.floor(S.dist)+' m RUN'):(secs+'s RUN &nbsp;·&nbsp; '+
     S.loot+' / '+L.loot+' LOOT &nbsp;·&nbsp; '+S.down+' K.O.'))+
-    (rec?' &nbsp;·&nbsp; <b>NEW RECORD</b>':' &nbsp;·&nbsp; best '+(save.best[S.li]||S.score));
+    (rec?' &nbsp;·&nbsp; <b>NEW RECORD</b>':' &nbsp;·&nbsp; best '+(save.best[S.li]||S.score))+
+    (medal?'<div style="margin-top:5px;font-size:14px">'+medal+'</div>':'');
   // count the score up: the number is the reward, so it should land with a beat
   clearInterval(endPanel._ci);
   const tgt=S.score,t0=performance.now();
@@ -2779,6 +2934,31 @@ function nearMiss(o,wz){
 function takedown(b,c,wx,wz){
   b.alive=false;b.g.visible=false;S.down++;
   S.combo++;S.comboT=4.2;adrAdd(0.14);
+  /* ROUND 14: the WANTED rider pays a bounty, drops a shower of gold and buys you a
+     sliver of adrenaline. Clearing the whole board is worth a banner and a big bonus. */
+  if(b.wanted){
+    const bn=1500*comboMult();
+    S.bounty=(S.bounty||0)+1;
+    S.hitstop=0.13;S.ts=0.42;
+    burst(SPARK,wx,1.5,wz,44,{s0:2,s1:11,u0:1,u1:9,r:0.22,z0:0.14,z1:0.36,l0:0.5,l1:1.1,
+      g:8,d:0.7,cols:[C1,C9,C3]});
+    burst(DUST,wx,1.0,wz,14,{s0:1,s1:5,u0:0.5,u1:3.4,r:0.3,z0:0.3,z1:0.8,l0:0.6,l1:1.1,g:2,d:1.7,cols:[C4,C3]});
+    ring(wx,wz,4.0,0.7,0xffd166,0.4);ring(wx,wz,2.0,0.5,0xffffff,0.3);
+    addScore(bn,wx,2.6,wz,'WANTED DOWN! +'+bn,'#ffd166');
+    sfx('gold');sfx('stomp');
+    $('goldflash').style.opacity=0.22;setTimeout(()=>{$('goldflash').style.opacity=0;},120);
+    /* the adrenaline top-up goes in FIRST: it fires its own banner, and the last banner
+       to be written is the one that stays on screen. */
+    adrAdd(0.34);
+    waveBanner('BOUNTY '+S.bounty+'/'+(S.bountyN||3),'#ffd166','THE WANTED RIDER IS DOWN');
+    if(S.bounty>=(S.bountyN||3)){
+      addScore(2500,P.x,3.2,P.z+4,'BOUNTY BOARD CLEARED  +2500','#ffd166');
+      waveBanner('BOUNTY CLEARED','#ffd166','+2500 · THE LINE OWES YOU');
+      sfx('star');
+    }
+    updateHUDLight();updateHUD();
+    return;
+  }
   /* ROUND 8: a bull is worth twice a bandit and drops with a much bigger hit */
   const n=(b.type==='bull'?480:200)*comboMult();
   if(b.type==='bull')S.hitstop=0.11;
@@ -3233,20 +3413,25 @@ function frame(now){
        the same pixels or wander off the action. */
     _pv.set(P.x+p.ox,P.y+2.05+p.t*0.55,P.z+5.0).project(camera);
     let sx=(_pv.x*0.5+0.5)*innerWidth, sy=(-_pv.y*0.5+0.5)*innerHeight;
-    // a narrow band around the rider: never the sky, never under the progress bar
-    /* ROUND 12: clamped to the vertical middle, so every pop-up landed on the deck the
-       player was reading. They now sit in the upper third, over the far deck and the sky. */
-    let ty=clamp(sy,innerHeight*0.24,innerHeight*0.40)-p.slot*32;
-    for(let tries=0;tries<6;tries++){
+    /* ROUND 14 — POP-UPS WERE A PILE IN THE MIDDLE OF THE SCREEN. Three pills plus the
+       wave banner all landed on the same column of pixels over the deck, so the frame
+       showed "PRESS C — BLUR / ADRENALINE READY / WARM-UP / SCRAPE! +40" stacked down the
+       middle. They now fan out on a fixed 3-slot arc — left, centre-high, right — well
+       above the deck and below the banner, and the banner zone is reserved. */
+    const BANNER_Y=innerHeight*0.30;          // never print above this: the banner lives there
+    const slotX=[-0.20,0,0.20][p.slot%3];
+    sx=clamp(sx+slotX*innerWidth,innerWidth*0.16,innerWidth*0.84);
+    let ty=clamp(sy+BANNER_Y*0.34,innerHeight*0.34,innerHeight*0.52)-(p.slot%3)*30;
+    for(let tries=0;tries<5;tries++){
       let clash=false;
       for(const q of pops){if(q===p)continue;
-        if(Math.abs(parseFloat(q.d.style.top||'-999')-ty)<28&&
-           Math.abs(parseFloat(q.d.style.left||'-999')-sx)<170){clash=true;ty-=30;break;}}
+        if(Math.abs(parseFloat(q.d.style.top||'-999')-ty)<26&&
+           Math.abs(parseFloat(q.d.style.left||'-999')-sx)<150){clash=true;ty-=28;break;}}
       if(!clash)break;
     }
     const k=p.t/L,sz=1+0.4*Math.max(0,1-p.t*7);
-    p.d.style.left=clamp(sx,innerWidth*0.22,innerWidth*0.78).toFixed(0)+'px';
-    p.d.style.top=clamp(ty,innerHeight*0.34,innerHeight*0.64).toFixed(0)+'px';
+    p.d.style.left=sx.toFixed(0)+'px';
+    p.d.style.top=clamp(ty,innerHeight*0.30,innerHeight*0.60).toFixed(0)+'px';
     p.d.style.opacity=(k<0.7?1:(1-(k-0.7)/0.3)).toFixed(2);
     p.d.style.transform='translate(-50%,-50%) scale('+sz.toFixed(2)+')';
   }
@@ -3737,7 +3922,7 @@ function update(dt){
       }
       /* ROUND 8: the BULL is half again as fast and hits half again as hard-looking,
          so the reaction window is shorter — that is the whole point of him. */
-      const bkw=b.type==='bull'?1.55:1;
+      const bkw=(b.type==='bull'?1.55:1)*(b.wanted?1.3:1);
       if(ad<9*bkw&&Math.abs(dx)<halfW*1.4&&b.stun<=0){
         if(b.wind>0){
           // TELEGRAPH: crouch, glow, then lunge — you always get a beat to react
@@ -3770,6 +3955,16 @@ function update(dt){
       b.x=clamp(b.x,-halfW*0.8,halfW*0.8);
       b.g.position.set(b.x,0,b.z);
       b.g.rotation.y=Math.atan2(dx,dz);
+      /* ROUND 14: the wanted rider's poster bobs and his gold halo breathes, so he is
+         findable down the deck and reads as "this one pays". */
+      if(b.wanted&&b.g.visible){
+        const w=b.g.userData.whalo,tg=b.g.userData.wtag;
+        const bm=b.g.userData.wbeam;
+        if(w){const s2=3.5+Math.sin(b.t*6)*0.5;w.scale.set(s2,s2,1);
+          w.material.opacity=0.45+Math.sin(b.t*6)*0.25;}
+        if(bm)bm.material.opacity=0.13+Math.sin(b.t*4)*0.06;
+        if(tg)tg.position.y=2.78+Math.sin(b.t*3.1)*0.1;
+      }
       const sw=Math.sin(b.t*9);
       if(b.g.userData.leg1)b.g.userData.leg1.rotation.x=sw*0.8;
       if(b.g.userData['leg-1'])b.g.userData['leg-1'].rotation.x=-sw*0.8;
@@ -4078,7 +4273,10 @@ function updateHUDLight(){
   $('downV').textContent=S.down;
   $('bombChip').style.display=S.bombs>0?'flex':'none';
   $('bombV').textContent='×'+(S.bombs||0);
-  $('combo').textContent=S.combo>=2?('COMBO x'+comboMult()+'  ('+S.combo+')'):'';
+  /* ROUND 14: the per-frame HUD writes the combo too, and it was still the old bare
+     "COMBO x1 (2)" — the named tiers have to match in both places. */
+  $('combo').textContent=S.combo>=3?('COMBO x'+comboMult()+'  '+COMBO_TIERS[Math.min(4,comboMult()-1)]):'';
+  $('combo').style.color=COMBO_COL[Math.min(4,Math.max(0,comboMult()-1))];
   $('comboBar').style.width=(clamp(S.comboT/4.2,0,1)*100).toFixed(0)+'%';
   drawStars();
   $('best').textContent=save.best[S.li]?('best '+save.best[S.li]):'';
@@ -4159,6 +4357,13 @@ window.DBG={S,P,cars,LEVELS,startLevel,jump,hurt,loco,scene,camera,
     }
     return 'none';
   },
+  /* ROUND 14: jump to the first WANTED rider still on the line */
+  wanted(off){for(const c of cars)for(const b of c.bands){if(!b.alive||!b.wanted)continue;
+      P.x=b.x*0.5;P.z=c.z0+b.z-(off===undefined?14:off);P.y=0;P.vy=0;P.grounded=true;P.inv=99;
+      S.dist=Math.max(S.dist,P.z-6);return 'ok@'+(c.z0+b.z).toFixed(0);}
+    return 'none';},
+  kw(){for(const c of cars)for(const b of c.bands){if(!b.alive||!b.wanted)continue;
+      takedown(b,c,b.x,c.z0+b.z);return 'killed '+(S.bounty||0);}return 'none';},
   adr(v){S.adr=v===undefined?1:v;S.adrT=v===undefined?3.4:0;updateHUDLight();return S.adrT;},
   stats(){console.error('DBG cars='+cars.length+' z='+P.z.toFixed(1)+' x='+P.x.toFixed(1)+' y='+P.y.toFixed(1)+
     ' hearts='+S.hearts+' loot='+S.loot+' mode='+S.mode+' fps~'+fpsNow.toFixed(1));}};
@@ -4171,6 +4376,7 @@ renderer.render=function(s,c){fpsN++;return _render(s,c);};
 (function(){
   const h=location.hash;
   const m=h.match(/lvl(\d+)/);
+  applySkin(skinI);                 // ROUND 14: the saved outfit is what you boot in
   startLevel(0);setMode('menu');
   /* ROUND 13: `#lvl18+rot` starts a run and then jumps the rider to the first car of
      that kind — the fastest way to look at the new content. */
