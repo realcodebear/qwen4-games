@@ -8,7 +8,9 @@ windows for x2, fight out of RIP CURRENTS, grab the PEARL — and dodge the CLOS
 whitewater that owns half the face with no line through it.
 **15 beaches + 2 bonus modes**, 1-3 stars, boards + wetsuits unlock, PRO mode, localStorage saves.
 `?all` / `#all` unlocks everything; `?lvl7` preselects, `?play` starts, `?auto` autoplays,
-`?win` results. `window.__S.surge(hi,z)`, `__S.surgeInfo()`, `__surf.dbg()`, `__S.nanScan()`.
+`?win` results, `#nosea` / `#nolip` hide the ocean / lip for probing.
+`window.__S.surge(hi,z)`, `__S.surgeInfo()`, `__surf.dbg()`, `__surf.cam(...)`, `__T` (renderer,
+materials, scene) and shot.mjs's `eval:` / `jsfile:` actions are the inspection toolkit.
 
 ## Rounds 1-19 (condensed)
 - **R1-R6** killed the dead attract mode, rebuilt the chase rig, sets and lulls, fixed the dead
@@ -28,120 +30,94 @@ whitewater that owns half the face with no line through it.
 - **R17** ART DIRECTION: three-lobe ocean specular, swell bands + whitecaps, chroma to zero,
   gold rings, rider arms/hair, cloud fresnel, wet basalt rocks.
 - **R18** THE CLOSE-OUT as a hazard class (high/low bands, telegraph chip, beach 14, Barrel Jam).
-- **R19** made the close-out fair and the aerial a ladder: the wall became a FOAM MASS with a
-  front face and a 230-puff bank, a painted DANGER BAND says which half is blocked, a FACE
-  PRESSURE METER in the chip, a 34 m READ WINDOW slow-mo, an earned LAST-SECOND CARVE bonus, a
-  SKETCHY LANDING tier between "nailed it" and "ate it", and a fail panel that names ONE gap.
+- **R19** made the close-out fair and the aerial a ladder: FOAM MASS with a front face, a painted
+  DANGER BAND, a FACE PRESSURE METER, a 34 m READ WINDOW slow-mo, a SKETCHY LANDING tier.
+- **R20** THE SCORE ECONOMY WAS BROKEN (31,673 against a 7,500 target). Rebased every payout
+  (`smul`/`emul`), cut the flow trickle 41/s -> 14/s, retargeted every beach; pickups moved onto
+  the water; the pop column re-flowed.
+- **R21** CAMERA RE-RIG (rider 45 px -> 115 px), the curl thinned 3.0 m -> 1.85 m, aliasing cut,
+  FEVER/COMBO reined in (`FEVER_SCALE 0.5`, `COMBO_MAX 5`), pops moved onto the rider. **62 fps.**
 
-## Round 20 — full-playthrough polish; the score economy was broken
-Focus: start screen to win/lose to restart, zero console errors, steady frame rate, rough edges.
+## Round 22 (this round) — ART DIRECTION: find the flat region, then kill it
+Focus: lighting, materials, colour, composition, effects, HUD. Nothing may read as placeholder.
 
-### The 10 worst problems, found by playing 8+ screenshots end to end
-1. **The score economy was completely broken.** Autoplay of beach 2 finished on **31,673** against
-   a 7,500 target and a 19,000 3-star bar. The bar hit 100 % inside ten seconds and every beach
-   from 1 upwards was a 3-star formality. There was no curve at all.
-2. **The root cause was the multiplier stack applied to EVERY payout.** Set x2 · fever x2 ·
-   section x1.4 · pearl x3 = **12x**, and the per-second scores used it raw: the tube paid
-   `90 * combo(6) * 12 = 6,480 points PER SECOND`, and one CLOSE CALL at combo 6 was ~7,800.
-3. **The flow trickle was the second sink.** `(3 + 13*high + 25*swing)` = 41/s base, x1.66 combo,
-   x12 mul = **~800/s just for existing on the wave** — more than the whole level target in 10 s.
-4. **Shells, pearls and gates floated in the sky.** They are placed at an `fp` on the face with a
-   flat Y lift; near the lip the face is nearly vertical, so "up the face" and "up in Y" are the
-   same vector and every high pickup hung above the crest against the sky (visible in every shot).
-5. **Three payouts on one frame printed on top of each other.** The pop column is `column-reverse`
-   with a 5 px gap and the pops float upward 46 px, so a trick + chain + stomp collided into one
-   unreadable block ("360 SPIN +1,520" printed through "STOMPED +900").
-6. **The wipeout banner leaked an internal token** — `wipeOut('debug')` from the test hook put
-   "WIPEOUT / debug" on screen; any empty reason printed a bare "WIPEOUT".
-7. **The wave face is still a smooth cyan sheet** (R17/R18/R19 carry-over) — 50-60 % of the frame
-   with no readable structure at 20-60 m; the near-field detail dies and there is no sun in frame.
-8. **The rider is a red-and-black blob** at chase-cam distance: no elbow, no carve-driven arm pose,
-   so the character the brief asked for reads as a sticker.
-9. **The close-out reads as a white puff column with a hard vertical seam** where it meets the face
-   (R19 carry-over) — no shading gradient across the mass.
-10. **Frame rate is still assumed, never measured** — there is no fps readout and no way to tell
-    whether the surge puffs, the trail ribbon and the bloom pass hold 60.
-
-### What I changed
-- **Score economy rebuilt.** `smul() = min(G.mul,5)` for PER-SECOND payouts and
-  `emul() = 1 + (min(G.mul,12)-1)*0.22` for one-off EVENTS; flow trickle 41/s -> 14/s, tube
-  90/s -> 26/s, close call `90+4*spd` -> `50+1.5*spd`, trick points x0.8, pearl `900*mul` ->
-  `900*min(mul,4)`. Targets re-measured in one pass (`goals.score *= 1.5`, `star3 *= 2.15`).
-  Beach 2 autoplay went 31,673 -> ~15,000.
-- **Pickups sit on the water** (fp clamped, lift falloff), **pop column re-flowed** (newest on
-  top, 13 px gap, max 4), **wipeout reason sanitised**.
-
-### Still weak after R20 (carried into R21)
-Smooth cyan face, blob rider, no close-out shading gradient, unmeasured frame rate, autoplay-tuned
-score curve, duplicate `barrels:[z,z]`, reskinned bonus modes, soft lip curl, no medals.
-
-## Round 21 (this round) — bugs, camera and game feel
-Focus: the first ten seconds must feel responsive and clean. 20 screenshots, live camera sweep,
-object-hiding probes. Zero console errors on every run; **62 fps measured**.
-
-### The 10 worst problems, found by looking at the PNGs
-1. **The camera put the rider at 45 px** in a frame whose left half was empty offshore sea.
-2. **The lip was a giant smooth white plastic pipe** across half the screen in the first second.
-3. **The whole right half of the frame was one smooth turquoise sheet** (four rounds carried).
-4. **Thin white "scribbles"** scattered over the water — sun-sparkle spikes firing in single
-   pixels, then bloomed and radially smeared into little commas with pink fringes.
-5. **FEVER was at 69 % and combo x6 five seconds into beach 1** — the opening had nothing to
-   build to and the jackpot stack was running before the first objective.
-6. **Score pops printed at 26 % across** — a quarter of the way into empty sea, far from the
-   rider who earned them, and identical `+400` lines stacked on top of each other.
-7. **Payouts still ran away**: 3,216 at 7.8 s against a 9,800 target, one PEARL worth 3,600.
-8. **The aerial "LAND IT" bar and the trick readout were low-contrast grey on cyan**, and the
-   trick panel wrapped its subtitle onto two lines at the very left edge.
-9. **No fps measurement at all** — 20 rounds of "keep 60 fps" with nothing to check it against.
-10. **The wave's white edge, the curl and the face were all the same value**, so nothing in the
-    frame had a silhouette.
+### The 10 worst problems, found by looking at 12 screenshots AND by probing the renderer
+1. **The wave was a smooth turquoise sheet** (round six of this complaint) and five previous
+   rounds had all guessed at the cause. I finally PROVED it: a per-pixel vFace colour-coding
+   pass (swapped into `oceanMat` at runtime through shot.mjs `jsfile:`) showed the flat region is
+   **the upper third of the FACE, vFace 0.6-0.9**, seen at a grazing angle from 4 m — NOT the back
+   of the wave, not the lip, not the trail. Every old detail term there was a low-frequency
+   function of `vW.x`, and at that angle `vW.x` compresses to a few pixels while `z` stretches
+   across the screen, so it averaged out to a gradient.
+2. **The whitewater slope behind the lip was five rows of a 74-row mesh** — one smooth quad
+   8 m wide by 40 m long. No fragment noise can structure a smooth sheet.
+3. **The R17 "shallow channel" term started at x = -12.5, which is ON the back of the wave**, so
+   the whole slope was mixed 82 % toward a flat pale sand colour. That was the pale sheet.
+4. **The foam mask was built with a pile of `max()` terms**, so once the crest band fired it was
+   1.0 across the entire outer wave and every structure term underneath was multiplied away.
+5. **The sun sat at 44 degrees elevation, off the top of the frame.** Nothing in the scene was
+   directionally lit: no rim on the crest, no shadow side, no glitter road.
+6. **The rider had no elbows** — one straight capsule per arm — so from the only angle the game
+   is ever seen (directly behind) the silhouette was a stick figure.
+7. **The landing call was grey-on-cyan** and read as part of the water, exactly when you need it.
+8. **The trick readout wrapped its subtitle onto two lines at the very left edge** (carried from
+   R21 — never fixed).
+9. **Locked level cells were a grayscale filter over cream**, so 13 of the 15 first things a
+   player sees were unreadable grey mud.
+10. **The sun-sparkle noise dots were 0.6 m cells** at a grazing angle: sub-pixel, aliased, and
+    the tonemap then painted them as hard purple/yellow commas all over the water.
 
 ### What I changed
-- **CAMERA RE-RIG (problem 1).** Swept the rig live with `__surf.cam()` and kept the winner:
-  6.4 m back / 2.8 m up / 24 m ahead / lookX -5.6 / lookY -1.0 / fov 66 — close, low, pitched
-  slightly down. The rider went 45 px -> ~115 px, the horizon dropped to the top third and the
-  wave now towers beside him. The face-pressure modifiers that were tuned for a rig twice as far
-  back are scaled to 45 %, the lens lerp is faster (6 -> 9/s) and the carve bank is now driven by
-  the KEY as well as the face velocity, so the horizon tips on the press, not a third of a second
-  later. Aerial / tube / wipeout rigs were left alone (they override the base completely).
-- **THE CURL IS THIN NOW (problem 2).** Radius 3.0 m -> 1.85 m, alpha capped at 0.92, hard fade
-  from 5 m (was 2.5 m), and the alpha is driven by a FOURTH octave of lace so it breaks into
-  plumes with sky and water through it instead of a solid tube. Its colour is now shaded — jade
-  at the root, blue in the body, blown white only in the plumes.
-- **Aliasing killed (problem 4).** The sun spike went from `pow(ndh,300)*3.6` to
-  `pow(ndh,110)*2.1` (a 300 spike fires in isolated pixels), the glitter/spark noise frequencies
-  were halved and their amplitudes cut by ~60 %, the near-field "fleck" runners lost half their
-  contrast, and the ripple-normal amplitude came down 4.2/3.2 -> 3.0/2.2. The water still glints;
-  the confetti is gone.
-- **FEVER and COMBO reined in (problems 5, 7).** One `FEVER_SCALE = 0.5` inside `addFever` (all
-  13 call sites) and `COMBO_MAX = 5`. Beach 1 now opens at 6-18 % fever and combo x3-x4 at five
-  seconds; the meter is a mid-run reward again.
-- **Pops moved onto the rider (problem 6).** Anchor 26 %/48 % -> 47 %/44 %.
-- **Wave face given grain (problem 3, partial).** The thru-glow (a pure function of vFace, the
-  thing that flattens the face) was cut, striation depth went 26 % -> 40 % and 16 % -> 30 %, and
-  two new mottling octaves plus a "back of the wave" churn block were added after it.
+- **PROBE FIRST.** `jsfile:` + a runtime fragment-shader swap colour-coded vFace per pixel and
+  ended six rounds of guessing. Keep this technique: it takes 60 seconds and it is right.
+- **UPPER FACE BLOCK** (the fix for 1): high-frequency detail that varies ACROSS the fall line
+  (waterfall stripes at `vW.x*7.5` and `*15`, hard-edged), rolling lumps, dark jade in the
+  hollows and lit jade on the crest of each lump, thin white runners shedding off the lip, a dark
+  shoulder under the lip, and real normal perturbation so the sun sparkle rides the lumps.
+- **MESH RE-BAND + vertex boil** (2): NA 74 -> 96, the whitewater slope now gets nine rows with a
+  lumpy profile, and the vertex shader gives the back of the wave its own rolling displacement
+  (it used to be switched off for `face < 0`).
+- **CHANNEL TERM MOVED** from x -12.5 to x -21 (3), and the slope got a full whitewater treatment:
+  three-octave boils with hard edges, down-slope ridges, dark saturated hollows, a backlit thin
+  band under the lip and a shadow where the crest overhangs.
+- **FOAM BREAK-UP** (4): the boil pattern now CARVES channels back out of the accumulated foam
+  on the back of the wave (`foam *= mix(1, brk, outb*…)`), leaving the lip edge itself solid.
+  The crest foam is churned at three scales instead of one soft field.
+- **LOW WARM SUN** (5): `SUN_DIR` (-0.72,0.70,0.22) -> (-0.80,0.44,0.30), sun colour warmed and
+  brightened, fog lifted, and the camera-side bounce raised 0.62 -> 1.15 so the rider does not go
+  to silhouette against the beach on every aerial.
+- **ELBOWS** (6): each arm is now upper arm + a posed FOREARM group; the elbows bend into the
+  carve and tuck hard in the tube, driven from the same inputs as the shoulders.
+- **LANDING CALL** (7) is now a dark pill with a glowing fill — red while crooked, green with a
+  green rim the instant you can land it.
+- **TRICK READOUT** (8) sits clear of the frame edge on a soft dark backing with a nowrap subtitle.
+- **LOCKED CELLS** (9) are deliberate deep-sea cards with light text and visible difficulty pips.
+- **SPARKLE DOTS** (10) went from 0.6-1.7 m cells at full amplitude to 1-2 m cells gated by
+  `det^3` and 40 % fainter. The water glitters; the purple confetti is gone.
+- **GRADE**: saturation 1.30 -> 1.24 (higher pushed the speckles to purple), S-curve 0.34 -> 0.44,
+  warmer highs / cooler-but-tame shadows, a whisper of cool ambient in the blacks.
 
 ### Verified with shot.mjs (zero console errors on every run)
-Menu; first second of the ride; carve + pump; aerial, LAND IT and landing; the new rig at five
-different values; object-hiding probes (trail / points / sprites / lip / ocean) to hunt the
-squiggles; forced wipeout and recovery; win panel; a 70 s autoplay run to 12,900 points.
+Menu; first second of the ride; carve + pump; aerial with the new LAND IT and trick panels;
+mid-run autoplay to 3,957 at 15.6 s; forced wipeout; win panel; and the object probes
+(`#nosea`, `#nolip`, wireframe, vFace colour-coding) that identified the flat region.
 
 ### Still weak — start the next round here (be honest)
-- **The right half of the frame is STILL a smooth turquoise sheet.** This is round five of the
-  same complaint. I proved it is the ocean mesh (uMid/uShallow tint turned it), I proved it is
-  NOT the lip, the trail, the particles or the sprites, but every mottling term I added barely
-  moved it. NEXT ROUND: render a debug view that COLOUR-CODES vFace per pixel, find out which
-  vW.x band that region actually is, and only then write the term. Do not guess again.
-- **The beach is only ever visible in a LULL** (verified on beach 4: palms, parasols, huts and
-  lighthouses all read beautifully). In a set the crest hides the whole shore side, so the
-  tropical half of the brief is missing from most of every ride. Either flatten the crest a
-  little in high sets or swing the rig outboard when the wave is big.
-- **The rider is still a red blob** at chase distance. Camera fixes made him 2.5x bigger, but he
-  still has no elbow, no readable hand pose and a board that reads as a yellow banana.
-- **The LAND IT bar and the trick panel are still low contrast** and the trick subtitle still
-  wraps at the left edge (problems 8, not fixed — ran out of time).
-- **The score curve is still tuned on autoplay.** Autoplay ends beach 1 at 12,900 (target 9,800)
-  but lands zero tricks; a human will land far more. Re-measure by hand.
-- **The lip curl still has no hard overhanging silhouette** against the sky (R18 carry-over).
-- **Barrel Jam and Score Attack are still reskinned levels**; **no per-beach medals**; the
-  **duplicate `barrels:[z,z]` spawn** is still there.
+- **The upper-right of the frame is STILL the softest part of the image.** The face now has
+  structure, but the crest band above vFace 0.9 is excluded from every detail term (by design,
+  to keep the lip solid) and it is where the eye goes. Next round: give the crest band its own
+  plume/silhouette treatment against the sky, and check the region between vFace 0.9 and 1.0
+  specifically — do not assume the fix above covered it.
+- **The palette is still monochrome cyan.** The sun is lower and warmer but nothing in the water
+  is warm: no gold bounce on the face, no complementary accent anywhere except the rings and the
+  board. A warm/cool split across the frame (warm sand-side water, cool offshore) is the obvious
+  next move and has never been tried.
+- **The beach is still only visible in a lull or in the air.** Verified again this round.
+- **The sand is a flat pale plane** with props on it; no wet-sand gradient, no texture at
+  close range, and it is the brightest thing in the frame so it pulls the eye away from the wave.
+- **No spray/splash read on a wipeout** in the first second of the tumble (the banner lands
+  before the water does).
+- **Frame rate is still never measured in this round** (last measured 62 fps in R21 with 22 %
+  fewer ocean vertices; the mesh is now 96 rows, so re-measure).
+- Barrels Jam / Score Attack are still reskinned levels, **no per-beach medals**, the duplicate
+  `barrels:[z,z]` spawn is still there, and the score curve is still tuned on autoplay.
