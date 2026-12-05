@@ -132,7 +132,7 @@ const persist=()=>{try{localStorage.setItem('skyhook_save',JSON.stringify(save))
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;
 $('c').appendChild(renderer.domElement);
 const scene=new THREE.Scene();
 scene.fog=new THREE.Fog(0x35204e,120,600);
@@ -140,7 +140,9 @@ const camera=new THREE.PerspectiveCamera(64,innerWidth/innerHeight,.1,2600);
 // LDR composer target (halves overflow bloom to black on some GPUs)
 const composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(innerWidth,innerHeight,{type:THREE.UnsignedByteType,samples:4}));
 composer.addPass(new RenderPass(scene,camera));
-const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.55,0.62,0.72);
+// R6: the bloom threshold was 0.72, so the bright SKY itself bloomed and smeared a peach
+// haze across the whole frame. Only the glowing props (rings, orbs, gem, trails) bloom now.
+const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.5,0.7,0.95);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
@@ -153,33 +155,44 @@ const skyGroup=new THREE.Group();scene.add(skyGroup);
 // low sun always ahead (-Z) so the course always flies into the sunset
 // R5: the sun sits low and well off to the side instead of dead centre — the course and
 // the rings used to be silhouetted straight into a white blob.
-const sunDir=new THREE.Vector3(-0.66,0.055,-1).normalize();
+// R6: the sun moved further off-axis and DOWN so it frames the course instead of sitting in
+// it. It used to be a blown white blob at the top-left of every shot.
+const sunDir=new THREE.Vector3(-0.92,0.10,-0.62).normalize();
 // R4: shader sky — a DEEP dusk. Dark indigo zenith, cold violet mid, a narrow warm
 // horizon only around the sun. The old flat pink gradient washed the whole frame.
 const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
 uniforms:{uSun:{value:sunDir},uT:{value:0},
- uHor:{value:new THREE.Vector3(0.062,0.024,0.070)},uCold:{value:new THREE.Vector3(0.010,0.007,0.026)},
- uZen:{value:new THREE.Vector3(0.005,0.004,0.019)},uMid:{value:new THREE.Vector3(0.016,0.011,0.042)},
+ uHor:{value:new THREE.Vector3(0.55,0.28,0.16)},uCold:{value:new THREE.Vector3(0.20,0.13,0.28)},
+ uZen:{value:new THREE.Vector3(0.10,0.09,0.26)},uMid:{value:new THREE.Vector3(0.26,0.16,0.30)},
  uSunC:{value:new THREE.Vector3(1.0,0.52,0.24)}},
 vertexShader:'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
 fragmentShader:`varying vec3 vD;uniform vec3 uSun;uniform vec3 uHor;uniform vec3 uCold;
 uniform vec3 uZen;uniform vec3 uMid;uniform vec3 uSunC;uniform float uT;
+float h21(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}
 void main(){vec3 d=normalize(vD);float y=d.y;
-// NB: LINEAR values — ACES + sRGB output lift them a long way, so keep them dark.
-// R5: the warm horizon colour is now mixed in ONLY on the sun azimuth, with a cold
-// violet horizon everywhere else. That kills the pink band that used to smear the
-// whole frame at eye level.
+// R6 ATMOSPHERE REWRITE. R5 kept every sky colour almost black so the ACES lift would not
+// blow out — the result was a black void with a light leak. Now the gradient is a real
+// sunset: a bright warm wedge on the sun side, a cool violet sky elsewhere, a lit underglow
+// below the horizon (the cloud sea) and soft banded stratus so the sky has structure.
 float az=dot(normalize(vec3(d.x,0.0,d.z)+1e-5),normalize(vec3(uSun.x,0.0,uSun.z)));
-float aw=smoothstep(-0.15,0.98,az);aw*=aw;
+float aw=pow(smoothstep(-0.35,1.0,az),1.6);
 vec3 hor=mix(uCold,uHor,aw);
-vec3 col=mix(hor,uMid,smoothstep(-0.03,0.30,y));
-col=mix(col,uZen,smoothstep(0.16,0.80,y));
-col=mix(col,uCold*0.85,smoothstep(0.0,-0.20,y));
-col=mix(col,uCold*0.35,smoothstep(-0.20,-0.85,y));
+vec3 col=mix(hor,uMid,smoothstep(-0.02,0.26,y));
+col=mix(col,uZen,smoothstep(0.14,0.86,y));
+// R6: below the horizon it must FALL AWAY fast. A bright peach wash across the whole lower
+// frame is what made every island look like pale paper. Bright hairline at y=0, deep below.
+col=mix(col,hor*0.85+uCold*0.30,smoothstep(-0.01,-0.07,y));
+col=mix(col,uCold*0.42+vec3(0.012,0.008,0.028),smoothstep(-0.06,-0.34,y));
+col=mix(col,uCold*0.24,smoothstep(-0.34,-1.0,y));
+// soft horizontal stratus bands just above the horizon (structure, not noise)
+float band=sin(y*46.0+sin(y*13.0)*2.0)*0.5+0.5;
+float bm=smoothstep(0.34,0.02,abs(y-0.05))*smoothstep(-0.10,0.02,y);
+col+=hor*band*bm*0.16;
 float sd=max(0.0,dot(d,uSun));
-col+=uSunC*pow(sd,34.0)*0.085;
-col+=uSunC*pow(sd,150.0)*0.24;
-col+=vec3(1.0,0.86,0.66)*pow(sd,900.0)*1.15;
+col+=uSunC*pow(sd,26.0)*0.13;
+col+=uSunC*pow(sd,120.0)*0.30;
+col+=vec3(1.0,0.80,0.55)*pow(sd,1400.0)*1.5;
+col+=(h21(d.xy*512.0)-0.5)*0.006;   // break up banding
 gl_FragColor=vec4(col,1.0);}`});
 skyGroup.add(new THREE.Mesh(new THREE.SphereGeometry(1200,40,24),skyMat));
 // stars in the upper half
@@ -192,25 +205,30 @@ uniforms:{uT:{value:0}},
 vertexShader:'attribute float aSize;varying float vS;void main(){vS=aSize;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=aSize*1.6;gl_Position=projectionMatrix*mv;}',
 fragmentShader:'varying float vS;void main(){float d=length(gl_PointCoord-0.5);if(d>0.5)discard;float a=smoothstep(0.5,0.0,d);gl_FragColor=vec4(1.0,0.94,0.86,a*0.85);}'})));}
 // low sun sprite + halo sitting on the shader sky's glow
-{const core=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xfff0c8,transparent:true,opacity:1,fog:false,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending}));
-core.position.copy(sunDir).multiplyScalar(900);core.scale.setScalar(19);skyGroup.add(core);
-const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xffa45f,transparent:true,opacity:.42,fog:false,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending}));
-halo.position.copy(sunDir).multiplyScalar(890);halo.scale.setScalar(96);halo.material.opacity=.075;skyGroup.add(halo);}
+// R6: the sun used to be a 100px blown-white blob with a huge additive halo that ate the
+// left third of every frame and bloomed over the HUD. Small, warm, and mostly shader-drawn.
+{const core=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xffd79a,transparent:true,opacity:1,fog:false,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending}));
+core.position.copy(sunDir).multiplyScalar(900);core.scale.setScalar(9);skyGroup.add(core);
+const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xff9a4a,transparent:true,opacity:.42,fog:false,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending}));
+halo.position.copy(sunDir).multiplyScalar(890);halo.scale.setScalar(52);halo.material.opacity=.05;skyGroup.add(halo);}
 // ---------- lights: warm key ahead-left, cool fill behind ----------
 // R5: the world was reading as a black hole under a bright sky. More ambient + fill.
-scene.add(new THREE.HemisphereLight(0xffc79a,0x2a1c46,0.85));
-const sun=new THREE.DirectionalLight(0xffcf9e,2.9);
+const hemi=new THREE.HemisphereLight(0xffc79a,0x4a3566,0.95);scene.add(hemi);
+scene.add(new THREE.AmbientLight(0x8f7fb8,0.34));
+const sun=new THREE.DirectionalLight(0xffcf9e,3.1);
 sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
 sun.shadow.camera.left=-42;sun.shadow.camera.right=42;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.camera.near=1;sun.shadow.camera.far=320;sun.shadow.bias=-0.0007;sun.shadow.normalBias=0.03;
 scene.add(sun);scene.add(sun.target);
 const fill=new THREE.DirectionalLight(0x9dbcff,1.15);fill.position.set(30,40,50);scene.add(fill);
 const rim=new THREE.DirectionalLight(0xff7fae,0.65);rim.position.set(-60,10,40);scene.add(rim);
 const clouds=[];
-// R5: the old cloud sprites were big pale lavender smears sitting right at eye level and
-// they turned the mid-ground into milk. Now they are thin, dark, and far below the course.
-for(let i=0;i<22;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:i%3===0?0x5a3866:0x3e2752,transparent:true,opacity:.035+Math.random()*.03,depthWrite:false}));
-const sc=90+Math.random()*180;s.scale.set(sc,sc*.22,1);
-s.position.set((Math.random()-.5)*900,-120-Math.random()*110,160-Math.random()*900);
+// R6: clouds were almost invisible dark smears. They are now a lit cloud sea that the sky
+// tints per level — they give the frame a floor to read against and make the drop real.
+const cloudMat=new THREE.SpriteMaterial({map:softTex,color:0xd08a6a,transparent:true,opacity:.16,depthWrite:false});
+const seaMat=new THREE.SpriteMaterial({map:softTex,color:0xc07a8a,transparent:true,opacity:.30,depthWrite:false});
+for(let i=0;i<40;i++){const s=new THREE.Sprite(cloudMat);
+const sc=110+Math.random()*220;s.scale.set(sc,sc*.20,1);
+s.position.set((Math.random()-.5)*900,-70-Math.random()*90,160-Math.random()*900);
 s.userData.vx=(Math.random()-.5)*1.8;scene.add(s);clouds.push(s);}
 // ---------- particle pools ----------
 function makePool(n,additive){
@@ -381,6 +399,62 @@ const LEVELS=[
  haz:[[2,26,-88,9,3,10,0.45],[-2,36,-130,8,3,9,0.5]],mov:[[2,0,7,0.5]],
  wind:[[-2,22,-60,30,20,26,7,0,0]],moveR:[3]}
 ];
+// ---------- R6: COURSE GENERATOR ----------
+// Every sky used to be 5 hand-placed isles in a straight line down the middle of the frame,
+// which a decent player crossed in 6 seconds — no challenge, no shape, half the screen empty.
+// Each course is now generated along an S-curved path with one ring + one orb per gap, and
+// each sky adds ONE new idea on top of the last (drifting rings, wind, crumble, pads, drift,
+// wisps, updrafts) so the difficulty curve is real and the frame is always full.
+const rr2=(a,b)=>{const x=Math.sin(a*127.1+b*311.7)*43758.5453;return x-Math.floor(x);};
+const CCFG=[
+{n:7, rise: 5, amp: 5, gap:25,mv:0,crumb:0,wind:0,pad:0,drift:0,wisp:0,up:0},
+{n:8, rise:18, amp: 7, gap:26,mv:0,crumb:0,wind:0,pad:0,drift:0,wisp:0,up:0},
+{n:8, rise:-14,amp: 9, gap:26,mv:1,crumb:0,wind:0,pad:0,drift:0,wisp:0,up:0},
+{n:9, rise: 6, amp:12, gap:26,mv:1,crumb:0,wind:1,pad:0,drift:0,wisp:0,up:0},
+{n:9, rise:10, amp:11, gap:26,mv:1,crumb:1,wind:0,pad:0,drift:0,wisp:0,up:0},
+{n:10,rise:13, amp:13, gap:27,mv:2,crumb:1,wind:1,pad:0,drift:0,wisp:0,up:0},
+{n:10,rise:16, amp:12, gap:27,mv:2,crumb:0,wind:1,pad:1,drift:0,wisp:0,up:0},
+{n:11,rise:18, amp:14, gap:27,mv:2,crumb:1,wind:1,pad:1,drift:1,wisp:0,up:0},
+{n:11,rise:20, amp:14, gap:28,mv:2,crumb:1,wind:1,pad:1,drift:1,wisp:1,up:1},
+{n:12,rise:24, amp:15, gap:28,mv:3,crumb:1,wind:1,pad:1,drift:1,wisp:1,up:1}];
+function genCourse(n){
+ const c=CCFG[n],L=LEVELS[n];
+ const isl=[],rings=[],orbs=[],wind=[],pads=[],haz=[],up=[],mov=[],cp=[];
+ isl.push([0,0,12,7.5,0]);
+ let px=0,py=0,pz=12;
+ for(let i=1;i<c.n;i++){
+  const t=i/(c.n-1),last=i===c.n-1;
+  const gap=c.gap+(i>2?rr2(i,n)*7:0);
+  const z=pz-gap;
+  const x=Math.sin(i*1.18+n*0.8)*c.amp*(0.45+t*0.75)+(rr2(i*3,n)-0.5)*4;
+  const y=clamp(c.rise*t+(rr2(i*5,n)-0.45)*4,-12,44);
+  const r=last?7.5:Math.max(3.0,4.9-t*1.5-rr2(i*11,n)*0.9);
+  let type=last?2:0;
+  if(!last&&c.crumb&&i>1&&i<c.n-1&&(i%3===0||rr2(i*13,n)<0.30))type=1;
+  isl.push([+x.toFixed(1),+y.toFixed(1),+z.toFixed(1),+r.toFixed(1),type]);
+  // the ring for this gap sits between the two isles, high enough to swing under
+  const rz=+(pz-gap*0.50).toFixed(1),rx=+(px+(x-px)*0.60).toFixed(1);
+  const ry=+(Math.max(py,y)+9.5+rr2(i*17,n)*2.2).toFixed(1);
+  const amp=(c.mv&&rr2(i*19,n)<0.36)?+(3+rr2(i*23,n)*4).toFixed(1):0;
+  rings.push([rx,ry,rz,amp,+(0.8+rr2(i*29,n)*0.6).toFixed(2)]);
+  // orb hanging on the swing arc, just past the ring toward the next isle
+  // the orb sits on the GLIDE ARC: over the midpoint of the gap, at the height a good
+  // release peaks at. (Anchoring it to the ring put it out of reach — nobody collected one.)
+  orbs.push([+(rx+(x-rx)*0.18).toFixed(1),+(ry-1.0).toFixed(1),+(rz-4).toFixed(1)]);
+  if(!last&&c.pad&&(i===2||i===5))pads.push([+x.toFixed(1),+y.toFixed(1),+z.toFixed(1)]);
+  if(!last&&c.drift&&i%3===1)mov.push([isl.length-1,0,+(5+rr2(i*31,n)*5).toFixed(1),+(0.42+rr2(i*37,n)*0.3).toFixed(2)]);
+  if(c.wisp&&i===Math.floor(c.n*0.55)||c.wisp&&i===Math.floor(c.n*0.85))
+   haz.push([rx,ry+2,rz-6,+(6+rr2(i*41,n)*4).toFixed(1),2.4,8,+(0.4+rr2(i*43,n)*0.2).toFixed(2)]);
+  if(c.up&&i===Math.floor(c.n*0.7))up.push([rx,y+11,rz,5.5,26]);
+  px=x;py=y;pz=z;}
+ // wind zones sit over the middle of the course
+ if(c.wind){const a=isl[Math.floor(c.n*0.4)],b=isl[Math.floor(c.n*0.75)];
+  wind.push([+((a[0]+b[0])/2).toFixed(1),+((a[1]+b[1])/2+4).toFixed(1),+((a[2]+b[2])/2).toFixed(1),34,20,30,9,0,0]);
+  if(c.n>9)wind.push([+((isl[2][0]+isl[4][0])/2).toFixed(1),+((isl[2][1]+isl[4][1])/2+4).toFixed(1),+((isl[2][2]+isl[4][2])/2).toFixed(1),34,20,28,-9,0,0]);}
+ cp.push(Math.max(2,Math.floor(c.n/2)));
+ L.isl=isl;L.rings=rings;L.orbs=orbs;L.cp=cp;L.wind=wind;L.pads=pads;L.haz=haz;L.up=up;L.mov=mov;
+ L.par=Math.round((c.n-1)*5.5+8);L.time=Math.round(L.par*1.55);}
+for(let i=0;i<NLVL;i++)genCourse(i);
 // ---------- shared geometry / materials ----------
 const geoCache={};
 const G=(k,mk)=>geoCache[k]||(geoCache[k]=mk());
@@ -472,7 +546,7 @@ const SKYPAL=[
 {n:'AUTUMN HOLLOW',g:0x9c7a2c,gb:0xd6a94a,gd:0x5c4418,t:0x8a5a22,rock:0x9a6a4a,deep:0x35201c,fog:0x33203a,sun:0xffbe86,hor:0xff9a4a,cold:0x8a5a9e,zen:0x2a1a3e,mid:0x4a2a48},
 {n:'JADE SHALLOWS',g:0x2f8f7e,gb:0x63c9a8,gd:0x17544c,t:0x1f6b64,rock:0x4f7f86,deep:0x152a38,fog:0x1c2c4a,sun:0xffd9a8,hor:0x66c8e0,zen:0x142046,mid:0x1e3a5e},
 {n:'FROST VEIL',g:0x6f8fa8,gb:0xa8c4d4,gd:0x38505f,t:0x4a6a7e,rock:0x8fa4bb,deep:0x2a3550,fog:0x28304e,sun:0xd8e6ff,hor:0x9fc4e8,zen:0x182244,mid:0x2a3a62},
-{n:'OLIVE ASH',g:0x7d8a3a,gb:0xa8b055,gd:0x414a1c,t:0x5e6a2a,rock:0x7a7a58,deep:0x2e2c22,fog:0x352a30,sun:0xffc98a,hor:0xd8a05a,zen:0x24203c,mid:0x3a3448},
+{n:'OLIVE ASH',g:0x86a03a,gb:0xbcc855,gd:0x44501c,t:0x5e6a2a,rock:0x8a7a52,deep:0x332a20,fog:0x3a2a30,sun:0xffc070,hor:0xff9a3a,cold:0x7a4a9e,zen:0x2a1c46,mid:0x4a2a4e},
 {n:'ORCHID ALIEN',g:0x9c3f86,gb:0xd06bb4,gd:0x4d1f45,t:0x7a2a68,rock:0xa85a92,deep:0x3a1440,fog:0x381a44,sun:0xffb0d8,hor:0xff6ab0,zen:0x2a1040,mid:0x4a1a56},
 {n:'BLOSSOM DRIFT',g:0x7fc04a,gb:0xc0e878,gd:0x3d6a26,t:0xe0a8c8,rock:0xa87a86,deep:0x3a2036,fog:0x3d2444,sun:0xffe0b0,hor:0xffb0c0,zen:0x26183c,mid:0x442a52},
 {n:'LAVENDER REACH',g:0x7a6ac0,gb:0xb0a0e8,gd:0x3a2f66,t:0x6a4a9c,rock:0x7a68b0,deep:0x251c46,fog:0x30224e,sun:0xe0c8ff,hor:0xb08ae8,zen:0x201444,mid:0x382a64},
@@ -481,18 +555,32 @@ const SKYPAL=[
 const lin=(h,k)=>{const c=C(h);return new THREE.Vector3(c[0]*k,c[1]*k,c[2]*k);};
 function applyPal(n){const p=SKYPAL[clamp(n,0,SKYPAL.length-1)];
 CPAL.g1=C(p.g);CPAL.g2=C(p.gb);CPAL.g3=C(p.gd);CPAL.dir=C(p.g).map((v,i)=>v*0.55+0.28);
-CPAL.ra=C(p.rock);CPAL.rb=C(p.deep);CPAL.tr=C(p.t);CPAL.tr2=C(p.gb).map(v=>v*0.7);
+// R6: the islands used to be pale pink against a pale pink sky — no contrast at all. The
+// rock is now deepened so the isles read as solid silhouettes with lit tops.
+CPAL.ra=C(p.rock).map(v=>v*0.46);CPAL.rb=C(p.deep).map(v=>v*0.7);CPAL.tr=C(p.t);CPAL.tr2=C(p.gb).map(v=>v*0.7);
 // strata: 6 bands walking from the light rock down into the deep colour
 for(let i=0;i<STRATA.length;i++){const u=i/(STRATA.length-1);
  // alternate light/dark bands so the rock reads as strata instead of one flat wash
  const b=(i%2?1.16:0.82)*(1-u*0.22);
  STRATA[i]=[clamp(CPAL.ra[0]*b,0,1),clamp(CPAL.ra[1]*b,0,1),clamp(CPAL.ra[2]*b,0,1)].map((v,k)=>v+(CPAL.rb[k]-v)*Math.pow(u,1.3));}
-scene.fog.color.setHex(p.fog);sun.color.setHex(p.sun);
-if(skyMat){skyMat.uniforms.uHor.value.copy(lin(p.hor,0.085));
- skyMat.uniforms.uCold.value.copy(lin(p.cold,0.030));
- skyMat.uniforms.uZen.value.copy(lin(p.zen,0.075));
- skyMat.uniforms.uMid.value.copy(lin(p.mid,0.11));
- skyMat.uniforms.uSunC.value.copy(lin(p.hor,1.0).normalize().multiplyScalar(1));}}
+sun.color.setHex(p.sun);
+// R6: the fog used to be a near-black purple, so every distant isle dissolved into the void.
+// It is now the sky's own horizon colour, and the haze light is tinted to match.
+const hor=lin(p.hor,0.36),cold=lin(p.cold,0.15);
+if(skyMat){
+ skyMat.uniforms.uHor.value.copy(hor);
+ skyMat.uniforms.uCold.value.copy(cold);
+ skyMat.uniforms.uZen.value.copy(lin(p.zen,0.26));
+ skyMat.uniforms.uMid.value.copy(lin(p.mid,0.30));
+ skyMat.uniforms.uSunC.value.copy(lin(p.hor,1.0).normalize().multiplyScalar(1));
+ const fc=cold.clone().lerp(hor,0.45);
+ scene.fog.color.setRGB(fc.x*0.62,fc.y*0.60,fc.z*0.70);
+ scene.fog.near=110;scene.fog.far=820;
+ if(hemi){hemi.color.setHex(p.sun);hemi.groundColor.setRGB(fc.x*1.6,fc.y*1.6,fc.z*1.6);}}
+ if(cloudMat){cloudMat.color.setRGB(Math.min(1,hor.x*1.5+0.04),Math.min(1,hor.y*1.4+0.03),Math.min(1,hor.z*1.4+0.05));
+  cloudMat.opacity=0.085;
+  seaMat.color.setRGB(Math.min(1,hor.x*1.1+0.03),Math.min(1,hor.y*0.95+0.02),Math.min(1,hor.z*1.1+0.04));
+  seaMat.opacity=0.16;}}
 const RUST_A=C(0xc07038),RUST_B=C(0x5e2a18);
 const STRATA=[C(0x8a5670),C(0x5f3a5c),C(0x7a4a62),C(0x432a4c),C(0x6b4058),C(0x33203c)];
 function vcol(geo,fn){const p=geo.attributes.position;const c=new Float32Array(p.count*3);const v=new THREE.Vector3();
@@ -676,27 +764,31 @@ const fl=new THREE.Mesh(new THREE.PlaneGeometry(1.3,0.8),MAT.cpRed);fl.position.
 g.add(pole,fl);S.cps.push({x,y:y+0.7,z,flag:fl,got:false});}
 g.position.set(x,y-0.7,z);world.add(g);
 S.isl.push({x,y,z,r,type,g,spin:g.userData.spin,state:0,t:0,vy:0});}
-// distant silhouetted isles for depth and scale. R5: they used to be flat purple triangles
-// with no top, floating in the fog near the camera — they read as broken geometry. Now they
-// are proper little islands (grass cap + rock body) taken from the sky's own palette and
-// parked near the horizon line.
-const farMat=new THREE.MeshLambertMaterial({color:new THREE.Color().setRGB(CPAL.ra[0]*.5,CPAL.ra[1]*.5,CPAL.ra[2]*.5)});
-const farMat2=new THREE.MeshLambertMaterial({color:new THREE.Color().setRGB(CPAL.ra[0]*.72,CPAL.ra[1]*.72,CPAL.ra[2]*.72)});
-const farCap=new THREE.MeshLambertMaterial({color:new THREE.Color().setRGB(CPAL.g3[0]*.8,CPAL.g3[1]*.8,CPAL.g3[2]*.8)});
-const farCapG=new THREE.CylinderGeometry(1,0.96,0.22,10),farLipG=new THREE.CylinderGeometry(0.96,0.9,0.3,10),
- farBodG=new THREE.CylinderGeometry(0.9,0.1,2.4,10,1),farTipG=new THREE.ConeGeometry(0.12,0.7,7);
-for(let i=0;i<12;i++){const rr=10+hash2(i,2)*16;const side=hash2(i,3)>0.5?1:-1;
-const g2=new THREE.Group();const flip=hash2(i,7)>0.5;
-const cap=new THREE.Mesh(farCapG,farCap);cap.position.y=1.28;
-const lip=new THREE.Mesh(farLipG,flip?farMat2:farMat);lip.position.y=1.02;
-const bd=new THREE.Mesh(farBodG,flip?farMat:farMat2);bd.position.y=-0.3;
-const tp=new THREE.Mesh(farTipG,flip?farMat2:farMat);tp.rotation.x=Math.PI;tp.position.y=-1.85;
-g2.add(cap,lip,bd,tp);
-g2.position.set(side*(520+hash2(i,1)*760),-230+hash2(i,4)*150,-380-hash2(i,5)*1250);
-g2.scale.setScalar(rr*0.45+hash2(i,6)*rr*0.4);world.add(g2);}
+// R6: DISTANT SCENERY REWRITE. The old far-isles were small dark Lambert cones that read as
+// flat purple triangles floating in the void. They are now big flat-shaded SILHOUETTES (a
+// grass cap + a wide rock body) pushed out to the sides and back, tinted by fog so they sit
+// in the atmosphere. They also get a soft halo so they separate from the sky.
+// Shape matters: a cylinder tapering to a point reads as a floating TRIANGLE. These are
+// blunt islands — a wide lit cap, a short lip, a stubby body and a short root.
+const farA=new THREE.MeshBasicMaterial({color:new THREE.Color().setRGB(CPAL.ra[0]*.34,CPAL.ra[1]*.28,CPAL.ra[2]*.36)});
+const farB=new THREE.MeshBasicMaterial({color:new THREE.Color().setRGB(CPAL.g3[0]*.30+0.02,CPAL.g3[1]*.32+0.02,CPAL.g3[2]*.30)});
+const farCapG=new THREE.SphereGeometry(1,14,5,0,Math.PI*2,0,1.15),
+ farLipG=new THREE.CylinderGeometry(1,0.93,0.26,12),farBodG=new THREE.CylinderGeometry(0.93,0.52,1.1,12,1),
+ farRootG=new THREE.CylinderGeometry(0.52,0.07,1.25,9);
+for(let i=0;i<11;i++){const side=i%2?1:-1;
+const g2=new THREE.Group();
+const cap=new THREE.Mesh(farCapG,farB);cap.scale.set(1,0.30,1);cap.position.y=0.02;
+const lip=new THREE.Mesh(farLipG,farB);lip.position.y=-0.26;
+const bd=new THREE.Mesh(farBodG,farA);bd.position.y=-0.94;
+const rt=new THREE.Mesh(farRootG,farA);rt.position.y=-2.1;
+g2.add(cap,lip,bd,rt);
+const ang=hash2(i,9)*0.9-0.45,dd=300+hash2(i,1)*620;
+g2.position.set(side*dd*(0.5+hash2(i,2)*0.8),-165+hash2(i,4)*55,-60-hash2(i,5)*950);
+g2.scale.setScalar(20+hash2(i,6)*26);
+g2.rotation.y=hash2(i,7)*3;
+world.add(g2);}
 for(let i=0;i<L.rings.length;i++){const d=L.rings[i];
-const mv=L.moveR&&L.moveR.includes(i);
-const amp=(mv&&d.length>3)?d[3]:0,spd=(mv&&d.length>4)?d[4]:1.1;
+const amp=d[3]||0,spd=d[4]||1.1;
 addRing(d[0],d[1],d[2],amp,spd,i);}
 for(const d of L.orbs)addOrb(d[0],d[1],d[2]);
 for(const d of L.wind){const wm=windMat.clone();wm.uniforms.uDir.value=d[6]>=0?1:-1;
@@ -718,7 +810,7 @@ S.killY=lowest-26;
 S.ceilY=Math.max.apply(null,L.isl.map(d=>d[1]))+11;
 // cloud sea far below: falling into it reads as a real drop
 const zc=L.isl[Math.floor(L.isl.length/2)][2];
-for(let i=0;i<46;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:i%4===0?0x7a3f6e:0x4d2b62,transparent:true,opacity:0.34,depthWrite:false}));
+for(let i=0;i<46;i++){const s=new THREE.Sprite(seaMat);
 const sc=90+Math.random()*130;s.scale.set(sc,sc*0.28,1);
 s.position.set((Math.random()-.5)*520,S.killY-22-Math.random()*20,zc+(Math.random()-.5)*520);
 world.add(s);}
@@ -786,7 +878,7 @@ TRAIL=k.tr;save.skin=i;persist();}
 const totalStars=()=>save.stars.reduce((a,b)=>a+b,0);
 const nextLevel=()=>{for(let i=0;i<NLVL;i++)if(!(save.stars[i]>0)&&(ALL||i===0||save.stars[i-1]>0))return i;return NLVL-1;};
 const P={pos:new THREE.Vector3(),vel:new THREE.Vector3(),grounded:false,yaw:0,squash:1,wasGround:false};
-let camYaw=Math.PI,camSnap=true,camFloor=-99;
+let camYaw=Math.PI,camSnap=true,camFloor=-99,camRoll=0;
 const lookP=new THREE.Vector3(),tmpB2=new THREE.Vector3(),lookT=new THREE.Vector3();
 const landShadow=new THREE.Mesh(new THREE.CircleGeometry(1.1,20),new THREE.MeshBasicMaterial({color:0x2a1430,transparent:true,opacity:.4,depthWrite:false}));
 landShadow.rotation.x=-Math.PI/2;landShadow.visible=false;scene.add(landShadow);
@@ -931,7 +1023,21 @@ const cf=Math.sin(camYaw),sf=Math.cos(camYaw);
 P.vel.x+=cf*9.0;P.vel.z+=sf*9.0;
 if(P.grounded){P.vel.y=Math.max(P.vel.y,11);P.grounded=false;}
 burst(spark,r.m.position.x,r.m.position.y,r.m.position.z,16,7,[1,0.8,0.35],4.5,0.5,2);
+shock(r.m.position.x,r.m.position.y,r.m.position.z,0xffd166,3.2,0.26);
 shake(0.22,0.16);freezeT=0.035;S.combo=0;}
+// R6: expanding shockwave rings — a PERFECT release, a landing and a wisp zap all punch a
+// visible ring into the air. Pooled, no per-frame allocation.
+const SW=[];{const sg=new THREE.RingGeometry(0.88,1.0,32);
+for(let i=0;i<8;i++){const m=new THREE.Mesh(sg,new THREE.MeshBasicMaterial({color:0xffd166,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,fog:false,blending:THREE.AdditiveBlending}));
+m.visible=false;scene.add(m);SW.push({m,t:0,ttl:1,grow:4});}}
+function updShocks(dt){for(const s of SW){if(s.t<=0)continue;
+s.t-=dt/s.ttl;if(s.t<=0){s.t=0;s.m.visible=false;continue;}
+const k=1-s.t;s.m.scale.setScalar(0.6+k*s.grow);
+s.m.material.opacity=s.t*s.t*0.42;
+s.m.quaternion.copy(camera.quaternion);}}
+function shock(x,y,z,col,grow,ttl,wide){const s=SW.find(s=>s.t<=0)||SW[0];
+s.m.visible=true;s.m.position.set(x,y,z);s.m.material.color.setHex(col);s.t=1;s.ttl=ttl||0.3;s.grow=grow||4;
+s.m.scale.setScalar(0.6);s.m.userData.w=wide||1;}
 let perfectGlow=0,chainT=0,coyote=0,jumpBuf=0;
 function releaseHook(){if(!R.active&&!HK.fly){return;}
 if(HK.fly){HK.fly=false;rope.visible=false;SND.release();return;}
@@ -950,6 +1056,8 @@ chainT=0.5;
 if(sweet){lift+=2.6;perfectGlow=1;S.combo++;SND.perfect();
 const n=S.combo;shake(0.26,0.2);freezeT=0.05;
 burst(spark,P.pos.x,P.pos.y+1,P.pos.z,14,6,[1,0.9,0.5],2.6,0.6,1.5);
+shock(P.pos.x,P.pos.y+1.2,P.pos.z,0xfff0b0,2.1+n*0.2,0.26);
+shock(P.pos.x,P.pos.y+1.2,P.pos.z,0x8ff5ff,3.4+n*0.4,0.34);
 const gain=180*n;
 addScore(gain,P.pos.x,P.pos.y+3.4,P.pos.z,(n>1?('PERFECT x'+n):'PERFECT!')+' +'+gain,'#fff2b0');
 if(S.best<n)S.best=n;S.lastChain=0.7;if((S.bestRecord||0)<n)S.bestRecord=n;
@@ -1012,7 +1120,7 @@ function startLevel(n){S.lvl=n;S.endless=false;const L=LEVELS[n];
 buildLevel(n);
 S.timeLeft=L.time;S.got=0;S.total=S.orbs.length;S.over=false;S.combo=0;S.best=0;S.bestRecord=0;S.score=0;S.lastIsl=null;S.lastChain=0;chainT=0;coyote=0;jumpBuf=0;
 $('scoreC').textContent='0';$('orbC').classList.remove('done');
-S.startZ=S.isl[0].z;S.endZ=S.isl[S.isl.length-1].z;
+S.startZ=S.isl[0].z;S.endZ=S.isl[S.isl.length-1].z;S.bestZ=1e9;
 P.pos.set(S.isl[0].x,S.isl[0].y,S.isl[0].z+2.5);P.vel.set(0,0,0);
 P.grounded=true;P.yaw=Math.PI;P.squash=1;
 R.active=false;R.ring=null;holding=false;rope.visible=false;HK.fly=false;
@@ -1062,7 +1170,14 @@ if(S.endless){const d=Math.round(S.dist),rec=d>save.run;
  $('pSt').innerHTML='<span style="font-size:30px">'+d+' M</span> &nbsp;·&nbsp; best '+save.run+' M<br>RANK <b style="color:#ffd166">'+medal+'</b> &nbsp;·&nbsp; SCORE '+Math.round(S.score)+'<br>orbs collected '+S.got+(rec?' — you flew further than ever!':'');
  $('nextBtn').style.display='none';setMode('lose');},600);return;}
 setTimeout(()=>{$('pT').textContent='THE SKY RAN OUT';$('pT').style.color='#ff8a7a';$('pS').innerHTML='';
-$('pSt').innerHTML='orbs '+S.got+'/'+S.total+' &nbsp;·&nbsp; score '+Math.round(S.score)+'<br>the beacons went dark — try again, the sky is patient.';
+ // R6: the old lose panel only said "orbs 0/6" — it never told you how close you got, so
+ // there was no "one more try" information to act on.
+ const span=Math.abs(S.startZ-S.endZ)||1;
+ const prog=Math.round(clamp((S.startZ-S.bestZ||0)/span,0,1)*100);
+ const left=S.beacon?Math.round(P.pos.distanceTo(new THREE.Vector3().setFromMatrixPosition(S.beacon.matrixWorld))):0;
+ $('pSt').innerHTML='<span style="font-size:26px;color:#ffd166">'+prog+'% OF THE CROSSING</span><br>'+
+ 'orbs '+S.got+'/'+S.total+' &nbsp;·&nbsp; best chain x'+Math.max(S.bestRecord||0,0)+' &nbsp;·&nbsp; score '+Math.round(S.score)+
+ (left?'<br>'+left+' m from the beacon':'')+'<br><span style="opacity:.8">the beacons went dark — try again, the sky is patient.</span>';
 $('nextBtn').style.display='none';setMode('lose');},600);}
 $('playBtn').addEventListener('click',()=>{audio();setMode('select');});
 $('backBtn').addEventListener('click',()=>setMode('start'));
@@ -1246,7 +1361,12 @@ r.m.rotation.y=t*0.8+r.ph;r.m.rotation.x=Math.sin(t*0.7+r.ph)*0.3;
 r.swirl.material.rotation=-t*0.9+r.ph;
 r.swirl.material.opacity=0.4+0.16*Math.sin(t*2.4+r.ph)+(aim?0.3:0);}
 for(const o of S.orbs){if(o.got)continue;o.m.rotation.y=t*1.6+o.ph;o.m.position.y+=Math.sin(t*2.5+o.ph)*0.004;
-o.cage.rotation.z=t*2.2+o.ph;o.m.scale.setScalar(1+0.07*Math.sin(t*4+o.ph));}
+o.cage.rotation.z=t*2.2+o.ph;o.m.scale.setScalar(1+0.07*Math.sin(t*4+o.ph));
+ // R6: ORB MAGNET. The orbs used to hang exactly where you almost-but-not-quite pass, so the
+ // "collect them all" star was unreachable. Now they fly to you when you are close.
+ if(!P.grounded){const dd=o.m.position.distanceTo(P.pos);
+  if(dd<16){tmpA.copy(P.pos).sub(o.m.position);
+   o.m.position.addScaledVector(tmpA,clamp((1-dd/16)*16,0,16)*dt);}}}
 if(S.beacon){S.beacon.rotation.y=t*1.5;S.beacon.rotation.z=Math.sin(t*0.9)*0.25;S.beacon.position.y=7.2+Math.sin(t*2)*0.28;
 const cage=S.beacon.parent.getObjectByName('cage');if(cage){cage.rotation.x=t*1.1;cage.rotation.y=t*0.7;}}
 updateAim();
@@ -1338,12 +1458,18 @@ for(const u of S.up){const dx=P.pos.x-u.x,dz=P.pos.z-u.z;
   if(P.vel.y>19)P.vel.y=19;
   if(Math.random()<0.5)spark.spawn(P.pos.x,P.pos.y+0.5,P.pos.z,(Math.random()-.5)*3,3,(Math.random()-.5)*3,0.7,0.95,1,3.5,0.6,0,0.4);}}
 if(landed&&S.groundIsl){S.lastIsl=S.groundIsl;
+ S.bestZ=Math.min(S.bestZ===undefined?1e9:S.bestZ,P.pos.z);
  if(S.endless&&!S.groundIsl.seen){S.groundIsl.seen=true;S.timeLeft+=2;
   floatText('+2s',P.pos.x,P.pos.y+3,P.pos.z,'#8ff5ff');SND.tick();}}
 if(landed&&!P.wasGround){const impact=clamp(-P.vel.y/20,0.08,0.35);
-if(prevY-P.pos.y>0.01){}
-P.squash=0.65;SND.land(impact);
-burst(dust,P.pos.x,P.pos.y,P.pos.z,10,3.5,[0.95,0.82,0.68],6,0.6,1.2);}
+const hard=prevVy<-15;
+P.squash=hard?0.5:0.7;SND.land(impact);
+burst(dust,P.pos.x,P.pos.y,P.pos.z,hard?22:10,hard?5.5:3.5,[0.95,0.82,0.68],6,0.6,1.2);
+// R6: a hard arrival punches a dust ring into the isle and shakes the camera
+if(hard){shock(P.pos.x,P.pos.y+0.15,P.pos.z,0xffe0b0,4.5,0.34);
+ shake(clamp(-prevVy*0.014,0.1,0.34),0.16);
+ burst(dust,P.pos.x,P.pos.y+0.2,P.pos.z,14,7,[1,0.92,0.8],7,0.7,1.6);}
+ S.landT=0.25;}
 if(P.wasGround&&!P.grounded)coyote=0.13;
 P.wasGround=P.grounded;
 // never let the run-out speed get silly
@@ -1356,7 +1482,7 @@ else if(is.state===2){is.vy+=20*dt;is.g.position.y-=is.vy*dt;
 is.g.rotation.z+=dt*0.4;}}
 // orbs
 for(const o of S.orbs){if(o.got)continue;
-if(P.pos.distanceTo(o.m.position)<2){o.got=true;o.m.visible=false;S.got++;SND.orb();
+if(P.pos.distanceTo(o.m.position)<2.7){o.got=true;o.m.visible=false;S.got++;SND.orb();
  if(S.endless){S.timeLeft+=3;floatText('+3s',o.m.position.x,o.m.position.y+2.2,o.m.position.z,'#8ff5ff');}
 burst(spark,o.m.position.x,o.m.position.y,o.m.position.z,16,5,[0.5,0.95,1],4,0.6,1);
 addScore(120+S.combo*30,o.m.position.x,o.m.position.y+1,o.m.position.z,'ORB +'+(120+S.combo*30),'#8ff5ff');
@@ -1431,18 +1557,23 @@ landShadow.scale.setScalar(clamp(1.3-h*0.03,0.5,1.3));}
 else landShadow.visible=false;}
 updatePredict();
 // ---------- camera ----------
+// R6 CAMERA + FEEL. The yaw used to chase the instantaneous velocity, and on a pendulum that
+// whips the camera round twice a swing — nauseating and you lose the rings. While hooked the
+// camera now holds its heading (only drifting slowly), so the arc reads as one clean motion.
 const hs2=Math.hypot(P.vel.x,P.vel.z);
 if(hs2>3.2){const want=Math.atan2(P.vel.x,P.vel.z);
 let d2=want-camYaw;while(d2>Math.PI)d2-=2*Math.PI;while(d2<-Math.PI)d2+=2*Math.PI;
-camYaw+=d2*Math.min(1,(R.active?3.0:1.9)*dt);}
+camYaw+=d2*Math.min(1,(R.active?0.55:2.1)*dt);}
 if(keys.KeyQ)camYaw+=2.2*dt;if(keys.KeyE)camYaw-=2.2*dt;
 const cf=Math.sin(camYaw),sf=Math.cos(camYaw);
 tmpC.set(P.pos.x-sf*0,P.pos.y,P.pos.z);
 // R4 camera: pulled way back and raised so you see the whole isle chain and the sky
 // you are crossing, instead of standing on a giant green plate staring at your feet.
-const back=11.0+clamp(spd-8,0,22)*0.20,hgt=4.6+clamp(spd-10,0,20)*0.05;
+// R6: closer and lower. The player was a 20px speck in a big empty frame; now the isle you
+// are leaving fills the bottom and the next ring is unmistakable.
+const back=8.4+clamp(spd-8,0,22)*0.15,hgt=3.4+clamp(spd-10,0,20)*0.045;
 // a constant 3/4 side offset so the isle chain reads diagonally instead of as a thin column
-const side=2.4;
+const side=2.1;
 tmpC.set(P.pos.x-cf*back-sf*side,P.pos.y+hgt,P.pos.z-sf*back+cf*side);
 if(R.active&&R.ring){const rm=R.ring.m.position;
 tmpA.copy(P.pos).sub(rm).normalize();
@@ -1487,6 +1618,11 @@ if(R.active&&R.ring)lookT.lerp(R.ring.m.position,0.32);
 else if(S.beacon){S.beacon.getWorldPosition(tmpA);if(P.pos.distanceTo(tmpA)<60)lookT.lerp(tmpA,0.18);}
 lookP.lerp(lookT,1-Math.exp(-9*dt));
 camera.lookAt(lookP);
+// R6: a little bank into the swing / strafe so fast motion has weight
+{camera.getWorldDirection(tmpA);
+ const lat=P.vel.x*(-tmpA.z)+P.vel.z*(tmpA.x);
+ camRoll+=((R.active?1:0.45)*clamp(lat*0.011,-0.14,0.14)-camRoll)*Math.min(1,4*dt);
+ camera.rotateZ(camRoll);}
 const targetFov=62+clamp(spd-11,0,20)*0.7+(R.active?2:0);
 camera.fov+=(targetFov-camera.fov)*Math.min(1,6*dt);camera.updateProjectionMatrix();
 // NB: the *visible* sun sits ahead in the sunset, but the key light comes from behind-left
@@ -1542,6 +1678,7 @@ for(const c of clouds){c.position.x+=c.userData.vx*dt;if(c.position.x>420)c.posi
  if(c.position.z>camera.position.z+160)c.position.z-=960;if(c.position.z<camera.position.z-860)c.position.z+=960;}
 playerG.visible=true;
 if(freezeT>0){freezeT-=dt;dt*=0.12;}
+updShocks(dt);
 if(mode==='play'&&!paused&&!S.over)music(dt,P.vel.length());
 if(mode==='play'&&!S.over&&!paused)stepGame(dt,t);
 if(mode==='play'){dust.update(dt);spark.update(dt);updateFloats(dt);}
@@ -1549,12 +1686,14 @@ else{dust.update(dt);spark.update(dt);updateFloats(dt);
 if(mode!=='play'){const L=LEVELS[Math.min(S.lvl,LEVELS.length-1)];const cz=L.isl[0][2];
 // R5: the menu camera used to stare at the underside of the first isle from 26 m to the
 // side, so every menu had a clipped rock in the corner. Now it drifts down the course.
-camera.position.set(15+Math.sin(t*0.09)*7,11.5+Math.sin(t*0.07)*1.4,cz+26+Math.cos(t*0.09)*5);
-camera.lookAt(-4,2.0,cz-70);
-camera.fov=58;camera.updateProjectionMatrix();
+// R6: raised and pulled back so the menus show the isle chain against the sunset instead of
+// the dark underside of one rock.
+camera.position.set(20+Math.sin(t*0.09)*8,17+Math.sin(t*0.07)*1.6,cz+34+Math.cos(t*0.09)*6);
+camera.lookAt(-5,7.0,cz-95);
+camera.fov=60;camera.updateProjectionMatrix();
 playerG.visible=false;rope.visible=false;landShadow.visible=false;}}
 skyGroup.position.copy(camera.position);
-bloom.strength=0.36+clamp((P.vel.length()-12)*0.016,0,0.22)+(S.over?0.25:0);
+bloom.strength=0.62+clamp((P.vel.length()-12)*0.02,0,0.3)+(S.over?0.3:0);
 composer.render();}
 loop();
 // ---------- debug ----------
