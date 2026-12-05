@@ -912,6 +912,10 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.14;
+// R27: shadow maps ON. 26 rounds of "the furniture floats" came down to this one missing flag.
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = true;
 const scene = new THREE.Scene();
 const FOGC = 0x080a14;
 scene.background = new THREE.Color(FOGC);
@@ -1013,6 +1017,15 @@ flash.position.set(.14, -.08, .05);
 camera.add(flash);
 flash.target.position.set(0, 0, -8);
 camera.add(flash.target);
+// R27: the lantern throws the furniture's shadows down the hall. A 1024 map over a 26 m throw is
+// enough for soft silhouettes — this is a night interior, not a sunlit courtyard.
+flash.castShadow = true;
+flash.shadow.mapSize.set(1024, 1024);
+flash.shadow.camera.near = .4;
+flash.shadow.camera.far = 26;
+flash.shadow.bias = -.0016;
+flash.shadow.normalBias = .022;
+flash.shadow.radius = 2.2;
 // a warm bounce from the floorboards so the bottom third of the frame is never a black void
 // R12: at intensity 11 / range 14 this did almost nothing, so the boards under the player's own
 // feet were the darkest thing in the frame. It is now a real pool of warm light at the boots —
@@ -1331,44 +1344,108 @@ function wallTex(rx, ry, base) {
   }, rx, ry);
 }
 function ceilTex(rx, ry, base) {
+  // R27: THE CEILING WAS A FLAT DARK GRID THAT ATE THE TOP THIRD OF EVERY FRAME. It was one
+  // colour with four straight lines on it, which reads as graph paper. A coff ered plaster ceiling
+  // has RELIEF: every panel is recessed, so it carries a dark inner shadow on the north/west edge
+  // and a lit lip on the south/east, a stepped moulding ring, a plaster key-stone, water staining
+  // and hairline cracks. Drawn at 256 px, tiled, and it makes the top of the frame architecture.
   const B = base === undefined ? 0x3a2f46 : base;
   return canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = rgbOf(B, .62); g.fillRect(0, 0, w, h);
-    // plaster panels with a moulded border, so the ceiling is not a black void above the beams
-    g.strokeStyle = 'rgba(0,0,0,.34)'; g.lineWidth = 3;
-    for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, h); g.stroke(); g.beginPath(); g.moveTo(0, i * 64); g.lineTo(w, i * 64); g.stroke(); }
-    g.strokeStyle = 'rgba(255,240,220,.06)'; g.lineWidth = 1.5;
-    for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 64 + 3, 0); g.lineTo(i * 64 + 3, h); g.stroke(); g.beginPath(); g.moveTo(0, i * 64 + 3); g.lineTo(w, i * 64 + 3); g.stroke(); }
-    for (let k = 320; k--;) {
-      g.fillStyle = 'rgba(0,0,0,' + (Math.random() * .13) + ')';
-      g.fillRect(Math.random() * w, Math.random() * h, 3, 3);
+    const P = 64;                                     // one coffer per 64 px cell
+    g.fillStyle = rgbOf(B, .40); g.fillRect(0, 0, w, h);
+    for (let cy = 0; cy < 4; cy++) for (let cx = 0; cx < 4; cx++) {
+      const x = cx * P, y = cy * P;
+      // the field of the panel, slightly lighter than the ribs
+      const fg = g.createLinearGradient(x, y, x + P, y + P);
+      fg.addColorStop(0, rgbOf(B, .58)); fg.addColorStop(1, rgbOf(B, .44));
+      g.fillStyle = fg; g.fillRect(x + 5, y + 5, P - 10, P - 10);
+      // recess: hard shadow on the two edges facing away from the room's only light
+      g.strokeStyle = 'rgba(0,0,0,.62)'; g.lineWidth = 5;
+      g.beginPath(); g.moveTo(x + 3, y + P - 3); g.lineTo(x + 3, y + 3); g.lineTo(x + P - 3, y + 3); g.stroke();
+      g.strokeStyle = 'rgba(255,238,214,.13)'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(x + P - 4, y + 6); g.lineTo(x + P - 4, y + P - 4); g.lineTo(x + 6, y + P - 4); g.stroke();
+      // a stepped moulding ring inside the panel
+      g.strokeStyle = 'rgba(0,0,0,.30)'; g.lineWidth = 2;
+      g.strokeRect(x + 12, y + 12, P - 24, P - 24);
+      g.strokeStyle = 'rgba(255,240,220,.08)'; g.lineWidth = 1.2;
+      g.strokeRect(x + 14, y + 14, P - 28, P - 28);
+      // plaster key-stone / rosette in the middle of the coffer
+      const mx = x + P / 2, my = y + P / 2;
+      g.strokeStyle = 'rgba(0,0,0,.34)'; g.lineWidth = 1.6;
+      for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4;
+        g.beginPath(); g.moveTo(mx + Math.cos(a) * 5, my + Math.sin(a) * 5);
+        g.lineTo(mx + Math.cos(a) * 12, my + Math.sin(a) * 12); g.stroke();
+      }
+      g.fillStyle = rgbOf(B, .72);
+      g.beginPath(); g.arc(mx, my, 5.2, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 1.2;
+      g.beginPath(); g.arc(mx, my, 5.2, 0, 7); g.stroke();
     }
-    for (let k = 8; k--;) {
-      const x = Math.random() * w, y = Math.random() * h, r = 12 + Math.random() * 34;
+    // rib lines between the coffers
+    g.strokeStyle = 'rgba(0,0,0,.40)'; g.lineWidth = 2;
+    for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * P, 0); g.lineTo(i * P, h); g.stroke(); g.beginPath(); g.moveTo(0, i * P); g.lineTo(w, i * P); g.stroke(); }
+    // plaster grain, water staining and hairline cracks — the things that stop it being a grid
+    for (let k = 460; k--;) {
+      g.fillStyle = 'rgba(0,0,0,' + (Math.random() * .11).toFixed(3) + ')';
+      g.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 2, 2);
+    }
+    for (let k = 7; k--;) {
+      const x = Math.random() * w, y = Math.random() * h, r = 14 + Math.random() * 40;
       const gr = g.createRadialGradient(x, y, 1, x, y, r);
-      gr.addColorStop(0, 'rgba(10,6,14,.30)'); gr.addColorStop(1, 'rgba(10,6,14,0)');
+      gr.addColorStop(0, 'rgba(24,14,10,.34)'); gr.addColorStop(.6, 'rgba(30,18,12,.14)');
+      gr.addColorStop(1, 'rgba(10,6,14,0)');
       g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    g.strokeStyle = 'rgba(0,0,0,.30)'; g.lineWidth = 1;
+    for (let k = 5; k--;) {
+      let x = Math.random() * w, y = Math.random() * h;
+      g.beginPath(); g.moveTo(x, y);
+      for (let s = 0; s < 5; s++) { x += (Math.random() - .5) * 34; y += (Math.random() - .5) * 34; g.lineTo(x, y); }
+      g.stroke();
     }
   }, rx, ry);
 }
 function portraitTex(seed) {
   return canvasTex(128, 160, (g, w, h) => {
     const rnd = mulberry32(seed * 991 + 3);
-    const bg = g.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, '#3a2c38'); bg.addColorStop(1, '#181018');
+    // R27: the old portrait was a pale EGG with two dots on a mauve card — at 3 m on the wall it
+    // read as a cartoon, and seven of them made the hall look like a nursery. An oil portrait in a
+    // dark hall is 80% BLACK: a varnished ground, a rim-lit bust in a dark coat, one pale collar.
+    const bg = g.createRadialGradient(w * .5, h * .34, 6, w * .5, h * .5, h * .85);
+    bg.addColorStop(0, '#4a3a2c'); bg.addColorStop(.45, '#241a18'); bg.addColorStop(1, '#0a0709');
     g.fillStyle = bg; g.fillRect(0, 0, w, h);
-    g.fillStyle = 'rgba(190,168,150,.7)';
-    g.beginPath(); g.ellipse(w / 2, h * .42, w * .21, h * .18, 0, 0, 7); g.fill();
-    g.fillStyle = 'rgba(120,96,104,.75)';
-    g.beginPath(); g.ellipse(w / 2, h * .88, w * .32, h * .32, 0, 0, 7); g.fill();
-    g.fillStyle = 'rgba(0,0,0,.6)';
-    g.fillRect(w * .41 + rnd() * 8, h * .38, 8, 5); g.fillRect(w * .55, h * .38, 8, 5);
-    g.fillStyle = 'rgba(90,20,20,.6)';
-    g.fillRect(w * .46, h * .5, w * .09, 3);
-    for (let k = 0; k < 170; k++) {
-      g.fillStyle = 'rgba(0,0,0,' + (Math.random() * .22) + ')';
-      g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
-    }
+    const lean = (rnd() - .5) * .12;
+    g.fillStyle = '#150f13';
+    g.beginPath();
+    g.moveTo(w * .06, h); g.quadraticCurveTo(w * .2, h * .62, w * .5 + lean * w, h * .58);
+    g.quadraticCurveTo(w * .8, h * .62, w * .94, h); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(196,160,110,.30)'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(w * .16, h * .98); g.quadraticCurveTo(w * .26, h * .68, w * .46, h * .62); g.stroke();
+    const hx = w * .5 + lean * w * 2, hy = h * .40, hr = w * .155;
+    g.fillStyle = '#3a2b26';
+    g.beginPath(); g.ellipse(hx, hy, hr * .86, hr * 1.12, lean, 0, 7); g.fill();
+    const rim = g.createLinearGradient(hx - hr, hy, hx + hr, hy);
+    rim.addColorStop(0, 'rgba(214,186,150,.55)'); rim.addColorStop(.42, 'rgba(120,92,74,.10)');
+    rim.addColorStop(1, 'rgba(0,0,0,.55)');
+    g.fillStyle = rim;
+    g.beginPath(); g.ellipse(hx, hy, hr * .86, hr * 1.12, lean, 0, 7); g.fill();
+    g.fillStyle = '#0d0a0c';
+    g.beginPath(); g.ellipse(hx, hy - hr * .72, hr * .95, hr * .62, lean, 0, 7); g.fill();
+    g.fillStyle = 'rgba(0,0,0,.75)';
+    g.beginPath(); g.ellipse(hx - hr * .34, hy - hr * .06, hr * .16, hr * .10, 0, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(hx + hr * .34, hy - hr * .06, hr * .16, hr * .10, 0, 0, 7); g.fill();
+    g.fillStyle = 'rgba(210,196,180,.35)';
+    g.fillRect(hx - hr * .40, hy - hr * .10, 2, 2); g.fillRect(hx + hr * .28, hy - hr * .10, 2, 2);
+    g.fillStyle = 'rgba(206,196,178,.5)';
+    g.beginPath(); g.moveTo(hx - hr * .5, hy + hr); g.lineTo(hx, hy + hr * 1.5);
+    g.lineTo(hx + hr * .5, hy + hr); g.closePath(); g.fill();
+    for (let k = 240; k--;) { g.fillStyle = 'rgba(0,0,0,' + (Math.random() * .20).toFixed(3) + ')'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+    g.strokeStyle = 'rgba(60,44,30,.18)'; g.lineWidth = 1;
+    for (let k = 0; k < 12; k++) { const x = Math.random() * w, y = Math.random() * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - .5) * 26, y + (rnd() - .5) * 26); g.stroke(); }
+    const vg = g.createRadialGradient(w * .5, h * .45, h * .18, w * .5, h * .5, h * .78);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.72)');
+    g.fillStyle = vg; g.fillRect(0, 0, w, h);
   });
 }
 // a SPARK, not a bubble: a hot core with an anamorphic cross. Round sprites are why every
@@ -1653,9 +1730,35 @@ stoneTex.__shared = true;
 const stoneMat = new THREE.MeshStandardMaterial({color: 0x8f93a0, map: stoneTex, roughness: .95, emissive: 0x141a28, emissiveIntensity: .35});
 const fabricMat = new THREE.MeshStandardMaterial({color: 0x4a1622, roughness: .95});
 const waxMat = new THREE.MeshStandardMaterial({color: 0xd8cbae, roughness: .7});
-// R12: 0xffc887 is almost white, so with bloom on top every candle in the mansion clipped to a
-// white pill. The flame is now a warm amber that keeps its own hue at any distance.
-const flameMat = new THREE.MeshBasicMaterial({color: 0xffa04a});
+// R27: THE FLAME WAS A FLAT ORANGE PAPER TRIANGLE. Every light source in the mansion — 40+ candle
+// flames, every chandelier, every candelabra — was one MeshBasicMaterial with a single hex colour,
+// so a flame rendered as a hard-edged flat orange silhouette with a hard rim (and with bloom it
+// bloomed as a triangle, not as a fire). A real flame is a GRADIENT: white-hot at the wick, amber
+// through the body, transparent at the drawn-out tip, additive so it never darkens what is behind
+// it. One tiny shader, no lighting, no per-instance cost.
+const flameMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  uniforms: {uT: {value: 0}},
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+  fragmentShader: `
+    varying vec2 vUv;
+    void main(){
+      float h = clamp(vUv.y, 0.0, 1.0);          // 0 at the wick, 1 at the tip
+      // blue-hot root, white core, amber body, dying tip
+      vec3 root = vec3(1.0, .96, .82);
+      vec3 mid  = vec3(1.0, .62, .22);
+      vec3 tip  = vec3(.85, .28, .06);
+      vec3 col = mix(root, mid, smoothstep(.0, .45, h));
+      col = mix(col, tip, smoothstep(.45, 1.0, h));
+      // the core is a narrow hot column; the outer glass of the flame is dimmer and see-through
+      float core = 1.0 - smoothstep(.0, .62, h);
+      col += vec3(.5, .38, .18) * core * core;
+      float a = (1.0 - smoothstep(.62, 1.0, h)) * .92 + .08;
+      a *= .92 - .30 * smoothstep(.0, .5, h);
+      gl_FragColor = vec4(col * (1.25 + core), a);
+    }`
+});
+flameMat.__shared = true;
 const blobGeo = new THREE.CircleGeometry(.62, 18); blobGeo.__shared = true;
 const blobMat = new THREE.MeshBasicMaterial({map: dotTex, color: 0x000000, transparent: true, opacity: .55, depthWrite: false});
 blobMat.__shared = true;
@@ -1994,13 +2097,39 @@ function buildLevel(n) {
   const wTex = wallTex(S / 3, 1.7, theme.wall);
   const wallMat = new THREE.MeshStandardMaterial({map: wTex, roughness: .92});
   wallMat.__own = true;
+  // R27: THE WAINSCOT WAS A FLAT ORANGE BAND WITH A HARD TOP EDGE across the whole width of every
+  // wall — the single most "unfinished texture" thing left after the window. It is now a run of
+  // raised-and-fielded walnut panels: a dark recessed field, a lit top-left lip, a shadowed bottom
+  // edge, and a moulded cap. One texture, one material, tiled along the run.
+  const wainTex = canvasTex(128, 64, (g, w, h) => {
+    const base = new THREE.Color(theme.floor).multiplyScalar(.30);
+    g.fillStyle = rgbOf(base.getHex(), .85); g.fillRect(0, 0, w, h);
+    // grain
+    for (let k = 90; k--;) {
+      g.strokeStyle = 'rgba(0,0,0,' + (Math.random() * .16).toFixed(3) + ')'; g.lineWidth = 1;
+      const y = Math.random() * h; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y + (Math.random() - .5) * 3); g.stroke();
+    }
+    // the fielded panel
+    g.fillStyle = rgbOf(base.getHex(), .62); g.fillRect(10, 8, w - 20, h - 18);
+    g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(9, h - 9); g.lineTo(9, 7); g.lineTo(w - 9, 7); g.stroke();
+    g.strokeStyle = 'rgba(255,214,168,.20)'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(w - 10, 9); g.lineTo(w - 10, h - 10); g.lineTo(11, h - 10); g.stroke();
+    // stiles either side + the cap rail highlight
+    g.fillStyle = rgbOf(base.getHex(), 1.05); g.fillRect(0, 0, 7, h); g.fillRect(w - 7, 0, 7, h);
+    g.fillStyle = rgbOf(base.getHex(), 1.30); g.fillRect(0, 0, w, 5);
+    g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, 5, w, 2);
+  });
+  wainTex.__own = true;
+  const wainMat = new THREE.MeshStandardMaterial({map: wainTex, roughness: .78, metalness: .03});
+  wainMat.__own = true;
   const wallGeoLong = new THREE.BoxGeometry(S + 1.6, WH, .8); wallGeoLong.__shared = true;
   const wainsGeo = new THREE.BoxGeometry(S + 1.2, 1.35, .28); wainsGeo.__shared = true;
   [[0, -H - .4, 0], [0, H + .4, 0], [-H - .4, 0, Math.PI / 2], [H + .4, 0, Math.PI / 2]].forEach(w => {
     const m = new THREE.Mesh(wallGeoLong, wallMat);
     m.position.set(w[0], WH / 2, w[1]); m.rotation.y = w[2];
     levelGroup.add(m); occluders.push(m);
-    const wn = new THREE.Mesh(wainsGeo, darkWoodMat);
+    const wn = new THREE.Mesh(wainsGeo, wainMat);
     const off = H - .1;
     wn.position.set(w[0] === 0 ? 0 : (w[0] > 0 ? off : -off), .67, w[0] === 0 ? (w[1] > 0 ? off : -off) : 0);
     wn.rotation.y = w[2];
@@ -2038,8 +2167,11 @@ function buildLevel(n) {
       t.needsUpdate = true;
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.repeat.set(Math.max(1, Math.round(w / 2.2)), Math.max(1, Math.round(h / 2.2)));
+      // R27: a .22 emissive tinted 35% toward the MOON colour turned every partition slab into a
+      // FLAT BLUE CARD floating in the dark — the last "unfinished asset" read left in the room.
+      // A wall does not glow; it is lit. The emissive is a barely-there floor value now.
       mat = new THREE.MeshStandardMaterial({map: t, roughness: .94, color: new THREE.Color(0xffffff).lerp(new THREE.Color(theme.wall), .30),
-        emissive: new THREE.Color(theme.wall).lerp(new THREE.Color(theme.moon), .35), emissiveIntensity: .22});
+        emissive: new THREE.Color(theme.wall).lerp(new THREE.Color(theme.moon), .10), emissiveIntensity: .07});
       mat.__own = true;
     }
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -2060,22 +2192,103 @@ function buildLevel(n) {
   }
 
   // ---- tall moonlit windows on the north wall: cool light against the warm candles
-  const paneTex = canvasTex(128, 256, (g, w, h) => {
-    const gr = g.createLinearGradient(0, 0, 0, h);
-    // R15: the panes used to be painted near-white blue, so with the bloom pass every window on
-    // the north wall read as a flat NEON SQUARE hanging in the dark. Moonlight through old glass
-    // is dim and cold — the mullions and the frame now do the work instead of the brightness.
-    gr.addColorStop(0, '#6d86ad'); gr.addColorStop(.55, '#41597e'); gr.addColorStop(1, '#1e2b40');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    g.fillStyle = 'rgba(206,224,255,.75)';
-    g.beginPath(); g.arc(w * .62, h * .22, 13, 0, 7); g.fill();
-    g.fillStyle = 'rgba(120,150,190,.35)';
-    for (let k = 0; k < 26; k++) { g.beginPath(); g.ellipse(Math.random() * w, h * .3 + Math.random() * h * .6, 20 + Math.random() * 26, 7, 0, 0, 7); g.fill(); }
-    g.fillStyle = '#141a22';
-    g.fillRect(w / 2 - 3, 0, 6, h); g.fillRect(0, h * .33 - 3, w, 6); g.fillRect(0, h * .66 - 3, w, 6);
-    g.fillRect(w / 2 - 20, 0, 3, h); g.fillRect(w / 2 + 17, 0, 3, h);
+  // R27: THE WINDOW WAS A FLAT BLUE CARD WITH AN ORANGE STRIPE. 26 rounds of notes said this was
+  // the single most unfinished asset in the game, and it sits in the brightest corner of every
+  // frame. It is now an ARCHED LEADED-GLIGHT WINDOW: a real arch silhouette with alpha, a night
+  // sky with a moon and cloud banks, bare branches outside, a diamond leaded lattice with solder
+  // highlights, a warm candle-lit smear at the sill and a cold rim on the glass. Drawn once.
+  const paneTex = canvasTex(256, 384, (g, w, h) => {
+    const archR = w / 2, archTop = archR, sill = h;
+    g.clearRect(0, 0, w, h);
+    // ---- the opening (this is the alpha silhouette of the whole window)
+    const path = new Path2D();
+    path.moveTo(0, sill); path.lineTo(0, archTop);
+    path.arc(archR, archTop, archR, Math.PI, 0);
+    path.lineTo(w, sill); path.closePath();
+    g.save(); g.clip(path);
+    // ---- night sky behind the glass
+    const sky = g.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#22314f'); sky.addColorStop(.42, '#182542'); sky.addColorStop(1, '#0a1120');
+    g.fillStyle = sky; g.fillRect(0, 0, w, h);
+    // moon + halo, high right
+    const mx = w * .68, my = h * .20;
+    const halo = g.createRadialGradient(mx, my, 2, mx, my, 78);
+    halo.addColorStop(0, 'rgba(226,238,255,.95)'); halo.addColorStop(.16, 'rgba(180,205,245,.42)');
+    halo.addColorStop(1, 'rgba(120,160,220,0)');
+    g.fillStyle = halo; g.beginPath(); g.arc(mx, my, 78, 0, 7); g.fill();
+    g.fillStyle = '#eaf1ff'; g.beginPath(); g.arc(mx, my, 15, 0, 7); g.fill();
+    g.fillStyle = 'rgba(150,175,215,.5)';
+    g.beginPath(); g.arc(mx - 5, my - 4, 3.4, 0, 7); g.fill();
+    g.beginPath(); g.arc(mx + 4, my + 5, 2.4, 0, 7); g.fill();
+    // cloud banks drifting across the moon
+    for (let k = 0; k < 16; k++) {
+      g.fillStyle = 'rgba(120,148,196,' + (.05 + Math.random() * .10).toFixed(3) + ')';
+      g.beginPath();
+      g.ellipse(Math.random() * w, h * (.12 + Math.random() * .62), 40 + Math.random() * 70, 9 + Math.random() * 16, 0, 0, 7);
+      g.fill();
+    }
+    // bare trees / iron railings outside: hard dark shapes against the sky
+    g.strokeStyle = 'rgba(6,10,18,.92)'; g.lineCap = 'round';
+    const branch = (x, y, a, len, wd) => {
+      if (len < 6) return;
+      const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
+      g.lineWidth = wd; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
+      branch(x2, y2, a - .42 - Math.random() * .3, len * .68, wd * .62);
+      branch(x2, y2, a + .38 + Math.random() * .3, len * .66, wd * .6);
+    };
+    branch(w * .10, h, -1.30, 74, 7);
+    branch(w * .92, h, -1.85, 60, 6);
+    // distant house silhouette along the sill
+    g.fillStyle = 'rgba(8,12,22,.85)';
+    g.fillRect(0, h * .80, w, h * .2);
+    for (let k = 0; k < 5; k++) g.fillRect(k * 54 + 6, h * .74, 30, h * .08);
+    // ---- leaded diamond lattice: the lead came catches the moonlight on one edge
+    g.lineWidth = 2.2; g.strokeStyle = 'rgba(10,14,22,.85)';
+    for (let i = -8; i < 14; i++) {
+      g.beginPath(); g.moveTo(i * 34, 0); g.lineTo(i * 34 + h, h); g.stroke();
+      g.beginPath(); g.moveTo(i * 34, 0); g.lineTo(i * 34 - h, h); g.stroke();
+      g.lineWidth = .9; g.strokeStyle = 'rgba(170,196,238,.20)';
+      g.beginPath(); g.moveTo(i * 34 + 2, 0); g.lineTo(i * 34 + 2 + h, h); g.stroke();
+      g.lineWidth = 2.2; g.strokeStyle = 'rgba(10,14,22,.85)';
+    }
+    // heavier stone mullions
+    g.fillStyle = 'rgba(12,16,24,.92)';
+    g.fillRect(w / 2 - 4, 0, 8, h);
+    g.fillRect(0, h * .40 - 3, w, 6); g.fillRect(0, h * .70 - 3, w, 6);
+    g.fillStyle = 'rgba(160,186,226,.16)';
+    g.fillRect(w / 2 - 4, 0, 2, h);
+    // the glass is not clean: dust, water runs, a warm candle smear from the room side
+    for (let k = 260; k--;) { g.fillStyle = 'rgba(200,214,240,' + (Math.random() * .07).toFixed(3) + ')'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+    const warm = g.createLinearGradient(0, h, 0, h * .55);
+    warm.addColorStop(0, 'rgba(255,170,90,.20)'); warm.addColorStop(1, 'rgba(255,150,70,0)');
+    g.fillStyle = warm; g.fillRect(0, h * .55, w, h * .45);
+    // cold sheen sweeping the pane
+    const sheen = g.createLinearGradient(0, 0, w, h);
+    sheen.addColorStop(0, 'rgba(190,214,255,.12)'); sheen.addColorStop(.5, 'rgba(190,214,255,0)');
+    g.fillStyle = sheen; g.fillRect(0, 0, w, h);
+    g.restore();
+    // the stone arch ring around the opening
+    g.lineWidth = 9; g.strokeStyle = 'rgba(30,32,40,.9)';
+    g.stroke(path);
   });
   paneTex.__shared = true;
+  // a curtain: a plane with a folded profile so it is not a flat card, hung from a rod
+  // the drape cloth: the shared crimson fabric lit up by the moon point light read as hot MAGENTA
+  // curtains. Window drapes in a candlelit hall are near-black oxblood.
+  const drapeMat = new THREE.MeshStandardMaterial({color: 0x1c0d12, roughness: 1, metalness: 0,
+    emissive: 0x120609, emissiveIntensity: .5, side: THREE.DoubleSide});
+  drapeMat.__own = true;
+  const drapeGeo = (() => {
+    const g = new THREE.PlaneGeometry(.86, 4.1, 10, 1);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i);
+      p.setZ(i, Math.sin(x * 9.0) * .075);
+      p.setX(i, x * (1 - .10 * Math.abs(p.getY(i)) / 2));
+    }
+    g.computeVertexNormals(); g.__shared = true;
+    return g;
+  })();
   const shaftTex = canvasTex(64, 128, (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, 0, h);
     gr.addColorStop(0, 'rgba(190,215,255,.55)'); gr.addColorStop(1, 'rgba(120,160,220,0)');
@@ -2086,7 +2299,24 @@ function buildLevel(n) {
     g.fillStyle = side; g.fillRect(0, 0, w, h);
   });
   shaftTex.__shared = true;
-  const paneGeo = new THREE.PlaneGeometry(2.0, 3.4); paneGeo.__shared = true;
+  // R27: an arched opening, not a rectangle. ShapeGeometry lays its UVs out in shape space, so the
+  // repeat/offset below maps the 2.0 x 3.4 window onto the full 0..1 texture.
+  const WW = 2.0, WH2 = 3.4, AR = WW / 2;
+  let revealMat = null;
+  const archShape = (w, hgt) => {
+    const s = new THREE.Shape();
+    const r = w / 2;
+    s.moveTo(-r, -hgt / 2); s.lineTo(-r, hgt / 2 - r);
+    s.absarc(0, hgt / 2 - r, r, Math.PI, 0, true);
+    s.lineTo(r, -hgt / 2); s.closePath();
+    return s;
+  };
+  const paneGeo = new THREE.ShapeGeometry(archShape(WW, WH2), 18); paneGeo.__shared = true;
+  paneGeo.attributes.uv.array.forEach((v, i) => { paneGeo.attributes.uv.array[i] = i % 2 ? (v / WH2 + .5) : (v / WW + .5); });
+  paneGeo.attributes.uv.needsUpdate = true;
+  // a stone reveal behind it so the window is set INTO the wall instead of stuck on the surface
+  const revealGeo = new THREE.ExtrudeGeometry(archShape(WW + .34, WH2 + .34), {depth: .30, bevelEnabled: false, curveSegments: 18});
+  revealGeo.__shared = true;
   const frameGeo = new THREE.BoxGeometry(2.4, 3.8, .18); frameGeo.__shared = true;
   const shaftGeo = new THREE.PlaneGeometry(2.2, 9); shaftGeo.__shared = true;
   const poolGeo = new THREE.PlaneGeometry(4.4, 7); poolGeo.__shared = true;
@@ -2095,16 +2325,32 @@ function buildLevel(n) {
     const x = (i - (winN - 1) / 2) * (S / (winN + .4));
     const z = -H + .06;
     if (Math.hypot(x, z - spawnZ) < 7) continue;
-    const fr = new THREE.Mesh(frameGeo, darkWoodMat);
-    fr.position.set(x, 3.3, z + .02); levelGroup.add(fr);
-    const pane = new THREE.Mesh(paneGeo, new THREE.MeshBasicMaterial({map: paneTex, fog: true}));
+    // R27: the reveal used the shared pale stone material, which under the 30 cd moon light read as
+    // a FLAT BLUE SLAB whenever the window was seen at a steep angle. It is dark granite now.
+    if (!revealMat) {
+      revealMat = new THREE.MeshStandardMaterial({color: 0x2b2a30, map: stoneTex, roughness: .96,
+        emissive: 0x0a0c12, emissiveIntensity: .5});
+      revealMat.__own = true;
+    }
+    const rv = new THREE.Mesh(revealGeo, revealMat);
+    rv.position.set(x, 3.3, z - .16); levelGroup.add(rv);
+    const pane = new THREE.Mesh(paneGeo, new THREE.MeshBasicMaterial({map: paneTex, fog: true, transparent: true, alphaTest: .35}));
     pane.material.__own = true;
-    pane.position.set(x, 3.3, z + .13); levelGroup.add(pane);
+    pane.position.set(x, 3.3, z + .16); levelGroup.add(pane);
+    // two heavy velvet drapes either side: a window with cloth on it reads as a room, not a poster
+    for (const sx of [-1, 1]) {
+      const dr = new THREE.Mesh(drapeGeo, drapeMat);
+      dr.position.set(x + sx * (WW / 2 + .12), 3.1, z + .30);
+      dr.scale.set(1, 1.05, 1); dr.rotation.y = sx * .16;
+      levelGroup.add(dr);
+    }
     const shaft = new THREE.Mesh(shaftGeo, new THREE.MeshBasicMaterial({map: shaftTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .5, side: THREE.DoubleSide, fog: true}));
     shaft.material.__own = true;
     shaft.position.set(x, 2.1, z + 2.3); shaft.rotation.x = -.44;
     shaft.renderOrder = 3; levelGroup.add(shaft);
-    const pool = new THREE.Mesh(poolGeo, new THREE.MeshBasicMaterial({map: dotTex, color: 0x86b4ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .28}));
+    // R27: at .28 additive this blue decal washed the boards under every window into a flat
+    // blue-grey sheet — the near floor stopped reading as wood. It is a hint now, not a floodlight.
+    const pool = new THREE.Mesh(poolGeo, new THREE.MeshBasicMaterial({map: dotTex, color: 0x86b4ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .13}));
     pool.material.__own = true;
     pool.rotation.x = -Math.PI / 2; pool.position.set(x, .02, z + 4.6);
     levelGroup.add(pool);
@@ -2457,6 +2703,45 @@ function buildLevel(n) {
     levelGroup.add(g2);
     boxes.push({x0: sx - 1.1, x1: sx + 1.1, z0: sz - 1.1, z1: sz + 1.1});
     seance = {x: sx, z: sz, grp: g2, used: false, salt, halo, light: li, candles: candles2, t: 0};
+  }
+
+  // ---- R27: GROUNDING. Nothing in the game cast a shadow in 26 rounds, so every table leg,
+  // every chair, every fallen book hovered a few centimetres over a flat floor and the whole room
+  // read as a paper model. Two cheap passes: (1) real shadow maps from the lantern spot, so the
+  // furniture throws away from the torch; (2) a baked contact-shadow decal under every prop, which
+  // is what actually sells "it is resting on the boards" at 20 m where the shadow map is soft.
+  {
+    const contact = canvasTex(64, 64, (g, w) => {
+      const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      r.addColorStop(0, 'rgba(0,0,0,.72)'); r.addColorStop(.45, 'rgba(0,0,0,.36)');
+      r.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = r; g.fillRect(0, 0, w, w);
+    });
+    contact.__shared = true;
+    const cm = new THREE.MeshBasicMaterial({map: contact, transparent: true, depthWrite: false,
+      color: 0x000000, opacity: .85, blending: THREE.NormalBlending});
+    cm.__shared = true;
+    const decGeo = new THREE.PlaneGeometry(1, 1); decGeo.__shared = true;
+    decGeo.rotateX(-Math.PI / 2);
+    const spots = [];
+    for (const b of boxes) spots.push([(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, Math.max(b.x1 - b.x0, b.z1 - b.z0) * 1.25]);
+    for (const pr of propSpots) spots.push([pr[0], pr[1], pr[2] || 2.8]);
+    const im = new THREE.InstancedMesh(decGeo, cm, spots.length);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    spots.forEach((s, i) => {
+      v.set(s[0], .014, s[1]); sc.set(s[2], 1, s[2]);
+      m4.compose(v, q, sc); im.setMatrixAt(i, m4);
+    });
+    im.instanceMatrix.needsUpdate = true; im.renderOrder = 1; im.frustumCulled = false;
+    levelGroup.add(im);
+    levelGroup.traverse(o => {
+      if (!o.isMesh || o.isInstancedMesh) return;
+      const p = o.geometry && o.geometry.parameters;
+      const big = !p || (p.width || 0) * (p.height || p.depth || 0) > .18 || (p.radius || 0) > .16;
+      if (big) o.castShadow = true;
+      o.receiveShadow = true;
+    });
+    floor.receiveShadow = true;
   }
 
   scene.add(levelGroup);
@@ -5439,9 +5724,12 @@ function updateArrows() {
       // bounty chip row. It is now clamped to a safe rect that keeps clear of every panel: the
       // arrow itself is clamped to the same box, so marker and label never separate.
       const lw = p.lab.offsetWidth || 54, lh = p.lab.offsetHeight || 18;
-      const MX = 30, TOP = 150, BOT = innerHeight - 150;
-      const lx = Math.max(MX + lw / 2, Math.min(innerWidth - MX - lw / 2, w[0]));
-      const ly = Math.max(TOP, Math.min(BOT, w[1]));
+      // R27: the clamp kept the label on screen but happily parked it ON TOP of the bounty panel
+      // (top-left) or the hearts panel (top-right), which read as debug text over the HUD. The
+      // safe box now keeps clear of both top panels and of the bottom bar cluster.
+      const MX = 92, TOP = 208, BOT = innerHeight - 168;
+      let lx = Math.max(MX + lw / 2, Math.min(innerWidth - MX - lw / 2, w[0]));
+      let ly = Math.max(TOP, Math.min(BOT, w[1]));
       p.lab.style.left = lx + 'px'; p.lab.style.top = ly + 'px';
       p.el.style.transform = 'translate(' + (lx - 9) + 'px,' + (ly - 9) + 'px) rotate(' + (w[2] * 180 / Math.PI + 180) + 'deg)';
       const txt = w[3].toFixed(0) + 'm';

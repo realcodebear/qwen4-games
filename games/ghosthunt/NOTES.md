@@ -26,78 +26,85 @@ best scores saved. `#all` opens every floor.
 - **R25 FULL-PLAYTHROUGH POLISH**: the searchlight rebuilt as a SPIRIT LANTERN, the bottom HUD
   pile-up untangled, the floor-12 objective un-clipped, CSS tick boxes, lining figures, the danger
   vignette turned into a red RIM, wisp palette cooled, capture FX shrunk, the hand re-valued.
+- **R26 BUGS / CONTROLS / CAMERA**: the per-frame eye update was erasing the slits (every wisp had
+  round owl headlights for 24 rounds — now fixed); point-blank robe opacity floored; the
+  view-model's "golden banana" arm rebuilt as a dark coat that exits the frame; the storm banner
+  replaced with a real plate; floor clutter lifted out of black holes; floating eyes gated on the
+  body; floor 1 grace; the polaroid label un-clipped.
 
-## Round 26 — BUGS, CONTROLS, CAMERA AND GAME FEEL (this round)
-Focus: play the first ten seconds over and over, read 22 PNGs like a hostile reviewer, and fix
-everything that is janky, unreadable or simply wrong. Ten problems, all fixed.
+## Round 27 — ART DIRECTION: LIGHT, MATERIALS, GROUNDING (this round)
+Focus: lighting / materials / colour / composition. Read 15 PNGs (menu, floor grid, floor 1 spawn,
+aim, snap, storm, window wall head-on, win card, pause, floor 12) as a hostile reviewer.
 
-### The ten worst things, and what I did
-1. **EVERY WISP IN THE GAME HAD CARTOON OWL EYES.** `makeGhost` builds narrow slanted slits
-   (`.92 x .24 x .30`) with a flat `.145 x .048` glow — and then the per-frame update overwrote
-   both with `eyeL.scale.set(1.0,.74,.7)` (a SPHERE) and `eyeGlow.scale.setScalar(.26)` (a round
-   sprite). Twenty-four rounds of "slits not orbs" were being erased 60 times a second, which is
-   why every screenshot showed two round amber headlights on every wisp. **The update now keeps
-   the slit aspect and the slit glow aspect** (and the MIRROR flare too). This is the single
-   biggest visual change the game has had: the wisps read as hooded figures at last.
-2. **A WISP AT 1.8 m WAS A METRE-WIDE CELLOPHANE SHEET.** The point-blank "guard floor" forced
-   the robe to `.46` opacity, and at that size the translucent cloth swallowed half the frame.
-   The floor is `.30` now **and** the whole robe colour is pushed towards its shadow value at
-   close range (`_baseCol/_baseDeep/deepRef`, dim `.46 → 1.0`), so a wisp in your face is a dark
-   shape with two lit eyes, not a bedsheet. Tuned twice: `.20` was too invisible to aim at.
-3. **THE VIEW-MODEL'S ARM WAS A GOLDEN BANANA.** The sleeve ramped up to `#7d5c40` and was only
-   `.170 m` long — shorter than the distance from the fist to the corner of the frame — so what
-   the player looked at for 25 rounds was a bright gold stub floating in mid-air. It is a dark
-   wool coat `.360 m` long that runs OFF the corner now; the gauntlet band and wrist cuff are
-   children of the sleeve (they were parented to the torch with their own Eulers, which left the
-   ring's axis at +x while the arm ran up the diagonal — a crooked gold WASHER). Plus three
-   knuckle bumps, so it is a hand and not a mitt.
-4. **THE SPIRIT STORM — the loudest event in the game — WAS ANNOUNCED IN DIM 18 px TEXT over the
-   near-black ceiling.** Replaced with a real banner: a plate with cyan rules, a 40 px
-   "SPIRIT STORM" headline and a subtitle, that punches in with a spring and fades after 1.9 s.
-5. **THE FLOOR CLUTTER WAS BLACK HOLES.** The 24 scattered paper sheets were `#4e4636` — darker
-   than the floorboards they lay on — so they read as torn holes in the floor (verified by hiding
-   every InstancedMesh: the shapes vanished). Pale paper on dark boards now, books and debris
-   lifted out of black too, debris shrunk.
-6. **FLOATING EYES WITH NO BODY.** The eye meshes and glow sprites were never gated on the body's
-   opacity, so any frame where the robe faded left a pair of amber eyes hanging in mid-air. All
-   face parts are gated on `bodyOn` now (a lurker still only shows its eyes when it is lit).
-7. **FLOOR 1 COULD TAKE A HEART AT 0:06** while you were still reading the bounty list, with no
-   idea what had hit you. Floor 1 gets 8 s of invulnerability and 11 s of grace now; the rest of
-   the house keeps its teeth.
-8. **THE POLAROID "CAPTURED" LABEL WAS CLIPPED BY THE BOTTOM EDGE** and the filmstrip sat on top
-   of it. Strip and label moved up 12 / 10 px.
-9. **"SURVIVE THE NIGHT · BEST o"** — the objective line was the one numeric readout R25's lining
-   figure pass missed, so the zero still rendered as a small round o. Lining + tabular figures.
-10. **THE CLOSE-RANGE CUE HAD NOTHING CARRYING IT.** With the sheet gone, "IN FRONT OF YOU — SNAP"
-    needed something to look at: the red guard edges, the SNAP band, the full-brightness eye
-    slits and the knock-back on resume now carry point-blank range on their own.
+### The ten worst things, and what I changed
+1. **NOTHING IN THE GAME CAST A SHADOW.** 26 rounds of "the furniture floats", "the books are
+   hovering tiles", "the room is a paper model" all came down to `renderer.shadowMap` never being
+   enabled. It is on now (PCFSoft) with the lantern spot casting: `mapSize 1024`, near .4 / far 26,
+   `normalBias .022`, radius 2.2, and every level mesh over a size threshold casts + receives.
+   Measured **60 fps** with it on, floor 1. This is the biggest single visual change of the round.
+2. **EVERY LIGHT SOURCE WAS A FLAT ORANGE PAPER TRIANGLE.** 40+ candle flames, every chandelier and
+   candelabra used one `MeshBasicMaterial({color:0xffa04a})`, so a flame was a hard-edged silhouette
+   that bloomed as a *triangle*. Replaced with a tiny additive gradient shader: white-hot at the
+   wick, amber body, dying transparent tip, hot core column. Every flame in the mansion is now a
+   flame. Cheapest huge win in the file.
+3. **THE WINDOW WAS A FLAT BLUE CARD WITH AN ORANGE STRIPE** — the "most unfinished asset" for ten
+   rounds, sitting in the brightest corner of the frame. It is now an **arched leaded-glight window**:
+   a real arch silhouette (ShapeGeometry, alpha), night sky + moon and halo, cloud banks, recursive
+   bare-tree branches, a diamond leaded lattice with solder highlights, heavy stone mullions, dust,
+   a warm candle smear at the sill, a stone reveal extruded into the wall, and two folded velvet
+   drapes hung either side. (The drapes first came out hot MAGENTA — the shared crimson fabric under
+   the 30 cd moon light — they have their own near-black oxblood material now.)
+4. **THE CEILING WAS A FLAT DARK GRID EATING THE TOP THIRD.** It was one colour with four straight
+   lines — graph paper. `ceilTex` is now a **coffered plaster ceiling**: recessed panels with a hard
+   shadow on the away-facing edges and a lit lip on the other two, a stepped moulding ring, a
+   plaster rosette key-stone in every coffer, rib lines, plaster grain, water staining and hairline
+   cracks. The top of the frame is architecture now, not a debug grid.
+5. **THE WAINSCOT WAS A FLAT ORANGE BAND WITH A HARD TOP EDGE** running the full width of every
+   wall. New `wainTex`: fielded walnut panels — recessed field, lit top-left lip, shadowed bottom
+   edge, stiles and a moulded cap — tinted from the floor palette per theme.
+6. **THE SEVEN PORTRAITS WERE PALE EGGS WITH TWO DOTS** on mauve (a cartoon face at 3 m). Rewritten
+   as oil portraits: a dark varnished ground, a rim-lit bust in a dark coat, hollow eyes with one
+   glint, a pale collar, craquelure, grime and a varnish vignette. 80% black, as they should be.
+7. **THE MOON FLOOR DECAL WAS A FLOODLIGHT.** The additive blue pool under each window (opacity
+   .28) washed the boards into a flat blue-grey sheet and killed the wood read. Now .13 — a hint.
+8. **OFF-SCREEN WISP LABELS PARKED ON TOP OF THE HUD.** The distance chips were clamped to the
+   screen but not to the panels, so "19m" printed over the bounty list. The safe box now keeps
+   clear of both top panels and the bottom bar cluster (MX 92 / TOP 208 / BOT -168).
+9. **NO CONTACT GROUNDING.** Real shadow maps go soft past ~10 m, so every prop also gets a baked
+   radial contact-shadow decal (one InstancedMesh over every partition box and prop spot), which is
+   what actually sells "it is resting on the boards" at 20 m.
+10. **THE NEAR FIELD AND MID DISTANCE HAD NO PRACTICALS.** Wall sconces exist in the build and read
+    beautifully once the flames were fixed (brass bracket + candle + bloom at 6-14 m), and they now
+    carry the middle distance instead of a global ambient lift.
+
+11. (bonus, found on the last pass) **THE PARTITION SLABS WERE FLAT BLUE CARDS.** A `.22` emissive
+    tinted 35% toward the moon colour made every free-standing wall in the room glow like a light
+    panel — the last "unfinished asset" read left. It is a barely-there floor value now (.07 / 10%).
 
 ### Verified this round
-Zero console errors on: the menu, the `#all` floor grid, **all 12 floors loaded back to back**,
-floor 1 (walk, aim, snap, chain x4, bounty chip, polaroid strip, combo), the storm banner, the
-point-blank warning at 1.3 m, pause, the win card, the lose card, floor 10 BALLROOM, floor 12
-ASYLUM, the endless Vigil, a leech, a sworn pair, a broodmother, a thief, and reload #2 equipped.
+Zero console errors on: the menu, the floor grid, floor 1 (spawn, walk, aim, snap, chain x2, bounty
+chip, polaroid strip, storm bar), the window wall head-on, the win card, pause, floor 12 THE ASYLUM,
+and **60 fps** with shadow maps on.
 
 ## Still weak (start the next round here)
-- **THE ROOM IS STILL TOO DARK AND THE CEILING STILL EATS A QUARTER OF THE FRAME.** This has now
-  survived ten rounds. The middle distance is a hard black band, the bottom-left and bottom-right
-  corners are near-black, and the ceiling is a flat dead grid. The fix is probably NOT more lamps:
-  it is (a) a value pass on the floor/wall/ceiling TEXTURES (near-black albedo), (b) shortening
-  the room or raising the default pitch so the ceiling stops dominating, and (c) practical lights
-  placed ALONG THE WALLS rather than a global lift.
-- **FLOOR 12 IS STILL THE FOYER IN A WARMER TINT.** `buildLevel` is ONE shared generator. Per-floor
+- **THE WISP IS STILL A PALE BLOB.** This is now the #1 problem in the game. The body reads as a
+  bright pale-blue inflatable with two dark slits, and **the hem is a hard-cut tube hanging in the
+  air** — the lathe ends at a flat rim with no fade, so at 8-15 m it looks like a plastic bag on a
+  stick. Fix: (a) ramp the robe alpha to zero over the last .35 m of the profile so it dissolves
+  into mist, (b) drop the body value at hunting distance and let a cool RIM light carry the
+  silhouette instead of a flat fill, (c) add a soft floor pool / shadow under each wisp so it is
+  anchored, (d) the "captured" wisp that rises to the ceiling renders as a big dark navy egg.
+- **THE FLOOR STILL READS FLAT WHEN THE TORCH IS ON A WALL.** The boards only show grain inside the
+  beam; anywhere else the bottom third is a smooth grey-purple gradient. A cheap floor sheen /
+  roughness map (the specular streak from the candles) would fix it without more light.
+- **FLOOR 12 IS STILL THE FOYER IN A WARMER TINT.** `buildLevel` is ONE shared generator; per-floor
   set dressing (asylum tile + iron bedframes + caged bulbs; nursery cribs; cellar barrels; crypt
-  sarcophagi; tower bells; ballroom dance floor) is still the biggest missing feature in the game.
-- **THE WINDOW PANES ARE FLAT BLUE CARDS.** The moonlit windows on the right wall render as a
-  saturated flat rectangle with an orange stripe — the most "unfinished asset" thing left in the
-  room, and it sits in the brightest corner of the frame.
-- **THE LANTERN FIST IS STILL A SHAPE.** Better (knuckles, dark coat, exits frame) but at this
-  size it is still a dark blob; the next step is one extruded silhouette, not assembled primitives.
-- **THE SCREECH AND VEIL SPECIES ARE STILL UNVERIFIED** visually, and the SEANCE TABLE has never
-  been seen in play (no teleport hook to stand at it).
-- **THE STORM IS UNBALANCED.** +.13/capture ≈ 8 catches to fill — on a 4-wisp floor 1 you may never
-  reach it; on floor 12 seven seconds of half speed may be a free win. It needs a floor-size-scaled
-  fill rate.
-- **THE DIFFICULTY CURVE IS STILL LINEAR IN COUNT** — no pressure ramp WITHIN a floor (more spawns,
-  faster births, lamps going out) beyond `wakeTheHouse`.
+  sarcophagi; ballroom dance floor) is still the biggest missing FEATURE in the game.
+- **THE DRAPES ARE NOW FLAT DARK SLABS.** They lost the crimson and the fold shading reads as two
+  black boards. They need a lighter oxblood with a stronger fold normal (or a bump map).
+- **THE LANTERN FIST IS STILL A SHAPE** at the corner of the frame, and the sleeve is a black
+  diagonal stripe.
+- **THE STORM IS UNBALANCED** (fill rate is not scaled by floor size) and **THE DIFFICULTY CURVE IS
+  LINEAR IN COUNT** — no pressure ramp WITHIN a floor.
+- **THE SCREECH, VEIL AND SEANCE TABLE ARE STILL UNVERIFIED** visually in play.
 - **AUDIO IS ALL STINGS.** The procedural score (`musicTick`) has never been heard in a review.
