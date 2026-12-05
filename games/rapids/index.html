@@ -161,6 +161,15 @@ canvas{display:block}
   display:grid;place-items:center;font-size:24px;color:rgba(255,255,255,.45);transition:transform .09s,color .09s,border-color .09s,box-shadow .09s;
   box-shadow:0 6px 16px rgba(0,18,28,.45),inset 0 1px 0 rgba(255,255,255,.12);position:relative;pointer-events:auto}
 .pad small{position:absolute;bottom:3px;font-size:9px;letter-spacing:1px;opacity:.6}
+/* round 25 — two 68 px grey tiles sat in the bottom corners and a HOP tile above the right one on
+   EVERY desktop frame: the keys they mirror are on the keyboard, and the tiles were the two loudest
+   non-HUD shapes in the shot. They are touch-only now; a mouse/keyboard player gets the boost tube
+   alone, centred, and the keyboard legend in the hint strip. */
+@media (hover:hover) and (pointer:fine){
+  #padL,#padR,#hopbtn{display:none}
+  #strokeUI{justify-content:center}
+  #hint{bottom:64px}
+}
 .pad.next{border-color:#8ef0ff;color:#d8fbff;box-shadow:0 0 26px rgba(142,240,255,.6),inset 0 0 14px rgba(142,240,255,.25);transform:scale(1.12)}
 .pad.hit{background:linear-gradient(180deg,rgba(142,240,255,.5),rgba(60,180,220,.4));color:#fff;transform:scale(.92)}
 /* round 22 — the boost meter was a 180x11 px grey pill with the word BOOST floating above it: it
@@ -219,7 +228,9 @@ canvas{display:block}
   transform:translate(-50%,-50%);opacity:0;white-space:nowrap;
   text-shadow:0 0 4px rgba(0,0,0,.95),0 2px 0 rgba(0,0,0,.55),0 0 16px rgba(0,0,0,.75),
    -1px -1px 0 rgba(0,0,0,.6),1px -1px 0 rgba(0,0,0,.6),-1px 1px 0 rgba(0,0,0,.6),1px 1px 0 rgba(0,0,0,.6)}
-.screen{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:14px;overflow:auto;
+/* round 25 — the win confetti rained OVER the result card and landed on the score numbers
+   ("Time bonus 790" was unreadable). The screens now sit above the confetti layer. */
+.screen{position:fixed;inset:0;z-index:8;display:none;place-items:center;text-align:center;padding:14px;overflow:auto;
   /* round 21 — the title card sits over a live demo river. At .18/.72 the strips either side of
      the card were a bright blurred smear of near-bank that read as a rendering bug; the scrim is
      now a proper vignette so the world behind is an intentional dark backdrop. */
@@ -343,7 +354,7 @@ kbd{background:rgba(255,255,255,.16);border-radius:6px;padding:1px 7px;font-fami
       <div class="chip" id="lvlname"><span class="lab">RIVER</span>LEVEL 1</div>
       <div class="chip" id="gatechip"><span class="lab">GATES</span>0/4</div>
       <div id="goals"><div class="gh"><span>STAR GOALS</span><b id="gtally">0 / 3</b></div><div id="g1" class="go"><i>&#10003;</i>Finish the river</div><div id="g2" class="go"><i>&#10003;</i>Hit <b>60%</b> of the gates</div><div id="g3" class="go"><i>&#10003;</i>No crashes</div><div id="g4" class="go" style="display:none"><i>&#10003;</i>Bonus</div></div>
-      <div class="chip" id="mult"><span class="lab">CHAIN</span><span id="multv">x1</span><span id="multbar"><span id="multf"></span></span></div>
+      <div class="chip" id="mult" style="display:none"><span class="lab">CHAIN</span><span id="multv">x1</span><span id="multbar"><span id="multf"></span></span></div>
       <div class="chip" id="gchip" style="display:none"><span class="lab">GHOST</span>—</div>
     </div>
     <div id="tcen"><div class="chip" id="timechip"><span class="lab">TIME</span>1:30</div></div>
@@ -738,20 +749,29 @@ function texWake(){ // turbulent V-trail + bow wave, soft edges everywhere
   x.putImageData(im,0,0);
   const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping; return t;
 }
-function texRapids(){ // stretched whitewater streaks — a churning patch, not a cloud
+function texRapids(){ // round 25 — a BOIL: a cluster of round foam lumps, not a field of long stripes
+  // The old texture drew 230 streaks up to 84 px long inside a 256 px tile, and every instance was
+  // then scaled to 2-4 m wide by up to 18 m long. Several hundred of those down the channel gave a
+  // radial hair field that read as a long-exposure motion blur over the whole river. Real whitewater
+  // is lumpy: this is soft round blobs of mixed brightness with only short choppy ripples in them.
   const [c,x]=cv(256,256); x.clearRect(0,0,256,256);
-  for(let i=0;i<230;i++){
-    const px=Math.random()*256, py=Math.random()*256, len=14+Math.random()*70, w=2+Math.random()*9;
-    const a=0.16+Math.random()*0.5, g=x.createLinearGradient(px,py,px+w*0.5,py+len);
-    g.addColorStop(0,'rgba(255,255,255,0)'); g.addColorStop(0.35,'rgba(255,255,255,'+a+')');
-    g.addColorStop(0.75,'rgba(226,250,255,'+a*0.7+')'); g.addColorStop(1,'rgba(255,255,255,0)');
+  for(let i=0;i<70;i++){ // big soft lumps that build the body of the boil
+    const px=40+Math.random()*176, py=40+Math.random()*176, r=16+Math.random()*34;
+    const g=x.createRadialGradient(px,py,r*0.1,px,py,r);
+    const a=0.16+Math.random()*0.34;
+    g.addColorStop(0,'rgba(255,255,255,'+a+')'); g.addColorStop(0.55,'rgba(232,250,255,'+a*0.6+')');
+    g.addColorStop(1,'rgba(255,255,255,0)');
+    x.fillStyle=g; x.beginPath(); x.arc(px,py,r,0,7); x.fill(); }
+  for(let i=0;i<26;i++){ // short choppy ripples ON the lumps — 6-22 px, never a hair
+    const px=44+Math.random()*168, py=44+Math.random()*168, len=6+Math.random()*16, w=1.6+Math.random()*3.4;
+    const a=0.14+Math.random()*0.30, g=x.createLinearGradient(px,py,px,py+len);
+    g.addColorStop(0,'rgba(255,255,255,0)'); g.addColorStop(0.4,'rgba(255,255,255,'+a+')');
+    g.addColorStop(1,'rgba(255,255,255,0)');
     x.strokeStyle=g; x.lineWidth=w; x.lineCap='round';
-    x.beginPath(); x.moveTo(px,py);
-    for(let t=0;t<=1;t+=0.25) x.lineTo(px+Math.sin(t*4+i)*4+t*w*0.6, py+len*t);
-    x.stroke(); }
-  for(let i=0;i<120;i++){ const px=Math.random()*256,py=Math.random()*256,r=2+Math.random()*7;
+    x.beginPath(); x.moveTo(px,py); x.lineTo(px+Math.sin(i)*2.5,py+len); x.stroke(); }
+  for(let i=0;i<170;i++){ const px=Math.random()*256,py=Math.random()*256,r=1.6+Math.random()*5.5;
     const g=x.createRadialGradient(px,py,0,px,py,r);
-    g.addColorStop(0,'rgba(255,255,255,'+(0.3+Math.random()*0.45)+')'); g.addColorStop(1,'rgba(255,255,255,0)');
+    g.addColorStop(0,'rgba(255,255,255,'+(0.3+Math.random()*0.5)+')'); g.addColorStop(1,'rgba(255,255,255,0)');
     x.fillStyle=g; x.beginPath(); x.arc(px,py,r,0,7); x.fill(); }
   // soft round mask so the patch has no hard rectangle edge
   const m=x.createRadialGradient(128,128,20,128,128,126);
@@ -803,16 +823,32 @@ function texChevron(){
   arrow(22,0.95); arrow(78,0.75);
   const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; return t;
 }
-function texGateLine(){ // glowing bar painted on the water between the gate buoys
-  const [c,x]=cv(128,32);
-  const g=x.createLinearGradient(0,0,0,32);
+function texGateLine(){ // glowing target bar painted on the water between the gate buoys
+  const [c,x]=cv(128,64);
+  const g=x.createLinearGradient(0,0,0,64);
   g.addColorStop(0,'rgba(255,255,255,0)'); g.addColorStop(0.5,'rgba(190,255,244,1)'); g.addColorStop(1,'rgba(255,255,255,0)');
-  x.fillStyle=g; x.fillRect(0,0,128,32);
+  x.fillStyle=g; x.fillRect(0,0,128,64);
+  // round 25 — two chevrons pointing at the centre of the opening: the old bar was a featureless
+  // glow, so at 40 m it told you a gate was there but never WHERE the line you had to cross was.
+  x.strokeStyle='rgba(255,255,255,.95)'; x.lineWidth=5; x.lineCap='round';
+  for(const cx of [46,82]){ for(const s of [-1,1]){
+    x.beginPath(); x.moveTo(cx+s*11,20); x.lineTo(cx,32); x.lineTo(cx+s*11,44); x.stroke(); } }
   x.globalCompositeOperation='destination-in';
   const h=x.createLinearGradient(0,0,128,0);
   h.addColorStop(0,'rgba(0,0,0,0)'); h.addColorStop(0.5,'rgba(0,0,0,1)'); h.addColorStop(1,'rgba(0,0,0,0)');
-  x.fillStyle=h; x.fillRect(0,0,128,32);
+  x.fillStyle=h; x.fillRect(0,0,128,64);
   const t=new THREE.CanvasTexture(c); return t;
+}
+function texBeam(){ // round 25 — a soft vertical light column: the gate gap must read at 60 m
+  const [c,x]=cv(32,128);
+  const h=x.createLinearGradient(0,0,32,0);
+  h.addColorStop(0,'rgba(255,255,255,0)'); h.addColorStop(0.5,'rgba(255,255,255,1)'); h.addColorStop(1,'rgba(255,255,255,0)');
+  x.fillStyle=h; x.fillRect(0,0,32,128);
+  x.globalCompositeOperation='destination-in';
+  const v=x.createLinearGradient(0,0,0,128);
+  v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(0.45,'rgba(0,0,0,.85)'); v.addColorStop(1,'rgba(0,0,0,1)');
+  x.fillStyle=v; x.fillRect(0,0,32,128);
+  return new THREE.CanvasTexture(c);
 }
 const _gbCache={};
 function gateBanner(n,tot){ // "GATE 3 / 7" cloth banner, cached per number
@@ -908,7 +944,7 @@ function texRamp(){ // standing wave: opaque deep water at the foot, churning fo
     x.fillStyle='rgba(24,110,150,'+(0.10+Math.random()*0.13)+')'; x.fillRect(px,30+Math.random()*30,2+Math.random()*4,98); }
   const t=new THREE.CanvasTexture(c); t.wrapS=THREE.ClampToEdgeWrapping; t.colorSpace=THREE.SRGBColorSpace; return t;
 }
-const TEX={fbm:fbmCanvas(256,5),gem:texGem(),flow:texArrows(1),cross:texArrows(2),crate:texCrate(),star:texStar(),ramp:texRamp(),drop:texDrop(),ring:texRing(),water:texWater(),foam:texFoam(),rap:texRapids(),wake:texWake(),swirl:texSwirl(),banner:texBanner(),chev:texChevron(),gline:texGateLine()};
+const TEX={fbm:fbmCanvas(256,5),gem:texGem(),flow:texArrows(1),cross:texArrows(2),crate:texCrate(),star:texStar(),ramp:texRamp(),drop:texDrop(),ring:texRing(),water:texWater(),foam:texFoam(),rap:texRapids(),wake:texWake(),swirl:texSwirl(),banner:texBanner(),chev:texChevron(),gline:texGateLine(),beam:texBeam()};
 TEX.ground=texGround(); TEX.bark=texBark(); TEX.rock=texRock();
 TEX.chev.repeat.set(1,3);   // three chevrons down the runway instead of one huge X
 /* ============================== renderer / scene ============================== */
@@ -1298,6 +1334,10 @@ const MAT={
   flag:new THREE.MeshStandardMaterial({color:0xffd23f,roughness:0.6,side:THREE.DoubleSide,emissive:0x906a00,emissiveIntensity:0.5}),
   arch:new THREE.MeshStandardMaterial({color:0xffc23c,roughness:0.45,metalness:0.15,emissive:0x6b3f00,emissiveIntensity:0.55}),
   gateLine:new THREE.MeshBasicMaterial({map:TEX.gline,transparent:true,opacity:0.85,depthWrite:false,blending:THREE.AdditiveBlending,color:0x9ffff0}),
+  // round 25 — a soft cyan light column at each buoy: the single change that makes a gate read as
+  // a TARGET from down the canyon instead of a thin orange hoop you have to guess the width of.
+  gateBeam:new THREE.MeshBasicMaterial({map:TEX.beam,transparent:true,opacity:0.34,depthWrite:false,
+    blending:THREE.AdditiveBlending,color:0x8ef0ff,side:THREE.DoubleSide}),
   buoy:new THREE.MeshStandardMaterial({color:0xff5a2a,roughness:0.42,metalness:0.05,emissive:0x881f00,emissiveIntensity:0.5}),
   // round 12: gate materials with a little glow so a gate is legible 60 m out
   archGlow:new THREE.MeshBasicMaterial({color:0xffe08a,transparent:true,opacity:0.5,blending:THREE.AdditiveBlending,depthWrite:false}),
@@ -1759,9 +1799,14 @@ function buildWorld(L){
       'void main(){',
       ' vec3 V=normalize(cameraPosition-vW); vec3 N=normalize(vN); vec2 p=vW.xz;',
       ' float fl=uTime*uFlow*0.085;',
-      ' float n1=texture2D(uNoise,vec2(p.x*0.055,p.y*0.014-fl*0.35)).r;',
-      ' float n2=texture2D(uNoise,vec2(p.x*0.16+3.1,p.y*0.05-fl*0.9)).r;',
-      ' float n3=texture2D(uNoise,vec2(p.x*0.42-1.7,p.y*0.13-fl*1.8)).g;',
+      // round 25 — THE STREAKS WERE 6:1 STRETCHED. n1/n2/n3 ran at 0.055 x 0.014 cycles/m, i.e. a
+      // feature 18 m across the channel and 71 m long: in perspective those converge to the
+      // vanishing point and the whole river rendered as a long-exposure motion blur, not water.
+      // Foam is ISOTROPIC in real life (a boil is a blob, not a stripe), so the stretch is cut to
+      // ~2.4:1 and the directional reading is handed to the flow arrows and the furrows instead.
+      ' float n1=texture2D(uNoise,vec2(p.x*0.072,p.y*0.030-fl*0.35)).r;',
+      ' float n2=texture2D(uNoise,vec2(p.x*0.185+3.1,p.y*0.078-fl*0.9)).r;',
+      ' float n3=texture2D(uNoise,vec2(p.x*0.44-1.7,p.y*0.195-fl*1.8)).g;',
       ' float streak=n1*0.5+n2*0.33+n3*0.17;',
       ' float e=clamp(vE,0.0,1.0);',
       // round 12: the depth ramp was inverted — the deep navy sat against the banks and the pale
@@ -1778,7 +1823,10 @@ function buildWorld(L){
       // the river had no dark line down the thalweg. The deep water now stays deep for the middle
       // half of the channel, which gives the frame a readable ribbon and makes the whitewater pop.
       ' vec3 col=mix(uDeep*0.40,uShal,smoothstep(0.34,1.02,pow(e,0.62)));',
-      ' col*=0.36+streak*1.10;',
+      // round 25 — the streak gain was 1.10 over a 0.36 floor: near-black furrows beside near-white
+      // crests, and in perspective those parallel bands read exactly like a long-exposure smear.
+      // The tonal range now comes from the foam masks and the reflection, not from the base noise.
+      ' col*=0.54+streak*0.68;',
       ' col=mix(vec3(dot(col,vec3(0.30,0.59,0.11))),col,1.30);',
       ' float lane=sin(p.x*0.62+sin(p.y*0.032)*2.6+n2*5.0)*0.5+0.5;',
       ' col+=uShal*pow(lane,7.0)*0.19;',
@@ -1840,18 +1888,24 @@ function buildWorld(L){
       ' float det2=texture2D(uNoise,vec2(p.x*4.3+2.0,p.y*2.2-fl*5.0)).b;',
       ' col*=1.0+(det-0.5)*0.20+((det2-0.5)*0.12)*smoothstep(30.0,4.0,dn);',
       ' float d=length(cameraPosition-vW);',
+      ' float nearW=smoothstep(58.0,5.0,d);',
       // round 16 — the near water was a glassy sheet: the "rapids" banding only switches on in
       // three 150 m sections, so most of the first ten seconds had no motion at all and the river
       // read as a swimming pool. A stretched, fast-scrolling streak field now runs everywhere,
       // brightest in the band under the camera where speed is felt.
-      ' float flw=texture2D(uNoise,vec2(p.x*1.15,p.y*0.20-fl*4.8)).r;',
-      ' float flw2=texture2D(uNoise,vec2(p.x*2.6+5.0,p.y*0.42-fl*6.6)).g;',
-      ' col*=1.0+(flw-0.5)*0.17+(flw2-0.5)*0.09;',
+      // round 25 — THE CHURN FIELD. Three ISOTROPIC noise layers (equal x and y frequency) scrolled
+      // downstream. Equal frequency means a boil reads as a round blob of foam instead of a stripe;
+      // the scroll still gives the surface its downstream motion. This replaces the old 5.75:1
+      // stretched pair that turned the near water into smeared hair.
+      ' float cw1=texture2D(uNoise,vec2(p.x*0.24,p.y*0.24-fl*3.2)).r;',
+      ' float cw2=texture2D(uNoise,vec2(p.x*0.61+5.0,p.y*0.61-fl*5.0)).g;',
+      ' float cw3=texture2D(uNoise,vec2(p.x*1.48-2.0,p.y*1.48-fl*7.2)).b;',
+      ' float churn=cw1*0.46+cw2*0.33+cw3*0.21;',
+      ' col*=1.0+(churn-0.5)*0.16;',
+      ' col=mix(col,uFoam,smoothstep(0.66,0.90,churn)*(0.10+0.30*nearW));',
       // round 22 — this near-field foam was a flat 30% white wash right under the camera, which is
       // exactly where the eye is: the first ten metres of every river were a pale smear. It is now
-      // broken into a few thin streaks that only catch where the flow noise is genuinely high.
-      ' float nearW=smoothstep(52.0,6.0,d);',
-      ' col=mix(col,uFoam,smoothstep(0.80,0.99,flw*0.62+flw2*0.38)*0.34*nearW);',
+      // the same isotropic churn field, so the foam under the camera is a field of round boils.
       // round 17 — long dark "current furrows" running downstream: the single cheapest cue that the
       // whole surface is moving, and it gives the near water structure instead of a flat gradient.
       ' float fur=sin(p.x*0.9+sin(p.y*0.06+n2*3.0)*2.2)*0.5+0.5;',
@@ -2052,7 +2106,12 @@ function buildWorld(L){
     // round 20 — the shaded faces of a ledge got NOTHING but the cool sky fill, so every plate
     // hanging off the wall turned into a black-navy card. Rock now carries a small emissive floor
     // tinted with the pale seam colour: a face turned away from the key is still rock, not a hole.
-    const rockEmi=new THREE.Color(PAL.band).multiplyScalar(0.105);
+    // round 25 — THE DARK MAROON CARDS. bankMat carries emissive = PAL.rock * 0.46 at intensity 0.80;
+    // the slabs carried PAL.band * 0.105 at 0.85. Same wall, four times less ambient floor, on top of
+    // an instance colour mixed toward the near-black PAL.rock2 — so every ledge rendered as a dark
+    // red-brown card punched into a pale sandstone face. The slabs now share the BANK's emissive
+    // floor and are tinted toward the pale seam colour, so a ledge is the same rock as the wall.
+    const rockEmi=new THREE.Color(PAL.band).multiplyScalar(0.55);
     // round 24 — the ledges were 1.35x the bank and tinted cream, so under a warm key every wall
     // was a field of glowing orange cardboard. They are now a touch DARKER than the bank.
     const slabMat=new THREE.MeshStandardMaterial({map:TEX.rock,color:0xe7dfd2,roughness:0.95,metalness:0.02,
@@ -2110,7 +2169,7 @@ function buildWorld(L){
             // round 16 — on the night / storm palettes this still came out DARKER than the slope it
             // hangs on, so the wall read as a field of black plates. Ledges now bias hard toward the
             // pale seam colour and sit 12-38% BRIGHTER than the bank: real strata catch the light.
-            cc2.copy(cA).lerp(cBand,0.16).lerp(cB,0.22+Math.random()*0.30).multiplyScalar(0.90+Math.random()*0.18);
+            cc2.copy(cA).lerp(cBand,0.62).lerp(cB,0.04+Math.random()*0.16).multiplyScalar(1.10+Math.random()*0.18);
             slabs.setColorAt(iS,cc2); iS++; }
         }
         if(Math.random()<0.045&&iP<spires.count){         // a crag breaking the skyline
@@ -2118,7 +2177,7 @@ function buildWorld(L){
           m4l.compose(v2.set(riverX(z)+s*off,bankY(off)-1.5,z),q2.setFromEuler(eu2.set(0,Math.random()*6.28,0)),
             s2.set(rr,hh,rr*(0.7+Math.random()*0.6)));
           spires.setMatrixAt(iP,m4l);
-          cc2.copy(cA).lerp(cB,Math.random()*0.5).multiplyScalar(0.9+Math.random()*0.25);
+          cc2.copy(cA).lerp(cBand,0.55).lerp(cB,Math.random()*0.18).multiplyScalar(1.08+Math.random()*0.20);
           spires.setColorAt(iP,cc2); iP++;
         }
       }
@@ -2367,10 +2426,18 @@ function buildWorld(L){
     // banner sits high enough that the low chase camera passes cleanly underneath it
     const b=new THREE.Mesh(new THREE.PlaneGeometry(5.0,1.05),gateBanner(i+1,L.gates)); b.position.y=5.1; g.add(b);
     const b2=b.clone(); b2.rotation.y=Math.PI; b2.position.z=-0.02; g.add(b2);
-    const line=new THREE.Mesh(new THREE.PlaneGeometry(6.3,0.75),MAT.gateLine);
-    line.rotation.x=-Math.PI/2; line.position.y=0.27; g.add(line);
+    // round 25 — the target bar was 0.75 m deep, i.e. a hairline seen edge-on from the chase cam.
+    // It is now a 2.6 m glowing apron with chevrons pointing at the centre line.
+    const line=new THREE.Mesh(new THREE.PlaneGeometry(6.3,2.6),MAT.gateLine);
+    line.rotation.x=-Math.PI/2; line.position.y=0.27; line.position.z=0.4; g.add(line);
+    // round 25 — the beams FADE WITH DISTANCE (see the update loop): a guide light 60 m away, gone
+    // by the time you are under the arch, so it never becomes two white posts across the frame.
+    const beamM=MAT.gateBeam.clone(); const beams=[];
+    const beamG=new THREE.PlaneGeometry(0.8,6.4);
+    for(const s of [-1,1]){ const bm=new THREE.Mesh(beamG,beamM);
+      bm.position.set(s*3.15,3.2,0); g.add(bm); beams.push(bm); }
     g.position.set(gx,0,z); world.add(g);
-    obstacles.gates.push({x:gx,z,passed:false,g});
+    obstacles.gates.push({x:gx,z,passed:false,g,beams,beamM});
   }
   // rocks
   const rockMat=L.w==='night'?MAT.rockWet:MAT.rock;
@@ -2937,12 +3004,14 @@ function buildWorld(L){
       const f=field(z);
       // a run of churning water only exists where the field says so; glides stay glassy
       if(Math.random()>0.20+f*0.62) continue;
-      const sc=rnd(2.0,4.2)*(0.55+f*0.55);
+      // round 25 — near-square patches: the boil texture is round now, so a 1:4 aspect just
+      // stretched it back into a stripe. Density is kept by spacing the rows tighter instead.
+      const sc=rnd(2.4,5.0)*(0.55+f*0.55);
       // patches bunch toward the middle of the channel (the thalweg runs fastest there)
       const ox=rnd(-HW*0.9,HW*0.9)*(0.55+0.45*Math.random());
       pp.set(riverX(z)+ox,0.19+rnd(0,0.03),z+rnd(-0.5,0.5));
       e.set(-Math.PI/2,0,(Math.random()-0.5)*0.5); q.setFromEuler(e);
-      ps.set(sc,sc*rnd(2.2,4.4),1);
+      ps.set(sc,sc*rnd(0.9,1.5),1);
       m4.compose(pp,q,ps); im.setMatrixAt(k++,m4);
     }
     im.count=k; im.instanceMatrix.needsUpdate=true; im.frustumCulled=false; world.add(im);
@@ -2954,10 +3023,10 @@ function buildWorld(L){
       const z=-24+i*1.0;
       const f=field(z);
       if(Math.random()>0.08+f*0.52) continue;
-      const sc=rnd(0.6,1.7)*(0.6+f*0.6);
+      const sc=rnd(0.7,1.9)*(0.6+f*0.6);
       pp.set(riverX(z)+rnd(-HW*0.94,HW*0.94),0.185+rnd(0,0.02),z+rnd(-0.4,0.4));
       e.set(-Math.PI/2,0,Math.random()*3.14); q.setFromEuler(e);
-      ps.set(sc,sc*rnd(1.4,3.0),1);
+      ps.set(sc,sc*rnd(0.9,1.3),1);
       m4.compose(pp,q,ps); im2.setMatrixAt(k2++,m4);
     }
     im2.count=k2; im2.instanceMatrix.needsUpdate=true; im2.frustumCulled=false; im2.renderOrder=1;
@@ -3025,6 +3094,9 @@ const multEl=document.getElementById('mult'), multV=document.getElementById('mul
 const sndBtn=document.getElementById('sndbtn');
 function setMult(n){
   G.mult=n; multV.textContent='x'+n;
+  // round 25 — at x1 the chip was a permanent "CHAIN x1" with an EMPTY bar: a dead widget in the
+  // HUD column on every frame of every run. It is hidden until the chain actually starts.
+  multEl.style.display=n>1?'flex':'none';
   multEl.classList.toggle('hot',n>=3); multEl.classList.toggle('on',n>1);
   multEl.style.transform=''; void multEl.offsetWidth; multEl.classList.add('pop');
   clearTimeout(multEl._t); multEl._t=setTimeout(()=>multEl.classList.remove('pop'),130);
@@ -3956,7 +4028,11 @@ function update(dt){
   // arch). Gates fade out of the way in the last few metres instead of clipping through the view.
   for(const g of obstacles.gates){ const dz=g.z-camera.position.z, rz=g.z-P.z;
     // the gate stays up until the RAFT is through it, then goes away before the camera arrives
-    g.g.visible=!(rz<-1.5&&dz>-14); }
+    g.g.visible=!(rz<-1.5&&dz>-14);
+    // round 25 — the gate guide beams are a LONG-RANGE cue only: full at 45 m, gone by 15 m so
+    // they never stand in front of the arch you are about to paddle through.
+    if(g.beamM){ const o=Math.max(0,Math.min(1,(Math.abs(rz)-13)/20))*0.34*(g.passed?0.3:1);
+      g.beamM.opacity=o; for(const b of g.beams) b.visible=o>0.012; } }
   MAT.foamDecal.opacity=0.38+Math.sin(G.t*3)*0.06;
   // round 13 — fade out anything the hull has just passed, before the lens runs into it
   for(const f of occl){ const dz=f.z-P.z;
