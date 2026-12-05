@@ -3,9 +3,9 @@
 ## Pitch
 3/4 angled 3D melee arena crawler. Knight in a torch-lit crypt: WASD move, mouse aim, click/Space
 slash, Shift/RMB dash-roll with i-frames. Clear the room -> portal opens -> ride it down.
-12 hand-built depths (slime -> bat -> skeleton -> archer -> Slime King -> knight -> hexers -> bloats
--> wraiths -> swarm -> ash legion -> Bone Colossus) then Endless. 6 biome palettes, hazard terrain,
-a between-depth **boon draft**, a relic altar paid for with plunder, stars, localStorage. `#all` = all unlocked.
+**16 hand-built depths** + Endless, 6 biome palettes, hazard terrain, an **unlit-depth** mode,
+a between-depth **boon draft**, a relic altar paid for with plunder, stars, localStorage. `#all` = all
+unlocked, `#lvlN` jumps straight to a depth.
 
 ## Earlier rounds (compressed)
 - **R0** skeleton: menu / level select / play / win / lose, pooled particles, WebAudio, endless, debug hooks.
@@ -21,59 +21,71 @@ a between-depth **boon draft**, a relic altar paid for with plunder, stars, loca
   traps, de-saturated biomes, restyled the dash meter, legible locked cards, framed boss bar.
 - **R6 (feel)** ring-discipline AI (only 1-3 foes close in, the rest orbit and take turns), hero rebuild v1,
   menu diorama without pillars, tighter/snappier camera, noise reduced, spawn waves, combat cadence.
+- **R7 (art)** killed every placeholder look: floor pools cut and the slabs re-relieved, the grade shader
+  given a real S-curve + black crush, hero rebuilt (capelet, crest, own key light), the 7-metre gold kill
+  rune replaced by a pooled light `flash()`, the aim wedge turned into a small sheen, architecture pulled
+  two stops down, rubble/crystals/slimes de-toyed, the neon floor sigils replaced by worn inlays.
 
-## Round 7 — ART DIRECTION: killing every "placeholder" look
-Shot the whole flow (menu, select, depths 1/5/9, slash, dash, pause, win) and judged each PNG hard.
-The 10 problems and what I did:
+## Round 8 — CONTENT: three new families, a new hazard, a new mode, four new depths
+Shot the whole flow again (menu, select, depths 1/13/14/15/16, endless, win). Then built content.
 
-1. **The floor was a flat salmon/pink wash** — two fat additive `pool()` discs per brazier (4.6u @ 0.44)
-   overlapped over the whole arena, on top of a low-contrast texture and 1.34 exposure. -> Pools cut to
-   2.7u @ 0.26 + 1.15u @ 0.20, floor slab count up (repeat 2.2 -> 1.55), base value 0.66 -> 0.40,
-   texture variance 22 -> 38, bump 1.4 -> 2.6. The slabs now have real relief and grout.
-2. **Everything was mid-grey with no blacks** — the crypt had no depth. -> Grade shader rewritten: a
-   tonemap knee, saturation, colder shadows, warmer highlights and a `pow(c,1.22)` black crush;
-   exposure 1.34 -> 1.22, hemi 0.62 -> 0.46, sun 1.05 -> 1.35. Torch pools are now the only bright thing.
-3. **The hero read as a blue barrel / snowman.** -> Rebuilt again for the 3/4 camera: dark-steel plate
-   with lighter trim, a wide shoulder mantle, big flattened pauldrons, a **crimson capelet** (so he is
-   steel+gold+oxblood from every angle), a tasset skirt, a taller oxblood crest fin, and a **cape that
-   swings** with the run cycle. He also carries his own key light (2.6) plus a cold rim light — before
-   that he sank into the floor.
-4. **Kills stamped a 7-metre gold rune circle** (`groundMark(...,contactR*7,0xffd070)`) — the single most
-   debug-looking thing in the game. -> New pooled `flash()` (soft radial light burst) replaces every
-   impact/kill/thorn/second-wind stamp; rune marks are left only for enemy telegraphs.
-5. **The aim indicator was thin gold concentric arcs over the whole floor.** -> Gone as a floor decal:
-   the wedge is now a 2.6u warm sheen at 0.085 opacity that only appears when a foe is in the arc.
-6. **The cursor was a white blob** (glow sprite at the mouse). -> A small cold ring that rotates, at
-   0.30/0.10 opacity.
-7. **The sword trail drew as two thin outline arcs.** -> Shader rewritten to a filled crescent
-   (hilt-to-tip body + hot leading lip), cool moonlight blue, 26 segments, tilted, dimmer (uOp 0.40).
-8. **Architecture was the brightest thing in frame** (pale grey pillars, black-stick sconces, a pure
-   black rectangle for the doorway). -> All stone pulled down ~2 stops with texture+bump, pillars
-   re-textured dark, braziers gained a flickering additive halo **sprite** (pooled in `torchGlows`),
-   the arch is a depth-graded shaft texture now.
-9. **Rubble read as floating pale-grey debug spheres** and the corner crystals as cyan paper cut-outs.
-   -> Rubble darkened, flattened (scale.y 0.62), cleared out of the middle 62% of the arena; crystals
-   are dark mineral with an emissive heart, a rock bed and a halo sprite.
-10. **The floor sigil and the boss dais were giant neon geometric decals.** -> Centre sigil replaced by
-    a worn mosaic inlay (`inlayTex`, dark, non-additive, chipped); the boss dais rune is an inlay too and
-    its ring went 0.16 -> 0.06. Also: slimes got small amber eyes set into the gel + a dark sediment base
-    (googly whites read as toys), and the "MIDSAS FURY" typo is fixed.
+### The 10 problems I saw
+1. **The crypt had one idea repeated 12 times** — every foe either walked at you, dove at you or shot
+   you. Nothing made you change how you fought.
+2. **No foe could not be face-tanked.** The knight charges but you can just stand and swing.
+3. **Killing a foe always ended it.** There was no reason to keep swinging at a wounded thing.
+4. **Hazards were floor plates you stand on.** Nothing moved in the arena; the room was furniture.
+5. **Depth 12 was the end of the game** — the last third of the curve was just "more endless".
+6. **Every depth was lit exactly the same**; only the palette changed (flagged since R7, never fixed).
+7. **The gold rune ring under the hero** was still a big debug circle in every frame (R7 toned the
+   others down and left this one at 0.5 + a per-frame override to 0.32).
+8. **The hero's pauldrons were two blue balls** — from the play camera he still read as a toy.
+9. **The level select broke at 17 cards**: LOCKED badges sat on top of "DEPTH 14/15" and the
+   altar/back buttons were pushed off the bottom of a 720px screen.
+10. **Nothing taught the new things** — a new foe arriving with no line of text is just a bug.
 
-Verified with 16 headless screenshots (menu, select, depths 1/5/9, slash, dash, boss, win):
-**zero console errors.**
+### What I changed
+- **BULWARK** (`ETYPES.bulwark`, depth 14, endless mixes): an iron wall on legs with a curved slab
+  tower shield, rivets, a lit helm slit and a rusted crest. Frontal slashes are **BLOCKED** — sparks on
+  the shield, a clang, "BLOCKED" float text and the player is pushed back off it. It bashes on a
+  telegraph; if the bash hits a wall it is **stunned for 1.7s**, the shield drops to the floor, a star
+  crown spins over it, and slashes then do **2.5x**. Flank it any time (facing dot < 0.30 = clean hit).
+- **SPLITTER** (`depth 13`): a lumpy gelatinous ooze with a visible seed. On death it bursts and
+  **spawns two slimes** ("SPLIT!" float), each counted into `LV.total` so the portal waits for them.
+- **BONEWRIGHT / necro** (`depth 15`): a robed summoner with a floating skull staff and a spinning rune
+  ring. It never closes, kites, blinks away if you reach it, and **raises 3 skeletons every 5.4s**
+  (capped at 13 foes). Killing it **breaks the rite**: every risen skeleton crumbles in a staggered
+  wave. It is a priority target, not a damage sponge.
+- **THE GRINDER — rolling bone mill** (`addRoller`, depths 16 + endless): a spiked skull ball that rolls
+  the length of the room, **bounces off walls and pillars**, kicks up dust and sparks, and **damages
+  foes as well as you** (so you bait it into packs). Depth 16 runs two.
+- **UNLIT DEPTHS** (`dark:1`): the braziers go cold (0.10), hemi/sun drop, fog closes to 13/34, the
+  torch flames shrink and the knight's own lantern nearly doubles. Same foes, completely different fight.
+- **4 new depths (13-16)** each built on one new idea: Ooze Well / Iron Vigil / Chapel of the Bonewright /
+  The Grinding Dark. Endless moved to card 17 and its rotation now includes bulwarks, splitters,
+  necros and mills (`roll` is stripped out of the enemy map so it can never be spawned as a foe).
+- **Teaching lines**: every new idea gets one hint 3s into its depth (shields, dividing ooze,
+  bone-wright, mills, unlit).
+- Fixes 7/8/9 above: hero ring 0.5 -> 0.15 (and the per-frame override with it), pauldrons rebuilt as
+  flat dark-steel plates with a gilded lip, level-select grid tightened to fit 17 cards with the LOCKED
+  badge moved to the bottom-right corner.
 
-## What is still weak (honest, for round 8)
-- **The hero silhouette is better but still toy-like up close.** The pauldrons are spheres, the helm is
-  a ball with a fin. A real fix is a sculpted helm (brow ridge + cheek plates), a proper cloak mesh
-  (a curved plane, not a cone) and a weapon that reads at 60px. The menu camera still catches him from
-  behind at some orbit angles.
-- **Bats and wraiths are flat.** Bats are one triangle per wing (paper planes); wraiths are two pale
-  cones. They need tattered wing membranes, a body silhouette and some inner glow.
-- **The Slime King is a beach ball** with a crown you cannot see from the play camera.
-- **Lighting is still one rig for every biome** — only the colours change. Frost should be cold and
-  high-contrast, ember should be under-lit from below, void should be near-black with emissive props.
-- **No shadows land where you can read them**: the sun shadow map is soft and the floor is dark, so
-  contact shadows do most of the work. A second, sharper key light per room would sell the depth.
-- **The floor is busy now** — with smaller slabs the tiling repeats visibly in the wide shots.
-- Still no audio mixing/compressor, no gamepad/touch, endless has no record screen, and no full
-  12-depth run has been played through in one sitting.
+Verified with headless screenshots: menu, select (17 cards), depths 1/13/14/15/16, endless 1,
+stunned bulwark, splitting ooze, portal, win panel + boon draft. **Zero console errors.**
+
+## What is still weak (honest, for round 9)
+- **The hero is still the weakest art in the game.** The pauldrons are better but he is still a
+  blue-and-red cone from the play camera. He needs a real cloak mesh and a helm with a brow ridge;
+  the crest should be shorter so the helm reads.
+- **Skeletons and archers are near-white** and blow out against the dark floor in the moss/void
+  biomes — they want the same two-stop darken the architecture got in R7.
+- **The mill has no tell.** It is fast and hurts, but there is no warning line before it arrives; a
+  floor groove or a dust plume showing its lane would make it fair instead of merely deadly.
+- **Only one dark depth.** The unlit mode is the most interesting new thing and it is used once;
+  it should be a modifier on 2-3 later depths, or its own endless variant.
+- **The bulwark's block is silent to a new player until it happens.** A shield-glint when it raises
+  into guard, and a distinct guard stance, would sell it before the first BLOCKED.
+- **No new boons/relics for the new foes** — e.g. a relic that breaks shields, or a boon that makes
+  your slash shove the mill off course.
+- Still no audio mixing/compressor, no gamepad/touch, and no full 16-depth run has been played
+  through in one sitting (levels 13-16 were only tested with the debug warp + god mode).
