@@ -90,6 +90,21 @@ canvas{display:block;position:fixed;inset:0}
 #goalv{font-size:13px;font-weight:bold;letter-spacing:.6px;color:#ffe0ac;margin-top:5px;
   text-shadow:0 2px 4px #000;background:rgba(18,9,4,.55);border-radius:6px;padding:3px 8px;
   display:inline-block;border:1px solid rgba(255,196,110,.25)}
+/* ROUND 26 — THE DUST GAUGE. The run's only clock (the dust wall closing) was reported by
+   a 5 px bar at the top of the screen and a chip that only appeared in the last 4 metres.
+   The score console now carries a live gap readout that fills as the wall comes up behind
+   you, so the player can watch the number bleed while cruising and recover it by sprinting. */
+#dustRow{margin-top:5px;display:flex;align-items:center;justify-content:flex-end;gap:6px;
+  font-size:10.5px;letter-spacing:1.4px;font-weight:bold;color:#e8c79a}
+#dustRow .dl{opacity:.66}
+#dustG{width:96px;height:7px;background:rgba(18,9,4,.8);border:1px solid rgba(255,196,110,.4);
+  border-radius:4px;overflow:hidden;position:relative}
+#dustGf{position:absolute;left:0;top:0;bottom:0;width:70%;
+  background:linear-gradient(90deg,#7a4a1e,#d08a4a);transition:width .12s linear}
+#dustGf.hot{background:linear-gradient(90deg,#ff6b32,#ffd166);
+  box-shadow:0 0 9px rgba(255,120,50,.95)}
+#dustV{min-width:38px;text-align:right;color:#ffd9a0}
+#dustV.hot{color:#ff8a5c;text-shadow:0 0 8px rgba(255,90,40,.9)}
 #pace{margin-top:4px;display:inline-block;font-size:11px;font-weight:bold;letter-spacing:2px;
   padding:3px 9px;border-radius:20px;border:2px solid rgba(255,196,110,.4);color:#ffd166;
   background:rgba(20,10,5,.6)}
@@ -351,6 +366,9 @@ button.sm{font-size:15px;padding:8px 16px}
   <div id="starpip"><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span></div>
   <div id="sbar"><div id="sfill"></div></div>
   <div><span id="goalv"></span></div>
+  <!-- ROUND 26: the dust wall, live -->
+  <div id="dustRow"><span class="dl">DUST</span>
+    <span id="dustG"><i id="dustGf"></i></span><span id="dustV">34 m</span></div>
   <!-- ROUND 21: FLAWLESS was an eighth chip in the top-left cluster. It is a run-status
        line, not a control, so it now lives with the score it pays out. -->
   <div id="cleanRow"><span class="chip" id="cleanChip">FLAWLESS <span class="v">+2500</span></span></div>
@@ -911,7 +929,18 @@ function rockTri(mat,tile,strata){
       /* ROUND 22b: the first pass of this used a 0.74-1.20 range, which at 4 m tiles turned
          every cliff into mould/camouflage blotches. Sandstone grain is LOW contrast; the
          BEDS carry the read, so the mottle is halved and the strata pushed up. */
+      /* ROUND 26 — THE CLIFFS WERE SMOOTH AT 20-60 m. The 4 m triplanar tile is the only
+         detail in the shader, so anything past ~18 m resolved into flat gradient triangles:
+         a third of every screenshot was a smooth cream wall. A second, 2.6x-finer octave of
+         the same tile fades in with distance (8 m -> 24 m) and is held to 60 m where the
+         fog takes over, so near rock keeps its big soft grain and far rock grows pitting. */
+      'float _dc=distance(vWP22,cameraPosition);\n'+
+      'float _df=smoothstep(8.0,24.0,_dc)*(1.0-smoothstep(52.0,80.0,_dc));\n'+
+      'float _f2=texture2D(uRT,_p.yz*2.6+vec2(0.71,0.23)).g*0.55+texture2D(uRT,_p.xy*2.9+vec2(0.13,0.61)).r*0.45;\n'+
+      'float _f3=texture2D(uRT,_p.xz*6.1+vec2(0.44,0.07)).b;\n'+
       'float _k=mix(0.89,1.10,_n)*mix(0.84,1.12,_band);\n'+
+      '_k*=mix(1.0,0.80+0.42*_f2,0.72*_df);\n'+
+      '_k*=mix(1.0,0.90+0.20*_f3,0.55*_df);\n'+
       '_k*=mix(0.74,1.0,smoothstep(-14.0,1.5,vWP22.y));\n'+
       'diffuseColor.rgb*=clamp(_k,0.0,1.6);\n')
       // the beds catch a little more light than the recesses (roughnessmap comes AFTER map)
@@ -1134,7 +1163,10 @@ function uvPlane(w,l,su,sv){
 const hemi=new THREE.HemisphereLight(0xa8c8f0,0x7a5436,0.78);scene.add(hemi);
 // cool sky bounce from the shaded side of the gorge, so the dark cliff never becomes
 // a black cut-out. It is aimed across the canyon at the wall the sun cannot reach.
-const fill=new THREE.DirectionalLight(0x9fc4ff,0.95);fill.position.set(-26,30,-6);scene.add(fill);
+/* ROUND 26: the shaded wall's bounce was 0x9fc4ff at 0.95 — a saturated cornflower that
+   painted a NAVY band across the left cliff, which read as a texture error rather than
+   shadow. It is a desaturated sky-grey now and a shade weaker: cool, but not blue. */
+const fill=new THREE.DirectionalLight(0xc6ccd2,0.92);fill.position.set(-26,30,-6);scene.add(fill);
 const sun=new THREE.DirectionalLight(0xffe0b0,1.62);
 /* ROUND 20 — the frame rate dipped to 47-55 fps in the middle of a run, exactly when the
    big bursts fire. The shadow map is the largest single per-frame cost that buys nothing
@@ -3002,6 +3034,7 @@ function markWanted(b){
   g.userData.wtag=tag;g.userData.whalo=halo;
   return b;
 }
+const BANDSHIRT=new THREE.CylinderGeometry(0.318,0.375,0.50,12,1,true);
 function makeBandit(etype){
   const sharp=(etype==='sharp'),bull=(etype==='bull');
   const g=new THREE.Group();
@@ -3031,8 +3064,13 @@ function makeBandit(etype){
      on a dark deck at 40 m: a silhouette with no read at all. Every bandit now wears a
      sun-bleached shirt panel over the chest and a pale hat band, so the enemy is three
      values (dark hat, cream shirt, red bandolier) and pops off the planks. */
-  const sh2=new THREE.Mesh(G.box,M.shirt);sh2.scale.set(0.56,0.46,0.52);
-  sh2.position.set(0,1.2,0.03);g.add(sh2);
+  /* ROUND 26 — THE WHITE BOX ON THEIR BACK. That was a 0.56 x 0.46 x 0.52 BOX pushed 7 cm
+     through the 0.44 m deep torso cylinder, so from the chase camera every bandit carried a
+     flat cream slab that read as a rendering bug at 15-30 m. It is a shirt now: an open
+     cylinder a hair larger than the torso, which wraps the body and still gives the three
+     values (dark hat, cream shirt, red bandolier) with no slab sticking out of the back. */
+  const sh2=new THREE.Mesh(BANDSHIRT,M.shirt);
+  sh2.position.set(0,1.20,0);sh2.scale.set(1,1,0.76);g.add(sh2);
   const hband=new THREE.Mesh(new THREE.CylinderGeometry(0.455,0.475,0.07,14),M.sand);
   hband.position.y=1.9;g.add(hband);
   const mk=new THREE.Sprite(new THREE.SpriteMaterial({map:SOFT,color:0xff4a2a,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:0.0}));
@@ -3538,7 +3576,7 @@ function clearLevel(){
 function startLevel(i){
   S.li=i;const L=LEVELS[Math.min(i,LEVELS.length-1)];S.lvl=L;halfW=L.halfW;
   clearLevel();
-  Object.assign(S,{hearts:maxHearts(i),loot:0,got:0,down:0,score:0,combo:0,comboT:0,dist:0,rearZ:-34,rearGap:38,
+  Object.assign(S,{hearts:maxHearts(i),loot:0,got:0,down:0,score:0,combo:0,comboT:0,dist:0,rearZ:-34,rearGap:30,dustWarned:0,
     hitstop:0,shake:0,wind:0,windT:rnd(3,6),windDir:1,windOn:0,run:0,t:0,fell:0,time:0,danger:0,
     bombs:1,spd:L.speed,oilRoll:0,onOil:0,peak:0,ts:1,starN:0,dare:0,clean:true,
     /* ROUND 23: boons drafted at the stage breaks, and the heart tank they can raise */
@@ -4372,8 +4410,13 @@ function adrBurst(){
   if(S.adrT>0)return;
   if((S.adr||0)<0.5){popText(P.x,2.6,P.z,'NOT READY','#ff9d7a');return;}
   S.adr=0;S.adrT=S.boon&&S.boon.adr?6.4:3.4;S.mScore=2;
+  /* ROUND 26 — A PAYOFF YOU CAN SEE. Adrenaline bought a number and nothing the player
+     could point at, so it sat full and unused. It now also throws the dust wall 11 m back
+     and wipes the danger ramp, which is the one threat the run actually has: spending the
+     meter is the escape button, and the gauge on the score console visibly jumps. */
+  S.rearGap=clamp(S.rearGap+11,1.5,34);S.danger=0;
   sfx('adr');
-  waveBanner('ADRENALINE','#8ad8ff','DOUBLE SCORE · SMASH EVERYTHING');
+  waveBanner('ADRENALINE','#8ad8ff','DOUBLE SCORE · SMASH · OUTRUN THE DUST');
   popText(P.x,2.9,P.z,'ADRENALINE!','#8ad8ff');
   burst(SPARK,P.x,1.1,P.z,40,{s0:2,s1:9,u0:0.4,u1:5,r:0.1,z0:0.06,z1:0.2,l0:0.25,l1:0.6,g:3,d:1.1,
     cols:[C7,C3,C6]});
@@ -4938,28 +4981,42 @@ function frame(now){
      right edge. The rider only ever moves inside a 4.7 m lane, so the lens now keeps the
      DECK centred (0.45 follow) and lets the rider swim inside the frame — the way every
      good runner does it. The lag also gives the strafe a body the old 1:1 rig never had. */
-  const back=6.75+(S.spd-17)*0.055+boost*0.75-(pace0<0.9?0.35:0)+P.slide*0.4+S.camLift*0.5;
-  const tx=P.x*0.45+rnd(-1,1)*sh*0.55;
+  /* ROUND 26 — THE LENS WAS TEN METRES AWAY AND THE RIDER WAS A TICK. Rounds 19 and 21
+     each pushed the rig further back to "read the deck", and by R25 the rider was 150 px
+     tall in a 720 px frame — a smudge at the bottom of a canyon. In a runner the hero has
+     to be ~25 % of the screen height or the controls feel like they belong to somebody
+     else. The lens comes back IN (6.75 -> 5.25 m) and DOWN (3.58 -> 3.02 m), the aim point
+     drops (1.90 -> 1.66) and the look-ahead shortens (23 -> 19.5 m): he is twice the size
+     on screen and 30 m of deck is still readable in front of him. */
+  const back=5.25+(S.spd-17)*0.05+boost*0.6-(pace0<0.9?0.3:0)+P.slide*0.4+S.camLift*0.5;
+  const tx=P.x*0.60+rnd(-1,1)*sh*0.55;
   // the lens only half-follows the jump: the rider rises out of the deck plane, which is
   // what actually sells the air. A 1:1 follow makes a jump feel like a camera zoom.
-  const ty=3.58+air*0.50-P.slide*0.44+S.camLift-(S.camDip||0)+rnd(-1,1)*sh*0.45;
+  const ty=3.02+air*0.46-P.slide*0.40+S.camLift*0.9-(S.camDip||0)+rnd(-1,1)*sh*0.45;
   const tz=P.z-back+rnd(-1,0)*sh;
   // lateral: snappy but not instant — 55 ms of trail reads as weight, not as lag
   camPos.x=lerp(camPos.x,tx,1-Math.pow(1e-5,dt));
   camPos.y=lerp(camPos.y,ty,1-Math.pow(6e-7,dt));
   camPos.z=lerp(camPos.z,tz,1-Math.pow(2e-10,dt));
   camera.position.copy(camPos);
-  camLook.x=lerp(camLook.x,P.x*0.62+P.vx*0.10,1-Math.pow(1e-5,dt));
-  camLook.y=lerp(camLook.y,1.90+air*0.40-P.slide*0.28+S.camLift*0.22-(S.camDip||0)*0.5,
+  /* ROUND 26 — THE RIDER SWAM OUT OF FRAME. With the lens at 0.45 and the aim at 0.62 a
+     strafe to the edge of the 4.7 m lane parked him a third of the way out of the picture
+     (see any sprint screenshot from R25). Both terms are pushed toward the rider now —
+     0.60 / 0.82 — which keeps him inside the middle third at every x while the lens still
+     trails him by a few centimetres, so the strafe keeps its body. */
+  camLook.x=lerp(camLook.x,P.x*0.82+P.vx*0.10,1-Math.pow(1e-5,dt));
+  camLook.y=lerp(camLook.y,1.66+air*0.36-P.slide*0.26+S.camLift*0.20-(S.camDip||0)*0.5,
     1-Math.pow(6e-7,dt));
-  camLook.z=lerp(camLook.z,P.z+23.0,1-Math.pow(2e-10,dt));
+  camLook.z=lerp(camLook.z,P.z+19.5,1-Math.pow(2e-10,dt));
   camera.lookAt(camLook);
   camera.rotation.z+=Math.sin(S.t*22)*sh*0.03-P.vx*0.024+rollT+(S.oilRoll||0);
   rollT=lerp(rollT,0,1-Math.pow(0.002,dt));
   const sp=S.lvl.speed;
-  /* ROUND 16: sprinting has to LOOK faster. +7 degrees over the whole sprint range is a
-     10 % change nobody feels; it is now +13 and adrenaline gets its own extra push. */
-  camera.fov=lerp(camera.fov,63+((S.spd||sp)-17)*0.5+boost*13+(S.adrT>0?6:0)+sh*4,
+  /* ROUND 16: sprinting has to LOOK faster. ROUND 26: the old line added the screen shake
+     to the FOV as well, so every impact pumped the whole gorge in and out by 4 degrees and
+     the rider shrank and grew on every hit — the single most janky thing in the frame.
+     Shake is out, the range is clamped to 58-74 so a sprint is a push and not a fisheye. */
+  camera.fov=lerp(camera.fov,clamp(61+((S.spd||sp)-17)*0.44+boost*8+(S.adrT>0?5:0),58,74),
     1-Math.pow(0.01,dt));
   camera.updateProjectionMatrix();
   // lights follow
@@ -5562,11 +5619,18 @@ function update(dt){
        · SPRINT  gains ground quickly (~ +2.7 m/s)  -> W is worth holding
        · BRAKE   is punished hard     (~ -5.0 m/s)  -> the risky option really is
      and the ceiling is 42 m, inside the 13 m danger threshold's reach. */
-  const dustChase=L.speed*(L.endless?(1.04+Math.min(0.09,S.dist*0.00005)):1.055)+S.li*0.10;
-  S.rearGap+=(sp*pace-dustChase)*dt*0.55-0.28*dt;
-  S.rearGap=clamp(S.rearGap,1.5,42);
+  /* ROUND 26 — THE DUST WALL COULD NEVER REACH YOU. The chase speed put the gap at 34-42 m
+     for the whole run while the danger ramp only started at 13 m, so the veil, the dustbar,
+     the thump, the shake and the "CAUGHT BY THE DUST" loss were all unreachable code: the
+     run's only clock was invisible. The economy is rebuilt around a gap the player can SEE
+     on the gauge (see #right): ceiling 34 m, cruise bleeds ~2.2 m/s, sprint recovers ~3.4,
+     braking loses ~6, and danger ramps from 22 m down to 4 m so the last third of the
+     gauge is the red zone. Now every run has a heartbeat. */
+  const dustChase=L.speed*(L.endless?(1.02+Math.min(0.09,S.dist*0.00005)):1.032)+S.li*0.09;
+  S.rearGap+=(sp*pace-dustChase)*dt*0.62-0.30*dt;
+  S.rearGap=clamp(S.rearGap,1.5,34);
   S.rearZ=P.z-S.rearGap;
-  const dg=clamp((13-S.rearGap)/10,0,1);
+  const dg=clamp((22-S.rearGap)/18,0,1);
   S.danger=lerp(S.danger,dg,1-Math.exp(-dt/0.12));
   if(S.danger>0.05){
     if(Math.random()<dt*26*S.danger){
@@ -6212,10 +6276,20 @@ function updateHUDLight(){
   if(!pb)bEl.textContent='';
   else if(S.score>pb){bEl.textContent='★ NEW BEST  +'+(S.score-pb);bEl.style.color='#7ce38b';}
   else{bEl.textContent='PB '+pb+'  ·  '+(pb-S.score)+' to beat';bEl.style.color='';}
-  $('veil').style.opacity=(S.danger*0.66).toFixed(2);
+  /* ROUND 26 — the dust gauge in the score console. Fill runs left-to-right with the gap
+     (full = the wall is on your heel) and goes hot inside the danger ramp. */
+  {const gf=$('dustGf'),gv=$('dustV');
+   if(gf){const f=clamp(1-(S.rearGap-4)/30,0,1),hot=S.danger>0.02;
+     gf.style.width=(f*100).toFixed(1)+'%';gf.classList.toggle('hot',hot);
+     gv.textContent=Math.round(S.rearGap)+' m';gv.classList.toggle('hot',hot);}}
+  $('veil').style.opacity=(S.danger*0.80).toFixed(2);
   $('dustbar').style.opacity=(S.danger).toFixed(2);
   $('dustbar').style.transform='scaleY('+(1+S.danger*5).toFixed(2)+')';
-  $('dustChip').style.display=S.danger>0.3?'flex':'none';
+  $('dustChip').style.display=S.danger>0.22?'flex':'none';
+  /* ROUND 26: a first-ever warning, once per run, so the gauge means something. */
+  if(S.danger>0.30&&!S.dustWarned&&S.mode==='play'){S.dustWarned=1;
+    waveBanner('THE DUST IS CLOSING','#ff8a5c','HOLD W — SPRINT IT OFF');sfx('warn');}
+  if(S.danger<0.10)S.dustWarned=0;
   const wcm=$('warmChip');
   if(wcm){const on=S.warm>0&&S.mode==='play';wcm.style.display=on?'flex':'none';
     if(on)$('warmV').textContent=Math.ceil(S.warm)+' m';}
