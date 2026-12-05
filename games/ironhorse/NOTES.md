@@ -3,23 +3,23 @@
 ## Pitch
 Bandit rider sprinting the tops of a freight train through a canyon. One run = one level:
 weave across the cars, jump hurdles/tanks/torn decks, slide under pipes, dodge crates,
-steam vents and drums, time the swinging wrecks, jump the gun-car burst, punch or stomp
-bandits, BOLT loose longhorns over the side, STOMP the ironclads, hunt the WANTED riders,
+steam vents and drums, time the swinging wrecks and the SPINNING WINDMILL, jump the gun-car
+burst, punch or stomp bandits, SWAT HAWKS out of the air, BOLT loose longhorns over the
+side, STOMP the ironclads, hunt the WANTED riders, DRAFT a boon at every stage break,
 spend ADRENALINE, hit the loot quota, beat the three score gates, reach the green gate.
-3 hearts, 3 stars, a rank letter, a time medal, best score in localStorage, 5 rider
-outfits, 21 runs + endless LONG HAUL, level select, `#all` / `#lvlN` / `#win` / `#lose` /
-`#lvlN+kind` / `#adr`, `window.DBG` / `window.__dbg()`.
+3-5 hearts, 3 stars, a rank letter, a time medal, best score in localStorage, 5 rider
+outfits, 24 runs + endless LONG HAUL, level select, `#all` / `#lvlN` / `#win` / `#lose` /
+`#lvlN+kind` / `#adr` / `#draft` / `#dump`, `window.DBG` / `window.__dbg()`.
 
 ## Architecture
 Treadmill rig: train + cars static in world space, player runs +z, scenery scrolls back.
 Cars stream 230 m ahead and cull behind; each car owns `obs`, `items`, `bands`, `drums`,
-`vents`, `swings`, `guns`, `rot`, `crit` (steers), an optional `slick`, `ground`, `lip`
-(`groundAt(z,x)`) and `pal`. Pooled Points particles + rings, pooled bullets/bombs/
-grenades, Web Audio sfx + wind bed + clacks + music, chase camera, composer, `PALS[]`.
-World Z0=-300..Z1=3050. `DBG.auto(on,lvl)` is a bot player; shot.mjs `auto:<ms>,<lvl>,<every>`.
-**Rock shading**: `rockTri(mat,tile,strata)` patches any MeshStandardMaterial with a
-world-space triplanar noise + strata pass (see below). Used by `M.grock`, `M.rock`, the
-canyon walls, the scree ribbons and the canyon floor.
+`vents`, `swings`, `guns`, `rot`, `crit` (steers), **`mills` (rotors)**, **`air` (hawks)**,
+an optional `slick`, `ground`, `lip` (`groundAt(z,x)`) and `pal`. Pooled Points particles +
+rings, pooled bullets/bombs/grenades, Web Audio sfx + wind bed + clacks + music, chase
+camera, composer, `PALS[]`. World Z0=-300..Z1=3050. `DBG.auto(on,lvl)` is a bot player;
+shot.mjs `auto:<ms>,<lvl>,<every>`. `rockTri(mat,tile,strata)` patches any
+MeshStandardMaterial with a world-space triplanar noise + strata pass.
 
 ## OLD ROUNDS (compressed)
 - R1-R5: camera, NaN vx, squash/stretch; canyon/river/sky/art pass; car kinds, SHARPESHOOTER,
@@ -36,91 +36,75 @@ canyon walls, the scree ribbons and the canyon floor.
 - R17: ART/LIGHTING PASS — metric rock tiles, sun-dominant lighting, dust fog, speed lines.
 - R18: THE CATTLE CAR (BOLT / BULL-DOGGE), THE IRONCLAD (punch rings off), runs 20-21.
 - R19: camera push-back for 45 m of readable deck; car ENDS legible; crimson cape; loot outline.
-- R20: run rail rebuilt as brass instrumentation with true stage flags; banner ribbon; level
-  select scrolls; results panel scrim; menu next-run hook; crate bands; abutments pushed back.
-- R21: K.O. payout bug fixed (score actually moved); camera deck-centred; mercy zone tuned;
-  HUD chips cut from 11 to 8; feed repeat merging; pause/results scrims; scree ribbon rebuilt.
+- R20: run rail rebuilt as brass instrumentation; banner ribbon; level select scrolls; results
+  panel scrim; crate bands; abutments pushed back.
+- R21: K.O. payout bug fixed; camera deck-centred; mercy zone tuned; HUD chips cut to 8;
+  feed repeat merging; pause/results scrims; scree ribbon rebuilt.
+- R22: ART PASS — world-space triplanar rock shader (`rockTri`), palette re-order (jade /
+  teal / amber beats in the first act), near terraces pushed down and out, shaded cliff
+  bounce lifted, rock bridges de-plasticised, periodic sky ridge (no seam), bumpScale 0.7.
 
-## ROUND 22 — VISUAL QUALITY AND ART DIRECTION
+## ROUND 23 — NEW CONTENT: THE DRAFT, THE HAWK, THE WINDMILL, THREE NEW RUNS
 
-### The 10 problems I saw, and what I did about each
-1. **THE ENTIRE NEAR FIELD WAS FLAT SHADED, UNTEXTURED COLOURED TRIANGLES.** Every rock mass
-   in the gorge (buttresses, rim spires, near terraces, bridges, abutments) is an InstancedMesh
-   sharing one UV set; R15 gave up on the map ("flat shading plus per-instance value does the
-   work instead") and that is literally what twenty-one rounds of screenshots showed: two or
-   three huge flat triangles filling the left and right thirds at 12 m from the lens. There is
-   now a **world-space triplanar rock pass** (`rockTri`, ~70 lines): the detail is sampled in
-   the fragment shader from world position, blended by the TRUE geometric face normal taken
-   from `dFdx/dFdy` (so it is correct on flat-shaded AND instanced geometry), three decorrelated
-   noise channels from a procedurally generated tileable noise texture, plus world-Y sandstone
-   beds and a contact-darkening term. Every face of every slab now has sandstone grain at a
-   fixed scale. This is the biggest single change in the round.
-2. **THE WHOLE FIRST ACT WAS ONE ORANGE COLOUR.** The palette was `i % PALS.length`, so runs
-   1-6 were dawn gold, noon, hot ochre and THREE MORE AMBER runs back to back. The first six
-   runs now walk dawn -> noon -> ochre -> **JADE GORGE** (a cool green morning, the deliberate
-   contrast beat) -> dust-storm teal -> late amber. Level 4 in particular is now a cool/warm
-   split picture instead of orange on orange.
-3. **THE NEAR TERRACES WERE A SLAB OF FLAT COLOUR IN YOUR FACE.** At x = 10.5-18 m with tops up
-   to y = +5 they stood 5 m ABOVE the deck 12 m from the lens and ate both thirds of the frame.
-   They are now x = 13-23 m with tops held at y = -13..-1.5, denser (230) and shallower: the
-   lane and the horizon stay open and the speed reads from silhouette parallax instead of mass.
-4. **THE SHADED HALF OF THE GORGE WAS A BLACK HOLE.** R17's "cut the bounces to a whisper"
-   overshot badly: the -x cliff and every ledge on that side rendered near 0.08 luminance — a
-   featureless black mass with a hard straight top edge, which draws the eye worse than flat.
-   Sky bounce 0.52 -> 0.95 (day) / 0.92 -> 1.05 (night), warm bounce 0.36 -> 0.52, environment
-   0.32 -> 0.36, and the shader's contact term floor 0.62 -> 0.74. The shaded rock keeps its
-   grain and its hue again.
-5. **THE ROCK BRIDGES WERE SMOOTH BEIGE PIPES GLUED ACROSS THE SKY.** A squashed icosahedron
-   reads as plastic plumbing at the vanishing point. They are angular jittered slabs now with
-   four broken rock lumps hanging under each span, lifted from y = 21-29 to 27-34 and thinned —
-   at the old height a 70 m span was a CEILING that roofed over the top fifth of the frame and
-   killed the sky.
-6. **THE SKY HAD A HARD VERTICAL SEAM** straight up the middle, in every shot: the far ridge
-   rings were profiled by `fbm(i*0.09)` over the segment INDEX, so the last vertex never matched
-   the first. The profile is now driven by cos/sin of the angle, which is periodic by
-   construction.
-7. **THE MID-DISTANCE HAZED OUT TO ONE EMPTY PALE SHAPE.** The far buttes were tinted to the
-   same value as the sky, so the vanishing point had no silhouette at all. They are pulled down
-   in value and toward the rock hue (`haze lerp rock 0.42 -> 0.62`, x0.84 day / x0.62 night).
-8. **THE CLIFF STILL READ AS TIMBER BOARDING.** Not the tile this time — the BUMP. `bumpScale`
-   1.5 at a grazing angle turned the tile's vertical fractures into carved planks. 1.5 -> 0.7,
-   with the world-space strata doing the surface work instead.
-9. **TWO HIGHLIGHTER LINES AND A PALE BAND RAN THE WHOLE CONSIST.** The curb stripe was
-   0xd0a86a (near cream), so the loudest thing in every frame was the paint, not the hazards,
-   and every car end flashed a bright band across the deck. It is rusty ochre 0x9c6330 now.
-10. **THE FEED PRINTED AN UNLABELLED "+120".** Every other pickup names itself; the loot bag
-    paid a bare number in the corner. It is "LOOT +120" now.
+### What I added (the brief for this round was NEW CONTENT)
+1. **THE DRAFT — a boon drafted at every STAGE BREAK.** The biggest system change. When a
+   stage fires the world drops to **5 % speed** and three cards deal: PATCH YOU UP (+1 heart,
+   and the tank then holds FIVE), DEEP POCKETS (+2 dyno), MARKED BAGS (loot pays ×2 to the
+   gate), LODDEN HAND (loot is dragged to your hand), STEEL PLATE (eats the next hit that
+   would cost a heart), IRON LUNGS (adrenaline fills 60 % faster and burns 6.4 s instead of
+   3.4 s), LONG STRIDE (+9 % pace, higher jump), THE LINE PAYS (+1500). Keys 1/2/3, A/D +
+   SPACE, or click; the world auto-picks after 7 s so you cannot stall; the run resumes with
+   the stage wave firing behind the pick. A DRAFT chip in the HUD lists what you bought.
+   `S.boon{loot2,mag,shield,adr,swift}` and `S.maxH` are reset in `startLevel`. This is the
+   first system in twenty-two rounds that lets a run be BUILT rather than handed to you.
+2. **THE CANYON HAWK — the first foe that attacks from the air.** Every previous enemy stood
+   on the deck. The hawk rides the slipstream at 3.5 m, picks the lane you are in, paints a
+   **pulsing red target ring on the planks for 0.55 s**, then dives. It cannot be blocked,
+   slid under or run around — you move sideways, or you **punch it out of the sky (+320,
+   better than anything standing on the planks)**. Body, head, beak, tail, two flapping
+   wings, a BackSide outline shell so it reads against a sunlit sky, a soft deck shadow that
+   scales with altitude, a spark trail on the dive and a dust puff on the pull-out.
+3. **THE WINDMILL CAR — the first obstacle that turns about a vertical axis.** Three iron
+   paddles (2.1 m tall, radius = the lane) sweep the deck on a mast with a gear head. The
+   mast is jumpable; the paddles are NOT — you can only cross on the **gap between blades**.
+   Collision is polar: the rider is transformed into the rotor's frame and each blade is
+   tested by radial reach and perpendicular offset. Adrenaline SHOTS the mill apart (+260).
+   Warned by hazard chevrons 2.6 m ahead and a painted turntable ring on the planks.
+4. **THREE NEW RUNS (22-24), campaign now 24 runs + endless:**
+   · 22 **Hawk Hollow** (1 900 m, dawn-jade) — introduces hawks, 30 % of wagons, cattle + trestle.
+   · 23 **The Mill Line** (2 150 m, jade dusk) — introduces windmills, 3 of every 11 wagons.
+   · 24 **The Long Draft** (2 600 m, ember night) — everything at once, hawks + mills + guns
+     + rotten decks, and it is sold as the draft run.
+   Endless took `wind` in its mix and a 16 % hawk chance.
+5. Menu now says **24 runs** and lists the DRAFT and the hawks/windmills in HOW A RUN GOES.
 
-### Iteration inside the round (found by looking at my own shots)
-- First triplanar pass used a 0.74-1.20 mottle range at 4 m tiles: every cliff turned into
-  **camouflage / mould blotches**. Mottle cut to 0.89-1.10 and the BEDS pushed up instead.
-- Second pass used one 4 m bed period with a 9-radian noise warp: the cliffs turned into
-  **bacon stripes**. Warp cut to 2.2 rad and a second slow 11 m bed frequency added on top, so
-  the courses are irregular rather than a stripe pattern.
-- `roughnessFactor` is not in scope at `<map_fragment>` — the bed/roughness link had to move to
-  `<roughnessmap_fragment>` or the whole rock shader failed to compile (four shader errors).
+### Verified with shot.mjs (zero console errors on every single shot)
+Menu; run 1 with W/A/D; the draft overlay (`#draft`) and a real pick (`Digit1` → the
+"DRAFTED · 1/4 IRON LUNGS" banner plus the DRAFT LUNGS chip); three bot runs of level 23 at
+56-61 fps; levels 22, 23 and 24 loaded and played; the lose panel; `#dump` shows `w` cars in
+the consist and the bot taking "PADDLED!" from a rotor.
 
-### Verified with shot.mjs (zero console errors on every shot)
-Menu; first 10 s of run 1 with W/A/D; a 26 s bot run of run 1 (dies at 432/820 m, **59-60 fps
-held throughout**, 9 480 points); level 4 on the new jade palette; the lose panel.
-
-### Still weak (round 23 starts here)
-- **THE BOT STILL DOES NOT FINISH RUN 1** (432/820 m this round, 535 last). Nobody has watched
-  a full run and the ironclad / cattle car are still unplayed by anything but `DBG.mk`. This is
-  still the biggest hole in the game and it is a GAMEPLAY hole, not an art hole.
-- **THE STRATA ARE STILL A TOUCH TOO GRAPHIC.** Two bed frequencies fixed the bacon stripes but
-  on the shaded cliff the courses are still regular enough to read as painted bands at 40 m.
-  The next step is a per-instance / per-region phase offset so no two stretches of cliff share
-  a bed pattern, and possibly breaking the bed line with a second noise on Z.
-- **THE RIDER IS STILL A RED BLOB FROM BEHIND.** The crimson shawl does its job (he is readable
-  on every palette) but at 20 m he is a hat, a red band and a cream sack. He needs a real
-  silhouette: narrower shoulders, a visible leg cycle, and the shawl broken up.
-- **THE LOOT BAG IS A GLOSSY ORANGE SPHERE** with a black outline. R19 darkened it and it is
-  still the most blown-out object on the deck at 15-25 m.
-- **THE PLAYER CLIPS THROUGH CRATE STACKS AT THE CURB.** A STACK car's crates sit in the lane
-  edge and the rider walks into them during warm-up instead of being pushed out.
-- **NO NEW VERB.** A boon draft at each STAGE break (+1 heart / double dyn / x2 loot value /
-  faster adrenaline) is still the obvious missing system; medals are still only shown, never
-  spent.
-- **THE FEED AND THE WORLD POP-UPS ARE STILL TWO SYSTEMS** saying the same thing, and the
-  "GO!" banner still lands over the vanishing point.
+### Still weak — round 24 starts here (honest)
+- **THE WINDMILL'S ON-SCREEN READ IS UNVERIFIED.** The collider is proved (the bot got
+  PADDLED!) and the consist dump proves `w` cars stream, but in eleven attempts at
+  screenshotting one I never caught it in frame — the streamer is random and every run died
+  or drafted first. **NEXT ROUND: make `#lvlN+wind` freeze the rider 12 m out and LOOK at it,
+  then judge the silhouette.** Do not trust that it reads.
+- **THE BOT STILL DOES NOT FINISH A RUN.** It died at 282 m on level 23 (three hearts gone:
+  a crate at 105 m, a paddle at 131 m, something at 226 m). Nobody has watched a full consist
+  end to end in twenty-three rounds. The draft now also interrupts the bot, so the failure
+  modes are less observable than they were.
+- **THE HAWK IS UNSEEN IN A CLEAN SHOT.** It exists (a dark shape over the deck in one shot)
+  but I have never captured it mid-dive with its target ring legible. Its wingspan may still
+  read as a blob at 30 m; the outline shell and warm palette were added blind.
+- **THE RIDER IS STILL A RED BLOB FROM BEHIND** — hat, crimson shawl, cream coat, no leg
+  cycle. Twenty-two rounds of note, zero progress; it needs a real rewrite, not a tweak.
+- **THE FIRST DRAFT LANDS EARLY** (warm-up + 60 m, so ~145 m on a long run and 275 m on run
+  1). With four drafts per run and a 1-3 minute run, the second and third breaks may crowd
+  the last third. Needs a playtest of the schedule.
+- **NO SOUND FOR THE NEW CONTENT.** The hawk has `warn` and `punch`, the mill has nothing of
+  its own — a windmill should have a rhythmic creak and a shudder as the paddles pass.
+- **THE FEED AND THE WORLD POP-UPS ARE STILL TWO SYSTEMS** and the banner still lands over
+  the vanishing point — now with a third overlay (the draft) competing for the same column.
+- **STRATA ARE STILL A TOUCH TOO GRAPHIC** at 40 m on the shaded cliff (per-region phase
+  offset still not done).

@@ -332,6 +332,9 @@ button.sm{font-size:15px;padding:8px 16px}
       <span id="adrbar"><i id="adrfill"></i></span><span class="v" id="adrV" style="font-size:11px">[C]</span></div>
     <div class="chip" id="bombChip" style="display:none"><span class="lbl">DYNO</span> <span class="v" id="bombV">×1</span> <span class="lbl">[E]</span></div>
     <div class="chip" id="warmChip" style="display:none;border-color:#8ad8ff;color:#d6f2ff;font-size:11px;padding:5px 9px">SAFE <span class="v" id="warmV">0 m</span></div>
+    <!-- ROUND 23: the boons drafted so far, so a run you half-remember still tells you
+         what you bought with it -->
+    <div class="chip" id="boonChip" style="display:none;font-size:11px;padding:5px 9px;gap:6px"></div>
   </div>
 </div>
 <div class="hud" id="right"><div id="scoreLbl">SCORE</div><div id="score">0</div>
@@ -377,9 +380,10 @@ button.sm{font-size:15px;padding:8px 16px}
       <div class="krow"><span class="ic" style="color:#8ad8ff">&#9889;</span> CLOSE! and AIR! fill your ADRENALINE</div>
       <div class="krow"><span class="ic" style="color:#8ad8ff">&#9889;</span> spend it: 3 s of double score, smashing through the wreck</div>
       <div class="krow"><span class="ic" style="color:#ffd166">&#9733;</span> WANTED RIDERS pay a 1500 bounty — swerve TOWARD them</div>
-      <div class="krow"><span class="ic" style="color:#ffd166">&#9650;</span> 4 STAGES fire part-way in</div>
+      <div class="krow"><span class="ic" style="color:#ffd166">&#9650;</span> 4 STAGES fire part-way in — each one deals <b>THE DRAFT</b>: pick a boon</div>
+      <div class="krow dim"><span class="ic" style="color:#ff9a6a">&#9650;</span> NEW: HAWKS dive from the sky &middot; WINDMILLS sweep the lane</div>
       <div class="krow"><span class="ic" style="color:#7ce38b">&#10004;</span> the first few hundred metres are a WARM-UP: hits cost nothing</div>
-      <div class="krow dim"><span class="ic">&infin;</span> 21 runs, then the endless LONG HAUL</div>
+      <div class="krow dim"><span class="ic">&infin;</span> <span id="runCount">24</span> runs, then the endless LONG HAUL</div>
     </div>
   </div>
   <div id="campBar"></div>
@@ -551,8 +555,24 @@ const LEVELS=[
   mix:['flat','cat','gun','rot','tank','pipe','break','band','coal','drum','cat','trestle'],night:1,
   foes:[['iron',0.45],['gunner',0.7],['thrower',0.9],['sharp',1]],
   tip:'NEW: IRONCLADS in riveted steel — a punch only rings off. STOMP or blow them up.'},
+ /* ---- ROUND 23: three new runs, each built around a NEW piece of content. The hawk is
+     the first foe that attacks from the air; the windmill is the first obstacle that turns
+     about a vertical axis and can only be crossed by timing a gap; and THE DRAFT — a boon
+     drafted at every stage break — now runs through the whole campaign. ---- */
+ {name:'Hawk Hollow',dist:1900,speed:25.0,loot:19,band:6,wind:0.8,halfW:2.35,pal:4,
+  mix:['flat','tank','pipe','crate','break','band','coal','cat','trestle'],night:0,hawk:0.3,
+  foes:[['bull',0.5],['sharp',1]],
+  tip:'NEW: HAWKS. A red ring on the planks is where it will land — MOVE, or punch it mid-air.'},
+ {name:'The Mill Line',dist:2150,speed:25.5,loot:21,band:7,wind:0.9,halfW:2.3,pal:8,
+  mix:['flat','wind','tank','wind','pipe','break','band','coal','crate','drum','wind'],night:1,
+  foes:[['sharp',0.5],['bull',0.8],['iron',1]],
+  tip:'NEW: WINDMILLS. Three paddles sweep the lane — cross on the gap, never on the blade.'},
+ {name:'The Long Draft',dist:2600,speed:27.0,loot:24,band:9,wind:1.1,halfW:2.1,pal:11,
+  mix:['flat','wind','cat','gun','rot','tank','pipe','break','band','coal','swing','trestle','drum'],night:1,
+  hawk:0.22,foes:[['gunner',0.34],['bull',0.6],['iron',0.82],['thrower',1]],
+  tip:'Everything at once — and every STAGE BREAK now offers a DRAFT: pick a boon, fast.'},
  // bonus mode: endless
- {name:'THE LONG HAUL',dist:99999,speed:20.0, loot:999,band:3, wind:0.6, halfW:2.6, mix:['flat','tank','pipe','crate','break','band','coal','oil','drum','box','trestle','swing','hole','gun','rot','cat'], night:1, sharp:1, endless:1,
+ {name:'THE LONG HAUL',dist:99999,speed:20.0, loot:999,band:3, wind:0.6, halfW:2.6, mix:['flat','tank','pipe','crate','break','band','coal','oil','drum','box','trestle','swing','hole','gun','rot','cat','wind'], night:1, sharp:1, endless:1, hawk:0.16,
   foes:[['sharp',0.26],['bull',0.5],['gunner',0.74],['iron',0.9],['thrower',1]], waves:1,
   tip:'ENDLESS with waves: every 400 m a modifier hits — double score, gales, a posse surge, iron rain.'}
 ];
@@ -2224,7 +2244,7 @@ const LUMP=new THREE.IcosahedronGeometry(1,2);
   LUMP.computeVertexNormals();})();
 const SLICKGEO=new THREE.CircleGeometry(2.5,18);
 function makeCar(kind,ci,plain){
-  const g=new THREE.Group();const obs=[],items=[],bands=[],drums=[],vents=[],swings=[],guns=[],rot=[],crit=[];
+  const g=new THREE.Group();const obs=[],items=[],bands=[],drums=[],vents=[],swings=[],guns=[],rot=[],crit=[],mills=[],air=[];
   let len=CAR_LEN,slick=null,ground=null,lip=null;
   if(kind==='break')len=CAR_LEN-6.2;
   /* ROUND 8 NEW CAR: 'hole' — the deck has been torn out. A 4 m rectangle of missing
@@ -2537,6 +2557,45 @@ function makeCar(kind,ci,plain){
     const o={kind:'swing',x:0,z:zc,hw:0.95,hd:1.0,y0:0,y1:1.9,ph:rnd(0,6.3),
       amax:clamp((halfW+0.25)/3.1,0.4,0.95),rl:ropeL+0.5,arm,sp:rnd(1.35,1.95)};
     swings.push(o);obs.push(o);
+  }else if(kind==='wind'){
+    /* ---- ROUND 23 NEW CAR: THE WINDMILL. Every obstacle in the game so far moves either
+       along the deck (steers, drums), on a pendulum (wrecks) or not at all. This one turns
+       about a vertical axis: three iron paddles sweep the whole lane like a clock hand and
+       the ONLY way through is the gap between them. You cannot jump it, you cannot slide
+       under it and you cannot run around it — you can only time it. The mast is jumpable,
+       the paddles are not. */
+    const zc=len*0.5,R=Math.min(halfW*1.02,3.05);
+    // warning chevrons well ahead so the timing gate is readable from 30 m
+    addBox(g,M.haz,halfW*2-0.3,0.14,0.44,0,0.04,zc-R-2.6,false);
+    addBox(g,M.haz,halfW*2-0.3,0.14,0.44,0,0.04,zc+R+2.2,false);
+    // a painted turntable ring on the planks: the disc you must cross
+    const ring2=new THREE.Mesh(new THREE.RingGeometry(R*0.94,R*1.0,28),M.haz);
+    ring2.rotation.x=-Math.PI/2;ring2.position.set(0,0.032,zc);ring2.renderOrder=1;g.add(ring2);
+    // the mast: a riveted iron post with a gear head. Thin enough to jump.
+    const mast=addBox(g,M.iron,0.26,2.3,0.26,0,1.15,zc,false);
+    addBox(g,M.rust,0.62,0.16,0.62,0,0.08,zc,false);
+    obs.push({kind:'mast',x:0,z:zc,hw:0.26,hd:0.26,y0:0,y1:1.06,spin:1});
+    const head=new THREE.Group();head.position.set(0,2.3,zc);g.add(head);
+    const gear=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.34,0.2,12),M.chain);
+    gear.castShadow=true;head.add(gear);
+    // the rotor: three paddles, each a rusty plate with a bright tip so the sweep reads
+    const rotor=new THREE.Group();rotor.position.set(0,-1.2,0);head.add(rotor);
+    for(let i=0;i<3;i++){
+      const a=i*Math.PI*2/3;
+      const bl=new THREE.Group();bl.rotation.y=-a;rotor.add(bl);
+      const p=addBox(bl,M.rust,0.13,2.12,R-0.3,(R-0.3)/2+0.24,0,false);
+      p.castShadow=true;
+      // a bold hazard block on the leading edge and a pale cap on top: the sweep of three
+      // bright arcs is the whole read on this obstacle, so it has to be loud
+      addBox(bl,M.haz,0.2,2.06,0.46,R-0.24,0,false);
+      addBox(bl,M.trim,0.19,0.14,R*0.62,R*0.52,1.02,false);
+      addBox(bl,M.iron,0.2,0.12,R*0.62,R*0.52,-1.02,false);
+    }
+    const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:SOFT,color:0xffb04a,
+      blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:0.3}));
+    gl.scale.setScalar(2.2);gl.position.set(0,2.3,0);g.add(gl);
+    mills.push({g:rotor,head,z:zc,R,th:rnd(0,6.28),sp:rnd(1.5,2.05)*(Math.random()<.5?-1:1),
+      alive:true,gl,tip:new THREE.Vector3()});
   }else if(kind==='gun'){
     /* ---- ROUND 13 NEW CAR: THE GUN CAR. A pintle-mounted automatic on the far deck.
        It spins up for a beat (muzzle glow + a red tracer line down the deck), then lays a
@@ -2710,7 +2769,7 @@ function makeCar(kind,ci,plain){
     }
   }
   g.userData.len=len;
-  return {grp:g,obs,items,bands,drums,vents,swings,guns,rot,crit,kind,len,ci,slick,ground,lip};
+  return {grp:g,obs,items,bands,drums,vents,swings,guns,rot,crit,mills,air,kind,len,ci,slick,ground,lip};
 }
 /* ==================== ROUND 18: THE CATTLE CAR ====================
    A stock car: slatted stalls down both edges, bedding hay on the planks, and a herd of
@@ -3001,6 +3060,171 @@ function makeBandit(etype){
   return g;
 }
 
+/* ================ ROUND 23 — NEW THREAT: THE CANYON HAWK ================
+   Every foe in twenty-two rounds stood ON the deck. The hawk is the first thing that
+   attacks from the air: it rides a thermal above the consist, picks the lane you are in,
+   paints a target ring on the planks for half a second and then drops. You cannot block
+   it, you cannot slide under it — you move sideways, or you punch it out of the sky. */
+const MHAWK=new THREE.MeshStandardMaterial({color:0x4a2a12,roughness:0.95,flatShading:true,
+  emissive:0x1a0a02,emissiveIntensity:0.6});
+const MHAWK2=new THREE.MeshStandardMaterial({color:0x8a5a26,roughness:0.9,flatShading:true});
+const MHAWK3=new THREE.MeshStandardMaterial({color:0xf2e2b4,roughness:0.7,flatShading:true});
+const HAWKG=new THREE.ConeGeometry(0.24,0.95,7);
+const HAWKWG=new THREE.BoxGeometry(0.82,0.06,0.34);
+const HAWKRING=new THREE.RingGeometry(0.55,1.05,20);
+function makeHawk(){
+  const g=new THREE.Group();
+  const b=new THREE.Mesh(HAWKG,MHAWK);b.rotation.x=Math.PI/2;b.castShadow=true;g.add(b);
+  const hd=new THREE.Mesh(new THREE.SphereGeometry(0.2,9,7),MHAWK3);hd.position.set(0,0.06,0.5);g.add(hd);
+  const bk=new THREE.Mesh(new THREE.ConeGeometry(0.07,0.22,6),MHAWK3);
+  bk.rotation.x=Math.PI/2;bk.position.set(0,0.03,0.68);g.add(bk);
+  const tl=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.05,0.44),MHAWK3);tl.position.z=-0.5;g.add(tl);
+  for(const s of [-1,1]){
+    const piv=new THREE.Group();piv.position.set(s*0.13,0.05,0.04);g.add(piv);
+    const w=new THREE.Mesh(HAWKWG,MHAWK2);w.position.x=s*0.43;piv.add(w);w.castShadow=true;
+    const tip=new THREE.Mesh(new THREE.BoxGeometry(0.26,0.05,0.24),MHAWK);
+    tip.position.set(s*0.86,0,-0.02);piv.add(tip);
+    g.userData['w'+s]=piv;
+  }
+  // a dark outline shell on the body: at 30 m against a sunlit sky a brown bird is a smudge
+  const ol=new THREE.Mesh(HAWKG,new THREE.MeshBasicMaterial({color:0x150b04,side:THREE.BackSide}));
+  ol.rotation.x=Math.PI/2;ol.scale.setScalar(1.22);g.add(ol);
+  const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:SOFT,color:0xff9a3a,
+    blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:0.0}));
+  gl.scale.setScalar(2.4);g.add(gl);g.userData.glow=gl;
+  return g;
+}
+function spawnHawk(c){
+  const g=makeHawk();
+  const shadow=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.5),
+    new THREE.MeshBasicMaterial({map:SOFT,color:0x140a04,transparent:true,opacity:0.42,depthWrite:false}));
+  shadow.rotation.x=-Math.PI/2;shadow.position.y=0.05;c.grp.add(shadow);
+  const ring=new THREE.Mesh(HAWKRING,new THREE.MeshBasicMaterial({color:0xff4a2a,
+    transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,fog:false}));
+  ring.rotation.x=-Math.PI/2;c.grp.add(ring);
+  const h={g,shadow,ring,alive:true,st:'hover',t:0,ph:rnd(0,6.3),
+    x:rnd(-halfW*0.5,halfW*0.5),y:3.6,z:c.len*0.5,tx:0,tz:0,vz:0};
+  g.position.set(h.x,h.y,h.z);c.grp.add(g);c.air.push(h);
+  return h;
+}
+function killHawk(h,c,how){
+  if(!h.alive)return;
+  h.alive=false;h.st='dead';h.g.visible=false;h.shadow.visible=false;h.ring.material.opacity=0;
+  const wz=c.z0+h.z;
+  addScore(how==='punch'?320:180,h.x,h.y-0.4,wz,(how==='punch'?'HAWK DOWN':'MISS')+' +'+(how==='punch'?320:180),'#ffb060');
+  S.combo++;S.comboT=4.2;adrAdd(0.12);
+  burst(SPARK,h.x,h.y,wz,22,{s0:2,s1:8,u0:0,u1:6,r:0.09,z0:0.09,z1:0.2,l0:0.3,l1:0.7,g:6,d:0.6,cols:[C2,C3,C1]});
+  burst(DUST,h.x,h.y,wz,10,{s0:0.6,s1:2.6,u0:0,u1:2,r:0.2,z0:0.2,z1:0.4,l0:0.4,l1:0.8,g:1,d:1.6,cols:[C4,C3]});
+  sfx('punch');
+}
+function updateAir(dt){
+  for(const c of cars){
+    for(const h of c.air){
+      if(!h.alive)continue;
+      const wz=c.z0+h.z;
+      h.t+=dt;
+      if(h.st==='hover'){
+        h.ph+=dt*2.1;
+        h.x=Math.sin(h.ph)*halfW*0.72;
+        h.y=3.5+Math.sin(h.ph*1.6)*0.3;
+        h.z+=Math.cos(h.ph)*0.9*dt;
+        h.g.rotation.z=Math.sin(h.ph*2.1)*0.3;
+        const fl=Math.sin(S.t*13+h.ph)*0.55;
+        if(h.g.userData.w1)h.g.userData.w1.rotation.z=fl;
+        if(h.g.userData['w-1'])h.g.userData['w-1'].rotation.z=-fl;
+        h.g.userData.glow.material.opacity=0;
+        if(wz-P.z<34&&wz-P.z>4&&h.t>1.1){
+          h.st='wind';h.t=0;h.tx=clamp(P.x,-halfW*0.7,halfW*0.7);
+          h.tz=clamp(P.z+9-c.z0,1,c.len-1);h.ring.material.opacity=0.5;
+          sfx('warn');
+        }
+      }else if(h.st==='wind'){
+        h.x=lerp(h.x,h.tx,1-Math.exp(-dt/0.18));
+        h.y=lerp(h.y,3.0,1-Math.exp(-dt/0.2));
+        h.z=lerp(h.z,h.tz,1-Math.exp(-dt/0.3));
+        const k=clamp(h.t/0.55,0,1);
+        h.ring.position.set(h.tx,0.06,h.tz);
+        h.ring.scale.setScalar(1.5-k*0.6);
+        h.ring.material.opacity=0.28+Math.abs(Math.sin(h.t*26))*0.55;
+        h.g.userData.glow.material.opacity=0.25+k*0.5;
+        const fl=Math.sin(S.t*26)*0.8;
+        if(h.g.userData.w1)h.g.userData.w1.rotation.z=fl;
+        if(h.g.userData['w-1'])h.g.userData['w-1'].rotation.z=-fl;
+        if(h.t>0.55){h.st='dive';h.t=0;h.ring.material.opacity=0;}
+      }else if(h.st==='dive'){
+        const ty=0.85;
+        h.y=Math.max(ty,h.y-14*dt);
+        h.x=lerp(h.x,h.tx,1-Math.exp(-dt/0.1));
+        h.z=lerp(h.z,h.tz,1-Math.exp(-dt/0.1));
+        h.g.rotation.z=lerp(h.g.rotation.z,0,1-Math.exp(-dt/0.1));
+        h.g.rotation.x=-0.8;
+        if(Math.random()<dt*30)SPARK.spawn(h.x,h.y,wz,rnd(-1,1),rnd(-1,0),rnd(-2,0),C3,0.1,rnd(.12,.3),0,0.5);
+        if(P.inv<=0&&h.y<2.2&&Math.abs(h.x-P.x)<1.15&&Math.abs(h.z+ (c.z0) -P.z)<1.25&&P.y<1.9){
+          hurt('TALONED!');killHawk(h,c,'hit');if(S.mode!=='play')return;continue;
+        }
+        if(h.y<=ty+0.05&&h.t>0.12){
+          h.st='away';h.t=0;
+          burst(DUST,h.x,0.2,wz,10,{s0:0.8,s1:3,u0:0.4,u1:2,r:0.2,z0:0.2,z1:0.4,l0:0.3,l1:0.7,g:1.4,d:1.4,cols:[C4,C3]});
+        }
+      }else{ // away
+        h.y+=7*dt;h.z+=6*dt;
+        h.g.rotation.x=lerp(h.g.rotation.x,0,1-Math.exp(-dt/0.2));
+        const fl=Math.sin(S.t*18)*0.9;
+        if(h.g.userData.w1)h.g.userData.w1.rotation.z=fl;
+        if(h.g.userData['w-1'])h.g.userData['w-1'].rotation.z=-fl;
+        if(h.y>11||wz-P.z<-8){h.alive=false;h.g.visible=false;}
+      }
+      if(h.alive){
+        h.g.position.set(h.x,h.y,h.z);
+        // the bird always faces down the train: the rider comes at it from behind
+        h.g.rotation.y=h.st==='away'?0:Math.PI;
+        h.shadow.position.set(h.x,0.05,h.z);
+        const k=clamp(1-(h.y-0.85)/3.4,0.15,1);
+        h.shadow.scale.setScalar(0.6+k*0.9);
+        h.shadow.material.opacity=0.1+k*0.32;
+      }
+    }
+  }
+}
+/* ============ ROUND 23 — NEW OBSTACLE: THE WINDMILL ROTOR ============
+   Three paddles turn about a vertical axis and sweep the whole lane. The test is
+   polar: put the rider in the rotor's frame and ask whether a paddle covers him. */
+function updateMills(dt){
+  for(const c of cars){
+    for(const m of c.mills){
+      if(!m.alive)continue;
+      m.th+=dt*m.sp;m.g.rotation.y=m.th;
+      m.head.rotation.y=m.th*0.5;
+      const wz=c.z0+m.z;
+      if(Math.abs(wz-P.z)>m.R+3)continue;
+      const px=P.x,pz=P.z-wz;
+      const cs=Math.cos(m.th),sn=Math.sin(m.th);
+      const lx=px*cs-pz*sn,lz=px*sn+pz*cs;
+      for(let i=0;i<3;i++){
+        const a=i*2.0944;
+        const ca=Math.cos(a),sa=Math.sin(a);
+        const bx=lx*ca+lz*sa,bz=-lx*sa+lz*ca;
+        if(bx>0.2&&bx<m.R&&Math.abs(bz)<0.46&&P.y<1.95){
+          if(S.adrT>0){
+            m.alive=false;m.sp=0;m.g.rotation.x=0.35;
+            addScore(260,0,1.6,wz,'MILL SHOT +260','#8ad8ff');
+            burst(SPARK,px,1.2,wz,26,{s0:2,s1:9,u0:0.5,u1:6,r:0.12,z0:0.1,z1:0.26,l0:0.3,l1:0.7,g:8,d:0.7,cols:[C7,C3,C1]});
+            ring(px,wz,3.0,0.5,0x8ad8ff,0.3);
+            S.combo++;S.comboT=4.2;S.shake=Math.min(1.1,S.shake+0.36);S.hitstop=0.03;sfx('boom');
+            continue;
+          }
+          if(P.inv<=0){
+            m.sp*=0.35;                      // the paddles bite and slow, so you are not chewed
+            hurt('PADDLED!');
+            if(S.mode!=='play')return;
+          }
+          break;
+        }
+      }
+    }
+  }
+}
+
 /* ============================ PLAYER ============================ */
 const P={grp:new THREE.Group(),x:0,y:0,z:6,vx:0,vy:0,grounded:true,slide:0,punch:0,inv:0,face:0,
   coyote:0,jumpBuf:0,squash:0,stretch:0,airT:0};
@@ -3149,6 +3373,8 @@ function startLevel(i){
   Object.assign(S,{hearts:3,loot:0,got:0,down:0,score:0,combo:0,comboT:0,dist:0,rearZ:-34,rearGap:38,
     hitstop:0,shake:0,wind:0,windT:rnd(3,6),windDir:1,windOn:0,run:0,t:0,fell:0,time:0,danger:0,
     bombs:1,spd:L.speed,oilRoll:0,onOil:0,peak:0,ts:1,starN:0,dare:0,clean:true,
+    /* ROUND 23: boons drafted at the stage breaks, and the heart tank they can raise */
+    boon:{loot2:0,mag:0,shield:0,adr:0,swift:0},maxH:3,draft:null,
     warm:warmMetres(i),
     mScore:1,wave:'',waveC:'#ffd166',waveT:L.waves?8:0,stage:0,red:0,rank:'',best0:save.best[i]||0,
     stageD:null,
@@ -3158,6 +3384,7 @@ function startLevel(i){
     bountyN:L.endless?4:(i<4?2:3),bounty:0,bountyPlaced:0,bCount:0,bNext:2,
     bSpacing:L.endless?7:Math.max(4,Math.round((L.dist/PITCH)/(L.endless?4:(i<4?2:3))+1))});
   const wc=$('waveChip');if(wc)wc.style.display='none';
+  closeDraft();updateBoonChip();
   $('cleanChip').className='chip';
   $('cleanChip').style.display='inline-flex';
   $('downChip').style.display='none';
@@ -3291,6 +3518,13 @@ function spawnAhead(force){
         if(bb){S.bountyPlaced++;markWanted(bb);}
       }
     }
+    /* ROUND 23 — THE HAWK. A run can carry `hawk` (chance per wagon). The bird rides the
+       slipstream above the consist and dives at whatever lane you are in, so the safest
+       place to stand is never the same place twice. */
+    if(!isLast&&L.hawk&&ci>3&&Math.random()<L.hawk&&c.kind!=='box'){
+      const n=(L.hawk>0.3&&Math.random()<0.4)?2:1;
+      for(let i=0;i<n;i++)spawnHawk(c);
+    }
     scene.add(c.grp);cars.push(c);
   }
   for(let i=cars.length-1;i>=0;i--){
@@ -3335,7 +3569,7 @@ function setMode(m){
   S.mode=m;
   // a pop-up that was still alive when the run ended used to print "CAUGHT BY THE DUST"
   // straight across the results panel title
-  if(m!=='play'){for(const p of feed)p.d.remove();feed.length=0;BQ.length=0;}
+  if(m!=='play'){for(const p of feed)p.d.remove();feed.length=0;BQ.length=0;closeDraft();}
   $('start').classList.toggle('hidden',m!=='menu');
   $('levels').classList.toggle('hidden',m!=='levels');
   $('pause').classList.toggle('hidden',m!=='pause');
@@ -3449,8 +3683,10 @@ function addScore(n,x,y,z,txt,col){
 }
 function updateHUD(){
   const L=S.lvl;
-  $('hearts').innerHTML='&#9829;'.repeat(Math.max(0,S.hearts))+'<span style="color:#5c3a22">'+
-    '&#9829;'.repeat(Math.max(0,3-S.hearts))+'</span>';
+  const mh=Math.max(3,S.maxH||3);
+  $('hearts').innerHTML='&#9829;'.repeat(Math.max(0,Math.min(mh,S.hearts)))+
+    '<span style="color:#5c3a22">'+
+    '&#9829;'.repeat(Math.max(0,mh-Math.min(mh,S.hearts)))+'</span>';
   $('lootV').textContent=L.endless?('×'+S.loot):(S.loot+'/'+L.loot);
   $('lootChip').classList.toggle('done',!L.endless&&S.loot>=L.loot);
   $('downV').textContent=S.down;
@@ -3734,6 +3970,16 @@ const K={};
 addEventListener('keydown',e=>{
   const k=e.key.length===1?e.key.toLowerCase():e.key;K[k]=true;
   if(k===' ')e.preventDefault();
+  if(S.mode==='play'&&S.draft){
+    /* ROUND 23: while the draft is open the world is at 5 % speed and the only thing the
+       rider is doing is choosing. 1/2/3 take a card, A/D walk the selection, SPACE takes it. */
+    if(k==='1'||k==='2'||k==='3')pickDraft(+k-1);
+    else if(k==='a'||k==='ArrowLeft'){S.draft.sel=(S.draft.sel+2)%3;markDraft();sfx('ui');}
+    else if(k==='d'||k==='ArrowRight'){S.draft.sel=(S.draft.sel+1)%3;markDraft();sfx('ui');}
+    else if(k===' '||k==='Enter')pickDraft(S.draft.sel);
+    else if(k==='r')startLevel(S.li);
+    return;
+  }
   if(S.mode==='play'){
     if(k==='r'){startLevel(S.li);}
     if(k==='f')doPunch();
@@ -3814,7 +4060,7 @@ $('bPMenu').onclick=()=>{sfx('ui');setMode('menu');};
 
 /* ============================ ACTIONS ============================ */
 function doJump(){
-  P.vy=11.2;P.grounded=false;P.coyote=0;P.slide=0;P.stretch=0.22;sfx('jump');
+  P.vy=11.2*((S.boon&&S.boon.swift)?1.09:1);P.grounded=false;P.coyote=0;P.slide=0;P.stretch=0.22;sfx('jump');
   // a kicked-up ring of dust plus a fast ground puff: the deck answers every jump
   burst(DUST,P.x,0.1,P.z,14,{s0:1.2,s1:4.2,u0:0.2,u1:1.6,r:0.25,z0:0.25,z1:0.6,l0:0.35,l1:0.65,g:1.6,d:1.6,cols:[C4,C3]});
   burst(SPARK,P.x,0.25,P.z,7,{s0:1,s1:3,u0:0,u1:1.2,r:0.15,z0:0.05,z1:0.13,l0:0.18,l1:0.32,g:5,d:1,cols:[C9,C3]});
@@ -3878,6 +4124,15 @@ function doPunch(){
       takedown(b,c,wx,wz);hit=true;
     }
   }
+  /* ROUND 23: swat the hawk out of the air. This is the only thing that kills it and it
+     has to be a punch — the bird is above head height, so it is a timed swing, not a
+     stomp, and it pays better than anything standing on the planks. */
+  if(!hit)for(const c of cars)for(const h of c.air){
+    if(!h.alive||h.st==='away'||h.st==='dead')continue;
+    if(Math.abs(c.z0+h.z-P.z)<2.6&&Math.abs(h.x-P.x)<1.9&&h.y<2.9){
+      killHawk(h,c,'punch');hit=true;
+    }
+  }
   /* ROUND 13: a well-placed punch knocks a gunner off his mount. */
   if(!hit)for(const c of cars)for(const gn of c.guns){
     if(!gn.alive)continue;
@@ -3924,7 +4179,7 @@ function doPunch(){
 function adrAdd(n){
   if(S.mode!=='play'||S.adrT>0)return;
   const was=S.adr||0;
-  S.adr=clamp(was+n,0,1);
+  S.adr=clamp(was+n*((S.boon&&S.boon.adr)?1.6:1),0,1);
   if(was<0.5&&S.adr>=0.5){
     sfx('star');
     waveBanner('ADRENALINE READY','#8ad8ff','PRESS C — BLUR THROUGH THE WRECK');
@@ -3935,7 +4190,7 @@ function adrBurst(){
   if(S.mode!=='play')return;
   if(S.adrT>0)return;
   if((S.adr||0)<0.5){popText(P.x,2.6,P.z,'NOT READY','#ff9d7a');return;}
-  S.adr=0;S.adrT=3.4;S.mScore=2;
+  S.adr=0;S.adrT=S.boon&&S.boon.adr?6.4:3.4;S.mScore=2;
   sfx('adr');
   waveBanner('ADRENALINE','#8ad8ff','DOUBLE SCORE · SMASH EVERYTHING');
   popText(P.x,2.9,P.z,'ADRENALINE!','#8ad8ff');
@@ -4061,6 +4316,19 @@ function recoverFall(){
 }
 function hurt(reason){
   if(P.inv>0||S.mode!=='play')return;
+  /* ROUND 23: the STEEL PLATE boon eats one hit outright — a full block, no heart, and the
+     plate is spent. Without it a drafted run had no way to spend the boon under pressure. */
+  if(S.boon&&S.boon.shield>0&&S.warm<=0){
+    S.boon.shield--;P.inv=1.5;S.combo++;S.comboT=4.2;
+    addScore(120,P.x,2.4,P.z+2,'PLATE HELD +120','#cfe4ff');
+    popText(P.x,2.8,P.z,'PLATE!','#cfe4ff');
+    burst(SPARK,P.x,1.2,P.z,24,{s0:2,s1:8,u0:0.5,u1:5,r:0.1,z0:0.08,z1:0.22,l0:0.3,l1:0.7,g:9,d:0.6,cols:[C7,C3,C1]});
+    ring(P.x,P.z,2.6,0.5,0xcfe4ff,0.28);
+    S.shake=Math.min(1,S.shake+0.4);S.hitstop=0.05;sfx('clang');
+    rollT=rnd(-0.04,0.04);
+    updateHUD();updateBoonChip();
+    return;
+  }
   if(S.warm>0){
     S.warm=Math.max(0,S.warm-40);
     S.combo=0;P.inv=1.1;S.shake=Math.min(1,S.shake+0.4);
@@ -4405,6 +4673,9 @@ function frame(now){
   if(S.hitstop>0){S.hitstop-=dt;renderFrame();return;}
   // near-miss / air-trick bullet time: the world eases off for a tenth of a second
   S.ts=lerp(S.ts||1,1,1-Math.pow(0.0009,dt));
+  // ROUND 23: THE DRAFT. The world drops to 5 % speed while the cards are up — slow enough
+  // to read three lines, fast enough that you cannot idle forever while the dust closes.
+  if(S.draft&&S.mode==='play'){S.ts=0.05;S.draft.t+=dt;if(S.draft.t>7)pickDraft(S.draft.sel);}
   if(S.mode==='play')update(dt*(S.ts||1));
   else if(S.mode!=='pause')updateIdle(dt);
   shake(dt);
@@ -4426,7 +4697,7 @@ function frame(now){
   /* ROUND 10: the crane only knew about `obs`, so a water tank or a boxcar body that the
      lens was standing inside of filled the bottom half of the frame with a teal slab and
      hid the rider. Whole-car silhouettes are now part of the same test. */
-  const CAR_TALL={tank:1.45,box:2.55,coal:1.5,drum:1.25};
+  const CAR_TALL={tank:1.45,box:2.55,coal:1.5,drum:1.25,wind:1.7};
   for(const c of cars){
     const ct=CAR_TALL[c.kind];
     if(ct){
@@ -4724,6 +4995,105 @@ function clearStage(){
   if(S.mScore>1)S.mScore=1;
   S.red=0;S.wave='';
 }
+/* ============ ROUND 23 — THE DRAFT: a boon picked at every stage break ============
+   Twenty-two rounds of "collect things, dodge things" with no way to BUILD a run. The
+   score gates and the medals were shown and never spent. Now every stage break stops the
+   world to a crawl and deals three cards; you take one and carry it to the gate. It is
+   the difference between twenty-one identical runs and twenty-one different ones. */
+const BOONS=[
+ {id:'heart',n:'PATCH YOU UP',d:'A heart back, and the tank holds FIVE.',c:'#ff8f8f',
+  f(){S.maxH=Math.min(5,(S.maxH||3)+1);S.hearts=Math.min(S.maxH,S.hearts+1);}},
+ {id:'dyn',n:'DEEP POCKETS',d:'+2 sticks of dynamite, right now.',c:'#ffb060',
+  f(){S.bombs=Math.min(5,(S.bombs||0)+2);}},
+ {id:'loot',n:'MARKED BAGS',d:'Loot bags pay DOUBLE to the gate.',c:'#ffd166',
+  f(){S.boon.loot2=1;}},
+ {id:'mag',n:'LODDEN HAND',d:'Loot and gold are drawn to your hand.',c:'#8ad8ff',
+  f(){S.boon.mag=1;}},
+ {id:'vest',n:'STEEL PLATE',d:'Eats the next hit that would cost a heart.',c:'#cfe4ff',
+  f(){S.boon.shield++;}},
+ {id:'lung',n:'IRON LUNGS',d:'Adrenaline fills 60% faster, burns 2× longer.',c:'#9fe4ff',
+  f(){S.boon.adr=1;}},
+ {id:'stride',n:'LONG STRIDE',d:'+9% pace and a higher jump, all run.',c:'#7ce38b',
+  f(){S.boon.swift=1;}},
+ {id:'pay',n:'THE LINE PAYS',d:'+1500 straight onto the scorecard.',c:'#ffe08a',
+  f(){S.score+=1500;}},
+];
+const BOONTAG={heart:'♥ HEART',dyn:'DYNO',loot:'×2 LOOT',mag:'MAGNET',vest:'PLATE',
+  lung:'LUNGS',stride:'STRIDE',pay:'PAID'};
+function openDraft(cb){
+  if(S.draft)return;
+  const pool=BOONS.slice();
+  for(let i=pool.length-1;i>0;i--){const j=rndi(0,i);const t=pool[i];pool[i]=pool[j];pool[j]=t;}
+  const opts=pool.slice(0,3);
+  S.draft={opts,cb,t:0,sel:0};
+  let el=$('draft');
+  if(!el){
+    el=document.createElement('div');el.id='draft';
+    el.style.cssText='position:fixed;inset:0;z-index:40;display:none;align-items:center;'+
+      'justify-content:center;flex-direction:column;gap:14px;'+
+      'background:radial-gradient(circle at 50% 45%,rgba(10,4,1,.55),rgba(6,3,1,.88));'+
+      'backdrop-filter:blur(2px);font-family:Verdana,sans-serif;';
+    document.body.appendChild(el);
+    el.addEventListener('click',e=>{
+      const c=e.target.closest?e.target.closest('.dcard'):null;
+      if(c)pickDraft(+c.dataset.i);
+    });
+  }
+  el.style.display='flex';
+  el.innerHTML='<div style="text-align:center">'+
+    '<div style="font-size:12px;letter-spacing:8px;color:#c9a06a">STAGE BREAK &middot; THE TRAIN IS STILL MOVING</div>'+
+    '<div style="font-size:34px;font-weight:bold;letter-spacing:5px;color:#ffd166;'+
+      'text-shadow:0 3px 0 #4a1a00,0 0 18px rgba(0,0,0,.9)">THE DRAFT</div>'+
+    '<div style="font-size:12.5px;color:#e0c9a4;margin-top:2px">1 / 2 / 3 &nbsp;&middot;&nbsp; or A D then SPACE &nbsp;&middot;&nbsp; or click a card</div></div>'+
+    '<div style="display:flex;gap:16px">'+opts.map((b,i)=>
+      '<div class="dcard" data-i="'+i+'" style="width:212px;padding:16px 14px 15px;cursor:pointer;'+
+      'border-radius:12px;background:linear-gradient(rgba(26,12,4,.95),rgba(46,22,7,.92));'+
+      'border:2px solid rgba(255,196,110,.35);box-shadow:0 10px 26px rgba(0,0,0,.6);text-align:center;'+
+      'transition:transform .12s,border-color .12s">'+
+      '<div style="font-size:11px;letter-spacing:5px;color:#a8865a">CARD '+(i+1)+'</div>'+
+      '<div style="font-size:17px;font-weight:bold;letter-spacing:1.5px;margin:7px 0 8px;color:'+b.c+'">'+b.n+'</div>'+
+      '<div style="font-size:12.5px;line-height:1.45;color:#e6d3b2">'+b.d+'</div></div>').join('')+'</div>';
+  markDraft();
+  sfx('star');
+  $('goldflash').style.opacity=0.2;setTimeout(()=>{$('goldflash').style.opacity=0;},140);
+}
+function markDraft(){
+  if(!S.draft)return;
+  const el=$('draft');if(!el)return;
+  const cs=el.querySelectorAll('.dcard');
+  for(let i=0;i<cs.length;i++){
+    const on=i===S.draft.sel;
+    cs[i].style.transform=on?'translateY(-6px) scale(1.04)':'none';
+    cs[i].style.borderColor=on?'#ffd166':'rgba(255,196,110,.35)';
+    cs[i].style.boxShadow=on?'0 14px 34px rgba(0,0,0,.7),0 0 22px rgba(255,196,110,.35)':'0 10px 26px rgba(0,0,0,.6)';
+  }
+}
+function pickDraft(i){
+  if(!S.draft)return;
+  const b=S.draft.opts[i];if(!b)return;
+  const cb=S.draft.cb;
+  S.draft=null;
+  const el=$('draft');if(el)el.style.display='none';
+  sfx('gold');
+  b.f();
+  waveBanner(b.n,b.c,'DRAFTED  ·  '+S.stage+'/'+(S.stageD?S.stageD.length:4));
+  popText(P.x,3.0,P.z+3,b.n+'!','#ffd166');
+  burst(SPARK,P.x,2.2,P.z+1,26,{s0:2,s1:8,u0:0.5,u1:6,r:0.12,z0:0.1,z1:0.26,l0:0.4,l1:0.9,g:6,d:0.7,cols:[C1,C3,C2]});
+  ring(P.x,P.z,3.0,0.5,0xffd166,0.3);
+  S.shake=Math.min(1.1,S.shake+0.26);
+  updateHUD();updateBoonChip();
+  if(cb)cb();
+}
+function closeDraft(){if(S.draft){S.draft=null;const el=$('draft');if(el)el.style.display='none';}}
+function updateBoonChip(){
+  const c=$('boonChip');if(!c)return;
+  const b=S.boon;if(!b){c.style.display='none';return;}
+  const t=[];
+  if(b.loot2)t.push('×2 LOOT');if(b.mag)t.push('MAGNET');
+  if(b.shield)t.push('PLATE×'+b.shield);if(b.adr)t.push('LUNGS');if(b.swift)t.push('STRIDE');
+  if(!t.length){c.style.display='none';return;}
+  c.style.display='flex';c.innerHTML='<span class="lbl" style="color:#ffd166">DRAFT</span> '+t.join(' · ');
+}
 function updateWaves(dt){
   const L=S.lvl;
   if(S.waveT>0){S.waveT-=dt;if(S.waveT<=0)clearStage();}
@@ -4742,8 +5112,10 @@ function updateWaves(dt){
   {let d=S.stBase||200,n=0;while(d<=L.dist-30&&n<6){S.stageD[n++]=d;d+=Math.max(90,(L.dist-(S.stBase||200))/4);}}
   if(S.stNext<=L.dist-30&&S.dist>=S.stNext){
     S.stage++;
-    fireStage(WAVES[(S.stage-1)%WAVES.length],'STAGE '+S.stage);
     S.stNext+=Math.max(90,(L.dist-S.stBase)/4);
+    /* ROUND 23: the stage break is now a DRAFT. The wave still fires, but only after the
+       rider has chosen his boon — so every run is built, not handed to you. */
+    openDraft(()=>fireStage(WAVES[(S.stage-1)%WAVES.length],'STAGE '+S.stage));
   }
 }
 /* ===== ROUND 15 — A BOT THAT ACTUALLY PLAYS THE GAME =====
@@ -4755,6 +5127,9 @@ function updateWaves(dt){
 function autoPilot(){
   K.w=K.a=K.d=K.s=K['Shift']=false;
   if(S.mode!=='play')return;
+  /* ROUND 23: the bot has to be able to survive the draft it triggers itself — it reads the
+     cards for half a second of real time and then takes one. */
+  if(S.draft){if(S.draft.t>0.55)pickDraft(rndi(0,2));return;}
   let tx=P.x,needJump=false,needSlide=false,punch=false,brake=false;
   // ---- hazards: jump the low ones, go under the pipes, step around the tall stacks
   for(const c of cars){
@@ -4802,6 +5177,22 @@ function autoPilot(){
         if(b.wanted||d<2.2){tx=b.x;punch=d<2.4;}else tx=b.x+(b.x>=0?-1:1)*2.6;
       }
     }
+    /* ROUND 23: the bot reads the windmill — it brakes for the disc so a blade is never
+       on it when it crosses — and steps out of the hawk's target ring. */
+    for(const m of c.mills){
+      if(!m.alive)continue;
+      const d=c.z0+m.z-P.z;
+      if(d>2&&d<13)K.s=true;
+      if(d>-2&&d<2&&Math.random()<0.5)K.s=false;
+    }
+    for(const h of c.air){
+      if(!h.alive)continue;
+      if(h.st==='wind'||h.st==='dive'){
+        const d=c.z0+h.tz-P.z;
+        if(d<14&&Math.abs(h.tx-P.x)<2.2)tx=h.tx+(h.tx>=0?-1:1)*2.6;
+        if(d<4&&Math.abs(h.x-P.x)<2.0&&h.y<3.0)punch=true;
+      }
+    }
     for(const it of c.items){
       if(it.taken)continue;
       const wz=c.z0+it.z,d=wz-P.z;
@@ -4836,6 +5227,7 @@ function update(dt){
   ax=clamp(ax,-1,1);
   const sprint=!!(K.w||K.ArrowUp)||!!PAD.sprint,brake=!!(K.s||K.ArrowDown)||!!PAD.brake;
   let pace=sprint?1.32:(brake?0.6:1);
+  if(S.boon&&S.boon.swift)pace*=1.09;   // ROUND 23: LONG STRIDE
   /* ROUND 13: ADRENALINE. The meter drains over the burst; while it runs the rider is
      faster than a full sprint and every score is doubled. */
   if(S.adrT>0){
@@ -5188,6 +5580,8 @@ function update(dt){
   updateGrens(dt);
   updateGuns(dt);
   updateRot(dt);
+  updateMills(dt);
+  updateAir(dt);
   // ---- steam vents: telegraph, blast, recover. Time it or take the other lane.
   for(const c of cars){
     for(const v of c.vents){
@@ -5371,6 +5765,14 @@ function update(dt){
     it.mesh.position.y=it.y+Math.sin(S.t*3+it.ph)*0.14;
     it.mesh.rotation.y+=dt*2.2;
     const wz=c.z0+it.z,dx=P.x-it.x,dz=P.z-wz;
+    /* ROUND 23: LODDEN HAND — a drafted boon that drags loose loot across the planks toward
+       the rider, so a bag in the next wagon is still worth a detour. */
+    if(S.boon&&S.boon.mag&&!it.taken&&dz>0&&dz<11&&Math.abs(it.x-P.x)<3.4){
+      const k2=1-Math.exp(-dt/0.16);
+      it.x=lerp(it.x,P.x,k2);
+      it.z=lerp(it.z,clamp(P.z-c.z0,0.4,c.len-0.4),k2*0.6);
+      it.mesh.position.x=it.x;it.mesh.position.z=it.z;
+    }
     // the beacon fades out as it whooshes past so it never smears across the lens
     /* ROUND 12: the fade started only 3 m out, so a bag the rider was about to collect sat
        a metre from the lens with a full-strength halo on it — a huge additive disc that
@@ -5383,7 +5785,7 @@ function update(dt){
     if(dx*dx+dz*dz<1.5&&Math.abs(P.y+0.9-it.y)<1.5){
       it.taken=true;c.grp.remove(it.mesh);
       if(it.kind==='whisky'){
-        S.hearts=Math.min(4,S.hearts+1);
+        S.hearts=Math.min(S.maxH||4,S.hearts+1);
         addScore(80,it.x,it.y+0.6,wz,'WHISKEY  +1 HEART','#7dffc0');
         sfx('heal');
         burst(SPARK,it.x,it.y,wz,18,{s0:1,s1:5,u0:0.5,u1:4,r:0.1,z0:0.1,z1:0.24,l0:0.4,l1:0.8,g:5,d:0.6,cols:[C6,C3]});
@@ -5402,8 +5804,10 @@ function update(dt){
       }else{
         S.loot++;S.got=S.loot;S.combo++;S.comboT=4.2;adrAdd(0.07);
         /* ROUND 22: an unlabelled "+120" pill in the corner told the player nothing about
-           what he had just done — every other pickup names itself. */
-        addScore(120*comboMult(),it.x,it.y+0.6,wz,'LOOT +'+(120*comboMult()),'#ffd9a0');
+           what he had just done — every other pickup names itself.
+           ROUND 23: MARKED BAGS (a drafted boon) doubles this. */
+        const lv=120*(S.boon&&S.boon.loot2?2:1);
+        addScore(lv*comboMult(),it.x,it.y+0.6,wz,'LOOT +'+(lv*comboMult()),'#ffd9a0');
         sfx('lootC');
         burst(SPARK,it.x,it.y,wz,14,{s0:1.5,s1:5,u0:0.5,u1:4,r:0.1,z0:0.1,z1:0.24,l0:0.4,l1:0.8,g:7,d:0.5,cols:[C1,C3]});
         if(S.loot===L.loot){showHint('Loot quota met — now reach the gate!');popText(P.x,2.6,P.z+3,'QUOTA MET!','#7ce38b');}
@@ -5720,6 +6124,7 @@ setInterval(()=>{fpsNow=fpsN;fpsN=0;},1000);
   else if(h.indexOf('win')>=0){setTimeout(()=>{startLevel(0);setTimeout(()=>{S.loot=S.lvl.loot;endPanel(true);},400);},120);}
   else if(h.indexOf('dump')>=0){setTimeout(()=>window.DBG.dump(),2500);}
   if(h.indexOf('dump')>=0)setTimeout(()=>window.DBG.dump(),2500);
+  else if(h.indexOf('draft')>=0){setTimeout(()=>{startLevel(0);setTimeout(()=>openDraft(()=>{}),900);},120);}
   else if(h.indexOf('lose')>=0){setTimeout(()=>{startLevel(0);setTimeout(()=>{S.hearts=0;endPanel(false);},400);},120);}
   else setMode('menu');
 })();
