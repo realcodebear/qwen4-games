@@ -3,92 +3,110 @@
 Toy-plastic sumo with bumper cars. One self-contained file: `games/bumper/index.html`
 (three r187 + RoomEnvironment / RoundedBoxGeometry / post-processing).
 
-## Round 15 — FULL PLAYTHROUGH POLISH: the camera was the game
+## Round 16 — BUGS, CONTROLS, CAMERA AND GAME FEEL
 
-Briefed as **full playthrough polish: menu → play → win/lose → restart, zero console
-errors, steady 60 fps, every rough edge fixed.** I shot the menu, the countdown, ten
-seconds of driving in cup 1, a mid-fight pile-up, two KOs, the KO stamps, the pause
-panel, the lose panel, and read every PNG as a harsh reviewer. The verdict: the game
-plays fine, but **the camera was ruining it** — in six out of seven shots the cars were
-either cropped by the frame edge or sitting under the roster cards.
+Briefed as: **make it responsive and satisfying in the first ten seconds; fix anything
+janky.** I shot the menu, the countdown, GO, ten seconds of driving with boost and
+drift, three pile-ups, a KO, the out/spectate view, round 2, the pause panel and
+`#all`, and read every PNG as a harsh reviewer.
 
-### The 10 problems I found, and what I changed
+### The 10 problems I found
 
-1. **CARS WERE HIDDEN UNDER THE HUD.** The old fit centred the arena on the *screen*
-   and then pushed it down by a fixed 0.14 NDC. The far lip — where the fight spends
-   half its time — landed behind the roster cards, and the transient banners (toast,
-   climb-back warning) sat on top of it. Rewrote the framing around a **HUD-safe rect**
-   (`safeRect()`): everything that matters is fitted *and centred inside the pixels no
-   HUD sticker occupies* (top 116 px, bottom 96 px).
-2. **60% OF THE SCREEN WAS EMPTY FLOOR.** The fit always demanded the whole disc, so a
-   fight in one quadrant left the other three dead. The fit box is now **the fight**:
-   a padded ring around every live car, plus a 0.86 R anchor ring so the camera never
-   zooms so far in that the middle leaves the shot. Spread out = whole arena, bunched
-   up = a real close-up of the pile-up.
-3. **THE MENU ARENA WAS CROPPED.** `frameSolve` assumed the camera looked straight down
-   +Z; the menu orbits, so the solved pivot offset was thrown away and the arena hung
-   off the right edge. `frameSolve` now takes the orbit direction (`frameDirX`) and the
-   menu keeps its solved offset.
-4. **CAMERA LAG CROPPED A SPRINTING CAR.** The solve is instantaneous, the position is
-   smoothed — a car at 8 u/s outran the framing. Faster smoothing (6.4→9.5, look 14→18)
-   plus a 26/14 px slack margin inside the safe rect.
-5. **ALL FOUR AI PILED ONTO ONE LIP.** Every AI scored "closest to the lip" identically,
-   so they converged on the same toy in the same sector and the round became a three-car
-   heap. Added a **contest penalty** (−2.2 for a toy another AI is already hunting, −3.0
-   for one already falling), a +1.5 crown magnet, and a stronger lean (0.22 R → 0.40 R)
-   so the camera follows the fight instead of the arena.
-6. **A KO'D TOY JUST WENT GREY** — it read as "disconnected", not "splash". The card now
-   gets a stamped **SPLASH!** badge that hangs off the bottom of the card (so it never
-   covers the face or the name) and the card dims less.
-7. **THE CROWN COULD LEAVE THE SCREEN.** Added a `#crownPin` 👑 that follows the bountied
-   car and is clamped inside the safe rect, so the bounty is always findable.
-8. **THE MENU PARADE WAS A CONGA LINE.** `paradeInput` steered every car 0.62 rad ahead
-   of *itself*, so the two toys that shared a radius drove the same line and three cars
-   sat in one heap in front of the menu sheet. The parade now holds evenly spaced
-   headings on a ring (`time*0.30 + i/NCARS*2π`), the menu no longer runs a live brawl
-   (`warm = 0` in the menu), and the play idle stations all cruise one way.
-9. **TRANSIENT MESSAGES COVERED THE FIGHT.** Toast, climb-back warning and out-chip moved
-   from top-centre (166 px — dead on the far lip) to the **bottom sea band**. Pop-ups are
-   now clamped to the same safe rect as the camera instead of a fixed y ≥ 226, so a
-   "BONK!" sits on the toy that earned it.
-10. **OFF-SCREEN MARKERS USED THEIR OWN BOUNDS.** The chevrons and the pop clamp now use
-    `safeRect()` too, so nothing points at a region the camera is not showing.
-    Also: the roster copy "YOU · that is you" → "YOU · drives this one".
+1. **Bumping another car was usually SILENT.** The BONK threshold was `jn > 5.5`,
+   i.e. a 6.9 m/s closing speed — only a perfect full-boost ram qualified. In six
+   separate tests of the first ten seconds I scored 0 and saw no spark, no pop, no
+   shake. A bumper car game where most hits make no noise reads as broken.
+2. **No hit-stop / shake / stars on ordinary bumps**, so contact felt like touching
+   furniture. The brief explicitly asks for cartoon stars on hits; none existed.
+3. **The 3·2·1·GO countdown was a 126 px opaque yellow ball parked on the exact
+   centre of the arena** for ~3 s. It hid the rosette, the middle of the plate and
+   any car near it, at the exact moment you are trying to read the board.
+4. **The countdown collided with the ROUND banner.** I first moved the numeral to
+   31% height and it landed *behind* "ROUND 1 / SHOVE THEM INTO THE SEA!" — two
+   messages stacked on the far lip.
+5. **The floor print was noise.** Twenty wedges in three saturated values, three fat
+   teal rings, forty pips, a six-disc rosette, fourteen petals and bold ink seams,
+   all at the same visual weight. The floor was louder than the toys, and you could
+   not tell at a glance where the lip was. (Flagged as weak in rounds 12 and 15.)
+6. **The camera pitch (0.685 rad) foreshortened the plate into a thin ellipse.**
+   Spatial judgement was poor, the near skirt ate 25% of the frame, and the far lip
+   sat exactly under the roster cards.
+7. **The fit anchor had been cut to 0.86 R**, so a fight anywhere off-centre cropped
+   the lip out of frame. In a sumo game the lip *is* the level.
+8. **The HUD ate 212 px of vertical space** (116 top + 96 bottom) out of 720, which
+   is what actually limited the arena size once the pitch went up.
+9. **The lean toward the pile-up was 0.40 R**, which threw the arena lopsided: the
+   fight ended up crammed against one edge with a dead quadrant opposite.
+10. **The intro ran 2.85 s before you could move**, and the first thing you did was
+    watch a countdown ball.
 
-### Verified (zero console errors, 60 fps headless)
+### What I changed
 
-Menu with the four toys cruising an even ring in the free two thirds, the click-through
-into a match,
-the 3·2·1·GO countdown, ten seconds of driving with boost, a mid-fight pile-up with
-BONK pops on the cars, two KOs with the SPLASH! stamps and the combo chip (x2 · 3.0 s),
-the climb-back warning, the bounty chip + crown pin, the pause panel, the lose panel,
-and repeated reloads with `#all`, `#play`, `#play,bkd`.
+1. **Hit ramp retuned**: `power = jn/5.6` (was `/9.5`). Sparks fire above 0.20,
+   BONK / hit-stop / shake / score above 0.40, and *every* real bump now scores
+   (9–23 pts) with a 72% chance of a THUMP!/NUDGE! pop. Ordinary shoving is now
+   loud and rewarded; a full-boost ram is a big BONK.
+2. **New `starBurst` VFX**: a pooled InstancedMesh of camera-facing five-point star
+   quads with an ink-less canvas print, spawned on every bump above 0.24 power
+   (2–18 stars, gravity + drag, tinted gold/lime). Sparks alone looked like a
+   fight; stars make it a cartoon.
+3. **Countdown rebuilt** as a chunky inked numeral (98 px, eight-way text-shadow
+   outline, gold for numbers / mint for GO!) sitting at 47% height — dead on the
+   empty middle of the plate during the intro, where no car is. Nothing is hidden.
+4. **Round banner moved to 23%** so the two never overlap.
+5. **The plate was rewritten** around one rule: one quiet field, one accent, and
+   everything that says "danger" lives at the lip. Pale cream base, twelve very
+   low-contrast wedges, hairline seams, one feathered teal inner field, two thin
+   guide rings, a three-element rosette with a single star. The red/cream danger
+   band at the lip is untouched — it is now the only loud thing on the plate.
+6. **Camera pitch 0.685 → 0.80 rad**: the plate reads as a plate, the near skirt
+   shrank, and the far lip lifted clear of the HUD.
+7. **Fit anchor restored to 0.99 R** — the whole disc is always in frame.
+8. **HUD shrunk**: roster cards smaller (min-width 74→66, tighter padding, top
+   19→14) and the safe rect is now 92 px top / 68 px bottom instead of 116/96,
+   which buys back ~50 px of arena height.
+9. **Lean cut 0.40 R → 0.24 R**, so the arena stays composed instead of being
+   shoved against an edge.
+10. **INTRO_T 2.85 → 2.15 s.**
 
-### Still weak (honest list for round 16)
+### Verified
 
-- **The arena is still small in frame when the toys spread out.** The safe-rect fit is
-  honest but conservative; a wider ellipse (lower pitch) or letting the decorative
-  skirt bleed off the bottom would buy another 15% on the toys.
-- **The AI still wallows at the lip when it is cornered.** The contest penalty spreads
-  the *hunts*, but a trapped toy gets shoved along the rim and the chasers follow it
-  round the edge instead of cutting across the middle.
-- **No music bed** — everything is SFX (carried over from round 14).
+Zero console errors on every run: the menu with the four toys cruising, the
+countdown, GO, ten seconds of driving with boost (WHOA! pops, star burst, boost
+meter draining to 1.4 s), drift, three separate pile-ups with BONK!/WHAM!/NUDGE!
+pops and score climbing 12 → 92 → 699, a KO with the SPLASH! stamp and the x2
+combo chip, the out/spectate view with both chips, the pause panel, round 2 on a
+smaller floor, and `#all`.
+
+### Still weak (honest list for round 17)
+
+- **The arena is still only ~700 px wide in a 1280 px frame.** At pitch 0.80 the
+  plate is height-bound by the safe rect; going flatter would make the toys bigger
+  but worse to read. The real fix is a fundamentally different layout — e.g. the
+  roster as a slim strip along the top edge, or a 4:3-ish letterboxed play area —
+  not another fudge of the fit solver.
+- **The spectate camera after you are out zooms very close** on one car and two
+  bottom chips can stack. Needs its own fit and a single message channel.
+- **The player can still be occluded by the roster cards when teetering on the far
+  lip.** The safe rect helps but does not solve it.
+- **No music bed** (round 14 note, still unfixed) — everything is SFX.
 - **Skins only recolour**; no silhouette change per paint.
-- **No difficulty options / time trials**; cups 1–2 are still soft for a returning player.
-- **The floor print's outer band is busy** (round 12 note, still unfixed).
-- **Teetering on the far lip** is better but a car right on the boundary can still lose
-  its pennant to the top edge during a fast climb-back.
+- **No difficulty options / time trials**; cups 1–2 are still soft.
+- **AI still wallows at the lip when cornered** and the chasers follow it round the
+  rim instead of cutting across the middle.
 - **No touch / gamepad support.**
-- The `#atk` (score attack) path was not re-shot this round; only the brawl flow was.
+- The `#atk` (score attack) path was not re-shot this round.
 
 ### Older rounds (summary)
 
-- **Round 14** — the BOUNTY (crown + chip + floor pulse + +250 KO), 5 unlockable paints
-  on a trophy shelf, BOOST-KO and REVENGE bonuses, lifetime KO stats, `#bkd` QA hook.
-- **Round 12** — art direction: rebuilt floor print, camera hang margin, soft dust puffs,
-  bloom/grade, sea depth ramp, printed YOU ring, readable HUD.
+- **Round 15** — HUD-safe-rect camera framing, fit-the-fight box, menu framing fix,
+  AI contest penalty, SPLASH! stamps, crown pin, even parade ring.
+- **Round 14** — the BOUNTY (crown + chip + +250 KO), 5 unlockable paints, BOOST-KO
+  and REVENGE bonuses, lifetime KO stats, `#bkd` QA hook.
+- **Round 12** — art direction: rebuilt floor print, camera hang margin, soft dust
+  puffs, bloom/grade, sea depth ramp, printed YOU ring.
 - **Round 11** — box-fit camera, player-weighted focus, off-screen chevrons, 3·2·1·GO!,
-  climb-back bar, candy barber-pole batter, menu parade.
+  climb-back bar, candy batter, menu parade.
 - **Round 10** — camera fit-solver honesty, toy parcels, warm planks, oil slick, panels.
 - **Round 9** — box-fitting camera rewrite, AI safety ring, teeter window, aggression ramp.
 - **Round 8** — fifth toy (MOJO + herder brain), gust fans, weak planks, SLAM crate, cup 6.
