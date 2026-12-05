@@ -46,6 +46,20 @@
   .tag.und{border-color:rgba(127,240,196,.4)} .tag.und b{color:var(--mint)}
   .tag.ovr{border-color:rgba(255,146,196,.4)} .tag.ovr b{color:var(--pink)}
   #hud .tip{margin-top:9px;font-size:10.5px;letter-spacing:.4px;color:#8494bb;max-width:236px;line-height:1.45}
+  /* R30 — one objective line instead of nine chips */
+  #hud .obj{display:flex;align-items:baseline;gap:8px;margin:0 0 9px;padding:7px 11px;border-radius:11px;
+    background:linear-gradient(100deg,rgba(120,220,255,.14),rgba(255,154,200,.10));
+    border:1px solid rgba(150,220,255,.22);font-size:10px;letter-spacing:2.2px;color:#a9c4e4;white-space:nowrap}
+  #hud .obj b{font-size:19px;letter-spacing:0;color:#fff;font-weight:800;line-height:1}
+  #hud .obj span{font-size:9px;letter-spacing:1.2px;color:#8fa6cc;overflow:hidden;text-overflow:ellipsis}
+  #hud .cush{margin-top:9px}
+  #hud .cush span{display:flex;align-items:baseline;gap:6px;font-size:9px;letter-spacing:1.6px;color:#8fa6cc}
+  #hud .cush b{font-size:13px;color:var(--mint);letter-spacing:0}
+  #hud .cush i{font-style:normal;font-size:8.5px;letter-spacing:.8px;opacity:.62}
+  #hud .cush.low b{color:var(--pink)}
+  #hud .cbar{margin-top:4px;height:4px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+  #hud .cfill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--mint),var(--cyan));transition:width .3s}
+  #hud .cush.low .cfill{background:linear-gradient(90deg,var(--pink),#ff8a5c)}
   .tag.gold b{color:var(--gold)} .tag.pink b{color:var(--pink)} .tag.cyan b{color:var(--cyan)}
   #pinbar{margin-top:9px;height:5px;border-radius:4px;background:rgba(255,255,255,.075);
     position:relative;overflow:visible;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
@@ -106,6 +120,13 @@
     background:linear-gradient(90deg,#8ff3d0,#ffe3a4 58%,#ff8fc0);
     box-shadow:0 0 14px rgba(255,175,150,.5),inset 0 1px 0 rgba(255,255,255,.5)}
   #power .ticks{display:flex;justify-content:space-between;margin-top:5px;font-size:9px;letter-spacing:1.5px;color:#8fa2c8;font-weight:700}
+  /* R30 — a gold caret at the power that actually reaches the pin, so "how hard?" is answered
+     by the gauge instead of by counting the REACHES / PIN numbers */
+  #power .track{position:relative}
+  #pintick{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;left:0;opacity:0;transition:opacity .2s;pointer-events:none}
+  #pintick b{position:absolute;inset:0;background:var(--gold);box-shadow:0 0 8px rgba(255,215,154,.9);border-radius:2px}
+  #pintick.on{opacity:1}
+  #pintick:after{content:"PIN";position:absolute;left:5px;top:-11px;font-size:7.5px;letter-spacing:1.4px;color:var(--gold);font-weight:800}
   /* R19 — the preview never trips a crumble bridge and never mentions the wind, so a shot that
      ended on a bridge looked SAFER than it was. This names every hazard the line runs into. */
   #hzwarn{margin-top:8px;display:none;gap:6px;flex-wrap:wrap}
@@ -441,7 +462,7 @@
 
 <div id="power" class="panel">
   <div class="lbl"><span>POWER <em id="locksnap">LANE LOCK</em></span><b id="powerval">0%</b></div>
-  <div class="track"><div class="fill" id="powfill"></div></div>
+  <div class="track"><div class="fill" id="powfill"></div><div id="pintick" title="power that reaches the pin"><b></b></div></div>
   <div class="ticks"><span id="reach">REACHES 0.0 M</span><span id="pind">PIN 0.0 M</span></div>
   <div id="hzwarn"></div>
 </div>
@@ -1602,7 +1623,7 @@ const ballRim = new THREE.Mesh(
     uniforms: { col: { value: new THREE.Color(0x232c58) }, k: { value: 1 } },
     transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.NormalBlending,
     vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }',
-    fragmentShader: 'varying vec3 vN; varying vec3 vV; uniform vec3 col; uniform float k; void main(){ float f=pow(1.0-abs(dot(normalize(vN),normalize(vV))),1.1); float a=smoothstep(0.34,0.72,f)*0.52*k; gl_FragColor=vec4(col,a); }',
+    fragmentShader: 'varying vec3 vN; varying vec3 vV; uniform vec3 col; uniform float k; void main(){ float f=pow(1.0-abs(dot(normalize(vN),normalize(vV))),1.1); float a=smoothstep(0.22,0.62,f)*0.72*k; gl_FragColor=vec4(col,a); }',
   })
 );
 ballRim.renderOrder = 4;
@@ -5395,6 +5416,11 @@ const HOLES = [
   },
 ];
 // ================= game state =================
+// R30 — THE ROUND COULD NOT BE LOST. A 25-hole round with a stroke cap per hole had no fail
+// state at all: nothing was ever at risk, so nothing was tense. The round now runs on a CUSHION
+// (a stroke budget against par): every stroke over par spends it, every stroke under par earns it
+// back, and at zero the round is over — a real lose panel with a real retry.
+const CUSH_START = 6, CUSH_MAX = 12;
 const S = {
   state: 'menu', holeIdx: 0, strokes: 0, scores: [], solo: false, mode: 'round', rush: null,
   cup: V(0, 0, 0), par: 2, windmill: null, loopAnim: null, shards: 0, shardBonus: 0, net: 0,
@@ -5402,6 +5428,7 @@ const S = {
   fallT: 0, sinkT: 0, msgT: 0, stillT: 0, popT: 1, flash: 0,
   holeT: 0, travelT: 0, fitPts: [], tallMark: null,
   pts: 0, streak: 0, bestStreak: 0, falls: 0, bestHolePts: 0, warned: 0,
+  cush: CUSH_START, cushMax: CUSH_MAX, cushDead: false,
 };
 const B = {
   pos: V(0, 0, 0), vel: V(0, 0, 0),
@@ -6324,46 +6351,34 @@ function updateHUD() {
   const dist = (S.state === 'falling' ? S.lastShot : B.pos).distanceTo(S.cup);
   const d = netScore(S.strokes, S.shards) - h.par;   // the score the player is actually on
   const dTxt = S.strokes === 0 ? '' : d === 0 ? 'E' : d > 0 ? '+' + d : '' + d;
+  // R30 — THE HUD WAS NINE CHIPS AND THE GOAL WAS PRINTED TWICE (once here as TARGET/PAR, once as
+  // the "SINK IN 5" banner under the panel). It is now ONE objective line that says what to do,
+  // one compact stat strip and one round-health bar: same information, a third of the pixels.
   hudEl.innerHTML =
     '<div class="head">' +
     '<div class="num">' + (S.holeIdx + 1) + '<small>HOLE</small></div>' +
     '<div class="name">' + h.name + '<small>MOON MINI GOLF &middot; ' + (S.holeIdx + 1) + ' / ' + HOLES.length + '</small></div>' +
     '</div>' +
     '<div class="body">' +
+    '<div class="obj">SINK IN <b>' + maxStrokes() + '</b><span>PAR ' + h.par + ' &middot; ' +
+    (S.strokes ? 'MEDAL ' + starStr(nowStars) : '3&#9733; UNDER ' + Math.max(1, h.par - 1) + ' &middot; 2&#9733; AT PAR') + '</span></div>' +
     '<div class="row">' +
-    '<span class="tag">PAR <b>' + h.par + '</b></span>' +
     '<span class="tag ' + (d < 0 ? 'und' : d > 0 ? 'ovr' : '') + '">PUTTS <b>' + S.strokes + '</b><i>' + dTxt + '</i></span>' +
-    // R24: "ROUND 0" was a dead chip on every hole. It is now the number worth chasing — your
-    // personal best on THIS hole — so the panel always carries a reason to play it again.
     '<span class="tag">BEST <b>' + (bh === undefined ? '—' : bh) + '</b></span>' +
-    '<span class="tag ' + (S.strokes >= maxStrokes() - 1 ? 'ovr' : '') + '">MAX <b>' + maxStrokes() + '</b>' +
-    (S.strokes >= maxStrokes() - 1 && S.strokes > 0 ? '<i>LAST</i>' : '') + '</span>' +
-    '</div>' +
-    '<div class="tip">' + (h.tip || '') + '</div>' +
-    '<div class="row" style="margin-top:9px">' +
-    '<span class="tag ' + (S.shards >= shards.length && shards.length ? 'und' : 'gold') + '">◆ SHARDS <b>' + S.shards + '/' + (shards.length || 3) + '</b>' + (S.shards ? '<i>&minus;' + Math.min(S.shards, SHARD_CREDIT) + '</i>' : '') + '</span>' +
-    // in SHARD RUSH the clock already owns the points, so the second currency is hidden there
-    // R18: MOON PTS used to be a dead readout — it only moved when a hole ended. It now shows the
-    // running total PLUS the points this hole is currently worth, so the number ticks on every shot.
+    '<span class="tag ' + (S.shards >= shards.length && shards.length ? 'und' : 'gold') + '">◆ <b>' + S.shards + '/' + (shards.length || 3) + '</b></span>' +
+    '<span class="tag">PIN <b>' + dist.toFixed(1) + ' m</b></span>' +
     (S.mode === 'rush' ? '' : (() => {
       const net = Math.max(1, S.strokes - Math.min(S.shards, SHARD_CREDIT));
       const proj = S.strokes > 0 ? holePoints(net, h.par, S.shards, S.falls).total : 0;
       const tot = S.pts + proj;
-      return '<span class="tag ' + (S.streak || proj ? 'gold' : '') + '">MOON PTS <b>' + tot.toLocaleString('en-US') + '</b>' +
-        (proj ? '<i>+' + proj.toLocaleString('en-US') + ' if holed</i>' : '') +
+      return '<span class="tag ' + (S.streak || proj ? 'gold' : '') + '">PTS <b>' + tot.toLocaleString('en-US') + '</b>' +
         (S.streak ? '<i>×' + streakMul().toFixed(2).replace(/0$/, '') + '</i>' : '') + '</span>';
     })()) +
     '</div>' +
-    // R24: the pin bar was a decorative gradient. It is now a two-stop readout: how far the pin is
-    // and which medal you would bank if the next putt dropped.
-    // R25: this chip showed ★★★ before the first putt, which is a small lie (you have banked
-    // nothing). Before the first stroke it now states the TARGET — the medal par is worth.
-    // R27: "MEDAL PAR ★★★" before the first putt read as "you have already earned three stars".
-    // It is now plainly labelled as the target.
-    '<div class="row" style="margin-top:9px"><span class="tag ' + (S.strokes ? (nowStars >= 2 ? 'und' : 'gold') : '') + '">' +
-    (S.strokes ? 'MEDAL' : 'TARGET') + ' <b style="letter-spacing:1px">' +
-    (S.strokes ? starStr(nowStars) : '<span style="color:#8fa0c8">PAR ' + starStr(starsFor(h.par, h.par)) + '</span>') + '</b></span>' +
-    '<span class="tag">TO SINK <b>' + dist.toFixed(1) + ' m</b></span></div>' +
+    (S.mode === 'round' && !S.solo ?
+      '<div class="cush' + (S.cush <= 2 ? ' low' : '') + '"><span>CUSHION <b>' + S.cush + '</b><i>STROKES OVER PAR THIS ROUND CAN STILL AFFORD</i></span>' +
+      '<div class="cbar"><div class="cfill" style="width:' + Math.round(S.cush / CUSH_MAX * 100) + '%"></div></div></div>' : '') +
+    '<div class="tip">' + (h.tip || '') + '</div>' +
     '<div id="pinbar"><div id="pinfill" style="width:' + Math.max(3, Math.min(100, 100 - dist * 5)) + '%"></div></div>' +
     '</div>';
   let pips = '';
@@ -7659,6 +7674,20 @@ function updateAimVisuals(dt) {
     hzEl.innerHTML = hzs.map(h => '<span class="' + h[1] + '">' + h[0] + '</span>').join('');
   }
   pinEl.textContent = 'PIN ' + pinD.toFixed(1) + ' M';
+  // R30 — a gold caret at the power that actually reaches the pin, so "how hard?" is answered by
+  // the gauge instead of by comparing two numbers. Rolling distance goes as speed squared, so the
+  // constant measured from the shot in hand predicts the pin power with no extra simulation.
+  const v = shotSpeed(p);
+  if (!previewFell && aimReach > 0.4) aim.kRef = aimReach / (v * v);
+  let pp = 1;
+  if (aim.kRef > 0.001) {
+    const vp = Math.sqrt(pinD / aim.kRef);
+    pp = Math.max(0, Math.min(1, (vp - MIN_SHOT) / (MAX_SHOT - MIN_SHOT)));
+  }
+  aim.pinPow = pp;
+  const tick = $('pintick');
+  tick.style.left = (pp * 100).toFixed(1) + '%';
+  tick.classList.toggle('on', pp < 0.995);
 }
 // ---- onboarding ghost: shows the drag gesture next to the ball until the first putt ----
 const ghostEl = $('ghost'), ghostRot = $('ghostrot');
@@ -7689,14 +7718,22 @@ function updateGhost() {
 // ================= hole flow =================
 let transitioning = false;
 function fadeThen(fn) {
+  // R30: this used to be 320 ms out + (the whole course build, 0.5-1 s) + 320 ms in, and the
+  // screenshots caught a full second of PURE BLACK between holes — the single deadest moment in
+  // the game. The fade is now 170 ms and the next hole is announced on top of the blackout so the
+  // gap reads as a card change instead of a crash.
   if (transitioning) return;
   transitioning = true;
   fadeEl.style.opacity = 1;
+  const t0 = performance.now();
   setTimeout(() => {
     fn();
-    fadeEl.style.opacity = 0;
-    setTimeout(() => { transitioning = false; }, 320);
-  }, 320);
+    const wait = Math.max(0, 240 - (performance.now() - t0));
+    setTimeout(() => {
+      fadeEl.style.opacity = 0;
+      setTimeout(() => { transitioning = false; }, 260);
+    }, wait);
+  }, 170);
 }
 
 // Park the Earth as a real landmark: a fixed WORLD position solved once per hole from the
@@ -7884,7 +7921,9 @@ function loadHole(i) {
   // R27: this toast said "HOLE 13 · AIRLOCK / PAR 4" — a word-for-word copy of the HUD card
   // sitting 200 px away, so for the first second and a half of every hole the player read the
   // same two lines twice. It now states the actual GOAL, which the card does not.
-  showMsg('SINK IN ' + maxStrokes() + ' · BANK 3 SHARDS', 'PAR ' + h.par + ' · ' + (h.par - 2) + ' FOR THREE STARS', 1600);
+  // R30: the card now owns the per-hole goal, so the banner says the ROUND goal instead — what
+  // you are playing 25 holes for, and how much room you have to waste.
+  showMsg(S.holeIdx === 0 ? 'ROUND · BEAT PAR' : 'HOLE ' + (S.holeIdx + 1), 'CUSHION +' + S.cush + ' · EVERY STROKE OVER PAR SPENDS IT · AT ZERO THE ROUND IS OVER', 1900);
 }
 
 function nextHole() {
@@ -7896,8 +7935,9 @@ function nextHole() {
       else rushEnd(true);
       return;
     }
+    if (S.cushDead) { endRound(false); return; }
     if (S.holeIdx < HOLES.length - 1) loadHole(S.holeIdx + 1);
-    else endRound();
+    else endRound(true);
   });
 }
 
@@ -7977,7 +8017,14 @@ function saveRushBest(s) {
   return true;
 }
 // a fresh round / rush / solo hole clears the scoring layer with it
-function resetRun() { S.pts = 0; S.streak = 0; S.bestStreak = 0; trailHeat = 0; }
+function resetRun() { S.pts = 0; S.streak = 0; S.bestStreak = 0; trailHeat = 0; S.cush = CUSH_START; S.cushDead = false; }
+// the cushion is the round's health bar. Returns true when the round has just been lost.
+function spendCushion(delta) {
+  if (S.mode !== 'round' || S.solo) return false;
+  S.cush = Math.max(0, Math.min(CUSH_MAX, S.cush - delta));
+  if (S.cush <= 0 && !S.cushDead) { S.cushDead = true; return true; }
+  return false;
+}
 
 function startRush() {
   closeAllModals();
@@ -8055,7 +8102,7 @@ function rushEnd(win) {
   refreshMenuChips();
 }
 
-function endRound() {
+function endRound(win = true) {
   S.state = 'end';
   // only the holes that were actually played count: a picked-up or abandoned round must not
   // be scored against the par of holes nobody putted
@@ -8066,18 +8113,25 @@ function endRound() {
   }
   if (!tp) { tp = HOLES[0].par; ts = S.strokes; npl = 1; }
   const diff = ts - tp;
-  const isRecord = saveBest(ts);
-  $('endsub').textContent = ts + ' STROKES OVER ' + npl + (npl === 1 ? ' HOLE' : ' HOLES') + ' · VS PAR ' + tp + ' (' + (diff === 0 ? 'E' : (diff > 0 ? '+' + diff : diff)) + ')' + (isRecord ? ' · NEW RECORD!' : ' · BEST ' + getBest());
-  $('endtitle').textContent = diff <= -2 ? 'LUNAR LEGEND' : diff < 0 ? 'UNDER PAR' : diff === 0 ? 'RIGHT ON PAR' : 'ROUND COMPLETE';
+  // R30: a round abandoned on hole 1 used to be saved as a 0-stroke "NEW RECORD" and crowned
+  // LUNAR LEGEND. Only a real card counts.
+  const isRecord = win && npl > 0 && ts >= npl && saveBest(ts);
+  $('endsub').textContent = (win ? '' : 'CUSHION SPENT ON HOLE ' + (S.holeIdx + 1) + ' · ') +
+    ts + ' STROKE' + (ts === 1 ? '' : 'S') + ' OVER ' + npl + (npl === 1 ? ' HOLE' : ' HOLES') + ' · VS PAR ' + tp + ' (' + (diff === 0 ? 'E' : (diff > 0 ? '+' + diff : diff)) + ')' + (isRecord ? ' · NEW RECORD!' : getBest() ? ' · BEST ' + getBest() : '');
+  $('endtitle').textContent = !win ? 'ROUND LOST' : diff <= -2 ? 'LUNAR LEGEND' : diff < 0 ? 'UNDER PAR' : diff === 0 ? 'RIGHT ON PAR' : 'ROUND COMPLETE';
   // R14: the round now ends on a RANK, not just a stroke count — the thing you try to beat
   const bestPts = saveBestPts(S.pts);
   const rk = rankFor(S.pts), nr = ptNextRank(S.pts);
-  $('endbody').innerHTML =
-    '<div class="rankcard"><div class="rl">RANK</div><div class="rn">' + rk + '</div>' +
+  $('endbody').innerHTML = (win ? '' :
+    '<div style="margin:-2px 0 14px;padding:11px 16px;border-radius:12px;font-size:11px;letter-spacing:1.4px;line-height:1.6;' +
+    'color:#ffc9dd;background:rgba(255,120,170,.10);border:1px solid rgba(255,140,180,.3)">' +
+    'THE CUSHION RAN OUT. <b style="color:#fff">UNDER-PAR HOLES PAY IT BACK</b> &mdash; A BIRDIE IS +1, AN EAGLE +2, ' +
+    'AND A PICKED-UP HOLE COSTS THREE. TAKE THE RISK ON THE SHORT HOLES.</div>') +
+    (win ? '' : '<div class="rankcard" style="opacity:.55"><div class="rl">RANK</div><div class="rn">' + rk + '</div>' +
     '<div class="rp">' + S.pts.toLocaleString('en-US') + ' MOON PTS' +
     (bestPts ? ' &nbsp;·&nbsp; <b style="color:#ffcf6b">NEW BEST</b>' : ' &nbsp;·&nbsp; BEST ' + getBestPts().toLocaleString('en-US')) + '</div>' +
     (nr ? '<div class="rd">' + nr.need.toLocaleString('en-US') + ' TO ' + nr.name + '</div>' : '<div class="rd">TOP RANK REACHED</div>') +
-    '<div class="rs">BEST STREAK ×' + (1 + 0.25 * Math.min(S.bestStreak || 0, 8)).toFixed(2).replace(/0$/, '') + '</div></div>' +
+    '<div class="rs">BEST STREAK ×' + (1 + 0.25 * Math.min(S.bestStreak || 0, 8)).toFixed(2).replace(/0$/, '') + '</div></div>') +
     scorecardHTML(true) +
     // R19: this line used to print LIFETIME shard/star totals straight under a table of THIS
     // round's numbers, so the card could claim 11/54 in one place and 0/54 in the next.
@@ -8085,16 +8139,21 @@ function endRound() {
     // made the card say "0/54" twice. Only the career lines that are NOT in the table remain.
     '<div style="margin-top:12px;font-size:11px;letter-spacing:2.2px;color:#8494bb">ALL-TIME&nbsp; ★ <b style="color:#ffcf6b">' + totalStars() + '/' + HOLES.length * 3 + '</b> &nbsp;·&nbsp; ◆ <b style="color:#ffcf6b">' + totalShards() + ' BANKED</b> &nbsp;·&nbsp; GEAR <b style="color:#ffcf6b">' + GEAR.filter(gearUnlocked).length + '/' + GEAR.length + '</b></div>';
   $('lvbtn2').classList.remove('hidden');
-  $('restartbtn').textContent = npl >= HOLES.length ? 'PLAY AGAIN' : 'REPLAY ROUND';
+  $('restartbtn').textContent = !win ? 'RETRY THE ROUND' : npl >= HOLES.length ? 'PLAY AGAIN' : 'REPLAY ROUND';
   $('end').classList.remove('hidden');
   paused = true; document.body.classList.add('modal');
-  confetti.burst(V(0, 3, 0), confettiColors, 200, 4, 4);
-  setTimeout(() => confetti.burst(V(-3, 2, 0), confettiColors, 80, 4, 6), 300);
-  setTimeout(() => confetti.burst(V(3, 2, 0), confettiColors, 80, 4, 6), 550);
-  // the round fanfare: the panel alone was a silent full stop after nine holes
-  if (isRecord) bloomBoost = 0.5;
-  [0, 130, 260, 420, 620].forEach((d, i) => setTimeout(() => tone([523, 659, 784, 1047, 1319][i], 0.3, 'triangle', 0.13, [659, 784, 1047, 1319, 1568][i]), d));
-  screenFlash(0.14);
+  if (win) {
+    confetti.burst(V(0, 3, 0), confettiColors, 200, 4, 4);
+    setTimeout(() => confetti.burst(V(-3, 2, 0), confettiColors, 80, 4, 6), 300);
+    setTimeout(() => confetti.burst(V(3, 2, 0), confettiColors, 80, 4, 6), 550);
+    if (isRecord) bloomBoost = 0.5;
+    [0, 130, 260, 420, 620].forEach((d, i) => setTimeout(() => tone([523, 659, 784, 1047, 1319][i], 0.3, 'triangle', 0.13, [659, 784, 1047, 1319, 1568][i]), d));
+    screenFlash(0.14);
+  } else {
+    // the loss needs its own moment: a red-ish flash, a low fall and no confetti at all
+    screenFlash(0.1); addShake(0.5); bloomBoost = 0;
+    [0, 150, 320].forEach((d, i) => setTimeout(() => tone([330, 262, 196][i], 0.42, 'sawtooth', 0.1, [220, 175, 131][i]), d));
+  }
   refreshBestChip();
   refreshMenuChips();
 }
@@ -8446,6 +8505,7 @@ function screenFlash(a = 0.5) {
 function maxStrokes() { return S.par + 3; }
 function pickup() {
   S.scores[S.holeIdx] = maxStrokes();
+  spendCushion(maxStrokes() - S.par);
   showMsg('PICKED UP', 'MAX ' + maxStrokes() + ' STROKES · NEXT HOLE', 1500);
   tone(300, 0.3, 'sine', 0.16, 150);
   updateHUD();
@@ -8506,7 +8566,9 @@ function sinkBall() {
   const t = (S.strokes === 1 ? 'HOLE IN ONE' :
     diff <= -2 ? 'EAGLE' : diff === -1 ? 'BIRDIE' : diff === 0 ? 'PAR' : diff === 1 ? 'BOGEY' : '+' + diff);
   const sub = (S.net < S.strokes ? 'SHARD MULLIGAN · ' + S.strokes + ' PUTTS → SCORE ' + S.net : 'ON THE MOON');
-  showMsg(t + (st >= 2 ? '  ' + '★'.repeat(st) : ''), sub, 2000, diff < 0 ? 'big gold' : 'big');
+  const lost = spendCushion(diff);
+  if (lost) sub = 'CUSHION SPENT · THE ROUND IS OVER';
+  showMsg(t + (st >= 2 ? '  ' + '★'.repeat(st) : ''), sub, lost ? 2400 : 2000, lost ? 'big' : diff < 0 ? 'big gold' : 'big');
   scoreHole(S.net, S.par, S.shards, S.falls);
   updateHUD();
   rollSound(false, 0);
@@ -8610,7 +8672,7 @@ function frame(now) {
     _v1.copy(S.cup); _v1.y -= 0.16;
     B.pos.lerp(_v1, Math.min(1, dt * 7));
     B.vel.set(0, 0, 0);
-    if (S.sinkT > 2.0) nextHole();
+    if (S.sinkT > 1.45) nextHole();
   }
 
   // ball mesh: spin, pop-in, glow
@@ -8625,11 +8687,17 @@ function frame(now) {
   ballRim.position.copy(B.pos);
   ballRim.scale.copy(ballMesh.scale);
   ballRim.material.uniforms.k.value = 0.85 + Math.min(0.6, B.vel.length() * 0.05);
+  // R30 — THE GLOW WAS EATING THE BALL. A 1.25 m additive white sprite + bloom turned the ball
+  // into a featureless white smudge exactly when it was moving fastest and closest to camera,
+  // which is the one moment you must be able to read it. The halo is now small, tinted with the
+  // livery colour and clamped hard; the dark contour carries the contrast instead.
+  const camD = camera.position.distanceTo(B.pos);
   ballGlow.position.copy(B.pos);
-  ballGlow.material.opacity = 0.10 + Math.min(0.16, B.vel.length() * 0.016);
-  ballXray.position.copy(B.pos).add(new THREE.Vector3(0, 0.02, 0));
-  ballXray.scale.setScalar(0.3 + Math.min(0.2, B.vel.length() * 0.022));
-  ballXray.material.opacity = S.state === 'sunk' ? 0 : 0.085;
+  ballGlow.scale.setScalar(0.62 + Math.min(0.26, B.vel.length() * 0.026) + camD * 0.012);
+  ballGlow.material.opacity = Math.min(0.13, 0.035 + B.vel.length() * 0.011) * (S.state === 'sunk' ? 0 : 1);
+  ballXray.position.copy(B.pos);
+  ballXray.scale.setScalar(0.34 + Math.min(0.2, B.vel.length() * 0.022));
+  ballXray.material.opacity = S.state === 'sunk' ? 0 : 0.16;
   // contact shadow + tracking ring: the ball is tiny and pale, these make it findable
   const airK = Math.max(0, 1 - Math.max(0, B.pos.y - BALL_R - 0.02) * 1.4);
   ballShadow.position.set(B.pos.x, B.pos.y - BALL_R + 0.018, B.pos.z);
