@@ -556,14 +556,21 @@ addEventListener('resize', () => {
 // ================= lights =================
 // three-point rig over the course: a low warm sun (long soft shadows), a cool sky fill,
 // a pink bounce from the regolith and a cyan rim from behind so the silhouettes separate.
-const hemi = new THREE.HemisphereLight(0x9fb6ff, 0x4e4869, 0.30);
+// R17: 0.30 of sky fill against a 3.9 sun made every cast shadow a hard near-black ellipse —
+// on the mint fairway those read as HOLES, not shadows. The fill is up, and it is cool (moon
+// earthshine) so the lit side still keeps its warm key and the contrast does not flatten.
+const hemi = new THREE.HemisphereLight(0xaec6ff, 0x6b6490, 0.46);
 scene.add(hemi);
-const key = new THREE.DirectionalLight(0xfff1d6, 3.9);
+const key = new THREE.DirectionalLight(0xfff1d6, 3.7);
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
 key.shadow.bias = -0.0006;
 key.shadow.normalBias = 0.022;
 key.shadow.radius = 3.5;
+// R17: shadows at full strength on a 3.7 sun are near-black, and on the mint fairway a floating
+// prop's shadow reads as a HOLE punched in the green. Half-strength shadows keep the form and
+// the direction of the light without the black ellipses.
+key.shadow.intensity = 0.55;
 scene.add(key, key.target);
 const rimCyan = new THREE.DirectionalLight(C.cyan, 0.70);
 scene.add(rimCyan, rimCyan.target);
@@ -573,6 +580,7 @@ scene.add(rimPink, rimPink.target);
 const bounce = new THREE.DirectionalLight(0xcfc8e6, 0.30);
 scene.add(bounce, bounce.target);
 
+const _v3fill = new THREE.Vector3();
 function placeLights(center, size) {
   const r = Math.max(10, size * 0.9);
   key.position.set(center.x - r * 0.85, center.y + r * 0.85, center.z + r * 0.7);
@@ -620,24 +628,33 @@ const turfTex = canvasTex(512, 512, (ctx, w, h) => {
   // R12: the base was #a8e9c6 — with a 4.4 sun and 0.62 env that lit straight up to white and
   // the whole frame became one pale value. The turf is now a deeper hydroponic mint with real
   // chroma so the cream ball, the pale hull and the pastel props all read against it.
-  ctx.fillStyle = '#6ed2a5'; ctx.fillRect(0, 0, w, h);
+  // R17: #6ed2a5 at 4.4 sun + bloom lit straight up to a saturated golf-simulator green — the
+  // one thing in the frame that was not pastel. This is a soft hydroponic mint with the chroma
+  // pulled back and the value lifted, so the cream ball, the gold shards and the pink props all
+  // sit on a quiet pastel field instead of competing with it.
+  ctx.fillStyle = '#81d4ae'; ctx.fillRect(0, 0, w, h);
   // broad tonal drift so a long green never reads as one flat colour
   for (let i = 0; i < 26; i++) {
     const x = Math.random() * w, y = Math.random() * h, r = 40 + Math.random() * 130;
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
     const light = Math.random() > 0.5;
-    g.addColorStop(0, light ? 'rgba(178,240,206,0.20)' : 'rgba(40,124,96,0.20)');
+    g.addColorStop(0, light ? 'rgba(214,250,232,0.16)' : 'rgba(88,170,140,0.14)');
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
   }
   // mow bands: alternating, softly blurred at the seams
   for (let i = 0; i < 8; i++) {
     const y0 = i * h / 8;
-    ctx.fillStyle = i % 2 ? 'rgba(196,246,220,0.16)' : 'rgba(46,132,102,0.16)';
+    ctx.fillStyle = i % 2 ? 'rgba(226,252,238,0.11)' : 'rgba(96,176,146,0.11)';
     ctx.fillRect(0, y0, w, h / 8);
-    const g = ctx.createLinearGradient(0, y0 - 5, 0, y0 + 5);
-    g.addColorStop(0, 'rgba(120,206,172,0.28)'); g.addColorStop(1, 'rgba(120,206,172,0)');
-    ctx.fillStyle = g; ctx.fillRect(0, y0 - 5, w, 10);
+    const g = ctx.createLinearGradient(0, y0 - 6, 0, y0 + 6);
+    g.addColorStop(0, 'rgba(168,226,198,0.16)'); g.addColorStop(1, 'rgba(168,226,198,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, y0 - 6, w, 12);
+  }
+  // grown-in speckle: a little white clover so the green is not a flat fill at play distance
+  for (let i = 0; i < 900; i++) {
+    ctx.fillStyle = 'rgba(240,255,246,' + (0.10 + Math.random() * 0.20) + ')';
+    ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
   }
   // faint hex weave — the "grown turf" tell at close range
   ctx.strokeStyle = 'rgba(255,255,255,0.055)'; ctx.lineWidth = 1;
@@ -656,7 +673,7 @@ const turfTex = canvasTex(512, 512, (ctx, w, h) => {
   }
   for (let i = 0; i < 3200; i++) {
     const a = Math.random();
-    ctx.fillStyle = a > .5 ? 'rgba(206,250,228,' + (0.05 + Math.random() * 0.12) + ')' : 'rgba(26,88,70,' + (0.06 + Math.random() * 0.12) + ')';
+    ctx.fillStyle = a > .5 ? 'rgba(228,252,240,' + (0.05 + Math.random() * 0.12) + ')' : 'rgba(62,132,108,' + (0.05 + Math.random() * 0.10) + ')';
     ctx.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 2);
   }
 }, true);
@@ -955,15 +972,21 @@ const earthGroup = new THREE.Group();
         float day = smoothstep(-0.18, 0.34, l);
         vec3 base = texture2D(map, vUv).rgb;
         // soft terminator: warm at the edge, cool in shadow
-        vec3 col = base * (0.30 + 1.55 * day);
-        col *= mix(vec3(1.0), vec3(1.06,0.96,0.86), smoothstep(0.45,0.05,abs(l)) * day);
+        // R17: brighter and pastel — the old 0.30 floor left the whole disc reading as a dark
+        // navy blob against a black sky, i.e. a hole in the frame rather than a landmark.
+        vec3 col = base * (0.62 + 1.85 * day);
+        // earthshine: the night limb is never black, it is a soft blue — the planet reads as a
+        // pastel marble from every camera angle instead of a dark disc with a bright rim
+        col += vec3(0.09, 0.14, 0.26) * (1.0 - day);
+        col = mix(col, col * vec3(1.10, 1.04, 0.98) + vec3(0.05, 0.07, 0.10), 0.5);
+        col *= mix(vec3(1.0), vec3(1.10,0.98,0.86), smoothstep(0.45,0.05,abs(l)) * day);
         // night side: faint city glow over the continents, never pure black
         float night = 1.0 - smoothstep(-0.30, 0.02, l);
         col += vec3(1.0,0.78,0.45) * night * 0.055 * (0.35 + 0.65 * step(0.5, base.g));
         // atmosphere scatter at the limb
-        float fres = pow(1.0 - max(dot(n, vView), 0.0), 3.2);
-        col += vec3(0.30,0.55,1.0) * fres * (0.18 + 0.7 * day);
-        col += vec3(0.03,0.04,0.09) * (1.0 - day);
+        float fres = pow(1.0 - max(dot(n, vView), 0.0), 2.6);
+        col += vec3(0.42,0.68,1.0) * fres * (0.35 + 0.95 * day);
+        col += vec3(0.05,0.06,0.13) * (1.0 - day);
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -1014,8 +1037,8 @@ const earthGroup = new THREE.Group();
       }`,
   });
   earthGroup.add(new THREE.Mesh(new THREE.SphereGeometry(1.10, 48, 32), atmMat));
-  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex(0x8fd0ff, true), transparent: true, opacity: 0.055, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
-  glow.scale.setScalar(1.7);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex(0x9fd8ff, true), transparent: true, opacity: 0.16, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+  glow.scale.setScalar(2.6);
   earthGroup.add(glow);
   earthGroup.position.set(-96, 62, 250);
   scene.add(earthGroup);
@@ -1036,22 +1059,27 @@ const islands = [];
     const p = geo.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const k = 0.55 + Math.random() * 0.75;
-      p.setXYZ(i, p.getX(i) * k * 1.25, p.getY(i) * k * 0.62, p.getZ(i) * k * 0.95);
+      p.setXYZ(i, p.getX(i) * k * 1.15, p.getY(i) * k * 0.95, p.getZ(i) * k * 0.95);
     }
     geo.computeVertexNormals();
     rockGeos.push(geo);
   }
   const chipGeo = new THREE.TetrahedronGeometry(0.55, 0);
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x4a4754, roughness: 1, metalness: 0.0, flatShading: true, envMapIntensity: 0.12 });
-  for (let i = 0; i < 46; i++) {
+  // R17: 0x4a4754 on a bright plain, with no environment light, rendered every boulder as a flat
+  // black polygon lying on the ground — paper scraps, not rock. They are now lit like everything
+  // else (a cool grey-violet that matches the regolith albedo, real env bounce) and pushed out
+  // past the darkened ring, so they read as distant silhouettes on the skyline instead of litter
+  // in the play area.
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x5c5772, roughness: 0.95, metalness: 0.0, flatShading: true, envMapIntensity: 0.4 });
+  for (let i = 0; i < 34; i++) {
     const g = new THREE.Group();
-    const a = Math.random() * Math.PI * 2, r = 58 + Math.random() * 145;
+    const a = Math.random() * Math.PI * 2, r = 86 + Math.random() * 120;
     // clusters of 1-4 boulders: reads as a rock field, not scattered confetti
     const n = 1 + (Math.random() * 3 | 0);
     for (let k = 0; k < n; k++) {
       const s = (1.2 + Math.random() * 3.4) * (k ? 0.4 + Math.random() * 0.35 : 1);
       const rock = new THREE.Mesh(rockGeos[(Math.random() * 4) | 0], rockMat);
-      rock.scale.set(s, s * (0.7 + Math.random() * 0.7), s * (0.8 + Math.random() * 0.35));
+      rock.scale.set(s, s * (0.85 + Math.random() * 0.7), s * (0.8 + Math.random() * 0.35));
       // tilted, never perfectly flat: an even row of oblate discs read as mushroom caps
       rock.rotation.set((Math.random() - .5) * 0.9, Math.random() * 6.28, (Math.random() - .5) * 0.9);
       rock.position.set((Math.random() - .5) * s * 2.2, s * 0.1, (Math.random() - .5) * s * 2.2);
@@ -1077,45 +1105,54 @@ const islands = [];
 // "slabs in a black void" — the plain gives the void a floor, a horizon and depth.
 let moonMesh = null, MOON_UNI = null;
 {
+  // R17 — THE REGOLITH STOPPED BEING SMOKE. Every earlier pass built the ground out of big soft
+  // radial gradients, which averages out at frame scale into grey cloud. Real regolith is GRAIN:
+  // thousands of hard-edged pits with a lit rim and a shadowed floor. So every crater below is
+  // drawn with tight gradient stops (a step, not a fade) and the tonal patches are almost gone.
   const craterTex = canvasTex(1024, 1024, (ctx, w, h) => {
-    ctx.fillStyle = '#7c7889'; ctx.fillRect(0, 0, w, h);
-    // broad tonal patches
-    for (let i = 0; i < 40; i++) {
-      const x = Math.random() * w, y = Math.random() * h, r = 60 + Math.random() * 240;
+    ctx.fillStyle = '#6f6b82'; ctx.fillRect(0, 0, w, h);
+    // very broad, very faint tonal bands — enough to break flatness, not enough to read as cloud
+    for (let i = 0; i < 26; i++) {
+      const x = Math.random() * w, y = Math.random() * h, r = 90 + Math.random() * 260;
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      const v = Math.random() > .5 ? '255,250,240' : '30,26,54';
-      g.addColorStop(0, 'rgba(' + v + ',' + (0.05 + Math.random() * 0.09) + ')');
-      g.addColorStop(1, 'rgba(' + v + ',0)');
+      const v = Math.random() > .5 ? '236,232,248' : '44,40,66';
+      g.addColorStop(0, 'rgba(' + v + ',0.055)'); g.addColorStop(1, 'rgba(' + v + ',0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
     }
-    // craters: bright rim on the sun side, dark floor, ejecta halo
-    // R12: one narrow size distribution of soft rings read as bubble wrap. Now a power law with
-    // a heavy tail of tiny pits and only a handful of big basins, plus ejecta streaks so the
-    // craters look thrown rather than stamped.
-    for (let i = 0; i < 620; i++) {
+    // one crater: hard shadowed floor, a bright crescent on the sun side, a thin ejecta apron
+    const pit = (x, y, r, sun) => {
+      const g = ctx.createRadialGradient(x - sun * r * 0.28, y - sun * r * 0.28, r * 0.05, x, y, r);
+      g.addColorStop(0, 'rgba(30,27,48,0.72)');
+      g.addColorStop(0.68, 'rgba(48,44,70,0.55)');
+      g.addColorStop(0.88, 'rgba(60,56,84,0.20)');   // rim step — the crater has an EDGE
+      g.addColorStop(0.95, 'rgba(240,238,252,0.34)');
+      g.addColorStop(1, 'rgba(226,224,242,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    };
+    for (let i = 0; i < 300; i++) {
       const x = Math.random() * w, y = Math.random() * h;
-      const r = 2 + Math.pow(Math.random(), 3.0) * 96;
-      const g = ctx.createRadialGradient(x, y, r * 0.1, x, y, r * 1.25);
-      g.addColorStop(0, 'rgba(38,34,58,0.46)');
-      g.addColorStop(0.62, 'rgba(58,54,78,0.30)');
-      g.addColorStop(0.86, 'rgba(248,246,255,0.30)');
-      g.addColorStop(1, 'rgba(236,234,246,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 1.25, 0, 7); ctx.fill();
-      if (r > 26) {
+      const r = 3 + Math.pow(Math.random(), 2.4) * 62;
+      pit(x, y, r, 1);
+      if (r > 18) { // ejecta rays: thin, straight, low contrast
         ctx.save(); ctx.translate(x, y); ctx.rotate(Math.random() * 6.28);
-        for (let s = 0; s < 7; s++) {
-          const a = (Math.random() - .5) * 1.5, len = r * (1.6 + Math.random() * 2.4);
-          ctx.fillStyle = 'rgba(232,230,246,' + (0.03 + Math.random() * 0.05) + ')';
-          ctx.fillRect(Math.cos(a) * r * 1.1, Math.sin(a) * r * 1.1 - 1, len, 2 + Math.random() * 3);
+        for (let s = 0; s < 9; s++) {
+          const a = (Math.random() - .5) * 1.4, len = r * (1.4 + Math.random() * 2.6);
+          ctx.fillStyle = 'rgba(236,234,250,' + (0.02 + Math.random() * 0.035) + ')';
+          ctx.fillRect(Math.cos(a) * r * 1.05, Math.sin(a) * r * 1.05 - 1, len, 1.5 + Math.random() * 2);
         }
         ctx.restore();
       }
     }
-    // grit
-    for (let i = 0; i < 26000; i++) {
-      const v = 120 + Math.random() * 120 | 0;
-      ctx.fillStyle = 'rgba(' + v + ',' + (v - 4) + ',' + (v + 12) + ',' + (0.05 + Math.random() * 0.16) + ')';
-      ctx.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2);
+    // the grain that actually reads at play distance: hard little pits, no softness at all
+    for (let i = 0; i < 5200; i++) {
+      const x = Math.random() * w, y = Math.random() * h, r = 0.8 + Math.pow(Math.random(), 2) * 4.5;
+      pit(x, y, r, 1);
+    }
+    // dust speckle
+    for (let i = 0; i < 42000; i++) {
+      const v = 96 + Math.random() * 150 | 0;
+      ctx.fillStyle = 'rgba(' + v + ',' + (v - 3) + ',' + (v + 14) + ',' + (0.05 + Math.random() * 0.20) + ')';
+      ctx.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 1.6, 1 + Math.random() * 1.6);
     }
   }, true);
   craterTex.repeat.set(7, 7);
@@ -1128,19 +1165,19 @@ let moonMesh = null, MOON_UNI = null;
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
     }
   }, true);
-  bumpish.colorSpace = THREE.NoColorSpace; bumpish.repeat.set(20, 20);
+  bumpish.colorSpace = THREE.NoColorSpace; bumpish.repeat.set(26, 26);
   moonMesh = new THREE.Mesh(new THREE.CircleGeometry(230, 96),
     new THREE.MeshStandardMaterial({
       // R15: normalScale 0.8 made every crater a hard-rimmed disc, and with the camera now
       // framing the whole hole the plain fills 50 % of the frame — the repeated rings marched
       // across it like wallpaper. Halving the relief calms the ground down so the pastel course
       // reads as the subject again; the albedo and the light stay exactly as R10 set them.
-      map: craterTex, normalMap: bumpish, normalScale: new THREE.Vector2(0.38, 0.38),
+      map: craterTex, normalMap: bumpish, normalScale: new THREE.Vector2(0.55, 0.55),
       // R10: this used to be a very dark violet (base #4c4959 * color 0x6b6880 with almost no
       // env light), which made two thirds of every frame read as near-black mush and the whole
       // picture as "night", not the soft pastel sci-fi the brief asks for. Lunar regolith in
       // sunlight is bright warm grey: lift the albedo and let the earthshine back in.
-      roughness: 1, metalness: 0.0, color: 0xbdb7d2, envMapIntensity: 0.42, fog: true,
+      roughness: 1, metalness: 0.0, color: 0xa9a2c2, envMapIntensity: 0.34, fog: true,
     }));
   // R16 — THE REGOLITH STOPPED TILING AND STOPPED SHOUTING.
   // One 1024 texture at repeat 7 over a 460 m plain is unmistakably a grid of the same rings;
@@ -1164,10 +1201,20 @@ let moonMesh = null, MOON_UNI = null;
       float ca = cos(0.87), sa = sin(0.87);
       ruv = mat2(ca, -sa, sa, ca) * ruv;
       vec4 t2 = texture2D(uMap2, ruv);
-      diffuseColor.rgb *= mix(vec3(1.0), t2.rgb * 1.16, 0.5);
+      diffuseColor.rgb *= mix(vec3(1.0), t2.rgb * 1.16, 0.42);
+      // R17: a THIRD sample at ~14x the base scale, faded in only within ~45 m of the course.
+      // Two layers of the same 1024 map average each other out at frame scale, which is why the
+      // near ground read as marble instead of grit. This layer keeps its high frequency where
+      // the eye can see it and disappears before its own tiling becomes obvious.
+      vec3 ruv3 = vec3(vMapUv * 14.7 + 0.13, 0.0);
+      float c3 = cos(2.11), s3 = sin(2.11);
+      ruv3.xy = mat2(c3, -s3, s3, c3) * ruv3.xy;
+      vec4 t3 = texture2D(uMap2, ruv3.xy);
+      float rd0 = length(vRW.xz - uCtr);
+      diffuseColor.rgb *= mix(vec3(1.0), t3.rgb * 1.3, (1.0 - smoothstep(16.0, 48.0, rd0)) * 0.7);
       float rd = length(vRW.xz - uCtr);
-      diffuseColor.rgb *= mix(1.0, 0.24, smoothstep(20.0, 105.0, rd));
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.12, 0.10, 0.23), smoothstep(55.0, 170.0, rd) * 0.55);`);
+      diffuseColor.rgb *= mix(1.0, 0.13, smoothstep(12.0, 62.0, rd));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.09, 0.08, 0.20), smoothstep(30.0, 120.0, rd) * 0.8);`);
   };
   moonMesh.rotation.x = -Math.PI / 2;
   moonMesh.position.y = MOON_Y;
@@ -1202,10 +1249,12 @@ let moonMesh = null, MOON_UNI = null;
       const x = Math.random() * w, y = Math.random() * h;
       const r = 10 + Math.pow(Math.random(), 1.7) * 150;
       const g = ctx.createRadialGradient(x, y, r * 0.15, x, y, r * 1.2);
-      g.addColorStop(0, 'rgba(46,42,68,0.34)');
-      g.addColorStop(0.7, 'rgba(64,60,86,0.20)');
-      g.addColorStop(0.9, 'rgba(240,238,250,0.20)');
-      g.addColorStop(1, 'rgba(240,238,250,0)');
+      // R17: the bright outer stop on these big soft rings is what made the far plain read as
+      // water ripples. Interior shading only — the small, hard craters in the base map carry the
+      // rims now.
+      g.addColorStop(0, 'rgba(40,36,62,0.40)');
+      g.addColorStop(0.7, 'rgba(58,54,80,0.22)');
+      g.addColorStop(1, 'rgba(58,54,80,0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 1.2, 0, 7); ctx.fill();
     }
     // long ridges / rilles: linear features the tile below has none of
@@ -1221,13 +1270,13 @@ let moonMesh = null, MOON_UNI = null;
   craterTex2.center.set(0.5, 0.5);
   craterTex2.rotation = 0.63;
   const crater2 = new THREE.Mesh(new THREE.CircleGeometry(228.5, 72),
-    new THREE.MeshBasicMaterial({ map: craterTex2, transparent: true, opacity: 0.34, depthWrite: false }));
+    new THREE.MeshBasicMaterial({ map: craterTex2, transparent: true, opacity: 0.26, depthWrite: false }));
   crater2.rotation.x = -Math.PI / 2;
   crater2.position.y = MOON_Y + 0.04;
   crater2.name = 'crater2';
   scene.add(crater2);
   const maria = new THREE.Mesh(new THREE.CircleGeometry(229, 64),
-    new THREE.MeshBasicMaterial({ map: mariaTex, transparent: true, depthWrite: false, opacity: 0.55 }));
+    new THREE.MeshBasicMaterial({ map: mariaTex, transparent: true, depthWrite: false, opacity: 0.30 }));
   maria.rotation.x = -Math.PI / 2;
   maria.position.y = MOON_Y + 0.08;
   maria.name = 'maria';
@@ -5408,7 +5457,10 @@ const dialMat = new THREE.ShaderMaterial({
     void main(){
       vec2 p = vUv*2.0-1.0;
       float r = length(p);
-      float band = smoothstep(0.70,0.78,r) * (1.0 - smoothstep(0.92,1.0,r));
+      // R17: a thinner, dimmer band. The dial is a gauge that lives beside the ball; at the old
+      // width and alpha it was the second brightest object in the frame and it competed with the
+      // aim line for the one thing the player is looking at.
+      float band = smoothstep(0.76,0.805,r) * (1.0 - smoothstep(0.90,0.965,r));
       if (band < 0.01) discard;
       float a = atan(p.x, p.y);
       float tt = fract((a + 3.14159265) / 6.28318530 + 0.75);
@@ -5416,11 +5468,11 @@ const dialMat = new THREE.ShaderMaterial({
       float tick = step(0.16, fract(tt*36.0));
       float head = smoothstep(0.04, 0.0, abs(tt - fill));
       vec3 c = mix(col * 0.35, col * 1.05, on) + col * head * 1.2;
-      float alpha = band * tick * (0.2 + 0.6 * on + head * 0.8 + pulse * 0.12);
+      float alpha = band * tick * (0.13 + 0.40 * on + head * 0.62 + pulse * 0.08);
       gl_FragColor = vec4(c, alpha);
     }`,
 });
-const dial = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.4), dialMat);
+const dial = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 1.42), dialMat);
 dial.rotation.x = -Math.PI / 2;
 dial.visible = false;
 scene.add(dial);
@@ -5633,12 +5685,28 @@ const _eS = new THREE.Vector3();
 // screen, with only a soft dark limb. The phase can no longer depend on where you are looking.
 const _eF2 = new THREE.Vector3(), _eR2 = new THREE.Vector3(), _eU2 = new THREE.Vector3(), _eSun = new THREE.Vector3();
 function anchorEarthSky() {
-  _eS.set(-0.30, 0.74, 0.5).unproject(camera);
-  _eS.sub(camera.position).normalize();
+  // R17: the old spot (-0.30, 0.74) put the planet HALF BEHIND the top-left HUD panel, in the
+  // darkest corner of the frame, at thumbnail size. It is now clear of every panel, sitting in
+  // open sky just left of centre above the lane — the earthrise the brief asks for.
+  // Built from the camera's own basis instead of unproject(): unproject reads matrixWorld, which
+  // is only refreshed inside render(), so the planet was placed from LAST frame's camera and the
+  // whole disc drifted 60-140 px away from the spot it was aimed at (it ended up half off the top
+  // of the screen). getWorldDirection() refreshes the matrix, so the aim is exact.
+  camera.getWorldDirection(_eF2);
+  _eR2.set(1, 0, 0).applyQuaternion(camera.quaternion);
+  _eU2.set(0, 1, 0).applyQuaternion(camera.quaternion);
+  const _th = Math.tan(FOV * Math.PI / 360);
+  _eS.copy(_eF2)
+    .addScaledVector(_eR2, -0.19 * _th * camera.aspect)
+    .addScaledVector(_eU2, 0.75 * _th)
+    .normalize();
   earthGroup.position.copy(camera.position).addScaledVector(_eS, 400);
-  camera.matrixWorld.extractBasis(_eR2, _eU2, _eF2);
-  _eF2.negate(); // camera looks down -z of its own basis
-  _eSun.copy(_eF2).multiplyScalar(0.46).addScaledVector(_eR2, -0.80).addScaledVector(_eU2, 0.40).normalize();
+  // R17 — THE EARTH WAS LIT FROM BEHIND. _eF2 is the camera's FORWARD vector, so a positive
+  // multiple pointed the sun away from the player: every frame showed the night hemisphere with
+  // a lit rim, which is why the "big pastel Earth" of the brief had read as a dark blob in the
+  // corner since R12. Negating it puts the sun behind the player's shoulder — a fat gibbous lit
+  // from the upper left, with one soft dark limb for shape.
+  _eSun.copy(_eF2).multiplyScalar(-1.0).addScaledVector(_eR2, -0.30).addScaledVector(_eU2, 0.17).normalize();
   const e0 = earthGroup.children[0], e1 = earthGroup.children[1];
   if (e0 && e1) { e0.material.uniforms.sun.value.copy(_eSun); e1.material.uniforms.sun.value.copy(_eSun); }
 }
@@ -5659,7 +5727,7 @@ function placeEarth(center, yaw, pitch, azOff, el) {
   // R12: the brief asks for a BIG pastel Earth. At 0.125 it was a 90 px thumbnail in the corner
   // of every frame — a nice dot, not a landmark. It is now ~1.7x: still clear of the HUD, but
   // it owns the sky band and its terminator and atmosphere read.
-  earthGroup.scale.setScalar(0.178 * tanV * D);
+  earthGroup.scale.setScalar(0.142 * tanV * D);
   // sun from the upper-left as seen by the player: the disc reads lit with a soft dark limb
   const cp = Math.cos(pitch), sp = Math.sin(pitch);
   _eF.set(-Math.sin(yaw) * cp, -sp, -Math.cos(yaw) * cp).normalize();
@@ -6582,6 +6650,7 @@ window.__dbg = () => {
     x: Math.round((v.x * 0.5 + 0.5) * innerWidth), y: Math.round((-v.y * 0.5 + 0.5) * innerHeight),
     state: S.state, strokes: S.strokes, hole: S.holeIdx + 1,
     earth: [Math.round((e.x * 0.5 + 0.5) * 100), Math.round((-e.y * 0.5 + 0.5) * 100), Math.round(e.z * 100) / 100],
+    esun: (() => { const u = earthGroup.children[0].material.uniforms.sun.value; const d = camera.getWorldDirection(new THREE.Vector3()); return [u.x, u.y, u.z].map(v => Math.round(v * 100) / 100).concat([Math.round(d.x * 100) / 100, Math.round(d.y * 100) / 100, Math.round(d.z * 100) / 100]); })(),
     mid: [Math.round((cp.x * 0.5 + 0.5) * 100), Math.round((-cp.y * 0.5 + 0.5) * 100)],
     dist: Math.round(cam.dist * 10) / 10, yaw: Math.round(cam.yaw * 100) / 100, pitch: Math.round(cam.pitch * 100) / 100,
     reach: Math.round(aimReach * 10) / 10, pow: Math.round(aim.power * 100) / 100, fps,
