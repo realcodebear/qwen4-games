@@ -561,6 +561,23 @@ function sfx(k){
      "the show has started" cue, and the first thing you hear when you press RIDE. */
   else if(k==='whistle'){tone(392,0.62,'sawtooth',0.085,366);tone(523,0.62,'sawtooth',0.07,494);
     noise(0.6,0.05,900,0.5);}
+  /* ROUND 19 — THE NEW CONTENT WAS SILENT. A 60 kg longhorn charging you made no sound and
+     a punch ringing off an ironclad made no sound; both were listed as weak since R18.
+     'low' is a distorted two-oscillator bellow with a pitch drop; 'clang' is four
+     inharmonic partials with a fast decay plus a metallic noise transient; 'paw' is the
+     telegraph scrape; 'bolt' is the animal hitting the deck on its way over the side. */
+  else if(k==='low')    {tone(96,0.85,'sawtooth',0.13,64);tone(143,0.8,'square',0.05,96);
+    noise(0.7,0.05,320,0.9);}
+  else if(k==='paw')    {noise(0.14,0.13,1500,1.3);tone(210,0.1,'square',0.05,120);}
+  else if(k==='bolt')   {noise(0.34,0.3,240,0.7);tone(120,0.3,'sawtooth',0.14,48);}
+  else if(k==='clang')  {tone(1180,0.42,'square',0.075);tone(1770,0.36,'square',0.05);
+    tone(2640,0.28,'triangle',0.035);tone(880,0.5,'sawtooth',0.05,700);noise(0.09,0.2,4200,1.4);}
+  else if(k==='plate')  {tone(300,0.2,'square',0.1,120);noise(0.3,0.26,600,0.8);
+    setTimeout(()=>{tone(1180,0.3,'square',0.06);tone(1770,0.24,'square',0.04);},40);}
+  /* ROUND 19: a combo now raises the pitch of the loot chime, so a hot streak audibly
+     climbs instead of repeating the same two notes sixty times a run. */
+  else if(k==='lootC'){const m=1+Math.min(7,(S.combo||0))*0.06;
+    tone(880*m,0.09,'triangle',0.13);setTimeout(()=>tone(1320*m,0.12,'triangle',0.12),70);}
 }
 /* ---- music: a sparse banjo-and-bass train rhythm, sequenced off the wheel clack
    so the score and the train never drift apart. Pentatonic, minor, western. ---- */
@@ -634,7 +651,14 @@ const GradeShader={
     '  c=mix(vec3(l),c,1.26);',                                  // saturation
     '  c=clamp(c,0.0,1.6);',
     '  c=mix(c,c*c*(3.0-2.0*c),0.46);',                          // S-curve contrast
-    '  c=(c-0.5)*1.10+0.5;',                                     // ROUND 17: a little more punch
+    '  c=(c-0.5)*1.20+0.5;',                                     // ROUND 19: real punch
+    /* ROUND 19 — THE WHOLE PICTURE WAS ONE CREAM COLOUR. Nineteen rounds of "sandstone"
+     grading left every wall, every wagon and the rider inside the same 20 % of the tonal
+     range, so nothing separated at any distance. A highlight SHOULDER now rolls the top of
+     the range off instead of clipping it to white, which puts the shaded faces of the
+     canyon back into the picture and gives the frame three values again. */
+    '  c=mix(c,c/(1.0+max(c-0.80,0.0)*0.55),1.0);',
+    '  c=mix(vec3(0.030,0.026,0.036),c,0.90+0.10*smoothstep(0.0,0.30,l));',
     '  c*=1.0-r*0.55*uAmt;',
     // dither hard: without it the smooth sky gradient bands into coloured arcs at the frame edge
     '  float dz=hash(vUv*vec2(1280.0,720.0)+fract(uT)*1.37)-0.5;',
@@ -1330,7 +1354,11 @@ const M={
   gold:new THREE.MeshStandardMaterial({color:0xffc23c,roughness:0.25,metalness:0.85,emissive:0x5a3a00,emissiveIntensity:1.1}),
   /* ROUND 13: a canvas money sack, not a gold ball. Emissive is down to almost nothing —
      at speed the old one was a lantern. */
-  bag:new THREE.MeshStandardMaterial({color:0xd9b070,roughness:0.92,metalness:0.05,
+  /* ROUND 19: the loot sack was 0xd9b070 canvas on a sunlit rust deck, which the grade
+     blew out to a featureless cream balloon at 30 m. It is now a dark burlap brown with a
+     black outline shell and a stencilled dollar, so the value of the object is visible
+     from across the consist. */
+  bag:new THREE.MeshStandardMaterial({color:0x8f6531,roughness:0.94,metalness:0.03,
     emissive:0x3a2400,emissiveIntensity:0.35}),
   lamp:new THREE.MeshStandardMaterial({color:0xffcf80,emissive:0xff9b3c,emissiveIntensity:1.3,roughness:0.5}),
   band:new THREE.MeshStandardMaterial({color:0x2a2c3e,roughness:0.88}),
@@ -2058,6 +2086,28 @@ function makeCar(kind,ci,plain){
     for(let i=0;i<5;i++)addBox(g,M.pipe,0.05,0.55,0.05,sx*(halfW-0.05),0.72,len*(0.1+i*0.2),false);
   }
   for(const zz of [0.12,len-0.12])addBox(g,M.rust,halfW*2+0.24,0.72,0.24,0,-0.2,zz,false);
+  /* ROUND 19 — THE TRAIN STILL READ AS ONE BOARDWALK. There have always been 2.6 m gaps
+     between the wagons, but from the chase camera a 0.3 m deep dark plank under a sunlit
+     deck is invisible, so the consist looked like one continuous promenade. Three changes
+     make the car boundaries legible at 60 m: a black VOID in the gap (no plank across the
+     middle of the lane), heavy iron end sills standing 0.16 m proud at both ends of every
+     wagon, and a bold painted END MARKING — a pale band with a dark chevron pair — that
+     gives the whole train a rhythm you can read ahead of you. */
+  if(solidDeck){
+    addBox(g,M.pit,halfW*2,GAP+0.2,0.02,0,-1.62,len+GAP/2,false);          // the void
+    for(const sx of [-1,1])
+      addBox(g,M.iron,0.22,0.5,GAP+0.2,sx*(halfW-0.05),-0.35,len+GAP/2,false);
+    for(const zz of [-0.26,len+0.26]){
+      addBox(g,M.iron,halfW*2+0.3,0.2,0.5,0,-0.02,zz,false);                // end sill
+      addBox(g,M.trim,halfW*2+0.32,0.06,0.16,0,0.09,zz-0.24,false);         // lit edge
+      for(const sx of [-1,1]){
+        const ch=addBox(g,M.haz,0.9,0.05,0.62,sx*(halfW-0.62),0.03,zz,false);
+        ch.rotation.y=sx*0.5;
+      }
+    }
+    addBox(g,M.coat2,halfW*2-0.5,0.03,0.22,0,0.028,len-0.72,false);         // end marking
+    addBox(g,M.coat2,halfW*2-0.5,0.03,0.22,0,0.028,0.72,false);
+  }
   const cp=addBox(g,M.wheel,0.3,0.3,GAP+0.6,0,-0.9,len+GAP/2,false);
   cp.rotation.x=0.04;
   // wheels
@@ -2071,7 +2121,9 @@ function makeCar(kind,ci,plain){
   for(let i=1;i<4;i++)addBox(g,M.iron,halfW*2,0.1,0.16,0,-0.98,len*i/4,false);
   // gangway plank at the far end (normal cars only)
   if(kind!=='break'){
-    const p=addBox(g,M.plank,halfW*1.5,0.14,GAP+0.5,0,-0.06,len+GAP/2,false);
+    /* ROUND 19: the gangway is narrower than the deck and drops below the end sills, so
+       the gap reads as a slot with two iron sills either side instead of a shadow line. */
+    const p=addBox(g,M.plank,halfW*1.05,0.12,GAP+0.5,0,-0.14,len+GAP/2,false);
     p.rotation.x=rnd(-0.02,0.02);
   }
   if(kind==='tank'){
@@ -2328,9 +2380,16 @@ function makeCar(kind,ci,plain){
     const SCRIPT={2:'hurdle',3:'stack',4:'hurdle',5:null};
     // every open car gets at least one thing to do — a blank 40 m runway is the
     // single biggest hole in the run's rhythm
+    /* ROUND 19 — THE DIFFICULTY CURVE ONLY EXISTED BETWEEN LEVELS, NEVER INSIDE ONE.
+       Every run was the same density from metre 1 to the gate, so the last 500 m felt
+       exactly like the first 500 m and there was no climb to play toward. Open wagons now
+       carry 0-3 hazards on a curve driven by how far through the RUN you are, so the deck
+       genuinely tightens up as the gate comes into view. */
+    const prog=clamp(ci*PITCH/Math.max(400,S.lvl.dist),0,1);
     let n=1;
-    if(Math.random()<(S.li>=3?0.34:0.16))n++;
-    if(S.li>=8&&Math.random()<0.22)n++;
+    if(Math.random()<(S.li>=3?0.34:0.16)+prog*0.30)n++;
+    if((S.li>=8||prog>0.55)&&Math.random()<0.22+prog*0.16)n++;
+    n=Math.min(3,n);
     for(let k=0;k<n;k++){
       const z=lerp(len*0.3,len*0.76,n>1?k/(n-1):0.5)+rnd(-1.1,1.1);
       let r=Math.random();
@@ -2457,6 +2516,15 @@ const bagGeo=(function(){
 const goldGeo=new THREE.BoxGeometry(0.92,0.34,0.52);
 const BEAM=new THREE.MeshBasicMaterial({color:0xffbe4e,transparent:true,opacity:0.13,
   blending:THREE.AdditiveBlending,depthWrite:false,fog:false,side:THREE.DoubleSide});
+const ITEM_OUTL=new THREE.MeshBasicMaterial({color:0x1b0d04,side:THREE.BackSide});
+const DOLLAR=(function(){
+  const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');
+  x.clearRect(0,0,64,64);
+  x.font='bold 52px Verdana,sans-serif';x.textAlign='center';x.textBaseline='middle';
+  x.fillStyle='#ffd166';x.fillText('$',32,34);
+  x.strokeStyle='rgba(40,20,4,.85)';x.lineWidth=3;x.strokeText('$',32,34);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+})();
 const FLASKGEO=new THREE.CylinderGeometry(0.2,0.26,0.5,10);
 const DYNGEO=new THREE.CylinderGeometry(0.14,0.14,0.62,8);
 function makeItem(kind,x,y,z){
@@ -2480,6 +2548,13 @@ function makeItem(kind,x,y,z){
       const c=new THREE.Mesh(G.sph,M.gold);c.scale.set(0.11,0.05,0.11);
       c.position.set(sx*0.2,0.18,0.2);m.add(c);
     }
+    /* ROUND 19 — THE LOOT STILL READ AS A PALE BALLOON. Two things fix it: a hard dark
+       OUTLINE shell (the same trick that cut the rider out of the canyon) and a big gold
+       "$" stencilled on the face the camera actually sees. */
+    const ol=new THREE.Mesh(bagGeo,ITEM_OUTL);ol.scale.setScalar(1.11);m.add(ol);
+    const dl=new THREE.Mesh(new THREE.PlaneGeometry(0.46,0.46),DOLLAR);
+    dl.position.set(0,0.02,0.44);m.add(dl);
+    const dl2=dl.clone();dl2.rotation.y=Math.PI;dl2.position.z=-0.44;m.add(dl2);
   }
   const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:SOFT,
     color:kind==='gold'?0xffe08a:(kind==='whisky'?0x7dffc0:(kind==='dyn'?0xff6a3a:0xffc23c)),
@@ -2718,10 +2793,27 @@ const P={grp:new THREE.Group(),x:0,y:0,z:6,vx:0,vy:0,grounded:true,slide:0,punch
      seam, a gun belt with a holster, and dark hems on the tails. */
   const backP=new THREE.Mesh(new THREE.CylinderGeometry(0.30,0.40,0.86,10,1,true,Math.PI*0.62,Math.PI*0.76),M.coat2);
   backP.scale.z=0.78;backP.position.y=1.14;backP.castShadow=true;g.add(backP);
-  const yoke=new THREE.Mesh(G.box,M.boot);yoke.scale.set(0.62,0.13,0.34);
-  yoke.position.set(0,1.44,-0.1);g.add(yoke);
-  const seam=new THREE.Mesh(G.box,M.boot);seam.scale.set(0.05,0.62,0.05);
-  seam.position.set(0,1.10,-0.29);g.add(seam);
+  /* ROUND 19 — THE RIDER WAS A WHITE CROSS. Sixteen rounds of value work left him with a
+     dark leather YOKE across the shoulders and a dark SPINE SEAM down the back, and from
+     the chase camera those two boxes lined up into a black cross painted on a white bag —
+     the single ugliest thing in the game. Both are gone. In their place: a CRIMSON SHAWL
+     over the shoulders (one big colour block that reads as a person at 40 m against any
+     palette), thin dark piping down the coat seams instead of solid bars, and a dark
+     leather gun-belt that sits low where a waist actually is. */
+  const yoke=new THREE.Mesh(G.box,M.coat2);yoke.scale.set(0.6,0.07,0.32);
+  yoke.position.set(0,1.455,-0.08);g.add(yoke);
+  for(const s of [-1,1]){
+    const pip=new THREE.Mesh(G.box,M.coat2);pip.scale.set(0.035,0.66,0.035);
+    pip.position.set(s*0.24,1.12,-0.24);g.add(pip);
+  }
+  /* a shoulder cape, not a mushroom: narrow at the neck, flaring just past the shoulders,
+     and short enough that the hat brim and the arms both stay clear of it. */
+  const shawl=new THREE.Mesh(new THREE.CylinderGeometry(0.33,0.47,0.28,12,1,true),M.pband);
+  shawl.scale.z=0.78;shawl.position.y=1.33;shawl.castShadow=true;g.add(shawl);
+  const shawlTrim=new THREE.Mesh(new THREE.CylinderGeometry(0.475,0.48,0.045,12,1,true),M.boot);
+  shawlTrim.scale.z=0.78;shawlTrim.position.y=1.195;g.add(shawlTrim);
+  const knot=new THREE.Mesh(G.sph,M.pband);knot.scale.setScalar(0.14);
+  knot.position.set(0,1.28,-0.32);g.add(knot);
   const backBelt=new THREE.Mesh(G.box,M.boot);backBelt.scale.set(0.56,0.1,0.12);
   backBelt.position.set(0,0.94,-0.22);g.add(backBelt);
   for(const s of [-1,1]){
@@ -2738,7 +2830,9 @@ const P={grp:new THREE.Group(),x:0,y:0,z:6,vx:0,vy:0,grounded:true,slide:0,punch
   hatShade.position.y=0.372;hd.add(hatShade);
   // --- arms: dark cuffs, bare forearm, so the arms read against the white coat
   for(const s of [-1,1]){
-    const piv=new THREE.Group();piv.position.set(s*0.36,1.46,0);g.add(piv);
+    /* ROUND 19: the shoulders moved OUT and DOWN so the shawl does not swallow the arms —
+       the first draft of the shawl deleted the rider's whole armature. */
+    const piv=new THREE.Group();piv.position.set(s*0.44,1.34,0);g.add(piv);
     const a=new THREE.Mesh(G.box,M.coat);a.scale.set(0.17,0.26,0.19);a.position.y=-0.13;
     a.castShadow=true;piv.add(a);
     const cuff=new THREE.Mesh(G.box,M.boot);cuff.scale.set(0.19,0.09,0.21);
@@ -3439,7 +3533,7 @@ function boltSteer(s,c,dir,via){
   addScore((via==='stomp'?320:260)*comboMult(),s.x,2.3,wz,
     (via==='stomp'?'BULL-DOGGE! +':'BOLTED! +')+((via==='stomp'?320:260)*comboMult()),'#ffd166');
   S.combo++;S.comboT=4.2;adrAdd(0.09);
-  S.shake=Math.min(1,S.shake+0.45);S.hitstop=0.06;sfx('boom');
+  S.shake=Math.min(1,S.shake+0.45);S.hitstop=0.06;sfx('boom');sfx('low');sfx('bolt');
   updateHUD();
 }
 function doPunch(){
@@ -3464,7 +3558,7 @@ function doPunch(){
         popText(wx,2.6,wz,'CLANG! STOMP HIM','#cfe4ff');
         burst(SPARK,wx,1.3,wz,22,{s0:2,s1:9,u0:0,u1:5,r:0.09,z0:0.06,z1:0.2,l0:0.2,l1:0.55,g:9,d:0.6,cols:[C1,C3,C7]});
         ring(wx,wz,2.4,0.5,0xcfe4ff,0.28);
-        S.shake=Math.min(1,S.shake+0.34);S.hitstop=0.05;sfx('hit');updateHUD();
+        S.shake=Math.min(1,S.shake+0.34);S.hitstop=0.05;sfx('clang');updateHUD();
         hit=true;continue;
       }
       if(b.type==='bull'&&b.stun<=0){
@@ -3612,7 +3706,7 @@ function takedown(b,c,wx,wz){
   if(b.type==='bull'||b.type==='iron')S.hitstop=0.11;
   if(b.type==='iron'){
     burst(SPARK,wx,1.2,wz,20,{s0:1,s1:6,u0:1,u1:5,r:0.12,z0:0.1,z1:0.24,l0:0.3,l1:0.7,g:8,d:0.7,cols:[C7,C1,C3]});
-    popText(wx,2.6,wz,'PLATE DOWN! +'+n,'#cfe4ff');
+    popText(wx,2.6,wz,'PLATE DOWN! +'+n,'#cfe4ff');sfx('plate');
   }
   burst(SPARK,wx,1.3,wz,26,{s0:2,s1:8,u0:1,u1:7,r:0.2,z0:0.12,z1:0.3,l0:0.4,l1:0.9,g:9,d:0.5,cols:[C1,C2,C3]});
   burst(DUST,wx,0.9,wz,12,{s0:1,s1:4,u0:0.5,u1:3,r:0.3,z0:0.3,z1:0.7,l0:0.5,l1:0.9,g:2,d:1.6,cols:[C4,C3]});
@@ -4042,11 +4136,16 @@ function frame(now){
      real lag (weighted, not mushy), dips on landing and on a hit, and leans into the
      strafe so crossing the cars has body. */
   S.camDip=lerp(S.camDip||0,0,1-Math.pow(0.0025,dt));
-  const back=5.45+(S.spd-17)*0.055+boost*0.75-(pace0<0.9?0.35:0)+P.slide*0.4+S.camLift*0.5;
+  /* ROUND 19 — FRAMING. At 5.45 m back and 3.12 m high the rider covered the whole lane
+     directly in front of him, which in a runner is the one thing you must never do: the
+     first obstacle was hidden behind his own coat until it was 8 m away. The lens now
+     stands 1.3 m further back and 0.45 m higher and aims 5 m further down the deck, so
+     the rider is a readable silhouette in the lower third and 45 m of deck are visible. */
+  const back=6.75+(S.spd-17)*0.055+boost*0.75-(pace0<0.9?0.35:0)+P.slide*0.4+S.camLift*0.5;
   const tx=P.x*0.94+rnd(-1,1)*sh*0.55;
   // the lens only half-follows the jump: the rider rises out of the deck plane, which is
   // what actually sells the air. A 1:1 follow makes a jump feel like a camera zoom.
-  const ty=3.12+air*0.50-P.slide*0.44+S.camLift-(S.camDip||0)+rnd(-1,1)*sh*0.45;
+  const ty=3.58+air*0.50-P.slide*0.44+S.camLift-(S.camDip||0)+rnd(-1,1)*sh*0.45;
   const tz=P.z-back+rnd(-1,0)*sh;
   // lateral: snappy but not instant — 55 ms of trail reads as weight, not as lag
   camPos.x=lerp(camPos.x,tx,1-Math.pow(1e-7,dt));
@@ -4054,9 +4153,9 @@ function frame(now){
   camPos.z=lerp(camPos.z,tz,1-Math.pow(2e-10,dt));
   camera.position.copy(camPos);
   camLook.x=lerp(camLook.x,P.x*0.97+P.vx*0.10,1-Math.pow(1e-7,dt));
-  camLook.y=lerp(camLook.y,1.62+air*0.40-P.slide*0.28+S.camLift*0.22-(S.camDip||0)*0.5,
+  camLook.y=lerp(camLook.y,1.90+air*0.40-P.slide*0.28+S.camLift*0.22-(S.camDip||0)*0.5,
     1-Math.pow(6e-7,dt));
-  camLook.z=lerp(camLook.z,P.z+18.0,1-Math.pow(2e-10,dt));
+  camLook.z=lerp(camLook.z,P.z+23.0,1-Math.pow(2e-10,dt));
   camera.lookAt(camLook);
   camera.rotation.z+=Math.sin(S.t*22)*sh*0.03-P.vx*0.024+rollT+(S.oilRoll||0);
   rollT=lerp(rollT,0,1-Math.pow(0.002,dt));
@@ -4804,7 +4903,7 @@ function update(dt){
         s.g.rotation.y=lerp(s.g.rotation.y,Math.atan2(Math.sin(s.t*0.7)*0.6,1),1-Math.exp(-dt/0.4));
         s.head.rotation.x=lerp(s.head.rotation.x,0.22+Math.sin(s.t*1.5)*0.12,1-Math.exp(-dt/0.2));
         s.mark.material.opacity=lerp(s.mark.material.opacity,0,1-Math.exp(-dt/0.2));
-        if(near&&s.cd<=0){s.st=1;s.pt=0.8;sfx('warn');}
+        if(near&&s.cd<=0){s.st=1;s.pt=0.8;sfx('warn');sfx('paw');}
       }else if(s.st===1){
         // PAW: the telegraph — head drops, hoof scrapes, the brand glow comes up
         s.pt-=dt;
@@ -4813,7 +4912,7 @@ function update(dt){
         s.g.scale.set(STEER_S*(1+Math.sin(s.t*20)*0.04),STEER_S*(1-Math.abs(Math.sin(s.t*20))*0.07),STEER_S);
         if(Math.random()<dt*26)burst(DUST,s.x+rnd(-.5,.5),0.1,wz+rnd(-.6,.6),1,
           {s0:.4,s1:1.8,u0:.1,u1:.7,r:.1,z0:.1,z1:.26,l0:.3,l1:.6,g:.6,d:1.5,cols:[C4,C8]});
-        if(s.pt<=0){s.st=2;s.ct=1.35;s.cdx=Math.sign(dx||1);s.cdz=Math.sign(dz||-1);sfx('hit');}
+        if(s.pt<=0){s.st=2;s.ct=1.35;s.cdx=Math.sign(dx||1);s.cdz=Math.sign(dz||-1);sfx('hit');sfx('low');}
       }else{
         // CHARGE
         s.ct-=dt;
@@ -4965,7 +5064,7 @@ function update(dt){
       }else{
         S.loot++;S.got=S.loot;S.combo++;S.comboT=4.2;adrAdd(0.07);
         addScore(120*comboMult(),it.x,it.y+0.6,wz,'+'+(120*comboMult()));
-        sfx('loot');
+        sfx('lootC');
         burst(SPARK,it.x,it.y,wz,14,{s0:1.5,s1:5,u0:0.5,u1:4,r:0.1,z0:0.1,z1:0.24,l0:0.4,l1:0.8,g:7,d:0.5,cols:[C1,C3]});
         if(S.loot===L.loot){showHint('Loot quota met — now reach the gate!');popText(P.x,2.6,P.z+3,'QUOTA MET!','#7ce38b');}
       }

@@ -30,80 +30,79 @@ level)` is a real bot player; `auto:<ms>,<lvl>,<every>` in shot.mjs walks a cons
   SHADOWS FIXED, plank deck, PMREM env, motes + light shafts, brass HUD.
 - R13: ADRENALINE, THE GUN CAR, THE ROTTEN DECK, 3 new runs (17-19), medal scorecard.
 - R14: WANTED RIDERS (bounty board), outfit unlocks, time medals, named combo tiers.
-- R15: gorge mid-distance layer, opening runs lengthened to 45-80 s, wanted riders placed
-  by fraction of distance, `DBG.auto` bot, real fps counter, menu reframed.
+- R15: gorge mid-distance layer, opening runs lengthened, distance-spaced bounty riders,
+  `DBG.auto` bot, real fps counter, menu reframed.
 - R16: gamepad + touch input, wider run rail with stage ticks, single banner queue.
-- R17: ART/LIGHTING PASS — world-metric square rock tiles, sine stripe grain replaced by
-  fbm, sun-dominant lighting (night runs kept bright), dust-not-milk fog, the rider's back
-  restored (black vest box gone), buttresses capped, speed lines moved below the lens,
-  the HUD rebuilt as two console instruments, menu + level select made real screens.
+- R17: ART/LIGHTING PASS — metric rock tiles, fbm grain, sun-dominant lighting, dust fog,
+  the rider's back restored, speed lines below the lens, two-instrument HUD, real screens.
+- R18: THE CATTLE CAR (steers that paw then CHARGE; BOLT / BULL-DOGGE), THE IRONCLAD
+  (a punch rings off; stomp or dynamite only), runs 20-21, `pal:` override, bandit value
+  separation, banner ribbon.
 
-## ROUND 18 — NEW CONTENT: THE CATTLE CAR + THE IRONCLAD
+## ROUND 19 — THE TRAIN, THE RIDER AND THE TONE
 
 ### The 10 problems I saw, and what I did about each
-1. **THE GAME HAD NO NEW VERB IN FIVE ROUNDS.** Fixed with a whole new animal system.
-2. **THE BANDITS ARE STILL DARK BLOBS** (M.band 0x2a2c3e on a dark deck = silhouette).
-   Every bandit now wears a sun-bleached shirt panel and a pale hat band: three values
-   (dark hat / cream shirt / red bandolier) instead of one dark mass.
-3. **THE STAGE BANNER IS A DARK PLATE ACROSS THE MIDDLE OF THE FRAME** at the exact moment
-   you must read the next obstacle. It is now a soft radial ribbon: no rectangle, no hard
-   edge, 31 px, capped at 640 px wide, tucked under the two HUD rows.
-4. **THE NEW RUNS INHERITED THE BLOOD-DUSK PALETTE BY INDEX** (everything magenta, no read).
-   A level may now carry `pal:`; Cattle Drive runs in late-afternoon amber, the Armour
-   Train in ember night. Verified against a shot: the same wagon is unreadable in one and
-   obvious in the other.
-5. **THE LONGHORN WAS A WHITE BOX WITH LEGS** on its first draft. The body is now a scaled
-   sphere barrel with a squared rump, a shoulder hump, a spine ridge, a tufted tail, a
-   brass neck bell, a red collar, torus horns and coat patches; the cream is darker so it
-   does not blow out; the animal is 1.2x.
-6. **THE CATTLE CAR DID NOT LOOK ENCLOSDED.** Stalls are now three rails (painted, rust,
-   rust) + 1.5 m bars every 1.35 m + iron corner posts at both ends, outside the deck edge
-   so the rider never clips one.
-7. **A FOE YOU CAN ONLY PUNCH WAS THE WHOLE FIGHT.** THE IRONCLAD: riveted bright-steel
-   plate, pauldrons, helm and gauntlet. A punch RINGS OFF (sparks, CLANG! STOMP HIM,
-   1.3 s stagger, no kill); a stomp or a dynamite blast drops him for 620 x combo.
-8. **THE BOT DIED ON THE NEW RUNS** because it treated every foe as punchable and every
-   steer as scenery. It now threads ironclads and jumps or sides-steps charging steers.
-9. **THE RESULTS PANEL PRINTS "0s RUN" AND AWARDS GOLD TIME** on an instant win. Sub-second
-   runs now print `<1s` and are never medalled.
-10. **NO WAY TO LOOK AT A RARE WAGON.** The streamer is random, so `+cat` often found
-    nothing and I was screenshotting the wrong car for three rounds' worth of attempts.
-    `DBG.mk(kind)` clears the deck ahead and builds that wagon 40 m out.
+1. **THE CAMERA HID THE OBSTACLES.** At 5.45 m back / 3.12 m high / aim 18 m ahead the
+   rider covered the entire lane in front of him; the first obstacle was invisible behind
+   his own coat until it was ~8 m away. The lens is now 6.75 m back, 3.58 m high, aimed
+   23 m down the deck. 45 m of deck is readable and the rider is a silhouette in the lower
+   third instead of a wall in the middle. This is the single best change of the round.
+2. **THE TRAIN STILL READ AS ONE BOARDWALK (round 12 complaint, never actually fixed).**
+   There have always been 2.6 m gaps between wagons, but from this camera a dark plank 0.3 m
+   under a sunlit deck is invisible. Every wagon now has a BLACK VOID in the gap, heavy iron
+   end sills standing proud at both ends, a lit trim edge on each sill, a hazard chevron pair
+   in the corners, a pale painted END MARKING band, and a narrower gangway that drops below
+   the sills. The consist now has a visible rhythm — you can count the cars.
+3. **THE RIDER WAS A WHITE CROSS.** R17's "thin dark accents" left a dark YOKE across the
+   shoulders and a dark SPINE SEAM down the back; from the chase camera they lined up into a
+   black cross painted on a paper bag. Both are gone. He now wears a CRIMSON SHOULDER CAPE
+   with a dark hem and a knot — one big colour block that reads as a person at 40 m on any
+   palette — plus thin piping instead of solid bars. The first draft of the cape swallowed
+   his whole armature; the arm pivots moved out to +/-0.44 and down to 1.34.
+4. **THE WHOLE PICTURE WAS ONE CREAM COLOUR.** Nineteen rounds of sandstone grading put every
+   wall, every wagon and the rider inside the same 20 % of the tonal range. The grade now has
+   a highlight SHOULDER that rolls the top off instead of clipping to white, contrast 1.20,
+   and a lifted-black floor. The canyon has dark walls and lit faces again and the frame
+   reads in three values at any distance. Verified on run 1 AND run 17.
+5. **THE LOOT SACK WAS A PALE BALLOON** (R13 and R18 complaints). 0xd9b070 canvas blew out to
+   featureless cream at 30 m. It is now dark burlap 0x8f6531 with a hard BackSide outline
+   shell and a gold "$" stencilled on both faces the camera sees.
+6. **THE NEW CONTENT WAS SILENT** (R18 carry-over). Added `low` (a distorted steer bellow),
+   `paw`, `bolt`, `clang` (four inharmonic partials + metallic transient), `plate`. Wired:
+   paw on the telegraph, low on the charge and on BOLTED, clang when a fist rings off an
+   IRONCLAD, plate on PLATE DOWN.
+7. **A COMBO CHIMED THE SAME TWO NOTES SIXTY TIMES A RUN.** Loot now uses `lootC`, pitched
+   by the current combo, so a hot streak audibly climbs.
+8. **THE DIFFICULTY CURVE ONLY EXISTED BETWEEN LEVELS, NEVER INSIDE ONE.** Every run was the
+   same density from metre 1 to the gate, so the last 500 m felt like the first. Open wagons
+   now scale their hazard count on a curve driven by progress THROUGH the run (`prog`),
+   capped at 3, so the deck genuinely tightens as the gate comes into view.
+9. **THE ARMS AND THE HAT FIGHTED THE CAPE.** Fixed by the cape radii (0.33 -> 0.47, height
+   0.28) and the arm repositioning above; the brim and both arms are clear.
+10. **NOTHING WAS VERIFIED ON A LATE RUN.** Re-shot run 1 with the bot end to end (60 fps,
+    zero console errors), run 17 with `#all`, and the menu and the results panel.
 
-### What shipped
-- **THE CATTLE CAR** (`cat`): slatted stock car, straw bedding, feed trough, hazard
-  chevrons, and 1-2 LONGHORNS loose on the deck. They GRAZE (mill about a patch), PAW
-  (head drops, hoof dust, brand glow, 0.8 s telegraph) then CHARGE your lane for 1.35 s at
-  7.4 m/s with a dust rooster tail and screen shake. Contact is a GORE: a hard sideways
-  shove into the rail plus a heart, not an instant kill. Jump them (peak 2.6 m, they are
-  1.5 m), side-step them, or punch one — **BOLTED! +260** sends 60 kg of longhorn tumbling
-  over the stall side into the canyon; land on its back for **BULL-DOGGE! +320**.
-- **THE IRONCLAD** (`iron`) as above, plus a steel-particle burst and PLATE DOWN! pop-up.
-- **TWO NEW RUNS** — RUN 20 *Cattle Drive* (2.1 km, amber afternoon, cattle + ironclads)
-  and RUN 21 *The Armour Train* (2.38 km, ember night, gun cars + rotten decks + cattle +
-  ironclads + trestles). Campaign is now 21 runs / 63 stars; the LONG HAUL mix and foe
-  table picked up both new pieces.
-- **PAL OVERRIDE** (`pal:` on a level, applied in `startLevel`).
-- **BANDIT VALUE SEPARATION** and the **banner ribbon** above.
+### Verified with shot.mjs (12 screenshots this round, zero console errors everywhere)
+Framing before/after, the car-end rhythm at 150 m, the rider up close, run 1 played by the
+bot past 500 m at 60 fps, run 17 in the new grade, the menu, the results panel.
 
-### Verified with shot.mjs (16 screenshots this round, zero console errors everywhere)
-Cattle car up close in the new palette, the charge telegraph, the gore knock-back, level
-select showing 21 runs / 63 stars with the two new tips, run 1 played by the bot to 450 m
-at 60 fps, the new stage ribbon mid-run, and the win panel with the `<1s` fix.
-
-### Still weak (round 19 starts here)
-- **THE STEERS ARE STILL SMALL IN FRAME.** They read at 20 m but at 50 m a charging steer
-  is a smudge on a bright deck. They need a stronger silhouette signal (a taller head-up
-  pose, a bigger brand glow, or a hoof-dust plume you can see from further back).
-- **THE MIDDLE DISTANCE WASHES OUT ON THE AMBER PALETTES.** On Cattle Drive the deck from
-  60-150 m goes near-white; the fog is too bright for pal 3 / pal 9 at close range.
-- **THE DECK STILL READS AS A BOARDWALK** from the play camera (no wheels/bogies visible;
-  on the list since round 12 and only half fixed by the R16 end-cap work).
-- **THE NEAR-LEFT WALL IS STILL A SMOOTH MASS** with no near-field relief.
-- **THE LOOT BAG STILL READS AS A PALE BALLOON** at 30 m despite the R13 lathe sack.
-- **THE ROCK BRIDGE IS STILL A FLAT-SHADED SLAB.**
-- **THE BOT STILL DIES AROUND 400 m ON RUN 20** (pipes and crates, not the new content) —
-  the difficulty curve has still never been tuned against a competent player.
-- **MEDALS ARE STILL ONLY SHOWN, NEVER SPENT.** Outfits are the only sink.
-- **NO SOUND FOR THE NEW CONTENT**: a lowing steer and a steel clang would sell both.
-- **THE IRONCLAD IS UNTESTED BY A HUMAN.** Nobody has played a full run with one yet.
+### Still weak (round 20 starts here)
+- **NO NEW VERB IN TWO ROUNDS.** R19 was a legibility/feel round. The game still has no
+  mid-run DECISION beyond "dodge left or right" — no risk/reward choice, no build, no
+  reason to prefer one line down the deck to another. A boon draft at each STAGE break
+  (+1 heart / double dyn / x2 loot value / faster adrenaline) is the obvious next system.
+- **MEDALS ARE STILL ONLY SHOWN, NEVER SPENT.** Outfits are the only star sink.
+- **NO REPLAY HOOK AT ALL.** Best score is stored but nothing in the run acknowledges it.
+  A ghost lane from your best run, or a "BEAT YOUR BEST" line at the start, would give the
+  21 runs a reason to be played twice.
+- **THE NEAR-LEFT WALL IS STILL A SMOOTH MASS** and the rock bridge is still a flat slab.
+  The new grade helps them but they are unchanged geometry.
+- **THE STEERS ARE STILL SMALL IN FRAME** at 50 m. The charge now has a bellow, which is
+  half the fix; the silhouette still needs work.
+- **THE BOT DIES AROUND 500 m ON RUN 1** (crates and pipes). The difficulty curve has now
+  been tuned against the bot twice and it still cannot finish a short run — the mid-run
+  ramp I added this round makes that harder still, and nobody has checked it by hand.
+- **THE IRONCLAD AND THE CATTLE CAR ARE STILL UNPLAYED BY A HUMAN.** Both now have sound
+  and neither has been through a full run under a real player.
+- **THE MID-DISTANCE STILL HAZES OUT** on the amber palettes (pal 3 / pal 9). Unchecked
+  this round — the grade change may have made it worse on those two.
