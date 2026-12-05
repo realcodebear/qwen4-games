@@ -4,17 +4,15 @@
 Chase-cam surfing on one long living wave. Carve the face (A/D), pump (W), stall/duck (S),
 launch off the lip with Space, duck into barrels, collect GOLD RINGS, thread RIBBON GATES,
 ride DOLPHINS, skim hazards for CLOSE CALLS that fill FEVER, ride SET WAVE windows for x2,
-fight out of RIP CURRENTS, grab the PEARL, dodge the CLOSE-OUT wall — and (R23) fight a
-**HUNTER** that follows your line, hit **REEF KICKERS** for double-trick air, and brace
-against **GALE** wind that pushes you up or down the face.
+fight out of RIP CURRENTS, grab the PEARL, dodge the CLOSE-OUT wall, fight a HUNTER that
+follows your line, hit REEF KICKERS for double-trick air, and brace against GALE wind.
 **19 beaches + a bonus mode**, 1-3 stars, boards + wetsuits unlock, PRO mode, localStorage saves.
 `?all` / `#all` unlocks everything; `?lvl7` preselects, `?play` starts, `?auto` autoplays,
 `?win` results, `#nosea` / `#nolip` hide the ocean / lip for probing.
 `window.__S.surge()`, `__S.jump()`, `__surf.dbg()`, `__surf.hunter()`, `__surf.ramp(n)`,
-`__surf.cam(...)`, `__T` (renderer, materials, scene) and shot.mjs `eval:` / `jsfile:` are the
-inspection toolkit.
+`__surf.cam(...)`, `__T` and shot.mjs `eval:` are the inspection toolkit.
 
-## Rounds 1-22 (condensed)
+## Rounds 1-23 (condensed)
 - **R1-R6** killed the dead attract mode, rebuilt the chase rig, sets and lulls, fixed the dead
   Space launch, re-based scoring, magnetised shells, bigger wipeout, HUD rework; art direction
   (ripple normals, low side sun, procedural sand); SET WAVES x2; driftwood; Score Attack;
@@ -37,87 +35,83 @@ inspection toolkit.
   cut the flow trickle 41/s -> 14/s, retargeted every beach; pickups moved onto the water.
 - **R21** CAMERA RE-RIG (rider 45 px -> 115 px), the curl thinned, aliasing cut, FEVER/COMBO
   reined in, pops moved onto the rider. **62 fps.**
-- **R22** ART DIRECTION, part 2: proved with a per-pixel vFace colour-coding pass that the flat
-  region was the UPPER FACE; rebuilt it (waterfall stripes, lumps, runners), re-banded the mesh,
-  moved the shallow-channel term off the back of the wave, broke up the foam mask, low warm sun,
-  elbows on the rider, readable landing call, deep-sea locked cells, calmer sparkles.
+- **R22** ART DIRECTION, part 2: proved with a per-pixel vFace pass that the flat region was the
+  UPPER FACE; rebuilt it (waterfall stripes, lumps, runners), re-banded the mesh, broke up the
+  foam mask, low warm sun, readable landing call, deep-sea locked cells, calmer sparkles.
+- **R23** NEW CONTENT: **THE HUNTER** (an enemy that holds station ahead and homes your line —
+  lead is the fight; out-swim it past 52 m for +900), **REEF KICKERS** (a launch wedge in the
+  middle of the traffic, 2.6 s of x2 tricks), **THE GALE** (steady sway + gusts that push you up
+  or down the face, 90 wind streaks, WIND chip), four new beaches (16 Storm Break, 17 Hunter
+  Reef, 18 Kicker Bay, 19 Typhoon Alley), three new section rhythms, three new HUD chips.
 
-## Round 23 (this round) — NEW CONTENT: three new mechanics, four new beaches
-Focus for the round was real content, not another art pass. Everything old still works.
+## Round 24 (this round) — READABILITY + THE RACE
+Focus: the game was already deep, but three things were unreadable and the score target — the
+entire goal of a ride — was an uninterpretable number ("670 of 9,800").
 
 ### The 10 worst problems I could see at the start of the round
-1. **Nothing new had arrived in four rounds** — 15 beaches were the same roster of static
-   obstacles with different numbers.
-2. **Every hazard was passive.** Rocks, logs and sharks sit still and the wave carries them past;
-   there was no enemy that played *you*.
-3. **Every aerial came from the lip**, so trick play was one button in one place.
-4. **The face had one axis.** You steer left/right along it and nothing else ever pushes you.
-5. **The status chip row was broken layout**: idle chips (SET / PEARL / RIP) reserved layout
-   space at opacity 0, so any live chip was pushed to x≈500 and landed *underneath* the section
-   banner, where it could never be read. (Found by measuring `getBoundingClientRect` — the chip
-   was on screen, painted, and hidden behind the banner.)
-6. **Barrel Jam's bowl spawned two barrels on the same frame at the same z** (`barrels:[68,68]`):
-   one hollow that looked like two and paid twice.
-7. **Locked MODE cells were unreadable** — `.cell.lock` light-blue text on the cream `.cell.mode`
-   background made Barrel Jam and Score Attack the two illegible cards in the grid (a regression
-   of the R22 locked-cell fix, which only covered beach cells).
-8. **The level grid had no room for new beaches** at 720 px (16 cells already filled it).
-9. **No results/stats for any of the new play** — the results line could not report anything
-   beyond the R18 counters.
-10. **New mechanics had no telegraph**: anything that moves the player without a HUD read is
-    invisible until it kills you.
+1. **The chip row still ran under the section banner.** R23 "fixed" this by hiding idle chips;
+   three LIVE chips (WIND / HUNTER / KICKER) grew to ~500 px and the HUNTER and KICKER chips
+   were painted underneath the centred banner — unreadable (shot: Typhoon Alley).
+2. **The hunter was a black paper dart.** At 33 m it was ~10 px of near-black with no halo
+   visible; the wipeout it causes is invisible until it happens.
+3. **No lunge telegraph.** The kill was instantaneous at 3.4 m.
+4. **The kicker read as a striped crate.** Pale deck-wood + six thin stripes + chevrons, seen
+   only from behind and low: it looked like a floating radiator, not a ramp.
+5. **No beacon on either new object.** The hunter and the kicker were both findable only by
+   staring at the water 20 m ahead.
+6. **The score target was meaningless in the moment.** Nothing told you whether 365 points at
+   180 m was good or hopeless, so a player cannot adjust their line to the goal.
+7. **No record pressure mid-run.** Best scores exist in localStorage but you never see them
+   during a ride, so there is no "one more try" hook once a beach is cleared.
+8. **The new beaches' targets had never been checked at all** (R23 admitted this).
+9. **The banner was 760 px wide**, which is why any left-hand HUD element collided with it.
+10. **The kicker's chevrons/stripes were the same value** as its body from behind, so the whole
+    object was one flat tone.
 
 ### What I changed
-- **THE HUNTER** (new enemy class, `pools.hunter`, own mesh: heavy back, sickle dorsal, pectorals,
-  a huge white wake and a pulsing red halo). It is the first thing in the game that is not
-  carried by the wave: it holds station ahead of the rider at a variable lead and homes its line
-  toward your fp at a human rate. **The lead IS the fight** — `lead += clamp((spd - base)*3.1)`
-  per second, so pumping and riding high opens it and stalling or dropping to the trough closes
-  it. Contact = wipeout; flying over it pays "AIR OVER THE HUNTER"; opening it past 52 m pays
-  "OUT-SWAMMED THE HUNTER" (+900 x combo) and clears THE HUNT section.
-- **REEF KICKERS** (new interactive, `pools.ramp`). A striped launch wedge sitting low on the
-  face with a fat yellow lip, cyan chevrons and a strobing halo. Hitting one launches you
-  (vy 11.5 + speed) with **no lip needed, in the middle of the traffic**, and sets a 2.6 s
-  **KICKER AIR** window in which every landed trick pays **x2**. First thing in the game you
-  *want* to hit.
-- **THE WIND / GALE** (new force + new weather). A steady sway plus discrete gusts every 4.5-9 s
-  (`G.wind`, -1.6..1.6) that push the board up toward the lip or down into the whitewater, with
-  reduced carve authority in the air. Fully telegraphed: a WIND chip reading LIFTS/PUSHES and
-  strength, a gust banner before it lands, and 90 `LineSegments` streaks that lean, lengthen and
-  speed up with the wind so the air itself reports the push.
-- **Four new beaches**: 16 **Storm Break** (gale), 17 **Hunter Reef** (hunters), 18 **Kicker Bay**
-  (ramps), 19 **Typhoon Alley** (everything at once: wind + hunters + close-outs + rips, 2450 m,
-  14,000 target). Wind/hunters/ramps also added to Big Wave Day and Score Attack, so the endless
-  mode cycles the new content too.
-- **Three new section rhythms** with their own objectives: THE GALE (skim 4), THE KICKERS
-  (hit 3 kickers), THE HUNT (out-swim 1 hunter) — new `SEC_KEY`/`SEC_VERB` entries `kck`/`out`.
-- **HUD**: three new chips (WIND gauge, HUNTER closing distance with a CLOSING flash, KICKER AIR
-  countdown), all with drain bars; results line now reports kickers hit and hunters out-swum.
-- **Fixes 5-8**: idle chips are `display:none` (new *and* old ones) so live chips sit at the
-  left edge under the score panel; the bowl's second barrel is offset 58 m and 25 % wider;
-  locked mode cells get dark-on-cream text; the 20-cell grid still fits 720 px.
+- **HUD LAYOUT FIXED FOR REAL**: `#tl` is now a hard 252 px column and `#chips` wraps inside it,
+  so live chips stack under the score panel and can never reach the centre. The banner's max
+  width came down to 690 px / 72 vw. Verified on Typhoon Alley with all three chips live.
+- **PACE READOUT** (new, in the score panel): converts the distance ridden into the score you
+  need *right now* and says `pace +20% ▲ on target` / `-36% ▼ behind — go big` / `-1% hold the
+  line`. This turns the target into a live race you can steer by. Verified: autoplay sits at
+  +20% to +100%, a passive player at -36% and -89%.
+- **PASSING YOUR BEST**: the first time your score crosses your own saved best mid-ride you get
+  a banner, cheer, chime, flash, shake and +18 fever, and the pace line becomes
+  `★ NEW RECORD PACE`. Instant "one more try" hook on every cleared beach.
+- **THE HUNTER IS READABLE**: body 1.8x bigger and a shade lighter (it was near-black), wider
+  wake, and a **red beacon column** that stands above the crest so it is findable at 60 m.
+- **HUNTER WIND-UP**: from 16 m out it rears up (`coil`), rolls onto its side, swells and its
+  beacon flares faster — the lunge is now telegraphed instead of sudden.
+- **KICKER REDESIGNED**: long shallow 15-degree wedge (8.5 m of depth, 3.0 m wide) instead of a
+  2.6 m box, dark wet-teal body (silhouette) with three FAT yellow bands, bright lip, bigger
+  cyan arrows, thin bright side edges, and a **cyan beacon column** above the lip.
+- **TARGET AUDIT** (problem 8): computed points-per-metre for all 20 levels — every beach sits
+  between 5.0 and 6.0/m, so R23's extrapolated targets are NOT outliers. Autoplay on Hunter
+  Reef scores 3,755 at 204 m and clears the 11,000 target by ~700 m of 1,950 m. No retune needed.
 
-### Verified with shot.mjs (zero console errors on every run, `checkNaN` clean)
-Menu with 19 beaches + bonus; beach 1 carve/pump; Hunter Reef with the hunter closing and the
-chip live; Kicker Bay with ramps spawning; Storm Break and Typhoon Alley with gusts, streaks and
-the wind chip; Score Attack with wind; forced wipeout; win panel; endless.
+### Verified with shot.mjs (zero console errors on every run, checkNaN clean)
+Menu; beach 1 carve/pump/aerial; Hunter Reef with the hunter beacon + coil; Kicker Bay with the
+new kicker before and after the hit; Jelly Alley with the pace line at -1%; forced win panel.
 
 ### Still weak — start the next round here (be honest)
-- **The hunter is still the weakest new thing.** It reads as a dark blob at 30-40 m because the
-  chase cam looks down the line and everything distant is 8 px. It needs a silhouette pass
-  (bigger, brighter, an on-screen tracker chevron when it is off the crest) and the lunge needs
-  a real wind-up animation so the kill is readable rather than sudden.
-- **The kicker reads as a striped block, not a ramp**, from the only angle you ever see it
-  (from behind). The wedge geometry is correct (low tail at -z, lip at +z, so you do ride up it)
-  but the top face is barely visible. Needs a shallower, longer profile or a camera-independent
-  billboard arrow.
-- **The wind is felt, not seen, in the water.** The streaks live in the air above the crest; the
-  face itself never bends, ripples or streams sideways with the wind. That is the obvious next
-  art step and it is in the ocean shader, which nobody has touched since R22.
-- **Frame rate is still unmeasured** (last measured R21). The wind LineSegments, a second hunter
-  and seven ramps are new per-frame cost.
-- **The palette is still monochrome cyan** (R22 note, untouched) and **the beach is still only
-  visible in the air or in a lull**.
+- **The kicker still does not read as a ramp.** It is now a dark slab with yellow bands, which
+  is better, but from the only angle you ever see it (behind, low) it looks like a floating
+  dock. The real fix is a *shape* change: it must be sunk into the face so the waterline cuts
+  through it, and/or drawn with a camera-independent billboard arrow that tilts with the face.
+- **The pace line can cry wolf early.** It is honest (autoplay is +20%, a bad line is -89%) but
+  in the first 100 m almost everyone reads BEHIND, because the big payouts land later in the
+  ride. It should compare against a *curve* of expected score vs distance, not a straight line.
+- **Rocks are still flat black origami** that read as a shadow on the water at 40 m; no foam
+  collar, no highlight. Obvious next art target.
+- **The whitewater / close-out wall near the camera is a soft out-of-focus blur** — no foam
+  detail in the last 10 m. That is the ocean shader, untouched since R22.
+- **The beach is still a flat desert plane** with repeating red cones, visible in every aerial
+  on the long beaches (Typhoon Alley especially).
+- **Hunter/kicker beacons are untested at night** (Moonlight Reef) and against the close-out
+  foam, where an additive red column may disappear.
+- **Frame rate is still unmeasured** (last measured R21); two sprite beacons and a bigger ramp
+  are new per-frame cost.
 - Barrels Jam / Score Attack are still reskinned levels, **no per-beach medals**, and the score
-  curve is still tuned on autoplay — the four new beaches have NOT been play-tested for target
-  reachability at all. Their numbers were extrapolated from beach 13.
+  curve is still tuned on autoplay rather than on a real beginner run — a first-timer on beach
+  17 will probably see -80% pace and quit, which the pace line now makes very visible.
