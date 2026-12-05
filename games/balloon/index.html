@@ -103,6 +103,19 @@
   @keyframes heatlow{from{filter:brightness(.75)}to{filter:brightness(1.5)}}
   #heat.cold{border-color:rgba(255,90,60,.8)}
   #heatlbl{font-size:9.5px;letter-spacing:.18em;color:#ffc189;opacity:.8}
+  /* ROUND 14: the bounty list — three goals per canyon, ticking off live */
+  #objs{display:flex;flex-direction:column;gap:2px;margin-top:6px;max-width:262px}
+  #objs .ob{display:flex;align-items:center;gap:6px;font-size:10.5px;letter-spacing:.10em;font-weight:600;
+    color:#c9a48a;text-shadow:0 1px 3px rgba(0,0,0,.9);transition:color .2s}
+  #objs .ob i{font-style:normal;width:13px;flex:0 0 13px;text-align:center;color:#7a5a49;transition:color .2s,transform .2s}
+  #objs .ob span{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #objs .ob b{flex:0 0 auto;margin-left:8px;font-weight:700;color:#a8836d;font-variant-numeric:tabular-nums}
+  #objs .ob.met{color:#9df2b4} #objs .ob.met i{color:#8ef2a0;transform:scale(1.18)}
+  #objs .ob.met b{color:#8ef2a0}
+  #objs .ob.gone{color:#7b5c50;text-decoration:line-through;opacity:.62}
+  #objs .ob.gone i{color:#ff8f7a}
+  #objs .ob.pop{animation:obpop .5s ease-out}
+  @keyframes obpop{0%{transform:scale(1)}35%{transform:scale(1.13)}100%{transform:scale(1)}}
   #heat.cold #heatlbl{color:#ff9b8a;opacity:1}
   /* progress to the beacon */
   /* the flight bar lives along the BOTTOM edge: at the top it collided with the
@@ -189,6 +202,20 @@
   .stars i.on{color:#ffd257;text-shadow:0 0 22px rgba(255,190,60,.85)}
   .kv{display:flex;justify-content:center;gap:26px;font-size:15px;color:#ffd9ad;margin-top:6px;flex-wrap:wrap}
   .kv b{color:#fff2d6}
+  /* the bounty breakdown on the win panel */
+  #endobjs{margin:12px auto 2px;max-width:430px;display:flex;flex-direction:column;gap:4px}
+  #endobjs .ob{display:flex;gap:8px;align-items:center;font-size:12.5px;letter-spacing:.08em;font-weight:600;
+    padding:5px 11px;border-radius:8px;background:linear-gradient(180deg,rgba(60,32,24,.55),rgba(28,14,12,.55));
+    border:1px solid rgba(255,196,130,.18);color:#c9a48a}
+  #endobjs .ob i{font-style:normal;width:14px;text-align:center}
+  #endobjs .ob b{margin-left:auto;color:#a8836d;font-variant-numeric:tabular-nums}
+  #endobjs .ob.met{color:#9df2b4;border-color:rgba(140,240,170,.42)} #endobjs .ob.met b{color:#8ef2a0}
+  #endobjs .ob.gone{color:#a8776a;opacity:.8} #endobjs .ob.gone b{color:#ff9b8a}
+  /* bounty badges on the level-select cards */
+  .bg{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+  .bdg{font-size:9px;letter-spacing:.10em;font-weight:700;padding:2px 6px;border-radius:6px;
+    background:rgba(20,10,10,.5);border:1px solid rgba(255,196,130,.16);color:#8a6a58}
+  .bdg.on{color:#8ef2a0;border-color:rgba(140,240,170,.45);background:rgba(24,54,34,.5)}
   .title2{font-size:clamp(26px,4.6vw,40px);letter-spacing:.1em;text-align:center}
   .ft{position:fixed;z-index:12;pointer-events:none;font-weight:800;font-size:24px;letter-spacing:.04em;
     -webkit-text-stroke:3px rgba(28,10,26,.85);paint-order:stroke fill;
@@ -218,6 +245,7 @@
       <span id="heattrack"><span id="heatfill"></span></span>
       <span id="heatlbl">BURNER</span>
     </span>
+    <div id="objs"></div>
   </div>
   <div id="tr"><span class="chip" id="timer">0.0s</span><span class="chip" id="parlbl">par 34s</span>
     <span class="chip hide" id="aegis">&#9672; AEGIS</span>
@@ -246,6 +274,9 @@
       the moment you fly low. Grab the <b>caged lanterns</b>: a blue one lights an <b>AEGIS</b> that eats a hit,
       a red one mends a heart.
       Every ember, gate and near miss scores &mdash; chain them for a <b>S rank</b> and beat your best score.
+      Every canyon also carries <b>THREE BOUNTIES</b> (top left) &mdash; a clean-flight goal, a hazard goal and a
+      discipline goal. Bank both bounties and you take <b>all three stars</b>; the ones you have earned are
+      stamped on the canyon card.
     </div>
     <div class="row" style="justify-content:center">
       <button id="bplay">FLY</button>
@@ -289,6 +320,7 @@
     <div class="title2" id="endtitle">CANYON CLEARED</div>
     <div class="stars" id="endstars"><i>&#9733;</i><i>&#9733;</i><i>&#9733;</i></div>
     <div class="kv" id="endstats"></div>
+    <div id="endobjs"></div>
     <div class="row" style="justify-content:center">
       <button id="bnext">NEXT CANYON</button>
       <button id="bretry" class="ghost">RETRY</button>
@@ -1874,9 +1906,14 @@ function buildWorld(idx, ext){
     // to the haze and gain blue, the near ones stay warm and dark. Value AND hue
     // separate the three layers, so the canyon reads as depth instead of one
     // brown wall of rock.
-    const coolC = new THREE.Color(0x7d8ad8);
-    const midCol = stoneTint(T).multiplyScalar(course.theme==='night'?0.72:0.66)
-      .lerp(fogC, 0.30).lerp(coolC, 0.30);
+    // ROUND 14: the cool accent was being painted into the ALBEDO at 30-46%, which
+    // turned every background slab into bright lavender PLASTIC — the same value as
+    // the sky and louder than the lethal stone. The cool now arrives from the light
+    // rig only; the rock stays a warm dust-ochre that merely cools in its crevices.
+    const coolC = new THREE.Color(0x5f6486);       // slate, for the shadow faces
+    const dustC = new THREE.Color(0x9a7458);       // warm valley haze
+    const midCol = stoneTint(T).multiplyScalar(course.theme==='night'?0.56:0.50)
+      .lerp(dustC, 0.26).lerp(coolC, 0.22).lerp(fogC, 0.08);
     mkMesas(40, -62, 0.64, 15, 38, 11, 26, midCol, idx*29+3);
     // near layer: low dark shoulders that cross the bottom of the corridor and give
     // the balloon something to silhouette against without eating the sky
@@ -1891,10 +1928,10 @@ function buildWorld(idx, ext){
     // SAME value as the sky — background rock that read louder than the foreground.
     // The cool accent now comes from the SHADOW faces only: the albedo is dark and
     // hazed toward the fog, and the blue arrives from the light rig, not the paint.
-    const nearCol = stoneTint(T).multiplyScalar(0.24*nightK).lerp(coolC, 0.46).lerp(fogC, 0.18);
+    const nearCol = stoneTint(T).multiplyScalar(0.21*nightK).lerp(dustC, 0.14).lerp(coolC, 0.26).lerp(fogC, 0.14);
     mkMesas(52, -46, 0.86, 4.5, 12.5, 6, 17, nearCol, idx*31+11);
     // and a third, very near, dark skirt so the ground never meets the sky in a line
-    const skirtCol = stoneTint(T).multiplyScalar(0.17*nightK).lerp(coolC, 0.42).lerp(fogC, 0.14);
+    const skirtCol = stoneTint(T).multiplyScalar(0.19*nightK).lerp(dustC, 0.12).lerp(coolC, 0.18).lerp(fogC, 0.10);
     mkMesas(30, -26, 0.93, 2.0, 6.0, 6, 17, skirtCol, idx*37+19);
   }
 
@@ -1978,24 +2015,38 @@ function buildWorld(idx, ext){
     m4.compose(pv,q,sc); trees.setMatrixAt(i,m4);
   }
   trees.instanceMatrix.needsUpdate = true; trees.receiveShadow = true; world.add(trees);
-  // broadleaf trees: a trunk plus a two-lobe crown, so they never read as boulders
-  const leafCol = new THREE.Color('#877743').lerp(new THREE.Color(T.hills[1]), 0.05).multiplyScalar(0.50);
-  const crownGeo = new THREE.IcosahedronGeometry(2.2, 1);
-  const crownMat = new THREE.MeshStandardMaterial({color:leafCol, roughness:1, flatShading:true});
-  const trunkGeo = new THREE.CylinderGeometry(0.26, 0.42, 3.2, 6);
+  // ROUND 14: broadleaf trees. One icosahedron per tree read as an olive BALL on a
+  // stick. Every tree is now a leaning trunk plus four overlapping lobes at different
+  // heights and radii (a wind-shaped canopy), with per-instance colour variation so a
+  // stand of them is not one flat mass of green.
+  const leafCol = new THREE.Color('#877743').lerp(new THREE.Color(T.hills[1]), 0.05).multiplyScalar(0.52);
+  const crownGeo = new THREE.IcosahedronGeometry(1.55, 0);
+  const crownMat = new THREE.MeshStandardMaterial({color:0xffffff, roughness:1, flatShading:true});
+  const trunkGeo = new THREE.CylinderGeometry(0.22, 0.46, 3.6, 6);
   const trunkMat = new THREE.MeshStandardMaterial({color:new THREE.Color('#6b4a34'), roughness:1});
-  const NC = 38;
-  const crowns = new THREE.InstancedMesh(crownGeo, crownMat, NC);
+  const NC = 34, LOBE = 4;
+  const crowns = new THREE.InstancedMesh(crownGeo, crownMat, NC*LOBE);
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, NC);
+  const _cc = new THREE.Color();
+  const LOBES = [[0,0,0,1.0],[1.35,0.52,0.42,0.78],[-1.20,0.34,-0.48,0.72],[0.18,1.20,-0.28,0.62]];
   for(let i=0;i<NC;i++){
     const x = -20 + R2()*(course.len+60), z = -24 - R2()*46;
-    const g = groundSurf(x, z), s = 0.65+R2()*0.75;
-    pv.set(x, g+1.6*s, z); sc.set(s,s,s); q.setFromAxisAngle(_ax, R2()*6.28);
+    const g = groundSurf(x, z), s = 0.72+R2()*0.78, lean = (R2()-0.5)*0.55;
+    pv.set(x, g+1.8*s, z); sc.set(s,s,s); q.setFromAxisAngle(_ax, lean);
     m4.compose(pv,q,sc); trunks.setMatrixAt(i,m4);
-    pv.set(x, g+3.6*s, z); sc.set(s*1.15, s*0.92, s*1.05); q.setFromAxisAngle(_ax, R2()*6.28);
-    m4.compose(pv,q,sc); crowns.setMatrixAt(i,m4);
+    _cc.copy(leafCol).multiplyScalar(0.78 + R2()*0.5);
+    for(let j=0;j<LOBE;j++){
+      const L = LOBES[j];
+      pv.set(x + (L[0]+lean*1.7)*s, g + (3.6 + L[1])*s, z + L[2]*s);
+      const ls = s*L[3];
+      sc.set(ls*1.14, ls*0.84, ls); q.setFromAxisAngle(_ax, R2()*6.28);
+      m4.compose(pv,q,sc); crowns.setMatrixAt(i*LOBE+j, m4);
+      crowns.setColorAt(i*LOBE+j, _cc);
+    }
   }
-  crowns.instanceMatrix.needsUpdate = true; crowns.receiveShadow = true; world.add(crowns);
+  crowns.instanceMatrix.needsUpdate = true; crowns.receiveShadow = true;
+  if(crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
+  world.add(crowns);
   trunks.instanceMatrix.needsUpdate = true; trunks.receiveShadow = true; world.add(trunks);
 
   /* ---- hedgerows & boulders: low dark shapes that give the valley floor depth.
@@ -2199,7 +2250,10 @@ function buildWorld(idx, ext){
     // sun turned every lit face into a flat neon-orange card. The stone stays the
     // BRIGHTEST thing in frame (the readability rule) but in a pale bone-sandstone
     // hue, so it separates from the maroon canyon by VALUE and stays rock, not plastic.
-    const stoneCol = stoneTint(T).multiplyScalar(isNight?0.92:0.80).lerp(new THREE.Color('#f0dcc0'), 0.46);
+    // ROUND 14: the background rock is warm terracotta again, so the lethal stone no
+    // longer needs to be bleached to bone-white to read as the brightest thing — the
+    // old 46% bone lerp made every pillar look like painted plaster.
+    const stoneCol = stoneTint(T).multiplyScalar(isNight?0.86:0.76).lerp(new THREE.Color('#f2cfa0'), 0.30);
     const mat = new THREE.MeshStandardMaterial({map:TEX.stone, color:stoneCol, roughness:0.98, metalness:0.0,
       flatShading:true, emissive:stoneCol.clone().multiplyScalar(isNight?0.26:0.13)});
     const im = new THREE.Mesh(geo, mat);
@@ -2210,7 +2264,7 @@ function buildWorld(idx, ext){
   }
   if(course.circles.length){
     const geo = new THREE.IcosahedronGeometry(1,1);
-    const bCol = stoneTint(T).multiplyScalar(course.theme==='night'?0.90:0.84).lerp(new THREE.Color('#f0dcc0'), 0.44);
+    const bCol = stoneTint(T).multiplyScalar(course.theme==='night'?0.86:0.80).lerp(new THREE.Color('#f2cfa0'), 0.28);
     const mat = new THREE.MeshStandardMaterial({map:TEX.stone, color:bCol, roughness:0.95, flatShading:true,
       emissive:bCol.clone().multiplyScalar(0.12)});
     const im = new THREE.InstancedMesh(geo, mat, course.circles.length);
@@ -2810,6 +2864,8 @@ const HEAT_BURN=6.0, HEAT_REFILL=3.2, COLD_THRUST=0.34;
 const P = {x:8, y:12, vy:0, hearts:3, inv:0, emb:0, combo:0, comboT:0, shield:0, wallX:-40,
            heat:1, cold:false, lift:0, auto:0, grace:0, pop:0, popping:false, sq:1, tilt:0};
 let state='menu', levelIdx=0, time=0, hitStop=0, shake=0, burning=false, warn=0;
+// ROUND 14: slowT is a short slow-motion beat (the beacon catch, the last heart)
+let slowT = 0;
 let camX=0, camY=12, camDist=36, camFov=46, camRoll=0, menuT=0, fps=60;
 const keys = {};
 let ptr = false;
@@ -2835,7 +2891,7 @@ function floatText(str, wx, wy, color){
 }
 let toastT=0;
 const TOAST_BAD = /^(THE VALLEY FLOOR|A MILL BLADE|A KILN FIREBALL|THE CROWS|A DUST DEVIL|A FIRE GEYSER|A WISP|STONE|THE CLOUD DECK|MISS|A FALLING CINDER|THE BURNING FLOOR|THE BACKDRAFT)/;
-const TOAST_GOOD = /(EMBER|BEACON|LEG |BEST|LEGEND|CLEARED|HORIZON|MENDED|AEGIS LANTERN LIT)/;
+const TOAST_GOOD = /(EMBER|BEACON|LEG |BEST|LEGEND|CLEARED|HORIZON|MENDED|AEGIS LANTERN LIT|BOUNTY SECURED|MASTERED|CHAIN)/;
 function toast(msg, col){
   elToast.textContent = msg; elToast.style.color = col||'#fff0cc'; elToast.style.opacity='1'; toastT = 1.5;
   elToast.className = TOAST_BAD.test(msg) ? 'bad' : (TOAST_GOOD.test(msg) ? 'good' : '');
@@ -2857,6 +2913,11 @@ function startLevel(i, endless){
   elGates.classList.toggle('hide', course.hoops.length===0);
   P.heat = 1; P.cold = false; P.lift = 0; P.auto = 0; P.grace = 5.0; P.pop = 0; P.popping = false; P.sq = 1; P.tilt = 0;
   P.leg = 0; P.driftRec = null; P.lastHit = null;
+  /* ---- round 14 trackers that the bounties read ---- */
+  P.nearMisses = 0; P.maxCombo = 0; P.hits = 0; P.minGap = null; P.charmsGot = 0; P.rainHits = 0;
+  P.skim = 0; P.wallT = 0;
+  resetBounty(course);
+  BOUNTY_OF[levelIdx] = bounty.map(o=>o.short);
   /* ---- round 13 state ---- */
   P.shield = 0; P.wallX = -60;
   course.chaseSaid = false; course.rainSaid = false;
@@ -2889,6 +2950,8 @@ function startLevel(i, endless){
   state = 'play';
   toast(L.name, '#ffd9a0');
   if(levelIdx === 0) setTimeout(()=>{ if(state==='play' && levelIdx===0) toast('HOLD SPACE TO CLIMB', '#ffd257'); }, 1500);
+  if(levelIdx === 0 && mode!=='drift')
+    setTimeout(()=>{ if(state==='play' && levelIdx===0) toast('THREE BOUNTIES &mdash; BANK THEM ALL FOR 3 STARS', '#8ef2a0'); }, 3600);
   // the control strip is a crutch: show it for the first seconds, then get out of
   // the way so the bottom of the frame belongs to the valley, not to the UI
   elHint.classList.remove('fade');
@@ -2975,16 +3038,155 @@ function syncHUD(){
   elHeat.classList.toggle('cold', P.cold);
 }
 
+/* ================= ROUND 14: BOUNTIES — three goals on every canyon =================
+   A level used to have one goal (reach the beacon) and two vague stars. Now every
+   canyon carries three named BOUNTIES: one about the flight itself, one about the
+   hazard this canyon teaches, and one about how CLEANLY you fly. They tick off in
+   the HUD the moment they happen, pay a score bonus on the spot, and become the
+   stars you are awarded at the end — so a run always has a second, third and fourth
+   reason to keep going even after the beacon is lit, and the level-select screen can
+   show which bounties you have already banked.                                    */
+const OBJ = {
+  embers:   {lbl:'GATHER EVERY EMBER',      short:'EMBERS',    hud:'ALL EMBERS',   bonus:400},
+  gates:    {lbl:'THREAD EVERY GOLDEN GATE',short:'GATES',     hud:'ALL GATES',    bonus:520},
+  flawless: {lbl:'NOT ONE HEART LOST',      short:'FLAWLESS',  hud:'NO HITS',      bonus:760},
+  pace:     {lbl:'FINISH INSIDE PAR',       short:'PAR',       hud:'UNDER PAR',    bonus:420},
+  skim:     {lbl:'SIX CLOSE SHAVES',        short:'SHAVES',    hud:'CLOSE SHAVES', bonus:420, goal:6},
+  chain:    {lbl:'BUILD A x8 CHAIN',        short:'CHAIN',     hud:'CHAIN',        bonus:460, goal:8},
+  lanterns: {lbl:'CATCH EVERY LANTERN',     short:'LANTERNS',  hud:'LANTERNS',     bonus:520},
+  firebreak:{lbl:'KEEP THE FIRE 17 m BACK', short:'FIREBREAK', hud:'FIREBREAK',    bonus:680, goal:17},
+  rainfree: {lbl:'NEVER TOUCH A FIRE POOL', short:'CINDERLESS',hud:'CINDER-FREE',  bonus:640},
+};
+let bounty = [];
+function bountyFor(i, c){
+  const hasGates = c.hoops.length>0, hasCharm = c.charms.length>0, chase = !!(c.chase||c.chaseFrom);
+  const out = ['embers'];
+  // the second bounty is about what this canyon actually contains. A backdraft canyon
+  // ALWAYS asks for the firebreak — the wall is the point of the level.
+  if(chase){ out.push('firebreak'); out.push(hasGates ? 'gates' : 'flawless'); }
+  else {
+    out.push(hasGates ? 'gates' : 'flawless');
+    if(c.rains && c.rains.length) out.push('rainfree');
+  }
+  // the third rotates so no two neighbouring canyons ask for the same discipline
+  const rot = [
+    ['skim','chain','flawless','lanterns'],
+    ['chain','flawless','skim','lanterns'],
+    ['flawless','lanterns','chain','skim']][i%3];
+  for(const k of rot){
+    if(k==='lanterns' && !hasCharm) continue;
+    if(out.includes(k)) continue;
+    out.push(k); break;
+  }
+  while(out.length<3) out.push('skim');
+  return out.slice(0,3);
+}
+function resetBounty(c){
+  if(mode==='drift'){ bounty = []; $('objs').innerHTML=''; $('objs').classList.add('hide'); return; }
+  $('objs').classList.remove('hide');
+  bounty = bountyFor(levelIdx, c).map(k=>({k, lbl:OBJ[k].lbl, hud:OBJ[k].hud, short:OBJ[k].short,
+    bonus:OBJ[k].bonus, goal:OBJ[k].goal||0, met:false, gone:false, el:null, _t:''}));
+  const box = $('objs'); box.innerHTML='';
+  for(const o of bounty){
+    const d = document.createElement('div'); d.className='ob';
+    d.innerHTML = '<i>&#9671;</i><span>'+o.hud+'</span><b></b>';
+    box.appendChild(d); o.el = d; o._num = d.lastElementChild; o._ic = d.firstElementChild;
+  }
+  syncBounty();
+}
+const FAIL_ONLY = {flawless:1, firebreak:1, rainfree:1};
+function bountyDone(o, c){
+  switch(o.k){
+    case 'embers':   return P.emb >= c.need;
+    case 'gates':    return c.hoops.length>0 && (P.gates||0) >= c.hoops.length;
+    case 'skim':     return (P.nearMisses||0) >= o.goal;
+    case 'chain':    return (P.maxCombo||0) >= o.goal;
+    case 'lanterns': return c.charms.length>0 && (P.charmsGot||0) >= c.charms.length;
+    case 'pace':     return time <= LEVELS[levelIdx].par;
+    default:         return !o.gone;               // flawless / firebreak / rainfree
+  }
+}
+function bountyLost(o, c){
+  switch(o.k){
+    case 'flawless': return (P.hits||0) > 0;
+    case 'firebreak':return !!((c.chase||c.chaseFrom) && (P.wallT||0) > 4 && (P.minGap!=null) && P.minGap < o.goal);
+    case 'rainfree': return (P.rainHits||0) > 0;
+    default:         return false;
+  }
+}
+function bountyText(o, c){
+  switch(o.k){
+    case 'embers':   return P.emb+'/'+c.need;
+    case 'gates':    return (P.gates||0)+'/'+c.hoops.length;
+    case 'skim':     return (P.nearMisses||0)+'/'+o.goal;
+    case 'chain':    return 'x'+(P.maxCombo||0);
+    case 'lanterns': return (P.charmsGot||0)+'/'+c.charms.length;
+    case 'firebreak':return P.minGap!=null ? Math.max(0,Math.round(P.minGap))+'m' : '—';
+    case 'pace':     return time.toFixed(0)+'/'+LEVELS[levelIdx].par;
+    case 'flawless': return P.hits>0 ? 'LOST' : 'SAFE';
+    default:         return P.rainHits>0 ? 'LOST' : 'CLEAN';
+  }
+}
+function syncBounty(){
+  if(mode==='drift' || !bounty.length || !course) return;
+  for(const o of bounty){
+    if(!o.el) continue;
+    const t = o.met ? '&#10003;' : (o.gone ? '&#10007;' : '&#9671;');
+    const s = bountyText(o, course);
+    const key = t+s+o.met+o.gone;
+    if(o._t === key) continue;
+    o._t = key;
+    o._ic.innerHTML = t; o._num.textContent = s;
+    o.el.className = 'ob' + (o.met?' met':'') + (o.gone?' gone':'');
+  }
+}
+function tickBounty(){
+  if(mode==='drift' || state!=='play') return;
+  for(const o of bounty){
+    if(o.met || o.gone) continue;
+    if(bountyLost(o, course)){
+      o.gone = true;
+      toast('BOUNTY LOST  ·  ' + o.lbl, '#ff9b8a');
+      AU.tone(196,0.30,'sawtooth',0.075,110); AU.tone(147,0.4,'sine',0.06);
+      if(o.el){ o.el.classList.add('pop'); }
+      syncBounty(); continue;
+    }
+    if(bountyDone(o, course)){
+      o.met = true;
+      addScore(o.bonus);
+      toast('BOUNTY SECURED  ·  ' + o.lbl + '  +' + o.bonus, '#8ef2a0');
+      floatText('+' + o.bonus + '  ' + o.short, P.x, P.y + 3.2, '#8ef2a0');
+      AU.tone(784,0.26,'triangle',0.13); AU.tone(1046,0.34,'sine',0.10,1568); AU.tone(1318,0.5,'sine',0.07);
+      ring(P.x, P.y, '#8ef2a0', 0.8, 7.0, 0.55);
+      burst(pAdd, P.x, P.y, 0, 40, {cols:['#8ef2a0','#d6ffd9','#ffd257'], spd:9, size:0.5, life:0.8,
+        grav:-3, drag:1.4, rad:1.2, depth:1.4});
+      hitStopNow(0.05); addShake(0.3);
+      if(o.el) o.el.classList.add('pop');
+    }
+  }
+  syncBounty();                                  // the counters tick live, every frame
+}
+function bountyCount(){ let n=0; for(const o of bounty) if(o.met) n++; return n; }
+
 function starsFor(){
   if(mode==='drift') return 1 + (P.x>420?1:0) + (P.x>820?1:0);
-  const L = LEVELS[levelIdx];
-  let s = 1;                                        // lit the beacon
-  if(P.emb >= Math.ceil(course.need*0.7)) s++;      // gathered most of the embers
-  if(time <= L.par) s++;                            // and did it inside par time
-  return s;
+  // ROUND 14: the beacon is the first star; the two bounties are the other two.
+  return 1 + bountyCount();
+}
+// ROUND 14: settle the bounties that can only be judged at the beacon (par time,
+// and the fail-only ones) and bank which of them this run earned.
+function settleBounty(){
+  if(mode==='drift' || !bounty.length) return;
+  for(const o of bounty){
+    if(o.gone || o.met) continue;
+    if(bountyDone(o, course)) o.met = true;
+  }
+  syncBounty();
 }
 function winLevel(){
   state='won';
+  settleBounty();
+  slowT = 1.0;                                  // the catch: a beat of slow motion
   const s = starsFor(), L = LEVELS[levelIdx];
   if(mode==='drift'){
     // no canyon is written: the run is scored on distance alone
@@ -3014,6 +3216,13 @@ function winLevel(){
   P.newHi = newHi;
   persist();
   P.lastBonus = timeBonus; P.rank = rankFor(P.score);
+  // bank the bounty badges for the level-select screen
+  if(!save.obj) save.obj = [];
+  let mask = save.obj[levelIdx]||0;
+  bounty.forEach((o,i)=>{ if(o.met) mask |= (1<<i); });
+  save.obj[levelIdx] = mask; persist();
+  const nb = bountyCount();
+  if(nb===2){ P.score += 900; toast('ALL BOUNTIES  ·  +900  CANYON MASTERED', '#8ef2a0'); }
   AU.win();
   const c = course.beacon, by = groundY(course.len) + c.ring.position.y;
   // the beacon catches: three expanding rings, a column of sparks and a confetti burst
@@ -3032,6 +3241,7 @@ function winLevel(){
 }
 function failLevel(){
   state='lost';
+  slowT = 0.7;
   if(mode==='drift'){ driftSave(P.x, P.score||0); P.driftRec = driftRec(); }
   AU.fail();
   setTimeout(()=>showEnd(false, 0), 500);
@@ -3066,7 +3276,18 @@ function showEnd(won, s){
       (P.lastHit ? '<span style="color:#ff9b8a">LAST HIT: <b style="color:#ffb0a0">'+P.lastHit+'</b></span>' : '')+
       '<span>EMBERS <b>'+P.emb+'/'+course.need+'</b></span>'+
       '<span>SCORE <b>'+(P.score||0)+'</b></span>'+
-      (hi ? '<span>BEST <b>'+hi+'</b></span>' : '<span style="color:#a8948c">FIRST ATTEMPT</span>');
+      (hi ? '<span>BEST <b>'+hi+'</b></span>' : '<span style="color:#a8948c">FIRST ATTEMPT</span>')+
+      '';
+  // ROUND 14: the bounty breakdown — what you got, what you missed, what to chase
+  const eo = $('endobjs'); eo.innerHTML='';
+  eo.style.display = won ? 'flex' : 'none';
+  if(won) bounty.forEach(o=>{
+    const d = document.createElement('div');
+    d.className = 'ob ' + (o.met?'met':'gone');
+    d.innerHTML = '<i>'+(o.met?'&#10003;':'&#10007;')+'</i><span>'+o.lbl+'</span>'+
+      '<b>'+(o.met?'+'+o.bonus:'MISSED')+'</b>';
+    eo.appendChild(d);
+  });
   const total = totalStars();
   const nextSkin = SKINS.find(sk=>sk.need>total);
   $('endnote').innerHTML = won
@@ -3287,6 +3508,7 @@ function crash(cause){
     shardBurst(P.x, P.y, {a:'#bfeaff', b:'#e8faff', c:'#6fc8ff'});
     ring(P.x, P.y, '#9fe0ff', 1.0, 6.2, 0.5);
     flashScreen(0.3); addShake(0.9); hitStopNow(0.10);
+    P.skim = 0;
     floatText('AEGIS SHATTERED', P.x, P.y+3.0, '#bfeaff');
     toast('AEGIS LANTERN SHATTERED  ·  ' + P.hearts + (P.hearts===1?' HEART':' HEARTS') + ' LEFT', '#bfeaff');
     elVig.style.opacity = '0.5'; setTimeout(()=>{elVig.style.opacity='0';}, 220);
@@ -3294,7 +3516,8 @@ function crash(cause){
     syncHUD();
     return;
   }
-  P.hearts--;
+  P.hearts--; P.hits = (P.hits||0) + 1;
+  if(cause==='FIREPOOL') P.rainHits = (P.rainHits||0) + 1;
   P.lastHit = HIT_NAME[cause] || HIT_NAME.STONE;
   toast(P.lastHit + (P.hearts>0 ? '  ·  '+P.hearts+' LEFT' : ''), '#ff9b8a');
   AU.crash(); addShake(1.5); hitStopNow(0.13);
@@ -3305,7 +3528,7 @@ function crash(cause){
   burst(pAdd, P.x, P.y, 0, 34, {cols:['#ffd257','#ff7a3c','#fff0cc'], spd:13, size:0.65, life:0.7, grav:-6, drag:1.6, rad:1.4});
   shardBurst(P.x, P.y, s);
   ring(P.x, P.y, '#ff7a3c', 1.0, 4.6, 0.45);
-  P.combo = 0; P.comboT = 0;
+  P.combo = 0; P.comboT = 0; P.skim = 0;
   P.popping = true; P.pop = 0.62; P.tp = false;
   burning = false; AU.burner(false);
   syncHUD();
@@ -3589,8 +3812,20 @@ function update(dt){
           if(P.auto <= 0) P.heat = Math.min(1, P.heat + 0.11);
           AU.tone(1250, 0.09, 'sine', 0.07, 1900);
           burst(pAdd, P.x + (P.x>0?1:-1)*1.4, P.y, 0, 8, {cols:['#fff0cc','#ffd257'], spd:5, size:0.32, life:0.35, drag:2, rad:0.8});
-          floatText('CLOSE! +HEAT', P.x, P.y+2.4, '#ffe9a8');
-          addScore(30);
+          // ROUND 14: a close shave is now part of the CHAIN, and a run of them pays
+          // a rising bonus — skimming stone is the riskiest thing in the game.
+          P.nearMisses = (P.nearMisses||0) + 1;
+          P.skim = (P.skim||0) + 1;
+          P.comboT = Math.max(P.comboT, 1.9);
+          const pay = 30 + Math.min(14, P.combo)*18 + Math.min(6, P.skim)*12;
+          addScore(pay);
+          floatText(P.skim>2 ? ('SHAVE x'+P.skim+'  +'+pay) : ('CLOSE! +'+pay), P.x, P.y+2.4,
+            P.skim>2 ? '#ffe08a' : '#ffe9a8');
+          if(P.skim%4===0){
+            AU.tone(1568, 0.14, 'triangle', 0.08, 2100);
+            ring(P.x, P.y, '#ffe9a8', 0.5, 3.4, 0.35);
+            addShake(0.14);
+          }
           addShake(0.1);
         }
       }
@@ -3620,7 +3855,8 @@ function update(dt){
       if(ch.taken) continue;
       const dx=P.x-ch.x, dy=P.y-ch.y;
       if(dx*dx+dy*dy < 3.0*3.0){
-        ch.taken = true; if(ch.mesh) ch.mesh.grp.visible = false;
+        ch.taken = true; P.charmsGot = (P.charmsGot||0) + 1;
+        if(ch.mesh) ch.mesh.grp.visible = false;
         const shield = ch.kind !== 'mends';
         if(shield){
           P.shield = 1;
@@ -3649,7 +3885,21 @@ function update(dt){
         syncHUD();
       }
     }
-    if(P.comboT>0){ P.comboT -= dt; if(P.comboT<=0){ P.combo=0; } }
+    if(P.comboT>0){ P.comboT -= dt; if(P.comboT<=0){ P.combo=0; P.skim=0; } }
+    if(P.combo > (P.maxCombo||0)){
+      const prev = P.maxCombo||0;
+      P.maxCombo = P.combo;
+      // chain milestones: a chime and a burst so a long chain feels earned
+      if(P.combo===4 || P.combo===6 || P.combo===8 || P.combo===12 || P.combo===16){
+        AU.tone(660+P.combo*44, 0.22, 'triangle', 0.10, 1320+P.combo*60);
+        ring(P.x, P.y, '#ffd257', 0.7, 4.6+P.combo*0.2, 0.4);
+        burst(pAdd, P.x, P.y, 0, 12+P.combo*2, {cols:['#ffd257','#fff3c4','#ff9a45'], spd:7, size:0.45,
+          life:0.55, drag:1.8, rad:1.4, depth:1});
+        floatText('x'+P.combo+' CHAIN', P.x, P.y+2.8, '#ffd257');
+        if(prev>0) addShake(0.12);
+      }
+    }
+    tickBounty();
     // goal — reaching the beacon always wins (no dead ends); embers earn the extra stars
     if(P.x >= c.len) winLevel();
   }
@@ -4267,6 +4517,8 @@ function backdraftTick(dt, t, live){
   P.wallX += Math.sign(err) * Math.min(Math.abs(err), spd*dt);
   w.grp.position.x = P.wallX;
   const gap = Math.max(0, P.x - P.wallX);
+  // the firebreak bounty is only judged once the wall has actually been hunting
+  if(live){ P.wallT = (P.wallT||0) + dt; P.minGap = (P.minGap==null) ? gap : Math.min(P.minGap, gap); }
   const near = clamp(1 - gap/30, 0, 1);
   const flick = 0.86 + Math.sin(t*13)*0.08 + Math.sin(t*29)*0.05;
   w.wall.scale.set(0.8+near*0.5, 1, 1);
@@ -4396,7 +4648,11 @@ function frame(now){
   if(dt>0.05) dt = 0.05;
   fpsAcc += dt; fpsN++;
   if(fpsAcc > 0.5){ fps = fpsN/fpsAcc; fpsAcc = 0; fpsN = 0; }
-  if(state==='play'||state==='won'||state==='lost'){ update(dt); }
+  if(state==='play'||state==='won'||state==='lost'){
+    let k = 1;
+    if(slowT > 0){ slowT -= dt; k = 0.34; }
+    update(dt*k);
+  }
   else menuTick(dt);
   gradePass.uniforms.uT.value = now*0.001;
   composer.render(dt);
@@ -4447,7 +4703,25 @@ function toMenu(){
   elStart.classList.remove('hide');
   renderLevels();
 }
+// ROUND 14: the three bounty badges a canyon offers, ticked if you have banked them
+const BOUNTY_OF = {};
+function badgesHTML(i){
+  const names = BOUNTY_OF[i]; if(!names) return '';
+  const mask = (save.obj && save.obj[i])||0;
+  return '<div class="bg">' + names.map((n,j)=>
+    '<span class="bdg'+((mask>>j)&1?' on':'')+'">'+((mask>>j)&1?'&#10003;':'&#9671;')+' '+n+'</span>').join('') + '</div>';
+}
+function ensureBounties(){
+  if(BOUNTY_OF.done) return;
+  BOUNTY_OF.done = 1;
+  const keep = GC;
+  for(let i=0;i<LEVELS.length;i++){
+    try{ const c = buildCourse(i); BOUNTY_OF[i] = bountyFor(i, c).map(k=>OBJ[k].short); }catch(e){}
+  }
+  GC = keep;
+}
 function renderLevels(){
+  ensureBounties();
   const g = $('lvgrid'); g.innerHTML='';
   const total = totalStars();
   const cl = $('canlbl'); if(cl) cl.textContent = 'THE ' + ['ZERO','ONE','TWO','THREE','FOUR','FIVE','SIX','SEVEN','EIGHT','NINE','TEN',
@@ -4461,6 +4735,7 @@ function renderLevels(){
     d.innerHTML = '<div class="n">CANYON '+(i+1)+'</div><div class="t">'+L.name+'</div>'+
       '<div class="s"><i>'+'★'.repeat(st)+'</i><span style="color:#6b4a3a">'+'★'.repeat(3-st)+'</span></div>'+
       '<div class="b">'+(st ? 'best <b>'+best.toFixed(1)+'s</b> · par '+L.par+'s' : L.tip)+'</div>'+
+      badgesHTML(i)+
       (ok ? '' : '<div class="b" style="color:#ffb4a0">earn a star on canyon '+i+'</div>');
     if(ok) d.onclick = ()=>{ AU.init(); AU.resume(); startLevel(i); };
     g.appendChild(d);
