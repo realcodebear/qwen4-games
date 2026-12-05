@@ -1,121 +1,148 @@
 # Bumper Brawl — notes
 
-Toy-plastic sumo with bumper cars. One self-contained file: `games/bumper/index.html`
+Toy-plastic sumo with bumper cars. One file: `games/bumper/index.html`
 (three r187 + RoomEnvironment / RoundedBoxGeometry / post-processing).
 
-## Round 16 — BUGS, CONTROLS, CAMERA AND GAME FEEL
+## Round 18 — NEW CONTENT: HOT POTATO, SURF SURGE, a 7th cup
 
-Briefed as: **make it responsive and satisfying in the first ten seconds; fix anything
-janky.** I shot the menu, the countdown, GO, ten seconds of driving with boost and
-drift, three pile-ups, a KO, the out/spectate view, round 2, the pause panel and
-`#all`, and read every PNG as a harsh reviewer.
+Briefed as: **add real content — new levels, obstacles, mechanics — everything
+old must keep working.** I shot the menu, ten seconds of driving, the bomb on my
+own car and a rival's, a surf crossing the plate, the end-game island, cup 7
+round 5, the win panel and `#all`, and read every PNG.
 
-### The 10 problems I found
+### The 10 worst problems I saw going in
 
-1. **Bumping another car was usually SILENT.** The BONK threshold was `jn > 5.5`,
-   i.e. a 6.9 m/s closing speed — only a perfect full-boost ram qualified. In six
-   separate tests of the first ten seconds I scored 0 and saw no spark, no pop, no
-   shake. A bumper car game where most hits make no noise reads as broken.
-2. **No hit-stop / shake / stars on ordinary bumps**, so contact felt like touching
-   furniture. The brief explicitly asks for cartoon stars on hits; none existed.
-3. **The 3·2·1·GO countdown was a 126 px opaque yellow ball parked on the exact
-   centre of the arena** for ~3 s. It hid the rosette, the middle of the plate and
-   any car near it, at the exact moment you are trying to read the board.
-4. **The countdown collided with the ROUND banner.** I first moved the numeral to
-   31% height and it landed *behind* "ROUND 1 / SHOVE THEM INTO THE SEA!" — two
-   messages stacked on the far lip.
-5. **The floor print was noise.** Twenty wedges in three saturated values, three fat
-   teal rings, forty pips, a six-disc rosette, fourteen petals and bold ink seams,
-   all at the same visual weight. The floor was louder than the toys, and you could
-   not tell at a glance where the lip was. (Flagged as weak in rounds 12 and 15.)
-6. **The camera pitch (0.685 rad) foreshortened the plate into a thin ellipse.**
-   Spatial judgement was poor, the near skirt ate 25% of the frame, and the far lip
-   sat exactly under the roster cards.
-7. **The fit anchor had been cut to 0.86 R**, so a fight anywhere off-centre cropped
-   the lip out of frame. In a sumo game the lip *is* the level.
-8. **The HUD ate 212 px of vertical space** (116 top + 96 bottom) out of 720, which
-   is what actually limited the arena size once the pitch went up.
-9. **The lean toward the pile-up was 0.40 R**, which threw the arena lopsided: the
-   fight ended up crammed against one edge with a dead quadrant opposite.
-10. **The intro ran 2.85 s before you could move**, and the first thing you did was
-    watch a countdown ball.
+1. **The game had no new ideas since round 8.** Six cups, seven hazard chips and
+   one power-up table, all of them *places to stand*. Nothing moved, nothing
+   chased you, nothing had a timer on it. The core loop was "shove, wait for the
+   AI to slip" for six hours.
+2. **No mid-round goal other than the crown.** The bounty is a passive "KO this
+   guy"; there was no moment where the player had to make a decision under
+   pressure.
+3. **The plate is static for the whole round.** Every hazard is a fixed obstacle
+   you learn to walk around; after 20 seconds the floor is solved.
+4. **A seventh cup did not fit on the menu.** Adding one row pushed START off the
+   bottom of a 720 px window (I hit this while building — see below).
+5. **The end-game island is smaller than the cars.** `SINK_MIN = 3.4` with
+   1.34-radius toys means three cars cannot fit side by side; the camera zooms
+   into a scribble and the "nearest the middle" phase is unreadable.
+6. **The bomb/surf needed a way to be photographed** — there was no QA hook, so
+   any new system would have been unverifiable.
+7. **The role legend chips wrapped to two lines** and the sheet was already at
+   its height limit, so any content addition broke the menu.
+8. **The how-to-play line said nothing about the new rules** — a new mechanic no
+   player will ever see is not content.
+9. **The surf needed to be readable at a 0.80 rad pitch** — a flat translucent
+   rectangle sliding across a round plate reads as a sheet of glass with two
+   hard cut edges (I built it that way first and shot it).
+10. **The bomb marker was car-sized and lived in the floating group**, so the
+    target ring moved with the bobbing bomb and the whole thing was 20 px tall
+    at gameplay zoom — invisible.
 
-### What I changed
+### What I changed (the content)
 
-1. **Hit ramp retuned**: `power = jn/5.6` (was `/9.5`). Sparks fire above 0.20,
-   BONK / hit-stop / shake / score above 0.40, and *every* real bump now scores
-   (9–23 pts) with a 72% chance of a THUMP!/NUDGE! pop. Ordinary shoving is now
-   loud and rewarded; a full-boost ram is a big BONK.
-2. **New `starBurst` VFX**: a pooled InstancedMesh of camera-facing five-point star
-   quads with an ink-less canvas print, spawned on every bump above 0.24 power
-   (2–18 stars, gravity + drag, tinted gold/lime). Sparks alone looked like a
-   fight; stars make it a cartoon.
-3. **Countdown rebuilt** as a chunky inked numeral (98 px, eight-way text-shadow
-   outline, gold for numbers / mint for GO!) sitting at 47% height — dead on the
-   empty middle of the plate during the intro, where no car is. Nothing is hidden.
-4. **Round banner moved to 23%** so the two never overlap.
-5. **The plate was rewritten** around one rule: one quiet field, one accent, and
-   everything that says "danger" lives at the lip. Pale cream base, twelve very
-   low-contrast wedges, hairline seams, one feathered teal inner field, two thin
-   guide rings, a three-element rosette with a single star. The red/cream danger
-   band at the lip is untouched — it is now the only loud thing on the plate.
-6. **Camera pitch 0.685 → 0.80 rad**: the plate reads as a plate, the near skirt
-   shrank, and the far lip lifted clear of the HUD.
-7. **Fit anchor restored to 0.99 R** — the whole disc is always in frame.
-8. **HUD shrunk**: roster cards smaller (min-width 74→66, tighter padding, top
-   19→14) and the safe rect is now 92 px top / 68 px bottom instead of 116/96,
-   which buys back ~50 px of arena height.
-9. **Lean cut 0.40 R → 0.24 R**, so the arena stays composed instead of being
-   shoved against an edge.
-10. **INTRO_T 2.85 → 2.15 s.**
+1. **HOT POTATO — a whole new mechanic.** A toy bomb lands on one car every
+   so often with a 5 s fuse. Ram a rival and it hops onto them (a real bump
+   above 0.20 power hands it over, with a 0.7 s anti-ping-pong cooldown);
+   hold it too long and it **detonates**: a double shockwave ring, 66 sparks,
+   16 stars, 30 rubber shrapnel + 22 smoke puffs, a floor splat decal, hit-stop
+   0.13 s, shake 0.85, a new `sfxBoom()` (low sine sweep + filtered noise
+   crack), and a radial impulse (`10 + 24f`, scaled by inverse mass) that
+   launches the carrier straight up. Passing it pays **+150**. Every fuse tick
+   is audible and the beeps double in rate under a second.
+   - It ships in **5 of the 6 old cups** (HARBOUR from round 2, STORM BAY /
+     TOYBOX PRO / MAYHEM PIER from round 2, GALE DOCK and sudden death from
+     round 1) and in **every round of the new cup**. PLAYSET stays clean so the
+     tutorial cup is still a tutorial.
+2. **SURF SURGE — the first hazard that MOVES.** A wall of foam rolls clean
+   across the plate every 9–15 s: 2.0 s warning with the crest parked on the
+   lip and a pulsing chip, then it crosses at 8.2 u/s and shoves anything in a
+   ±2.1 band by ~17 u/s² along its travel direction, with spray off the crest
+   and droplets off every car it hits. Because it is a *timing* decision rather
+   than a *place* to avoid, it changes how the middle of the plate is played.
+   - Ships from round 2 in STORM BAY / MAYHEM PIER, round 1 in GALE DOCK, and
+     from round 3 in TOYBOX PRO.
+3. **A 7th cup: TSUNAMI TOYBOX** — 5 toys, hz `[3,4,5,6,6]`, surf **and** bomb
+   from the whistle, ai 1.46. Trophy shelf is now /21 and reads dynamically.
+4. **AI learned both new rules.** A car holding the bomb now hunts the rival
+   nearest the middle and boosts to close (`c.wantBoost`, consumed by the
+   existing boost gate); every AI slides sideways out of the surf corridor and
+   boosts out when the crest is under 4.5 units.
+5. **Two new HUD stickers** in the left column: a hot-red 💣 chip (who holds it
+   and what to do) and a pulsing aqua 🌊 chip while a wave is coming.
+
+### What I changed (the fixes)
+
+6. **The menu fits again.** Short one-line role chips ("plays safe", not
+   "hides, then shoves"), the redundant "PICK A CUP" label gone, 2–3 px taken
+   off the title, keycaps, cup cards, roster, skins and button. START is fully
+   on screen with seven cups.
+7. **The how-to line now teaches the new rules**: "💣 holding the bomb? ram a
+   rival to pass it · 🌊 surf shoves you — move sideways".
+8. **The end-game island is playable**: `SINK_MIN` is now `3.15 + 0.42·nCars`
+   (4.8 for four toys, 5.3 for five) instead of a flat 3.4, and sudden death
+   follows the same rule.
+9. **The bomb reads at gameplay zoom**: model 1.85×, bobbing above the driver,
+   and the target ring + additive floor glow are now separate scene objects
+   pinned to the car's XZ, so they stay on the floor while the bomb bobs. The
+   ring goes red → amber as the fuse burns and pulses faster.
+10. **The surf reads as surf, not glass**: the foam texture is faded to nothing
+    at both ends (destination-in gradient), the plane is only as wide as the
+    plate + 5 and is re-scaled every frame, and it is 4.4 tall so it stands up
+    over the cars. Warning crest now parks *on* the lip so you can see the
+    entry point, and throws spray when it launches.
+11. **QA hooks + hashes** so every one of these can be photographed:
+    `#pot`, `#surf`, `#tiny`, and `__game.pot(t) / .boom() / .surf()`.
 
 ### Verified
 
-Zero console errors on every run: the menu with the four toys cruising, the
-countdown, GO, ten seconds of driving with boost (WHOA! pops, star burst, boost
-meter draining to 1.4 s), drift, three separate pile-ups with BONK!/WHAM!/NUDGE!
-pops and score climbing 12 → 92 → 699, a KO with the SPLASH! stamp and the x2
-combo chip, the out/spectate view with both chips, the pause panel, round 2 on a
-smaller floor, and `#all`.
+Zero console errors on every run: the menu with seven cups, ten seconds of
+driving with boost on PLAYSET, the bomb on my own car and in Bruiser's hands
+with a natural pass (+150 PASSED!), a surf crossing the middle and knocking
+Wobbles into the sea, cup 7 round 5 with five toys, the shrinking island, the
+champion panel and `#all`.
 
-### Still weak (honest list for round 17)
+### Still weak (honest list for round 19)
 
-- **The arena is still only ~700 px wide in a 1280 px frame.** At pitch 0.80 the
-  plate is height-bound by the safe rect; going flatter would make the toys bigger
-  but worse to read. The real fix is a fundamentally different layout — e.g. the
-  roster as a slim strip along the top edge, or a 4:3-ish letterboxed play area —
-  not another fudge of the fit solver.
-- **The spectate camera after you are out zooms very close** on one car and two
-  bottom chips can stack. Needs its own fit and a single message channel.
-- **The player can still be occluded by the roster cards when teetering on the far
-  lip.** The safe rect helps but does not solve it.
+- **The surf is still hard to read as a moving threat.** The wall is visible
+  but at a glance it looks like weather; there is no arrow on the floor showing
+  the travel direction, and the chip is small and far from the action. It needs
+  a painted lane on the plate during the warning and a much louder tell.
+- **The bomb only transfers on a *solid* bump** (power > 0.20). Gentle nudges
+  do not pass it, which feels unfair — a player who is scraping along the lip
+  with it can be unable to get rid of it. It should also pass on any contact
+  above a much lower threshold, and on a boost ram always.
+- **Nothing tells you where the bomb is if the carrier is off-screen.** The
+  crown has a clamped pin; the bomb has none.
+- **The AI is still too good in the last round of the mean cups**: on cup 7
+  round 5 the field knocked out three of four rivals before I had a second
+  go. No difficulty options exist at all.
+- **The whole field still piles into one quadrant** and leaves the near half of
+  the plate empty; the camera then leans into the pile-up and the fight is at
+  the top of the frame under the roster cards.
+- **The spectate camera after you are out is still too close** on the last car
+  (round 16 note, unfixed) and two bottom chips can stack.
 - **No music bed** (round 14 note, still unfixed) — everything is SFX.
-- **Skins only recolour**; no silhouette change per paint.
-- **No difficulty options / time trials**; cups 1–2 are still soft.
-- **AI still wallows at the lip when cornered** and the chasers follow it round the
-  rim instead of cutting across the middle.
-- **No touch / gamepad support.**
-- The `#atk` (score attack) path was not re-shot this round.
+- **No touch / gamepad support.** Skins only recolour; no silhouette change.
+- The `#atk` (score attack) path was not re-shot this round; the bomb and surf
+  are both explicitly disabled in that mode but I have not looked at it.
 
 ### Older rounds (summary)
 
-- **Round 15** — HUD-safe-rect camera framing, fit-the-fight box, menu framing fix,
-  AI contest penalty, SPLASH! stamps, crown pin, even parade ring.
-- **Round 14** — the BOUNTY (crown + chip + +250 KO), 5 unlockable paints, BOOST-KO
-  and REVENGE bonuses, lifetime KO stats, `#bkd` QA hook.
-- **Round 12** — art direction: rebuilt floor print, camera hang margin, soft dust
-  puffs, bloom/grade, sea depth ramp, printed YOU ring.
-- **Round 11** — box-fit camera, player-weighted focus, off-screen chevrons, 3·2·1·GO!,
-  climb-back bar, candy batter, menu parade.
-- **Round 10** — camera fit-solver honesty, toy parcels, warm planks, oil slick, panels.
-- **Round 9** — box-fitting camera rewrite, AI safety ring, teeter window, aggression ramp.
-- **Round 8** — fifth toy (MOJO + herder brain), gust fans, weak planks, SLAM crate, cup 6.
-- **Round 7** — art direction: two-value cars, printed playmat, decals, deeper sea, ink.
-- **Round 6** — camera fit-everything solver, bigger cars, teeter window + slow-mo.
-- **Round 5** — speed retune, YOU pennant, danger vignette, AI idle stations, KO scoring.
-- **Round 4** — climbable teeter lip, SCORE ATTACK mode, combo/KO points.
-- **Round 3** — beach ball, launch pads, ballistic Y, SHIELD/NITRO/GOO, sudden death.
-- **Round 2** — sky/sea/clouds, ink outlines, googly eyes, printed floor, sticker HUD.
-- **Round 1** — camera fitted to the action, sea/crowd/toys, drift, pause, cups + stars.
-- **Original build** — arcade car physics, three AI personalities, power-ups, hazards,
-  crumbling arena, BONK pop-ups, Web Audio only.
+- **Round 17/16** — floor repaint, GO! colour, hazard trim; hit ramp retune
+  (bonks are loud again), star-burst VFX, countdown rebuilt, pitch 0.80, safe
+  rect, HUD shrunk.
+- **Round 15/14** — safe-rect camera framing, fit-the-fight box, SPLASH! stamps,
+  crown pin; the BOUNTY, 5 paints, BOOST-KO / REVENGE bonuses, `#bkd` hook.
+- **Round 12/11** — floor print + dust/bloom/grade art direction; box-fit
+  camera, off-screen chevrons, 3·2·1·GO!, climb-back bar, candy batter.
+- **Round 10/9** — fit-solver honesty, toy parcels, oil slick, panels; box-fit
+  camera rewrite, AI safety ring, teeter window, aggression ramp.
+- **Round 8/7** — fifth toy (MOJO + herder), gust fans, weak planks, SLAM crate,
+  cup 6; two-value cars, printed playmat, decals, ink.
+- **Round 6/5** — fit-everything camera solver, bigger cars, teeter + slow-mo;
+  speed retune, YOU pennant, danger vignette, idle stations, KO scoring.
+- **Round 4/3** — climbable teeter lip, SCORE ATTACK, combo/KO points; beach ball, launch pads, ballistic Y, SHIELD/NITRO/GOO, sudden death.
+- **Round 2/1 + original** — sky/sea/clouds, ink, googly eyes, sticker HUD;
+  camera fitted to the action, drift, pause, cups + stars; arcade physics, AI
+  personalities, power-ups, hazards, crumbling arena, BONK pop-ups, Web Audio.
