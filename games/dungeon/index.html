@@ -668,7 +668,7 @@ function stoneTex(base,variance,grout,opts){
 
 /* ---------- world container ---------- */
 const world=new THREE.Group();scene.add(world);
-let room={hx:13,hz:9},pillars=[],BOSS_ROOM=false;
+let room={hx:13,hz:9},pillars=[],BOSS_ROOM=false,MENU_VIEW=false;
 const torchFlames=[];const emberSrcs=[];
 function disposeMat(m){if(!m)return;if(m.map&&!SHARED.has(m.map))m.map.dispose();m.dispose();}
 // warm pool of light painted on the floor (fake light spill — cheap and reads beautifully)
@@ -797,10 +797,13 @@ function buildRoom(hx,hz,seed){
  const colMat=new THREE.MeshStandardMaterial({map:stoneTex([116,107,96],16,'#3a322a',{rows:3,cols:1}),roughness:0.9});
  const capMat=new THREE.MeshStandardMaterial({color:0x6b6154,roughness:0.9,bumpMap:colMat.map,bumpScale:0.8});
  let placed=0,guard=0;
- while(placed<np&&guard++<60){
+ // R6: the menu camera orbits the room, and any pillar ends up between it and the hero
+ // (its cap rendered as a grey slab in the corner). The menu diorama has no pillars.
+ while(placed<np&&guard++<60&&!MENU_VIEW){
   // pillars hug the side walls so the middle of the room always stays readable
   const px=(LCG.next()<0.5?-1:1)*(hx-2.6-LCG.next()*1.2),pz=(LCG.next()*2-1)*(hz-3.6);
-  if(Math.hypot(px,0-(hz-2.5))<4)continue;            // player spawn
+  if(pz>hz*0.15)continue;                             // keep the near half clear: a near pillar
+  if(Math.hypot(px,0-(hz-2.5))<4)continue;            // player spawn blocks the menu shot and the frame
   if(Math.hypot(px,0-(-hz+2.4))<3.6)continue;         // portal
   if(pillars.some(p=>Math.hypot(p.x-px,p.z-pz)<6))continue;
   pillars.push({x:px,z:pz,r:0.85});placed++;
@@ -906,9 +909,10 @@ function buildRoom(hx,hz,seed){
      bl.position.set(s[0]+rnd(-0.25,0.25),0.16,s[1]+rnd(-0.25,0.25));bl.rotation.y=rnd(0,3.14);world.add(bl);}}
    for(const s of spots.slice(0,2))pool(s[0],s[1],3.0,0x4aff8a,0.05);}
   else if(id==='void'){ // candles that never burn down + floating sigil orbs
-   const waxMat=new THREE.MeshStandardMaterial({color:0xe8e0ff,roughness:0.8});
-   const flameMat=new THREE.MeshBasicMaterial({color:0xd8a0ff});
-   for(const s of spots.slice(0,14)){const h=rnd(0.3,0.7);
+   // R6: bright white wax read as scattered pills on the dark floor — dim, aged wax instead
+   const waxMat=new THREE.MeshStandardMaterial({color:0x8f86a8,roughness:0.9});
+   const flameMat=new THREE.MeshBasicMaterial({color:0xb080e0});
+   for(const s of spots.slice(0,10)){const h=rnd(0.22,0.45);
     const c=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,h,7),waxMat);c.position.set(s[0],h/2,s[1]);c.castShadow=true;world.add(c);
     const f=new THREE.Mesh(new THREE.ConeGeometry(0.06,0.18,5),flameMat);f.position.set(s[0],h+0.09,s[1]);world.add(f);
     pool(s[0],s[1],1.5,BIO.gemPool,0.12);emberSrcs.push(new THREE.Vector3(s[0],h+0.2,s[1]));}
@@ -942,7 +946,9 @@ function buildRoom(hx,hz,seed){
  // foreground columns at the near corners: they frame the shot like a proscenium arch
  // R5: these frame columns caught the brazier light and turned into a pale grey slab in the corner
  // of the menu shot. They are framing, not scenery — push them back into shadow.
- const fgMat=new THREE.MeshStandardMaterial({color:0x14110f,roughness:1});
+ // R6: even at 0x14110f the framing columns caught the bright menu rig and rendered as a grey
+ // slab in the corner of the shot. Framing geometry must not take light at all.
+ const fgMat=new THREE.MeshBasicMaterial({color:0x0a0808});
  for(const sx of[-1,1]){const fx=sx*(hx+3.4),fz=hz+3.4;
   const col=new THREE.Mesh(new THREE.CylinderGeometry(0.95,1.15,6.4,10),fgMat);col.position.set(fx,3.2,fz);world.add(col);
   const cap=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.5,2.2),fgMat);cap.position.set(fx,6.4,fz);world.add(cap);
@@ -952,7 +958,7 @@ function buildRoom(hx,hz,seed){
  // decal pasted on the floor. It is now a faint, warm, inlaid stone marking.
  {const sig=new THREE.Mesh(new THREE.PlaneGeometry(9,9),
    new THREE.MeshBasicMaterial({map:runeTex,color:new THREE.Color(BIO.gemPool).lerp(new THREE.Color(0xc9a066),0.55),
-    transparent:true,opacity:0.085,depthWrite:false,blending:THREE.AdditiveBlending}));
+    transparent:true,opacity:0.045,depthWrite:false,blending:THREE.AdditiveBlending}));
   sig.rotation.x=-Math.PI/2;sig.position.set(0,0.018,0);world.add(sig);}
  // hanging chains from the far wall for silhouette
  const chainMat=new THREE.MeshStandardMaterial({color:0x3a3a44,roughness:0.5,metalness:0.7});
@@ -985,25 +991,34 @@ const heroLegs=[];
  // legs (animated by the run cycle)
  for(const sx of[-1,1]){const l=add(new THREE.CapsuleGeometry(0.11,0.30,3,7),steelDark,sx*0.16,0.30,0);heroLegs.push(l);
   add(new THREE.BoxGeometry(0.2,0.11,0.3),leather,sx*0.16,0.07,0.04);}
- // torso: tapered cuirass + gilded breastplate band + pauldrons
- add(new THREE.CylinderGeometry(0.30,0.40,0.62,12),steel,0,0.86,0);
- add(new THREE.CylinderGeometry(0.335,0.335,0.09,12),gold,0,0.66,0);
- add(new THREE.CylinderGeometry(0.30,0.30,0.07,12),gold,0,1.06,0);
- for(const sx of[-1,1])add(new THREE.SphereGeometry(0.19,10,8),steel,sx*0.38,1.06,0).scale.set(1,0.8,1);
+ // R6: the hero read as a blue barrel with a candle on his head. Rebuilt: narrower waist,
+ // a real chest plate, a gilded gorget, spiked pauldrons and a helm with glowing eye slits
+ // so the face resolves from the play camera. The crest is deep oxblood, never emissive.
+ const plume=new THREE.MeshStandardMaterial({color:0x7a1220,roughness:0.9});
+ add(new THREE.CylinderGeometry(0.26,0.36,0.60,12),steel,0,0.87,0);          // tapered cuirass
+ add(new THREE.BoxGeometry(0.46,0.30,0.20),steel,0,0.98,0.14);               // chest plate
+ add(new THREE.CylinderGeometry(0.30,0.30,0.08,12),gold,0,0.64,0);           // gilded belt band
+ add(new THREE.CylinderGeometry(0.235,0.27,0.10,12),gold,0,1.16,0);          // gorget
+ for(const sx of[-1,1]){const p=add(new THREE.SphereGeometry(0.175,10,8),steel,sx*0.37,1.10,0);p.scale.set(1.1,0.75,1);
+  const spike=add(new THREE.ConeGeometry(0.05,0.16,5),gold,sx*0.42,1.22,0);spike.rotation.z=-0.5*sx;}
  // crimson cloak trailing behind
- const cloak=add(new THREE.ConeGeometry(0.44,1.0,10,1,true,Math.PI*0.35,Math.PI*1.3),cloth,0,0.82,-0.12);
+ const cloak=add(new THREE.ConeGeometry(0.42,1.05,10,1,true,Math.PI*0.35,Math.PI*1.3),cloth,0,0.80,-0.14);
  cloak.scale.set(1,1,0.85);cloak.rotation.y=Math.PI;player.userData.cloak=cloak;
- // head: helm with a gilded circlet, dark visor slit and a crimson crest
- add(new THREE.SphereGeometry(0.235,12,10),steel,0,1.32,0);
- add(new THREE.BoxGeometry(0.34,0.075,0.12),new THREE.MeshBasicMaterial({color:0x120c18}),0,1.33,0.19);
- add(new THREE.CylinderGeometry(0.235,0.245,0.045,12),steelDark,0,1.47,0);
- const crest=add(new THREE.BoxGeometry(0.06,0.30,0.30),cloth,0,1.60,-0.08);crest.rotation.x=-0.25;
+ // head: rounded helm, dark visor with two cyan eye glints, gilded circlet, oxblood crest
+ add(new THREE.SphereGeometry(0.215,12,10),steel,0,1.30,0);
+ add(new THREE.BoxGeometry(0.30,0.085,0.10),new THREE.MeshBasicMaterial({color:0x0e0a14}),0,1.31,0.175);
+ const eyeM=new THREE.MeshBasicMaterial({color:0x9fe8ff});
+ for(const sx of[-1,1])add(new THREE.SphereGeometry(0.028,6,6),eyeM,sx*0.07,1.315,0.21);
+ add(new THREE.CylinderGeometry(0.215,0.225,0.05,12),steelDark,0,1.45,0);
+ const crest=add(new THREE.BoxGeometry(0.055,0.24,0.26),plume,0,1.58,-0.06);crest.rotation.x=-0.3;
+ add(new THREE.ConeGeometry(0.05,0.14,5),plume,0,1.50,-0.16);
  // off-hand: round gilded shield with a boss
  const sh=add(new THREE.CylinderGeometry(0.30,0.30,0.07,14),steelDark,-0.52,0.88,0.06,0,0,Math.PI/2);
  add(new THREE.SphereGeometry(0.1,8,6),gold,-0.58,0.88,0.06);
  add(new THREE.TorusGeometry(0.29,0.035,6,16),gold,-0.52,0.88,0.06,0,Math.PI/2,0);
- // a warm light on the hero so he never disappears into the dark floor
- const heroGlow=new THREE.PointLight(0xffc98a,1.1,5.5,2);heroGlow.position.set(0,2.6,1.4);player.add(heroGlow);
+ // a warm light on the hero so he never disappears into the dark floor — kept off his crest
+ // so the plume stays oxblood instead of reading as a burning candle
+ const heroGlow=new THREE.PointLight(0xffc98a,0.6,6.5,2);heroGlow.position.set(1.4,2.4,3.0);player.add(heroGlow);
  player.scale.setScalar(1.3);
 }
 // hero footprint: a warm pool of torchlight + a gilded ring, so the eye always finds you
@@ -1040,11 +1055,14 @@ const swordArm=new THREE.Group();swordArm.position.set(0.44,1.06,0);player.add(s
  const steel=new THREE.MeshStandardMaterial({color:0x7488ad,roughness:0.46,metalness:0.5});
  const gold=new THREE.MeshStandardMaterial({color:0xf0bb4c,roughness:0.28,metalness:0.85});
  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(0.085,0.3,3,7),steel);arm.position.y=-0.2;swordArm.add(arm);
- // a proper longsword: tapering blade, gilded crossguard, glowing fuller
- const blade=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.115,1.25,4),steel);
- blade.position.y=0.72;blade.rotation.y=Math.PI/4;blade.scale.z=0.42;blade.castShadow=true;swordArm.add(blade);
- const edge=new THREE.Mesh(new THREE.BoxGeometry(0.02,1.05,0.02),new THREE.MeshBasicMaterial({color:0xbfe8ff}));
- edge.position.set(0,0.72,0.05);swordArm.add(edge);
+ // a proper longsword: slim tapering blade, gilded crossguard, a restrained fuller.
+ // R6: the old blade was a fat cone that caught the bloom and turned into a giant blue spike.
+ const blade=new THREE.Mesh(new THREE.CylinderGeometry(0.014,0.075,1.05,4),steel);
+ blade.position.y=0.64;blade.rotation.y=Math.PI/4;blade.scale.z=0.38;blade.castShadow=true;swordArm.add(blade);
+ const tip=new THREE.Mesh(new THREE.ConeGeometry(0.05,0.14,4),steel);
+ tip.position.y=1.22;tip.rotation.y=Math.PI/4;tip.scale.z=0.38;swordArm.add(tip);
+ const edge=new THREE.Mesh(new THREE.BoxGeometry(0.014,0.85,0.014),new THREE.MeshBasicMaterial({color:0x8fb8d8}));
+ edge.position.set(0,0.64,0.035);swordArm.add(edge);
  const guard=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.07,0.1),gold);guard.position.y=0.1;swordArm.add(guard);
  const grip=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,0.26,6),new THREE.MeshStandardMaterial({color:0x5a3a22,roughness:0.85}));
  grip.position.y=-0.06;swordArm.add(grip);
@@ -1261,10 +1279,15 @@ function spawnEnemy(t,x,z,hpMul,spdMul,delay){
       t==='wraith'?3.9:t==='bomber'?2.3:t==='cultist'?3.2:t==='colossus'?2.1:4.4)*spdMul,
   spd:0,burn:0,chill:0,burnAcc:0,lavaT:0,phased:false,
   state:'walk',st:rnd(0.1,0.5),flash:0,hop:rnd(0,6.28),atkCd:rnd(1.4,2.8),spawnT:0.9+(delay||0),contactR:def.r,dead:false,
-  dir:new THREE.Vector2(0,-1),hitCd:0,stagger:0,tel:0,telMax:1,mark:null,blinkCd:0,boomed:false};
+  dir:new THREE.Vector2(0,-1),hitCd:0,stagger:0,tel:0,telMax:1,mark:null,blinkCd:0,boomed:false,
+  // R6 ring discipline: each foe holds a personal circle around you and only a few may close in
+  // at once — the rest orbit and wait, then take turns pressing. Fights stop being one blob.
+  holdR:def.boss?0:rnd(4.0,5.6),orbit:Math.random()<0.5?1:-1,pressT:rnd(0.4,1.6),pressing:0};
  e.spd=e.spd0;
  ents.push(e);
- groundMark(x,z,def.r*5,0xff6a3c,0.9+(delay||0));
+ // R6: the spawn circle used to burn for the whole wave delay (3+ seconds) and read as an
+ // active hazard. It now flashes where the foe will land and fades before it arrives.
+ groundMark(x,z,def.r*5,0xff6a3c,delay>0?Math.min(2.0,delay+0.3):0.9);
  if(def.boss){bossE=e;$('bossName').textContent=t==='golem'?'THE STONE GOLEM':t==='colossus'?'THE BONE COLOSSUS':'THE SLIME KING';
   $('bossName').dataset.nm='';$('bossName').dataset.ph='';}
  return e;}
@@ -1357,7 +1380,9 @@ function addSpikeTrap(x,z){
  for(let i=0;i<7;i++){const a=i/7*6.283,rr=i===0?0:rnd(0.45,0.95);
   const s=new THREE.Mesh(coneGeoHz,sm);s.position.set(Math.cos(a)*rr,0.02,Math.sin(a)*rr);
   s.scale.y=0.3;s.rotation.set(rnd(-0.12,0.12),rnd(0,6),rnd(-0.12,0.12));s.castShadow=true;g.add(s);spikes.push(s);}
- hazards.push({kind:'spike',x,z,r:1.55,g,ring,spikes,t:rnd(1.2,3.4),state:'idle',hitP:false,hitF:[]});}
+ // R6: traps were manhole-sized (3x the knight). They now read as pressure plates.
+ g.scale.setScalar(0.78);
+ hazards.push({kind:'spike',x,z,r:1.22,g,ring,spikes,t:rnd(1.2,3.4),state:'idle',hitP:false,hitF:[]});}
 function addLavaPool(x,z){
  const g=new THREE.Group();g.position.set(x,0,z);world.add(g);
  const R=rnd(1.5,2.1);
@@ -1608,13 +1633,16 @@ function startLevel(idx,keepRun){
  BOSS_ROOM=!!LV.def.boss;
  buildRoom(hx,hz,idx+1);
  buildHazards(hx,hz,idx<2?0:Math.min(5,1+Math.floor(idx/2)));
- P3.pos.set(0,0,hz-2.5);P3.vel.set(0,0,0);P3.hp=MOD.maxhp;P3.inv=1.6;P3.dashT=0;P3.dashCd=0;P3.swing=1;P3.yaw=Math.PI;P3.atkCd=0;P3.runT=0;
+ P3.pos.set(0,0,hz-2.5);P3.vel.set(0,0,0);P3.hp=MOD.maxhp;P3.inv=2.4;P3.dashT=0;P3.dashCd=0;P3.swing=1;P3.yaw=Math.PI;P3.atkCd=0;P3.runT=0;
  player.position.copy(P3.pos);player.scale.set(1.3,1.3,1.3);player.visible=true;
  let n=0;
  for(const t in LV.def.e){const cnt=LV.def.e[t];for(let i=0;i<cnt;i++){
   let x=0,z=0,tries=0;
   do{x=rnd(-hx+2,hx-2);z=rnd(-hz+2,-hz*0.15);tries++;}while(tries<40&&(Math.hypot(x-P3.pos.x,z-P3.pos.z)<9||pillars.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+1.4)));
-  spawnEnemy(t,x,z,LV.hpMul,LV.spdMul,n>=Math.ceil(cnt/2)?(idx<3?1.3:0.5):0);n++;}}
+  // R6: the whole horde used to launch at t=0. It now arrives in three waves so the first
+  // ten seconds are a readable opening, not an instant swarm.
+  const wv=n<Math.ceil(cnt/3)?0:(n<2*Math.ceil(cnt/3)?rnd(0.9,1.8):rnd(2.1,3.4));
+  spawnEnemy(t,x,z,LV.hpMul,LV.spdMul,wv);n++;}}
  LV.total=n;
  camSnap=true;fovKick=0;camFocus.x=0;camFocus.z=0;camFocus.e=0;
  setMode('play');
@@ -1745,7 +1773,7 @@ function menuStats(){
 /* ---------- input ---------- */
 const keys={};
 let mouse={x:innerWidth/2,y:innerHeight/2};
-const DASH_CD=0.85,DASH_T=0.2;
+const DASH_CD=0.8,DASH_T=0.21;
 addEventListener('keydown',e=>{
  if(e.code==='Space')e.preventDefault();
  if(e.code==='Escape'||e.code==='KeyP'){
@@ -1791,12 +1819,12 @@ function tryDash(){
 }
 function tryAttack(){
  if(mode!=='play'||P3.atkCd>0||P3.dashT>0)return;
- P3.atkCd=0.28;P3.swing=0;P3.swingDir*=-1;sfx.swing();
+ P3.atkCd=0.25;P3.swing=0;P3.swingDir*=-1;sfx.swing();
  const a=aimWorld();
  P3.yaw=Math.atan2(a.x-P3.pos.x,a.z-P3.pos.z);
  swingTrail(P3.pos.x,P3.pos.z,P3.yaw,P3.swingDir);
- // a little forward lunge so the slash feels like a step-in
- P3.vel.x+=Math.sin(P3.yaw)*4.5;P3.vel.z+=Math.cos(P3.yaw)*4.5;
+ // a forward lunge so the slash feels like a step-in (R6: stronger — slashes now close gaps)
+ P3.vel.x+=Math.sin(P3.yaw)*5.8;P3.vel.z+=Math.cos(P3.yaw)*5.8;
  let hitAny=false,hitBoss=false;
  for(const e of ents){
   if(e.dead||e.spawnT>0)continue;
@@ -1808,7 +1836,7 @@ function tryAttack(){
   if(aa>1.15*MOD.arc)continue;
   hurtEnt(e,RUN.dmg,dx/d,dz/d);hitAny=true;if(e.def.boss)hitBoss=true;
  }
- if(hitAny){hitstop=hitBoss?0.05:0.075;shake=Math.max(shake,0.3);sfx.hit(LV.combo);fovKick=Math.max(fovKick,0.35);}
+ if(hitAny){hitstop=hitBoss?0.06:0.095;shake=Math.max(shake,0.34);sfx.hit(LV.combo);fovKick=Math.max(fovKick,0.4);}
 }
 function hurtEnt(e,dmg,nx,nz){
  e.hp-=dmg;e.flash=0.1;e.stagger=e.def.boss?0.06:0.22;
@@ -1950,6 +1978,17 @@ function bossPhase2(e){
 
 /* ---------- enemy AI ---------- */
 const tmpV=new THREE.Vector3(),qTmp=new THREE.Quaternion(),UPV=new THREE.Vector3(0,1,0);
+// R6: melee families that participate in ring discipline; archers and hexers kite on purpose
+const MELEE_HOLD=['slime','slimeking','skeleton','knight','wraith','bomber','golem','colossus'];
+let AGGRO=0,AGGRO_MAX=2;
+function countAggro(){
+ // depth 1 sends ONE attacker at a time — the opening minutes teach, not punish
+ const alive=ents.reduce((s,e)=>s+(e.dead||e.spawnT>0?0:1),0);
+ AGGRO_MAX=1+(alive>=6?1:0)+(alive>=11?1:0);
+ AGGRO=0;
+ for(const e of ents){if(e.dead||e.spawnT>0)continue;
+  if(Math.hypot(e.pos.x-P3.pos.x,e.pos.z-P3.pos.z)<3.2)AGGRO++;}
+}
 function updateEnt(e,dt){
  if(e.dead)return;
  if(e.spawnT>0){e.spawnT-=dt;const s=1-Math.max(0,e.spawnT)/0.9;e.m.scale.setScalar(Math.max(0.01,s));
@@ -2155,9 +2194,26 @@ function updateEnt(e,dt){
  }
  // a foe mid wind-up plants its feet: readable, and dashable
  if(e.tel>0&&e.pending&&e.pending!=='shot'){mvx=0;mvz=0;}
+ // R6: ring discipline. Melee foes hold a ring around the player; only AGGRO_MAX of them may be
+ // close at once. The ringers circle and take turns charging in (pressT), so a pack of twelve
+ // reads as "two on me, the rest flanking" instead of a single overlapping lump.
+ if(MELEE_HOLD.indexOf(t)>=0&&!e.def.boss&&e.state==='walk'&&e.tel<=0&&e.pressing<=0){
+  e.pressT-=dt*(AGGRO<AGGRO_MAX?2.5:1);
+  if(e.pressT<=0){e.pressing=rnd(1.2,2.0);e.pressT=rnd(2.6,5.2);}
+  if(AGGRO>=AGGRO_MAX&&pd>1.1){
+   const radial=clamp((pd-e.holdR)*0.9,-1.4,1.2);
+   const dx=ux*radial-uz*e.orbit,dz=uz*radial+ux*e.orbit;
+   const l=Math.hypot(dx,dz)||1,sp=e.spd*0.8;
+   mvx=dx/l*sp;mvz=dz/l*sp;
+   if(Math.random()<dt*0.15)e.orbit=-e.orbit;
+  }
+ }else if(e.pressing>0)e.pressing-=dt;
  mvx*=graceK;mvz*=graceK;
  // gentle separation so hoppers don't ride the player's head
  if(t==='slime'||t==='slimeking'){if(pd<e.contactR+1.3){e.pos.x-=ux*3.2*dt;e.pos.z-=uz*3.2*dt;}}
+ // R6: nothing parks itself inside the knight — a soft keep-out push for every non-lunging foe
+ if(pd<e.contactR+0.6&&e.state!=='charge'&&e.state!=='lunge'&&e.state!=='dive'&&e.state!=='claw'&&e.state!=='sweep'&&e.state!=='fuse'&&e.stagger<=0){
+  e.pos.x-=ux*6.5*dt;e.pos.z-=uz*6.5*dt;}
  // knockback + move
  e.kb.multiplyScalar(Math.max(0,1-dt*8));
  e.pos.x+=(mvx+e.kb.x)*dt;e.pos.z+=(mvz+e.kb.z)*dt;
@@ -2259,8 +2315,9 @@ function updateCam(dt){
   camera.fov=50;camera.updateProjectionMatrix();
   camera.lookAt(0.6,1.1,0.4);
   // R5: the menu diorama was almost black — the crypt that sells the game was invisible.
-  torchLight.position.set(player.position.x,2.6,player.position.z+1);
-  torchLight.intensity=9.5+Math.sin(nowT*0.02)*0.8;
+  // R6: the menu torch sat at head height and bloomed the sword hand into a white orb
+  torchLight.position.set(player.position.x-1.2,3.6,player.position.z+2.2);
+  torchLight.intensity=6.5+Math.sin(nowT*0.02)*0.6;
   brazierL.position.set(-room.hx*0.55,1.9,-room.hz+1.35);brazierL.intensity=22+Math.sin(nowT*0.011)*2.4;
   brazierR.position.set(room.hx*0.55,1.9,-room.hz+1.35);brazierR.intensity=20+Math.sin(nowT*0.013)*2.2;
   hemi.intensity=0.95;sun.intensity=1.5;
@@ -2288,7 +2345,7 @@ function updateCam(dt){
  if(_fn){_fx/=_fn;_fz/=_fn;
   // widen first, drift second: the knight must never leave the frame, so the pull is deliberately
   // small and the widening does the work of keeping a far-away pack in shot
-  _ex=clamp((_far-6.5)*0.42,0,5.2);
+  _ex=clamp((_far-6.5)*0.40,0,4.2);
   camFocus.x+= (clamp((_fx-P3.pos.x)*0.20,-2.2,2.2)-camFocus.x)*Math.min(1,dt*2.0);
   camFocus.z+= (clamp((_fz-P3.pos.z)*0.20,-2.4,2.4)-camFocus.z)*Math.min(1,dt*2.0);
  }else{camFocus.x*=Math.max(0,1-dt*2);camFocus.z*=Math.max(0,1-dt*2);}
@@ -2300,7 +2357,9 @@ function updateCam(dt){
   camFocus.z+=(clamp(pz*0.24,-4.0,4.0)-camFocus.z)*Math.min(1,dt*1.7);
   camFocus.e+=(clamp((Math.hypot(px,pz)-5.5)*0.34,0,3.2)-camFocus.e)*Math.min(1,dt*1.7);
  }
- const dist=11.4+Math.max(0,(room.hx-11))*0.72+Math.max(0,(room.hz-8))*1.05+camFocus.e;
+ // R6: the frame was still loose — the knight read small and the fight felt distant. Base
+ // distance is tighter now and the follow is snappier, so movement lands under the cursor.
+ const dist=9.8+Math.max(0,(room.hx-11))*0.72+Math.max(0,(room.hz-8))*1.05+camFocus.e;
  camTarget.set(P3.pos.x+lx*0.5+camFocus.x,0,P3.pos.z+lz*0.5+camFocus.z-1.2);
  // hard rule: the hero stays between 40% and 82% down the frame
  camTarget.z=clamp(camTarget.z,P3.pos.z-5.2,P3.pos.z+2.6);
@@ -2311,7 +2370,7 @@ function updateCam(dt){
  camTarget.z=clamp(camTarget.z,-room.hz+0.4,room.hz-1.8);
  camPos.copy(camTarget).addScaledVector(camDir,dist);
  if(camSnap){camera.position.copy(camPos);lookAt.copy(camTarget);camSnap=false;}
- else{const k=1-Math.pow(0.0015,dt);camera.position.lerp(camPos,k);lookAt.lerp(camTarget,1-Math.pow(0.0008,dt));}
+ else{const k=1-Math.pow(0.0006,dt);camera.position.lerp(camPos,k);lookAt.lerp(camTarget,1-Math.pow(0.0003,dt));}
  if(shake>0){shake=Math.max(0,shake-dt*2.6);
   const s=shake*shake*0.9;
   camera.position.x+=rnd(-1,1)*s;camera.position.y+=rnd(-1,1)*s*0.7;camera.position.z+=rnd(-1,1)*s*0.5;}
@@ -2319,8 +2378,10 @@ function updateCam(dt){
  const wantFov=50+(fovKick>0?fovKick*5:0)-(fovKick<0?-fovKick*4:0);
  camera.fov+=(wantFov-camera.fov)*Math.min(1,dt*12);camera.updateProjectionMatrix();
  camera.lookAt(lookAt.x,0.9,lookAt.z);
- torchLight.position.set(P3.pos.x,2.2,P3.pos.z+0.5);
- torchLight.intensity=5.4+Math.sin(nowT*0.02)*0.7+Math.random()*0.3;
+ // R6: the torch light sat AT head height and turned the helm crest into a burning candle.
+ // It is now a pool of light thrown ahead of the knight, not a spotlight on his skull.
+ torchLight.position.set(P3.pos.x,3.1,P3.pos.z+1.4);
+ torchLight.intensity=4.6+Math.sin(nowT*0.02)*0.6+Math.random()*0.3;
  const fl=1+Math.sin(nowT*0.011)*0.13+Math.random()*0.09;
  brazierL.position.set(-room.hx*0.55,1.9,-room.hz+1.35);brazierL.intensity=13*fl;
  brazierR.position.set(room.hx*0.55,1.9,-room.hz+1.35);brazierR.intensity=12.4*fl;
@@ -2333,7 +2394,7 @@ function updateCam(dt){
    1.5,0.62,0.16,rnd(1.2,2.4),rnd(0.7,1.4),-0.35);}
  heroRing.position.set(P3.pos.x,0,P3.pos.z);
  heroRing.userData.ring.material.rotation+=dt*0.5;
- heroRing.userData.ring.material.opacity=(P3.inv>0?0.30+0.32*Math.abs(Math.sin(nowT*0.02)):0.44)+0.05*Math.sin(nowT*0.004);
+ heroRing.userData.ring.material.opacity=(P3.inv>0?0.24+0.30*Math.abs(Math.sin(nowT*0.02)):0.32)+0.04*Math.sin(nowT*0.004);
  heroRing.userData.pool.material.opacity=0.15+0.05*Math.sin(nowT*0.006);
 }
 
@@ -2356,7 +2417,7 @@ function loop(){
   const aimYaw=Math.atan2(a.x-P3.pos.x,a.z-P3.pos.z);
   if(P3.dashT>0){
    P3.dashT-=dt;
-   const ds=20;
+   const ds=21.5;
    P3.pos.x+=Math.sin(P3.dashYaw)*ds*dt;P3.pos.z+=Math.cos(P3.dashYaw)*ds*dt;
    player.scale.set(1.0,1.6,1.0);
    if(Math.random()<0.8)burst(puffs,P3.pos.x,0.3,P3.pos.z,1,{r:0.3,g:0.3,b:0.32,sp0:0.5,sp1:1.5,sz0:1.8,sz1:3.6,l0:0.2,l1:0.35,grav:1});
@@ -2400,13 +2461,14 @@ function loop(){
     if(ang<=1.15*MOD.arc){inReach=true;break;}}
    aimWedge.position.set(P3.pos.x,0.05,P3.pos.z);
    aimWedge.rotation.y=P3.yaw;
-   aimWedge.material.opacity=inReach?0.22+0.08*Math.sin(nowT*0.012):0.05;
+   aimWedge.material.opacity=inReach?0.09+0.04*Math.sin(nowT*0.012):0.02;
    aimDot.position.set(a.x,0.035,a.z);
    aimDot.material.opacity=inReach?0.5:0.22;
   }
   runTimers(dt);
   updateHazards(dt);
   // enemies
+  countAggro();
   for(const e of ents)updateEnt(e,dt);
   // pairwise separation
   for(let i=0;i<ents.length;i++){const A=ents[i];if(A.dead||A.spawnT>0)continue;
@@ -2472,7 +2534,10 @@ function loop(){
  }else if(mode==='menu'||mode==='select'){
   // idle hero on the menu diorama
   player.position.y=Math.sin(nowT*0.0018)*0.035;
-  swordArm.rotation.z=-0.5+Math.sin(nowT*0.0014)*0.14;
+  // R6: menu hero stood with the blade aimed across the camera — it bloomed into a blue cone.
+  // He now rests the sword upright at his side in a guard stance.
+  swordArm.rotation.x=-0.12+Math.sin(nowT*0.0014)*0.05;
+  swordArm.rotation.z=-0.55+Math.sin(nowT*0.0011)*0.06;
   if(Math.random()<dt*3)burst(puffs,rnd(-8,8),0.1,rnd(-6,6),1,{r:0.3,g:0.29,b:0.27,sp0:0.1,sp1:0.5,sz0:1.2,sz1:2.6,l0:0.4,l1:0.9,grav:0.4});
  }
  ambTick(dt);
@@ -2526,7 +2591,7 @@ window.DBG={
  dash:()=>{tryDash();},
  pause:()=>{if(mode==='play')pauseGame();else if(mode==='pause')resumeGame();},
  foes:()=>ents.filter(e=>!e.dead).map(e=>e.t+'@'+e.pos.x.toFixed(1)+','+e.pos.z.toFixed(1)+(e.spawnT>0?' SPAWN':'')+(e.tel>0?' TEL':'')).join(' | '),
- fps:()=>Math.round(1000/Math.max(1,avgMs))+'ms avg',
+ fps:()=>Math.round(1000/Math.max(1,avgMs))+' fps',
  nobloom:()=>{bloom.enabled=false;},
  plain:()=>{usePlain=true;},
  noshadow:()=>{renderer.shadowMap.enabled=false;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true;});},
@@ -2536,11 +2601,12 @@ window.DBG={
 
 /* ---------- menu diorama: a lit crypt with the hero standing in it ---------- */
 function menuScene(){
+ MENU_VIEW=true;
  clearWorld();ents.length=0;
  for(const b of bolts){b.life=0;b.mesh.visible=false;}
  for(const p of pickups){p.life=0;p.mesh.visible=false;}
  portal.visible=false;bossE=null;
- BOSS_ROOM=false;buildRoom(11,8,1);
+ BOSS_ROOM=false;buildRoom(11,8,1);MENU_VIEW=false;
  // R5: the hero was a speck in the middle of a black void. He is now the subject of the shot:
  // bigger, closer to the lens and lit by his own torch pool.
  P3.pos.set(0.8,0,2.6);P3.yaw=0.68;P3.hp=HEARTS;
