@@ -381,8 +381,8 @@ function gauntletCfg(run){
     gem:Math.round(len*0.007), gauntlet:true, diff:Math.min(5,1+r)};
 }
 const WEATHER={
- dawn:  {top:0x2a6bc4,bot:0xffc79a,fog:0xe9b98f,fn:120,ff:430,sun:0xffd79f,si:2.9,hemi:[0xffdcbc,0x6b8a44,0.62], deep:0x06456e,shal:0x2fb6c6,amb:0.22},
- day:   {top:0x1f83cc,bot:0xa9dff2,fog:0x9fcee4,fn:120,ff:440,sun:0xfff6e0,si:3.0,hemi:[0xbfe9ff,0x549340,0.66], deep:0x03415f,shal:0x1faebd,amb:0.26},
+ dawn:  {top:0x1550b4,bot:0xffc089,fog:0xe9b98f,fn:110,ff:400,sun:0xffd79f,si:2.9,hemi:[0xffdcbc,0x6b8a44,0.62], deep:0x053d66,shal:0x27a8c0,amb:0.22},
+ day:   {top:0x1173cc,bot:0xa9dff2,fog:0x9fcee4,fn:110,ff:410,sun:0xfff6e0,si:3.0,hemi:[0xbfe9ff,0x549340,0.66], deep:0x033a58,shal:0x1ba4b6,amb:0.26},
  night: {top:0x061633,bot:0x1a4870,fog:0x0e2740,fn:120,ff:430,sun:0xc4dcff,si:1.9,hemi:[0x4a76a8,0x28495a,0.8],deep:0x03223a,shal:0x0f6d8f,amb:0.36},
  storm: {top:0x3d5766,bot:0x93a9b6,fog:0x7c909e,fn:110,ff:420,sun:0xeaf4f8,si:2.0,hemi:[0xb4c7d2,0x476a52,0.85],deep:0x06303f,shal:0x1e7d8c,amb:0.42},
  sunset:{top:0x3a55ac,bot:0xffb27a,fog:0xdd9f7c,fn:115,ff:420,sun:0xffc189,si:2.9,hemi:[0xffd2ae,0x5f6d4c,0.72],deep:0x08375c,shal:0x2c9cb8,amb:0.30},
@@ -782,7 +782,7 @@ const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-per
 renderer.setPixelRatio(Math.min(1.8,devicePixelRatio||1));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.22;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.06;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 document.body.appendChild(renderer.domElement);
 const scene=new THREE.Scene();
@@ -819,7 +819,8 @@ const grade=new ShaderPass({
     ' float l=dot(col,vec3(0.299,0.587,0.114));',
     ' col=mix(vec3(l),col,uSat);',
     // filmic S-curve: deep, slightly cool shadows and warm highlights kill the flat wash
-    ' col=clamp((col-0.5)*1.09+0.5,0.0,1.0);',
+    // round 17 — stronger filmic S-curve: the frame had a milky mid-tone and no blacks.
+    ' col=clamp((col-0.485)*1.15+0.478,0.0,1.0);',
     ' vec3 sh=col*mix(vec3(0.90,0.97,1.10),vec3(1.0),smoothstep(0.0,0.42,dot(col,vec3(0.33))));',
     ' col=mix(sh,col,smoothstep(0.06,0.55,dot(col,vec3(0.33))));',
     ' col=mix(col,col*vec3(1.06,1.005,0.95),uWarm+0.12);',
@@ -836,7 +837,11 @@ composer.addPass(new OutputPass());
 const sun=new THREE.DirectionalLight(0xffffff,2.4);
 sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
 const sc=sun.shadow.camera; sc.left=-42;sc.right=42;sc.top=42;sc.bottom=-42;sc.near=1;sc.far=160;
-sun.shadow.bias=-0.0012; sun.shadow.normalBias=0.03;
+sun.shadow.bias=-0.0006; sun.shadow.normalBias=0.05;
+// round 17 — the ortho box was resized but updateProjectionMatrix() was never called, so the
+// shadow camera kept its constructor frustum and the shadow map came out empty: NO object in the
+// game has ever cast a shadow. Explicit update now (and again whenever the box changes).
+sc.updateProjectionMatrix();
 scene.add(sun,sun.target);
 const hemi=new THREE.HemisphereLight(0xbfe9ff,0x4f8a3c,0.8); scene.add(hemi);
 // sky bounce from behind the camera: the shade-side cliff face must never be a black hole
@@ -860,9 +865,13 @@ const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:
   'void main(){',
   ' vec3 d=normalize(vD);',
   ' float t=clamp(d.y*0.5+0.5,0.0,1.0);',
-  ' float gp=mix(0.72,1.55,clamp(uWarmSky,0.0,1.0));',
+  // round 17b — a 1.55 gamma on the vertical gradient spent the whole visible sky halfway between
+  // the horizon peach and the zenith blue, i.e. muddy grey-mauve in every corner of the frame.
+  ' float gp=mix(0.72,1.10,clamp(uWarmSky,0.0,1.0));',
   ' vec3 col=mix(uBot,uTop,pow(t,gp));',
-  ' col=mix(col,uHaze,exp(-max(d.y,0.0)*6.0)*0.38);',
+  // round 17 — the horizon haze was so strong the whole upper frame went milky grey-lavender and
+  // the sky lost its colour. Tighter haze band, and the clouds get a brighter, denser core.
+  ' col=mix(col,uHaze,exp(-max(d.y,0.0)*9.0)*0.26);',
   ' float sd=max(dot(d,normalize(uSunDir)),0.0);',
   ' float horiz=1.0-smoothstep(0.0,0.5,d.y);',
   ' col=mix(col,mix(uBot,uSunCol,0.55),horiz*uWarmSky*0.55);',
@@ -873,15 +882,17 @@ const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:
   ' float c2=texture2D(uNoise,cu*vec2(2.3,3.4)-vec2(uTime*0.006,0.0)).r;',
   ' float cl=c1*0.62+c2*0.38;',
   ' float band=smoothstep(0.015,0.16,d.y)*(1.0-smoothstep(0.55,0.95,d.y));',
-  ' float cm=smoothstep(0.52,0.80,cl)*band*uCloud;',
-  ' vec3 cc=mix(uCloudCol*0.82,uCloudCol,smoothstep(0.55,0.95,cl));',
-  ' col=mix(col,cc,cm*0.85);',
+  ' float cm=smoothstep(0.46,0.76,cl)*band*uCloud;',
+  ' vec3 cc=mix(uCloudCol*0.62,uCloudCol*1.06,smoothstep(0.50,0.95,cl));',
+  ' col=mix(col,cc,cm*0.92);',
   ' if(uStars>0.01&&d.y>0.02){ vec2 sp=d.xz/max(0.07,d.y);',
   '  float s1=texture2D(uNoise,sp*2.7).r, s2=texture2D(uNoise,sp*6.1+3.7).g;',
   '  float tw=0.6+0.4*sin(uTime*2.4+s1*60.0);',
   '  float st=smoothstep(0.80,0.88,s1*s2*1.35)*smoothstep(0.02,0.3,d.y);',
   '  col+=vec3(0.8,0.88,1.0)*st*tw*uStars*0.9; }',
   ' col+=vec3(0.75,0.85,1.0)*uFlash;',
+  // round 17c — ACES pulls the chroma out of bright skies, so the whole upper frame went grey.
+  ' col=mix(vec3(dot(col,vec3(0.30,0.59,0.11))),col,1.34);',
   ' gl_FragColor=vec4(col,1.0);',
   '}'].join('\n')});
 const sky=new THREE.Mesh(new THREE.SphereGeometry(400,32,20),skyMat); sky.frustumCulled=false; scene.add(sky);
@@ -1357,17 +1368,22 @@ function buildWorld(L){
   amb.intensity=W.amb+(night?0.30:0.24);
   // the sun now sits downstream, so BOTH canyon faces are in shade: they need a strong sky fill
   // or the whole frame turns into two black walls with a white river between them.
-  bounce.color.set(W.hemi[0]); bounce.intensity=(night?1.55:(storm?1.35:1.75));
-  bounce2.color.set(W.sun); bounce2.intensity=(night?0.26:0.32);
-  // round 11: at dawn/sunset the sun rakes one bank and the other went almost pure black, so half
-  // the frame was a silhouette. A cool sky-side fill + lifted ambient keeps the shadow wall legible.
+  // round 17 — with a 3/4 side key the shade wall is now HALF the frame, so the fill is aimed from
+  // the key's side (cool skylight bouncing off the lit wall) and is far weaker than the old flat
+  // 1.75 wash that erased every form. Light/dark separation is the point of this pass.
+  // round 17b — the fill has to come from the SHADE side of the gorge (the wall whose face points
+  // away from the key) or the dark wall stays a black slab. It is a cool skylight, never white.
+  bounce.color.set(W.hemi[0]); bounce.intensity=(night?1.48:(storm?1.10:0.95));
+  if(night){ amb.intensity+=0.16; hemi.intensity*=1.14; }   // moonlit gorge must stay readable
+  bounce2.color.set(W.sun); bounce2.intensity=(night?0.20:0.26);
   const lowSun=(L.w==='dawn'||L.w==='sunset');
-  bounce2.color.set(lowSun?0x9fc4e8:W.sun);
-  bounce2.intensity=lowSun?0.75:(night?0.30:(storm?0.45:0.32));
-  bounce2.position.set(-0.85,0.42,0.25);
-  if(lowSun) amb.intensity+=0.26;
+  bounce2.color.set(lowSun?0xffb070:0xffd9a8);
+  bounce2.intensity=lowSun?0.58:(night?0.22:(storm?0.30:0.28));
+  bounce.position.set(-0.90,0.52,0.40);
+  bounce2.position.set(0.86,0.16,0.30);
+  if(lowSun) amb.intensity+=0.10;
   if(storm) amb.intensity+=0.16;
-  amb.intensity+=0.10;
+  amb.intensity+=0.04;
   // round 12: this block silently overrode the new foliage palette with the old neon greens
   MAT.leaf.color.set(night?0x21503f:(storm?0x2c5b37:0x3d6d3c));
   MAT.leaf2.color.set(night?0x2a6049:(storm?0x3e7043:0x4d7a41));
@@ -1384,7 +1400,9 @@ function buildWorld(L){
   skyMat.uniforms.uStars.value=night?1:0;
   skyMat.uniforms.uCloud.value=L.w==='storm'?0.95:(night?0.4:0.6);
   skyMat.uniforms.uCloudCol.value.set(night?0x6d86b0:(storm?0xd8e2e8:(L.w==='sunset'?0xffd0a8:0xffffff)));
-  skyMat.uniforms.uHaze.value.set(W.bot).lerp(new THREE.Color(W.top),0.25);
+  // round 17b — the haze was mixed toward the zenith blue, which turned the whole sky into one
+  // desaturated mauve. The haze band now keeps the horizon colour, so the sky reads peach -> blue.
+  skyMat.uniforms.uHaze.value.set(W.bot);
   skyMat.uniforms.uWarmSky.value=(L.w==='dawn')?1.0:(L.w==='sunset'?1.0:(L.w==='storm'?0.0:0.25));
 
   world=new THREE.Group(); scene.add(world);
@@ -1436,9 +1454,12 @@ function buildWorld(L){
       // round 12: the depth ramp was inverted — the deep navy sat against the banks and the pale
       // cyan in the middle. A river is deep down the thalweg: dark ribbon centre, bright shallow
       // edges. It gives the frame a readable line and makes the sun path pop.
-      ' vec3 col=mix(uDeep,uShal,smoothstep(0.02,0.86,e));',
-      ' col*=0.50+streak*1.02;',
-      ' col=mix(vec3(dot(col,vec3(0.30,0.59,0.11))),col,1.16);',
+      // round 17 — the river rendered as one pale cyan sheet: the depth ramp started too shallow
+      // and the streak gain was low, so there was no dark line down the thalweg and no reading of
+      // depth at all. Contrast is up and the deep water is genuinely deep now.
+      ' vec3 col=mix(uDeep*0.82,uShal,smoothstep(0.06,0.94,pow(e,0.72)));',
+      ' col*=0.40+streak*1.22;',
+      ' col=mix(vec3(dot(col,vec3(0.30,0.59,0.11))),col,1.30);',
       ' float lane=sin(p.x*0.62+sin(p.y*0.032)*2.6+n2*5.0)*0.5+0.5;',
       ' col+=uShal*pow(lane,7.0)*0.19;',
       // bright current lines running downstream so the water visibly flows
@@ -1491,8 +1512,13 @@ function buildWorld(L){
       ' float flw=texture2D(uNoise,vec2(p.x*1.15,p.y*0.20-fl*4.8)).r;',
       ' float flw2=texture2D(uNoise,vec2(p.x*2.6+5.0,p.y*0.42-fl*6.6)).g;',
       ' col*=1.0+(flw-0.5)*0.17+(flw2-0.5)*0.09;',
-      ' float nearW=smoothstep(46.0,7.0,d);',
-      ' col=mix(col,uFoam,smoothstep(0.70,0.97,flw*0.7+flw2*0.3)*0.20*nearW);',
+      ' float nearW=smoothstep(52.0,6.0,d);',
+      ' col=mix(col,uFoam,smoothstep(0.66,0.96,flw*0.7+flw2*0.3)*0.30*nearW);',
+      // round 17 — long dark "current furrows" running downstream: the single cheapest cue that the
+      // whole surface is moving, and it gives the near water structure instead of a flat gradient.
+      ' float fur=sin(p.x*0.9+sin(p.y*0.06+n2*3.0)*2.2)*0.5+0.5;',
+      ' float fur2=sin(p.x*2.3-p.y*0.05+n1*6.0)*0.5+0.5;',
+      ' col*=1.0-pow(fur,3.0)*0.16*nearW-pow(fur2,5.0)*0.12*nearW;',
       ' col=mix(col,uFogCol,smoothstep(uFogNear,uFogFar,d));',
       ' gl_FragColor=vec4(col,1.0); }'].join('\n')});
   // round 11: the water plane used to run out to HW+9, and the bank's noise could push the shore
@@ -1501,6 +1527,18 @@ function buildWorld(L){
   const wprof=[{d:-(HW+4.2),y:-0.06},{d:-HW*0.62,y:-0.02},{d:0,y:0},{d:HW*0.62,y:-0.02},{d:HW+4.2,y:-0.06}];
   const wg=ribbon(zStart,zEnd,2.5,wprof,null,t=>Math.min(1,Math.abs(t.d)/HW)); wg.__lvl=1;
   const water=new THREE.Mesh(wg,waterMat); water.position.y=0; water.renderOrder=0; world.add(water);
+  // round 17 — THE single biggest visual bug in the game: nothing ever cast a shadow onto the
+  // river, because the water is a raw ShaderMaterial and cannot receive the shadow map. Every rock,
+  // tree, gate and the raft itself looked pasted onto a flat blue sheet. A transparent ShadowMaterial
+  // plane laid over the same ribbon geometry catches them all for the cost of one draw call.
+  // It floats 0.18 m up (above the wave crests) so nothing z-fights with the water.
+  // round 17c — a near-black catcher turned every tree shadow into a dirty smudge on the water.
+  // Water shadows are BLUE-GREEN, not black: they take the colour of the water they fall on.
+  if(!MAT.shadowCatch) MAT.shadowCatch=new THREE.ShadowMaterial({color:0x0e5570,opacity:0.46,depthWrite:false});
+  const catchG=wg.clone(); catchG.__lvl=1;
+  const catcher=new THREE.Mesh(catchG,MAT.shadowCatch);
+  catcher.position.y=0.18; catcher.receiveShadow=true; catcher.renderOrder=1;
+  catcher.frustumCulled=false; catcher.name='CATCH'; world.add(catcher);
 
   // ---- banks (wet shore -> gravel -> sand -> grass -> cliff), noise-displaced + detailed ----
   const nse=(z,d)=>Math.sin(z*0.09+d*0.31)*0.55+Math.sin(z*0.031-d*0.11+1.7)*1.15+Math.sin(z*0.21+d*0.6)*0.22;
@@ -1574,7 +1612,11 @@ function buildWorld(L){
       const cw=(inw>5.0&&inw<10.0)?(Math.sin(z*0.052+ (s>0?1.3:0))*0.85+Math.sin(z*0.019+2.1)*1.5+Math.sin(z*0.14)*0.3):0;
       return cfn({d:t.d+(s>0?cw:-cw),y:bankYo(t,z)},z);
     },null,bankYo); bg.__lvl=1;
-    const bm=new THREE.Mesh(bg,bankMat); bm.receiveShadow=true; bm.castShadow=true; world.add(bm);
+    // round 17 — the banks used to cast into the shadow map too, and inside a 13-26 m gorge with a
+    // low sun that means the WALL shadows the entire river: every shadow test came back "occluded"
+    // and the water went dead flat. The walls still RECEIVE (ledges, rocks and trees drop shadows
+    // onto them) but no longer cast, so the shadow map holds only the objects that matter.
+    const bm=new THREE.Mesh(bg,bankMat); bm.receiveShadow=true; bm.castShadow=false; world.add(bm);
   }
 
   // ---- decor (instanced, colour-varied): trees, conifers, bushes, reeds, pebbles ----
@@ -1628,7 +1670,9 @@ function buildWorld(L){
     const slabs=new THREE.InstancedMesh(slabG,new THREE.MeshStandardMaterial({map:TEX.rock,color:0xfff4e6,roughness:0.95,metalness:0.02,flatShading:true}),nL*4);
     const spireG=new THREE.ConeGeometry(1,1,6); spireG.translate(0,0.5,0); spireG.__lvl=1;
     const spires=new THREE.InstancedMesh(spireG,new THREE.MeshStandardMaterial({map:TEX.rock,roughness:0.9,flatShading:true}),nL);
-    slabs.castShadow=slabs.receiveShadow=spires.castShadow=true;
+    // round 17: the strata ledges are huge; casting them threw a blanket of blob shadows over the
+    // whole river. They still shade themselves with N.L, they just do not enter the shadow map.
+    slabs.castShadow=false; slabs.receiveShadow=true; spires.castShadow=false; spires.receiveShadow=true;
     slabs.frustumCulled=spires.frustumCulled=false;
     const cA=new THREE.Color(PAL.rock), cB=new THREE.Color(PAL.rock2), cc2=new THREE.Color();
     let iS=0,iP=0;
@@ -2955,9 +2999,14 @@ function update(dt){
   // water glitter behind-left), so nothing agreed about where the light came from. One vector now
   // drives all of them: the sun sits low and straight DOWNSTREAM, which backlights the canyon,
   // rims the cliff tops and lays a glitter path down the middle of the river.
-  const sunEl=(LVCFG.w==='night')?0.40:(LVCFG.w==='dawn'||LVCFG.w==='sunset'?0.155:(LVCFG.w==='storm'?0.70:0.52));
-  const sx=(LVCFG.w==='storm')?0.10:0.30;
-  _sd.set(sx,sunEl,0.95).normalize();
+  // round 17 — the sun used to sit DEAD AHEAD, downstream: every surface facing the lens was in
+  // shade, so the canyon was two flat dark walls and every shadow fell behind its own caster where
+  // nobody could see it. The key light is now a 3/4 side key over the right shoulder (55-70 deg off
+  // the camera axis): one wall is raked and lit, the other falls into cool shade, shadows stretch
+  // diagonally across the river where they read, and the cliff tops catch a rim.
+  const SUNA={night:[0.72,0.70,0.42],storm:[0.44,0.94,0.34],dawn:[0.76,0.62,0.50],
+              sunset:[0.80,0.56,0.46],day:[0.84,0.86,0.34]}[LVCFG.w]||[0.84,0.86,0.34];
+  _sd.set(SUNA[0],SUNA[1],SUNA[2]).normalize();
   sun.position.set(P.x+_sd.x*52,_sd.y*52,P.z+_sd.z*52);
   sun.target.position.set(P.x,0,P.z+8); sun.target.updateMatrixWorld();
   fill.position.set(P.x,4,P.z-2);

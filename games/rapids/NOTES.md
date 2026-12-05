@@ -46,7 +46,37 @@ best time + ghost per river; `#all` opens everything, `#tt` forces time trial.
      standing-wave ramp lifted out of near-black, blown-out specular trimmed, one `dispY()` for
      geometry+colours+decor+slabs, three slab size classes, hint strip 13px/78%.
 
-## Round 16 (this round) — bugs, controls, camera, game feel
+## Round 17 (this round) — art direction: light, shadow, water, sky
+The brief for this round was visual quality, and playing it (menu -> L1 -> strokes -> gate -> night)
+showed the game was lit like a debug viewport. Ten problems, all fixed:
+1. **NOTHING in the game had ever cast a shadow.** `sun.shadow.camera` was resized without
+   `updateProjectionMatrix()`, and the canyon walls cast into a low sun so the whole river was
+   inside the wall's shadow — every sample came back occluded. Fixed: explicit projection update,
+   walls receive but do not cast, strata ledges/spires dropped from the caster set (they threw
+   blanket blob shadows over the water). Verified with a red ShadowMaterial debug pass.
+2. **The water could not receive shadows at all** (raw ShaderMaterial). Added a `ShadowMaterial`
+   catcher plane on a clone of the water ribbon at y=0.18 (above the wave crests), cool blue-green
+   tint at 0.46 — water shadows are not black. This one change grounds the raft, crew, rocks,
+   trees and gates; it is the single biggest visual win in 17 rounds.
+3. **The key light sat dead ahead**, so every surface facing the lens was in shade: two flat walls
+   and a white river. Now a 3/4 side key per weather (`SUNA` table, 55-70 deg off the camera axis):
+   one wall raked and warm, the other in cool shade, shadows stretched diagonally across the frame.
+4. **The fills were a flat 1.75 wash** that erased all form. Cut to 0.95 and moved to the SHADE
+   side of the gorge so the dark wall is lifted by skylight instead of going black; warm bounce
+   kept on the key side. Night needed its own lift (bounce 1.48, +amb, hemi x1.14).
+5. **Exposure 1.22 + a weak S-curve = milky, highlight-clipped frame.** Exposure 1.06, S-curve
+   1.15 around 0.485 — real blacks, no blown sandstone.
+6. **The river was one pale cyan sheet** with no depth reading. Depth ramp re-mapped (`pow(e,0.72)`,
+   deeper deep-water), streak gain 1.22, saturation 1.30, plus new downstream "current furrows"
+   that give the near water structure and sell speed without new geometry.
+7. **The sky was grey-mauve in every corner.** Horizon haze was mixed toward the zenith blue and
+   the gradient gamma (1.55) spent the visible sky halfway between peach and blue. Haze now keeps
+   the horizon colour, gamma 1.10, tighter haze band, denser clouds, +34% chroma after ACES.
+8. **Fog was too far out** (120/440) so the whole far canyon was milked out: 110/400-410.
+9. Palette: dawn/day zenith deepened, shallow water cooled. Verified menu / L1 / strokes / gate /
+   night with the `#all&t=` playthrough: zero console errors, 59 fps.
+
+## Round 16 — bugs, controls, camera, game feel
 Ten problems found by playing menu -> L1 -> L3 -> L17 -> kicker -> trick -> wipe-out -> gauntlet:
 1. **Dead first 1.5 s.** GET READY held 1.35 s at 0.35x flow — the raft crawled and paddling felt
    pointless. -> 0.5 s at 0.72x, and **your first stroke cancels it outright** (sets `G.ready` so the
@@ -102,3 +132,18 @@ drift logs, L17 rockslide, wipe-out, win, gauntlet. **Zero console errors, 57-60
 - Crew are still toy figures, the raft is still a plastic donut; no clouds / cloud shadow.
 - The Gauntlet is still one long up-front build (~0.3 s hitch); no gamepad; ghosts have no wake;
   dead code MAT.cliff / MAT.rampEdge / GEO.lantern.
+
+## Still weak after round 17 (start here next round)
+- **The shadow catcher is one flat plane at y=0.18**: shadows do not follow the wave crests, and
+  the catcher does not fade with distance, so far shadows can look like smudges. Also the RAFT's
+  own shadow is barely visible while distant tree shadows are large — the caster set is unbalanced
+  (trees/boulders cast, the raft reads weak). Give the raft a dedicated soft contact shadow.
+- **Sky is still the weakest surface**: no cloud SHADOW on the canyon, no god rays through the
+  gorge, and the dawn zenith is still a little grey where ACES eats the chroma. Cloud layer is
+  procedural noise only — it does not read as clouds up close.
+- **Foliage is still blob lollipops** and the boulders are still grey lumps: they now sit in real
+  light and shadow, but the shapes and the leaf material have not been redesigned.
+- **Water still lacks whitewater near obstacles**: the instanced foam collars exist but the new
+  furrow field made the calm water busier, so the contrast between "calm" and "churn" is weaker.
+- Everything else from the previous list (narrows read, drift logs at distance, gauntlet kicker
+  occlusion, trick-landing white-out, balance, ghost wake, dead code) is unchanged.
