@@ -33,6 +33,16 @@ html,body{margin:0;padding:0;overflow:hidden;background:#0d1626;font-family:'Ari
  box-shadow:0 1px 3px rgba(0,0,0,.4)}
 .tick.hit{background:#6dffb0;box-shadow:0 0 8px #6dffb0}
 .tick.miss{background:#ff6f5e;box-shadow:0 0 6px #ff6f5e}
+/* R14: sector checkpoints on the piste map — a wide amber post that flips green when cleared */
+.tick.cp{width:7px;margin-left:-3.5px;height:24px;top:-5px;background:#ffd23e;border-radius:3px;
+ box-shadow:0 0 10px rgba(255,210,62,.85)}
+.tick.cp.done{background:#6dffb0;box-shadow:0 0 12px #6dffb0}
+.tick.cp .cpl{position:absolute;left:50%;top:-15px;transform:translateX(-50%);font-size:8.5px;letter-spacing:1px;
+ color:#ffe9a8;font-weight:bold;text-shadow:0 1px 3px #000}
+.tick.cp.done .cpl{color:#7dffc0}
+/* R14: the flow-orb streak ladder */
+#orbChip.pop{animation:orbpop .28s ease-out}
+@keyframes orbpop{0%{transform:scale(1)}40%{transform:scale(1.22)}100%{transform:scale(1)}}
 #railDot{position:absolute;top:-7px;width:8px;height:28px;margin-left:-4px;border-radius:4px;
  background:linear-gradient(180deg,#fff,#bfe8ff);box-shadow:0 0 14px #9fe4ff,0 2px 6px rgba(0,0,0,.5)}
 #railFin{position:absolute;right:-26px;top:-12px;font-size:19px;filter:drop-shadow(0 2px 3px #0008)}
@@ -168,6 +178,7 @@ html,body{margin:0;padding:0;overflow:hidden;background:#0d1626;font-family:'Ari
 .lv .st{font-size:17px;letter-spacing:3px;line-height:1.15}
 .lv .st .off{color:#3a4a6a}
 .lv .st .on{color:#ffd23e}
+.lv .st .rk{float:right;font-size:16px;font-weight:bold;letter-spacing:0;text-shadow:0 2px 5px #000,0 0 12px currentColor}
 .lv .bs{font-size:11px;color:#9fc4ff;margin-top:2px}
 /* --- avalanche rear-view mirror --- */
 #mirror{position:fixed;top:16px;right:18px;width:250px;height:142px;z-index:9;display:none;
@@ -246,6 +257,7 @@ html,body{margin:0;padding:0;overflow:hidden;background:#0d1626;font-family:'Ari
     <div class="chip" id="goalChip"><b id="scoreV">0</b><span style="font-size:12px;color:#9fc4ff">/<span id="tgtV">3400</span></span> <span id="pips"></span></div>
     <div class="chip" id="gateChip">&#9975; <b id="gateV">0/6</b></div>
     <div class="chip" id="ringChip" style="display:none">&#9711; <b id="ringV">0/0</b></div>
+    <div class="chip" id="orbChip" style="display:none">&#10022; <b id="orbV">0/0</b></div>
     <div class="chip" id="trickChip" style="display:none">&#128640; <b id="trickV">0</b></div>
   </div>
   <div id="bonus"></div>
@@ -403,6 +415,9 @@ for(const L of LEVELS){
 }
 let save={stars:{},best:{},clean:{}};
 try{const s=JSON.parse(localStorage.getItem('powder.save'));if(s&&s.stars)save=s}catch(e){}
+/* R14: an old save has no btime/best objects — every new field needs a default or the first
+   win of the session throws on `save.btime[key]`. */
+save.stars=save.stars||{};save.best=save.best||{};save.clean=save.clean||{};save.btime=save.btime||{};
 const persist=()=>localStorage.setItem('powder.save',JSON.stringify(save));
 const ALL=location.hash.includes('all');
 
@@ -676,7 +691,7 @@ function updateSpeedLines(dt,pl){
  /* camera-space streaks: short additive dashes flying past the lens. (World-space streaks on
     the snow read as scratches, so the snow is left clean.) */
  const sp=pl.speed,k=clamp((sp-20)/15,0,1);
- slMat.opacity=k*.2;
+ slMat.opacity=k*.30;   /* R14: at .20 the streaks were invisible at 120 km/h */
  speedLines.visible=slMat.opacity>.01;
  if(!speedLines.visible)return;
  const dir=_sd1,rx=_sd2,up=_sd3;
@@ -727,7 +742,7 @@ trGeo.setIndex(trIdx);
 const trailMesh=new THREE.Mesh(trGeo,new THREE.ShaderMaterial({
  uniforms:{uCol:{value:new THREE.Color(0x9db2d0)},uOp:{value:1}},
  vertexShader:'attribute float aA;varying float vA;void main(){vA=aA;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
- fragmentShader:'uniform vec3 uCol;uniform float uOp;varying float vA;void main(){if(vA<0.01)discard;gl_FragColor=vec4(uCol,vA*0.22*uOp);}',
+ fragmentShader:'uniform vec3 uCol;uniform float uOp;varying float vA;void main(){if(vA<0.01)discard;gl_FragColor=vec4(uCol,vA*0.42*uOp);}',
  transparent:true,depthWrite:false,side:THREE.DoubleSide}));
 trailMesh.frustumCulled=false;scene.add(trailMesh);
 const trS=[];let trFade=1;
@@ -743,7 +758,7 @@ function trailBuild(on){
   if(i<n){
    const s=trS[i],p=trS[Math.min(i+1,n-1)],q=trS[Math.max(i-1,0)];
    let dx=p.x-q.x,dz=p.z-q.z;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;
-   const w=.2+i*.001;
+   const w=.30+i*.0022;
    trPos[i*6]=s.x-dz*w;trPos[i*6+1]=s.y+.045;trPos[i*6+2]=s.z+dx*w;
    trPos[i*6+3]=s.x+dz*w;trPos[i*6+4]=s.y+.045;trPos[i*6+5]=s.z-dx*w;
    const a=Math.pow(i/Math.max(1,n-1),1.4)*trFade;
@@ -982,12 +997,19 @@ function cullTrees(){
 }
 let gateObjs=[],kickers=[],obstacles=[],powders=[];
 let logsArr=[],ringsArr=[],boostsArr=[],ices=[],catsArr=[];
+/* R14 — FLOW ORBS: chains of glowing orbs laid on the racing line and in the air over the
+   kickers. They are the reason to carve a LINE instead of the shortest path through the gates,
+   and the reason the middle of the corridor is not an empty white sheet. */
+let orbsArr=[],orbsInst=null,orbsHalo=null,orbsGround=null,orbLines=[];
+/* R14 — SECTOR CHECKPOINTS: the mountain is now three acts with a gantry between them. */
+let cpsArr=[];
 
 function disposeWorld(){
  world.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(m.map&&m.map!==SNOWTEX&&m.map!==SPRITE)m.map.dispose();m.dispose()})}});
  while(world.children.length)world.remove(world.children[0]);
  gateObjs=[];kickers=[];obstacles=[];powders=[];
  logsArr=[];ringsArr=[];boostsArr=[];ices.length=0;railsArr=[];catsArr=[];windsArr=[];
+ orbsArr=[];orbLines=[];cpsArr=[];orbsInst=null;orbsHalo=null;orbsGround=null;
  ava.wall=null;ava.z=-1e5;
 }
 function buildWorld(li){
@@ -1228,6 +1250,40 @@ function buildWorld(li){
   if(nearGateOrKicker(x,z,2))continue;
   boostsArr.push(makeBoost(x,z));
  }
+ /* ---- R14 DIFFICULTY: SLALOM COMBI SECTIONS. Every mountain so far was one gate every 60-90 m,
+    so the steering was constant and forgiving. From mountain 4 on, tight combi bands are cut
+    into the run: three narrow gates 26 m apart alternating side to side — a real quick-change. ---- */
+ if(LV.li>=3){
+  const bands=1+Math.min(2,Math.floor((LV.li-1)/4));
+  for(let b=0;b<bands;b++){
+   const z0=Math.round(HAZ0*.8+((b+.5)/bands)*(LV.len-HAZ0-220)+rnd()*30);
+   let ok=true;
+   for(const l of logsArr)if(Math.abs(z0+30-l.userData.z)<36)ok=false;
+   for(const r of railsArr)if(z0+90>r.userData.z0-24&&z0-20<r.userData.z1+24)ok=false;
+   if(!ok)continue;
+   for(let k=0;k<3;k++){
+    const z=z0+k*26,side=(k%2?1:-1)*(b%2?1:-1);
+    if(nearGateOrKicker(side*5.5,z,1))continue;
+    gateObjs.push(makeGate(side*5.5,z,8.6,gateObjs.length));
+   }
+  }
+ }
+ /* ---- R14: FLOW ORB LINES + SECTOR CHECKPOINTS (built after every other placement so the orb
+    lines can dodge them) ---- */
+ buildOrbs();
+ for(let i=0;i<3;i++){
+  /* slide the gantry off any gate: a checkpoint banner sitting on top of a numbered gate
+     banner is two billboards stacked on the same horizon line */
+  let cz=Math.round(LV.len*(i+1)/4);
+  for(let t=0;t<16;t++){
+   let hit=false;
+   for(const g of gateObjs)if(Math.abs(g.userData.z-cz)<34)hit=true;
+   if(!hit)break;
+   cz+=15;
+  }
+  cpsArr.push(makeCheckpoint(cz,i));
+ }
+ LV.gateTotal=gateObjs.length;LV.orbTotal=orbsArr.length;LV.orbLines=orbLines.length;
 
  /* ---- R10: a painted BOUNDARY LINE down both edges of the piste. The only thing marking the
     corridor was a row of 1.7 m flags, and at 122 km/h you cannot read where the run ends —
@@ -1337,7 +1393,10 @@ function buildWorld(li){
    /* R12: the needles were set at .085 lightness with a hot exposure, which turned every
       backlit tree into a black paper cut-out. Dark blue-green with a little more value reads
       as spruce in shade instead of a hole in the picture. */
-   col.setHSL(.425+v*.045,night?.36:(.44+v*.18),night?.115+v*.035:(.150+v*.055));
+   /* R14: the needles were rendering as MINT PLASTIC — a mid lightness plus the split-tone
+      warm grade pushed every tree to the same toy-green. Deeper, bluer and more saturated per
+      instance reads as real alpine spruce and lets the snow carry the frame. */
+   col.setHSL(.455+v*.05,night?.42:(.56+v*.20),night?.095+v*.03:(.118+v*.044));
    V.set(x,terrH(x,z)-.35,z);M.compose(V,Q,S);
    for(let k=0;k<tierG.length;k++){lI[k].setMatrixAt(i,M);lI[k].setColorAt(i,col)}
    V.set(x,terrH(x,z)-.35+.1*s,z);M.compose(V,Q,S);
@@ -1641,6 +1700,151 @@ function makeRing(x,z,y,air){
   color:col,transparent:true,opacity:.5,side:THREE.DoubleSide,depthWrite:false}));
  dot.rotation.x=-Math.PI/2;dot.position.set(x,terrH(x,z)+.07,z);g.add(dot);
  g.userData={x,z,y:yy,air,done:false,m,halo,dot};
+ world.add(g);return g;
+}
+/* ================= R14 — FLOW ORBS =================
+   A "line" is 5-8 orbs strung along a carved arc: most hug a sweeping S across the piste so
+   you have to lay the board over to eat them, and the air ones ride the parabola of a kicker
+   so the only way through is to pop and thread them on the way down. */
+const ORB_G=(function(){const g=new THREE.OctahedronGeometry(.46,0);return g})();
+const ORB_H=(function(){const g=new THREE.SphereGeometry(.62,10,7);return g})();
+const ORB_R=(function(){const g=new THREE.RingGeometry(.62,.95,18);g.rotateX(-Math.PI/2);return g})();
+let orbMat=null,orbHaloMat=null;
+function pushOrb(x,y,z,line){
+ orbsArr.push({x,y,z,line,done:false,ph:rnd()*6.28,
+  pop:0, taken:0});
+ orbLines[line].n++;
+}
+function buildOrbs(){
+ orbsArr=[];orbLines=[];
+ const nLines=clamp(Math.round(3+LV.li*.5),3,9);
+ const blocked=z=>{
+  for(const g of gateObjs)if(z>g.userData.z-15&&z<g.userData.z+24)return true;
+  for(const l of logsArr)if(Math.abs(z-l.userData.z)<20)return true;
+  for(const r of railsArr)if(z>r.userData.z0-18&&z<r.userData.z1+18)return true;
+  return false;
+ };
+ let placed=0,guard=0;
+ while(placed<nLines&&guard++<160){
+  const air=kickers.length&&rnd()<.45;
+  let z,x0,x1;
+  if(air){
+   const k=kickers[(placed*3+1)%kickers.length];
+   z=k.userData.z+6;x0=k.userData.x;x1=clamp(k.userData.x+(rnd()<.5?-1:1)*7,-LV.halfW+3,LV.halfW-3);
+   if(z>LV.len-140)continue;
+  }else{
+   z=140+((placed+.35+rnd()*.3)/nLines)*(LV.len-260);
+   const a=(rnd()<.5?-1:1),amp=LV.halfW*(.30+rnd()*.24);
+   x0=clamp(a*amp,-LV.halfW+3,LV.halfW-3);x1=clamp(-a*amp*.35,-LV.halfW+3,LV.halfW-3);
+  }
+  /* never bury a line inside a gate, a log or a rail — slide along the piste until it is clear
+     instead of giving up on the line (the old version abandoned two thirds of them) */
+  let tries=0;
+  while(blocked(z)&&tries++<10){z+=17;if(z>LV.len-70){z=LV.len-70;break}}
+  if(blocked(z))continue;
+  const cnt=air?6:5+((rnd()*3)|0),sp=air?4.0:5.2,id=orbLines.length;
+  orbLines.push({n:0,got:0,done:false,air,z});
+  for(let i=0;i<cnt;i++){
+   const t=i/Math.max(1,cnt-1),zz=z+i*sp;
+   if(zz>LV.len-40)break;
+   const xx=lerp(x0,x1,t*t*(3-2*t));
+   let yy;
+   if(air){const u=(i+.4)/cnt;yy=terrH(xx,zz)+1.4+Math.sin(u*Math.PI)*4.6}
+   else yy=terrH(xx,zz)+1.15+Math.sin(t*Math.PI)*.5;
+   pushOrb(xx,yy,zz,id);
+  }
+  placed++;
+ }
+ if(!orbsArr.length)return;
+ /* emissive stays under ~1.6: above that bloom clips the core to a flat white square and the
+    orb stops reading as a glowing gem. The halo is small and the ground ring does the reading. */
+ /* toneMapped:false on an unlit basic core is what keeps the gem CYAN: a lit standard material
+    under a 6.4 sun + ACES tone maps straight to white and the orb lost its colour entirely. */
+ orbMat=new THREE.MeshBasicMaterial({color:0x2fd4ff,toneMapped:false});
+ orbHaloMat=new THREE.MeshBasicMaterial({color:0x35c8ff,transparent:true,opacity:.22,depthWrite:false,blending:THREE.AdditiveBlending});
+ const orbRingMat=new THREE.MeshBasicMaterial({color:0x35c8ff,transparent:true,opacity:.42,toneMapped:false,depthWrite:false,
+  side:THREE.DoubleSide,blending:THREE.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
+ orbsInst=new THREE.InstancedMesh(ORB_G,orbMat,orbsArr.length);
+ orbsInst.frustumCulled=false;
+ orbsHalo=new THREE.InstancedMesh(ORB_H,orbHaloMat,orbsArr.length);
+ orbsHalo.frustumCulled=false;
+ orbsGround=new THREE.InstancedMesh(ORB_R,orbRingMat,orbsArr.length);
+ orbsGround.frustumCulled=false;
+ world.add(orbsInst);world.add(orbsHalo);world.add(orbsGround);
+ updateOrbMeshes(0);
+}
+const _om=new THREE.Matrix4(),_oq=new THREE.Quaternion(),_oe=new THREE.Euler(),_ov=new THREE.Vector3(),_os=new THREE.Vector3();
+function updateOrbMeshes(dt){
+ if(!orbsInst)return;
+ for(let i=0;i<orbsArr.length;i++){
+  const o=orbsArr[i];
+  if(o.done){_ov.set(0,-9999,0);_oq.identity();_os.set(1,1,1)}
+  else{
+   const b=Math.sin(runT*2.6+o.ph)*.20,sp=runT*2.2+o.ph;
+   _oe.set(sp*.7,sp,0);_oq.setFromEuler(_oe);
+   _ov.set(o.x,o.y+b,o.z);
+   _os.set(1,1,1);
+  }
+  _om.compose(_ov,_oq,_os);
+  orbsInst.setMatrixAt(i,_om);
+  if(orbsHalo){const s=o.done?0:1.5+Math.sin(runT*3.4+o.ph)*.18;_os.set(s,s,s);_om.compose(_ov,_oq,_os);orbsHalo.setMatrixAt(i,_om)}
+  /* the ground ring is what makes the LINE readable from 80 m out */
+  if(orbsGround){
+   if(o.done){_ov.set(0,-9999,0)}else{_ov.set(o.x,terrH(o.x,o.z)+.10,o.z)}
+   _oq.identity();const s=o.done?0:1+Math.sin(runT*3.0+o.ph)*.10;_os.set(s,1,s);
+   _om.compose(_ov,_oq,_os);orbsGround.setMatrixAt(i,_om);
+  }
+ }
+ orbsInst.instanceMatrix.needsUpdate=true;
+ if(orbsHalo)orbsHalo.instanceMatrix.needsUpdate=true;
+ if(orbsGround)orbsGround.instanceMatrix.needsUpdate=true;
+}
+/* ================= R14 — SECTOR CHECKPOINT GANTRY ================= */
+const cpTexes={};
+function cpTex(n){
+ if(cpTexes[n])return cpTexes[n];
+ const c=document.createElement('canvas');c.width=384;c.height=96;const q=c.getContext('2d');
+ const gr=q.createLinearGradient(0,0,0,96);gr.addColorStop(0,'#ffe27a');gr.addColorStop(1,'#ffab2e');
+ q.fillStyle=gr;q.fillRect(0,0,384,96);
+ q.fillStyle='rgba(58,34,0,.9)';for(let i=0;i<12;i++)q.fillRect(i*32,0,16,7);
+ q.font='bold 40px Verdana,sans-serif';q.textAlign='center';q.textBaseline='middle';
+ q.fillStyle='#3a2200';q.fillText('CHECKPOINT '+(n+1)+'/3',192,44);
+ q.font='bold 22px Verdana,sans-serif';q.fillText('+'+(10)+'s  ·  SECTOR CLEARED',192,76);
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;cpTexes[n]=t;return t;
+}
+function makeCheckpoint(z,i){
+ const g=new THREE.Group(),py=terrH(0,z),fadeMats=[];
+ const poleM=new THREE.MeshStandardMaterial({color:0x6b4a12,roughness:.5,emissive:0xffb32e,emissiveIntensity:.5});
+ const PH=7.4;fadeMats.push(poleM);
+ for(const s of[-1,1]){
+  const px=s*(LV.halfW+1.6);
+  const p=new THREE.Mesh(new THREE.CylinderGeometry(.2,.28,PH,8),poleM);
+  p.position.set(px,terrH(px,z)+PH/2,z);p.castShadow=true;g.add(p);
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(.34,10,8),
+   new THREE.MeshStandardMaterial({color:0xffe27a,emissive:0xffc44a,emissiveIntensity:1.4,roughness:.4}));
+  cap.position.set(px,terrH(px,z)+PH+.2,z);g.add(cap);fadeMats.push(cap.material);
+ }
+ /* the banner between the posts, twice (front and back) so you always read it */
+ const bm=new THREE.MeshBasicMaterial({map:cpTex(i),transparent:true,side:THREE.DoubleSide,toneMapped:false});
+ fadeMats.push(bm);
+ for(const s of[0,1]){
+  const b=new THREE.Mesh(new THREE.PlaneGeometry(LV.halfW*2+3.2,3.1),bm);
+  b.position.set(0,py+PH-1.6,z+(s?-.12:.12));if(s)b.rotation.y=Math.PI;g.add(b);
+ }
+ /* luminous sector line across the snow */
+ const LW=LV.halfW*2+16,SEG=26;
+ const lg=new THREE.PlaneGeometry(LW,2.2,SEG,1);lg.rotateX(-Math.PI/2);
+ {const lp=lg.attributes.position;
+  for(let k=0;k<lp.count;k++){
+   const wx=lp.getX(k),wz=z+lp.getZ(k);
+   lp.setX(k,wx);lp.setZ(k,wz);lp.setY(k,terrH(wx,wz)+.14);
+  }
+  lp.needsUpdate=true;lg.computeBoundingSphere()}
+ const lm=new THREE.MeshBasicMaterial({color:0xffd23e,transparent:true,opacity:.5,depthWrite:false,
+  side:THREE.DoubleSide,blending:THREE.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-5});
+ const line=new THREE.Mesh(lg,lm);g.add(line);
+ for(const m of fadeMats)m.transparent=true;
+ g.userData={z,i,line,fadeMats,fade:1,done:false};
  world.add(g);return g;
 }
 /* ---- NEW: boost strip ---- */
@@ -2441,7 +2645,8 @@ function newRun(li){
  P={x:0,z:0,y:0,vy:0,grounded:true,heading:0,va:0,speed:15,
     charge:0,charging:false,air:0,airMax:0,spin:0,flip:0,grabT:0,grabKey:'',spinV:0,flipV:0,
     score:0,gates:0,missed:0,combo:0,comboT:0,best:0,time:LV.time,finished:false,tricks:0,bails:0,maxCombo:0,
-    prevZ:0,inv:0,pow:0,crest:0,wob:0,land:0,grind:null,rings:0};
+    prevZ:0,inv:0,pow:0,crest:0,wob:0,land:0,grind:null,rings:0,
+    orbs:0,orbStreak:0,orbBest:0,cp:0,cpTimes:[],sectorT:0};
  P.y=terrH(0,0);
  runT=0;shake=0;hitstop=0;goTimer=1.5;landT=0;hintT=9;camInit=false;
  ava.z=-95;ava.t=0;ava.spd=0;ava.gap0=999;ava.gap=999;$('snowfx').style.opacity=0;
@@ -2454,6 +2659,7 @@ function newRun(li){
  $('mirror').style.display=LV.ava?'block':'none';
  $('pauseScr').style.display='none';
  $('ringChip').style.display=ringsArr.length?'':'none';
+ $('orbChip').style.display=orbsArr.length?'':'none';
  $('trickChip').style.display='';
  $('dial').style.opacity=0;landMark.m.visible=landMark.t.visible=false;landMark.op=0;
  setupBonus();
@@ -2481,6 +2687,10 @@ function newRun(li){
  railsArr.forEach(r=>mk(r.userData.z0,'#7ef0ff'));
  logsArr.forEach(l=>mk(l.userData.z,'#ffd23e'));
  if(typeof catsArr!=='undefined')catsArr.forEach(c=>mk(c.z,'#ff8a3e'));
+ /* R14: sector checkpoints get wide amber posts labelled S1..S3 */
+ cpsArr.forEach((c,i)=>{const u=c.userData,d=document.createElement('div');
+  d.className='tick cp';d.id='cp'+i;d.style.left=clamp(u.z/LV.len,0,1)*100+'%';
+  d.innerHTML='<span class="cpl">S'+(i+1)+'</span>';rail.appendChild(d)});
  camPos.set(0,P.y+3.2,-9);camLook.set(0,P.y+1.4,8);
  updateHUD();
 }
@@ -2541,6 +2751,7 @@ const BONUS_DEF=[
  {id:'clean',lbl:()=>'&#10004; NO BAILS',get:()=>false,pts:800,end:1},
  {id:'boost',lbl:()=>'&#9654; ALL BOOSTS',get:pl=>boostsArr.length>0&&boostsArr.every(b=>b.userData.done),pts:500},
  {id:'rail',lbl:()=>'&#9644; ALL RAILS',get:()=>railsArr.length>0&&railsArr.every(r=>r.userData.done),pts:800},
+ {id:'orbs',lbl:()=>'&#10022; FLOW: 80% OF ORBS',get:pl=>orbsArr.length>0&&(pl.orbs|0)>=Math.ceil(orbsArr.length*.8),pts:700},
 ];
 let bonusEls=[];
 function setupBonus(){
@@ -2553,6 +2764,7 @@ function setupBonus(){
    .filter(b=>b.id!=='rings'||ringsArr.length>0)
    .filter(b=>b.id!=='boost'||boostsArr.length>0)
    .filter(b=>b.id!=='rail'||railsArr.length>0)
+   .filter(b=>b.id!=='orbs'||orbsArr.length>0)
    .sort((a,b)=>(b.id==='rail')-(a.id==='rail')))
   .slice(0,3);
  for(const b of list){
@@ -2608,9 +2820,10 @@ function updateHUD(){
  $('pips').innerHTML='<span class="'+(s2?'on':'off')+'">&#9733;</span><span class="'+(s3?'on':'off')+'">&#9733;</span>';
  $('goalChip').classList.toggle('ok',s3);
  $('goalChip').title=s3?'3-star target reached':(s2?'2-star reached — 3-star at '+LV.t3:'2-star at '+LV.t2);
- $('gateV').textContent=pl.gates+'/'+LV.gates;
+ $('gateV').textContent=pl.gates+'/'+(LV.gateTotal||LV.gates);
  $('trickV').textContent=pl.tricks;
  if(ringsArr.length)$('ringV').textContent=(pl.rings|0)+'/'+ringsArr.length;
+ if(orbsArr.length)$('orbV').textContent=(pl.orbs|0)+'/'+orbsArr.length;
  if(LV.ava){const d=Math.max(0,ava.gap);
   $('avaD').textContent=Math.round(d)+'m';
   $('mirDist').textContent=Math.round(d)+'m';
@@ -3032,8 +3245,13 @@ function update(dt){
     u.passed=0;pl.missed++;
     const tk=$('tk'+gateObjs.indexOf(g));if(tk)tk.className='tick miss';
     if(pl.combo>0)popText('chain lost',pl.x,pl.y+2.6,pl.z);
-    pl.combo=0;sfx.miss();u.beam.visible=false;u.aimRing.visible=false;u.chev.material.opacity=.2;
+    pl.combo=0;pl.orbStreak=0;sfx.miss();u.beam.visible=false;u.aimRing.visible=false;u.chev.material.opacity=.2;
     landMsg('MISSED GATE','#ff8a7a');
+    /* R14 juice: a missed gate was a line of red text and nothing else. It now punches the
+       frame — a red rim, a shake and a thud — so you feel the mistake instead of reading it. */
+    shake=Math.max(shake,.34);hitstop=.03;
+    $('hurt').style.opacity=.5;setTimeout(()=>$('hurt').style.opacity=0,130);
+    spark.burst(pl.x,pl.y+1.4,pl.z,16,4,.95,.35,.28,.5,3,1.5);
    }
   }}
  /* ---- air rings: pop through the floating ones, carve through the low ones ---- */
@@ -3064,6 +3282,60 @@ function update(dt){
    ring(u.x,terrH(u.x,u.z),u.z,5,0x59ffc2,.4,.8);
    sfx.boost();camKick=.5;
    for(let i=0;i<14;i++)spray.spawn(u.x+(rnd()-.5)*4,pl.y+.2,u.z+(rnd()-.5)*4,(rnd()-.5)*3,1.5+rnd()*2,-6-rnd()*8,.8,1,.95,.45,3);
+  }
+ }
+ /* ---- R14 FLOW ORBS: eat the line. Every orb keeps the streak alive and pitches up;
+        clearing a whole line pays a LINE bonus and a chime. ---- */
+ if(orbsArr.length&&pl.prevZ<LV.len+20){
+  let hi=-1;
+  for(let i=0;i<orbsArr.length;i++){
+   const o=orbsArr[i];if(o.done)continue;
+   if(pl.z<o.z-3.4)continue;
+   if(pl.z>o.z+3.4)continue;
+   if(Math.abs(pl.x-o.x)>2.5)continue;
+   if(Math.abs((pl.y+1.1)-o.y)>2.4)continue;
+   o.done=true;pl.orbs++;pl.orbStreak++;
+   pl.orbBest=Math.max(pl.orbBest,pl.orbStreak);
+   const pts=90+Math.min(pl.orbStreak,20)*6;
+   pl.score+=pts;pl.comboT=Math.max(pl.comboT,4);
+   spark.burst(o.x,o.y,o.z,12,3.6,.55,.95,1,.45,1.5,.5);
+   popText('+'+pts,o.x,o.y+1.1,o.z);
+   blip(760+Math.min(pl.orbStreak,22)*54,980+Math.min(pl.orbStreak,22)*54,.09,'triangle',.13);
+   const oc=$('orbChip');oc.classList.remove('pop');void oc.offsetWidth;oc.classList.add('pop');
+   const ln=orbLines[o.line];
+   if(ln&&!ln.done&&ln.n>0&&ln.got+1>=ln.n){
+    ln.done=true;pl.score+=400;
+    popText('LINE CLEAR +400',o.x,o.y+2.4,o.z,1);
+    landMsg('FLOW LINE  +400','#7ef0ff');
+    ring(o.x,terrH(o.x,o.z),o.z,6,0x7ef0ff,.55,.8);
+    spark.burst(o.x,o.y,o.z,30,5.5,.5,1,1,.7,2,1);
+    sfx.bonus();camKick=Math.max(camKick,.35);shake=Math.max(shake,.14);
+   }
+   if(ln)ln.got++;
+   hi=o.z;
+  }
+ }
+ /* ---- R14 SECTOR CHECKPOINTS: three acts, each paying time and points ---- */
+ for(const c of cpsArr){const u=c.userData;
+  if(u.done)continue;
+  if(pl.prevZ<u.z&&pl.z>=u.z){
+   u.done=true;pl.cp=Math.max(pl.cp,u.i+1);
+   const gain=9;
+   pl.time+=gain;pl.score+=400;
+   pl.cpTimes[u.i]=runT-(pl.cpTimes[u.i-1]||0);
+   const tk=$('cp'+u.i);if(tk)tk.classList.add('done');
+   u.line.material.color.set(0x6dffb0);u.line.material.opacity=.7;
+   showMsg('SECTOR '+(u.i+1)+' CLEARED\n+'+gain+' SECONDS',1.25);
+   landMsg('CHECKPOINT +400','#ffd23e');
+   popText('+400  ·  +'+gain+'s',0,terrH(0,u.z)+4.5,u.z,1);
+   $('flash').style.opacity=.22;setTimeout(()=>$('flash').style.opacity=0,110);
+   ring(0,terrH(0,u.z),u.z,11,0xffd23e,.7,1);
+   ring(0,terrH(0,u.z),u.z,7,0xffffff,.5,.8);
+   for(let i=0;i<3;i++)setTimeout(()=>{
+    spark.burst((rnd()-.5)*LV.halfW*1.6,terrH(0,u.z)+1+rnd()*4,u.z+(rnd()-.5)*6,26,7,
+     [1,.85,.45][i],[.78,.95,1][i],[.35,.55,.9][i],1.2,3,4)},i*110);
+   sfx.bonus();sfx.perfect();shake=Math.max(shake,.4);camKick=.7;hitstop=.05;
+   if(u.i===2)showMsg('HOME STRETCH!\nFINISH AHEAD',1.4);
   }
  }
  /* R9 juice: a chain of 3+ leaves a comet trail off the board — visible proof that the run is
@@ -3239,6 +3511,16 @@ function endRun(win,how){
  const stars=win?1+(P.score>=LV.t2?1:0)+(P.score>=LV.t3?1:0):0;
  const prog=clamp(P.z/LV.len,0,1);
  let prev=save.stars['l'+LV.li]|0;
+ /* R14 RUN RANK — a single letter grade for the whole run. Stars only ever told you whether you
+    crossed two score lines; the rank folds gates, tricks, orbs, bails and score-vs-3★ into one
+    verdict you can chase on the next try. Computed before the save block so it can be persisted. */
+ const gRate=(LV.gateTotal||LV.gates)?P.gates/(LV.gateTotal||LV.gates):0;
+ const oRate=orbsArr.length?(P.orbs|0)/orbsArr.length:1;
+ const rp=(win?.55:0)+gRate*.9+clamp(P.tricks/8,0,1)*.4+oRate*.35
+   -P.bails*.18-Math.max(0,(LV.gateTotal||LV.gates)-P.gates)*.02
+   +clamp((P.score/Math.max(1,LV.t3)-1),0,.6)*.7;
+ const RANK=rp>=1.62?['S',RANK_COL.S]:rp>=1.35?['A',RANK_COL.A]:rp>=1.05?['B',RANK_COL.B]
+   :rp>=.78?['C',RANK_COL.C]:rp>=.5?['D',RANK_COL.D]:['F',RANK_COL.F];
  if(win){
   sfx.win();
   for(let i=0;i<4;i++)setTimeout(()=>{spark.burst(P.x+(rnd()-.5)*12,P.y+2+rnd()*5,P.z+(rnd()-.5)*8,34,8,
@@ -3246,8 +3528,17 @@ function endRun(win,how){
     ring(P.x+(rnd()-.5)*8,P.y,P.z+(rnd()-.5)*8,7,[0xffd23e,0x7dff9a,0x9fe8ff][i%3],.7,1);
     $('flash').style.opacity=.3;setTimeout(()=>$('flash').style.opacity=0,90)},i*200);
   const key='l'+LV.li;
+  /* R14: the run rank is persisted per mountain, so the level-select card shows the best grade
+     you have ever posted — the thing you actually want to beat on the next try. */
+  const RORD={F:0,D:1,C:2,B:3,A:4,S:5};
+  if(!save.rank)save.rank={};
+  if(RORD[RANK[0]]>(RORD[save.rank[key]]|0))save.rank[key]=RANK[0];
   save.stars[key]=Math.max(prev,stars);
   save.best[key]=Math.max(save.best[key]|0,P.score|0);
+  /* R14: best TIME per mountain — the score rewards style, the clock rewards speed, and only
+     one of them was ever being recorded. */
+  const used=LV.time-P.time;
+  if(!save.btime[key]||used<save.btime[key])save.btime[key]=+used.toFixed(1);
   if(clean)save.clean[key]=1;
   persist();
  }else sfx.lose();
@@ -3265,8 +3556,9 @@ function endRun(win,how){
  /* the score keeps ticking on the end panel (and the avalanche mirror keeps rendering behind
     it) unless the run is actually torn down here */
  musicStop();$('mirror').style.display='none';$('avaChip').style.display='none';
- const rows=[['GATES',P.gates+'/'+LV.gates],['TRICKS',P.tricks],['BEST CHAIN','x'+P.maxCombo]];
+ const rows=[['GATES',P.gates+'/'+(LV.gateTotal||LV.gates)],['TRICKS',P.tricks],['BEST CHAIN','x'+P.maxCombo]];
  if(ringsArr.length)rows.push(['RINGS',(P.rings|0)+'/'+ringsArr.length]);
+ if(orbsArr.length)rows.push(['ORBS',(P.orbs|0)+'/'+orbsArr.length]);
  if(boostsArr.length)rows.push(['BOOSTS',boostsArr.filter(b=>b.userData.done).length+'/'+boostsArr.length]);
  rows.push(['BAILS',P.bails]);
  if(RIVAL.on)rows.push(['DUEL',duelWon?'WON +1500':'LOST']);
@@ -3278,13 +3570,18 @@ function endRun(win,how){
     label into the middle column; pad BEHIND it so every row is left-aligned like the rest. */
  while(rows.length%3===1)rows.push(['','']);
  $('endStats').innerHTML=
-  '<div class="srow big">SCORE <b style="color:#ffd23e;font-size:30px">'+(P.score|0)+'</b>'+(cleanBonus?' <span style="color:#7dffc0;font-size:15px">&#10004; NO BAILS +'+cleanBonus+'</span>':'')+'</div>'+
+  '<div class="srow big" style="display:flex;align-items:center;justify-content:center;gap:16px">'+
+   '<span style="font-size:56px;font-weight:bold;color:'+RANK[1]+';text-shadow:0 4px 0 #0006,0 0 26px '+RANK[1]+'66;line-height:.9">'+RANK[0]+'</span>'+
+   '<span>SCORE <b style="color:#ffd23e;font-size:30px">'+(P.score|0)+'</b>'+(cleanBonus?' <span style="color:#7dffc0;font-size:15px">&#10004; NO BAILS +'+cleanBonus+'</span>':'')+
+   (win&&save.btime['l'+LV.li]?' <span style="color:#9fc4ff;font-size:14px">&middot; BEST '+save.btime['l'+LV.li].toFixed(1)+'s</span>':'')+'</span></div>'+
   '<div class="sgrid">'+rows.map(r=>r[0]===''?'<div class="cell pad"></div>':'<div class="cell"><span>'+r[0]+'</span><b>'+r[1]+'</b></div>').join('')+'</div>'+
   (win?(clean?'<div class="sline ok">&#10004; CLEAN RUN — no gate missed, no bail — saved to this mountain</div>':'')+
-   '<div class="sline">'+(P.missed?'<span style="color:#ff8a7a">'+P.missed+' gate'+(P.missed>1?'s':'')+' missed</span> &middot; ':'')+
+   '<div class="sline">RANK <b style="color:'+RANK[1]+'">'+RANK[0]+'</b> &middot; run time <b>'+(LV.time-P.time).toFixed(1)+'s</b>'+
+   (save.btime['l'+LV.li]?' (best '+save.btime['l'+LV.li].toFixed(1)+'s)':'')+' &middot; flow orbs <b>'+(P.orbs|0)+'/'+orbsArr.length+'</b><br>'+
+   (P.missed?'<span style="color:#ff8a7a">'+P.missed+' gate'+(P.missed>1?'s':'')+' missed</span> &middot; ':'')+
    '2&#9733; at '+(LV.t2|0)+' &middot; 3&#9733; at '+(LV.t3|0)+
    (P.score<LV.t2?' &mdash; pop every kicker and chain the landings.':P.score<LV.t3?' &mdash; one more star: bigger spins, PERFECT landings.':' &mdash; mountain legend.')+'</div>'
-   :'<div class="sline">you made it <b>'+Math.round(prog*100)+'%</b> down the mountain &middot; gates '+P.gates+'/'+LV.gates+
+   :'<div class="sline">you made it <b>'+Math.round(prog*100)+'%</b> down the mountain &middot; gates '+P.gates+'/'+(LV.gateTotal||LV.gates)+
     '<br><span style="color:#9fc4ff">tuck on the straights, ollie the logs, and keep the chain alive.</span></div>');
  $('endBest').textContent=win?(save.stars['l'+LV.li]>(prev|0)?'NEW BEST! ':'best on this mountain: ')+(save.best['l'+LV.li]|0):'press R to drop straight back in';
  $('nextBtn').style.display=win&&LV.li+1<LEVELS.length?'':'none';
@@ -3310,6 +3607,8 @@ $('resumeBtn').onclick=doResume;
 $('pauseRetry').onclick=()=>{hideScreens();musicStart();newRun(LV.li)};
 $('pauseMenu').onclick=()=>{hideScreens();toMenu()};
 function unlocked(i){return ALL||i===0||save.stars['l'+(i-1)]!==undefined}
+/* R14: the rank palette lives at module scope so both the end card and the level cards use it */
+const RANK_COL={S:'#ffd23e',A:'#7dffc0',B:'#9fe4ff',C:'#dfe9ff',D:'#c3a98a',F:'#ff8a7a'};
 /* --- real thumbnails: every mountain gets its own painted ridge line, tree density,
    sky, ice, avalanche plume or moon. Nine CSS gradients all looked the same. --- */
 function thumbCanvas(L,i,open){
@@ -3388,29 +3687,37 @@ function toSelect(){
   if(L.ring>=4)tags.push('<span class="tg ring">&#9711; AIR RINGS</span>');
   if(L.mogul)tags.push('<span class="tg">&#8767; MOGULS</span>');
   d.innerHTML='<div class="cap" style="'+cap+'"><img class="thumb" src="'+thumbCanvas(L,i,unlocked(i))+'" alt="">'+
-   '<span class="capT">'+L.gates+' gates &middot; '+L.len+' m &middot; '+L.time+'s'+(unlocked(i)&&cl?' &nbsp;<b style="color:#7dffc0">&#10004;</b>':'')+'</span></div>'+
+   '<span class="capT">'+L.gates+' gates &middot; '+L.len+' m &middot; '+L.time+'s &middot; 3 CP'+(unlocked(i)&&cl?' &nbsp;<b style="color:#7dffc0">&#10004;</b>':'')+'</span></div>'+
    '<div class="n">'+(unlocked(i)?(i+1)+'. '+L.name:'&#128274; '+L.name)+'</div>'+
    '<div class="tgs">'+tags.slice(0,2).join('')+'</div>'+
-   '<div class="st">'+(unlocked(i)?s:'')+'</div>'+
-   '<div class="bs">'+(save.best['l'+i]?'best '+(save.best['l'+i]|0):'&#9733;&#9733; '+(L.t2|0)+' &middot; &#9733;&#9733;&#9733; '+(L.t3|0))+'</div>';
+   '<div class="st">'+(unlocked(i)?s:'')+
+    (save.rank&&save.rank['l'+i]?'<span class="rk" style="color:'+RANK_COL[save.rank['l'+i]]+'">'+save.rank['l'+i]+'</span>':'')+'</div>'+
+   '<div class="bs">'+(save.best['l'+i]?'best '+(save.best['l'+i]|0)
+    +(save.btime&&save.btime['l'+i]?' &middot; '+save.btime['l'+i].toFixed(1)+'s':'')
+    :L.t2+' / '+L.t3)+'</div>';
   if(unlocked(i))d.onclick=()=>{initAudio();if(AC)AC.resume();hideScreens();newRun(i)};
   g.appendChild(d);
  });
  let tot=0;for(let i=0;i<LEVELS.length;i++)tot+=save.stars['l'+i]|0;
  let cl=0;for(let i=0;i<LEVELS.length;i++)if(save.clean['l'+i])cl++;
  const rank=tot>=26?'MOUNTAIN LEGEND':tot>=20?'ALPINE ACE':tot>=14?'POWDER HOUND':tot>=8?'CARVER':tot>=1?'FIRST TRACKS':'ROOKIE';
- $('selTotal').innerHTML='&#9733; <b>'+tot+' / '+(LEVELS.length*3)+'</b> &nbsp;&middot;&nbsp; &#10004; clean runs <b>'+cl+'</b> &nbsp;&middot;&nbsp; rank <b>'+rank+'</b>';
+ $('selTotal').innerHTML='&#9733; <b>'+tot+' / '+(LEVELS.length*3)+'</b> &nbsp;&middot;&nbsp; career <b>'+careerScore().toLocaleString()+'</b> &nbsp;&middot;&nbsp; &#10004; clean <b>'+cl+'</b> &nbsp;&middot;&nbsp; rank <b>'+rank+'</b>';
  $('selScr').style.display='flex';
 }
 /* the start screen remembers you: stars, rank and the mountain you left off on */
+/* R14: a persistent career score — the sum of every best run. It is the one number that goes up
+   no matter which mountain you ride, and it is what makes "one more try" worth having. */
+function careerScore(){let s=0;for(const k in (save.best||{}))s|=0,s+=save.best[k]|0;return s}
 function careerLine(){
  let tot=0;for(let i=0;i<LEVELS.length;i++)tot+=save.stars['l'+i]|0;
  let cl=0;for(let i=0;i<LEVELS.length;i++)if(save.clean['l'+i])cl++;
  const rank=tot>=26?'MOUNTAIN LEGEND':tot>=20?'ALPINE ACE':tot>=14?'POWDER HOUND':tot>=8?'CARVER':tot>=1?'FIRST TRACKS':'ROOKIE';
  let next=0;while(next<LEVELS.length-1&&save.stars['l'+next]!==undefined)next++;
- $('startCareer').innerHTML=tot?
-  '&#9733; <b>'+tot+' / '+(LEVELS.length*3)+'</b> &nbsp;&middot;&nbsp; &#10004; <b>'+cl+'</b> clean &nbsp;&middot;&nbsp; rank <b>'+rank+'</b> &nbsp;&middot;&nbsp; next: <b>'+(next+1)+'. '+LEVELS[next].name+'</b>'
-  :LEVELS.length+' mountains &middot; '+(LEVELS.length*3)+' stars &middot; rails, rings &amp; 3 bonus objectives';
+ const cs=careerScore();
+ $('startCareer').innerHTML=(cs?
+  '&#9733; <b>'+tot+' / '+(LEVELS.length*3)+'</b> &nbsp;&middot;&nbsp; career <b>'+cs.toLocaleString()+'</b> &nbsp;&middot;&nbsp; &#10004; <b>'+cl+'</b> clean &nbsp;&middot;&nbsp; rank <b>'+rank+'</b> &nbsp;&middot;&nbsp; next: <b>'+(next+1)+'. '+LEVELS[next].name+'</b>'
+  :LEVELS.length+' mountains &middot; '+(LEVELS.length*3)+' stars &middot; flow orbs, rails, rings &amp; 3 bonus objectives')
+  +'<br><span style="font-size:12.5px;color:#7ea3d4">eat the <b style="color:#8ff0ff">FLOW ORB</b> lines for +400 a line &middot; three <b style="color:#ffd23e">CHECKPOINTS</b> each pay +9s &middot; chase an <b style="color:#ffd23e">S</b> rank</span>';
  /* R11: RIDE used to open the level select, so the first drop onto the mountain cost three
     clicks. It now drops you straight onto the next mountain you have not starred, and only
     offers the level select as a second button. */
@@ -3484,7 +3791,15 @@ function loop(){
  musicTick();
  update(dt);
  spray.update(dt);mist.update(dt);spark.update(dt);updatePops(dt);animSnow(dt);updateLift(dt);
- updateRings(dt);
+ updateRings(dt);updateOrbMeshes(dt);
+ /* R14: checkpoint gantries ghost out as the camera closes on them, exactly like gates */
+ for(const c of cpsArr){const u=c.userData;
+  const dx=camPos.x,dz=camPos.z-u.z,d=Math.abs(dz);
+  const target=(d<34?clamp((d-9)/25,0,1):1)*(u.done?.55:1);
+  if(Math.abs(target-u.fade)>.02){u.fade=lerp(u.fade,target,.35);
+   for(const m of u.fadeMats)m.opacity=u.fade}
+  u.line.material.opacity=(u.done?.3:.42+Math.sin(runT*3)*.16)*u.fade;
+ }
  for(const g of gateObjs){const u=g.userData;
   for(let i=0;i<u.flags.length;i++)u.flags[i].rotation.y=Math.sin(runT*3.4+u.z+i*1.3)*.42;
   if(u.passed===null){u.chev.material.opacity=.6+Math.sin(runT*5)*.3;
@@ -3532,6 +3847,7 @@ window.DBG={auto:false,get P(){return P},get mode(){return mode},LEVELS,get LV()
  addScore(n){if(P)P.score+=n},rect(id){const r=$(id).getBoundingClientRect();return[id,r.x|0,r.y|0,r.width|0,r.height|0]},
  cardRect(i){const c=document.querySelectorAll('.lv')[i];if(!c)return null;const r=c.getBoundingClientRect();return[r.x+r.width/2|0,r.y+r.height/2|0]},timeUp(){if(P)P.time=.2},start(i){hideScreens();newRun(clamp(i|0,0,LEVELS.length-1))},
  get ices(){return ices},get logs(){return logsArr},get rings(){return ringsArr},get rails(){return railsArr},
+ get orbs(){return orbsArr},get cps(){return cpsArr},
  grindTest(i){if(railsArr[i]&&P){const u=railsArr[i].userData;P.x=u.x;P.z=u.z-3;P.prevZ=P.z;
   P.y=railYAt(u,P.z);P.grounded=false;P.vy=-2;startGrind(railsArr[i])}},
  railsInfo(){return railsArr.map(r=>{const u=r.userData;return[Math.round(u.x),Math.round(u.z),u.len,u.done?1:0]})},

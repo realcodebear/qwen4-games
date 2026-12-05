@@ -2,16 +2,16 @@
 
 ## Pitch
 Carve a mountain, pop off kickers, chain spins/flips/grabs, grind steel rails, thread the slalom
-gates, fight the **crosswind**, and either beat the clock or **DUEL a rival rider to the flag**.
-**14 mountains**, one new idea each, plus 3 bonus objectives per run.
+gates, **eat the FLOW ORB lines**, clear three **SECTOR CHECKPOINTS**, fight the crosswind, and
+either beat the clock or **DUEL a rival rider to the flag**. **14 mountains**, one new idea each.
 
 - Hook in 10 s: one click and you are already at 120 km/h with snow spraying off the board.
-- Loop: gate (+250) + ring (+200/+350) + rail grind (280 pts/s, centred = 1.5x) + boost (+120)
-  + powder (+150) + trick score vs countdown; bail = tumble + −4 s; 3 bonus objectives;
-  1–3 stars, CLEAN RUN badge, best per mountain; `#all`, `#lvlN`, `#duel`, `DBG.start(i)`,
-  `DBG.grindTest(i)`, `window.tp(z)`.
-- **Modes**: SOLO RUN, and **⚔ DUEL** — a named rival drops in and races you; beat them for
-  +1500 and a duel-win count, let them through and the run ends as a loss.
+- Loop: gate (+250) + **orb (+90, +400 per clear line)** + ring (+200/+350) + rail grind
+  (280 pts/s, centred = 1.5x) + boost (+120) + powder (+150) + **checkpoint (+400, +9 s)**
+  + trick score vs countdown; bail = tumble + −4 s; 3 bonus objectives; **S/A/B/C/D/F RUN RANK**,
+  1–3 stars, best score AND best time per mountain, career score; `#all`, `#lvlN`, `#duel`,
+  `DBG.start(i)`, `DBG.grindTest(i)`, `window.tp(z)`, `DBG.orbs`, `DBG.cps`.
+- **Modes**: SOLO RUN, and **⚔ DUEL** — a named rival races you; beat them for +1500.
 - Controls: ←/→ carve, ↑ tuck, SPACE hold=ollie, air ←/→ spin, ↑/↓ flip, SHIFT grab, R restart,
   Esc/P pause.
 
@@ -19,87 +19,79 @@ gates, fight the **crosswind**, and either beat the clock or **DUEL a rival ride
 - **R0** first build. **R1** feel rewrite (carve model, chase cam, landing grades, chain, audio).
 - **R2** art direction — per-mountain light rig, sky, procedural snow, rebuilt rider, glass HUD.
 - **R3** content — 9 mountains, logs, blue ice, air rings, boost strips, avalanche chaser.
-- **R4** contrast + depth — hard sun rig, baked snow shading, avalanche mirror, 3 bonus objectives,
-  chain pill, procedural music.
-- **R5** playthrough polish — framing, gate lines on the terrain, NO BAILS at endRun(), thumbnails.
-- **R6** bugs/camera/feel — shadow camera never `updateProjectionMatrix()`d; camera rebuilt; real pause.
-- **R7** art direction — sky repainted, bloom threshold 1.85→5.2, split-tone grade, trees, chairlift.
-- **R8** log-pipe rotation bug, gate line never visible, crash cam inside the obstacle, **RAILS** +
-  3 new mountains (12 total).
-- **R9** rail balance mini-game, piste-map markers, snowcat hazard, gate juice, chain comet.
-- **R10** three extra terrain octaves, tighter chase cam, cliff bands, boundary ribbon, lengths ×1.55.
-- **R11** slope-aligned props, quadratic-drag speed model, one-click RIDE, banner placement.
-- **R12** art direction — the MOUNTAIN-2 hard freeze (an infinite ring-placement loop) fixed,
-  floating cliff ribs → baked granite, warm/cool snow, trees out of black, camera pulled back,
-  brighter title exposure, HUD pass.
+- **R4** contrast + depth — hard sun rig, baked snow shading, 3 bonus objectives, chain pill, music.
+- **R5/R6** framing, gate lines, shadow-camera bug, real pause. **R7** sky repainted, bloom 5.2,
+  split-tone grade, trees, chairlift.
+- **R8** rails + 3 mountains (12). **R9** rail balance mini-game, piste-map markers, snowcats.
+- **R10** three terrain octaves, tighter cam, cliff bands, boundary ribbon, lengths ×1.55.
+- **R11** slope-aligned props, quadratic-drag speed model, one-click RIDE.
+- **R12** art direction — hard freeze fixed, granite baked into the mesh, warm/cool snow, HUD pass.
+- **R13** ⚔ DUEL mode, CROSSWIND bands, 2 more mountains (14), gate fade retuned, log crash fix.
 
-## R13 (this round) — NEW CONTENT: DUEL MODE, CROSSWIND, 2 MORE MOUNTAINS
+## R14 (this round) — FUN & DEPTH: FLOW ORBS, SECTOR CHECKPOINTS, RUN RANK
 
-### The 10 worst things I saw (18 screenshots)
-1. **No second player and no race.** Twelve rounds of the same "score vs the clock" loop; nothing
-   in the game ever contested you. The single biggest content gap.
-2. **Nothing ever fought your INPUT.** Every obstacle is something you steer *around*. There was
-   no obstacle you had to steer *through*.
-3. **12 mountains, and the last four were the same mountain** (more trees / more night).
-4. **Gate banners still ate the frame.** The R12 fade started at 17 m; a 14 m banner 13 m from a
-   62° lens is still ~500 px wide sitting exactly on the landing you are trying to read.
-5. **A log crash filled the bottom third of the screen with brown.** The 34 m trunk ended up
-   directly between the crash cam and the rider for a full second (mountain 13, first log).
-6. **The rider's scarf read as a green barcode** welded to their back — the first thing the eye
-   lands on in every frame of every run.
-7. **No face / no back detail on the rider**, so from the chase cam you cannot tell which way
-   they are pointing.
-8. **The mountain-select cards never advertised rails or crosswind**, the two mechanics a new
-   player most needs to know about before they click.
-9. **The menu claimed "12 mountains"** hardcoded, so any new level silently under-reports.
-10. **Nothing recorded whether you can beat a rival** — no meta-goal beyond stars.
+### The 10 worst problems I saw (26 screenshots)
+1. **The run had no decision points.** Every metre was the same flat white corridor with gates you
+   steered through. Nothing ever offered risk/reward or a line worth choosing.
+2. **The clock was a passive number.** It only counted down and paid a small end bonus. No structure,
+   no tension, no reason to ride fast.
+3. **The middle of the corridor was empty.** 1400 m of blank cream snow with nothing to ride at.
+4. **No run grade.** Stars came from two raw score lines; there was no verdict to chase, no
+   per-mountain best TIME, and no number that went up across the whole game.
+5. **A missed gate was a line of red text.** No shake, no flash, no sound beyond a blip — you did
+   not feel the mistake.
+6. **Trees were mint-green toy cones** with white bands — the same plastic hue on all 14 mountains.
+7. **The carve trail and the speed streaks were invisible** at 120 km/h, so the fastest part of the
+   game had the least feedback.
+8. **Steering never changed.** One gate every 60–90 m on every mountain, forever.
+9. **A checkpoint banner could land exactly on a numbered gate banner** (two billboards on the same
+   horizon line) — visible on Cornice Ridge in the first test shot.
+10. **Nothing was ever unlocked or recorded per mountain** beyond stars — no reason to go back.
 
 ### What I changed (all new, nothing old removed)
-- **⚔ DUEL MODE (new mode).** A named rival (KAI VOLTA, NOVA REINE, …) drops in behind you and
-  rides the same line: real rider model (purple jacket, cyan visor), steers at the next gate,
-  launches off the same kickers, throws its own spray, crashes occasionally, and is rubber-banded
-  with an **asymmetric** curve so a clean line wins by 40–120 m and two bails lose it.
-  Pace is tuned off the measured ~35 m/s straight-down run (base 32.4 m/s × skill, +0.9 % per
-  mountain). You get a purple marker on the piste map, a gap chip ("YOU LEAD BY 114 m" /
-  "38 m TO CATCH"), a "RIVAL IS CLOSING" call, and **if they reach the flag first the run ends as
-  a loss** ("NOVA REINE BEAT YOU"). Beating them pays +1500 and a persistent duel-win count.
-  Toggle on the menu and on the mountain-select screen; `#duel` forces it for testing.
-- **CROSSWIND BANDS (new obstacle type).** A 52–106 m band across the piste where a gust pushes
-  you sideways at 2.0–3.3 m/s in waves. Readable from 60 m out: streaming streak particles,
-  two orange windsocks that whip, a scrolling ground haze, and a HUD arrow chip. It slows the
-  edge grip slightly and shoves the fall line, so you must lean into it — the only obstacle that
-  fights your input instead of your position. 7 bands on Cornice Ridge, 5 on Night Gauntlet,
-  3–4 on Whiteout / Storm Pass.
-- **14 mountains.** **13. Cornice Ridge** (the crosswind mountain — day, 6 kickers, 4 rails,
-  7 wind bands) and **14. Night Gauntlet** (the exam: night + fog + avalanche + 8 logs + 6 ice +
-  6 rails + 5 wind + a 16 m chute, the hardest thing in the game).
-- **Gate fade retuned** 17 m → 30 m start / 8 m fully gone. The line and the landing are finally
-  unobstructed at commit distance.
-- **Log (and snowcat) crashes hide the thing you hit** for the length of the tumble and put it
-  back on "GET UP". No more brown wall.
-- **Rider**: the barcode scarf is now one slim teal tail angled down off the collar, and there is
-  a pale race bib with a dark number panel on the back.
-- **Mountain cards** now tag RAILS and CROSSWIND; the menu count and the "MOUNTAINS n/N" button
-  read `LEVELS.length` instead of a hardcoded 12. 14 cards no longer fit under the title, so
-  `#lvGrid` is now a scrolling box — the header, the mode toggle and the back button stay on screen.
-- **End-card stats grid** pads behind the orphan cell instead of in front of it (the new DUEL row
-  had pushed TIME BONUS into the middle column).
+- **✦ FLOW ORBS (new mechanic + new content).** 3–9 *lines* of 5–7 glowing cyan gems are strung
+  along the mountain: ground lines sweep an S across the piste so you must lay the board over to
+  eat them, air lines ride the parabola of a kicker so the only way through is to pop and thread
+  them. +90 an orb (a streak ladder pitches the chime up), **+400 and a "FLOW LINE" call for a
+  whole line**, a HUD counter chip, a ground ring under every orb so the line reads from 80 m, and
+  a new "80 % OF ORBS" bonus objective. This is the answer to problems 1 and 3: it is the first
+  thing in the game you can choose to go *out of your way* for.
+- **⚑ SECTOR CHECKPOINTS (new structure).** Every mountain is now three acts. A lit gantry across
+  the piste at 25/50/75 % pays **+400 and +9 seconds** with a white flash, a double shockwave
+  ring, a three-stage confetti burst, hit-stop, camera kick and a chime; the piste map grows S1/S2/S3
+  posts that flip green. The last one calls "HOME STRETCH!". Sector 1 is a real milestone to aim at
+  instead of an arbitrary countdown (problems 2 and 10).
+- **RUN RANK S/A/B/C/D/F (new reward).** One letter folds gates %, tricks, orbs, bails and score-vs-
+  3★ into a single verdict, shown huge on the end card, **persisted per mountain** and printed on
+  the level-select card in its own colour. **Best TIME per mountain** is now recorded next to best
+  score, and a **career score** (sum of every best run) is shown on the menu, the level select and
+  the end card. Old saves without the new fields no longer throw on the first win.
+- **SLALOM COMBI SECTIONS (difficulty curve).** From mountain 4 on, 1–3 tight bands of three 8.6 m
+  gates 26 m apart alternating side to side are cut into the run — the first real quick-change in
+  the game. Placement dodges logs, rails and kickers; gate counts on the cards and HUD now report
+  the true total (`LV.gateTotal`), combi gates included.
+- **Juice pass.** Missed gate: shake + hit-stop + red rim flash + a spray of embers. Checkpoint and
+  flow-line: flash, rings, confetti, kick, chime. Carve trail is 1.9× wider and twice as opaque,
+  speed streaks are 50 % brighter — the fastest part of the run finally has feedback.
+- **Trees repainted.** Per-instance hue/lightness pushed to deep, saturated alpine spruce
+  (`.455±.05`, lightness .118–.162) instead of the mint plastic; they now read as conifers in
+  shadow and let the snow carry the frame.
+- **Checkpoint gantries** slide off any gate before they are built, and ghost out near the lens
+  exactly like gates do.
 
-### Still weak (be honest — R14 starts here)
-- **The duel is visually thin.** The rival has no shadow on the snow other than the blob, no
-  trail, no name tag in 3-D, and you never see it overtaken — you only read the HUD. A floating
-  name tag + a "passed!" flash when the gap crosses zero would sell it.
-- **The duel does not appear on the mountain-select cards**, and there is no duel leaderboard /
-  best margin saved. Only a win count.
-- **Crosswind strength is untuned against a human.** 2.0–3.3 m/s of drift over ~3 s is ~8 m of
-  push; nobody has yet told me whether that is a fair fight or an annoyance on a 16 m chute.
-- **The wind streaks are thin white lines** — they read at 60 m and vanish at 20 m. They need
-  length/scale-up as they approach the lens, and a few snow-ribbon sprites.
-- **The trees are still instanced cones with a snow shelf** (R12 carry-over). Per-instance hue
-  jitter on the needles is a 10-line win nobody has taken yet.
-- **The piste surface is still one material** — corduroy tiles up close, blank cream mid-frame.
-- **Mountain 14 is very dark.** It loads and plays, but the corridor is a narrow strip of dark
-  blue with a black hill on the right; it may need a brighter player light or a moon rim.
-- **Difficulty is still untuned against a human** (since R11): no one has 3-starred a mountain.
+### Still weak (be honest — R15 starts here)
+- **Nobody has played a human-length run yet.** All testing is `DBG.auto`, which never tricks, so
+  the trick economy, the star thresholds and the new rank curve are still untuned against a human.
+- **The orb lines are sparse on long mountains** (1 orb per ~45 m on Night Gauntlet's 2558 m) and
+  an air line at a kicker you miss leaves the whole line unreachable — there is no "you can still
+  get this" read. A faint ghost trail linking the orbs of a line would sell it.
+- **Checkpoints pay time but the clock is still generous**, so the +9 s is a bonus rather than a
+  lifeline. Tightening `LV.time` (R10's ×1.16 factor) so a bail actually threatens TIME UP is the
+  obvious next difficulty move, and it needs a real playtest first.
+- **The gate arches still eat the frame.** R14 did not touch them; a 14 m banner 12 m from a 62°
+  lens is still half the width of the screen. Thinner banner, lower pole, fade from 22 m.
+- **The duel is still visually thin** (R13 carry-over): no 3-D name tag, no rival trail, no
+  "passed!" moment, and the duel is not shown on the level-select cards.
+- **Mountain 14 is still very dark** and the avalanche mirror is still not dramatic.
+- **The piste surface is still one material** — corduroy up close, blank cream mid-frame.
 - **No touch/gamepad support, no settings, no fps counter.**
-- **The avalanche mirror is still not dramatic**, and rails are still hard to find at speed.
