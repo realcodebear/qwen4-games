@@ -34,81 +34,88 @@ a between-depth boon draft, a relic altar, score + best-per-depth, stars, localS
   the unlit depth given a real moonshaft + drained floor, afterimages thinned, every depth made
   3 waves with a 3.1x roster on 1-2, score re-weighted toward the fight, HUD plaque positions.
 
-## Round 11 — CAMERA, CONTROLS AND THE FIRST TEN SECONDS
-Shot the whole flow again (menu, select, depth 1/3/8/16, corners via `DBG.tp`, the death beat,
-the win panel) and measured the frame with a new `DBG.cam()` that reports the aim point, the lens
-distance and the knight's NDC position. Everything below was found in a PNG or in that readout.
+## Round 11 (compressed) — CAMERA, CONTROLS, FIRST TEN SECONDS
+Shot the whole flow, added `DBG.cam()` (aim point, lens distance, knight NDC). Base distance
+10.4 -> 8.85, fov 50 -> 47, and a **screen-space solver** that moves the aim point until the
+knight lands inside a box (he used to sit at 72% down the frame). Widening is now driven by the
+FARTHEST live foe, not the average. The opening company spawns in an arc AHEAD of the knight.
+Slash crescent rebuilt (0.80-3.05, 1.95 rad, 0.26 s), kills stamp soft stains instead of hard
+ellipses, `beginDeath()` drops the world to 0.30 speed and pushes the lens in before the panel,
+the dash gauge became a notched rune meter, one heart left bleeds a red vignette, and every
+pillar fades out when it stands on the line of sight to the knight.
+
+## Round 12 — ART DIRECTION: THE FLOOR, THE FIRE AND THE FRAME
+Re-shot everything: menu, select, depth 1 / 3 / 8 / 16, an autoplayed win, the death panel, and
+the boon draft. This round was about making the game look like a place instead of a diagram.
 
 ### The 10 worst problems I saw
-1. **THE FRAME WAS ONE THIRD EMPTY FLOOR.** Base distance 10.4 at fov 50 with the aim point a full
-   2.0 m in front of the knight put him at ~72% down the screen. He was a 70px speck in a room
-   that was mostly bare stone.
-2. **THE HERO WAS NEVER ACTUALLY CENTRED — THE SOLVER DID NOT EXIST YET.** The aim point was
-   clamped to the room and nothing checked where he landed. Fight in a corner and he slid into it.
-3. **FOES STILL LEFT THE FRAME.** The widening was driven by the AVERAGE foe position; a pack
-   hugging one wall diluted it to nothing.
-4. **THE OPENING WAVE SPAWNED BEHIND YOU.** `spawnWaveFoes` scattered the first company anywhere in
-   the far half at least 7.5 m away — the depth started with three seconds of nobody doing
-   anything, and the first shot of the round had two slimes at the top edge and one off-frame.
-5. **A SLASH AND A WHIFF LOOKED IDENTICAL.** The crescent peaked at 0.42 opacity and died in
-   0.20 s. There was no wake, no light on the stone, nothing that said "that connected".
-6. **KILLS STAMPED HARD-EDGED GREY ELLIPSES ON THE FLOOR.** A CircleGeometry decal with a flat
-   colour reads at play scale as a dirty smudge — the ugliest thing in the game.
-7. **DYING WAS AN INSTANT PANEL.** `loseLevel()` fired on the same frame as the killing blow: no
-   beat, no slow motion, and the "YOU FELL" banner came in the same celebratory gold as "WAVE 2".
-8. **THE DASH GAUGE READ AS A BROWSER LOADING BAR**, and the dash being back was only knowable by
-   looking away from the fight at the corner of the screen.
-9. **ONE HEART LEFT WAS A SINGLE DARK PIPE IN THE CORNER.** Nothing on screen told you you were
-   about to lose.
-10. **"W1/3 · CLEAVE 3/3"** — a ratio of nothing. And in a far corner a pillar cap rendered as a
-    black slab across the middle of the frame with the fight hidden behind it.
+1. **THE FLOOR WAS A VIOLET SLAB IN EVERY BIOME — AND IT WAS NOT THE LIGHTING.** Three rounds of
+   notes blamed the hemisphere, the grade and the rim light. It was the "fake AO" overlay: a
+   radial gradient of `rgba(5,4,10)` reaching **0.95 alpha** painted a near-opaque dark-BLUE ring
+   over the outer third of every arena. Fixing that one texture changed every frame in the game.
+2. **FOUR COOL LIGHTS AND TWO WARM ONES.** Hemisphere + moon key + cool fill + cyan rim all hit
+   the same floor plane, while only the two braziers flanking the arch were real warm lights.
+   The stone had one hue and no value structure.
+3. **THE NEAR HALF OF EVERY ARENA WAS UNLIT.** All lamps are on the far and side walls, so the
+   bottom third of the frame was dead stone under a 0.78 vignette.
+4. **A HARD-EDGED WHITE WEDGE FOLLOWED THE SWORD.** The slash filled the whole annulus sector at
+   0.55 additive — the most debug-looking thing left in the game.
+5. **A HARD BLACK BAND ACROSS THE BOTTOM OF THE FRAME.** The camera regularly looked past the
+   near parapet onto the unlit apron: pure black with a stone edge.
+6. **PILLARS STILL FILLED THE FRAME.** They only faded within 5.5 m of the lens, which is behind
+   the pillar by the time it fills a third of the shot.
+7. **THE KNIGHT WAS A WHITE BOX.** Blue-grey plate under a cool ambient went chalk against a warm
+   floor; the oxblood tabard hung below the belt so his chest was a pale napkin with a gold X.
+8. **THE DEPTH SELECT WAS A BLACK VOID.** An opaque scrim over the crypt diorama plus seventeen
+   identical brown rectangles — no way to tell the six biomes apart without reading.
+9. **"THE GRINDING DARK" WAS THE BRIGHTEST ROOM IN THE GAME.** The lava SPILL discs ignored
+   torchK, the bone mill was near-white with a hot emissive, and the moonlit fog was navy.
+10. **THE SKELETONS WERE BRIGHTER THAN THE KNIGHT** (0xd8d2c0) — the Bone Gallery was paper
+    cut-outs and the hero vanished into it. The banner quads were flat saturated cards too.
 
 ### What I changed
-- **CAMERA, rewritten around a screen-space solver.** Base distance 10.4 -> **8.85**, fov 50 ->
-  **47**. The aim point is now chosen by measuring where the knight lands in NDC and pulling the
-  aim point back until he sits inside a box (|x| < 0.26, y between -0.46 and -0.04, target -0.235)
-  using two numerical derivatives of the projection; the room clamp only wins when he is truly
-  against a wall. Verified: open floor NDC (0.06,-0.23), left corner (-0.20,-0.24). **The solver
-  was dead on arrival the first time** — `_heroNDC` returns a shared vector, so all three samples
-  were the same object and both derivatives came out zero. Copied out now.
-- **Widening is driven by the FARTHEST live foe**, and the aim point is pulled 55/45 toward the
-  pack/farthest-foe midpoint instead of the plain average.
-- **THE OPENING COMPANY ARRIVES IN FRONT.** `spawnWaveFoes(...,opening)` places wave 1 in a
-  ±0.34..1.05 rad arc 5.2-8.0 m ahead of the knight (spawn rings and all), so the first foe is on
-  screen and closing inside the first second. A fov punch opens the depth.
-- **THE SLASH HAS A VOICE.** Crescent 0.80-3.05 at a 1.95 rad sweep, peak opacity 0.55 with a
-  `pow(k,0.7)` falloff over 0.26 s, thrown at chest height; every swing kicks a wake of dust and
-  cold sparks along the arc it cut; the step-in lunge went 5.8 -> 7.0; every blow lands a warm
-  `flash()` on the stone under it.
-- **DECALS ARE STAINS NOW** — a soft, irregular canvas texture instead of a hard circle.
-- **THE DEATH BEAT.** `beginDeath()` drops the world to 0.30 speed, pushes the lens in 2.6 m, tips
-  the knight over and lets him sink, and only then raises the panel. `damagePlayer` is inert while
-  it plays. "YOU FELL" is red.
-- **HUD.** The dash gauge is a notched four-cell rune meter that lights cold-blue when it is back,
-  and the knight's own ring flashes cyan the instant the roll is available. A pulsing red vignette
-  while you are on the last heart. The objective line now says "WAVE 1 OF 3 · 3 FOES LEFT".
-- **OCCLUDERS.** Every pillar owns its materials and fades out when it stands on the line of sight
-  to the knight OR comes within 5.5 m of the lens. The far-corner frame went from "black slab over
-  the fight" to "knight visible, wall behind him".
-- Reach arc is always faintly drawn and brightens when the swing would connect; the cursor ring is
-  1.15 m at 0.55/0.26 opacity. `DBG.cam()` and `DBG.die()` added for testing.
+- **THE AO OVERLAY** is a warm-neutral shade at 0.66 max alpha that only bites in the last 15%.
+- **THE LIGHT RIG IS INVERTED**: warm fire is the key (the two arch braziers are stronger, plus
+  **four new real sconce point lights** with independent flicker phases), the hemisphere is 0.26
+  and neutral, the moon key is warm-lerped, the cool fill is 0.05 and the cyan rim 0.09. The
+  grade's cold-shadow push is 0.22 of a near-neutral slate and the warm highlight lift is stronger.
+- **THE FLOOR** is darker, cooler and wetter (roughness 0.66, metalness 0.10) so the pools have
+  somewhere to be bright; the knight's own spill is wider and the vignette is 0.42.
+- **THE APRON FADES** into the fog colour instead of ending, so the crypt reads as a lit room in
+  a dark mass. The near parapet/shell got a whisper of bounce emissive so they never crush to
+  black. The lit fog is warm charcoal, the unlit fog neutral (was navy).
+- **THE SLASH IS A STREAK OF AIR NOW**: a narrow band at the blade tip, hot at the leading lip,
+  dying at both ends of the arc, at 0.62 alpha instead of a filled wedge.
+- **PILLARS** fade inside a 1.6 m line-of-sight tube AND within 8.6 m of the lens, fade out fast
+  and back slowly so they never pop.
+- **HERO**: warm mid-value plate (the gilding is now the brightest value he owns), the oxblood
+  tabard runs the full length of the torso as a heraldic stripe, key light weaker and further off
+  axis so the plate keeps a lit and a shaded face.
+- **MENU COMPOSITION**: 13.8 m / 9.4 m high / fov 50 -> 10.4 m / 6.5 m / fov 44 looking at the
+  knight. He is the subject of the title screen now instead of a speck in a dark room.
+- **DEPTH SELECT**: the diorama reads through the top, every card carries its biome colour down
+  the left edge, under the icon and in the biome name, and the header is a ruled plaque.
+- **DARK DEPTHS**: lava spill dimmed with the mode (new `glowFade` list), the mill aged two stops,
+  the moonlight is slate not lilac. Skeletons, banners and the mill are all under the gilding in
+  value now. Result panel scrim lightened so the room you died in is still visible.
 
-Verified headlessly: menu, select, depths 1 / 3 / 8 / 16, all four corners, the death beat, the
-win panel, an end-to-end autoplay. **Zero console errors, 60 fps.**
+Verified headlessly: menu, select, depths 1 / 3 / 8 / 16, an autoplayed clear, the win panel, the
+death panel. **Zero console errors, 60 fps.**
 
-## What is still weak (honest, for round 12)
-- **THE FAR CORNERS ARE STILL THE WORST FRAME IN THE GAME.** The solver is correct but the room
-  clamp caps it: at (-10,-7) the knight ends up at NDC y ~0.00 (centre of frame, half the screen
-  empty floor below him) and the side wall fills the left third. It is readable now, not good.
-  The real fix is architectural — a smaller arena, or walls that do not block a 44-degree lens.
-- **THE HERO'S LOWER BODY IS STILL A DARK BLUE BARREL** from this camera: the oxblood tabard and
-  the cape read as one red mass under the steel. The helm and shoulders are good; the waist is not.
-- **THE FLOOR STILL WASHES TO ONE HUE** in the ember and void biomes (round 10 note, unfixed).
-- **WAVES 2 AND 3 STILL SPAWN FROM THE FAR HALF ONLY.** No pincer, no corridor push, nothing that
-  arrives around you.
-- **NO TOUCH OR GAMEPAD SUPPORT, NO DIFFICULTY OPTIONS.**
-- **THE DEATH BEAT IS 0.95 s OF NOTHING HAPPENING.** It lands, but the foes freeze-frame around
-  him; a last desperate swing or a slow zoom onto the killer would sell it.
-- **The hit flash in the dark depths is still a white star** (round 10 note) — I added MORE light
-  on hit, so depth 16 may now be worse. Check it.
-- **Nobody has played 16 depths in a row.** Every length number here is still a bot's floor.
+## What is still weak (honest, for round 13)
+- **THE FAR WALL IS NOW THE FLATTEST THING IN THE FRAME.** With the AO ring gone the masonry
+  reads, but it is a large even field of mid-value warm brick with no variation, no grime and no
+  silhouette against the ceiling. It needs relief: recessed panels, soot, a broken cornice.
+- **THE FRAME IS STILL HALF EMPTY FLOOR WHEN THE ROOM IS QUIET.** The solver keeps the knight at
+  NDC y ~ -0.2, but with no foes the lens settles at 8.85 m and the bottom 40% is bare stone.
+  A quiet room should pull the lens IN, not out.
+- **NO TOUCH OR GAMEPAD SUPPORT, NO DIFFICULTY OPTIONS** (unchanged since R11).
+- **THE DEATH BEAT IS STILL 0.95 s OF NOTHING HAPPENING** — the foes freeze-frame around him.
+- **WAVES 2 AND 3 STILL SPAWN FROM THE FAR HALF ONLY.** No pincer, nothing that arrives around you.
+- **THE HERO IS STILL A STACK OF BOXES.** Better values, but from 44 degrees the pauldrons read
+  as two grey slabs and the sword as a white line. A silhouette pass (or an inverted-hull outline)
+  is the next real step.
+- **THE FAR-CORNER FRAME IS STILL THE WORST FRAME.** The room clamp still caps the solver; the
+  honest fix is architectural — a smaller arena, or walls that do not block a 44-degree lens.
+- **COINS READ AS FLAT YELLOW ELLIPSES** on the floor; they need a real spin and an edge glint.
+- **DEPTH 1 IS STILL ~11 SECONDS FOR A GOOD PLAYER.** Every length number here is a bot's floor.
