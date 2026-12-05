@@ -257,6 +257,14 @@
   #magChip small{color:#d6b8ff;letter-spacing:.24em;font-size:8px}
   .mgDot{width:11px;height:11px;border-radius:0 0 6px 6px;border:3px solid #c99bff;border-top:none;
     box-shadow:0 0 12px #a45cff,0 0 22px rgba(160,90,255,.6)}
+  /* ---- R23: phase core chip ---- */
+  #phaseChip{display:none;box-shadow:inset 0 0 0 1px rgba(195,75,255,.9);color:#f4e6ff;
+    background:linear-gradient(160deg,rgba(96,20,160,.8),rgba(24,2,44,.72))}
+  #phaseChip.on{display:flex}
+  #phaseChip{position:relative;overflow:hidden;padding-bottom:6px}
+  #phaseChip small{color:#e0b8ff;letter-spacing:.24em;font-size:8px}
+  #phaseBar{position:absolute;left:0;bottom:0;height:2px;width:100%;
+    background:linear-gradient(90deg,#c34bff,#9ffcff)}
   #slip{position:absolute;left:50%;top:20%;transform:translateX(-50%);opacity:0;transition:opacity .2s;
     font-size:13px;letter-spacing:.4em;color:#9ff6ff;text-shadow:0 0 12px #35f0ff,0 0 30px #14d6ff}
   #slip.on{opacity:1}
@@ -313,10 +321,14 @@
      point and three of them stacked into unreadable soup at launch. They now
      live in the right-hand gutter BELOW the skyline - dark tarmac behind them,
      clear of the car, the banner and the sun - with wider slot spacing. */
-  #pops{position:absolute;left:auto;right:12%;top:55%;width:0;height:0}
+  /* R23: "JUMP IT - OR FIND THE GAP" was 34 characters and it ran straight off
+     the right edge of the screen. Pops are anchored to a box now, so long
+     threat text wraps inside the frame instead of leaving it. */
+  #pops{position:absolute;left:auto;right:23%;top:56%;width:0;height:0}
   /* R7: bare coloured text floating over the tarmac read as a debug label.
      Each pop is now a small chamfered neon plate so it belongs to the HUD. */
-  .pop{position:absolute;left:0;transform:translate(-50%,0);white-space:nowrap;font-size:19px;font-weight:800;
+  .pop{position:absolute;left:0;transform:translate(-50%,0);white-space:nowrap;font-size:17px;font-weight:800;
+    width:max-content;max-width:min(420px,78vw);white-space:normal;text-align:center;line-height:1.15;
     letter-spacing:.14em;color:#fff;padding:5px 16px 6px;animation:popfx 1s ease-out forwards;
     background:linear-gradient(165deg,rgba(30,4,64,.94),rgba(4,0,16,.92));
     box-shadow:inset 0 0 0 1px currentColor,0 0 26px rgba(0,0,0,.7);
@@ -537,6 +549,7 @@
         <span class="chip" id="shieldChip"><span class="shDot"></span><small>Shield</small></span>
         <span class="chip" id="odChip"><span id="odV">4.0</span><small class="neon">Overdrive</small></span>
         <span class="chip" id="magChip"><span class="mgDot"></span><small>Tractor</small></span>
+        <span class="chip" id="phaseChip"><span id="phaseV">6.0</span><small class="neon2">Phase</small><b id="phaseBar"></b></span>
       </div>
     </div>
     <div class="panel chamfer" id="tr">
@@ -1715,6 +1728,92 @@ function updateRoad(travel) {
   road.geometry.attributes.aAhead.needsUpdate = true;
 }
 
+/* ========================================================== R23 LEVEES
+   Twenty-two rounds of notes said the same thing: the ground either side of
+   the carriageway is a VOID. The lattice sits 11 m below the road and its
+   alpha is multiplied down to nothing, so the outer third of every frame was
+   flat black. The fix is not a brighter grid - it is CONTENT. Two neon levee
+   walls now run the whole length of the highway, one each side, so the road
+   reads as a channel cut through the city: a dark panel, light bands whooshing
+   past at road speed, and a hot coping line along the top edge. */
+const WALL_H = 3.1;
+const wallUni = {
+  uT: { value: 0 }, uNear: { value: 90 }, uFar: { value: 390 },
+  uA: { value: new THREE.Color(0xff2599) }, uB: { value: new THREE.Color(0x21ccff) },
+  uFog: { value: new THREE.Color(FOGC) }
+};
+const wallMat = new THREE.ShaderMaterial({
+  uniforms: wallUni, side: THREE.DoubleSide, fog: false,
+  vertexShader: `attribute float aAhead; attribute float aH; attribute float aSide;
+    varying vec2 vW; varying float vD; varying float vS;
+    void main(){ vW = vec2(aAhead, aH); vS = aSide;
+      vec4 mv = modelViewMatrix*vec4(position,1.0); vD = -mv.z;
+      gl_Position = projectionMatrix*mv; }`,
+  fragmentShader: `varying vec2 vW; varying float vD; varying float vS;
+    uniform float uT,uNear,uFar; uniform vec3 uA,uB,uFog;
+    vec3 s2l(vec3 c){ return pow(c, vec3(2.2)); }
+    void main(){
+      float s = vW.x, h = vW.y;
+      vec3 hot = vS > 0.5 ? uB : uA;
+      vec3 col = s2l(vec3(0.030,0.011,0.070)) * (0.55 + h * 0.9);
+      float seam = 1.0 - smoothstep(0.0, 0.06, abs(fract(s/9.0) - 0.5) - 0.44);
+      col += s2l(vec3(0.30,0.42,0.80)) * seam * 0.05;
+      float band = fract(s/26.0 - uT*0.10 + vS*0.5);
+      col += hot * exp(-pow((band-0.5)*7.0, 2.0)) * (0.09 + 0.16*h);
+      float run = fract(s/7.0 - uT*0.55);
+      col += hot * exp(-pow((run-0.5)*16.0,2.0)) * 0.05 * (0.3 + h);
+      col += hot * exp(-h*8.0) * 0.11;
+      col += mix(hot, vec3(1.0), 0.25) * (1.0 - smoothstep(0.0, 0.07, abs(h-0.97))) * 0.55;
+      col += hot * exp(-(1.0-h)*22.0) * 0.08;
+      gl_FragColor = vec4(mix(col, uFog, smoothstep(uNear, uFar, vD)), 1.0);
+    }`
+});
+const WALL_ROWS = 200, WALL_COLS = 4;
+const walls = (() => {
+  const g = new THREE.BufferGeometry();
+  const nv = WALL_ROWS * WALL_COLS;
+  const pos = new Float32Array(nv * 3), ah = new Float32Array(nv), hh = new Float32Array(nv), sd = new Float32Array(nv);
+  const idx = [];
+  for (let i = 0; i < WALL_ROWS; i++) {
+    for (let c = 0; c < WALL_COLS; c++) {
+      const v = i * WALL_COLS + c;
+      ah[v] = i; hh[v] = (c % 2) ? 1 : 0; sd[v] = c < 2 ? 0 : 1;
+    }
+    if (i < WALL_ROWS - 1) for (let k = 0; k < 2; k++) {
+      const b = i * WALL_COLS + k * 2;
+      idx.push(b, b + 1, b + WALL_COLS + 1, b, b + WALL_COLS + 1, b + WALL_COLS);
+    }
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('aAhead', new THREE.BufferAttribute(ah, 1));
+  g.setAttribute('aH', new THREE.BufferAttribute(hh, 1));
+  g.setAttribute('aSide', new THREE.BufferAttribute(sd, 1));
+  g.setIndex(idx);
+  const m = new THREE.Mesh(g, wallMat);
+  m.frustumCulled = false;
+  scene.add(m);
+  return m;
+})();
+const WALL_OFF = ROAD_HALF + SHOULDER + 0.15;
+function updateWalls(travel) {
+  const p = walls.geometry.attributes.position.array;
+  for (let i = 0; i < WALL_ROWS; i++) {
+    const s = travel - VIEW_BACK + i * SEG;
+    const x = roadX(s), y0 = roadY(s), z = travel - s;
+    const dx = roadDX(s), bank = roadBank(s);
+    const inv = 1 / Math.hypot(1, dx);
+    for (let c = 0; c < WALL_COLS; c++) {
+      const sgn = c < 2 ? -1 : 1;
+      const off = sgn * inv * WALL_OFF;
+      const o = i * WALL_COLS * 3 + c * 3;
+      p[o] = x + off;
+      p[o + 1] = y0 - off * bank + ((c % 2) ? WALL_H : -0.12);
+      p[o + 2] = z + dx * inv * WALL_OFF * sgn;
+    }
+  }
+  walls.geometry.attributes.position.needsUpdate = true;
+}
+
 /* ============================================================= the car
    Design rule: a DARK faceted hull traced by bright neon edge lines, so the
    silhouette pops off the lit tarmac instead of becoming a cyan blob. */
@@ -2242,6 +2341,14 @@ const headlight = new THREE.Mesh(new THREE.PlaneGeometry(9, 30), new THREE.MeshB
   depthWrite: false, fog: false, opacity: 0.17
 }));
 headlight.rotation.x = -Math.PI / 2; scene.add(headlight);
+/* R23: the phase-core shell - a wireframe cage that snaps round the hull while
+   the core is charged, so the player can see the window without reading a chip */
+const phaseShell = new THREE.Mesh(new THREE.IcosahedronGeometry(1.9, 1),
+  new THREE.MeshBasicMaterial({
+    color: 0xc34bff, wireframe: true, fog: false, transparent: true,
+    opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false
+  }));
+phaseShell.visible = false; phaseShell.scale.set(1.05, 0.7, 1.7); scene.add(phaseShell);
 const carLight = new THREE.PointLight(0x8a5cff, 4.2, 20, 2);
 carLight.position.set(0, -0.1, 0.6); car.add(carLight);
 const boomLight = new THREE.PointLight(0xff6ad0, 0, 60, 2);
@@ -3240,6 +3347,125 @@ function getOD() {
   g.visible = true; g.scale.setScalar(1); return g;
 }
 
+/* ================================================================== R23
+   TWO BRAND-NEW THINGS.
+
+   1. THE SPIKE RAKE. Twenty-two rounds and every hazard in the game is a
+      thing you steer AROUND. The jump button only ever cleared a void or the
+      odd gate, so half the control panel was decorative. The rake is a wide
+      serrated bar of hot metal across the carriageway: low enough to fly,
+      far too wide to always swerve out of, and at high difficulty it spans
+      ALL FIVE lanes, which makes it the first hazard in the game you cannot
+      dodge - only jump.
+   2. THE PHASE CORE. A new pickup and a new mechanic: six seconds where the
+      hull is out of phase and every impact shatters the thing that hit you
+      instead of you. It is the risk/reward item the game never had - it turns
+      a wall of traffic into a scoring opportunity, and it is the only thing
+      that makes burning heat worth it. */
+const SPIKE_TEETH = 11;
+const spikeTex = (() => {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const x = c.getContext('2d');
+  x.fillStyle = '#1a0206'; x.fillRect(0, 0, 64, 64);
+  x.fillStyle = '#ff5e2e';
+  for (let i = 0; i < 8; i++) { x.fillRect(i * 8, 0, 3, 64); }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+})();
+function makeSpike(lanes) {
+  const g = new THREE.Group();
+  const w = lanes * LANE_W * 0.97;
+  g.userData = { w, lanes };
+  /* the housing: a dark wedge bar on the tarmac */
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.30, 1.5),
+    new THREE.MeshStandardMaterial({
+      color: 0x181002, metalness: 0.8, roughness: 0.34, flatShading: true,
+      emissive: 0x2a1c02, emissiveIntensity: 1
+    }));
+  bar.position.y = 0.15; g.add(bar);
+  /* two end posts: the rake has to read as a STRUCTURE from 120 m out, and
+     the open space above the posts is the visual promise that you can fly it */
+  for (const sx of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.35, 0.3),
+      new THREE.MeshStandardMaterial({
+        color: 0x120a02, metalness: 0.7, roughness: 0.35, flatShading: true,
+        emissive: 0x3a2a04, emissiveIntensity: 0.8
+      }));
+    post.position.set(sx * (w / 2 + 0.1), 1.17, 0); g.add(post);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 0.4), neonMat(0xffe02a, 1));
+    cap.position.set(sx * (w / 2 + 0.1), 2.34, 0); g.add(cap);
+  }
+  /* the teeth: one instanced cone strip that RISES out of the housing */
+  const teeth = new THREE.InstancedMesh(
+    new THREE.ConeGeometry(0.26, 1.55, 4),
+    new THREE.MeshStandardMaterial({
+      color: 0x6a5208, metalness: 0.7, roughness: 0.22, flatShading: true,
+      emissive: 0xffc010, emissiveIntensity: 0.85
+    }), SPIKE_TEETH);
+  teeth.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(1, 1, 1), pv = new THREE.Vector3();
+  for (let i = 0; i < SPIKE_TEETH; i++) {
+    pv.set(-w / 2 + (i + 0.5) * (w / SPIKE_TEETH), 0.34, (i % 2 ? 0.34 : -0.34));
+    m4.compose(pv, q, sc); teeth.setMatrixAt(i, m4);
+  }
+  teeth.instanceMatrix.needsUpdate = true;
+  g.add(teeth); g.userData.teeth = teeth; g.userData.m4 = m4;
+  /* hot base strip + warning holo so it reads from 120 m away */
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(w, 0.10, 0.16), neonMat(0xffe02a, 1));
+  strip.position.set(0, 0.33, 0.78); g.add(strip);
+  const strip2 = strip.clone(); strip2.position.z = -0.78; g.add(strip2);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.1, 0.62),
+    new THREE.MeshBasicMaterial({ map: spikeTex, transparent: true, opacity: 0.85, fog: false, blending: THREE.AdditiveBlending, depthWrite: false }));
+  face.position.set(0, 0.44, 0.80); g.add(face);
+  g.userData.face = face; g.userData.strip = strip;
+  const foot = groundDecal(w + 1.2, 5.4, 0xffd020, 0.42);
+  foot.position.set(0, 0.05, 0); g.add(foot);
+  const holo = glowSprite(0xffe02a, Math.min(w * 0.8, 8), 1.5, 0.6);
+  holo.position.set(0, 2.7, 0); g.add(holo);
+  g.userData.holo = holo;
+  return g;
+}
+const _spkS = new THREE.Vector3(), _spkP = new THREE.Vector3(), _spkQ = new THREE.Quaternion();
+const spikePool = [];
+function getSpike(lanes) {
+  let g = spikePool.find(x => !x.visible && x.userData.lanes === lanes);
+  if (!g) { g = makeSpike(lanes); spikePool.push(g); scene.add(g); }
+  g.visible = true; g.scale.setScalar(1);
+  g.userData.up = 0;
+  return g;
+}
+
+/* the phase core: a violet ring with a hollow centre - the only pickup that
+   looks like nothing you can hold */
+function makePCore() {
+  const g = new THREE.Group();
+  const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 0),
+    new THREE.MeshStandardMaterial({
+      color: 0x2a0850, metalness: 0.5, roughness: 0.15, flatShading: true,
+      emissive: 0xc34bff, emissiveIntensity: 2.2
+    }));
+  g.add(core);
+  const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.05, 6, 26), neonMat(0xc34bff));
+  g.add(r1);
+  const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.035, 6, 22), neonMat(0x9ffcff));
+  r2.rotation.x = Math.PI / 2.4; g.add(r2);
+  const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(0.95, 1),
+    new THREE.MeshBasicMaterial({ color: 0xc34bff, wireframe: true, fog: false, transparent: true, opacity: 0.4 }));
+  g.add(shell);
+  const halo = glowSprite(0xc34bff, 2.6, 2.6, 0.55); g.add(halo);
+  const pool = groundDecal(2.8, 2.8, 0xc34bff, 0.36);
+  pool.position.y = -1.05; g.add(pool);
+  g.userData = { core, r1, r2, shell, halo, pool };
+  return g;
+}
+const pcPool = [];
+function getPCore() {
+  let g = pcPool.find(x => !x.visible);
+  if (!g) { g = makePCore(); pcPool.push(g); scene.add(g); }
+  g.visible = true; g.scale.setScalar(1); return g;
+}
+
 /* ================================================================== R13
    THREE BRAND-NEW CONTENT BLOCKS.
    1. TRACTOR BEAM  - a pickup that bends every orb on the road towards you
@@ -3985,7 +4211,7 @@ const SECTORS = [
   { name: 'Blackout', len: 8000, base: 0.92, mix: ['gate', 'orbs', 'pods', 'void', 'pulse', 'traffic', 'drone', 'chain', 'slalom', 'weave'], orbGoal: 64, tag: 'PHASE WALLS' },
   { name: 'Head-On', len: 6200, base: 0.74, mix: ['gate', 'orbs', 'pods', 'void', 'oncom', 'oncom', 'traffic', 'drone', 'chain', 'weave'], orbGoal: 52, tag: 'TRAFFIC COMING AT YOU' },
   { name: 'Skybridge', len: 7400, base: 0.82, mix: ['gate', 'orbs', 'void', 'void', 'ramp', 'ramp', 'oncom', 'chain', 'slalom', 'pulse', 'weave'], orbGoal: 58, tag: 'LAUNCH RAMPS OVER THE VOID' },
-  { name: 'Endless', len: Infinity, base: 0.30, mix: ['gate', 'orbs', 'pods', 'void', 'chain', 'slalom', 'gauntlet', 'traffic', 'drone', 'pulse', 'ramp', 'oncom', 'sweep', 'tractor', 'mines', 'turret', 'weave'], orbGoal: 0, tag: 'HOW FAR CAN YOU GO' },
+  { name: 'Endless', len: Infinity, base: 0.30, mix: ['gate', 'orbs', 'pods', 'void', 'chain', 'slalom', 'gauntlet', 'traffic', 'drone', 'pulse', 'ramp', 'oncom', 'sweep', 'tractor', 'mines', 'turret', 'spike', 'weave'], orbGoal: 0, tag: 'HOW FAR CAN YOU GO' },
   /* R13: two brand new sectors. "Red Line Club" is the sweeper sector and
      "Interceptor" is the rival-race sector - a new enemy that never leaves. */
   { name: 'Redline Club', len: 3800, base: 0.58, mix: ['gate', 'orbs', 'sweep', 'sweep', 'pods', 'slalom', 'void', 'tractor', 'weave'], orbGoal: 44, tag: 'WALLS THAT SLIDE' },
@@ -3997,7 +4223,13 @@ const SECTORS = [
   { name: 'Sentry Line', len: 4600, base: 0.68, mix: ['gate', 'orbs', 'turret', 'turret', 'pods', 'oncom', 'void', 'chain', 'slalom', 'weave'], orbGoal: 50, tag: 'PLASMA LANCES' },
   { name: 'Zero Hour', len: 7200, base: 0.88, mix: ['gate', 'orbs', 'mines', 'turret', 'sweep', 'pulse', 'drone', 'void', 'chain', 'slalom', 'ramp', 'oncom', 'traffic', 'weave'], orbGoal: 66, tag: 'EVERYTHING AT ONCE', rival: true },
   /* a completely different loop: a draining clock, no finish line */
-  { name: 'Time Attack', len: 0, ta: true, time: 42, base: 0.44, mix: ['gate', 'orbs', 'pods', 'void', 'chain', 'slalom', 'traffic', 'drone', 'pulse', 'gauntlet', 'ramp', 'oncom', 'sweep', 'tractor', 'mines', 'turret', 'weave'], orbGoal: 0, tag: 'ORBS = TIME' }
+  { name: 'Time Attack', len: 0, ta: true, time: 42, base: 0.44, mix: ['gate', 'orbs', 'pods', 'void', 'chain', 'slalom', 'traffic', 'drone', 'pulse', 'gauntlet', 'ramp', 'oncom', 'sweep', 'tractor', 'mines', 'turret', 'spike', 'weave'], orbGoal: 0, tag: 'ORBS = TIME' },
+  /* R23: two new sectors. "The Grinder" is the jump sector - nothing in the
+     game before this ever asked for the space bar on purpose. "Phase Run" is
+     the risk sector: it hands you the phase core and then fills the road with
+     the things the core is for. */
+  { name: 'The Grinder', len: 4200, base: 0.62, mix: ['gate', 'orbs', 'spike', 'spike', 'pods', 'void', 'chain', 'slalom', 'ramp', 'weave'], orbGoal: 46, tag: 'RAKES — JUMP OR GAP' },
+  { name: 'Phase Run', len: 5200, base: 0.72, mix: ['gate', 'orbs', 'phaserun', 'phaserun', 'pods', 'pulse', 'traffic', 'spike', 'void', 'chain', 'oncom', 'weave'], orbGoal: 52, tag: 'SHATTER THROUGH IT' }
 ];
 SECTORS.forEach(s => { s.stars2 = s.orbGoal; s.stars3 = Math.round(s.orbGoal * 1.7); });
 /* R18: each sector names the threat it is ABOUT. spawnPattern reserves every
@@ -4009,7 +4241,8 @@ const FEAT = {
   'Redline Club': ['sweep'], 'Interceptor': ['tractor', 'traffic'],
   'Minefield': ['mines', 'mines'], 'Sentry Line': ['turret', 'turret'],
   'Zero Hour': ['mines', 'turret', 'sweep'],
-  'Time Attack': ['mines', 'turret', 'drone']
+  'Time Attack': ['mines', 'turret', 'spike', 'drone'],
+  'The Grinder': ['spike', 'spike'], 'Phase Run': ['spike', 'phaserun']
 };
 SECTORS.forEach(s => { s.feat = FEAT[s.name] || null; });
 
@@ -4069,7 +4302,11 @@ const PALS = [
   /* R18: zero hour - the whole palette on fire */
   { top: 0x0a0004, mid: 0x300208, hz: 0x8a1020, low: 0x060002, b1: 0xff2e6a, b2: 0xffd75e, sT: 0xfff0c0, sB: 0xff2038, halo: 0xff3a2e, fog: 0x26040c, gc: 0xff8a3c, gm: 0xff2e9a, ha: 0xff4a3c, hb: 0xffb020, key: 0xff5e4f, bl: 0.62 },
   /* time attack keeps its old toxic-lime world */
-  { top: 0x08001c, mid: 0x1c0446, hz: 0x46108a, low: 0x050010, b1: 0xff2ea6, b2: 0x21ccff, sT: 0xfff0b0, sB: 0xc34bff, halo: 0xff5ec8, fog: 0x180436, gc: 0x9dff5e, gm: 0xff2ea6, ha: 0xff2ea6, hb: 0x21ccff, key: 0xc34bff, bl: 0.62 }
+  { top: 0x08001c, mid: 0x1c0446, hz: 0x46108a, low: 0x050010, b1: 0xff2ea6, b2: 0x21ccff, sT: 0xfff0b0, sB: 0xc34bff, halo: 0xff5ec8, fog: 0x180436, gc: 0x9dff5e, gm: 0xff2ea6, ha: 0xff2ea6, hb: 0x21ccff, key: 0xc34bff, bl: 0.62 },
+  /* R23: the grinder - molten iron and forge orange, the colour of the rake */
+  { top: 0x140200, mid: 0x401002, hz: 0x9a3200, low: 0x0e0300, b1: 0xff6a1e, b2: 0xffd75e, sT: 0xfff0c0, sB: 0xff4a00, halo: 0xff7a1e, fog: 0x2c0a02, gc: 0xffb03c, gm: 0xff4a1e, ha: 0xff6a2e, hb: 0xffc23c, key: 0xff7a3c, bl: 0.54 },
+  /* R23: phase run - ultraviolet glass, the core's own colour */
+  { top: 0x0a0018, mid: 0x22064e, hz: 0x5e14a0, low: 0x07000f, b1: 0xc34bff, b2: 0x9ffcff, sT: 0xf0e0ff, sB: 0x8a2aff, halo: 0xb03aff, fog: 0x1a0438, gc: 0x9ffcff, gm: 0xc34bff, ha: 0xa45cff, hb: 0x9ffcff, key: 0xc34bff, bl: 0.60 }
 ];
 let palApplied = -1;
 function applyPalette(i) {
@@ -4083,6 +4320,8 @@ function applyPalette(i) {
   sunHalo.material.color.setHex(p.halo);
   if (hzMat) { hzMat.uniforms.uA.value.setHex(p.ha); hzMat.uniforms.uB.value.setHex(p.hb); }
   gridMat.uniforms.uCyan.value.setHex(p.gc); gridMat.uniforms.uMag.value.setHex(p.gm);
+  wallUni.uA.value.setHex(p.gm); wallUni.uB.value.setHex(p.gc);
+  wallUni.uFog.value.setHex(p.fog);
   scene.fog.color.setHex(p.fog);
   roadUni.uFog.value.setHex(p.fog);
   for (const m of TOWER_MATS) m.uniforms.uFog.value.setHex(p.fog);
@@ -4177,7 +4416,7 @@ const G = {
   /* R9 run stats + badges */
   bestCombo: 0, orbsMissed: 0, airTime: 0, topSpeed: 0, badges: 0,
   /* R13 systems */
-  mag: 0, slip: 0, rivKills: 0, rivClosest: 999
+  mag: 0, slip: 0, rivKills: 0, rivClosest: 999, phase: 0
 };
 let ents = [], gaps = [];
 
@@ -4495,7 +4734,8 @@ function addPickup(s, lane, which) {
   if (which === 'magnet') teach('magnet');
   ents.push({
     kind: which, s, laneF: lane,
-    mesh: which === 'shield' ? getShield() : which === 'od' ? getOD() : getMagnet(),
+    mesh: which === 'shield' ? getShield() : which === 'od' ? getOD()
+      : which === 'pcore' ? getPCore() : getMagnet(),
     y: 1.15, spin: Math.random() * 6
   });
 }
@@ -4635,8 +4875,56 @@ function pTurrets() {
   addGate(G.nextSpawn + 20, 1, gl);
   rewardLane(new Set(lanes.concat([gl])), G.nextSpawn + 34, 4);
 }
+/* ---- R23: the spike rake. Two to three lanes at low difficulty (swerve OR
+       fly); above 0.55 difficulty it can span the whole carriageway, which is
+       the first hazard in the game that can ONLY be answered with the jump.
+       A long orb ribbon rides over the top of a full-width rake so the line
+       you have to fly reads as the reward. ---- */
+function addSpike(s, lanes, lane) {
+  const m = getSpike(lanes);
+  ents.push({ kind: 'spike', s, laneF: lane + (lanes - 1) / 2, mesh: m, up: 0 });
+  return new Set(Array.from({ length: lanes }, (_, i) => lane + i));
+}
+function pSpikes() {
+  const d = diffNow();
+  const full = d > 0.55 && Math.random() < 0.34 + d * 0.2;
+  if (full) {
+    const blocked = addSpike(G.nextSpawn, LANES, 0);
+    for (let i = 0; i < 4; i++) {
+      const ds = 11 + i * 7.5;
+      const y = 1.2 + 3.4 * Math.sin(Math.PI * clamp(ds / 40, 0, 1));
+      ents.push({ kind: 'orb', s: G.nextSpawn + ds, laneF: (LANES - 1) / 2, mesh: getOrb(), y, spin: Math.random() * 6, air: true });
+    }
+    spawnOrbLine(G.nextSpawn + 46, curLane(), 3, 4.6);
+    return;
+  }
+  const lanes = Math.random() < 0.45 + d * 0.3 ? 3 : 2;
+  const lane = Math.floor(Math.random() * (LANES - lanes + 1));
+  const blocked = addSpike(G.nextSpawn, lanes, lane);
+  rewardLane(blocked, G.nextSpawn + 12, 3);
+  if (Math.random() < 0.5) addPickup(G.nextSpawn + 30, freeLaneExcept(blocked), 'pcore');
+}
+/* ---- R23: the phase core drop. Always paired with a wall of traffic right
+       behind it, so the six seconds have something obvious to spend them on. ---- */
+function pPhaseRun() {
+  const lane = freeLaneExcept(new Set());
+  if (lane < 0) return;
+  addPickup(G.nextSpawn, lane, 'pcore');
+  const d = diffNow();
+  const n = 2 + (Math.random() < 0.5 ? 1 : 0);
+  const blocked = new Set();
+  for (let i = 0; i < n; i++) {
+    let l = Math.floor(Math.random() * LANES), guard = 0;
+    while (blocked.has(l) && guard++ < 20) l = Math.floor(Math.random() * LANES);
+    blocked.add(l);
+    addPod(G.nextSpawn + 26 + i * 12, l, Math.random() < 0.5);
+  }
+  if (d > 0.5) addGate(G.nextSpawn + 44, 2, Math.floor(Math.random() * (LANES - 1)));
+  spawnOrbLine(G.nextSpawn + 20, lane, 3, 4.6);
+}
 const PATTERNS = {
   gate: pGate, orbs: pOrbs, pods: pPods, void: pVoid, chain: pChain,
+  spike: pSpikes, phaserun: pPhaseRun,
   slalom: pSlalom, gauntlet: pGauntlet, traffic: pTraffic, drone: pDrones,
   pulse: pPulse, ramp: pRamp, oncom: pOncom, weave: pWeave,
   sweep: pSweepers, tractor: pTractor, nitro: pNitro,
@@ -4645,8 +4933,11 @@ const PATTERNS = {
 /* a hazard is anything you have to steer around: pure orb runs and pickups
    do not count. Used both to teach a new threat and to keep the road from
    ever being empty. */
-const HAZ_KIND = { gate: 1, pods: 1, void: 1, chain: 1, slalom: 1, gauntlet: 1, traffic: 1, drone: 1, pulse: 1, ramp: 1, oncom: 1, sweep: 1, mines: 1, turret: 1 };
+const HAZ_KIND = { gate: 1, pods: 1, void: 1, chain: 1, slalom: 1, gauntlet: 1, traffic: 1, drone: 1, pulse: 1, ramp: 1, oncom: 1, sweep: 1, mines: 1, turret: 1, spike: 1 };
 const THREATS = {
+  spike: ['Spike Rake', 'JUMP IT — OR FIND THE GAP'],
+  pcore: ['Phase Core', 'IMPACTS SHATTER FOR 6 S'],
+  mines: ['Seeker Mine', 'IT HUNTS YOU — BOOST SHATTERS IT'],
   mines: ['Seeker Mine', 'IT HUNTS YOU — BOOST SHATTERS IT'],
   turret: ['Plasma Sentry', 'KEEP MOVING AFTER THE LOCK'],
   sweep: ['Sweeper Wall', 'IT SLIDES — READ IT'],
@@ -4798,7 +5089,7 @@ function resetRun() {
     shield: 0, shieldPop: 0, inv: 0, od: 0,
     chain: 0, chainT: 0, bestChain: 0, flawless: true, hits: 0, mile: 0, teachT: 0,
     bestCombo: 0, topSpeed: 0, badges: 0,
-    mag: 0, slip: 0, rivKills: 0, rivClosest: 999, nitro: 0, cpN: 0, cpHit: 0,
+    mag: 0, slip: 0, rivKills: 0, rivClosest: 999, nitro: 0, cpN: 0, cpHit: 0, phase: 0,
     heat: 0, heatTier: 0, peakHeat: 0,
     tMax: S0.ta ? S0.time : 42, tLeft: S0.ta ? S0.time : 0,
     /* R14: the checkpoints for this run, in metres. Long sectors are three
@@ -4829,6 +5120,8 @@ function resetRun() {
   $('shieldChip').classList.remove('on');
   $('odChip').classList.remove('on');
   $('magChip').classList.remove('on');
+  $('phaseChip').classList.remove('on');
+  phaseShell.visible = false;
   $('slip').classList.remove('on');
   $('banner').classList.remove('on'); bannerT = 0;
   $('danger').style.opacity = 0;
@@ -5017,10 +5310,41 @@ function finishPanel(win, cause) {
   $('over').classList.add('on');
   AU.fx(win ? 'win' : 'over');
 }
+/* ---- R23: a phase-active impact turns the obstacle into debris ---- */
+function spikeShatter(e) {
+  e.dead = true;
+  e.mesh.visible = false;
+  const p = e.mesh.position;
+  emit(p, 34, { color: 0xffd020, speed: 11, up: 4, size: 0.36, life: 0.7, grav: 4 });
+  spawnRing(p.x, surfaceY(e.s, 0) + 0.1, p.z, 0xc34bff, 0.7, 12, 4.6, 0.4);
+  const gain = Math.round(240 * (G.od > 0 ? 2 : 1) * heatMul());
+  G.score += gain;
+  G.combo = Math.min(9, G.combo + 1); G.comboT = 2.8;
+  pop('SHATTERED  +' + gain, '#d68cff');
+  AU.fx('mine');
+  G.shake = Math.max(G.shake, 0.4); G.hitStop = 0.04;
+}
 /* ---- shield / invulnerability: a crash costs the shield first ---- */
 function hit(cause) {
   if (G.state !== 'play') return false;
   if (G.inv > 0) return false;
+  /* R23: THE PHASE CORE. Six seconds where an impact shatters the thing that
+     hit you instead of you. It burns 1.6 s of the window per save so the
+     pickup is a burst of aggression, not a get-out-of-jail card. */
+  if (G.phase > 0) {
+    G.phase = Math.max(0, G.phase - 1.6);
+    G.inv = Math.max(G.inv, 0.45);
+    G.score += Math.round(120 * heatMul());
+    G.shake = Math.max(G.shake, 0.5);
+    G.hitStop = 0.05;
+    AU.fx('phase'); AU.fx('mine');
+    flashScreen(0.20);
+    emit(_pv.set(car.position.x, car.position.y + 0.4, -0.6), 26,
+      { color: 0xc34bff, speed: 10, up: 3.4, size: 0.34, life: 0.6, grav: 3 });
+    spawnRing(car.position.x, surfaceY(G.travel, G.x) + 0.1, 0.4, 0xc34bff, 0.9, 14, 5.4, 0.45);
+    pop('PHASED  +' + Math.round(120 * heatMul()), '#d68cff');
+    return false;
+  }
   if (G.shield > 0) {
     G.shield = 0; G.inv = 1.15; G.shieldPop = 0.45;
     G.combo = 1; G.comboT = 0; G.chain = 0; G.chainT = 0;
@@ -5499,6 +5823,29 @@ function frame() {
       G.od = Math.max(0, G.od - dt);
       if (G.od === 0) $('odChip').classList.remove('on');
     }
+    /* ---- R23: the phase core window ---- */
+    if (G.phase > 0) {
+      G.phase = Math.max(0, G.phase - dt);
+      $('phaseV').textContent = G.phase.toFixed(1);
+      $('phaseBar').style.width = (G.phase / 6.5 * 100).toFixed(0) + '%';
+      if (G.phase === 0) $('phaseChip').classList.remove('on');
+      if (Math.random() < 0.5) {
+        emit(_pv.set(car.position.x + (Math.random() - 0.5) * 2.4,
+          surfaceY(G.travel, G.x) + 0.3 + Math.random() * 1.2, (Math.random() - 0.5) * 3), 1,
+          { color: 0xc34bff, speed: 1.6, up: 1.2, size: 0.24, life: 0.45, grav: -1.5, drag: 1 });
+      }
+    }
+  }
+  /* the hull goes wireframe-cold while you are out of phase */
+  phaseShell.visible = G.phase > 0 && car.visible;
+  if (phaseShell.visible) {
+    phaseShell.position.copy(car.position);
+    phaseShell.position.y += 0.75;
+    phaseShell.rotation.y = elapsed * 1.4;
+    phaseShell.rotation.z = Math.sin(elapsed * 3) * 0.1;
+    phaseShell.material.opacity = 0.22 + 0.16 * Math.sin(elapsed * 9)
+      + (G.phase < 1.5 ? 0.3 * Math.abs(Math.sin(elapsed * 16)) : 0);
+    phaseShell.scale.setScalar(1 + 0.04 * Math.sin(elapsed * 6));
   }
   const odOn = G.od > 0;
 
@@ -5808,7 +6155,7 @@ function frame() {
     }
     /* R8: an uncollected orb passing 4 m from the lens filled a quarter of the
        screen with a white bloom blob. Shrink pickups out as they go behind. */
-    if (e.kind === 'orb' || e.kind === 'shield' || e.kind === 'od' || e.kind === 'magnet') {
+    if (e.kind === 'orb' || e.kind === 'shield' || e.kind === 'od' || e.kind === 'magnet' || e.kind === 'pcore') {
       const k = clamp((-z - 1.5) / 6.5, 0, 1);
       e.mesh.scale.setScalar(Math.max(0.001, k));
       e.mesh.visible = k > 0.02;
@@ -5939,6 +6286,37 @@ function frame() {
       ud.halo.material.opacity = (0.44 + 0.18 * Math.sin(elapsed * 7)) * cf;
       ud.pool.material.opacity = 0.30 * cf;
       for (let i = 0; i < ud.poles.length; i++) ud.poles[i].scale.setScalar(0.85 + 0.3 * Math.sin(elapsed * 9 + i * 3));
+    } else if (e.kind === 'spike') {
+      /* the rake RISES out of the tarmac as you close on it: 46 m of warning,
+         fully up by 14 m, then it stays up all the way past you */
+      const ud = e.mesh.userData;
+      const ds2 = e.s - G.travel;
+      const up = clamp((96 - ds2) / 52, 0, 1);
+      if (Math.abs(up - (e.up || 0)) > 0.004) {
+        e.up = up;
+        const m4 = ud.m4, sc = _spkS, pv = _spkP, q = _spkQ;
+        const w = ud.w;
+        for (let i = 0; i < SPIKE_TEETH; i++) {
+          pv.set(-w / 2 + (i + 0.5) * (w / SPIKE_TEETH), 0.34 + up * 0.52, (i % 2 ? 0.34 : -0.34));
+          sc.y = 0.12 + up * 0.94;
+          m4.compose(pv, q, sc); ud.teeth.setMatrixAt(i, m4);
+        }
+        ud.teeth.instanceMatrix.needsUpdate = true;
+      }
+      const pu = 0.5 + 0.5 * Math.sin(elapsed * 11 + e.s);
+      ud.face.material.opacity = (0.35 + 0.5 * pu) * up * cf;
+      ud.holo.material.opacity = (0.30 + 0.3 * pu) * up * cf;
+      ud.strip.material.opacity = 0.55 + 0.45 * pu;
+    } else if (e.kind === 'pcore') {
+      const ud = e.mesh.userData;
+      e.spin += dt * 2.6;
+      ud.core.rotation.set(e.spin, e.spin * 1.2, 0);
+      ud.r1.rotation.z = e.spin * 0.8;
+      ud.r2.rotation.y = -e.spin * 1.1;
+      ud.shell.rotation.y = -e.spin * 0.6; ud.shell.rotation.x = e.spin * 0.4;
+      e.mesh.position.y = ey + e.y + Math.sin(elapsed * 2.8 + e.s) * 0.16;
+      ud.halo.material.opacity = (0.45 + 0.2 * Math.sin(elapsed * 8)) * cf;
+      ud.pool.material.opacity = 0.30 * cf;
     } else if (e.kind === 'sweeper') {
       const ud = e.mesh.userData;
       const p = 0.55 + 0.45 * Math.sin(elapsed * 8 + e.s);
@@ -6162,6 +6540,37 @@ function frame() {
         if (!e.near && ds < -1.2 && Math.abs(dx) < e.w / 2 + 1.6) { e.near = true; nearMiss('SLID PAST'); }
         continue;
       }
+      /* ---- R23: the spike rake. Low, wide, and at high difficulty it spans
+         all five lanes - the first hazard in the game you cannot steer out of.
+         Airborne clears it; clipping it while it is still sunk is free. ---- */
+      if (e.kind === 'spike') {
+        const up = e.up || 0;
+        if (Math.abs(ds) < 1.15 && up > 0.35 && Math.abs(dx) < e.mesh.userData.w / 2 + 0.2 && bottom < 0.92) {
+          if (G.phase > 0) { spikeShatter(e); continue; }
+          emit(car.position, 22, { color: 0xffd020, speed: 8, up: 3, size: 0.34, life: 0.6, grav: 3 });
+          if (hit('Skewered by a spike rake')) break;
+        } else if (!e.near && ds < -1.2 && Math.abs(dx) < e.mesh.userData.w / 2 + 1.4) {
+          e.near = true;
+          if (bottom > 0.92) { G.score += 60; nearMiss('Flew the Rake'); }
+          else nearMiss('CLOSE CALL');
+        }
+        continue;
+      }
+      /* ---- R23: the phase core ---- */
+      if (e.kind === 'pcore') {
+        if (Math.abs(ds) < 2.2 && Math.abs(dx) < 1.9 && Math.abs(h - e.y) < 2.4) {
+          e.mesh.visible = false; e.dead = true;
+          G.phase = 6.5;
+          $('phaseChip').classList.add('on');
+          AU.fx('power'); AU.fx('tier', 8);
+          flashScreen(0.22); G.shake = Math.max(G.shake, 0.3);
+          banner('PHASE CORE', 'IMPACTS SHATTER INSTEAD OF HITTING');
+          G.score += 150;
+          emit(e.mesh.position, 30, { color: 0xc34bff, speed: 8, up: 3, size: 0.34, life: 0.7, grav: 3 });
+          spawnRing(e.mesh.position.x, surfaceY(e.s, 0) + 0.1, e.mesh.position.z, 0xc34bff, 0.5, 8, 3.4);
+        }
+        continue;
+      }
       if (e.kind === 'shield' || e.kind === 'od') {
         if (Math.abs(ds) < 2.2 && Math.abs(dx) < 1.9 && Math.abs(h - e.y) < 2.4) {
           e.mesh.visible = false; e.dead = true;
@@ -6303,6 +6712,8 @@ function frame() {
   roadUni.uLane.value = G.laneTo;
   roadUni.uLaneGlow.value = damp(roadUni.uLaneGlow.value, playing ? 1 : 0.4, 6, dt);
   updateRoad(G.travel);
+  updateWalls(G.travel);
+  wallUni.uT.value = elapsed;
   updatePosts(G.travel);
   updateRails(G.travel);
   updateBuildings(G.travel, elapsed);

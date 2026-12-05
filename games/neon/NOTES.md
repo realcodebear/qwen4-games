@@ -1,109 +1,118 @@
 # Neon Drift - iteration notes
 
-## Round 22 - focus: art direction (lighting, colour, materials, HUD)
+## Round 23 - focus: NEW CONTENT (2 hazards, 1 mechanic, 2 sectors) + the off-road void
 
 ### Older rounds, condensed
 * **R5-R9** - hero car rebuild, engine trails, sector palettes, combo, shield /
   overdrive / magnet pickups, near-miss chains, the lane threat strip, touch.
-* **R10-R14** - car proportions, two-tone deck, tail light bar, wet asphalt,
-  the sweeper, tractor beam, interceptor, nitro pads, checkpoints, reactive
-  music, tamer bloom.
-* **R15-R17** - hazard chevron bug, wreck camera, the sun, ridge + two city
-  bands, hover pods, HUD plates.
+* **R10-R14** - car proportions, wet asphalt, the sweeper, tractor beam,
+  interceptor, nitro pads, checkpoints, reactive music, tamer bloom.
+* **R15-R17** - hazard chevron bug, wreck camera, the sun, ridge + city bands,
+  hover pods, HUD plates.
 * **R18** - seeker mines, plasma sentries + lances, three sectors, the
   featured-threat system, threat-strip range bars.
 * **R19-R20** - the heat economy, live objective chips, boost VFX as screen
-  spokes, hazards de-bloomed, objectives actually tick, hazard density every
-  62 m, `#auto`/`#gates`/`#boost`/`#heat` review flags.
-* **R21** - the camera snaps on launch, the hull got a value, the speed curve
-  became monotonic, the lens commits to a lane change, the gate warn stripe
-  stopped flooding the frame, pops moved off the sun, the threat strip grew,
-  the menu hero car came back, `window.DBG` finally exists.
+  spokes, hazards de-bloomed, objective ticking, hazard density every 62 m.
+* **R21** - camera snap on launch, hull value, monotonic speed curve, lens
+  commits to a lane change, threat strip grew, `window.DBG` exists.
+* **R22** - the black point came back (grade pass), particles became sparks
+  instead of bokeh, the car got grounded light and dark paint, the menu became
+  glass, the threat strip became a map of the road.
 
-### The 10 worst problems found this round (from screenshots, not guesses)
+### NEW CONTENT THIS ROUND
 
-1. **THE FRAME WAS A PURPLE WASH.** Every surface sat between 0.25 and 0.55.
-   There was no black anywhere in the game, so no neon had anything to sit
-   against - the whole image read as a flat mid-value violet photo.
-2. **PARTICLES WERE LENS BOKEH.** Points were capped at 42 px with a soft
-   radial sprite; bloom turned every burst into giant out-of-focus discs
-   drifting across the sky. The crash in particular looked like a dirty lens.
-3. **THE CAR THREW NO LIGHT ONTO THE ROAD** (open since R12). The underglow and
-   tail pools were horizontal quads 7 cm above the tarmac, which at a grazing
-   chase angle projects to a sub-pixel sliver. The headlight plane was at
-   0.045 opacity. The car floated on nothing.
-4. **THE HULL WAS THE BRIGHTEST SURFACE IN THE FRAME.** `0x9aa6f2` pale
-   grey-blue, so the car was a light slab with two light bars on it - the
-   bath tub, 22 rounds in.
-5. **THE CANOPY WAS A DOME ON A SLAB.** One smooth curve from nose to tail,
-   no step up, so the silhouette had no top edge.
-6. **THE LANE THREAT STRIP WAS FIVE GREY INPUT FIELDS.** R21 made it bigger but
-   it was still five anonymous dark rectangles - the most-used HUD element
-   looked like a debug bar.
-7. **THE SECTOR PANEL WAS AN OPAQUE FLAT SLAB** that hid the entire hero image:
-   no sun, no skyline, no car behind the menu.
-8. **THE SPEED SPOKES RAN OVER THE SKY AND THE SKYLINE** as thin scratches,
-   reading as a rendering artefact rather than speed.
-9. **THE CITY WINDOWS ARE STILL CONFETTI** (open since R21) - now better
-   contrasted but still multicoloured squares competing with gameplay objects.
-10. **THE OFF-ROAD IS STILL A VOID** (open since R17) and the road still
-    reflects nothing but a shader fake.
+1. **THE SPIKE RAKE** (`spike`). Twenty-two rounds and every hazard was a thing
+   you steer *around* - Space only ever cleared a void or the odd gate, so half
+   the control panel was decorative. The rake is a wide serrated bar between two
+   end posts across 2-3 lanes that **RISES out of the tarmac** as you close on it
+   (fully up by 30 m). At diff > 0.55 it can span **all five lanes** - the first
+   hazard in the game you cannot dodge, only jump. Flying it pays +60.
+   Acid yellow so it never reads as the orange sun or the orange gate.
+2. **THE PHASE CORE** (`pcore`) + the **PHASE** mechanic. A new pickup: 6.5 s
+   where `hit()` is diverted - the impact shatters instead of damaging you, you
+   keep the combo, and each save burns 1.6 s of the window so it is a burst of
+   aggression, not a get-out card. The hull wears a wireframe cage, a new HUD
+   chip counts the window down, and hitting a rake while phased SHATTERS it for
+   240 x heat.
+3. **TWO NEW SECTORS**: **18. The Grinder** (4200 m, forge-orange world, spike
+   featured) and **19. Phase Run** (5200 m, ultraviolet world, spike + phase
+   cores feeding a wall of pods). Both added to Endless / Time Attack mixes,
+   both get their own palette, both appear on the sector grid with stars.
+4. **THE OFF-ROAD LEVEES** - see below; the single biggest frame change since
+   R22 and it makes every new hazard read against a real edge.
+
+### The 10 worst problems I could see at the start of the round
+
+1. **THE OFF-ROAD WAS A VOID** (open since R17, worst one). The lattice sits
+   11 m below the road with its alpha multiplied to nothing, so the outer third
+   of every frame was flat black and the highway had no edges.
+2. **THE JUMP BUTTON WAS DECORATIVE.** Nothing in 17 sectors required it on
+   purpose, so the control scheme was two lanes and a jump for holes.
+3. **THERE WAS NO RISK/REWARD ITEM.** Shield and overdrive are both pure
+   comfort; nothing in the game ever turned a hazard into a scoring chance.
+4. **THE ROAD HAD NO EDGES AT ALL** - you could not tell where the carriageway
+   ended except by the two pink lines painted on the tarmac.
+5. **THE NEW SECTORS WOULD HAVE INHERITED THE WRONG PALETTE** - PALS is indexed
+   by sector number and the two new entries were inserted before Time Attack,
+   which turned Phase Run's world toxic GREEN (found in a screenshot).
+6. **LONG POP TEXT RAN OFF THE SCREEN.** "JUMP IT - OR FIND THE GAP" was 26
+   characters in a zero-width shrink-to-fit box anchored 12 % from the right.
+7. **THE SPIKE RAKE WAS INVISIBLE** on first build: the pool reset scaled the
+   whole InstancedMesh to 0.12 and the rise window only opened at 46 m, so it
+   was an 8 px sliver.
+8. **THE PHASE WINDOW HAD NO FEEDBACK** - no chip, no hull change, no timer.
+9. **THE MENU STILL HIDES THE HERO IMAGE** (open since R22): the sector panel
+   is a big violet slab over the sun and the car.
+10. **CITY WINDOWS ARE STILL CONFETTI** and the speed spokes still cross the sky.
 
 ### What changed
 
-**THE BLACK POINT IS BACK (1).** The grade pass now subtracts a shadow-targeted
-violet lift, applies a contrast pivot around 0.30, a stronger S-curve and more
-saturation, and the vignette went 0.34 -> 0.52 starting further in. This one
-edit changed the whole image more than any mesh change in three rounds: the
-sky is black, the tarmac is dark, and the trim / sun / lane lines are the
-brightest things on screen.
+**LEVEES (1, 4).** A new 200x4 ribbon mesh runs the whole length of the road,
+one wall each side, 3.1 m tall: a dark panel, seams every 9 m, a light band that
+scrolls at road speed, a fast thin runner, a base glow where it meets the
+tarmac, and a hot coping line on top. It follows `roadX/roadY/roadBank` exactly
+like the road does, it is fogged and palette-tinted (`uA` = magenta side,
+`uB` = cyan side, from the sector palette). The highway now reads as a channel
+cut through the city and the frame has edges. Tuned down twice - the first
+version bloomed the right half of the screen into a cyan wash.
 
-**PARTICLES ARE SPARKS NOW (2).** Point cap 42 -> 18 px, tighter falloff, the
-sprite alpha is gamma'd so the core stays hard, and anything inside 7 m of the
-lens fades out. Bursts read as debris, not bokeh.
+**SPIKE RAKE (2, 7).** InstancedMesh teeth over a dark housing, two end posts
+with lit caps so the structure reads at 120 m and the open air above it is the
+promise that you can fly it. Rises over 96 -> 44 m. Collision is
+`bottom < 0.92 && up > 0.35`, so a real jump clears it. New threat card, teach
+banner, threat-strip painting, near-miss rewards, shatter VFX when phased.
 
-**THE CAR IS GROUNDED (3).** Underglow 2.7x4.6 -> 3.6x7.2 and lifted to
-0.40 below the body, a new hot `underCore`, a longer `tailPool`, headlight
-0.045 -> 0.19, exhaust flames +40 %, and the car's point light now doubles in
-boost. There is a real pool of light under and behind the car and it responds
-to the throttle.
+**PHASE CORE (3, 8).** New pickup mesh (violet octahedron, two rings, wire
+shell), new chip with a draining bar, a wireframe cage around the hull, violet
+trail motes, and a `hit()` diversion with its own burst, ring, hit-stop, shake
+and score pop.
 
-**THE CAR IS PAINT, NOT CLAY (4, 5).** Hull `0x9aa6f2` -> deep indigo `0x3c46b4`
-with a harder clearcoat; the deck plate went near-black so the bodywork is now
-three values (dark deck / indigo haunches / hot trim). The canopy is a narrow
-tower with a near-vertical screen instead of a dome. Wing raised and narrowed
-so it reads as a wing.
+**SECTORS + PALETTES (5).** Two sectors, two palettes, FEAT entries, mix
+entries for Endless and Time Attack. Palette order fixed so Time Attack keeps
+its lime world and the two new ones get theirs.
 
-**THE THREAT STRIP IS A MAP OF THE ROAD (6).** Each slot is a perspective
-trapezoid with a scrolling centre dash, and the hazard fills the lane as a
-coloured cap. It now reads as five lanes seen from above.
-
-**THE MENU IS GLASS (7).** The panel is translucent with a double neon frame,
-an inner scanline texture, a magenta outer glow and a 2 px backdrop blur, so
-the sun, the skyline and the hero car stay visible behind it.
+**POPS (6).** `width:max-content` + `max-width:min(420px,78vw)` and the anchor
+moved to 23 % from the right, so threat text wraps inside the frame.
 
 ### Verified
-Zero console errors on the menu, launch, lane change, jump, boost, a full
-autopilot run of sector 1 to a 2-star win (6006, 21 orbs), the win panel and
-`#all`.
+Zero console errors on the menu, launch, lane change, boost, jump, both new
+sectors, a forced spike collision ("SKEWERED BY A SPIKE RAKE" on the death
+panel), a forced phase window, and a full autopilot run of sector 1 to 892/900 m.
 
 ### Still weak - start here next round
 
-* **THE CAR STILL READS AS A BOX WITH A WING.** Much better - dark, grounded,
-  lit - but the rear is still a wide flat panel and the four hover pods read as
-  separate blue blocks stuck to the sides. It needs a real rear haunch shape
-  (the pods merged into the bodywork with a lit wheel-arch slot) and the deck
-  needs to fall away toward the tail.
-* **THE CITY WINDOWS ARE STILL CONFETTI** (9) - untouched this round.
-* **THE OFF-ROAD IS STILL A VOID** (10) - untouched. The ground grid below the
-  road is now almost invisible against the new black point, which made the
-  sides of the frame emptier than before. THIS IS THE BIGGEST REMAINING WIN.
-* **SPEED SPOKES OVER THE SKY** (8) - not fixed. Mask them to the lower two
-  thirds and to the frame edges only.
-* **THE SUN IS STILL CLIP ART** - the stripe gaps are hard-edged and the disc
-  sits behind the skyline with no atmospheric separation.
-* **CHECKPOINTS STILL HAVE NO STAKES** (open since R14).
-* The +25 % speed from R21 still has not been played by hand; the autopilot
-  clears sector 1 at 185-205 km/h.
-* Zero Hour, Time Attack and Endless have never been played end to end.
-* Touch controls were not re-tested after R21-R22.
+* **THE SPIKE RAKE IS STILL SMALL ON SCREEN.** The teeth read at 30-60 m but at
+  120 m it is a yellow line. It needs a ground warning decal that pulses ahead
+  of it, or the posts need to be taller.
+* **PHASE HAS NEVER BEEN PLAYED FOR REAL.** The core only spawns from
+  `pPhaseRun` and from a rake pattern at diff > 0; no end-to-end run has picked
+  one up and shattered a hazard with it. Test it with `window.__neon.G.phase = 6`.
+* **THE MENU STILL HIDES THE HERO IMAGE** (9) - untouched, and it is now worse
+  because there are 19 sector cells.
+* **CITY WINDOWS STILL CONFETTI**, **SPEED SPOKES STILL CROSS THE SKY** (10).
+* **THE LEVEES ARE UNTESTED AT HIGH CURVATURE** - they are offset laterally only,
+  so on the tightest bend the outside wall may sit closer than the inside.
+* **THE GRINDER WORLD IS MONOTONOUS ORANGE** - sun, walls, rake and haze are all
+  the same hue; it needs one cool accent.
+* Checkpoints still have no stakes; Zero Hour, Time Attack and Endless have
+  still never been played end to end; touch controls untested since R21.
