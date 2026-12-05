@@ -101,9 +101,13 @@
   /* round 6: the banner used to sit at 104px, straight through the middle of the
      objective panel, which is now taller. It drops below both top panels and
      carries its own scrim so it is readable over the lit plate. */
-  #toast{position:fixed;left:50%;top:clamp(168px,26vh,240px);transform:translateX(-50%) scale(.92);z-index:6;
-    padding:2px 16px 4px;border-radius:4px;background:rgba(8,6,4,.42);
-    font-size:23px;font-weight:700;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;
+  /* Round 9: the banner sat at 26vh, dead on the middle of the plate — it covered
+     the top row of holes on half the boards, including the mortar pads on 39-41.
+     It now lives in the strip of empty desk ABOVE the tray, between the two top
+     panels, where nothing on the board ever is. */
+  #toast{position:fixed;left:50%;top:clamp(10px,3.4vh,42px);transform:translateX(-50%) scale(.92);z-index:6;
+    padding:2px 16px 4px;border-radius:4px;background:rgba(8,6,4,.32);
+    font-size:21px;font-weight:700;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;
     text-shadow:0 3px 18px rgba(0,0,0,.9);color:#ffd9a0;letter-spacing:.5px}
   #toast.on{opacity:1;transform:translateX(-50%) scale(1)}
   #toast.pop{animation:tpop .34s ease-out}
@@ -258,6 +262,29 @@
   #statLine b{color:#ffca7a;font-size:20px;font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums}
   #statLine .par{font-size:10px;letter-spacing:1.8px;text-transform:uppercase;opacity:.42;margin-top:6px}
   #newBest{color:#ffca7a;font-weight:700;font-size:11px;letter-spacing:2.5px;text-transform:uppercase;height:15px;margin-top:5px}
+  /* round 9: three named medals per board — the chase that is not the third star */
+  #medalRow{display:flex;gap:8px;justify-content:center;margin-top:11px}
+  .med{display:flex;flex-direction:column;align-items:center;gap:3px;width:88px;
+    padding:7px 4px 6px;border-radius:5px;border:1px solid rgba(226,178,102,.14);
+    background:rgba(0,0,0,.24)}
+  .med .d{width:19px;height:19px;border-radius:50%;
+    background:radial-gradient(circle at 34% 30%,#4a4038,#221c16 70%);
+    border:1px solid rgba(226,178,102,.18)}
+  .med .n{font-size:8.5px;letter-spacing:1.5px;text-transform:uppercase;opacity:.4}
+  .med.on{border-color:rgba(255,202,122,.5);background:rgba(255,170,60,.07)}
+  .med.on .d{background:radial-gradient(circle at 34% 30%,#ffe6a8,#e0a13c 58%,#8a5a12);
+    box-shadow:0 0 12px rgba(255,180,70,.5)}
+  .med.on .n{opacity:.92;color:#ffca7a}
+  /* live score in the timer box */
+  #scoreRow{margin-top:5px;padding-top:5px;border-top:1px solid rgba(226,178,102,.14);
+    display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+  #scoreRow span{font-size:9px;letter-spacing:2.2px;text-transform:uppercase;opacity:.4}
+  #scoreRow b{font-family:ui-monospace,monospace;font-size:17px;color:#9be9ff;font-variant-numeric:tabular-nums}
+  #scoreRow b.gain{color:#ffe08a;transform:scale(1.16)}
+  /* medal pips on a level card */
+  .lv .md{display:flex;gap:3px;justify-content:center;margin-top:3px;height:6px}
+  .lv .md i{width:6px;height:6px;border-radius:50%;background:rgba(226,178,102,.15);display:block}
+  .lv .md i.on{background:#eaa92b;box-shadow:0 0 6px rgba(234,169,43,.7)}
   .small{font-size:10px;opacity:.38;letter-spacing:2.4px;text-transform:uppercase;margin-top:14px}
 
   .corner{position:fixed;z-index:11;background:linear-gradient(160deg,rgba(52,40,28,.9),rgba(14,11,8,.92));
@@ -293,6 +320,7 @@
     <div class="chip" id="comboChip"><b>x1</b></div>
   </div>
   <div id="dropRow">drops 0</div>
+  <div id="scoreRow"><span>SCORE</span><b>0</b></div>
 </div></div>
 
 <!-- speed as a brass arc gauge, not an empty grey bar -->
@@ -368,6 +396,7 @@
   <div id="doneStars"></div>
   <div id="statLine"></div>
   <div id="scoreLine"></div>
+  <div id="medalRow"></div>
   <div id="newBest"></div>
   <div class="btnrow">
     <button class="btn" id="nextBtn">Next board</button>
@@ -422,6 +451,10 @@ const cellZ = cz => (cz + 0.5) * CELL - HALF;
             blast of air down its lane for a third of every period — the same
             lane is safe, then a shove, then safe again
    needGems: true — the cup stays sealed until every gem on the board is taken
+   coils:  [{x,z,power,r,mode,period,phase}] a magnet coil set into the plate.
+            mode "pull" (default) drags the marble toward the coil, "push" shoves
+            it away; r is the reach in cells. With a `period` the coil is only
+            live for half of every cycle, so it is also a timing gate. Round 9.
    mortars:[{x,z,to:[cx,cz],period,phase}] a brass tube that LOFTS the marble in a
             fixed arc to the marked cell — over pits, walls and crusher bars. It
             fires the instant you touch the pad and needs `period` seconds to
@@ -947,6 +980,67 @@ const LEVELS = [
     gems: [[1, 1], [11, 1], [1, 11], [11, 11]],
     checks: [[6, 2]],
   },
+  { // 42 — the coil ----------------------------------------------------
+    name: "Iron Filings", tag: "the field bends your line", mech: "magnet coils",
+    hint: "a cyan coil drags you in, an amber one shoves you out — roll through the field, not around it",
+    /* Round 9's new mechanic, taught gently. Three lanes, two gaps each, and one
+       big pull coil sitting in the middle of the straight shot to the cup: it
+       accelerates you down the lane and then curves you back, and there are four
+       holes just off the centreline to be curved INTO if you are lazy about it.
+       The little push coil by the start is a brake — the easiest way to learn
+       that the field is something you can fight. */
+    start: [1, 6], goal: [11, 6], stars: [40, 70], pal: "cool",
+    walls: [[1, 3, 4, 1], [7, 3, 5, 1], [1, 9, 4, 1], [7, 9, 5, 1]],
+    holes: [[4, 5], [8, 5], [4, 7], [8, 7], [2, 1], [10, 11]],
+    coils: [{ x: 6, z: 6, power: 22, r: 2.8, mode: "pull" },
+      { x: 3, z: 6, power: 16, r: 1.6, mode: "push" },
+      { x: 10, z: 10, power: 15, r: 2.0, mode: "pull" }],
+    bumpers: [[6, 1], [6, 11]],
+    gems: [[1, 1], [11, 11]],
+    checks: [[6, 6]],
+  },
+  { // 43 — coils as a lock ---------------------------------------------
+    name: "Polarity", tag: "a bridge you have to beat", mech: "push coils · sealed cup",
+    hint: "two coils shove you OFF the plank — carry speed through the field, one of them only lives half the time",
+    /* The central chasm is crossed by a one-cell plank, and both mouths of the
+       plank sit inside a push coil's field. You cannot creep across: you arrive
+       with speed, get shoved, arrive faster. The far coil is on a period, so the
+       second half of the crossing has a window. The cup stays sealed for the two
+       gems — one of them is on the plank itself, in the middle of the chasm. */
+    start: [1, 1], goal: [11, 11], stars: [50, 86], pal: "moss", needGems: true,
+    walls: [[1, 4, 5, 1], [7, 4, 5, 1], [1, 8, 5, 1], [7, 8, 5, 1]],
+    pits: [[5, 5, 3, 3]],
+    bridges: [[6, 5, 1, 3]],
+    holes: [[3, 6], [9, 6], [3, 2], [9, 10], [11, 2]],
+    coils: [{ x: 6, z: 2, power: 19, r: 3.2, mode: "push" },
+      { x: 6, z: 10, power: 19, r: 3.2, mode: "push", period: 3.0, phase: 0.9 },
+      { x: 2, z: 11, power: 15, r: 2.2, mode: "pull" }],
+    bumpers: [[2, 2], [10, 2]],
+    gems: [[6, 6], [11, 6]],
+    checks: [[6, 3], [6, 9]],
+  },
+  { // 44 — the finale ---------------------------------------------------
+    name: "The Dynamo", tag: "five coils, one spinning cup", mech: "5 coils · orbit · crusher",
+    hint: "the hub coil throws you OFF the cup — dive in against the field, then ride the orbit round",
+    /* Round 9's finale. Four coils ring the hub — two pull, two push — so every
+       approach to the middle is bent somewhere else, and a fifth coil sits on the
+       hub itself shoving anything that gets close to the cup away from it. The
+       cup orbits the hub and the cup stays sealed until all four corner gems are
+       yours. The crusher rakes the top lane, where the gems live. */
+    start: [1, 11], goal: [6, 6], stars: [62, 100], pal: "void", needGems: true,
+    orbit: { r: 2.4, speed: 0.52 },
+    walls: [[3, 3, 7, 1], [3, 9, 7, 1]],
+    holes: [[4, 5], [8, 5], [4, 7], [8, 7], [1, 6], [11, 6]],
+    coils: [{ x: 6, z: 6, power: 24, r: 3.0, mode: "push" },
+      { x: 6, z: 2, power: 20, r: 2.4, mode: "pull" },
+      { x: 6, z: 10, power: 20, r: 2.4, mode: "pull" },
+      { x: 2, z: 6, power: 18, r: 2.2, mode: "push" },
+      { x: 10, z: 6, power: 18, r: 2.2, mode: "push" }],
+    bumpers: [[3, 6], [9, 6]],
+    sweepers: [{ axis: "z", from: 1.0, to: 2.0, speed: 0.55, phase: 0.4 }],
+    gems: [[1, 1], [11, 1], [1, 11], [11, 11]],
+    checks: [[6, 10]],
+  },
 ];
 /* --------------------------------------------------------------- renderer */
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -1434,6 +1528,42 @@ function makeWellMat(inward) {
   });
 }
 
+/* Round 9: the coil's field, painted on the plate — concentric field lines with
+   radial arrows so you can read "this one drags you in" at a glance. */
+function makeCoilTex(inward) {
+  const S = 256, c = canvasOf(S, S), g = c.getContext("2d");
+  const col = inward ? "150,225,255" : "255,178,96";
+  g.translate(S / 2, S / 2);
+  for (let i = 0; i < 4; i++) {
+    const r = S * (0.16 + i * 0.1);
+    g.strokeStyle = "rgba(" + col + "," + (0.5 - i * 0.1) + ")";
+    g.lineWidth = 3.2 - i * 0.5;
+    g.setLineDash(i % 2 ? [10, 9] : []);
+    g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke();
+  }
+  g.setLineDash([]);
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * Math.PI * 2;
+    const r0 = S * 0.2, r1 = S * 0.46;
+    g.strokeStyle = "rgba(" + col + ",0.34)";
+    g.lineWidth = 2.4;
+    g.beginPath();
+    g.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+    g.lineTo(Math.cos(a) * r1, Math.sin(a) * r1);
+    g.stroke();
+    /* arrowhead points in at a pull, out at a push */
+    const tip = inward ? r0 : r1, back = inward ? r0 + S * 0.07 : r1 - S * 0.07;
+    const sgn = inward ? 1 : -1;
+    g.fillStyle = "rgba(" + col + ",0.55)";
+    g.beginPath();
+    g.moveTo(Math.cos(a) * tip, Math.sin(a) * tip);
+    g.lineTo(Math.cos(a) * back + Math.cos(a + 1.9) * S * 0.028 * sgn, Math.sin(a) * back + Math.sin(a + 1.9) * S * 0.028 * sgn);
+    g.lineTo(Math.cos(a) * back + Math.cos(a - 1.9) * S * 0.028 * sgn, Math.sin(a) * back + Math.sin(a - 1.9) * S * 0.028 * sgn);
+    g.closePath(); g.fill();
+  }
+  return toTex(c);
+}
+
 /* direction-specific chevron decals — canvas "up" is world north, so no
    runtime rotation maths is needed (and none of it can be wrong) */
 const DIR_ROT = { n: 0, e: Math.PI / 2, s: Math.PI, w: -Math.PI / 2 };
@@ -1474,6 +1604,7 @@ const BOOST_TEX = {
   s: arrowTex("s", "rgba(255,206,132,ALPHA)", true),
   w: arrowTex("w", "rgba(255,206,132,ALPHA)", true),
 };
+const COIL_TEX = { in: makeCoilTex(true), out: makeCoilTex(false) };
 const GUST_TEX = {
   n: arrowTex("n", "rgba(190,226,255,ALPHA)", true),
   e: arrowTex("e", "rgba(190,226,255,ALPHA)", true),
@@ -2167,6 +2298,7 @@ let keyList = [], shutList = [], orbit = null, keysGot = 0;
 let beltList = [], wardenList = [], wreckList = [], checkList = [], lastCheck = null, checksLit = 0;
 let launchList = [];
 let mortarList = [];
+let coilList = [];
 let sweepList = [];
 let gustList = [];
 let goalAt = { x: 0, z: 0 }, startAts = [], balls = [];
@@ -2400,6 +2532,7 @@ function buildLevel(idx) {
   gustList = [];
   launchList = [];
   mortarList = [];
+  coilList = [];
   lastCheck = null; checksLit = 0;
   wayDone = 0; gemGot = 0; keysGot = 0; gemScore = 0;
   gemsTotal = (L.gems || []).length;
@@ -2858,7 +2991,9 @@ function buildLevel(idx) {
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02;
     g.add(ring);
     const halo = new THREE.Mesh(new THREE.RingGeometry(0.66, 0.86, 36), new THREE.MeshBasicMaterial({
-      color: "#ff6a3c", transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false,
+      /* Round 9: the red halo was the loudest thing on boards 40 and 41 —
+         louder than the cup it was there to guide you past. It is a hint now. */
+      color: "#ff8a5c", transparent: true, opacity: 0.09, side: THREE.DoubleSide, depthWrite: false,
     }));
     halo.rotation.x = -Math.PI / 2; halo.position.y = 0.014;
     g.add(halo);
@@ -3177,7 +3312,8 @@ function buildLevel(idx) {
     }
     const arcGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 30, 0.035, 6, false);
     const arcMat = new THREE.MeshBasicMaterial({
-      color: "#ffcf90", transparent: true, opacity: 0.22,
+      /* Round 9: four of these on board 41 was white spaghetti across the plate. */
+      color: "#ffbe7a", transparent: true, opacity: 0.14,
       blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
     });
     const arcMesh = new THREE.Mesh(arcGeo, arcMat);
@@ -3328,6 +3464,78 @@ function buildLevel(idx) {
     g.add(col);
     levelGroup.add(g);
     wellList.push({ x: wx, z: wz, power: wl.power, r: wl.r, mesh: g, disc, core, hoop, inward, col: col.material });
+  }
+
+  /* ---- magnet coils (round 9) ----
+     A cast-iron base sunk into the plate, three copper windings, two brass
+     poles, and the field painted over its reach. Live coils glow, spit a little
+     arc and pull (or shove) the marble; a coil with a period is dead for half of
+     every cycle, so you learn its rhythm instead of fighting it. */
+  for (const cl of L.coils || []) {
+    const cxw = cellX(cl.x), czw = cellZ(cl.z);
+    const inward = (cl.mode || "pull") !== "push";
+    const r = (cl.r || 2.4) * CELL;
+    const g = new THREE.Group();
+    g.position.set(cxw, 0, czw);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.52, 0.1, 24), MAT.iron);
+    base.position.y = 0.045; base.castShadow = true; base.receiveShadow = true;
+    g.add(base);
+    /* the winding: three copper hoops round a laminated core */
+    const cu = new THREE.MeshStandardMaterial({
+      color: "#b5622c", metalness: 0.95, roughness: 0.34, envMapIntensity: 1.1,
+      emissive: new THREE.Color(inward ? 0x0b3a52 : 0x4a2405), emissiveIntensity: 0,
+    });
+    const corePost = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.5, 14), MAT.iron);
+    corePost.position.y = 0.3; corePost.castShadow = true;
+    g.add(corePost);
+    const windings = [];
+    for (let i = 0; i < 3; i++) {
+      const w = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.062, 8, 20), cu);
+      w.rotation.x = Math.PI / 2; w.position.y = 0.16 + i * 0.13;
+      w.castShadow = true;
+      g.add(w); windings.push(w);
+    }
+    /* the poles: N above, S below — a horseshoe yoke across the top */
+    const yoke = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.05, 8, 18, Math.PI), MAT.brass);
+    yoke.position.y = 0.6; yoke.rotation.z = Math.PI; yoke.castShadow = true;
+    g.add(yoke);
+    const capMat = new THREE.MeshStandardMaterial({
+      color: inward ? "#bfe9ff" : "#ffd9a8", emissive: inward ? "#4fc8ff" : "#ff9a3c",
+      emissiveIntensity: 0.6, metalness: 0.4, roughness: 0.3,
+    });
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10), capMat);
+    cap.position.y = 0.74;
+    g.add(cap);
+    /* field decal + a hard edge ring so the reach is never a guess */
+    const fieldMat = new THREE.MeshBasicMaterial({
+      map: COIL_TEX[inward ? "in" : "out"], color: inward ? "#9fe0ff" : "#ffc07a",
+      transparent: true, opacity: 0.06, depthWrite: false,
+      blending: THREE.AdditiveBlending, toneMapped: false,
+    });
+    const field = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), fieldMat);
+    field.rotation.x = -Math.PI / 2; field.position.y = 0.02; field.renderOrder = 3;
+    g.add(field);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.06, r, 56), new THREE.MeshBasicMaterial({
+      color: inward ? "#7fd4ff" : "#ffab55", transparent: true, opacity: 0.13,
+      depthWrite: false, toneMapped: false,
+    }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.017; ring.renderOrder = 2;
+    g.add(ring);
+    /* a soft column of light while it is live — findable across the board */
+    const arc = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.5, 1.1, 18, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: inward ? "#7fd0ff" : "#ffb060", transparent: true, opacity: 0,
+        depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+      }));
+    arc.position.y = 0.6;
+    g.add(arc);
+    levelGroup.add(g);
+    coilList.push({
+      x: cxw, z: czw, r, power: cl.power || 30, inward,
+      period: cl.period || 0, phase: cl.phase || 0, t: cl.phase || 0,
+      live: !cl.period, spin: Math.random() * 6, cu, capMat, field: fieldMat,
+      ring: ring.material, arc: arc.material, windings,
+    });
   }
 
   /* ---- brass slat conveyors ----
@@ -3524,7 +3732,9 @@ function buildLevel(idx) {
     /* two scorched kerbs at the ends of the stroke: where the bar turns round */
     for (const e of [a0, a1]) {
       const kerb = new THREE.Mesh(new THREE.PlaneGeometry(along ? laneW : 0.14, along ? 0.14 : laneD),
-        new THREE.MeshBasicMaterial({ color: "#ff5a24", transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false }));
+        /* Round 9: hot red at 0.5 read as a debug overlay pasted on the plate.
+           The ends of the stroke are now scorched brass, barely there. */
+        new THREE.MeshBasicMaterial({ color: "#b06a30", transparent: true, opacity: 0.2, depthWrite: false, toneMapped: false }));
       kerb.rotation.x = -Math.PI / 2;
       kerb.position.set(along ? 0 : e, 0.02, along ? e : 0);
       kerb.renderOrder = 3;
@@ -3541,8 +3751,8 @@ function buildLevel(idx) {
     body.position.y = 0.35; body.castShadow = true; body.receiveShadow = true;
     g.add(body);
     const bandMat = new THREE.MeshStandardMaterial({
-      map: texStripe, color: "#ffb45e", roughness: 0.42, metalness: 0.35,
-      emissive: "#c04a08", emissiveIntensity: 0.5,
+      map: texStripe, color: "#d99552", roughness: 0.5, metalness: 0.3,
+      emissive: "#8a3405", emissiveIntensity: 0.26,
     });
     /* hazard stripes on the top face and both cheeks — from this camera the top
        is all you ever see, so the warning has to live there */
@@ -4061,7 +4271,7 @@ function zoneAt(x, z) {
     if (x > zn.x0 && x < zn.x1 && z > zn.z0 && z < zn.z1) return zn;
   return null;
 }
-let clickCool = 0, rubberCool = 0;
+let clickCool = 0, rubberCool = 0, coilTone = 0;
 
 function stepBall(b, dt) {
   if (b.state !== "roll") return;
@@ -4154,6 +4364,28 @@ function stepBall(b, dt) {
     floatText(lc.x, lc.z, "THWACK", "#ffb066");
     break;
   }
+
+  /* magnet coils: a steady pull (or shove) inside the painted ring, strongest
+     at the rim so the marble slingshots round it instead of sticking to it.
+     Dying out at the very centre is what stops a coil becoming a black hole. */
+  let inCoil = false;
+  for (const co of coilList) {
+    if (!co.live) continue;
+    const dx = co.x - b.x, dz = co.z - b.z;
+    const d2 = Math.hypot(dx, dz);
+    if (d2 > co.r || d2 < 1e-3) continue;
+    const u = d2 / co.r;
+    const mag = co.power * (u < 0.18 ? u / 0.18 * 0.55 : Math.pow(1 - u, 0.6) * (0.55 + u * 0.8));
+    const s = co.inward ? 1 : -1;
+    ax += (dx / d2) * mag * s; az += (dz / d2) * mag * s;
+    /* the field also brakes you a little — that is the control you are buying */
+    const br = 1 - 0.5 * (1 - u);
+    b.vx *= br; b.vz *= br;
+    inCoil = true;
+  }
+  if (inCoil && !b.inField) { SFX.coilOn(coilTone); coilTone++; }
+  if (!inCoil) coilTone = 0;
+  b.inField = inCoil ? 1 : 0;
 
   for (const wl of wellList) {
     const dx = wl.x - b.x, dz = wl.z - b.z;
@@ -4521,7 +4753,7 @@ function updateKinematics(dt, now) {
     mo.pivot.rotation.x = -mo.fire * 0.12;
     mo.flash.opacity = mo.fire * 0.85;
     mo.halo.opacity = mo.loaded ? 0.06 + 0.1 * (0.5 + 0.5 * Math.sin(mo.t * 3.1)) : mo.fire * 0.4;
-    mo.arc.opacity = mo.loaded ? 0.16 + 0.1 * (0.5 + 0.5 * Math.sin(mo.t * 3.1 + 1)) : 0.03;
+    mo.arc.opacity = mo.loaded ? 0.1 + 0.07 * (0.5 + 0.5 * Math.sin(mo.t * 3.1 + 1)) : 0.02;
     const rk = mo.loaded ? 1 + 0.12 * Math.sin(mo.t * 3.1) : 0.85;
     mo.ret.scale.setScalar(rk);
     mo.ret.children[0].material.opacity = mo.loaded ? 0.3 + 0.14 * Math.sin(mo.t * 3.1) : 0.08;
@@ -4548,6 +4780,41 @@ function updateKinematics(dt, now) {
       SFX.tick();
     }
     if (gu.puff > 0) gu.puff = Math.max(0, gu.puff - dt * 1.6);
+  }
+
+  /* magnet coils: windings heat up, the field breathes, dust streams along it */
+  for (let i = 0; i < coilList.length; i++) {
+    const co = coilList[i];
+    const was = co.live;
+    if (co.period) {
+      co.t += dt;
+      const ph = ((co.t / co.period) % 1 + 1) % 1;
+      co.live = ph < 0.5;
+      co.k = co.live ? Math.min(1, ph / 0.06) * (ph > 0.44 ? (0.5 - ph) / 0.06 : 1) : 0;
+    } else co.k = 1;
+    if (co.live && !was) { SFX.tick(); ringPulse(co.x, co.z); }
+    const pulse = 0.5 + 0.5 * Math.sin(now * 5 + i * 1.7);
+    const k = co.k;
+    /* Round 9: five coils on one board stacked their additive fields into a smear
+       that was louder than the cup. The field is a whisper at rest and only flares
+       while the marble is actually inside it. */
+    const near = balls.some(b => b.state === "roll" &&
+      Math.hypot(b.x - co.x, b.z - co.z) < co.r * 1.1) ? 1 : 0;
+    co.field.opacity = (co.live ? 0.055 : 0.02) + k * near * (0.1 + pulse * 0.07);
+    co.ring.opacity = (co.live ? 0.1 : 0.05) + k * pulse * 0.1;
+    co.arc.opacity = co.live ? 0.025 + k * near * 0.07 : 0;
+    co.cu.emissiveIntensity = co.live ? 0.5 + k * (0.7 + pulse * 0.6) : 0;
+    co.capMat.emissiveIntensity = co.live ? 1.0 + k * pulse * 1.1 : 0.15;
+    co.spin += dt * (co.live ? 2.4 : 0.35);
+    for (let w = 0; w < co.windings.length; w++) co.windings[w].rotation.z = co.spin * (w % 2 ? -1 : 1);
+    /* iron filings racing along the field lines while it is live */
+    if (co.live && Math.random() < dt * 26) {
+      const a = Math.random() * Math.PI * 2, rr = co.r * (0.35 + Math.random() * 0.6);
+      const px = co.x + Math.cos(a) * rr, pz = co.z + Math.sin(a) * rr;
+      const s = co.inward ? -1 : 1;
+      spawnTrail(px, 0.06, pz, co.inward ? 0x8fd8ff : 0xffb070);
+      void s;
+    }
   }
 
   /* checkpoint pins: idle bob, then a lit pop */
@@ -5299,6 +5566,13 @@ const SFX = {
   lock() { this.tone(200, 0.22, 0.16, "square", 0, 120); },
   boost() { this.tone(180, 0.3, 0.24, "sawtooth", 0, 900); this.tone(900, 0.16, 0.1, "square", 0.02, 300); },
   warp() { this.tone(1200, 0.22, 0.14, "sine", 0, 300); this.tone(300, 0.3, 0.12, "triangle", 0.05, 1400); },
+  /* the coil taking hold: a rising electric whine with a buzz on top */
+  coilOn(inward) {
+    const f = inward ? 300 : 200;
+    this.tone(f, 0.26, 0.09, "sawtooth", 0, inward ? 900 : 110);
+    this.tone(f * 2.02, 0.18, 0.05, "square", 0.01, inward ? 1500 : 90);
+    this.click(0.8);
+  },
   clink() { this.tone(1750, 0.12, 0.13, "triangle", 0); this.tone(2600, 0.09, 0.07, "sine", 0.02); },
   fall() { this.tone(430, 0.6, 0.2, "sine", 0, 80); },
   win() { this.tone(660, 0.5, 0.15, "sine", 0); this.tone(880, 0.5, 0.13, "sine", 0.11); this.tone(1320, 0.7, 0.11, "sine", 0.22); },
@@ -5316,7 +5590,8 @@ const elHud = $("hud"), elTimer = $("timerBox"), elTime = $("time"), elGoalTxt =
   elTiltBox = $("tiltBox"), elProg = $("prog"), elGemChip = $("gemChip"), elWayChip = $("wayChip"),
   elCombo = $("comboChip"), elKeyChip = $("keyChip"), elFlash = $("flash"), elChk = $("chkChip"),
   elSpeedBox = $("speedBox"), elSpeedArc = $("speedArc"), elSpeedNeedle = $("speedNeedle"), elObj = $("objLine"),
-  elScoreLine = $("scoreLine"), elRank = $("rankBadge"), elPause = $("pause"), elPauseHow = $("pauseHow");
+  elScoreLine = $("scoreLine"), elRank = $("rankBadge"), elPause = $("pause"), elPauseHow = $("pauseHow"),
+  elMedals = $("medalRow"), elScoreRow = $("scoreRow");
 
 /* save: best[i] = { t, g, s }  (time, gems, score) */
 const SAVE_KEY = "marbleLab.v4";
@@ -5372,6 +5647,25 @@ function rankFor(i) {
   return "C";
 }
 function totalStars() { let n = 0; for (let i = 0; i < LEVELS.length; i++) n += starsFor(i); return n; }
+/* Round 9 — the reward layer. Stars are a clock; these are three separate chases
+   you can go back for on a board you have already beaten:
+     GOLD     beat the printed 3-star time
+     SWEEP    every gem on the board (boards with no gems: beat the 2-star time)
+     FLAWLESS finish without dropping a marble
+   They are kept in localStorage alongside the time and never gate a board. */
+const MEDAL_DEF = [["gold", "gold time"], ["sweep", "gem sweep"], ["flaw", "flawless"]];
+function medalsFor(i) {
+  const b = best[i];
+  if (!b) return [false, false, false];
+  const gems = (LEVELS[i].gems || []).length;
+  return [
+    starsAt(b.t, i) >= 3,
+    gems === 0 ? b.t <= par2(i) : b.g >= gems,
+    !!b.f,
+  ];
+}
+function medalCount(i) { let n = 0; for (const m of medalsFor(i)) if (m) n++; return n; }
+function totalMedals() { let n = 0; for (let i = 0; i < LEVELS.length; i++) n += medalCount(i); return n; }
 function totalGems() {
   let n = 0, all = 0;
   for (let i = 0; i < LEVELS.length; i++) { all += (LEVELS[i].gems || []).length; n += best[i] ? best[i].g : 0; }
@@ -5500,6 +5794,17 @@ function drawThumb(cv, L) {
       g.beginPath(); g.arc(cx(s[0] + 0.5), cy(s[1] + 0.5), u * 0.4, 0, 7); g.stroke();
     }
   });
+  if (L.coils) for (const c of L.coils) {
+    const inw = (c.mode || "pull") !== "push";
+    const rr = (c.r || 2.4) * u * 0.5;
+    g.strokeStyle = inw ? "rgba(130,215,255,0.85)" : "rgba(255,170,90,0.85)";
+    g.lineWidth = Math.max(1, u * 0.14);
+    g.setLineDash(c.period ? [u * 0.4, u * 0.3] : []);
+    g.beginPath(); g.arc(cx(c.x + 0.5), cy(c.z + 0.5), rr, 0, 7); g.stroke();
+    g.setLineDash([]);
+    g.fillStyle = inw ? "#8fd8ff" : "#ffab5c";
+    g.beginPath(); g.arc(cx(c.x + 0.5), cy(c.z + 0.5), u * 0.3, 0, 7); g.fill();
+  }
   if (L.wells) for (const w of L.wells) {
     const inw = w.power < 0;
     const q = g.createRadialGradient(cx(w.x + 0.5), cy(w.z + 0.5), 1,
@@ -5745,7 +6050,8 @@ function buildMenu() {
   }
   const done = LEVELS.filter((L, i) => best[i] !== null).length;
   elProg.innerHTML = "<b>" + done + "</b>/" + LEVELS.length + " boards &nbsp;·&nbsp; <b>" + totalStars() +
-    "</b>/" + (LEVELS.length * 3) + " stars &nbsp;·&nbsp; ◆ <b>" + gGot + "</b>/" + gAll +
+    "</b>/" + (LEVELS.length * 3) + " stars &nbsp;·&nbsp; <b>" + totalMedals() + "</b>/" + (LEVELS.length * 3) +
+    " medals &nbsp;·&nbsp; ◆ <b>" + gGot + "</b>/" + gAll +
     " gems &nbsp;·&nbsp; <b>" + score.toLocaleString() + "</b> pts" + (ranks ? " &nbsp;·&nbsp; <b>" + ranks + "</b>×S" : "");
   LEVELS.forEach((L, i) => {
     const b = document.createElement("div");
@@ -5757,10 +6063,12 @@ function buildMenu() {
     const rec = best[i];
     const gems = (L.gems || []).length;
     const gemTxt = gems ? " ◆" + (rec ? rec.g : 0) + "/" + gems : "";
+    const md = medalsFor(i);
     const info = document.createElement("div");
     info.innerHTML =
       "<div class=\"t\">" + L.name + "</div>" +
       "<div class=\"s\">" + starHTML(starsFor(i)) + "</div>" +
+      "<div class=\"md\">" + md.map(m => "<i class=\"" + (m ? "on" : "") + "\"></i>").join("") + "</div>" +
       "<div class=\"b\">" + (L.timeLimit ? L.timeLimit + "s · " : "") + fmt(rec ? rec.t : null) + gemTxt + "</div>";
     b.appendChild(info);
     b.insertAdjacentHTML("beforeend", "<div class=\"num\">" + String(i + 1).padStart(2, "0") + "</div>");
@@ -5788,6 +6096,7 @@ function objectiveText(i) {
   if ((L.gusts || []).length) parts.push("wait out the <b>air blasts</b>");
   if ((L.plungers || []).length) parts.push("dodge the <b>plungers</b>");
   if ((L.mortars || []).length) parts.push("ride the <b>mortars</b> to cross what you cannot walk");
+  if ((L.coils || []).length) parts.push("use the <b>magnet coils</b> to bend your line");
   if (L.needGems) parts.unshift("take <b>every gem</b> to unseal the cup");
   if ((L.checks || []).length) parts.push("light the <b>" + L.checks.length + " checkpoint pins</b>");
   if (L.timeLimit) parts.push("beat the <b>" + L.timeLimit + "s</b> clock");
@@ -5910,7 +6219,10 @@ function finishLevel() {
   const sc = scoreFor(levelIndex, t, gemGot, drops, gemScore);
   const prev = best[levelIndex];
   const isBest = (prev === null || t < prev.t);
-  const rec = { t: isBest ? t : prev.t, g: Math.max(gemGot, prev ? prev.g : 0), s: Math.max(sc, prev ? prev.s : 0) };
+  const rec = {
+    t: isBest ? t : prev.t, g: Math.max(gemGot, prev ? prev.g : 0),
+    s: Math.max(sc, prev ? prev.s : 0), f: !!(drops === 0 || (prev && prev.f)),
+  };
   best[levelIndex] = rec;
   saveBest();
   const n = starsAt(t, levelIndex);
@@ -5929,8 +6241,21 @@ function finishLevel() {
   elScoreLine.innerHTML = gt
     ? "gems <b>" + gemGot + "/" + gt + "</b> &nbsp;·&nbsp; score <b>" + sc + "</b> &nbsp;·&nbsp; best <b>" + (best[levelIndex].s || sc) + "</b>"
     : "score <b>" + sc + "</b>";
-  elNewBest.textContent = (isBest ? "★ new personal best ★" : "") +
-    (gemGot === gt && gt > 0 ? (isBest ? "  ·  " : "") + "◆ every gem" : "");
+  /* the medal chase, spelled out: which of the three you just took, and which
+     two are still waiting. This is the reason to press Replay. */
+  const md = medalsFor(levelIndex);
+  const gems2 = (LEVELS[levelIndex].gems || []).length;
+  elMedals.innerHTML = md.map((on, k) => {
+    const name = k === 1 && !gems2 ? "par time" : MEDAL_DEF[k][1];
+    return "<div class=\"med " + (on ? "on" : "") + "\"><i class=\"d\"></i><div class=\"n\">" + name + "</div></div>";
+  }).join("");
+  if (isBest && prev !== null) {
+    const dlt = prev.t - t;
+    elNewBest.textContent = "★ new best by " + dlt.toFixed(2) + "s ★" +
+      (gemGot === gt && gt > 0 ? "  ·  ◆ every gem" : "");
+  } else {
+    elNewBest.textContent = (gemGot === gt && gt > 0 ? "◆ every gem" : "");
+  }
   $("nextBtn").style.display = last ? "none" : "";
   elDone.classList.add("on");
   SFX.stars(n);
@@ -6007,7 +6332,11 @@ for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
 }
 const _pv = new THREE.Vector3();
 function fitCamera() {
-  const mx = 0.90, my = 0.865;
+  /* Round 9: the fit used to leave 10% of the frame empty on every side, which on
+     a 16:9 window is a quarter of the screen of empty desk — the tray read as a
+     stamp in the middle of a void. It now uses the frame, and the drift budget
+     comes out of the follow offsets instead. */
+  const mx = 0.955, my = 0.925;
   let d = camDist;
   for (let i = 0; i < 26; i++) {
     camera.position.set(camDir.x * d, camAim.y + camDir.y * d, camDir.z * d);
@@ -6120,6 +6449,20 @@ function animate() {
       } else {
         elTime.textContent = timer.toFixed(2);
       }
+      /* Round 9: the score used to exist only on the end panel, so grabbing a gem
+         felt like an achievement nobody was counting. The live number drains as
+         the clock runs — every second you take is points out of your pocket. */
+      if (elScoreRow && P.state !== "won") {
+        const live = scoreFor(levelIndex, timer, gemGot, drops, gemScore);
+        const b = elScoreRow.querySelector("b");
+        const txt = live.toLocaleString();
+        if (b.textContent !== txt) {
+          const up = live > (+b.dataset.v || 0);
+          b.dataset.v = live;
+          b.textContent = txt;
+          if (up) { b.classList.add("gain"); setTimeout(() => b.classList.remove("gain"), 220); }
+        }
+      }
       let fast = 0;
       for (const b of balls) if (b.state === "roll") fast = Math.max(fast, Math.hypot(b.vx, b.vz));
       SFX.setRoll(fast > 0.8 ? fast : 0);
@@ -6218,7 +6561,7 @@ function animate() {
      deliberately leaves ~10% of the frame empty, and that empty ring is the
      drift budget — the offsets below are scaled so the tray can never leave it,
      whatever the marble does. */
-  const FOL_X = 0.44, FOL_Z = 0.34;
+  const FOL_X = 0.30, FOL_Z = 0.22;
   applyCamera(
     clamp(camOff.x / 6.2, -1, 1) * FOL_X,
     clamp(camOff.z / 6.2, -1, 1) * FOL_Z, shx, shz, sway);
@@ -6256,6 +6599,16 @@ window.__M = {
       best[i] = { t: +t.toFixed(2), g: gm ? (kind === 2 ? 0 : gm) : 0, s: 2000 + i * 41 };
     }
     buildMenu();
+  },
+  /* build every board once and report anything that throws — the regression test
+     for "did round N break an old board" */
+  sweep: () => {
+    let err = 0;
+    for (let i = 0; i < LEVELS.length; i++) {
+      try { startLevel(i); } catch (e) { err++; console.error("BOARD " + (i + 1) + ": " + e.message); }
+    }
+    startLevel(0);
+    return LEVELS.length + " boards, " + err + " errors";
   },
   tp: (x, z) => { for (const b of balls) { b.x = x; b.z = z; b.vx = 0; b.vz = 0; } },
   info: () => ({
