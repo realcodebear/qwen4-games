@@ -1,5 +1,65 @@
 # golf — NOTES
 
+## Iteration 24 (R21 — BUGS, CONTROLS, CAMERA, GAME FEEL)
+
+Brief for this round: bugs / controls / camera / feel — it has to answer in the first ten seconds.
+I shot the menu, TEE OFF, a live aim, two real putts, the rest framing, holes 9 and 16, and the
+re-shoot of hole 1 after every edit. Zero console errors in every state. ~28 minutes, so the round
+is deliberately narrow: four systems touched, everything else left alone.
+
+### The 10 problems I could see at the start of this round
+1. **The ball was a grey pebble.** The pink/cyan marks were 8 px hairlines on a 256 px map, so at
+   the 45-55 px the ball actually occupies they averaged out to "slightly warm grey". The one
+   object the eye must never lose was the least readable thing on the course (open since R20 #5).
+2. **After one second of rest the frame stopped saying "your turn".** The ready ring popped for
+   1 s and then went to opacity 0 forever; from then until you grabbed, nothing at the ball
+   indicated a putt was available. On hole 1 that is the whole first-ten-seconds problem.
+3. **The cup beacon read as a grey pole through the top of the frame** (open since R20 #6): a flat
+   additive cylinder with hard top and bottom edges, drawn at full strength at any distance.
+4. **The menu footer was a run-on sentence** ("ROUND — 12 holes against par. | SHARD RUSH — …")
+   that wrapped to two lines under the buttons, and it still said 12 holes in an 18-hole game.
+5. **Composition: the left third of a wide hole is empty regolith** (open since R17, third round
+   running). R20 fixed the *brightness*; the *density* near the course is still missing.
+6. **The camera floor of 6.2 m is very tight.** On a short approach the near wall, the pylon and
+   the bunker fill the frame and the ball ends up in a corner; you lose the read on the lane.
+7. **HUD duplication**: `MOON PTS 1,840 +1,840 LIVE` says the same number twice, and the 18 pips
+   are identical dots that carry no information until a hole is finished.
+8. **Floating messages sit at `top:136px`, dead centre**, i.e. over the Earth and often over the
+   pin on the first putt of a hole (open since R20 #8).
+9. **No speed feedback while the ball travels.** Dust puffs and a trail exist, but nothing sells
+   8 m/s: no streaks, no exposure change, no roll pitch change with speed.
+10. **Difficulty of 16-18 is still unverified end to end** (open since R20 #4) and the gust fan
+    pods still have no colliders (open since R18 #3).
+
+### What changed
+- **THE BALL HAS A LIVERY NOW.** Bands 8 px → 46 px pink / 26 px cyan, opaque, base #fffdf8,
+  emissive 0x223044@0.5 → 0x5a6a86@0.55. At 45 px the ball is unmistakably a marked golf ball on
+  mint turf, pale regolith and in shadow. Verified on holes 1, 9 and 16.
+- **THE "YOUR TURN" CUE NEVER STOPS.** After the 1 s pop the ring settles into a slow breathing
+  pulse (0.10-0.23 alpha, 1.04-1.17 scale) for as long as the ball is at rest, and drops the
+  instant you press. The frame now always tells you a putt is available.
+- **THE BEACON IS LIGHT, NOT GEOMETRY.** 3.2 m flat cylinder → 2.5 m plume with a gradient alpha
+  ramp that is gone before the sky, plus `updatePinShaft()` fading it with camera distance
+  (0.18×-1×, full fade by 22 m). It no longer cuts the top of the frame on a long hole.
+- **Menu footer rewritten** as two labelled facts on one line; "12 holes" → 18.
+
+### Still weak (honest — the next round starts here)
+1. **Composition is STILL the #1 gap** (open since R17). The dead space is the 15-120 m annulus
+   between the course and the horizon: every prop goes through `sceneryGround()`, which clamps
+   `t` to 18-120 m, so nothing ever stands in the middle ground. The fix is a mid-ground band
+   (boulders, crater rims, dust devils, a derelict lander) at 12-40 m, or a tighter default fit.
+2. **Camera floor 6.2 m is too tight** on short approaches — the frame fills with the near wall.
+   A 7.4 m floor plus a slightly higher pitch on short gaps would keep the lane readable.
+3. **No travel-speed feedback** (#9 above): add speed streaks / a little exposure lift / roll
+   pitch that tracks speed. This is the cheapest remaining "satisfying" win.
+4. **Floating messages still land over the world centre** (#8).
+5. **HUD duplication and the inert 18-pip row** (#7).
+6. **Gust fan pods still have no colliders** (R18) and **16-18 are still untested end to end**.
+7. **No daily seed / adaptive difficulty**; "one more try" is carried only by localStorage.
+8. **The menu Earth is dimmer than in play** and the haze cylinder still cuts its base (R18).
+9. **End-card RANK box is still a third of the panel**; the table wants more room.
+10. **Floating text is still DOM** and can collide with HUD panels.
+
 ## Iteration 23 (R20 — FULL PLAYTHROUGH POLISH: THE WORLD STOPPED BEING A VOID)
 
 This round's brief was playthrough polish: start screen → win/lose → restart, zero console errors,
