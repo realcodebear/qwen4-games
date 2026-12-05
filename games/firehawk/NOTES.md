@@ -7,90 +7,92 @@ Loop: see a blaze (flame + smoke column + HUD marker) -> fly it -> hover and SOP
 several seconds -> manage the tank -> chain blazes for a combo -> beat your bonus objectives.
 
 ## Structure
-13 missions + an ENDLESS mode (level-select cards with stars, best score, mechanic chips,
-3 stars + localStorage, `#all` unlocks, the endless card is always open) + a **WATCH
-AUTOPILOT** demo (menu button, or `#bot`; any key hands the stick back). Start -> select ->
-play -> win/lose panel with rank. ESC pause, R restart, M mute.
+13 missions + ENDLESS (Night Siege) + a WATCH AUTOPILOT demo. Level-select cards with stars,
+best score, mechanic chips, 3 stars + localStorage, `#all` unlocks. ESC pause, R restart, M mute.
 
-## Rounds 1-7 (summary)
-- **R1** flight model + chase camera rewritten; fires, rooftop collision, water jet + reticle,
-  street furniture, HUD. **R2** art direction: dusk palette, real asphalt/facade/roof textures,
-  instanced traffic, richer HUD.
-- **R3** tactical minimap, burning cars, winch rescues, gas cylinders, fire spread, hull
-  damage, 3 missions + ENDLESS. **R4** water jet rebuilt, results screen with rank/stars,
-  bonus objectives, marker de-stacking, FIRE SURGES.
-- **R5** balance pass, water economy, facade tints, autopilot as a test harness.
-- **R6** blaze billboards, point-size clamp, camera reframe applied, city contrast, attract shot.
-- **R7** art direction / lighting: road tile rewritten (no more grid), fog re-picked as real
-  dusk aerial perspective, asphalt albedo lifted, blazes got an incandescent heart + a tall
-  PLUME card, moving traffic, lamp light pools, minimap rewritten, start screen rewritten.
+## Rounds 1-9 (summary)
+- **R1** flight model + chase camera, fires, rooftop collision, water jet, HUD.
+  **R2** dusk art direction, real asphalt/facade/roof textures, instanced traffic.
+  **R3** minimap, burning cars, winch rescues, gas cylinders, fire spread, hull damage.
+  **R4** water jet rebuilt, results screen, bonus objectives, marker de-stacking, FIRE SURGES.
+  **R5** balance + water economy, autopilot as a test harness. **R6** blaze billboards, camera
+  reframe. **R7** lighting/fog pass, incandescent fire heart, PLUME card, road tile rewrite.
+  **R8** building COLLAPSE (whole tower comes down + rubble field), the WATER TENDER refill
+  route, EMBER STORMS, 2 more missions, mission cards with mechanic chips, wider jet.
+  **R9** polish round (tension beat on the last building, smoke tuning, HUD cleanup).
 
-## Round 8 (this round) — focus: NEW CONTENT
+## Round 10 (this round) — focus: full playthrough polish
 ### The 10 worst problems found by playing it
-1. **A LOST BUILDING JUST DISAPPEARED.** `buildingBurns()` swapped in a charred material and
-   hid the roof. The tower you had been fighting for stayed standing forever, so losing a
-   building was a number going down, not an event. Nothing in the city ever changed.
-2. **NO WATER ECONOMY, ONLY A WAIT.** The tank trickled back at 6.2%/s wherever you hovered.
-   There was no reason to ever leave a blaze, no map to plan around, no decision.
-3. **NO ESCALATION BEYOND ONE BLAZE.** A surge spawned a single fire near you and the mission
-   settled into a routine. Nothing ever made you re-read the whole map.
-4. **THE MISSION CARDS SAID "locked".** Fourteen missions and the select screen told you
-   nothing about what any of them were or what you were unlocking (flagged in R7, still not done).
-5. **CHARRED / RUBBLE ALBEDO WAS BLACK.** CHARTEX is ~0.02 linear; multiplied into anything at
-   ground level it rendered as a hole in the tarmac.
-6. **THE WATER JET WAS A HAIRLINE** (0.7 radius) — you could only see it if you were already
-   looking for it. (Flagged in R7.)
-7. **DUST READ AS PALE BALLS.** Collapse/douse puffs were few and big, so they hung over the
-   roof as discrete white spheres instead of a mass.
-8. **THE FIRST MISSIONS HAD NO STAKES.** Nothing could hurt you except fire; the airframe,
-   the tank and the buildings were three unrelated bars.
-9. **THE END SCREEN LISTED NUMBERS.** No sense of what the city looked like afterwards.
-10. **THE TENDER/CITY EDGE WAS UNMARKED.** You could not see the map's landmarks from altitude.
+1. **THE GAME WAS UNWINNABLE.** `heat += grow*dt*(1+heat*3.5)` meant a blaze nobody visited
+   killed its tower in **23 seconds** (measured: 3 buildings gone in 45 s of idling on mission
+   4, and the fire was only 40% "grown"). The comment above the line claimed ~1/grow seconds;
+   the acceleration term had been forgotten from that estimate. No player can reach 5-9 blazes
+   in half a minute, so every mission was a loss no matter how well it was flown. This was
+   almost certainly the reason the game never felt good.
+2. **THE CITY WAS ONE FLAT PINK-BROWN FIELD.** Fog near was 105 m, so at cruise altitude the
+   whole play area was inside the haze; tarmac and pavement were the same warm hue; and every
+   facade in the city was `setHSL(warm, .3-.5, .8-.96)` — one tan mass. Flagged in R7, R8, R9.
+3. **GREY RECTANGLES AND WHITE BALLOONS.** The smoke shell/plume shaders let the noise term
+   push alpha to 1 at the card border, so every blaze hung a hard-edged grey rectangle off its
+   base; and 4-5 m steam puffs at 25 m still clamped to a fully opaque 60 px disc — a white
+   balloon parked next to the heli.
+4. **THE HINT BOX SAT DEAD CENTRE** (bottom:158px) on top of the reticle and the fire you were
+   aiming at, for the first 7 seconds of every mission.
+5. **MARKER SPAM.** 9 fires = 9 diamonds clamped to the right edge in a stacked, unreadable
+   column; the fire that was actually about to take a tower down had no priority.
+6. **THE RESULTS SCREEN WAS RAW TEXT OVER A SKYLINE.** No panel, half the rows unreadable, the
+   stars appeared as a static label, and the orbit camera sat 26 m out at 9 m up — inside a
+   tower half the time, framing nothing but facade.
+7. **ALERTS FIRED DEAD CENTRE** (top:50%) over the fire you were fighting.
+8. **WRONG COPY EVERYWHERE.** The start screen said "12 missions" (there are 13 + endless).
+9. **NO COLOUR GRADE.** ACES + bloom only: no shadow depth, no highlight separation, no
+   vignette, so dusk and night looked the same. Flagged in R7, R8, R9.
+10. **THE WIN HAD NO AFTERMATH.** Confetti fired 6 bursts in the first second, around a heli
+    the camera was no longer looking at, and the panel opened over a dead frame.
 
 ### What I changed
-- **NEW: BUILDINGS COLLAPSE.** Every lost tower now physically comes down: the whole slab
-  (body, setback, crown, clutter — tracked per building in `B.parts`) sags on a smoothstep
-  over 1.9 s, throws a low dark dust wall + debris + two shockwaves, and is replaced by an
-  instanced field of broken concrete slabs on a blackened scar decal. It hurts: debris within
-  the footprint shoves the heli and costs airframe. Rubble lowers `B.h` to 1.9 m so you can
-  fly over the lot. New `RUBTEX` broken-concrete albedo (problem 5) and `scarGeo`/`scarMat`.
-- **NEW: THE WATER TENDER.** A modelled fire engine (body, cab, glass, ladder, wheels,
-  flashing red/blue light bar) parks at the intersection furthest from the fires, with a
-  ground halo, a faint marker column, a pulsing ring, a **blue droplet on the minimap** and a
-  screen marker that only appears when the tank drops under 55%. Hover low over it and the
-  tank fills at 34%/s (5x the on-the-wing trickle); the water bar turns cyan and reads
-  REFILLING. The autopilot flies home to it when dry. This turns every mission into a route.
-- **NEW: EMBER STORMS.** Missions 12 and 13 (and only those) get two storm events: three
-  spot fires ignite across the city at once, a wind-driven rain of embers falls for 6 s, and
-  an EMBER STORM banner goes up. It punishes tunnel vision.
-- **NEW: 2 MISSIONS** — 12 *Ember Storm* (7x6, 8 fires + 4 car fires, 4.8 m/s wind, storms)
-  and 13 *Inferno* (8x7 = the biggest city, 10 fires, cars, 3 rescues, gas cylinders, rain,
-  5 m/s wind, storms). 13 missions + endless.
-- **Mission cards rewritten**: every card now shows up to three mechanic chips
-  (STORM / SPREAD / GAS CYL / RESCUE / CAR FIRES / RAIN / HIGH WIND / SURGES / WAVES) and a
-  locked card says *beat mission N to unlock*. The grid was re-fitted (6 per row, tighter
-  cards, scrollable screens) so all 14 fit on one screen.
-- **Water jet widened** (radius 0.7 -> 1.0-1.35, splash fan 0.8 -> 1.25-1.55) so the stream
-  reads at working distance.
-- **Dust re-tuned**: 130 small dark puffs instead of 70 big pale ones.
-- **Autopilot** now targets the tender when the tank is under 22%.
+- **BALANCE REBUILT (problem 1).** New `GROW = 0.42` scale and the runaway term cut from
+  `1+heat*3.5` to `1+heat*1.6`. A neglected blaze now takes ~120 s (mission 1) to ~70 s
+  (mission 13) to bring its tower down. Verified: 50 s of idling on mission 4 now loses
+  **0** buildings (was 3), and the autopilot wins mission 1 with 3/3 buildings and 75 s left.
+- **ART PASS (problems 2, 9).** Fog pushed from `105/400` to `190/690` so the near and mid
+  city keeps its contrast and only the skyline dissolves. Tarmac darkened and cooled
+  (`#4d4640` -> `#33302f`, ground tint `0xb8b0a8` -> `0x9c9ea6`) against the pale concrete
+  lots, so the street grid finally reads from altitude. Facade albedo lifted from #56-#8a to
+  #8d-#ca (real concrete values) and every tower now picks one of nine facade families
+  (`TONES`: pale concrete, cool greys, brick, sandstone, blue glass, soot) instead of one tan.
+  New **colour-grade ShaderPass** before tone mapping: lift/gamma/gain, warm-highlight /
+  cool-shadow split, saturation, vignette.
+- **SMOKE FIXED (problem 3).** Hard border fade added to the shell and plume shaders
+  (`f *= smoothstep(1.0,0.6,cx)`), the near-camera particle fade widened from 20 m to 34 m,
+  and the dousing steam went from 54 puffs/second of 3-4 m white balls to 26/s of small cool
+  grey ones.
+- **HINT + ALERTS MOVED (problems 4, 7).** The hint is a slim one-line strip above the water
+  bar; alerts fire in a strip under the score panel. Neither covers the action any more.
+- **MARKERS (problem 5).** Capped to the 3 nearest blazes, with critical blazes (heat > 0.72),
+  rescues and the tender always getting through; candidates now sort critical-first.
+- **RESULTS SCREEN (problems 6, 10).** Everything sits on a dark glass **card** with a warm rim
+  and an entrance animation; stars pop in one at a time (`starsHtml`); the camera climbs to a
+  wide three-quarter orbit of the CITY (not the heli) so the after-action shot is the city you
+  saved; the win keeps dropping confetti over the heli while the panel is open.
+- **COPY (problem 8).** "13 missions + bonus mode".
 
 ### Still weak (start the next round here)
-- **The city floor is still one flat brown field from cruise altitude.** Flagged in R7 and
-  not fixed: no block-level tonal variety, no pavement contrast, the street grid is still
-  illegible above ~120 m. This is the single biggest remaining art problem.
-- **Collapse is not yet in the endless mode's rhythm** and there is no "last building"
-  tension; losing 3 is still an abrupt fail with no warning beat.
-- **The tender is only a refill.** It has no second life (no hose winch, no crew, no
-  objective to defend it).
-- **Ember storms are a scripted timer.** They never react to how well you are doing, and
-  they do not touch the street fires or the gas cylinders.
-- **No colour grade** (lift/gamma/gain), no heat shimmer over a blaze, no bloom on the fire
-  beyond UnrealBloom's default. Flagged in R7, still open.
-- **Smoke particles still do not collide or billow**; the plume card carries the read.
-- **The results screen is still a list of numbers** over an orbiting camera that can end up
-  inside a tower. No celebratory VFX beyond confetti, no replay of the night.
-- **Difficulty is still measured with the perfect autopilot.** Mission 13 was tuned down from
-  a brutal first pass on one bot run; that is one data point, not balance.
-- **No music**, and the mission hints are still three lines of text at the bottom.
-- **No camera occlusion** for setbacks at low altitude. Flagged in R6 and R7, still open.
+- **Difficulty is still only verified with the autopilot on mission 1.** I re-tuned GROW from
+  an idle run and one bot win, but missions 2-13 have never been played through end to end
+  this round. Missions 3+ (spread) and 12-13 (storms) may now be too EASY, or the spread
+  cascade may still be too fast — that needs a real playthrough pass, mission by mission.
+- **The buildings are still darker than a sunset should allow.** The facade lift helped, but
+  shadow-side towers read as night. The sun direction is fixed at one corner; there is no
+  per-face warm bounce and no ambient occlusion, so the city lacks depth between towers.
+- **No camera occlusion** for setbacks at low altitude (open since R6) and the heli can still
+  be half-clipped by the frame edge at spawn.
+- **The water jet is still a smooth translucent cone** with no droplet structure, no impact
+  decal and no audible-visual "hit" difference between a roof miss and a dead-centre soak.
+- **Smoke still does not collide or billow**; the plume card carries the read, and at night
+  the columns are thin.
+- **The tender is only a refill** (no hose winch, no crew, nothing to defend) and ember storms
+  are still a scripted timer that never reacts to how you are doing.
+- **No music**, and the mission hints are still text strips. No heat shimmer over a blaze.
+- **No "night report" on the lose screen** — it still lists numbers rather than showing what
+  the city looks like afterwards (the new camera helps, the panel does not).
