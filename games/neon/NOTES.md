@@ -1,83 +1,117 @@
 # Neon Drift - iteration notes
 
-## Round 10 - full playthrough polish, and the car is finally a car
+## Round 12 - art direction pass: the car finally reads, and the world stops being pink mush
 
-Focus: menu -> play -> lose/win -> restart, zero console errors, steady 60 fps,
-every rough edge. Biggest change: **the hero car was rebuilt from scratch.**
+Focus: lighting, materials, colour, composition. Nothing placeholder-looking.
 
-### The 10 worst problems seen (11 screenshots)
+### Older rounds, condensed
+* **R5-R9** - the long fight with the hero car. Nine rounds of light and
+  material tuning on a rounded 10-point loft: it could never read as a shape
+  because a soft ring has no corners. Fixed the inverted winding, killed the
+  EdgesGeometry wireframe, removed the fat rim shells. Also: rebuilt the
+  engine trails (strip -> instanced quads -> real ribbon), rebalanced the
+  5-light rig into a 3-point setup, added sector palettes, badges, combo,
+  shield/overdrive pickups, phase walls, ramps, head-on traffic, drones.
+* **R10** - rebuilt the car as an angular 12-point wedge (flat belly, hard
+  chine, flat deck), deleted ~20 lump-like box parts, added a rear wing and
+  canards. Fixed the boost grade wash (+vec3(.02,.26,.40) -> a tight edge
+  lift), the FOV kick that shrank the car, streaks crossing the skyline, the
+  white tail smear and the invisible canopy.
 
-1. **THE CAR WAS STILL A BLOB** (open since R5). Nine rounds of light and
-   material tuning could not fix a shape with no corners: a rounded 10-point
-   loft gives a smooth gradient under any light, so it read as pink clay.
-2. **~20 small box parts on the hull** (haunches, vents, a deck scoop, a centre
-   spine, two fins). None read as detail from the chase camera; together they
-   were the lumps.
-3. **The fat rim shells.** `carRim` at scale 1.055/1.12 on a 0.5 m tall hull is
-   a 6 cm dark halo all the way round - it dissolved the silhouette.
-4. **BOOST WAS A COLOUR BUG.** The grade lift was `+vec3(.02,.26,.40)` from
-   r 0.28 plus a 0.85-opacity cyan CSS vignette: the entire frame went flat
-   teal. The single biggest juice moment looked broken.
-5. **BOOST SHRANK THE CAR.** +22 deg FOV and +2.0 m of pull-back together made
-   the hero asset a pebble exactly when you wanted to see it.
-6. **SPEED STREAKS STILL CROSSED THE SKYLINE.** At lens height they drew long
-   wires across the towers (the R9 "fix" only shortened them).
-7. **THE TAIL BLOOMED INTO A WHITE SMEAR.** Flames + plume + tail bar were
-   bright enough that bloom erased every bit of tail detail.
-8. **THE CANOPY WAS INVISIBLE.** At emissive 0.55 on a dark deck the cockpit
-   read as nothing; the top of the car was one flat shape.
-9. **MENU CROPPED THE HERO CAR** (open since R7) - half of it below the bottom
-   edge, bottom-right.
-10. **SECTOR 1 STILL OPENS EMPTY.** 160 m in, nothing on screen but one gate
-    200 m out and no orbs. First 10 seconds have nothing to steer for.
+### The 10 worst problems at the start of R12 (18 screenshots)
+
+1. **THE CAR WAS A PINK SLAB.** Not a metaphor - literally. The env map had a
+   hot magenta horizon band at v .53; a low chase camera reflects the horizon
+   off every upward-facing panel, so the deck, the haunches and the tail were
+   painted flat hot pink. Six rounds of "the car is pink clay" were this one
+   texture stop.
+2. **THE CAMERA LOOKED DOWN ON THE CAR.** At 2.34 m over a 0.41 m tall car you
+   saw only the deck - a featureless plane. The car had no silhouette to read.
+3. **THE CAR WAS TOO FLAT AND TOO LONG.** 6.4 m long x 1.94 wide x 0.71 tall.
+   A 9:1 length-to-height ratio is a floor mat, not a car.
+4. **NO TOP LIGHT.** The chase camera only ever sees the deck and the tail and
+   there was no light coming from above, so both were a single flat value.
+5. **THE DECK HAD NO VALUE BREAK** (open since R10) - one huge dark plane.
+6. **THE TAIL WAS THREE DETACHED DASHES** at different heights on a black
+   panel. Read as broken indicators, not a light bar.
+7. **THE WING STRUTS WERE A GOAL MOUTH.** Two posts inboard at +-0.48 with a
+   thin wire blade above them.
+8. **THE ROAD WAS FLAT PAINT** (open since R9) - one purple value, no wet
+   reflection, so the neon lines had nothing to sit on.
+9. **A LONE "L" IN THE BOTTOM-LEFT CORNER.** The four HUD corner brackets were
+   half-hidden behind the score/velocity panels; only the bottom-left one was
+   ever visible, and it looked exactly like a debug artifact.
+10. **THE SUN COLUMN TURNED THE ROAD RED.** A first attempt at a wet-sun
+    reflection used a wide Gaussian at 0.085 - five times the blue channel of
+    the tarmac. The carriageway became a red carpet.
 
 ### What changed
 
-**CAR REBUILD (1, 2, 3).** New angular 12-point cross-section: flat belly, a
-hard chine at the widest point, a chamfer up to a genuinely flat deck - so
-`flatShading` produces real facets. Sections are LONGER (6.0 m), WIDER (1.94 m)
-and much FLATTER (deck top 0.41 vs the old 0.56), with a BLUNT tail (w 0.80,
-was 0.58) so the rear plants in frame. All ~20 box parts deleted. Added what
-actually reads from behind: a **rear wing** (blade + two struts + two
-endplates with magenta top edges) and two low **canards** at the nose. Rim
-shells tightened to 1.030/1.052. Result: the car reads as a low wedge with a
-cockpit and a wing instead of a loaf.
+**CAR (1-7).** Proportions rewritten: 5.06 m long, 1.96 wide, **0.81 tall**
+(deck 0.49 vs 0.41) - a real car height. New ring section with a tumblehome
+(deck attaches at 0.80 w, not 0.985). **New two-tone paint**: `plateMat`
+(light periwinkle 0xa9b4f5) deck plate + shoulder blisters over a mid-slate
+hull (0x6b78cc), so the top of the car has structure without relying on the
+neon chine lines. Tail rebuilt as **one full-width cyan bar over one magenta
+bar** on a lighter recessed panel. Wing: blade 1.58 x 0.50 chord, struts moved
+out to the blade ENDS at +-0.66, magenta endplate edges. Canopy raised and
+widened so it clears the wing line.
 
-**BOOST REBUILT (4, 5, 6, 7).** Grade lift down to `+vec3(.010,.13,.24)` from
-r 0.46, uBoost 0.85 -> 0.42, CSS vignette 0.85 -> 0.50 with its hole widened
-to 52%. FOV kick 22 -> 12 deg, camera pull-back 2.0 -> 0.85 m. Streaks moved
-outboard (|x| 7-14) and DOWN to road level, boost length multiplier 2.1 -> 1.7.
-Flame/plume/tail-bar opacity roughly halved. A boost now reads as speed beside
-the car with the car still legible.
+**LIGHT + ENV (1, 4).** Env map horizon band moved DOWN under the horizon and
+made cool/narrow; a bright cool softbox strip added at the top where the deck
+actually reflects. Pink kick light 0.55 -> 0.30, back light 0.42 -> 0.30,
+hemisphere 0.30 -> 0.22, cyan rim up to 1.95, and a new **`topLight`**
+(0xcfe8ff, 1.85) straight down from behind-above.
 
-**CANOPY (8).** `emissive 0x35b4ee` at 0.80 and a brighter cockpit glow quad -
-it is now the brightest thing on the hull, which is what makes the top of the
-car read.
+**CAMERA (2).** `CAM_Z` 7.55 -> 8.05, eye height 2.34 -> **3.20**, look target
+lowered. It is now a proper hang-on view: you see the deck, the canopy, the
+wing and 90 m of road.
 
-**MENU FRAMING (9).** Menu camera pulls back 6.4 m instead of 4.6 and rises
-1.05 m, and the sideways slide is -3.3 instead of -4.2.
+**ROAD (8, 10).** Wet-asphalt terms added but kept dim so the lane lines stay
+the brightest thing on the surface: a mirrored sun column (narrow, 0.03-0.06),
+cool vertical smears under every lane divider, and a slow horizontal wet
+shimmer. Base tarmac raised slightly and shifted cooler.
+
+**HUD (9).** The four corner brackets are now a full-width **canopy frame**: a
+magenta hairline at the top edge and a cyan one at the bottom, both fading out
+at the sides. Banner moved from 21% to 27% so it stops colliding with the
+threat strip.
+
+**MENU.** Attract camera pull-back 6.4 -> 4.6 and the sideways slide -3.3 ->
+-1.7. The hero car is now fully in frame under the panel instead of being
+cropped by the bottom-right corner (open since R7).
+
+**SPEED STREAKS.** The R10 camera change had pushed the whole annulus out of
+frame - boost had *no* streaks. Moved inboard (6.2-12) and up, longer.
+
+**TRAILS.** Width 0.15 -> 0.085, growth 0.30 -> 0.16, brightness 1.85 -> 1.25,
+anchored at +-0.54 (the actual exhausts) instead of +-0.28, so they stopped
+being two laser tripwires wider than the car.
 
 ### Verified
-Zero console errors on: menu, launch, lane change, jump, boost, sector 1 to
-160 m, autopilot run, sector 10 (gate chain + orb line), pause, forced death,
-game-over panel, Space-restart, forced win + "Sector Cleared" panel with
-badges and New Record.
+Zero console errors on: menu, launch, lane change left/right, jump, boost at
+144 km/h, 160 m of sector 1, and 18 screenshots across the round.
 
 ### Still weak - start here next round
 
-* **SECTOR 1 OPENS EMPTY (10).** Still the biggest gameplay problem. The first
-  150 m of every sector should already have something in it; verify with a
-  screenshot at travel 60 m, not 300 m.
-* **The car is better but not beautiful.** The deck is a large flat dark plane;
-  it needs a value break (a lighter deck plate or a stronger top light) so the
-  shoulder line reads without relying on the neon chine lines.
-* **The rear wing is thin** - at speed it is a wire. It wants more chord.
-* **Menu still crowds the car** into the bottom-right corner; a proper attract
-  camera (car centred lower-left, panel nudged up) would be better.
-* **The road is still a flat slab** and is not palette-driven (open since R9).
-* **Threat strip tells you WHERE, not WHAT** (open since R9).
-* **No screen-space warning** for head-on traffic or a drone lock (R9).
-* **The test autopilot is weak** on sectors 7/10 - still the main verification
+* **THE CAR IS READABLE BUT STILL BOXY.** The tail is a flat slab and the nose
+  is never seen. It needs a tapered tail (the blunt tail plants in frame but
+  kills the silhouette) and the nose/splitter should be visible in the menu
+  three-quarter view.
+* **The wing endplates are chunky blocks** at speed; they want to be thinner.
+* **THE OFF-ROAD GRID IS STILL BRIGHTER THAN THE ROAD** on the left, so the
+  eye goes to the wrong place. The grid should be a dark backing with the
+  road clearly the brightest band.
+* **Floating lamp heads.** The pole mesh is too thin to see, so the cyan lamp
+  bars appear to hover over the grid with nothing under them (open since R9).
+* **A dark teal triangle sits directly in front of the sun** (the mid ridge
+  layer) and reads as a rendering glitch rather than a mountain.
+* **Boost is still undercooked**: the streaks are back but there is no tunnel,
+  no chromatic pulse and no ground blur at the frame edges.
+* **The road still has no barriers.** The carriageway just ends in a bright
+  magenta line and then grid. Guard rails or a light wall would frame it.
+* **Sectors 6-8 still look alike** - the palettes differ but the geometry
+  doesn't, so "Blackout" is not visually distinct enough.
+* **Orbs are still worth too little** relative to distance at high combo (R9).
+* **The test autopilot is weak** on sectors 7/10 - still the verification
   bottleneck.
-* **Difficulty 6-8 is still a blur** of "the same nine threats, faster" (R9).
-* **Orbs are worth too little** relative to distance at high combo (R9).
