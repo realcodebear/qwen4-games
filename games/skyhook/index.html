@@ -28,7 +28,7 @@ pointer-events:none;z-index:6;opacity:0;color:#8ff5ff;text-shadow:0 3px 14px #00
 #hint{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);text-align:center;font-size:15px;pointer-events:none;z-index:5;display:none;
 background:rgba(20,9,32,.6);border:1px solid rgba(255,196,128,.22);border-radius:20px;padding:7px 20px;backdrop-filter:blur(4px);white-space:nowrap}
 #hint b{color:#ffd166}
-#prompt{position:fixed;bottom:92px;left:0;right:0;text-align:center;font-size:21px;font-weight:bold;pointer-events:none;z-index:6;display:none;letter-spacing:2.5px;text-transform:uppercase;
+#prompt{position:fixed;bottom:74px;left:0;right:0;text-align:center;font-size:16px;font-weight:bold;pointer-events:none;z-index:6;display:none;letter-spacing:2.5px;text-transform:uppercase;
 text-shadow:0 2px 10px #000,0 0 22px rgba(255,180,90,.55)}
 #prompt.hot{color:#fff;text-shadow:0 0 30px #fff,0 3px 14px #000;animation:pop .28s infinite alternate}
 @keyframes pop{to{transform:scale(1.09)}}
@@ -75,6 +75,14 @@ background:linear-gradient(rgba(24,52,86,.9),rgba(14,28,58,.92));border-color:rg
 .card .st{font-size:19px;letter-spacing:2px}
 .card .off{opacity:.22}
 .card .bt{font-size:12px;color:#c9b6e8;margin-top:3px}
+#skins{display:flex;gap:8px;justify-content:center;margin-bottom:16px;flex-wrap:wrap}
+.sk{pointer-events:auto;cursor:pointer;width:104px;padding:8px 6px;border-radius:12px;text-align:center;font-size:12px;letter-spacing:1px;
+background:rgba(40,22,62,.85);border:2px solid rgba(255,190,120,.28);color:#e8d8ff}
+.sk:hover{border-color:#ffd166}
+.sk i{display:block;width:26px;height:26px;border-radius:50%;margin:0 auto 5px;box-shadow:0 0 14px currentColor}
+.sk.on{border-color:#8ff5ff;background:rgba(20,60,80,.9);color:#fff}
+.sk.lk{opacity:.42;cursor:default}
+.sk small{display:block;font-size:10px;opacity:.75;margin-top:2px}
 #panel .stars{font-size:54px;letter-spacing:10px;margin:4px 0 12px;color:#ffd166;text-shadow:0 0 26px rgba(255,190,70,.9)}
 #panel .stars .off{color:rgba(255,255,255,.16);text-shadow:none}
 #panel .stats{font-size:17px;color:#ffd9b0;margin-bottom:20px;line-height:1.7;text-align:center}
@@ -93,10 +101,13 @@ text-shadow:0 3px 10px rgba(0,0,0,.8),0 0 22px currentColor;animation:ftp .4s ea
 <div id="prompt"></div><div id="mile"></div>
 <div id="ret"><div class="ln"></div></div><div id="cross"></div><div id="fl"></div>
 <div class="screen" id="start"><div class="box"><h1>SKYHOOK</h1><div class="sub">Grapple-swing across the floating isles to the golden beacon &mdash; before the sky runs out.</div>
-<button class="btn" id="playBtn">PLAY</button>
-<div class="sub" style="margin:20px 0 0;font-size:15px;opacity:.85">HOLD mouse = hook &amp; reel in &middot; RELEASE at the top of the swing = fly &middot; WASD + SPACE to move</div>
-<div class="sub" style="margin:10px 0 0;font-size:14px;color:#8ff5ff">10 SKIES + an ENDLESS SKY RUN &middot; land on gold pads, dodge the red storm wisps, ride the updrafts</div></div></div>
-<div class="screen hidden" id="select"><h1 style="font-size:42px">CHOOSE A SKY</h1><div id="cards"></div><button class="btn alt" id="backBtn">BACK (ESC)</button></div>
+<div style="display:flex;gap:10px;justify-content:center"><button class="btn" id="playBtn">PLAY</button><button class="btn alt hidden" id="contBtn">CONTINUE</button></div>
+<div class="sub" style="margin:14px 0 0;font-size:16px;color:#ffd166" id="progLine">&mdash;</div>
+<div class="sub" style="margin:12px 0 0;font-size:15px;opacity:.85"><b>HOLD</b> the mouse to hook a gold ring &middot; <b>RELEASE</b> at the bottom of the swing to fly &middot; WASD + SPACE</div>
+<div class="sub" style="margin:8px 0 0;font-size:14px;color:#8ff5ff">10 SKIES + an ENDLESS SKY RUN &middot; the dotted arc shows where you will land &middot; earn stars to unlock skins</div></div></div>
+<div class="screen hidden" id="select"><h1 style="font-size:42px">CHOOSE A SKY</h1><div id="cards"></div>
+<div class="rowlab" style="margin:2px 0 8px">SUITS &mdash; unlocked with stars</div><div id="skins"></div>
+<button class="btn alt" id="backBtn">BACK (ESC)</button></div>
 <div class="screen hidden" id="panel"><div class="box"><h1 id="pT" style="font-size:46px">&mdash;</h1><div class="stars" id="pS"></div><div class="stats" id="pSt"></div>
 <div style="display:flex;gap:10px;justify-content:center"><button class="btn" id="retryBtn">RETRY (R)</button><button class="btn" id="nextBtn">NEXT &#9166;</button><button class="btn alt" id="menuBtn">SKIES (ESC)</button></div></div></div>
 <script type="importmap">{"imports":{"three":"../../vendor/three.module.js","three/addons/":"../../vendor/addons/"}}</script>
@@ -112,10 +123,10 @@ const ALL=location.hash.includes('all');
 const tmpA=new THREE.Vector3(),tmpB=new THREE.Vector3(),tmpC=new THREE.Vector3();
 // ---------- save ----------
 const NLVL=10;
-let save={stars:new Array(NLVL).fill(0),best:new Array(NLVL).fill(0),run:0};
+let save={stars:new Array(NLVL).fill(0),best:new Array(NLVL).fill(0),run:0,skin:0};
 try{const s=JSON.parse(localStorage.getItem('skyhook_save'));
 if(s&&s.stars&&s.stars.length){save.stars=new Array(NLVL).fill(0);save.best=new Array(NLVL).fill(0);
-for(let i=0;i<NLVL;i++){save.stars[i]=+s.stars[i]||0;save.best[i]=+s.best[i]||0;}save.run=+s.run||0;}}catch(e){}
+for(let i=0;i<NLVL;i++){save.stars[i]=+s.stars[i]||0;save.best[i]=+s.best[i]||0;}save.run=+s.run||0;save.skin=+s.skin||0;}}catch(e){}
 const persist=()=>{try{localStorage.setItem('skyhook_save',JSON.stringify(save));}catch(e){}};
 // ---------- renderer / scene ----------
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
@@ -140,32 +151,35 @@ const gr=g.createRadialGradient(32,32,2,32,32,30);gr.addColorStop(0,'rgba(255,25
 g.fillStyle=gr;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(cv);})();
 const skyGroup=new THREE.Group();scene.add(skyGroup);
 // low sun always ahead (-Z) so the course always flies into the sunset
-const sunDir=new THREE.Vector3(-0.30,0.10,-1).normalize();
+// R5: the sun sits low and well off to the side instead of dead centre — the course and
+// the rings used to be silhouetted straight into a white blob.
+const sunDir=new THREE.Vector3(-0.66,0.055,-1).normalize();
 // R4: shader sky — a DEEP dusk. Dark indigo zenith, cold violet mid, a narrow warm
 // horizon only around the sun. The old flat pink gradient washed the whole frame.
 const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
-uniforms:{uSun:{value:sunDir},uT:{value:0},uHor:{value:new THREE.Vector3(0.062,0.024,0.070)}},
+uniforms:{uSun:{value:sunDir},uT:{value:0},
+ uHor:{value:new THREE.Vector3(0.062,0.024,0.070)},uCold:{value:new THREE.Vector3(0.010,0.007,0.026)},
+ uZen:{value:new THREE.Vector3(0.005,0.004,0.019)},uMid:{value:new THREE.Vector3(0.016,0.011,0.042)},
+ uSunC:{value:new THREE.Vector3(1.0,0.52,0.24)}},
 vertexShader:'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-fragmentShader:`varying vec3 vD;uniform vec3 uSun;uniform vec3 uHor;uniform float uT;
-float h21(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}
+fragmentShader:`varying vec3 vD;uniform vec3 uSun;uniform vec3 uHor;uniform vec3 uCold;
+uniform vec3 uZen;uniform vec3 uMid;uniform vec3 uSunC;uniform float uT;
 void main(){vec3 d=normalize(vD);float y=d.y;
-// NB: these are LINEAR values — the ACES tone map + sRGB output lift them a long way,
-// so they have to be very dark or the whole frame turns into lavender milk.
-vec3 zen=vec3(0.006,0.005,0.022);
-vec3 mid=vec3(0.020,0.013,0.055);
-vec3 hor=uHor;
-vec3 low=vec3(0.022,0.010,0.036);
-vec3 col=mix(hor,mid,smoothstep(-0.02,0.26,y));
-col=mix(col,zen,smoothstep(0.20,0.85,y));
-col=mix(col,low,smoothstep(0.0,-0.22,y));
-col=mix(col,vec3(0.008,0.004,0.018),smoothstep(-0.22,-0.85,y));
+// NB: LINEAR values — ACES + sRGB output lift them a long way, so keep them dark.
+// R5: the warm horizon colour is now mixed in ONLY on the sun azimuth, with a cold
+// violet horizon everywhere else. That kills the pink band that used to smear the
+// whole frame at eye level.
+float az=dot(normalize(vec3(d.x,0.0,d.z)+1e-5),normalize(vec3(uSun.x,0.0,uSun.z)));
+float aw=smoothstep(-0.15,0.98,az);aw*=aw;
+vec3 hor=mix(uCold,uHor,aw);
+vec3 col=mix(hor,uMid,smoothstep(-0.03,0.30,y));
+col=mix(col,uZen,smoothstep(0.16,0.80,y));
+col=mix(col,uCold*0.85,smoothstep(0.0,-0.20,y));
+col=mix(col,uCold*0.35,smoothstep(-0.20,-0.85,y));
 float sd=max(0.0,dot(d,uSun));
-col+=vec3(0.95,0.34,0.16)*pow(sd,26.0)*0.10;
-col+=vec3(1.00,0.58,0.30)*pow(sd,90.0)*0.28;
-col+=vec3(1.00,0.84,0.60)*pow(sd,520.0)*0.9;
-// thin warm ribbon hugging the horizon, only on the sun side
-float rib=pow(max(0.0,1.0-abs(y-0.010)*30.0),2.0)*smoothstep(-0.3,0.9,dot(normalize(vec3(d.x,0.0,d.z)),normalize(vec3(uSun.x,0.0,uSun.z))));
-col+=vec3(1.0,0.42,0.24)*rib*0.055;
+col+=uSunC*pow(sd,34.0)*0.085;
+col+=uSunC*pow(sd,150.0)*0.24;
+col+=vec3(1.0,0.86,0.66)*pow(sd,900.0)*1.15;
 gl_FragColor=vec4(col,1.0);}`});
 skyGroup.add(new THREE.Mesh(new THREE.SphereGeometry(1200,40,24),skyMat));
 // stars in the upper half
@@ -179,23 +193,24 @@ vertexShader:'attribute float aSize;varying float vS;void main(){vS=aSize;vec4 m
 fragmentShader:'varying float vS;void main(){float d=length(gl_PointCoord-0.5);if(d>0.5)discard;float a=smoothstep(0.5,0.0,d);gl_FragColor=vec4(1.0,0.94,0.86,a*0.85);}'})));}
 // low sun sprite + halo sitting on the shader sky's glow
 {const core=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xfff0c8,transparent:true,opacity:1,fog:false,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending}));
-core.position.copy(sunDir).multiplyScalar(900);core.scale.setScalar(34);skyGroup.add(core);
+core.position.copy(sunDir).multiplyScalar(900);core.scale.setScalar(19);skyGroup.add(core);
 const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xffa45f,transparent:true,opacity:.42,fog:false,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending}));
-halo.position.copy(sunDir).multiplyScalar(890);halo.scale.setScalar(150);halo.material.opacity=.12;skyGroup.add(halo);
-const band=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xff7a44,transparent:true,opacity:.10,fog:false,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending}));
-band.position.set(0,-30,-1000);band.scale.set(2200,300,1);skyGroup.add(band);}
+halo.position.copy(sunDir).multiplyScalar(890);halo.scale.setScalar(96);halo.material.opacity=.075;skyGroup.add(halo);}
 // ---------- lights: warm key ahead-left, cool fill behind ----------
-scene.add(new THREE.HemisphereLight(0xffb98a,0x1d1233,0.42));
-const sun=new THREE.DirectionalLight(0xffcf9e,2.6);
+// R5: the world was reading as a black hole under a bright sky. More ambient + fill.
+scene.add(new THREE.HemisphereLight(0xffc79a,0x2a1c46,0.85));
+const sun=new THREE.DirectionalLight(0xffcf9e,2.9);
 sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
 sun.shadow.camera.left=-42;sun.shadow.camera.right=42;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.camera.near=1;sun.shadow.camera.far=320;sun.shadow.bias=-0.0007;sun.shadow.normalBias=0.03;
 scene.add(sun);scene.add(sun.target);
-const fill=new THREE.DirectionalLight(0x86a8ff,0.75);fill.position.set(30,40,50);scene.add(fill);
-const rim=new THREE.DirectionalLight(0xff7fae,0.5);rim.position.set(-60,10,40);scene.add(rim);
+const fill=new THREE.DirectionalLight(0x9dbcff,1.15);fill.position.set(30,40,50);scene.add(fill);
+const rim=new THREE.DirectionalLight(0xff7fae,0.65);rim.position.set(-60,10,40);scene.add(rim);
 const clouds=[];
-for(let i=0;i<26;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:i%3===0?0x8a5f92:0x6b4a86,transparent:true,opacity:.10+Math.random()*.08,depthWrite:false}));
-const sc=60+Math.random()*130;s.scale.set(sc,sc*.26,1);
-s.position.set((Math.random()-.5)*800,-60-Math.random()*90,140-Math.random()*900);
+// R5: the old cloud sprites were big pale lavender smears sitting right at eye level and
+// they turned the mid-ground into milk. Now they are thin, dark, and far below the course.
+for(let i=0;i<22;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:i%3===0?0x5a3866:0x3e2752,transparent:true,opacity:.035+Math.random()*.03,depthWrite:false}));
+const sc=90+Math.random()*180;s.scale.set(sc,sc*.22,1);
+s.position.set((Math.random()-.5)*900,-120-Math.random()*110,160-Math.random()*900);
 s.userData.vx=(Math.random()-.5)*1.8;scene.add(s);clouds.push(s);}
 // ---------- particle pools ----------
 function makePool(n,additive){
@@ -207,7 +222,9 @@ geo.setAttribute('aSize',new THREE.BufferAttribute(siz,1));
 geo.setAttribute('aAlpha',new THREE.BufferAttribute(alp,1));
 const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,
 blending:additive?THREE.AdditiveBlending:THREE.NormalBlending,
-vertexShader:'attribute vec3 aColor;attribute float aSize;attribute float aAlpha;varying vec3 vC;varying float vA;void main(){vC=aColor;vA=aAlpha;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_PointSize=clamp(aSize*(68.0/-mv.z),1.2,30.0);gl_Position=projectionMatrix*mv;}',
+// R5: particles were huge additive blobs that swallowed the player whole (a PERFECT burst
+// was a wall of white). Smaller, tighter, less bloom.
+vertexShader:'attribute vec3 aColor;attribute float aSize;attribute float aAlpha;varying vec3 vC;varying float vA;void main(){vC=aColor;vA=aAlpha;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_PointSize=clamp(aSize*(34.0/-mv.z),1.0,13.0);gl_Position=projectionMatrix*mv;}',
 fragmentShader:'varying vec3 vC;varying float vA;void main(){float d=length(gl_PointCoord-0.5);if(d>0.5)discard;float a=vA*smoothstep(0.5,0.12,d);gl_FragColor=vec4(vC,a);}'});
 const pts=new THREE.Points(geo,mat);pts.frustumCulled=false;scene.add(pts);
 const P={n,head:0,pos,col,siz,alp,geo,vel:new Float32Array(n*3),life:new Float32Array(n),ttl:new Float32Array(n),grav:new Float32Array(n),drag:new Float32Array(n)};
@@ -292,11 +309,14 @@ function milestone(txt,col){const el=$('mile');el.textContent=txt;el.style.color
 el.style.transition='none';el.style.opacity=1;el.style.transform='scale(1.25)';
 setTimeout(()=>{el.style.transition='opacity .9s,transform .5s';el.style.opacity=0;el.style.transform='scale(1)';},120);}
 // ---------- R4: score ----------
-let scorePopT=0;
+let scorePopT=0,lastFT=0;
 function addScore(n,x,y,z,txt,col){if(n<=0)return;S.score+=n;
 const el=$('scoreC');el.textContent=Math.round(S.score);
 el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');
-if(txt)floatText(txt,x,y,z,col||'#ffd166');}
+// R5: throttle the floating numbers — a fast chain used to stack six "PERFECT!" lines on
+// top of each other and bury the screen.
+const now=performance.now()/1000;
+if(txt&&now-lastFT>0.30){lastFT=now;floatText(txt,x+(Math.random()-.5)*2,y+Math.random()*0.8,z,col||'#ffd166');}}
 // ---------- floating text / camera shake / hit-stop ----------
 const flPool=[];for(let i=0;i<10;i++){const el=document.createElement('div');el.className='ft';el.style.display='none';$('fl').appendChild(el);flPool.push({el,t:0,w:new THREE.Vector3()});}
 function floatText(txt,x,y,z,color){const f=flPool.find(f=>f.t<=0)||flPool[0];
@@ -419,7 +439,9 @@ float pulse=0.7+0.3*sin(uT*2.4-v*14.0);
 float band=0.72+0.28*sin(uT*1.3+v*26.0);
 vec3 c=mix(vec3(1.0,0.62,0.24),vec3(1.0,0.93,0.72),pulse);
 gl_FragColor=vec4(c,fade*(0.10+0.42*fres)*pulse*band);}`});
-const windMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,fog:false,
+// R5: the wind boxes were DoubleSide additive picket fences — flying through one covered the
+// whole screen in white bars. Now they are faint and only drawn from the far side.
+const windMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.BackSide,blending:THREE.AdditiveBlending,fog:false,
 uniforms:{uT:{value:0},uDir:{value:1}},
 vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
 fragmentShader:`uniform float uT;uniform float uDir;varying vec2 vUv;
@@ -432,31 +454,45 @@ float y=fract(vUv.y*3.0+off*2.0);
 float streak=smoothstep(0.022,0.0,abs(x-0.5)-0.008)*smoothstep(0.0,0.3,y)*smoothstep(1.0,0.7,y);
 a+=streak*(0.4+h(fi+7.0));}
 float edge=smoothstep(0.0,0.22,vUv.x)*smoothstep(1.0,0.78,vUv.x)*smoothstep(0.0,0.2,vUv.y)*smoothstep(1.0,0.8,vUv.y);
-gl_FragColor=vec4(0.82,0.93,1.0,a*0.085*edge);}`});
+gl_FragColor=vec4(0.82,0.93,1.0,a*0.030*edge);}`});
 // ---------- procedural colour helpers ----------
 const hash2=(a,b)=>{const s=Math.sin(a*127.1+b*311.7)*43758.5453;return s-Math.floor(s);};
 const mix3=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+const cpalMul=(a,k)=>[clamp(a[0]*k,0,1),clamp(a[1]*k,0,1),clamp(a[2]*k,0,1)];
 const C=h=>[(h>>16&255)/255,(h>>8&255)/255,(h&255)/255];
 const GRASS_A=C(0x54a03a),GRASS_B=C(0x8ed14e),GRASS_D=C(0x2b6027),DIRT=C(0x8d5533),ROCK_A=C(0x60395a),ROCK_B=C(0x251433);
 // R4: every sky has its own palette so the 10 levels stop looking like one level.
 // CPAL is what makeIsland actually reads; applyPal() swaps it per level.
 const CPAL={g1:GRASS_A,g2:GRASS_B,g3:GRASS_D,dir:DIRT,ra:ROCK_A,rb:ROCK_B,tr:C(0x33703f),tr2:C(0x47823a)};
+// R5: every sky now carries its OWN rock strata + sky gradient. Rock is built from `rock`
+// (light band) and `deep` (the dark tip) so no sky renders as a black hole any more.
+// zen/mid/hor/cold are LINEAR sky colours (kept very dark: ACES + sRGB lift them a lot).
 const SKYPAL=[
-{g:0x54a03a,gb:0x8ed14e,gd:0x2b6027,t:0x3c7a45,fog:0x35204e,sun:0xffcf9e,sky:0.062},
-{g:0x9c7a2c,gb:0xd6a94a,gd:0x5c4418,t:0x8a5a22,fog:0x3c2440,sun:0xffbe86,sky:0.070},
-{g:0x2f8f7e,gb:0x63c9a8,gd:0x17544c,t:0x1f6b64,fog:0x1f3350,sun:0xffd9a8,sky:0.052},
-{g:0x6f8fa8,gb:0xa8c4d4,gd:0x38505f,t:0x4a6a7e,fog:0x2b3352,sun:0xd8e6ff,sky:0.046},
-{g:0x7d8a3a,gb:0xa8b055,gd:0x414a1c,t:0x5e6a2a,fog:0x3d2436,sun:0xffc98a,sky:0.066},
-{g:0x9c3f86,gb:0xd06bb4,gd:0x4d1f45,t:0x7a2a68,fog:0x401c46,sun:0xffb0d8,sky:0.075},
-{g:0x7fc04a,gb:0xc0e878,gd:0x3d6a26,t:0xe0a8c8,fog:0x45284a,sun:0xffe0b0,sky:0.070},
-{g:0x7a6ac0,gb:0xb0a0e8,gd:0x3a2f66,t:0x6a4a9c,fog:0x3a2456,sun:0xe0c8ff,sky:0.068},
-{g:0x4a6a7a,gb:0x7d9fae,gd:0x243842,t:0x35505e,fog:0x24304e,sun:0xbcd8ff,sky:0.042},
-{g:0x1f5f6a,gb:0x35c0c8,gd:0x0d2c34,t:0x1a8a92,fog:0x181436,sun:0x9fe8ff,sky:0.034}];
+{n:'EMBER DUSK',g:0x54a03a,gb:0x8ed14e,gd:0x2b6027,t:0x3c7a45,rock:0x8a5f7a,deep:0x2a1738,fog:0x2b1a42,sun:0xffcf9e,hor:0xff8a4a,cold:0x6a4a8e,zen:0x241a52,mid:0x3a2160},
+{n:'AUTUMN HOLLOW',g:0x9c7a2c,gb:0xd6a94a,gd:0x5c4418,t:0x8a5a22,rock:0x9a6a4a,deep:0x35201c,fog:0x33203a,sun:0xffbe86,hor:0xff9a4a,cold:0x8a5a9e,zen:0x2a1a3e,mid:0x4a2a48},
+{n:'JADE SHALLOWS',g:0x2f8f7e,gb:0x63c9a8,gd:0x17544c,t:0x1f6b64,rock:0x4f7f86,deep:0x152a38,fog:0x1c2c4a,sun:0xffd9a8,hor:0x66c8e0,zen:0x142046,mid:0x1e3a5e},
+{n:'FROST VEIL',g:0x6f8fa8,gb:0xa8c4d4,gd:0x38505f,t:0x4a6a7e,rock:0x8fa4bb,deep:0x2a3550,fog:0x28304e,sun:0xd8e6ff,hor:0x9fc4e8,zen:0x182244,mid:0x2a3a62},
+{n:'OLIVE ASH',g:0x7d8a3a,gb:0xa8b055,gd:0x414a1c,t:0x5e6a2a,rock:0x7a7a58,deep:0x2e2c22,fog:0x352a30,sun:0xffc98a,hor:0xd8a05a,zen:0x24203c,mid:0x3a3448},
+{n:'ORCHID ALIEN',g:0x9c3f86,gb:0xd06bb4,gd:0x4d1f45,t:0x7a2a68,rock:0xa85a92,deep:0x3a1440,fog:0x381a44,sun:0xffb0d8,hor:0xff6ab0,zen:0x2a1040,mid:0x4a1a56},
+{n:'BLOSSOM DRIFT',g:0x7fc04a,gb:0xc0e878,gd:0x3d6a26,t:0xe0a8c8,rock:0xa87a86,deep:0x3a2036,fog:0x3d2444,sun:0xffe0b0,hor:0xffb0c0,zen:0x26183c,mid:0x442a52},
+{n:'LAVENDER REACH',g:0x7a6ac0,gb:0xb0a0e8,gd:0x3a2f66,t:0x6a4a9c,rock:0x7a68b0,deep:0x251c46,fog:0x30224e,sun:0xe0c8ff,hor:0xb08ae8,zen:0x201444,mid:0x382a64},
+{n:'STORM GLASS',g:0x4a6a7a,gb:0x7d9fae,gd:0x243842,t:0x35505e,rock:0x6a7f92,deep:0x1e2a36,fog:0x222c46,sun:0xbcd8ff,hor:0x8aa8d0,zen:0x141c34,mid:0x24344e},
+{n:'CYRN VOID',g:0x1f5f6a,gb:0x35c0c8,gd:0x0d2c34,t:0x1a8a92,rock:0x3f8a96,deep:0x0e2028,fog:0x141a34,sun:0x9fe8ff,hor:0x4fd8e8,zen:0x0e1430,mid:0x182a48}];
+const lin=(h,k)=>{const c=C(h);return new THREE.Vector3(c[0]*k,c[1]*k,c[2]*k);};
 function applyPal(n){const p=SKYPAL[clamp(n,0,SKYPAL.length-1)];
 CPAL.g1=C(p.g);CPAL.g2=C(p.gb);CPAL.g3=C(p.gd);CPAL.dir=C(p.g).map((v,i)=>v*0.55+0.28);
-CPAL.ra=C(p.gd).map((v,i)=>v*0.5+p.fog%256/256*0.0);CPAL.rb=[0.05,0.025,0.075];CPAL.tr=C(p.t);CPAL.tr2=C(p.gb).map(v=>v*0.7);
+CPAL.ra=C(p.rock);CPAL.rb=C(p.deep);CPAL.tr=C(p.t);CPAL.tr2=C(p.gb).map(v=>v*0.7);
+// strata: 6 bands walking from the light rock down into the deep colour
+for(let i=0;i<STRATA.length;i++){const u=i/(STRATA.length-1);
+ // alternate light/dark bands so the rock reads as strata instead of one flat wash
+ const b=(i%2?1.16:0.82)*(1-u*0.22);
+ STRATA[i]=[clamp(CPAL.ra[0]*b,0,1),clamp(CPAL.ra[1]*b,0,1),clamp(CPAL.ra[2]*b,0,1)].map((v,k)=>v+(CPAL.rb[k]-v)*Math.pow(u,1.3));}
 scene.fog.color.setHex(p.fog);sun.color.setHex(p.sun);
-if(skyMat)skyMat.uniforms.uHor.value.set(p.sky,p.sky*0.42,p.sky*1.15);}
+if(skyMat){skyMat.uniforms.uHor.value.copy(lin(p.hor,0.085));
+ skyMat.uniforms.uCold.value.copy(lin(p.cold,0.030));
+ skyMat.uniforms.uZen.value.copy(lin(p.zen,0.075));
+ skyMat.uniforms.uMid.value.copy(lin(p.mid,0.11));
+ skyMat.uniforms.uSunC.value.copy(lin(p.hor,1.0).normalize().multiplyScalar(1));}}
 const RUST_A=C(0xc07038),RUST_B=C(0x5e2a18);
 const STRATA=[C(0x8a5670),C(0x5f3a5c),C(0x7a4a62),C(0x432a4c),C(0x6b4058),C(0x33203c)];
 function vcol(geo,fn){const p=geo.attributes.position;const c=new Float32Array(p.count*3);const v=new THREE.Vector3();
@@ -538,7 +574,7 @@ const cap=new THREE.Mesh(capG,crumble?MAT.crumble:MAT.island);cap.receiveShadow=
 // dirt lip
 const lipH=0.55;
 const lip=new THREE.Mesh(vcol(jitterRadial(new THREE.CylinderGeometry(r,r*0.96,lipH,seg,1,true),seed,0.03,3),
-(x,y)=>{const u=(y+lipH/2)/lipH;return mix3(crumble?RUST_A:C(0x7a4f34),crumble?RUST_B:DIRT,1-u*0.4);}),crumble?MAT.crumble:MAT.island);
+(x,y)=>{const u=(y+lipH/2)/lipH;return mix3(crumble?RUST_A:CPAL.dir,cpalMul(CPAL.dir,0.72),1-u*0.4);}),crumble?MAT.crumble:MAT.island);
 lip.position.y=-lipH/2;lip.castShadow=true;g.add(lip);
 // craggy body: dirt band then rock strata down to a point
 const bh=r*3.0,bTop=r*0.96;
@@ -554,11 +590,14 @@ else{
  // banded rock strata that darken toward the tip
  const band=clamp(Math.floor((u-0.2)/0.11),0,STRATA.length-1);
  let base=STRATA[band];
- if(u<0.2)c=mix3(DIRT,base,u/0.2);
+ if(u<0.2)c=mix3(CPAL.dir,base,u/0.2);
  else{const bf=(u-0.2)/0.11-band;
   base=mix3(base,STRATA[Math.min(STRATA.length-1,band+1)],clamp(bf-0.75,0,1)/0.25);
   c=base;}
- c=mix3(c,C(0xb08a9a),n*0.26*(1-u*0.7));
+ // sunlit rock face + shadowed crevices, both from this sky's own palette
+ const hl=clamp(CPAL.ra[0]*1.5+0.16,0,1);
+ c=mix3(c,[hl,clamp(CPAL.ra[1]*1.5+0.14,0,1),clamp(CPAL.ra[2]*1.4+0.14,0,1)],n*0.30*(1-u*0.65));
+ c=mix3(c,[CPAL.rb[0]*0.5,CPAL.rb[1]*0.5,CPAL.rb[2]*0.5],(1-n)*0.22);
  c=mix3(c,CPAL.rb,clamp((u-0.7)/0.3,0,1)*0.6);}
 if(crumble&&u>0.1&&u<0.16)c=[1,0.55,0.2];
 return c;});
@@ -637,18 +676,24 @@ const fl=new THREE.Mesh(new THREE.PlaneGeometry(1.3,0.8),MAT.cpRed);fl.position.
 g.add(pole,fl);S.cps.push({x,y:y+0.7,z,flag:fl,got:false});}
 g.position.set(x,y-0.7,z);world.add(g);
 S.isl.push({x,y,z,r,type,g,spin:g.userData.spin,state:0,t:0,vy:0});}
-// distant silhouetted isles for depth and scale (cheap, flat-coloured, no props)
-const farMat=new THREE.MeshBasicMaterial({color:0x301a48});
-const farMat2=new THREE.MeshBasicMaterial({color:0x3d2158});
-for(let i=0;i<11;i++){const rr=7+hash2(i,2)*12;const side=hash2(i,3)>0.5?1:-1;
-const g2=new THREE.Group();
-const lip=new THREE.Mesh(new THREE.CylinderGeometry(rr,rr*0.95,0.5,10),hash2(i,7)>0.5?farMat2:farMat);
-const bd=new THREE.Mesh(new THREE.CylinderGeometry(rr*0.95,rr*0.12,rr*2.1,10,1,true),hash2(i,7)>0.5?farMat:farMat2);
-bd.position.y=-0.25-rr*1.05;
-const tp=new THREE.Mesh(new THREE.ConeGeometry(rr*0.12,rr*0.8,7),farMat);tp.rotation.x=Math.PI;tp.position.y=-0.25-rr*2.1-rr*0.4;
-g2.add(lip,bd,tp);
-g2.position.set(side*(420+hash2(i,1)*520),-330+hash2(i,4)*150,-100-hash2(i,5)*1500);
-g2.scale.setScalar(2.2+hash2(i,6)*2.6);world.add(g2);}
+// distant silhouetted isles for depth and scale. R5: they used to be flat purple triangles
+// with no top, floating in the fog near the camera — they read as broken geometry. Now they
+// are proper little islands (grass cap + rock body) taken from the sky's own palette and
+// parked near the horizon line.
+const farMat=new THREE.MeshLambertMaterial({color:new THREE.Color().setRGB(CPAL.ra[0]*.5,CPAL.ra[1]*.5,CPAL.ra[2]*.5)});
+const farMat2=new THREE.MeshLambertMaterial({color:new THREE.Color().setRGB(CPAL.ra[0]*.72,CPAL.ra[1]*.72,CPAL.ra[2]*.72)});
+const farCap=new THREE.MeshLambertMaterial({color:new THREE.Color().setRGB(CPAL.g3[0]*.8,CPAL.g3[1]*.8,CPAL.g3[2]*.8)});
+const farCapG=new THREE.CylinderGeometry(1,0.96,0.22,10),farLipG=new THREE.CylinderGeometry(0.96,0.9,0.3,10),
+ farBodG=new THREE.CylinderGeometry(0.9,0.1,2.4,10,1),farTipG=new THREE.ConeGeometry(0.12,0.7,7);
+for(let i=0;i<12;i++){const rr=10+hash2(i,2)*16;const side=hash2(i,3)>0.5?1:-1;
+const g2=new THREE.Group();const flip=hash2(i,7)>0.5;
+const cap=new THREE.Mesh(farCapG,farCap);cap.position.y=1.28;
+const lip=new THREE.Mesh(farLipG,flip?farMat2:farMat);lip.position.y=1.02;
+const bd=new THREE.Mesh(farBodG,flip?farMat:farMat2);bd.position.y=-0.3;
+const tp=new THREE.Mesh(farTipG,flip?farMat2:farMat);tp.rotation.x=Math.PI;tp.position.y=-1.85;
+g2.add(cap,lip,bd,tp);
+g2.position.set(side*(520+hash2(i,1)*760),-230+hash2(i,4)*150,-380-hash2(i,5)*1250);
+g2.scale.setScalar(rr*0.45+hash2(i,6)*rr*0.4);world.add(g2);}
 for(let i=0;i<L.rings.length;i++){const d=L.rings[i];
 const mv=L.moveR&&L.moveR.includes(i);
 const amp=(mv&&d.length>3)?d[3]:0,spd=(mv&&d.length>4)?d[4]:1.1;
@@ -670,6 +715,7 @@ for(const m of (L.mov||[])){const is=S.isl[m[0]];if(!is)continue;
  is.mov={axis:m[1],amp:m[2],spd:m[3],ph:m[0]*1.9+1,bx:is.x,bz:is.z};}
 const lowest=Math.min(...L.isl.map(d=>d[1]));
 S.killY=lowest-26;
+S.ceilY=Math.max.apply(null,L.isl.map(d=>d[1]))+11;
 // cloud sea far below: falling into it reads as a real drop
 const zc=L.isl[Math.floor(L.isl.length/2)][2];
 for(let i=0;i<46;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:i%4===0?0x7a3f6e:0x4d2b62,transparent:true,opacity:0.34,depthWrite:false}));
@@ -683,7 +729,7 @@ const mg=new THREE.BufferGeometry();mg.setAttribute('position',new THREE.BufferA
 const motes=new THREE.Points(mg,new THREE.PointsMaterial({color:0xffdca8,size:0.3,transparent:true,opacity:0.55,depthWrite:false,blending:THREE.AdditiveBlending,map:softTex}));
 motes.frustumCulled=false;motes.userData.mote=pos;world.add(motes);S.motes=motes;}
 sun.target.position.set(0,0,zc);}
-const S={lvl:0,timeLeft:0,score:0,got:0,total:0,isl:[],rings:[],orbs:[],wind:[],cps:[],pads:[],haz:[],up:[],beacon:null,motes:null,killY:-40,over:false,combo:0,best:0,startZ:0,endZ:0,groundIsl:null,invuln:0,hurt:0,dist:0};
+const S={lvl:0,timeLeft:0,score:0,got:0,total:0,isl:[],rings:[],orbs:[],wind:[],cps:[],pads:[],haz:[],up:[],beacon:null,motes:null,killY:-40,ceilY:null,over:false,combo:0,best:0,startZ:0,endZ:0,groundIsl:null,invuln:0,hurt:0,dist:0};
 // ---------- player ----------
 const playerG=new THREE.Group();
 {const M=(c,r,m,e,ei)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m||0,emissive:e||0,emissiveIntensity:ei||0});
@@ -722,16 +768,78 @@ const capeG=new THREE.PlaneGeometry(0.72,0.95,3,5);
 const cape=new THREE.Mesh(capeG,new THREE.MeshStandardMaterial({color:0xd8455e,roughness:0.8,side:THREE.DoubleSide,emissive:0x5a0e1c,emissiveIntensity:0.5}));
 cape.position.set(0,1.05,0.3);cape.castShadow=true;cape.name='scarf';playerG.add(cape);
 scene.add(playerG);}
+// ---------- R5: SKINS (the meta reward for stars) ----------
+const SKINPARTS=(()=>{const set=[];const seen=new Set();
+playerG.traverse(o=>{const m=o.material;if(m&&m.color&&!seen.has(m)){seen.add(m);
+m.userData.b=m.color.clone();if(m.emissive)m.userData.be=m.emissive.clone();set.push(m);}});return set;})();
+const SKINS=[
+{n:'SKYRUNNER',need:0,h:0,s:0,l:0,tr:[1,0.72,0.32]},
+{n:'EMBER',need:6,h:-0.07,s:0.22,l:0.02,tr:[1,0.42,0.12]},
+{n:'JADE',need:14,h:0.34,s:0.10,l:0.01,tr:[0.35,1,0.7]},
+{n:'FROST',need:22,h:0.50,s:-0.18,l:0.08,tr:[0.55,0.85,1]},
+{n:'VOID',need:32,h:0.74,s:0.14,l:-0.04,tr:[0.85,0.45,1]}];
+let TRAIL=[1,0.72,0.32];
+function applySkin(i){const k=SKINS[clamp(i,0,SKINS.length-1)]||SKINS[0];
+for(const m of SKINPARTS){m.color.copy(m.userData.b).offsetHSL(k.h,k.s,k.l);
+if(m.emissive&&m.userData.be)m.emissive.copy(m.userData.be).offsetHSL(k.h,k.s*0.6,k.l);}
+TRAIL=k.tr;save.skin=i;persist();}
+const totalStars=()=>save.stars.reduce((a,b)=>a+b,0);
+const nextLevel=()=>{for(let i=0;i<NLVL;i++)if(!(save.stars[i]>0)&&(ALL||i===0||save.stars[i-1]>0))return i;return NLVL-1;};
 const P={pos:new THREE.Vector3(),vel:new THREE.Vector3(),grounded:false,yaw:0,squash:1,wasGround:false};
 let camYaw=Math.PI,camSnap=true,camFloor=-99;
 const lookP=new THREE.Vector3(),tmpB2=new THREE.Vector3(),lookT=new THREE.Vector3();
 const landShadow=new THREE.Mesh(new THREE.CircleGeometry(1.1,20),new THREE.MeshBasicMaterial({color:0x2a1430,transparent:true,opacity:.4,depthWrite:false}));
 landShadow.rotation.x=-Math.PI/2;landShadow.visible=false;scene.add(landShadow);
+// ---------- R5: LANDING PREDICTION ----------
+// A dotted ballistic arc + a landing ring, so release timing is a decision you can read
+// instead of a thing you learn by dying. While hooked it predicts the release path.
+const PN=34;
+const predGeo=new THREE.BufferGeometry();
+const predPos=new Float32Array(PN*3),predA=new Float32Array(PN);
+predGeo.setAttribute('position',new THREE.BufferAttribute(predPos,3));
+predGeo.setAttribute('aA',new THREE.BufferAttribute(predA,1));
+const predMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+uniforms:{uC:{value:new THREE.Color(0x9ff0ff)}},
+vertexShader:'attribute float aA;varying float vA;void main(){vA=aA;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_PointSize=clamp(200.0/-mv.z,2.0,9.0);gl_Position=projectionMatrix*mv;}',
+fragmentShader:'varying float vA;uniform vec3 uC;void main(){float d=length(gl_PointCoord-0.5);if(d>0.48)discard;gl_FragColor=vec4(uC,vA*smoothstep(0.48,0.05,d));}'});
+const predPts=new THREE.Points(predGeo,predMat);predPts.frustumCulled=false;predPts.visible=false;scene.add(predPts);
+const predRing=new THREE.Mesh(new THREE.RingGeometry(0.85,1.35,26),
+new THREE.MeshBasicMaterial({color:0x8ff0ff,transparent:true,opacity:0.65,side:THREE.DoubleSide,depthWrite:false,fog:false}));
+predRing.rotation.x=-Math.PI/2;predRing.visible=false;scene.add(predRing);
+const _pp=new THREE.Vector3(),_pv=new THREE.Vector3();
+const PRED={land:false,fall:false,x:0,y:0,z:0,d:0};
+function updatePredict(){
+ PRED.land=false;PRED.fall=false;
+ if(P.grounded||S.over||mode!=='play'){predPts.visible=false;predRing.visible=false;return;}
+ _pp.copy(P.pos);_pv.copy(P.vel);
+ // the same lift a release would apply, so the arc shows where a release lands
+ _pv.y+=3.2+clamp(P.vel.length()-6,0,20)*0.30;
+ const h=0.055;let n=0,hitY=-1,hitR=0,fell=false;
+ for(let i=0;i<90&&n<PN;i++){
+  const g=G_ACC*(_pv.y<0&&_pv.length()>13?0.70:1);
+  _pv.y-=g*h;_pp.addScaledVector(_pv,h);
+  for(const is of S.isl){if(is.state===2)continue;
+   const dx=_pp.x-is.x,dz=_pp.z-is.z;
+   if(dx*dx+dz*dz<(is.r-0.3)*(is.r-0.3)&&_pp.y<=is.y&&_pp.y>is.y-2.2&&_pv.y<0){hitY=is.y;hitR=is.r;}}
+  if(hitY>=0)break;
+  if(_pp.y<S.killY-4){fell=true;break;}
+  if(i%2===0){predPos[n*3]=_pp.x;predPos[n*3+1]=_pp.y;predPos[n*3+2]=_pp.z;
+   predA[n]=clamp(1-n/PN,0.12,1)*0.85;n++;}}
+ predGeo.setDrawRange(0,n);
+ predGeo.attributes.position.needsUpdate=true;predGeo.attributes.aA.needsUpdate=true;
+ predPts.visible=n>1;
+ if(hitY>=0){predRing.visible=true;predRing.position.set(_pp.x,hitY+0.12,_pp.z);
+  predRing.scale.setScalar(clamp(hitR*0.55,1.1,3.4));
+  predRing.material.color.setHex(0x7dffb0);predRing.material.opacity=0.6;
+  PRED.land=true;PRED.x=_pp.x;PRED.y=hitY;PRED.z=_pp.z;PRED.d=Math.hypot(_pp.x-P.pos.x,_pp.z-P.pos.z);}
+ else if(fell){predRing.visible=true;predRing.position.set(_pp.x,S.killY+0.4,_pp.z);
+  predRing.scale.setScalar(2.2);predRing.material.color.setHex(0xff6a5a);predRing.material.opacity=0.5;PRED.fall=true;}
+ else predRing.visible=false;}
 // rope
 // rope: 14 instanced links so it reads as a real cable, plus a glowing hook head
 const RN=14;
-const rope=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05,0.05,1,5),
-new THREE.MeshStandardMaterial({color:0xfff0c8,roughness:0.4,metalness:0.5,emissive:0xffcf8a,emissiveIntensity:0.7}),RN);
+const rope=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.085,0.085,1,6),
+new THREE.MeshStandardMaterial({color:0xfff4d8,roughness:0.35,metalness:0.4,emissive:0xffd79a,emissiveIntensity:2.2}),RN);
 rope.visible=false;rope.frustumCulled=false;rope.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(rope);
 const hookHead=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xffd98a,transparent:true,opacity:0.95,depthWrite:false,blending:THREE.AdditiveBlending}));
 hookHead.scale.setScalar(1.6);hookHead.visible=false;scene.add(hookHead);
@@ -758,7 +866,10 @@ function snapCam(){const cf=Math.sin(camYaw),sf=Math.cos(camYaw);
 camera.position.set(P.pos.x-cf*9.0-sf*3.2,P.pos.y+2.9,P.pos.z-sf*9.0+cf*3.2);
 lookP.set(P.pos.x,P.pos.y+1.7,P.pos.z);camera.lookAt(lookP);camera.fov=63;camera.updateProjectionMatrix();}
 // ---------- grapple ----------
-const MAXLEN=72,G_ACC=25,MOVE=11,REEL=7,JUMP=11,AIRACC=16,ROPEG=0.5,MAXSPD=25;
+// R5 physics retune: the rope used to swallow every swing (heavy drag, hard reel-in, half
+// gravity) so hooking from a standstill just left you dangling. Lighter gravity on the rope,
+// far less drag, a longer arc, and a real forward launch on the latch.
+const MAXLEN=76,G_ACC=22,MOVE=11,REEL=5.5,JUMP=12,AIRACC=16,ROPEG=0.46,MAXSPD=21;
 let aimRing=null;const camFwd=new THREE.Vector3(0,0,-1);
 const AIMR=0.42; // NDC-y radius of the aim assist
 const HK={fly:false,t:0,dur:0.1,ring:null,fx:0,fy:0,fz:0};
@@ -810,13 +921,15 @@ const d=Math.hypot(r.m.position.x-HK.fx,r.m.position.y-HK.fy,r.m.position.z-HK.f
 HK.dur=clamp(d/170,0.045,0.22);SND.fire();}
 function latch(r){R.active=true;R.ring=r;R.len=clamp(P.pos.distanceTo(r.m.position),2.5,MAXLEN);
 R.len0=R.len;r.hot=1;SND.latch();HK.fly=false;
-// slingshot: yank toward the ring AND keep the player travelling onward
+// slingshot: yank toward the ring AND throw the player onward along the course
 tmpA.copy(r.m.position).sub(P.pos);const d=tmpA.length();
 if(d>0.01){tmpA.multiplyScalar(1/d);
-P.vel.addScaledVector(tmpA,3.5+clamp(d-6,0,40)*0.09);P.vel.y+=1.5;}
+P.vel.addScaledVector(tmpA,4.5+clamp(d-6,0,40)*0.11);P.vel.y+=2.2;}
 const cf=Math.sin(camYaw),sf=Math.cos(camYaw);
-P.vel.x+=cf*5.5;P.vel.z+=sf*5.5;
-if(P.grounded){P.vel.y=Math.max(P.vel.y,9.5);P.grounded=false;}
+// R5: a big forward throw. Hooking while standing still now starts a real swing instead of
+// leaving the player hanging motionless under the ring.
+P.vel.x+=cf*9.0;P.vel.z+=sf*9.0;
+if(P.grounded){P.vel.y=Math.max(P.vel.y,11);P.grounded=false;}
 burst(spark,r.m.position.x,r.m.position.y,r.m.position.z,16,7,[1,0.8,0.35],4.5,0.5,2);
 shake(0.22,0.16);freezeT=0.035;S.combo=0;}
 let perfectGlow=0,chainT=0,coyote=0,jumpBuf=0;
@@ -825,13 +938,18 @@ if(HK.fly){HK.fly=false;rope.visible=false;SND.release();return;}
 if(!R.active)return;
 const spd=P.vel.length(),up=P.vel.y;
 R.active=false;R.ring=null;rope.visible=false;SND.release();
-const sweet=up>1.2&&spd>11;
-let lift=1.6+clamp(spd-8,0,16)*0.22;
+// R5: the sweet spot is the BOTTOM of the swing — that is where you are fastest and
+// pointing down-course. (The old rule asked for vel.y>1.2, which is the moment you are
+// slowest, so "perfect" releases were nearly impossible to hit.)
+const cf2=Math.sin(camYaw),sf2=Math.cos(camYaw);
+const fwd=P.vel.x*cf2+P.vel.z*sf2;
+const sweet=spd>11&&fwd>spd*0.42;
+let lift=3.2+clamp(spd-6,0,20)*0.30;
 // R4: holding the button auto-hooks the next ring you are aiming at — chain swings flow
 chainT=0.5;
 if(sweet){lift+=2.6;perfectGlow=1;S.combo++;SND.perfect();
 const n=S.combo;shake(0.26,0.2);freezeT=0.05;
-burst(spark,P.pos.x,P.pos.y+1,P.pos.z,22,7,[1,0.9,0.5],5,0.7,1.5);
+burst(spark,P.pos.x,P.pos.y+1,P.pos.z,14,6,[1,0.9,0.5],2.6,0.6,1.5);
 const gain=180*n;
 addScore(gain,P.pos.x,P.pos.y+3.4,P.pos.z,(n>1?('PERFECT x'+n):'PERFECT!')+' +'+gain,'#fff2b0');
 if(S.best<n)S.best=n;S.lastChain=0.7;if((S.bestRecord||0)<n)S.bestRecord=n;
@@ -845,7 +963,8 @@ milestone('STORM WISP DESTROYED','#ff8a9a');break;}}
 }
 else{if(S.combo>1)floatText('chain broken',P.pos.x,P.pos.y+2.6,P.pos.z,'#c9b6e8');S.combo=0;}
 P.vel.y+=lift;
-if(spd>14)burst(spark,P.pos.x,P.pos.y+1,P.pos.z,10,4,[1,0.7,0.4],3.5,0.4,0.5);}
+if(sweet){P.vel.x*=1.09;P.vel.z*=1.09;}else{P.vel.x*=1.02;P.vel.z*=1.02;}
+if(spd>14)burst(spark,P.pos.x,P.pos.y+1,P.pos.z,8,3.5,[1,0.7,0.4],2.2,0.4,0.5);}
 // ---------- mode & screens ----------
 let mode='start',paused=false;
 function setMode(m){mode=m;
@@ -859,19 +978,36 @@ $('prompt').style.display=m==='play'?'block':'none';
 $('vig').style.opacity=0;$('hurt').style.opacity=0;S.hurt=0;landShadow.visible=false;
 if(m!=='play'){$('ret').style.display='none';hideMarks();}
 if(windGain&&m!=='play')windGain.gain.value=0;
-if(m==='select')buildCards();}
+predPts.visible=false;predRing.visible=false;
+if(m==='select'||m==='start')buildCards();}
 const unlocked=i=>ALL||i===0||save.stars[i-1]>0;
 function buildCards(){$('cards').innerHTML='';
 const eb=document.createElement('div');eb.className='card wide';
 eb.innerHTML='<div class="num" style="font-size:24px;letter-spacing:2px">&#8734;</div><div class="nm">SKY RUN</div><div class="st" style="font-size:14px;color:#8ff5ff">ENDLESS</div><div class="bt">best '+(save.run?Math.round(save.run)+' m':'—')+'</div>';
 eb.addEventListener('click',()=>{audio();startEndless();});$('cards').appendChild(eb);
-for(let i=0;i<NLVL;i++){const u=unlocked(i),st=save.stars[i];
+let flown=0;
+for(let i=0;i<NLVL;i++){const u=unlocked(i),st=save.stars[i];if(save.best[i])flown++;
 const c=document.createElement('div');c.className='card'+(u?'':' locked');
 let sh='';for(let k=0;k<3;k++)sh+=k<st?'&#9733;':'<span class="off">&#9733;</span>';
 const bs=save.best2&&save.best2[i]?save.best2[i]:0;
-c.innerHTML='<div class="num">'+(u?(i+1):'&#128274;')+'</div><div class="nm">'+(u?LEVELS[i].name:'LOCKED')+'</div><div class="st">'+sh+'</div><div class="bt">'+(save.best[i]?'best '+save.best[i].toFixed(1)+'s':'not flown')+(bs?'<br>score '+bs:'')+'</div>';
+c.innerHTML='<div class="num">'+(u?(i+1):'&#128274;')+'</div><div class="nm">'+(u?LEVELS[i].name:'SKY '+(i+1)+' &mdash; SEALED')+'</div><div class="st">'+sh+'</div><div class="bt">'+(save.best[i]?'best '+save.best[i].toFixed(1)+'s':'not flown')+(bs?'<br>score '+bs:'')+'</div>';
 if(u)c.addEventListener('click',()=>{audio();startLevel(i);});
-$('cards').appendChild(c);}}
+$('cards').appendChild(c);}
+// R5: suits unlocked by stars — the meta reward that was missing
+const sk$=$('skins');sk$.innerHTML='';const ts=totalStars();
+for(let i=0;i<SKINS.length;i++){const k=SKINS[i],ok=ts>=k.need;
+ const d=document.createElement('div');d.className='sk'+(save.skin===i?' on':'')+(ok?'':' lk');
+ const col='hsl('+Math.round((k.h*360+190+360)%360)+',72%,62%)';
+ d.innerHTML='<i style="background:'+col+';color:'+col+'"></i>'+k.n+'<small>'+(ok?(save.skin===i?'EQUIPPED':'unlocked'):'&#9733; '+k.need)+'</small>';
+ if(ok)d.addEventListener('click',()=>{applySkin(i);buildCards();SND.tick();});
+ sk$.appendChild(d);}
+const pl=$('progLine');
+if(pl)pl.innerHTML='&#9733; '+ts+' / '+(NLVL*3)+' &nbsp;·&nbsp; '+flown+' / '+NLVL+' skies flown &nbsp;·&nbsp; sky run best '+Math.round(save.run)+' m';
+const cb=$('contBtn');
+if(cb){const nl=nextLevel();
+ if(ts>0||flown>0){cb.classList.remove('hidden');cb.textContent='CONTINUE — SKY '+(nl+1);
+  cb.onclick=()=>{audio();startLevel(nl);};}
+ else cb.classList.add('hidden');}}
 function startLevel(n){S.lvl=n;S.endless=false;const L=LEVELS[n];
 buildLevel(n);
 S.timeLeft=L.time;S.got=0;S.total=S.orbs.length;S.over=false;S.combo=0;S.best=0;S.bestRecord=0;S.score=0;S.lastIsl=null;S.lastChain=0;chainT=0;coyote=0;jumpBuf=0;
@@ -890,6 +1026,7 @@ $('hint').innerHTML='<b>'+L.tip+'</b> &nbsp;·&nbsp; Q/E turn camera';
 setMode('play');}
 function showStars(k){let h='';for(let i=0;i<3;i++)h+=i<k?'&#9733;':'<span class="off">&#9733;</span>';return h;}
 function doWin(){if(S.over)return;S.over=true;holding=false;if(R.active)releaseHook();
+ const starsBefore=totalStars();
 const L=LEVELS[S.lvl],used=L.time-Math.max(0,S.timeLeft);
 let st=1+(S.got>=S.total&&S.total>0?1:0)+(used<=L.par?1:0);
 // R4: time bonus + a clean-run bonus, then bank the score
@@ -908,8 +1045,10 @@ floatText('BEACON LIT!',tmpA.x,tmpA.y+9,tmpA.z,'#ffe08a');
 milestone('TIME BONUS +'+tb,'#ffe08a');
 $('scoreC').textContent=Math.round(S.score);
 setTimeout(()=>{$('pT').style.color='#ffd166';$('pT').textContent='BEACON LIT!';$('pS').innerHTML=showStars(st);
+const nowSk=SKINS.find(k=>k.need>starsBefore&&totalStars()>=k.need);
 $('pSt').innerHTML='<span style="font-size:30px;color:#ffd166">SCORE '+Math.round(S.score)+(newBest?' &nbsp;<span style="font-size:17px;color:#7dffb0">NEW BEST!</span>':'')+'</span><br>'+
-'time '+used.toFixed(1)+'s &nbsp;·&nbsp; par '+L.par+'s &nbsp;·&nbsp; best '+used.toFixed(1)+'s<br>orbs '+S.got+'/'+S.total+' &nbsp;·&nbsp; best chain x'+Math.max(S.bestRecord||0,0);
+'time '+used.toFixed(1)+'s &nbsp;·&nbsp; par '+L.par+'s &nbsp;·&nbsp; best '+used.toFixed(1)+'s<br>orbs '+S.got+'/'+S.total+' &nbsp;·&nbsp; best chain x'+Math.max(S.bestRecord||0,0)+
+(nowSk?'<br><span style="color:#8ff5ff">NEW SUIT UNLOCKED — '+nowSk.n+' (equip it on the sky select)</span>':'');
 $('nextBtn').style.display=(S.lvl<NLVL-1&&unlocked(S.lvl+1))?'':'none';
 setMode('win');},900);}
 function doLose(){if(S.over)return;S.over=true;holding=false;if(R.active)releaseHook();
@@ -971,7 +1110,8 @@ function genAhead(){const target=P.pos.z-240;let guard=0;
   if(k>1.7&&Math.random()<0.2){const g=makeUpdraft(5,26);g.position.set(rx,ry+4,rz);world.add(g);
    S.up.push({x:rx,y:ry+4,z:rz,r:5,h:26,g,ring:g.getObjectByName('ring')});}
   E.n++;}
- let low=1e9;for(const is of S.isl)low=Math.min(low,is.y);S.killY=low-30;}
+ let low=1e9,hi=-1e9;for(const is of S.isl){low=Math.min(low,is.y);hi=Math.max(hi,is.y);}
+ S.killY=low-30;S.ceilY=hi+20;}
 function disposeObj(o){o.traverse(m=>{if(m.geometry&&m.geometry.dispose)m.geometry.dispose();});if(o.parent)o.parent.remove(o);}
 function recycle(){const cut=P.pos.z+95;
  for(let i=S.isl.length-1;i>=0;i--){const is=S.isl[i];
@@ -1009,7 +1149,31 @@ snapCam();
 S.timeLeft-=6;SND.fall();shake(0.35,0.3);
 burst(dust,P.pos.x,P.pos.y+1,P.pos.z,16,5,[1,0.85,0.7],6,0.7,1);
 floatText('-6s',P.pos.x,P.pos.y+3,P.pos.z,'#ff7a6b');}
-function stepGame(dt,t){const L=S.endless?EDEF:LEVELS[S.lvl];
+// ---------- R5: TEST AUTOPILOT ----------
+// Plays the game for real (aims with the mouse coordinates, hooks, releases on the predicted
+// arc). Used by shot.mjs to walk every sky end-to-end and prove the levels are beatable.
+let AUTO=false,autoHang=0;
+function autoStep(dt){if(!AUTO||S.over)return;
+ let best=null,bs=-1e9;camera.getWorldDirection(camFwd);
+ for(const r of S.rings){const d=P.pos.distanceTo(r.m.position);if(d>MAXLEN*0.95)continue;
+  tmpA.copy(r.m.position).sub(P.pos).normalize();const f=tmpA.dot(camFwd);if(f<0.05)continue;
+  const ahead=P.pos.z-r.m.position.z;
+  const sc=ahead*0.6+f*22-d*0.12+(S.beacon&&r.m.position.z<S.beacon.position.z+200?6:0);
+  if(sc>bs){bs=sc;best=r;}}
+ if(!best)return;
+ tmpA.copy(best.m.position).project(camera);
+ mx=clamp(tmpA.x,-0.97,0.97);my=clamp(tmpA.y,-0.97,0.97);
+ const spd=P.vel.length();
+ if(!R.active&&!HK.fly){autoHang=0;holding=true;
+  // only fire the hook when the glide is NOT going to save us (mirrors how a player plays)
+  if(!P.grounded&&(PRED.fall||!PRED.land))tryHook();
+  else if(P.grounded)tryHook();}
+ else if(R.active){autoHang+=dt;
+  const cfA=Math.sin(camYaw),sfA=Math.cos(camYaw);
+  const fw=P.vel.x*cfA+P.vel.z*sfA;
+  if((spd>11&&fw>spd*0.45)||autoHang>3.0){holding=false;releaseHook();}}
+ else autoHang+=dt;}
+function stepGame(dt,t){autoStep(dt);const L=S.endless?EDEF:LEVELS[S.lvl];
  if(S.endless){recycle();genAhead();
   const nd=Math.max(S.dist,S.startZ-P.pos.z);
   // R4: every 100 m is a milestone — score, a toast, and a little time back
@@ -1111,15 +1275,31 @@ if(chainT>0){chainT-=dt;
 if(holding&&mode==='play'&&!R.active&&!HK.fly&&!S.over&&aimRing){chainT=0;tryHook();
 if(S.lastChain>0){S.lastChain=0;addScore(120,P.pos.x,P.pos.y+2.6,P.pos.z,'FLOW +120','#9ef0ff');}}}
 coyote=Math.max(0,coyote-dt);if(S.lastChain>0)S.lastChain-=dt;
-P.vel.y-=G_ACC*(R.active?ROPEG:1)*dt;
-// rope drag so the pendulum keeps energy but never runs away
-if(R.active){const f=Math.max(0,1-0.55*dt);P.vel.x*=f;P.vel.z*=f;P.vel.y*=Math.max(0,1-0.25*dt);}
+// R5 GLIDE: flying fast and free catches the wind — gravity drops so a good release sails
+// the whole gap to the next isle instead of dropping straight into the void.
+let gmul=R.active?ROPEG:1;
+if(!R.active&&!P.grounded&&P.vel.y<0&&P.vel.length()>13)gmul=0.70;
+P.vel.y-=G_ACC*gmul*dt;
+// R5 SOFT CEILING: the thin air above the course pushes you back down, so the run stays a
+// crossing instead of turning into an endless balloon ride (and the next ring stays in frame).
+if(S.ceilY!=null){const over=P.pos.y-S.ceilY;
+ if(over>0){P.vel.y-=over*4.5*dt;P.vel.y-=G_ACC*clamp(over/5,0,1.4)*dt;}}
+// R5 rope: very light drag, and an AUTO-PUMP so a dying pendulum never stalls into a hang.
+if(R.active){const f=Math.max(0,1-0.16*dt);P.vel.x*=f;P.vel.z*=f;P.vel.y*=Math.max(0,1-0.12*dt);
+ if(R.ring){tmpA.copy(P.pos).sub(R.ring.m.position);const rl=tmpA.length()||1;tmpA.multiplyScalar(1/rl);
+  // tangential direction (perpendicular to the rope, pointing down-course)
+  const tx=-tmpA.z,tz=tmpA.x;const tl=Math.hypot(tx,tz)||1;
+  const dot=(P.vel.x*tx+P.vel.z*tz)/tl;
+  const want=dot>=0?tx/tl:-tx/tl, wantz=dot>=0?tz/tl:-tz/tl;
+  const tang=Math.abs(dot);
+  if(tang<7){const k=(7-tang)*3.2;P.vel.x+=want*k*dt;P.vel.z+=wantz*k*dt;}
+  S.swing=(S.swing||0)+tang*dt;}}
 // wind
 for(const w of S.wind){if(Math.abs(P.pos.x-w.x)<w.sx&&Math.abs(P.pos.y-w.y)<w.sy+2&&Math.abs(P.pos.z-w.z)<w.sz){
 P.vel.x+=w.fx*dt*1.5;P.vel.y+=w.fy*dt*1.5;P.vel.z+=w.fz*dt*1.5;
 if(Math.random()<0.95)spark.spawn(w.x+(Math.random()-.5)*w.sx*2,w.y+(Math.random()-.5)*w.sy*2,w.z+(Math.random()-.5)*w.sz*2,w.fx*1.8,0,(Math.random()-.5)*2,0.85,0.9,1,4.5,0.9,0,0.2);}}
 // rope reel: draw in to ~58% of the hook distance, then hold. W climbs, S lets out.
-if(R.active){const floor=Math.max(3,R.len0*0.58);
+if(R.active){const floor=Math.max(4,R.len0*0.70);
 if(R.len>floor)R.len=Math.max(floor,R.len-REEL*dt);
 if(keys.KeyW)R.len=Math.max(3,R.len-10*dt);
 if(keys.KeyS)R.len=Math.min(MAXLEN,R.len+8*dt);}
@@ -1187,14 +1367,16 @@ const dx=P.pos.x-c.x,dz=P.pos.z-c.z;
 if(dx*dx+dz*dz<9&&Math.abs(P.pos.y-c.y)<3){c.got=true;c.flag.material=MAT.cpGreen;SND.cp();
 burst(spark,c.x,c.y+3,c.z,22,5,[0.4,1,0.55],5,0.9,1);
 addScore(300,c.x,c.y+4.5,c.z,'CHECKPOINT +300','#7dffb0');milestone('CHECKPOINT','#7dffb0');}}
-// beacon
+// beacon — R5: LANDING on the shrine island wins, not just touching the gem. (Flying over
+// the top of it used to mean you could complete the course and still not win.)
 if(S.beacon&&!S.over){S.beacon.getWorldPosition(tmpA);
-if(P.pos.distanceTo(tmpA)<3.6)doWin();}
+const bi=S.isl[S.isl.length-1];
+if(P.pos.distanceTo(tmpA)<4.2||(S.groundIsl&&S.groundIsl===bi&&bi.type===2))doWin();}
 // fell
 if(P.pos.y<S.killY&&!S.over)respawn();
 // speed trail
 const spd=P.vel.length();
-if(spd>16&&Math.random()<0.7)spark.spawn(P.pos.x,P.pos.y+1,P.pos.z,(Math.random()-.5)*2,-1,(Math.random()-.5)*2,1,0.55,0.25,3,0.4,0,1);
+if(spd>15&&Math.random()<0.85)spark.spawn(P.pos.x,P.pos.y+1,P.pos.z,(Math.random()-.5)*2,-1,(Math.random()-.5)*2,TRAIL[0]*0.7,TRAIL[1]*0.7,TRAIL[2]*0.7,3.4,0.42,0,1);
 // timer
 S.invuln=Math.max(0,S.invuln-dt);S.hurt=Math.max(0,S.hurt-dt*1.6);
 S.timeLeft-=dt;
@@ -1247,6 +1429,7 @@ if(shown){landShadow.visible=true;landShadow.position.set(P.pos.x,best+0.06,P.po
 const h=clamp(P.pos.y-best,0,26);landShadow.material.opacity=clamp(0.5-h*0.017,0.06,0.5);
 landShadow.scale.setScalar(clamp(1.3-h*0.03,0.5,1.3));}
 else landShadow.visible=false;}
+updatePredict();
 // ---------- camera ----------
 const hs2=Math.hypot(P.vel.x,P.vel.z);
 if(hs2>3.2){const want=Math.atan2(P.vel.x,P.vel.z);
@@ -1257,14 +1440,14 @@ const cf=Math.sin(camYaw),sf=Math.cos(camYaw);
 tmpC.set(P.pos.x-sf*0,P.pos.y,P.pos.z);
 // R4 camera: pulled way back and raised so you see the whole isle chain and the sky
 // you are crossing, instead of standing on a giant green plate staring at your feet.
-const back=12.5+clamp(spd-8,0,22)*0.32,hgt=4.3+clamp(spd-10,0,20)*0.07;
+const back=11.0+clamp(spd-8,0,22)*0.20,hgt=4.6+clamp(spd-10,0,20)*0.05;
 // a constant 3/4 side offset so the isle chain reads diagonally instead of as a thin column
 const side=2.4;
 tmpC.set(P.pos.x-cf*back-sf*side,P.pos.y+hgt,P.pos.z-sf*back+cf*side);
 if(R.active&&R.ring){const rm=R.ring.m.position;
 tmpA.copy(P.pos).sub(rm).normalize();
-tmpB.copy(rm).addScaledVector(tmpA,R.len+15);tmpB.y+=5.5;
-tmpC.lerp(tmpB,0.22);}
+tmpB.copy(rm).addScaledVector(tmpA,R.len+11);tmpB.y+=4.5;
+tmpC.lerp(tmpB,0.11);}
 // never let the camera sink inside an island
 for(const is of S.isl){if(is.state===2)continue;
 const dx=tmpC.x-is.x,dz=tmpC.z-is.z;
@@ -1334,7 +1517,8 @@ const ch=$('chain');
 if(S.combo>1){ch.style.display='block';ch.textContent='CHAIN x'+S.combo;}else ch.style.display='none';
 // contextual prompt
 const pr=$('prompt');
-const sweet=R.active&&P.vel.y>1.2&&spd>11;
+const cf3=Math.sin(camYaw),sf3=Math.cos(camYaw);
+const sweet=R.active&&spd>11&&(P.vel.x*cf3+P.vel.z*sf3)>spd*0.42;
 if(sweet){pr.style.display='block';pr.style.color='#fff';pr.textContent='RELEASE NOW!';pr.className='hot';}
 else if(R.active||HK.fly){pr.style.display='block';pr.textContent='';pr.className='';}
 else if(!aimRing&&S.rings.length){pr.style.display='block';pr.style.color='#ffd9b0';pr.textContent='look at a gold ring';pr.className='';}
@@ -1349,11 +1533,13 @@ f.el.style.top=((-tmpA.y*0.5+0.5)*innerHeight-f.t*40)+'px';
 f.el.style.opacity=Math.min(1,f.t*2);}}
 // ---------- boot & loop ----------
 buildLevel(0);
+applySkin(save.skin||0);
 setMode('start');
 const clock=new THREE.Clock();
 function loop(){requestAnimationFrame(loop);
 let dt=Math.min(clock.getDelta(),0.05),t=clock.elapsedTime;
-for(const c of clouds){c.position.x+=c.userData.vx*dt;if(c.position.x>320)c.position.x=-320;}
+for(const c of clouds){c.position.x+=c.userData.vx*dt;if(c.position.x>420)c.position.x=-420;
+ if(c.position.z>camera.position.z+160)c.position.z-=960;if(c.position.z<camera.position.z-860)c.position.z+=960;}
 playerG.visible=true;
 if(freezeT>0){freezeT-=dt;dt*=0.12;}
 if(mode==='play'&&!paused&&!S.over)music(dt,P.vel.length());
@@ -1361,16 +1547,20 @@ if(mode==='play'&&!S.over&&!paused)stepGame(dt,t);
 if(mode==='play'){dust.update(dt);spark.update(dt);updateFloats(dt);}
 else{dust.update(dt);spark.update(dt);updateFloats(dt);
 if(mode!=='play'){const L=LEVELS[Math.min(S.lvl,LEVELS.length-1)];const cz=L.isl[0][2];
-camera.position.set(26+Math.sin(t*0.09)*6,8.5+Math.sin(t*0.07)*1.6,cz+20+Math.cos(t*0.09)*6);
-camera.lookAt(-8,2.5,cz-72);
+// R5: the menu camera used to stare at the underside of the first isle from 26 m to the
+// side, so every menu had a clipped rock in the corner. Now it drifts down the course.
+camera.position.set(15+Math.sin(t*0.09)*7,11.5+Math.sin(t*0.07)*1.4,cz+26+Math.cos(t*0.09)*5);
+camera.lookAt(-4,2.0,cz-70);
 camera.fov=58;camera.updateProjectionMatrix();
 playerG.visible=false;rope.visible=false;landShadow.visible=false;}}
 skyGroup.position.copy(camera.position);
-bloom.strength=0.5+clamp((P.vel.length()-12)*0.02,0,0.35)+(S.over?0.3:0);
+bloom.strength=0.36+clamp((P.vel.length()-12)*0.016,0,0.22)+(S.over?0.25:0);
 composer.render();}
 loop();
 // ---------- debug ----------
 window.DBG={md:0,start:n=>startLevel(n||0),endless:()=>startEndless(),win:()=>doWin(),lose:()=>doLose(),
+ auto:(on,lvl)=>{AUTO=on!==false;if(lvl!==undefined)startLevel(lvl);return AUTO;},
+ autoOn:()=>AUTO,st:()=>['mode',mode,'lvl',S.lvl,'z',P.pos.z.toFixed(0),'y',P.pos.y.toFixed(1),'t',S.timeLeft.toFixed(0),'score',Math.round(S.score),'orb',S.got+'/'+S.total,'hook',R.active?1:0,'aim',aimRing?S.rings.indexOf(aimRing):-1,'combo',S.combo,'over',S.over?1:0].join(' '),
  nEnt:()=>['isl',S.isl.length,'rings',S.rings.length,'orbs',S.orbs.length,'haz',S.haz.length,'pads',S.pads.length,'up',S.up.length,'t',S.timeLeft.toFixed(1),'dist',Math.round(S.dist)].join(' '),
 pos:()=>[P.pos.x.toFixed(1),P.pos.y.toFixed(1),P.pos.z.toFixed(1)].join(','),
 rings:()=>S.rings.length,orb:()=>S.got+'/'+S.total,mode:()=>mode,
