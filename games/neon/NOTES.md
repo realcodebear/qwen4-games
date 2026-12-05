@@ -1,132 +1,115 @@
 # Neon Drift - iteration notes
 
-## Round 8 - NEW CONTENT: two threats, two sectors, ten colour worlds
+## Round 9 - readability, rhythm, replay hooks
 
-Focus: real content. Everything old still runs.
+Focus: fun and depth. Everything old still runs; zero console errors.
 
 ### The 10 worst problems found (from 12 screenshots)
 
-1. **THE BIGGEST BUG IN THE GAME: most hazards were dead content.**
-   `spawnPattern` picked a pattern with `let r = Math.random(); for (k of mix)
-   if ((r -= 0.34) <= 0) ...`. `r` starts below 1, so **nothing after the third
-   entry of a sector mix could ever be chosen**. Drones, traffic, phase walls
-   and gauntlets - added in round 3 and never seen since - never spawned at
-   all. Sectors 6/7/8 were playing gate/pods/void over and over.
-2. **Every sector looked pixel-identical.** One sky, one sun, one fog colour,
-   one grid, one bloom. "Blackout" was not dark, "Redline" was not red.
-3. **Only 9 hazard types for 10 sectors**, so the difficulty curve was "same
-   nine things, slightly faster". No new idea after round 3.
-4. **The only vertical content in the game is a 2 m hop.** Nothing in the game
-   ever changes the shape of a run.
-5. **Uncollected orbs turned into a white bloom blob** when they passed 4 m
-   from the lens - a quarter of the screen went white (visible in the old
-   Blackout shot, bottom right).
-6. **The menu hid its own hero car again** as soon as a row was added, and the
-   two mode cells spanned 2 columns so Time Attack sat alone on a 4th row.
-7. **Sector 9's sun was a blown-out white disc** - palette bloom + a near-white
-   sun top colour.
-8. **The camera was still very wide** (carried over from R7, unfixed).
-9. **Sound is unchanged** since round 1 and is still the thinnest part.
-10. **No touch controls / no quality guard** (carried over).
+1. **EMPTY ROAD.** Between events there were 110-125 m of nothing (3 s of
+   nothing at 40 m/s), and sector 1 opened with 235 m - five full seconds -
+   of completely blank tarmac. Nothing to steer for, nothing to chase.
+2. **HAZARDS WERE INVISIBLE AT DISTANCE.** A barrier 60 m out is a 20 px
+   pink arch. There was no way to know which lane was closing until it
+   filled the screen, so deaths felt arbitrary. (Open since R7.)
+3. **THE CAR HAD A FACE.** One full-width white tail bar plus two ROUND
+   exhaust sprites at +/-0.27 = two eyes in a mouth. R5's own notes say this
+   was "the single worst thing this car has done for four rounds" and it was
+   still there, now bigger because the camera moved.
+4. **CAMERA STILL VERY WIDE** (open since R7). Car was ~9% of frame height in
+   a sea of empty sky; the hero asset was a pebble.
+5. **BOOST LOOKED LIKE A BUG.** Speed streaks lived at |x| 8-24 and z -150,
+   so at speed they drew long straight wires ACROSS the skyline and through
+   the towers. The single biggest juice moment read as a rendering fault.
+6. **THE COMBO WAS A 60 px CHIP IN A CORNER.** A x9 chain - the main skill
+   expression - produced one small chip and a blip. No escalation anywhere.
+7. **NO REPLAY HOOK.** Stars told you how well you did once. Nothing to chase
+   on a stage you had already cleared, no per-run goals, no stats.
+8. **SILENCE.** No cue when a hazard entered reaction range, none for the
+   ramp launch, none for head-on traffic, none for a combo tier, and the
+   music kept hammering under the pause card.
+9. **NO TOUCH CONTROLS, NO QUALITY GUARD** (open since R7/R8).
+10. **SCORE COMPOSITION.** Distance and milestones dominated; a x9 combo felt
+    identical to no combo.
 
 ### What changed
 
-**Pattern picker fixed (1)** - uniform pick over the mix. Every sector now
-actually serves its advertised threats; this alone changed Crossfire, Blackout,
-Time Attack and Endless overnight.
+**Rhythm + density (1).** Pattern gap is now `lerp(94,66,diff)+rand12` (was
+`lerp(112,74,diff)+rand14`), and the filler beats were rewritten: pickup every
+7th beat, orb ribbon every 4th, **orb weave every 3rd**. Sector 1 now opens at
+140 m instead of 235 m. Verified: the autopilot clears sector 1 in ~24 s at
+900 m / score ~1360, with orbs and hazards on screen most of the time.
 
-**Two brand-new threats (3, 4)**
-* **LAUNCH RAMP** (`makeRamp`, `pRamp`) - a 3-lane kicker with scrolling cyan
-  chevrons, edge rails, light columns and a JUMP hologram, standing in front of
-  a chasm that spans the whole road. Hit it and you leave the ground for
-  ~1.4 s at 19.5 m/s; a 6-orb arc is placed along the launch parabola; landing
-  pays `AIR x N` (90/orb + 140/s of air time). Miss the deck and the road is
-  simply not there. This is the first content that changes *how* you drive.
-* **HEAD-ON CAR** (`makeOncom`, `pOncom`) - traffic coming the wrong way with a
-  16 m headlight glare, a road wash, a red WRONG-WAY holo and an underglow.
-  It closes at your speed + 30..46 m/s, so reaction time is ~1.5 s. Overtaking
-  pays a `HEAD-ON` chain bonus.
+**New pattern: ORB WEAVE (1).** A 9-orb zig-zag ribbon across all five lanes
+with no hazard attached - the first thing in the game whose whole job is
+"drive this line". Added to every sector mix.
 
-**Two new sectors (3)** - `09 HEAD-ON` (6200 m, 52 orbs) and
-`10 SKYBRIDGE` (7400 m, 58 orbs), both weighted toward their new threat
-(mix entries duplicated so they show up often), both added to Endless and
-Time Attack. Level select is now a clean 4x3 grid of 12.
+**LANE THREAT STRIP (2).** New HUD element under the goal bar: five lane
+cells, read from the world every 50 ms. Amber = threat within 115 m, red
+flashing = within 44 m, cyan caret = your lane. This is the single biggest
+playability change in the round - you can now plan a lane change two seconds
+before the hazard is legible.
 
-**Ten colour worlds (2)** - sky, sun, sun halo, horizon band, off-road grid,
-fog, road/tower fog, key light, bloom strength and a global grade tint are all
-uniform-driven now (`PALS[]` + `applyPalette(i)`, called from `resetRun` and
-`pickSel`). Warm Up is magenta/violet, Traffic ice-blue, The Gap burnt orange,
-Overdrive violet, Redline toxic green, Singularity hot magenta, Crossfire red,
-Blackout almost black with bloom cut to 0.30, Head-On gold-on-navy, Skybridge
-violet/cyan, Endless and Time Attack their own. Sectors are now recognisable
-at a glance in the level select and in play.
+**Car de-faced and darkened (3, 4).** Tail bar broken into three segments at
+different heights, blades moved outboard and angled, exhausts moved to
++/-0.50 and made WIDE AND FLAT (aspect is now preserved through the pulse
+animation - the old code set `scale(s,s,1)` and would have undone it).
+Hull to near-black clearcoat (0x0a0722), rim shell pulled in and dimmed.
 
-**Orb blow-out fixed (5)** - orbs and pickups shrink to nothing over the last
-6.5 m before the lens instead of filling the frame with bloom.
+**Camera committed (4).** `CAM_Z 9.25 -> 7.55`, eye height 2.72 -> 2.34, base
+FOV 68 -> 62, look-ahead 52 -> 58 m. Car is roughly 1.8x bigger on screen and
+still shows ~90 m of road.
 
-**Menu (6)** - mode cells no longer span 2 columns (no orphan row), title
-scaled down, attract camera back to the R7 offset so the car and its trails sit
-clear under the panel.
+**Speed streaks rebuilt (5).** Tight tube: |x| 5.5-11.5, z -5..-46, length
+2.5-6 (boost multiplier 1.1, was 1.7), opacity 0.72 (was 0.95). They now read
+as speed beside the car instead of wires over the city.
 
-**Sector 9 sun (7)** - gold top / cyan base, bloom 0.48.
+**Big combo readout (6).** Left-of-centre `xN / CHAIN` plate with a pumping
+scale on every tier, a hot state at x5+, and a draining bar. The corner chip
+stays for the numeric readout.
+
+**Three challenge badges per stage (7).** `badgeDefs(si)` returns ORB RUN /
+CHAIN x4 / CLEAN (or the mode-specific equivalents) with saved bitmasks in
+`SAVE.obj`. Shown as pips in the level-select cell and as a tick/untick row on
+the result panel with a "NEW" flash and a power chime. 36 badges to chase.
+CLEAN now requires an actual clear, not just "did not lose a shield on the way
+to dying".
+
+**Audio (8).** New cues: `tier` (combo climbs a triad), `warn` (a tick the
+instant a hazard enters 56 m in your lane), `alarm` (two-tone horn for
+head-on traffic), `launch` (swept chord + noise whoosh on the ramp). Pause now
+ducks the music to 0.12.
+
+**Touch + quality guard (9).** Swipe left/right to lane, swipe up or tap to
+jump, second finger to boost. An fps accumulator drops pixel ratio then bloom
+if the frame rate sits under 45.
 
 ### Verified
-Zero console errors on: menu, launch, lane change, jump, boost, pause,
-sector 1 full HUD, sector 9 and 10 with the autopilot, forced `ramp` and
-`oncom` spawns, crash + result panel.
+Zero console errors on: menu, launch, weave/gate/pod spawns, boost, threat
+strip states, sector 1 full autopilot clear to the win panel, sector 7 and 10
+losses, result panel with badges, pause.
 
 ### Still weak - start here next round
 
-* **The ramp has never been screenshotted at speed.** It renders (verified
-  close-up) but I have not seen a clean launch, orb arc or `AIR x N` pop in a
-  real run - the autopilot dies at 131 m in Skybridge. **Play-test the ramp
-  first thing.** It is also the only hazard whose "miss" is instant death with
-  no shield-friendly tell; consider making the deck 3 of 5 lanes more obvious
-  or letting a shield survive a missed ramp.
-* **The head-on car is still small at distance.** The glare helps but at 140 m
-  it reads as a smudge. It needs a screen-space warning (edge arrow) or a
-  bigger silhouette.
-* **The road itself is not palette-driven.** Only sky/fog/grid/bloom are; the
-  tarmac and its magenta edge lines stay the same in all twelve sectors, so
-  the near field is the least differentiated part of the new colour work.
-* **Hazard readability at distance is still the worst thing in the game**
-  (R7 item, still open).
-* **The camera is still very wide** (R7 item, still open).
-* **Speed streaks still unverified.**
-* **Sound unchanged since round 1**; no new cues for the ramp, the launch or
-  the head-on car beyond reused boost/jump blips.
-* **No touch controls, no quality guard.**
-
----
-
-## Older rounds (compressed)
-
-**Round 7 - art direction.** Trail rebuilt as a real ribbon (was a bead
-necklace), exhausts de-coned, car to clearcoated near-black paint, skyline
-facades 4x4 -> 8x8 with the nearest tower pushed to 78 m, ridge gradients
-inverted, horizon band added, off-road grid given a second lattice + light
-runners, HUD/result panels given scanlines and neon edges, score pops became
-chamfered plates.
-
-**Round 6 - bugs, controls, camera, game feel.** Engine trails rebuilt (they
-had never rendered once), car de-caged and de-metalled, lighting reduced to a
-hard 3-point setup, camera committed to the car, boost payload doubled, sector
-1 speed curve re-based, orb lines guaranteed reachable, menu compacted.
-
-**Round 5 - full playthrough polish.** Fixed inverted winding in `loft()` (the
-root cause of the "muddy pink car" for four rounds), rebuilt hull and tail,
-barrier gate -> neon energy fence, dimmed skyline and lamp cones, cut the orb
-halo, lane carpet -> lane tracker, softened the crash.
-
-**Round 4.** Chain/near-miss scoring with a x6 multiplier, flawless-run bonus,
-distance milestones, sector tags, personal-best tick on the goal bar.
-
-**Round 3 - new content.** Rival traffic, hunter drones, phase walls, shield
-and overdrive pickups, sectors 07 Crossfire and 08 Blackout, Time Attack mode.
-
-**Round 2.** Per-sector music moods, level select with stars and unlocks, four
-liveries, `#all` unlock hash.
-
-**Round 1.** Core: 5-lane endless highway, lane/jump/boost, gates + sliding
-pods + road voids, energy orbs, bloom + grade post FX, Web Audio synth bass,
-slow-motion shard crash, localStorage bests.
+* **The car still does not read as "sleek".** It is dark and faceless now, but
+  the silhouette is a rounded loaf with a bright cyan rim shell around it. It
+  needs a real wedge: sharp nose, visible shoulder, a canopy that reads as
+  glass. That is still the biggest single visual win available.
+* **The road is still a flat slab** and is NOT palette-driven - only sky/fog/
+  grid/bloom are. Twelve sectors, one tarmac. The near field is the least
+  differentiated part of the game.
+* **The threat strip tells you WHERE, not WHAT.** Adding a per-lane glyph
+  (gate / pod / drone / void / ramp) would close the loop completely.
+* **No screen-space warning for a head-on car or a drone lock** yet - the
+  strip covers it indirectly but a fast-closing threat deserves an edge arrow.
+* **The launch ramp is still barely seen in real play.** It renders and the
+  launch code fires, but no clean in-run launch has been screenshotted; the
+  test autopilot dies long before Skybridge's ramps. Play-test it manually.
+* **The test autopilot is weak** (dies at 110-260 m in sectors 7/10 on phase
+  walls and drones). It is the only way to walk a level, so improving it makes
+  every future round easier to verify.
+* **Menu still hides the hero car** behind the panel bottom edge.
+* **Score composition** still leans on distance + milestones; orbs need to be
+  worth more at high combo.
+* **Difficulty curve between sectors 6-8 is a blur** - all three are "the same
+  nine threats, faster".
