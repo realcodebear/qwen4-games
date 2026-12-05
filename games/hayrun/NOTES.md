@@ -25,81 +25,78 @@ night headlight readability, speed lines + tyre screech.
 **R11** game feel: handbrake became a real drift, steering retuned, verge assist, road widened,
 physics retuned, camera re-framed, first gate at 40 m, skid marks, drift FX, gate HUD pill,
 outlined score pops, shrub hedgerows, dropped-bale recovery banner.
+**R12** art direction: ground palette + 3 octaves of drift, river became a real water shader,
+light shaping (hemi 0.52, warm sun), fog/atmospheric depth, foliage separated from grass,
+crop fields toned down, oak gate banner that fades as the camera crosses it, wooden HUD,
+night lifted back up.
 
-## Round 12 - focus: VISUAL QUALITY AND ART DIRECTION
+## Round 13 - focus: NEW CONTENT
 
-### The 10 worst problems, found by playing 14 screenshots
-1. **The meadow was one sheet of neon felt.** A single lime `MEADOW 0x8bbd5c` + a chalky white
-   speckle texture, tiled at 6 m, under a 3.0 sun and a 1.16 saturation grade. Every hectare was
-   the same colour from the cab to the horizon, with no grain and no patchwork.
-2. **The river was a strip of brushed aluminium.** A Lambert plane with a repeating blue gradient
-   map and an emissive floor: flat, opaque, tiling clearly visible, and a hard rectangular edge
-   where the sheet met the bank. The single most placeholder-looking thing in the game.
-3. **There was no light shaping at all.** `hemi` at 0.8 plus a 0.52 fill meant every up-facing
-   surface got the same wash as the sunlit ones. Combined with a flat grade the whole frame sat
-   in the top two octaves - a washed photograph with no blacks.
-4. **No atmospheric perspective.** Fog started at 170 m and ended at 820 m, so mid-distance trees
-   were as saturated as foreground ones and the farm had no depth - it read as a tabletop.
-5. **Every tree was the same green as the grass**, so foliage never separated from ground and the
-   canopies read as blobs of the same colour sitting on the same colour.
-6. **Crop fields were poured-on neon.** Candy-green `0x7ec452` crop rows at full brightness on top
-   of an already bright sun: a green slab with a hard straight edge on the meadow.
-7. **The checkpoint gate was a debug label.** A flat maroon box with a serif "CHECKPOINT" on it,
-   and because the chase camera sits 22 m behind the rig, it swept straight across the lens and
-   hid the entire load at every checkpoint.
-8. **The HUD was grey stickers, not wood.** Near-black rectangles (`#2b1e10`) with no warm halo
-   floating over a bright farm, plus a bare unstyled "sound on" tag in the corner.
-9. **Tree shadows were oil stains.** Long, near-black, smooth-edged smears on the grass once the
-   ambient was low - they read as spills, not shadows.
-10. **Night was black.** (Found after the first fixes: the new S-curve crushed both night contracts
-    to near-black. Fixed in the same round - see below.)
+### The 10 worst problems, found by playing 16 screenshots
+1. **Nothing new since R8.** Twelve contracts, eight obstacle types, one 866 m lane. The lane
+   had not gained an idea in four rounds; contracts 9-12 were the same objects in a new sky.
+2. **Nothing to reach for.** The only collectible was the rare golden bale, and with a full
+   trailer (the normal case) it was dead decoration. No pickup loop, no reason to swerve off-line.
+3. **No enemy.** Cattle and sheep were passive scenery that always fled. Nothing ever came at
+   the player, so there was no fear and no skill expression.
+4. **Nothing changes over time.** Every hazard is static; there was no timing test anywhere.
+5. **A real crash bug: `hide is not defined`.** `updateHazards` called `hide()` (a local of
+   `placeHazards`) when a lorry ran off the end of the route - a ReferenceError thrown every
+   frame on contracts 11/12 (and any new traffic level) in the last 150 m. It broke the run.
+6. **The intro tip was a wall of text.** A 3-second, 20 px, two-line block across the middle of
+   the screen listing every mechanic, on every contract, exactly when you want to drive.
+7. **Only 6 checkpoints could exist** (`GATE_N = 6`) although the late contracts wanted 8.
+8. **Tree shadows were still oil smears** (carried since R11) - full-strength near-black.
+9. **Speed lines read as white scratches** across a sunny frame (max opacity 0.9, hard 2.6 px
+   white strokes).
+10. **The mute button was still a plain grey sticker** in the corner despite R12 claiming it
+    was oak, and the windfall/HUD text I added first did not show at all because `display:''`
+    reverts to the CSS `display:none`.
 
-### What changed
-- **Ground palette rebuilt** to post-tonemap pasture tones (sage `0x83b25c`, olive, dry straw,
-  warm plough soil) and **three octaves of drift** (very slow field-scale patchwork + a mid one +
-  a fine one) in hue, saturation and value, so the meadow reads as mown turf in patches.
-- **Ground texture rewritten**: the near-white speckle (55% of it) became warm straw and mid greens,
-  more blade flicks, and the tiling halved (240x300 -> 118x148) so the grain is finally visible
-  from the cab instead of landing inside a few centimetres.
-- **River is now a real shader** (`MAT.water`, a ShaderMaterial with fog chunks): two scrolling
-  ripple fields perturb the normal, a Fresnel term reflects the sky colour, a 110-power specular
-  catches the sun, the middle is deeper than the shore, a sparkle term, and the sheet fades to
-  foam at the waterline so the rectangle edge can never show. It answers to `applyLevelLook`
-  (sky tint, night, rain) instead of being one frozen blue.
-- **Lighting rebalanced**: hemi cut to 0.52 with a warm dirt-bounce ground colour, sun warmed to
-  `0xffeec4` at 3.1, so the sun carves form again.
-- **Grade rewritten**: real S-curve, but **midtone-only** (`mix` by a luminance smoothstep) so the
-  shadows are not crushed; saturation down 1.16 -> 1.06; stronger cool-shadow / warm-highlight
-  split; vignette 0.44 -> 0.40.
-- **Depth**: fog pulled to 105-620 m with a cooler haze and the sky top deepened, so the middle
-  distance now recedes and the horizon has air.
-- **Grass / flower / hedge / crop tones** all pulled back towards the new palette; crop rows
-  multiplied by 0.78 and field soil darkened, so a field reads as part of the landscape.
-- **Gate banner rebuilt**: sawn oak plank with bezier grain, knots, shadowed rails, gold rules,
-  bolt heads and a stencilled gate number, plus bunting pennants under the plank. Each gate has
-  its own material and **fades out over the 15 m the camera crosses it**, so the load is never
-  hidden by the arch you just drove through.
-- **HUD**: `.wood` warmed and lifted with a brass hairline and a soft warm halo; the mute button
-  is now the same oak with a speaker glyph instead of a grey tag.
-- **Night lifted** after the regression: hemi x1.6, exposure x1.4, moon floored at 1.5.
-- Verified: zero console errors on contracts 1, 7 and 8; 60 fps in headless throughout; the menu,
-  a full autopilot lap, the barn approach and both night contracts all screenshotted.
+### What changed (content)
+- **WINDFALL BALES - a new collectible mechanic.** Loose round bales lie across the lane (some
+  on the verge as a detour). Drive through one under 13 m/s and it is scooped onto the trailer:
+  +150/+200/+250 score, **+3 s**, a straw burst, a chime, and one more bale for the barn.
+  Floating spinning gold diamond + pulsing ring + a soft beam so it reads from 60 m and at
+  night. New HUD counter `WINDFALLS 0/4` (turns green when all are collected) and a row in the
+  result card. Pool of 6, `stray: n` per contract.
+- **BULLS - the first hazard that attacks you.** A built-from-boxes bull (hump, horns, hooves,
+  rope) grazes in the field. Within 30 m it rears, snorts, paws dust and **charges straight at
+  you at 13.5 m/s**; legs animate, dust trails behind it. Hit = hard crash, bales jolt, it
+  peels off. **Counter-play: sound the horn (H) within 45 m and it turns aside (+150, "BULL
+  TURNED")** - the horn finally has a use beyond the sheep.
+- **FARM BARRIERS - the first timed obstacle.** An oak post on the verge with a red/white
+  striped arm and an amber lamp. 6.4 s cycle: lamp flashes, arm drops across the lane, holds,
+  lifts. A real segment hit test (not a circle) so you can scrape the tip. Smacking it flings
+  the arm open, splinters painted chips, kills the combo and costs speed. `barriers: n`.
+- **Four new contracts (16 total / 48 stars):** 13 *Straw in the Wind* (windfalls + dusk),
+  14 *The Bull Field* (3 bulls, sheep, kickers), 15 *Half Past Closing* (3 barriers, windfalls,
+  a bull, rain, 8 gates), 16 *Harvest Festival* (finale: night storm, 3 bulls, 3 barriers,
+  6 windfalls, 6 sheep, 4 kickers, 2 lorries).
+- **8 checkpoint gates** (`GATE_N` 6 -> 8) and the new contracts ask for 7-8 of them.
+
+### What changed (fixes)
+- Fixed the `hide is not defined` crash (inlined the truck recycle).
+- Intro tips are now a queue: at most two lines, one at a time, 2.2 s each, and only the ideas
+  that are genuinely new on THIS contract; the generic gate tip shows once ever.
+- `sun.shadow.intensity = 0.62` so canopy shadows are grey shapes, not black spills.
+- Speed lines: half the strength, thinner, warmer, and they only start above 55 % of top speed.
+- Windfall HUD element uses `display:block` (the `''` reset made it invisible forever).
+- Bull materials lightened from near-black to readable brown; barrier up-angle cut to 1.0 rad
+  so the raised arm no longer runs off the top of the frame.
 
 ### Still weak (start the next round here)
-- **The near-field grass is still flat.** The ground texture is better but there is no blade
-  geometry off the verge, so the meadow 10-40 m either side of the lane is a printed surface.
-  Scattering grass clumps over a radius around the rig (pooled, ~2k instances) is the obvious win.
-- **Tree shadows still read as smears.** They are long, soft and detached-looking. A tighter
-  shadow camera around the rig, or fake per-tree blob shadows scaled to the canopy, would help.
-- **The sky is unchanged and is now the weakest layer**: a flat pale wash with chunky low clouds.
-  It needs a proper gradient, a visible sun, a warmer horizon band and higher, thinner clouds.
-- **Fields have hard straight edges** where the crop slab meets the meadow. The hedges help but
-  the corner joints are visible and the soil plane pokes out.
-- **The perfect-line patch is still low contrast** against the dirt at 60 m (carried from R11).
-- **Still one route** and **still one mode** (carried from R11) - twelve contracts on the same
-  866 m. A second track or a gauntlet lap is still the biggest gameplay gap.
-- **Night is better but not good**: the lit prop by the road edge still blows out to a white box,
-  and a green field patch sits daylight-bright against a navy farm.
-- **The trailer is still not pulled back by the verge assist** (carried from R11).
-- **Sound has never been heard by a human.**
-- **Perf is only verified in headless.**
+- **Still ONE route.** Sixteen contracts on the same 866 m lane - this is still the biggest gap
+  and it needs a second track (a second curve + road mesh + scenery set) or a lap/gauntlet mode.
+- **Still one mode.** No time attack / endless / challenge mode; nothing to do after 48 stars.
+- **The bulls are hard to see** at 40 m (a brown blob on green) and they charge from a standstill
+  in a straight line - they need a tell (a dust plume, a red dust cloud, a minimap ping) and a
+  slight lead on the player.
+- **Windfall bales are still small** on a wide lane; the gold diamond helps but a bigger marker
+  or a lane-wide painted band would read better.
+- **The gate perfect-line patch** is still low contrast at distance (carried from R11/R12).
+- **Tree shadows** are softer now but still long and detached-looking.
+- **The near-field meadow is still printed** (no blade geometry beyond the verge bank).
+- **The sky is the weakest layer**: flat pale wash, chunky low clouds (carried from R12).
+- **Sound has never been heard by a human**, and perf is only verified in headless Chrome.
+- The trailer is still not pulled back by the verge assist (carried from R11).
