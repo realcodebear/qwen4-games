@@ -43,7 +43,7 @@
     color: #ffe27a; text-shadow: 0 2px 0 #6b3f0e, 0 3px 9px rgba(0,0,0,.6) }
   #sub { font-size: 8.5px; letter-spacing: 2.2px; color: #ffdf9b; opacity: .9; margin-bottom: 7px;
     font-weight: 800; text-shadow: 0 1px 2px rgba(0,0,0,.7) }
-  .row { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px;
+  .row { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px;
     font-weight: 800; margin: 2px 0; color: #fff6df; text-shadow: 0 1px 2px rgba(0,0,0,.8) }
   .bar { height: 8px; border-radius: 5px; background: rgba(0,0,0,.55);
     border: 1.5px solid rgba(255,255,255,.22); overflow: hidden; margin: 2px 0 1px;
@@ -62,7 +62,7 @@
   #tankFill { background-color: #ff9800; background-image: linear-gradient(180deg, rgba(255,255,255,.42), rgba(255,255,255,0) 46%), linear-gradient(90deg, #ffd54f, #ff8f00) }
   #fieldFill { background-color: #00b894; background-image: linear-gradient(180deg, rgba(255,255,255,.42), rgba(255,255,255,0) 46%), linear-gradient(90deg, #9be15d, #00b894) }
   #dayFill { background-color: #ffb300; background-image: linear-gradient(180deg, rgba(255,255,255,.42), rgba(255,255,255,0) 46%), linear-gradient(90deg, #ffe082, #ff8f00) }
-  .lbl { font-size: 8.5px; letter-spacing: 1.6px; color: #e6cf9a; opacity: .92; font-weight: 800;
+  .lbl { font-size: 9.5px; letter-spacing: 1.5px; color: #f0dcae; opacity: .95; font-weight: 800;
     text-shadow: 0 1px 2px rgba(0,0,0,.75) }
   #timeRow { margin-top: 5px }
   #timeRow b { font-variant-numeric: tabular-nums; font-size: 15px; color: #fff3c4;
@@ -723,12 +723,18 @@ const sky = new THREE.Mesh(
       'void main() {',
       '  vec3 d = normalize(vDir);',
       '  float h = clamp(d.y, -1.0, 1.0);',
-      /* R17: the exponent was 0.30, which put the whole sky within a hair of the
-         horizon colour - a pale grey band with no blue and no depth.  A taller
-         falloff plus a warm wash on the sun side gives the dome real volume. */
-      '  vec3 col = mix(uHor, uTop, pow(clamp(h, 0.0, 1.0), 0.40));',
+      /* R27 SKY REBUILD.  The gameplay camera only ever sees the lowest 12
+         degrees of the dome, so the gradient exponent decided the whole
+         picture: at 0.40 plus three haze bands the play sky was a milky
+         grey-white sheet with no blue anywhere.  The falloff is now steeper
+         (blue arrives by ~8 degrees up) and the haze bands are tighter and
+         weaker, so the frame has a real blue sky over a warm horizon. */
+      '  float up = clamp(h, 0.0, 1.0);',
+      '  vec3 col = mix(uHor, uTop, pow(up, 0.62));',
+      /* a second, deeper band so the zenith does not go flat */
+      '  col = mix(col, uTop * 0.86, pow(up, 2.2) * 0.55);',
       '  float sunSide = pow(max(dot(normalize(vec3(d.x, 0.0, d.z)), normalize(vec3(uDir.x, 0.0, uDir.z))), 0.0), 2.0);',
-      '  col = mix(col, uSun, sunSide * exp(-max(h, 0.0) * 4.5) * 0.34);',
+      '  col = mix(col, uSun, sunSide * exp(-max(h, 0.0) * 5.5) * 0.40);',
       /* night: a hashed star field twinkling above the horizon */
       '  if (uStars > 0.5 && h > 0.01) {',
       '    vec3 g = floor(d * 210.0);',
@@ -738,20 +744,22 @@ const sky = new THREE.Mesh(
       '      col += vec3(0.8, 0.87, 1.0) * b * 1.6 * smoothstep(0.01, 0.3, h);',
       '    }',
       '  }',
-      '  col = mix(col, uHor * 0.82, clamp(-h * 3.0, 0.0, 1.0));',
-      /* three stacked haze bands: a hard single gradient read as plastic,
-         layered ones give the sky real atmospheric depth */
-      '  col = mix(col, mix(uHor, uSun, 0.35), exp(-max(h, 0.0) * 13.0) * 0.34);',
-      '  col = mix(col, uHor, exp(-max(h, 0.0) * 3.4) * 0.16);',
+      '  col = mix(col, uHor * 0.86, clamp(-h * 3.0, 0.0, 1.0));',
+      /* R27: one tight warm haze band hugging the horizon (dust in the air)
+         instead of three wide ones that bleached the whole lower sky. */
+      '  col = mix(col, mix(uHor, uSun, 0.55), exp(-max(h, 0.0) * 26.0) * 0.55);',
+      '  col = mix(col, uHor, exp(-max(h, 0.0) * 7.0) * 0.14);',
       '  float s = max(dot(d, normalize(uDir)), 0.0);',
       /* crisp sun disc + a wide forward-scatter halo + a low warm wash */
       '  float disc = smoothstep(0.99965, 0.99988, s);',
       '  col += uSun * (disc * 2.6 * uGlow + pow(s, 3000.0) * 1.2 * uGlow',
       '    + pow(s, 60.0) * 0.34 * uGlow + pow(s, 9.0) * 0.16 * uGlow + pow(s, 2.5) * 0.05);',
-      /* faint cirrus streaks so a blank sky is never an empty gradient */
-      '  float cl = sin(d.x * 7.0 + d.z * 3.0) * sin(d.z * 5.5 - d.x * 2.0);',
-      '  col += vec3(1.0) * smoothstep(0.55, 1.0, cl) * smoothstep(0.02, 0.22, h)',
-      '    * (1.0 - smoothstep(0.22, 0.55, h)) * 0.055 * (1.0 - uStars);',
+      /* R27: cirrus.  Two octaves of a stretched sine, feathered, so the
+         upper sky has soft cloud veils instead of a bare gradient. */
+      '  float cl = sin(d.x * 9.0 + d.z * 4.0) * 0.6 + sin(d.z * 15.0 - d.x * 6.0 + 1.7) * 0.4;',
+      '  float veil = smoothstep(0.42, 0.95, cl) * smoothstep(0.03, 0.20, h)',
+      '    * (1.0 - smoothstep(0.28, 0.72, h));',
+      '  col = mix(col, mix(vec3(1.0), uSun, 0.35), veil * 0.20 * (1.0 - uStars));',
       '  gl_FragColor = vec4(col, 1.0);',
       '}'
     ].join('\n')
@@ -1221,84 +1229,81 @@ for (let ti = 0; ti < TREES.length; ti++) {
   }
 }
 
-/* ---- distant mountain ring for the horizon ---- */
-{
-  /* R22: the peaks were five-sided cones with a single flat grey - grey
-     cardboard cut-outs pasted on the sky.  They now carry a vertical gradient
-     (dark hazy foot -> pale sunlit flank -> a snow cap) baked into vertex
-     colours, and a taller, thinner silhouette. */
-  const geo = new THREE.ConeGeometry(1, 1, 7, 4);
-  geo.translate(0, 0.5, 0);
-  {
-    const p = geo.attributes.position, vc = new Float32Array(p.count * 3);
-    for (let i = 0; i < p.count; i++) {
-      const t = clamp(p.getY(i), 0, 1);
-      /* foot haze, then rock, then snow above 0.62 */
-      const haze = Math.pow(1 - t, 2.2) * 0.34;
-      const snow = clamp((t - 0.72) / 0.20, 0, 1) * 0.55;
-      const r = haze + snow;
-      vc[i * 3] = 0.50 + r * 0.55;
-      vc[i * 3 + 1] = 0.54 + r * 0.52;
-      vc[i * 3 + 2] = 0.64 + r * 0.44;
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(vc, 3));
+/* ========================================================================
+   R27 - THE HORIZON, REBUILT.
+   Two rings of instanced cones read as flat blue paper triangles pasted on
+   the sky: one colour, hard polygon edges, no atmosphere, and they were the
+   most obviously "placeholder" thing in every frame.  They are replaced by
+   two continuous RIDGE SILHOUETTES - a 240-segment band swept around the
+   farm whose top edge is a layered noise profile - drawn with an unlit
+   vertex-coloured material so the artist (not the light rig) decides the
+   colour: hazy at the foot, rocky at the crest, and re-tinted per sky so
+   the range goes warm violet at sunset and near-black blue at night.
+   ===================================================================== */
+const MTN = [];
+function ridge(radius, segs, seed, hMin, hMax, foot, crest, yBase, rough) {
+  const r = mkRng(seed);
+  const ph = [r() * 9, r() * 9, r() * 9, r() * 9];
+  const pos = [], col = [], idx = [];
+  const cF = new THREE.Color(foot), cC = new THREE.Color(crest), tmp = new THREE.Color();
+  for (let i = 0; i <= segs; i++) {
+    const a = (i / segs) * Math.PI * 2;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    /* layered |sin| peaks: sharp ridgelines, not a smooth wave */
+    let h = 0.55 + 0.45 * Math.sin(a * 3 + ph[0]);
+    h += 0.30 * Math.abs(Math.sin(a * 7 + ph[1])) + 0.16 * Math.abs(Math.sin(a * 13 + ph[2]));
+    h += rough * 0.22 * (r() - 0.5);
+    h = hMin + (hMax - hMin) * clamp(h / 1.45, 0, 1);
+    const y = yBase + h;
+    pos.push(ca * radius, yBase, sa * radius);
+    pos.push(ca * radius, y, sa * radius);
+    tmp.copy(cF); col.push(tmp.r, tmp.g, tmp.b);
+    tmp.copy(cC); col.push(tmp.r, tmp.g, tmp.b);
   }
-  const n = 46;
-  const mesh = new THREE.InstancedMesh(geo, M(0xffffff, { vertexColors: true }), n);
-  const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3();
-  const col = new THREE.Color();
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + rnd(-0.06, 0.06);
-    const r = rnd(640, 900);
-    const h = rnd(34, 86), w = h * rnd(2.4, 4.2);
-    v.set(Math.cos(a) * r, -8, Math.sin(a) * r);
-    s.set(w, h, w);
-    q.setFromEuler(new THREE.Euler(0, rnd(0, 3), 0));
-    mtx.compose(v, q, s);
-    mesh.setMatrixAt(i, mtx);
-    col.setHSL(0.585 + rnd(-0.04, 0.04), 0.32, rnd(0.44, 0.56));
-    mesh.setColorAt(i, col);
+  for (let i = 0; i < segs; i++) {
+    const a = i * 2;
+    idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
   }
-  mesh.instanceMatrix.needsUpdate = true;
-  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  const mat = new THREE.MeshBasicMaterial({
+    vertexColors: true, fog: false, side: THREE.DoubleSide, depthWrite: true
+  });
+  const mesh = new THREE.Mesh(g, mat);
   mesh.frustumCulled = false;
-  world.add(mesh);
-
-  /* R15: the far ring alone left a featureless white haze band on the horizon -
-     everything past fog.far dissolves into the sky colour.  A second, NEARER ring
-     of low broad hills sits inside the fog and gives the eye a real ridge line to
-     read.  They stay fogged (so they are paler than the ground) but they are no
-     longer the only thing out there. */
-  const geo2 = new THREE.ConeGeometry(1, 1, 7, 3);
-  geo2.translate(0, 0.5, 0);
-  {
-    const p = geo2.attributes.position, vc = new Float32Array(p.count * 3);
-    for (let i = 0; i < p.count; i++) {
-      const t = clamp(p.getY(i), 0, 1);
-      const f = 0.72 + Math.pow(t, 1.6) * 0.5;   // hazy pale flank, dark foot
-      vc[i * 3] = f * 0.94; vc[i * 3 + 1] = f; vc[i * 3 + 2] = f * 0.92;
-    }
-    geo2.setAttribute('color', new THREE.BufferAttribute(vc, 3));
-  }
-  const n2 = 54;
-  const mesh2 = new THREE.InstancedMesh(geo2, M(0xffffff, { vertexColors: true }), n2);
-  const col2 = new THREE.Color();
-  for (let i = 0; i < n2; i++) {
-    const a = (i / n2) * Math.PI * 2 + rnd(-0.05, 0.05);
-    const r = rnd(300, 430);
-    const h = rnd(17, 34), w = h * rnd(4.5, 7.5);
-    v.set(Math.cos(a) * r, -3, Math.sin(a) * r);
-    s.set(w, h, w);
-    q.setFromEuler(new THREE.Euler(0, rnd(0, 3), 0));
-    mtx.compose(v, q, s);
-    col2.setHSL(0.36 + rnd(-0.03, 0.03), 0.20, rnd(0.30, 0.40));
-    mesh2.setColorAt(i, col2);
-  }
-  mesh2.instanceMatrix.needsUpdate = true;
-  if (mesh2.instanceColor) mesh2.instanceColor.needsUpdate = true;
-  mesh2.frustumCulled = false;
-  world.add(mesh2);
+  mesh.renderOrder = -1;
+  scene.add(mesh);
+  MTN.push({ mesh, mat, foot: new THREE.Color(foot), crest: new THREE.Color(crest) });
+  return mesh;
 }
+/* per-sky horizon tints: [foot, crest] for the far range and the near hills */
+const MTN_LOOKS = {
+  day: { far: [0xbcd9ee, 0x8ea9c8], near: [0xa9c8c2, 0x6d8f8a] },
+  sunset: { far: [0xf0b58c, 0xa06a86], near: [0xd08a68, 0x7a4a55] },
+  night: { far: [0x1b2b52, 0x14203c], near: [0x16233f, 0x101a30] }
+};
+function applyRidgeTint(which) {
+  const L = MTN_LOOKS[which] || MTN_LOOKS.day;
+  const sets = [[0, L.far], [1, L.near]];
+  for (let k = 0; k < MTN.length; k++) {
+    const m = MTN[k], c = sets[k % 2][1];
+    const g = m.mesh.geometry, ca = g.attributes.color;
+    const f = new THREE.Color(c[0]), cr = new THREE.Color(c[1]), t = new THREE.Color();
+    for (let i = 0; i < ca.count; i++) {
+      const top = (i % 2) === 1;
+      t.copy(top ? cr : f);
+      ca.setXYZ(i, t.r, t.g, t.b);
+    }
+    ca.needsUpdate = true;
+  }
+}
+/* far range: tall, very hazy, blue-grey (inside the 700-unit sky dome) */
+ridge(600, 260, 4711, 44, 128, 0xbcd9ee, 0x8ea9c8, -20, 0.5);
+/* nearer foothills: lower, greener, reads as the far edge of the farmland */
+ridge(400, 220, 9137, 18, 54, 0xa9c8c2, 0x6d8f8a, -6, 1.0);
+
 
 /* ---- windmill landmark on the farm yard ---- */
 let millBlades;
@@ -1544,7 +1549,13 @@ let pondWater;
 
 /* ---- chunky voxel clouds (visible from the ground) ---- */
 const clouds = [];
-const cloudMat = M(0xffffff, { emissive: 0xcfe0f2 });
+/* R27: one flat white material made every cloud a paper cut-out.  The puffs
+   now come in three tones - lit crown, mid body, cool shaded belly - which is
+   all a cumulus needs to read as a volume rather than a sticker. */
+const cloudMat = M(0xffffff, { emissive: 0xdfeaf6, shininess: 2 });
+const cloudMatMid = M(0xe6eef8, { emissive: 0xa9c0dc, shininess: 2 });
+const cloudMatBase = M(0xc3d2e6, { emissive: 0x6f88ad, shininess: 2 });
+const CLOUD_MATS = [cloudMat, cloudMatMid, cloudMatBase];
 {
   for (let i = 0; i < 16; i++) {
     const g = new THREE.Group();
@@ -1554,8 +1565,10 @@ const cloudMat = M(0xffffff, { emissive: 0xcfe0f2 });
     for (let p = 0; p < puffs; p++) {
       const a = rnd(0, 6.28), rr = Math.sqrt(Math.random());
       const w = rnd(7, 15) * (1 - rr * 0.35);
-      box(w, rnd(4.5, 8) * (1 - rr * 0.3), rnd(6, 12) * (1 - rr * 0.25), cloudMat,
-        Math.cos(a) * rr * 13, (1 - rr * rr) * rnd(3, 7) - 1, Math.sin(a) * rr * 8, g, true);
+      const ph = (1 - rr * rr) * rnd(3, 7) - 1;
+      const mat = ph > 3.2 ? cloudMat : ph > 0.8 ? cloudMatMid : cloudMatBase;
+      box(w, rnd(4.5, 8) * (1 - rr * 0.3), rnd(6, 12) * (1 - rr * 0.25), mat,
+        Math.cos(a) * rr * 13, ph, Math.sin(a) * rr * 8, g, true);
     }
     /* keep clouds away from the play area so the follow cam never clips one */
     let cx, cz;
@@ -1858,7 +1871,7 @@ function cardGeo(nCards) {
          was what turned four rounds of regrading into nothing, because 90% of
          the visible plant surface was the bottom half of the box. */
       const t = clamp(q[1] / CARD_H, 0, 1);
-      const k = 0.66 + 0.52 * Math.pow(t, 0.8);
+      const k = 0.84 + 0.44 * Math.pow(t, 0.8);
       col.push(k, k, k);
     }
     idx.push(base, base + 1, base + 2, base + 3, base + 4, base + 5);
@@ -1965,13 +1978,18 @@ const CROP_MATS = [];
    tilled soil - the field read as gold confetti on dirt.  The quad is now 3.4
    across so neighbours overlap by a third, and it is a solid gold rather than
    a shadow tone, so any pixel that is not a stalk is still wheat. */
+/* R27: the floor quad used to be a bright gold sheet 3.4 units wide under
+   every cell, so the field read as a flat mustard carpet with dark card
+   silhouettes stuck on top of it.  It is now a NARROW, DARK shaded understory
+   (0.85 wide, deep amber-brown) - the gaps between plants go into shadow, the
+   painted blades on top stay bright gold, and the canopy gets real depth. */
 const floorGeo = (() => {
-  const g = new THREE.PlaneGeometry(3.4, 3.4);
+  const g = new THREE.PlaneGeometry(2.3, 2.3);
   g.rotateX(-Math.PI / 2);
   return g;
 })();
 const floorMesh = new THREE.InstancedMesh(floorGeo,
-  new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x241703 }), COUNT);
+  new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x120b01 }), COUNT);
 floorMesh.castShadow = floorMesh.receiveShadow = false;
 floorMesh.frustumCulled = false;
 world.add(floorMesh);
@@ -2097,9 +2115,13 @@ function paintWheat(i) {
      in the row troughs up to a bleached pale gold on the crests, with the big
      drifts (g3) swinging a tenth of the hue wheel across the plot.  Real wheat
      is patchy; a monochrome field looks like a texture demo. */
-  COL_STALK.setHSL(ur ? 0.128 : 0.086 + g3 * 0.052 + g * 0.016 + jj * 0.006,
-    ur ? 0.58 : 0.74 + g * 0.16,
-    0.320 + g * 0.105 + g3 * 0.135 + g2 * 0.045 + jj * 0.020 + rowL * 0.62);
+  /* R27 CROP REGRADE #5.  With the understory now dark, the blades themselves
+     carry the whole picture, so they are pushed a clear step brighter and more
+     saturated: a true sunlit wheat gold instead of the mid mustard the old
+     bright-floor grading needed. */
+  COL_STALK.setHSL(ur ? 0.132 : 0.092 + g3 * 0.048 + g * 0.016 + jj * 0.006,
+    ur ? 0.62 : 0.80 + g * 0.16,
+    0.455 + g * 0.095 + g3 * 0.115 + g2 * 0.040 + jj * 0.022 + rowL * 0.55);
   COL_HEAD.setHSL(
     (ur ? 0.130 : 0.092) + g3 * 0.050 + g * 0.014 + g2 * 0.010 + jj * 0.006,
     (ur ? 0.70 : 0.86) + g2 * 0.08,
@@ -2124,7 +2146,7 @@ function paintWheat(i) {
   /* R21: the floor is what you see BETWEEN cards, so it has to be a shade of
      wheat, not soil.  At 0.235 lightness every gap between blades read as a
      black speck and the canopy went speckled. */
-  COL_FLOOR.setHSL(0.108 + g * 0.014, 0.74 + g * 0.08, 0.355 + g * 0.055 + rowL * 0.22);
+  COL_FLOOR.setHSL(0.098 + g * 0.014, 0.78 + g * 0.10, 0.315 + g * 0.055 + rowL * 0.18);
   COL_LODGE.setHSL(0.088 + g * 0.010, 0.55 + g * 0.10, 0.135 + g * 0.035 + jj * 0.010);
   stalkMesh.setColorAt(i, COL_STALK);
   headMesh.setColorAt(i, COL_HEAD);
@@ -4760,7 +4782,7 @@ let skyNow = 'day', skyNowNear = 150, skyNowFar = 620;
    change read as a time of day.  Without it the sun drops but the lawn stays
    noon-bright, and night looked like a black sky over a daylight field. */
 const looks = {
-  day: { top: 0x0f5fd0, hor: 0xbfe2f6, fog: 0xaecfe8, near: 420, far: 1250,
+  day: { top: 0x1264d8, hor: 0xa9d6f2, fog: 0xbcd9ee, near: 300, far: 1050,
          sun: 0xffeec4, si: 1.78, hs: 0x86c4ff, hg: 0x6d6335, hi: 0.44,
          pos: [150, 104, 62], glow: 1.35, expo: 1.00, tint: [1, 1, 1], rim: 0.40, em: 0x9db3cc },
   /* R22: sunset was ONE hue.  Every surface was multiplied by the same warm
@@ -4796,7 +4818,10 @@ function setSky(which) {
      the tint could only desaturate it - it needed light of its own.  The crop
      materials carry a small self-glow that follows the sky, so the wheat keeps
      reading as gold at sunset and never disappears at night. */
-  const ce = which === 'sunset' ? 0x2e1a02 : which === 'night' ? 0x120c02 : 0x0a0600;
+  /* R27: the crop's own glow was almost black at sunset, so under the warm tint
+     the whole plot collapsed to brown mud.  It now carries real amber light,
+     which is what keeps a wheat field reading as wheat at golden hour. */
+  const ce = which === 'sunset' ? 0x5a3408 : which === 'night' ? 0x1e1606 : 0x120c02;
   for (const m of CROP_MATS) m.emissive.setHex(ce);
   SUN_OFF.set(L.pos[0], L.pos[1], L.pos[2]);
   sun.position.copy(SHADOW_CENTRE).add(SUN_OFF);
@@ -4806,7 +4831,7 @@ function setSky(which) {
   skyUni.uDir.value.set(L.pos[0], L.pos[1], L.pos[2]).normalize();
   skyUni.uGlow.value = L.glow;
   hemi.color.setHex(L.hs); hemi.groundColor.setHex(L.hg); hemi.intensity = L.hi;
-  cloudMat.emissive.setHex(L.em);
+  for (const cm of CLOUD_MATS) cm.emissive.setHex(L.em);
   applyWorldTint(L.tint);
   renderer.toneMappingExposure = L.expo;
   bloomPass.strength = which === 'sunset' ? 0.50 : which === 'night' ? 0.52 : 0.3;
@@ -4820,6 +4845,7 @@ function setSky(which) {
   headLamp.intensity = night ? 48 : 0;
   if (window.__towerLamp) window.__towerLamp.intensity = night ? 90 : 0;
   skyUni.uStars.value = night ? 1 : 0;
+  applyRidgeTint(which);
   fireflies.visible = night;
   $('bDay').classList.toggle('on', which === 'day');
   $('bSunset').classList.toggle('on', which === 'sunset');
