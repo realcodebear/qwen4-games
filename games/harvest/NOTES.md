@@ -21,86 +21,104 @@
   race bar, minimap ring, OVERTAKE banner), levels 17-21.
 - R19 fun/depth: BONUS CONTRACTS - two deterministic side goals per field, live HUD
   block, banner + chime + payout on the win panel, best count per field on the card.
-- R20 layout + rig: start screen rebuilt to fit 720p (7-column grid, no clipping),
-  chase rig lowered 4x closer, hero light + per-panel emissive on the combine,
-  crop AO ramp lifted, 60 fps restored.
+- R20 layout + rig: start screen rebuilt to fit 720p, chase rig lowered 4x closer,
+  hero light + per-panel emissive on the combine, crop AO ramp lifted, 60 fps restored.
+- R21 THE CROP REBUILD: crossed vertical cards with a painted 34-blade canvas texture
+  (replaced ~216-triangle box tufts - 20x cheaper and it finally read as wheat).
+  Fixed the black half (forceUpNormal), the distant black speckle (no mipmaps),
+  the plywood fringe, the floorboard windrow, the near-black stubble.  HUD compacted,
+  right-hand buttons collapsed into one card, level names no longer clipped.
 
-## Round 21 (this round) - focus: bugs, controls, camera, game feel
-Played: menu -> level 1 -> drive/cut/turn -> overview -> cinematic -> day/sunset/night
--> win panel.  Read every PNG as a harsh reviewer.
+## Round 22 (this round) - focus: visual quality and art direction
+Played: menu -> level 1 -> drive/cut/turn -> follow, overview, cinematic -> day,
+sunset, night.  14 PNGs read as a harsh reviewer.
 
 ### The 10 worst problems found
-1. **The crop was a bed of fallen leaves, not wheat** - the fourth regrade that had
-   not worked.  Diagnosis by hiding meshes one at a time: it was never the colour.
-   A tuft was 11 fat 0.15-wide boxes over a 0.4 radius, then the instance scaled it
-   3.4x in X/Z, so every "plant" was **2.7 units wide and 1.1 tall** - a squat mat
-   of plates with seven near-horizontal leaf plates lying on top of it.
-2. **A hard black diagonal seam split the field in two** from the chase camera.
-   Half the canopy rendered pure black.
-3. **Distant crop turned into black confetti** (mipmapped alpha-cut cards).
-4. **The plot-edge fringe rendered as solid plywood sheets** - it shared the card
-   geometry but still had the old untextured material.
-5. **The windrow read as corduroy floorboards** running down the field, worst at night.
-6. **Cut stubble was near-black** (COL_CUT was a soil tone at lightness 0.085) so a
-   finished pass looked like a hole in the ground.
-7. **The HUD panel ate a quarter of a 720p frame** and the right edge was three
-   loose button groups with no hierarchy.  Two rounds in a row flagged, never done.
-8. **Six of the twenty-one level names were clipped** on the very first screen
-   ("7. Farmer's L" was literally truncated in the source data).
-9. **Sunset overview had no value separation** - crop, pasture and barn were one hue.
-10. **Stubble was still 1.2 units tall** after the card swap (scaled by the old
-    box-tuft numbers), so cut lanes looked like short hedges.
+1. **Chaff read as litter.**  Straw was a `0.86 x 0.15 x 0.15` box scaled up to
+   ~1.1: a fat dark-brown matchstick.  Dozens littered the field in follow view
+   and were pure black rectangles at night.  The single ugliest thing on screen.
+2. **Sunset was ONE hue.**  `tint:[1.02,.86,.70]` multiplied every material and the
+   ambient was warm pink too, so gold crop, green pasture and brown mud all
+   collapsed to orange.  Flagged in R21, never fixed.
+3. **The barn was a low-resolution sprite.**  The gable was six stacked slabs -
+   a literal 6-step staircase in a pale grey-blue roof that blew out to white.
+   The game's main landmark looked like torn paper.
+4. **The HUD panel was a black debug box.**  Near-black green card, dim grey
+   labels (`#8fa882`, `#9fb392`), unstyled-looking checkboxes.  Flagged R21 and R22.
+5. **Mountains were flat grey cardboard** - five-sided cones, one flat colour,
+   hard silhouettes pasted on the sky.
+6. **The combine's rear was a black lump.**  The chase camera only ever sees the
+   back, and every rear panel was `matGreenDark`/`matDark`.  The hero object had
+   no readable silhouette.
+7. **The crop was a uniform yellow mat.**  Every cell sat in a narrow colour band,
+   so from the chase camera the plot had no patches, no drifts, no depth.
+8. **The pasture was acid-green felt** - `#6ea63f` tiled with nothing to break it.
+9. **Golden sheaves were glowing orange lamps.**  Flat `0xffc21e` + hot emissive
+   + a 0.6-opacity additive halo quad, so they read as chess pieces with lamps.
+10. **The day sky was a pale grey wash** and the start card was a flat green slab
+    that clashed with everything else in the game.
 
 ### What changed
-- **THE CROP WAS REBUILT (the big one).**  Every cell is now a set of **crossed
-  vertical cards** (3 for stalks) carrying a **canvas texture of 34 painted wheat
-  blades** with alpha-cut silhouettes, tapered bases, curved leans, and grain heads
-  with kernels and awns painted on the tall stems.  Local card is 1.0 x 2.4 with
-  the pivot at the base and a baked 0.66 -> 1.18 base-to-tip ramp; instance scale
-  is now 2.35-2.9 wide x ~1.9 tall, so a clump is an upright plant that still
-  overlaps its neighbours.  6 triangles per instance instead of ~216 - the field
-  got roughly 20x cheaper and reads as a crop from follow, overview and cinematic.
-- **The black half fixed.**  A DoubleSide material flips the shading normal for
-  back faces; with the canopy that meant every card seen from behind pointed at
-  the ground.  `forceUpNormal()` patches the fragment stage to `normal = (0,1,0)`
-  for all four crop materials, so the canopy shades as one lit mass.
-- **The distant speckle fixed.**  Mipmaps average a thin blade with the transparent
-  black around it, so every distant texel came out dark.  The crop textures now
-  have no mipmaps (LinearFilter) - affordable at 24k triangles.
-- **Grain heads painted into the stalk card.**  A separate ear card z-fought the
-  stalk card and speckled the canopy; the ear mesh is retired (`visible = false`,
-  the rest of the game still writes its matrices) and the ears live in the texture.
-- **Card normals, floor, stubble and fringe.**  Fringe got the painted material;
-  the canopy floor dropped to just above the soil and back up to a wheat tone
-  (it is what you see *between* cards, so it must be wheat, not soil); stubble is
-  the same card squashed to 0.36-0.58 with a pale-straw tint.
-- **Windrow rebuilt** as a rounded ridge: nested tapered slabs with falling-away
-  ends plus 26 strands thrown at random angles.  No more floorboards.
-- **HUD compacted ~25%** (padding, title, rows, bars, min-width) and the three
-  right-hand groups became **one CAMERA/TIME-OF-DAY card + one utility group**.
-- **Level names**: tiles wrap instead of clipping; "Farmer's L" -> "Farmer's Lot".
+- **Chaff rebuilt.**  Straw is now a `0.075 x 0.075 x 1.5` hair-thin sliver that
+  tumbles on all three axes, brighter gold, self-lit so it never goes black;
+  spawn speeds/sizes/lifetimes retuned so it arcs out of the header instead of
+  littering.  The pool went 820 -> 900 for the same cost.
+- **Sunset split into warm light / cool shadow.**  Tint eased to `[1,.93,.85]`
+  and the hemisphere light flipped to a cold blue-violet (`0x6d7fc4` / ground
+  `0x3d4a52`).  Overview at sunset now reads as gold crop, dark pasture and
+  blue-violet peaks instead of one orange wash.
+- **The barn got a real pitched roof**: two sloped slabs, eave fascia, barge
+  boards following the slope, a ridge cap, and a dark warm slate roof material.
+  It now reads as a barn from follow, overview and cinematic.
+- **HUD re-skinned as warm barn wood**: `rgba(78,60,30,.62) -> rgba(28,22,12,.80)`
+  with a gold top rail; labels, rows, medal chips, contract boxes and the
+  minimap frame all lifted to cream/gold.  Contracts read as a goal list, not
+  a settings dialog.
+- **Mountains**: 7-sided cones with a baked vertical gradient (hazy foot -> rock
+  -> a small snow cap) in vertex colours, plus the same treatment on the nearer
+  hills.  Tone was walked back after the first pass blew them out white.
+- **Hero lighting**: a second cool `heroKick` light draws an edge along the
+  roofline and header; the rear panels, rear platform, mudguards, chaff spreader
+  and tailings deflector were recoloured off the near-black materials, and the
+  green paint itself was deepened so it no longer blows out under the hero light.
+- **Crop colour**: a third, much wider drift (`g3`) now swings hue *and*
+  lightness across the plot, so there are real pale-gold and deep-amber patches.
+- **Pasture**: drier base green plus sixteen large soft radial patches (mown
+  strips, dry drifts, hollows) baked into the tile.
+- **Sheaves**: pale straw body, low emissive, halo ring 0.5 -> 0.20 and the
+  crossed glow quads 0.6 -> 0.28.  They are wheat bundles that catch the light.
+- **Sky**: taller blue falloff and tighter haze bands so the dome has volume
+  instead of being one pale band.
+- **Grade**: saturation 1.10 -> 1.22, contrast 1.06 -> 1.09, warm highlight up.
+- **Menus**: card and level tiles re-skinned to the same warm wood language,
+  twenty "locked" captions replaced by the padlock alone, overlay dim warmed
+  from green-black to amber-brown (fixes the R21 "muddy brown win panel").
+- Fence recoloured from near-white plastic to weathered cream.
+- **Night headlights tamed.**  Found on the last pass: the point lamp (95) +
+  additive ground patch (0.55) + 0.72 bloom fused into one blown white flare
+  whenever cinematic put the camera near the header.  Lamp 95 -> 48, patch
+  0.55 -> 0.34, cone 0.26 -> 0.18, night bloom 0.72 -> 0.52.
 
 ### Verified
-Zero console errors on every run: menu, level 1 driven and cut for 10 s, follow /
-overview / cinematic, day / sunset / night, win panel.  60 fps in standing wheat
-in follow and overview (was 36-52 before the card swap).
+Zero console errors on every run: menu, level 1 driven and cut, follow /
+overview / cinematic, day / sunset / night, menu re-open.  60 fps in follow and
+cinematic, 45-58 in overview.
 
 ### Still weak (start the next round here)
-- **The win panel background goes muddy brown** - the dim + sunset grade on the
-  new crop loses the gold.  The panel backdrop wants a warmer, less grey dim.
-- **Sunset in FOLLOW is still one hue** over crop and pasture (the overview grade
-  is fine; the low camera is not).
-- **No plot-edge cue.**  Drive onto the headland and the crop leaves the frame with
-  no warning.  Still needs an on-ground edge decal or a "back to the crop" arrow.
-- **The combine's rear panel is still very dark** and the red header never reads
-  from directly behind; the hero object is lit from the front only.
+- **The crop is still the weakest surface.**  From follow it is a continuous
+  canopy but it is uniform - the painted blade texture repeats identically on
+  every cell and the drill rows do not read at the chase angle.  Two extra
+  blade textures chosen per cell, or a per-cell UV offset, is the fix.
+- **The windrow still reads as a stack of dark slabs** in cinematic; it needs
+  to be a soft golden ridge, not nested boxes.
+- **No plot-edge cue.**  Drive onto the headland and the crop leaves the frame
+  with no warning.  Still open since R21.
+- **Trees and hedgerows are cheap low-poly cones/blobs**; they are the last
+  obviously-placeholder thing in the frame.
+- **The contact shadow blob is barely visible** now that the scene is brighter;
+  the combine still sits slightly light on the crop.
 - **Auto drive still ignores contracts**, so a demo run never shows the R19 layer.
 - **Balance is still unplaytested by a human**; contract points, star thresholds
-  and the rival rate are all guesses.
-- **Sound has never been heard** (headless).
-- The crop is now continuous but **slightly uniform up close** - the painted blade
-  texture repeats identically on every cell, which may want a second texture or a
-  per-cell UV offset once everything else is done.
+  and the rival rate are all guesses.  Sound has never been heard (headless).
 - Crop cards have **no mipmaps**, so there is some shimmer at the horizon in
-  overview; an anisotropic 4-level mip with a padded/expanded blade would be the
-  correct fix if it ever matters.
+  overview.
