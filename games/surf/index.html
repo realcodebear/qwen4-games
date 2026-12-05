@@ -16,8 +16,14 @@
   #heat{position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0;
     background:radial-gradient(ellipse at 46% 58%,rgba(4,44,56,0) 24%,rgba(3,38,50,.6) 76%,rgba(2,20,30,.9) 100%);
     transition:opacity .5s}
-  .cream{background:linear-gradient(180deg,rgba(6,44,62,.80),rgba(4,32,48,.74));
-    border-radius:16px;box-shadow:0 10px 30px rgba(2,20,32,.45),inset 0 0 0 2px rgba(180,240,255,.28),inset 0 -3px 0 rgba(0,0,0,.25)}
+  /* R12 HUD: the panels used to be three heavy opaque navy slabs sitting on a bright tropical
+     scene. They are now one consistent piece of sea-glass — translucent, blurred, with a warm
+     top highlight and a hairline rim — so they read as part of the game, not a debug overlay. */
+  .cream{background:linear-gradient(180deg,rgba(6,52,72,.62),rgba(3,30,46,.58));
+    backdrop-filter:blur(7px) saturate(1.15);
+    border-radius:14px;
+    box-shadow:0 10px 26px rgba(2,20,32,.34),inset 0 0 0 1.5px rgba(190,244,255,.30),
+      inset 0 1px 0 rgba(255,255,255,.28),inset 0 -3px 0 rgba(0,0,0,.20)}
   .lbl{font-size:9px;letter-spacing:.24em;text-transform:uppercase;color:#7fe6ff;font-weight:700}
 
   /* ---------- HUD ---------- */
@@ -131,9 +137,13 @@
   #banner .b2{font-size:23px;letter-spacing:.03em;font-weight:800;color:#fff;margin-top:1px;max-width:min(760px,88vw);
     text-shadow:0 4px 0 rgba(6,70,95,.95),0 10px 30px rgba(2,26,40,.75)}
   #pops{position:absolute;left:50%;top:44%;width:0;height:0}
-  .pop{position:absolute;left:0;transform:translate(-50%,0);white-space:nowrap;font-size:21px;font-weight:800;
+  /* R12: floating score text used to be pale cyan on white water — invisible at the exact moment
+     you most want to see it. Every pop now carries a dark plate behind it. */
+  .pop{position:absolute;left:0;transform:translate(-50%,0);white-space:nowrap;font-size:20px;font-weight:800;
     letter-spacing:.06em;color:#fff;animation:popfx 1.05s ease-out forwards;
-    text-shadow:0 3px 0 rgba(4,44,62,.95),0 0 20px rgba(2,30,44,.7),0 0 8px rgba(255,255,255,.5)}
+    padding:3px 12px;border-radius:999px;background:rgba(3,30,46,.72);
+    box-shadow:0 4px 14px rgba(2,20,32,.5), inset 0 0 0 1.5px rgba(255,255,255,.22);
+    text-shadow:0 2px 4px rgba(2,20,32,.9)}
   @keyframes popfx{
     0%{opacity:0;transform:translate(-50%,18px) scale(.65)}
     15%{opacity:1;transform:translate(-50%,0) scale(1.15)}
@@ -644,6 +654,66 @@ const cirrus = (() => {
 cirrus.frustumCulled = false;
 scene.add(cirrus);
 
+/* ---- R12 HORIZON SCENERY ---- the top 40% of the frame was flat blue sky meeting a hard line
+   of water: the single biggest "unfinished" cue left. Three layered landmasses on the horizon
+   (a green headland off the point, two low islands) plus a haze band do the atmospheric-perspective
+   job in one draw call each, and give the composition something to sit against. */
+const horizon = new THREE.Group();
+{
+  const ridge = (seed, w, h, d) => {
+    const R = mulberry(seed), g = new THREE.PlaneGeometry(w, h, 22, 1);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      if (p.getY(i) < 0) { p.setY(i, -h * 0.35); continue; }
+      const u = (p.getX(i) / w + 0.5);
+      const prof = Math.pow(Math.max(0, Math.sin(u * Math.PI)), 0.75) * (0.55 + 0.45 * Math.sin(u * 9.1 + seed));
+      p.setY(i, h * clamp(prof + R() * 0.06, 0, 1.1));
+    }
+    g.computeVertexNormals();
+    return g;
+  };
+  const mk = (seed, ang, dist, w, h, col, op) => {
+    const m = new THREE.Mesh(ridge(seed, w, h, 1), new THREE.MeshBasicMaterial({
+      color: col, transparent: true, opacity: op, depthWrite: false, fog: false, side: THREE.DoubleSide
+    }));
+    m.position.set(Math.cos(ang) * dist, h * 0.30 - 6, Math.sin(ang) * dist);
+    m.lookAt(0, m.position.y, 0);
+    horizon.add(m);
+  };
+  // angles are chosen so the land sits BEHIND the beach (-x) and off the point (+x far)
+  mk(3, Math.PI * 0.96, 1500, 900, 130, 0x6f93a8, 0.85);
+  mk(7, Math.PI * 1.10, 1750, 1150, 175, 0x7fa3b6, 0.70);
+  mk(11, Math.PI * 0.74, 1600, 620, 92, 0x86aabc, 0.55);
+  mk(13, Math.PI * 0.60, 1900, 780, 118, 0x93b4c4, 0.42);
+  // a haze band welded to the water line so nothing meets the sky on a hard edge
+  const hc = document.createElement('canvas'); hc.width = 8; hc.height = 64;
+  const hx = hc.getContext('2d'), hg = hx.createLinearGradient(0, 0, 0, 64);
+  hg.addColorStop(0, 'rgba(255,255,255,0)'); hg.addColorStop(0.55, 'rgba(226,244,252,0.18)');
+  hg.addColorStop(0.86, 'rgba(255,252,240,0.42)'); hg.addColorStop(1, 'rgba(255,252,240,0)');
+  hx.fillStyle = hg; hx.fillRect(0, 0, 8, 64);
+  const ht = new THREE.CanvasTexture(hc); ht.colorSpace = THREE.SRGBColorSpace;
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * TAU + 0.3, d = 1900;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2200, 120), new THREE.MeshBasicMaterial({
+      map: ht, transparent: true, depthWrite: false, fog: false, opacity: 0.42
+    }));
+    m.position.set(Math.cos(a) * d, 26, Math.sin(a) * d);
+    m.lookAt(0, 26, 0);
+    horizon.add(m);
+  }
+}
+horizon.frustumCulled = false;
+scene.add(horizon);
+// remember the day look so applyLevelLook can re-tint the landmasses per level without compounding
+function tintHorizon(mul, opMul) {
+  horizon.children.forEach(o => {
+    if (!o.material) return;
+    if (!o.userData.base) o.userData.base = { c: o.material.color.clone(), o: o.material.opacity };
+    o.material.color.copy(o.userData.base.c).multiplyScalar(mul);
+    o.material.opacity = o.userData.base.o * opMul;
+  });
+}
+
 // --- seabirds: thin dark V shapes that circle the cove ---
 const BIRD_N = 22;
 const birds = new THREE.Group();
@@ -772,11 +842,14 @@ const oceanMat = new THREE.ShaderMaterial({
       float form = smoothstep(0.0, 0.74, vFace);
       float onFace0 = smoothstep(0.004, 0.06, vFace);
       col *= 0.26 + 0.96*form;
-      // deep saturated jade up the face; thin water near the lip absorbs to near-black teal
-      col = mix(col, uMid*0.60 + uDeep*0.20, smoothstep(0.26,0.95,vFace)*0.64);
+      /* R12 PALETTE. The face used to end up a pale washed cyan because every "structure" term
+         added light on top of an already bright base and the foam terms then veiled it. The
+         face is now built DARK and saturated first, and light is added only where water is thin
+         or thrown — so the white lip has something to sit against. */
+      col = mix(col, uMid*0.42 + uDeep*0.34, smoothstep(0.16,0.92,vFace)*0.80);
       // laminar bands: the face of a real wave has long diagonal striations running down it
       float lam = sin((vW.x*1.7 - zc*0.85) + fbm(vec2(vW.x*0.5, zc*0.10))*5.0);
-      col *= 1.0 + lam*0.19*onFace0*det;
+      col *= 1.0 + lam*0.26*onFace0*det;
       // R11: broad light/dark bands running DOWN the face. This is the structure that stops
       // the near field reading as a smooth teal gradient — real wave faces are striped.
       float band2 = sin(vW.x*0.62 - zc*0.30 + fbm(vec2(vW.x*0.22, zc*0.05))*6.0);
@@ -796,8 +869,8 @@ const oceanMat = new THREE.ShaderMaterial({
       float onFace = smoothstep(0.004,0.06,vFace);
       // flowing lace lines down the face — the main speed cue
       float lace = flow * smoothstep(0.02,0.18,vFace);
-      col = mix(col, col*1.48 + vec3(0.012,0.085,0.10), lace*0.34);   // lit water, never white paint
-      col = mix(col, col*0.60, (1.0-flow)*0.46*onFace);
+      col = mix(col, col*1.52 + vec3(0.010,0.095,0.105), lace*0.30);   // lit water, never white paint
+      col = mix(col, col*0.52, (1.0-flow)*0.56*onFace);
       // short lumps of thick water running down the wall
       float stri = smoothstep(0.44,0.70, fbm(vec2(vW.x*2.4+3.0, zc*0.30 - uTime*0.9)));
       col = mix(col, col*1.26 + vec3(0.02,0.09,0.10), stri*onFace*0.36*(0.35+0.65*det));
@@ -809,16 +882,19 @@ const oceanMat = new THREE.ShaderMaterial({
       // fine grain: the surface never reads as smooth vinyl
       float fine = fbm(vec2(vW.x*4.2, zc*1.1) + vec2(uTime*0.15,-uTime*1.5));
       col *= 0.955 + 0.09*fine;
-      // near-field chop: the water under the lens gets high frequency structure + a darker trough
-      float chop = fbm(vec2(vW.x*9.5, zc*3.1) + vec2(uTime*0.4,-uTime*3.4));
-      float chop2 = fbm(vec2(vW.x*19.0, zc*6.4) - vec2(0.0,uTime*4.6));
-      col *= 1.0 + (chop-0.5)*0.34*det2 + (chop2-0.5)*0.20*det2;
+      // near-field chop: STRETCHED along the flow (fine across, coarse along) so it reads as
+      // running water and not as speckles of dirt on a sheet
+      float chop = fbm(vec2(vW.x*9.5, zc*1.5) + vec2(uTime*0.4,-uTime*3.4));
+      float chop2 = fbm(vec2(vW.x*17.0, zc*2.6) - vec2(0.0,uTime*4.6));
+      col *= 1.0 + (chop-0.5)*0.30*det2 + (chop2-0.5)*0.14*det2;
       col = mix(col, uDeep*0.50, det2*0.52*(1.0-smoothstep(0.0,0.34,vFace)));
-      // ---- R11 NEAR FIELD ---- at 20 m/s the eye needs something to track PAST the lens or
-      // the wave reads as a painted backdrop. Fast white flecks + thrown-water streaks that
-      // run down the face give the frame motion from metre one.
-      float fleck = smoothstep(0.58, 0.74, fbm(vec2(vW.x*6.0 + 2.0, zc*3.4) - vec2(0.0, uTime*3.6)));
-      col = mix(col, vec3(0.92,0.98,1.0), fleck*0.30*det2*onFace);
+      // ---- R11 NEAR FIELD ---- at 20 m/s the eye needs something to track PAST the lens.
+      // R12: the old version threw round white FLECKS over the face and it read as dust or
+      // TV static. Real thrown water is STREAKED — long thin runners along the flow direction.
+      float streakF = fbm(vec2(vW.x*7.5 + 2.0, zc*1.15) - vec2(0.0, uTime*5.2));
+      float fleck = smoothstep(0.60, 0.78, streakF) * smoothstep(0.30, 0.62,
+                    sin(vW.x*3.1 + zc*0.55 + streakF*7.0)*0.5+0.5);
+      col = mix(col, vec3(0.90,0.97,1.0), fleck*0.24*det2*onFace);
       float shed2 = smoothstep(0.50,0.78, fbm(vec2(vW.x*2.6 - 1.0, zc*0.95 - uTime*2.2)))
                   * smoothstep(0.08,0.40,vFace) * (1.0-smoothstep(0.74,0.94,vFace));
       col = mix(col, col*1.42 + vec3(0.02,0.10,0.11), shed2*0.40*det);
@@ -854,9 +930,14 @@ const oceanMat = new THREE.ShaderMaterial({
       foam = max(foam, crestBand*(0.42 + 0.72*crestChurn));
       foam = max(foam, lipEdge);
       // whitewater streaming back DOWN the face from the crest: the strongest "it broke" cue
-      float shed = smoothstep(0.55, 0.95, fbm(vec2(vW.x*1.6 - 5.0, zc*0.55 - uTime*1.6)))
+      float shed = smoothstep(0.62, 0.97, fbm(vec2(vW.x*1.6 - 5.0, zc*0.55 - uTime*1.6)))
                  * smoothstep(0.52, 0.78, vFace) * (1.0 - smoothstep(0.86, 0.95, vFace));
-      foam = max(foam, shed*0.40*uFoamGlow);
+      foam = max(foam, shed*0.26*uFoamGlow);
+      /* R12: a band of light passing THROUGH the wave — the turquoise glow you only get on a
+         real sunny day. It is what makes the face read as water and not as painted plastic,
+         and it gives the middle of the face a bright core between the dark foot and dark lip. */
+      float thru = smoothstep(0.30,0.62,vFace)*(1.0-smoothstep(0.70,0.94,vFace));
+      col += mix(uMid, uShallow, 0.62) * thru * (0.20 + 0.26*pow(max(dot(V,-L),0.0),2.0));
       // thin translucent water just under the lip — darker jade so the white lip pops
       col = mix(col, uDeep*0.85 + vec3(0.0,0.09,0.07), crestBand*0.60);
       // a HARD dark line immediately under the white lip: this is the edge that makes the
@@ -893,8 +974,12 @@ const oceanMat = new THREE.ShaderMaterial({
       // foam is never flat white: deep blue-green in the hollows, bright on the crests
       // foam is never flat white: deep blue-green in the hollows, bright on the crests.
       // High contrast + a shading term, otherwise a white crest on a pale sky has no edge at all.
-      float churnHi = smoothstep(0.30,0.80, bub*0.46 + bub2*0.30 + fine*0.24);
-      vec3 foamCol = mix(vec3(0.03,0.20,0.34), vec3(0.90,0.97,1.0), churnHi);
+      /* R12: the foam used to be a soft grey smear — low-contrast noise mixed toward a blue-grey
+         base, which read as smoke or fog sitting on the water. Foam now has hard edges and a
+         bright core, so whitewater looks like churned water and not a cloud. */
+      float churnHi = smoothstep(0.36,0.68, bub*0.46 + bub2*0.30 + fine*0.24);
+      churnHi = churnHi*churnHi*(3.0-2.0*churnHi);
+      vec3 foamCol = mix(vec3(0.10,0.34,0.42), vec3(0.97,1.0,1.0), churnHi);
       foamCol *= (0.72 + 0.42*max(dot(N,L),0.0)) * mix(0.26, 1.0, uFoamGlow);
       col = mix(col, foamCol, clamp(foam,0.0,1.0)*0.96);
       float fog = smoothstep(uFogNear,uFogFar,vDist);
@@ -1156,15 +1241,26 @@ function rockGeo(seed, s) {
   }
   return M(parts);
 }
+/* R12: the headland used to be five raw brown cones — the clearest "prototype asset" in the
+   game, especially in the menu where it sits behind the panel. It is now a layered rock ridge:
+   wider, flatter, with a weathered grey-brown body, a dark wet base and a green scrub cap. */
 function cliffGeo(seed) {
   const R = mulberry(seed), parts = [];
-  for (let i = 0; i < 5; i++) {
-    const g = new THREE.ConeGeometry(9 + R() * 12, 14 + R() * 26, 5 + Math.floor(R() * 3), 1);
+  for (let i = 0; i < 7; i++) {
+    const w = 13 + R() * 15, h = 9 + R() * 15;
+    const g = new THREE.ConeGeometry(w, h, 6 + Math.floor(R() * 3), 2);
     const p = g.attributes.position;
-    for (let k = 0; k < p.count; k++) { p.setX(k, p.getX(k) * (0.8 + R() * 0.5)); p.setZ(k, p.getZ(k) * (0.8 + R() * 0.5)); }
+    for (let k = 0; k < p.count; k++) {
+      const y = p.getY(k), t = (y + h / 2) / h;
+      // flatten the peak and pinch the base so it reads as a ridge, not a party hat
+      const s = (0.75 + R() * 0.45) * (1 - Math.pow(Math.max(0, t), 2.2) * 0.42);
+      p.setX(k, p.getX(k) * s); p.setZ(k, p.getZ(k) * s * 0.78);
+    }
     g.computeVertexNormals();
-    xform(g, (R() - 0.5) * 34, (R() - 0.3) * 4, (R() - 0.5) * 40, 0, R() * TAU, (R() - 0.5) * 0.2);
-    parts.push(paint(g, i % 2 ? 0x9a8368 : 0x87725a));
+    xform(g, (R() - 0.5) * 46, (R() - 0.4) * 3, (R() - 0.5) * 46, 0, R() * TAU, (R() - 0.5) * 0.14);
+    // green scrub on the top third, bare rock below, dark wet rock at the waterline
+    const c = new THREE.Color(i % 2 ? 0x8b7f6d : 0x7b705f).lerp(new THREE.Color(0x4e7b46), 0.30 + R() * 0.45);
+    parts.push(paint(g, c.getHex()));
   }
   return M(parts);
 }
@@ -1530,31 +1626,35 @@ function updateParticles(dt) {
 const TRAIL_N = 34;
 const trailGeo = new THREE.BufferGeometry();
 {
-  const pos = new Float32Array(TRAIL_N * 2 * 3), fade = new Float32Array(TRAIL_N * 2), idx = [];
+  const pos = new Float32Array(TRAIL_N * 2 * 3), fade = new Float32Array(TRAIL_N * 2), edge = new Float32Array(TRAIL_N * 2), idx = [];
   for (let i = 0; i < TRAIL_N; i++) {
     fade[i * 2] = fade[i * 2 + 1] = i / (TRAIL_N - 1);
+    edge[i * 2] = -1; edge[i * 2 + 1] = 1;
     if (i < TRAIL_N - 1) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   }
   trailGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   trailGeo.setAttribute('aFade', new THREE.BufferAttribute(fade, 1));
+  trailGeo.setAttribute('aEdge', new THREE.BufferAttribute(edge, 1));
   trailGeo.setIndex(idx);
 }
 const trail = new THREE.Mesh(trailGeo, new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, side: THREE.DoubleSide,
-  uniforms: { uOpacity: { value: 0.85 }, uTime: { value: 0 } },
-  vertexShader: 'attribute float aFade; varying float vF; void main(){ vF=aFade; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} ',
-  fragmentShader: `varying float vF; uniform float uOpacity; uniform float uTime;
+  uniforms: { uOpacity: { value: 1.0 }, uTime: { value: 0 }, uEdge: { value: 0 } },
+  vertexShader: 'attribute float aFade; attribute float aEdge; varying float vF; varying float vE; void main(){ vF=aFade; vE=aEdge; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} ',
+  fragmentShader: `varying float vF; varying float vE; uniform float uOpacity; uniform float uTime;
     float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
     float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);
       return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
     void main(){
-      // broken-up churn instead of one solid white sheet: the wake is foam, not a paint stroke
-      float c = n2(vec2(vF*22.0, uTime*2.4))*0.6 + n2(vec2(vF*55.0, uTime*4.0))*0.4;
-      float a = (1.0-vF)*uOpacity;
-      a *= smoothstep(0.0,0.10,vF);            // fade in at the tail so there is no hard quad by the board
-      a *= smoothstep(0.30,0.78,c);
-      a = a*a*0.30;
-      vec3 col = mix(vec3(0.66,0.90,0.98), vec3(0.95,0.99,1.0), c);
+      // R12: the wake is a pair of bright rails with churn between them. It has to be
+      // BRIGHT enough to read on turquoise water or it is not a wake at all.
+      float c = n2(vec2(vF*26.0 - uTime*2.6, vE*4.0))*0.6 + n2(vec2(vF*70.0 - uTime*5.0, vE*9.0))*0.4;
+      float rail = smoothstep(0.52, 0.98, abs(vE));        // the two edges of the ribbon
+      float a = (1.0-vF)*(1.0-vF*0.55)*uOpacity;
+      a *= smoothstep(0.0,0.06,vF);                        // no hard quad by the board
+      a *= mix(smoothstep(0.22,0.72,c)*0.55 + 0.30, 1.0, rail);
+      a = clamp(a*0.92, 0.0, 1.0);
+      vec3 col = mix(vec3(0.80,0.95,1.0), vec3(1.0,1.0,1.0), rail*0.7 + c*0.3);
       gl_FragColor=vec4(col, a);
     }`
 }));
@@ -1614,25 +1714,50 @@ const wakeG = (() => { const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(1.5
   const g = new THREE.ShapeGeometry(s); g.rotateX(-Math.PI / 2); return g; })();
 const wakeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false });
 /* a scallop shell: a ribbed fan, standing up on the water so it reads at a distance */
+/* R12: the pickup used to be a glowing orange ball — the emissive blew out and bloom ate the
+   ribs, so it read as a balloon. Now it is a flat scallop: wide fan, deep radiating ribs, a
+   pearl-pink body with a gold rim, held at a shallow angle so the fan faces the camera. */
 const shellG = (() => {
-  const g = new THREE.SphereGeometry(0.5, 18, 12, 0, TAU, 0, Math.PI * 0.5);
+  const parts = [];
+  const R = 0.52, rib = 11;
+  // fan: a half-disc that cups upward, with a sinusoidal rib displacement
+  const g = new THREE.SphereGeometry(R, 22, 12, 0, Math.PI, 0, Math.PI * 0.5);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const th = Math.atan2(z, x), rr = Math.hypot(x, z);
-    const rib = 1 + 0.085 * Math.sin(th * 9);
-    p.setXYZ(i, x * rib, y * 0.78, z * rib * 1.18);
-    if (rr > 0.001) { const k = 1 + 0.05 * Math.sin(th * 9); p.setX(i, p.getX(i) * k); }
+    const th = Math.atan2(y, x);                        // angle around the fan
+    const rr = Math.hypot(x, y) / R;
+    const bump = 1 + 0.075 * Math.sin(th * rib) * smooth(0.05, 0.55, rr);
+    // flatten into a fan in XY, cup in Z, and widen the far edge so it reads as a scallop
+    const fx = x * bump, fy = y * bump * 1.06;
+    const cup = (1 - rr * rr) * 0.20 * R - Math.pow(rr, 3) * 0.05;
+    p.setXYZ(i, fx, cup + z * 0.55, -fy);
   }
   g.computeVertexNormals();
-  const parts = [paint(g, 0xffe9a8)];
-  const lipG = new THREE.TorusGeometry(0.5, 0.055, 5, 20, Math.PI);
-  xform(lipG, 0, 0.02, 0, Math.PI / 2, 0, 0); parts.push(paint(lipG, 0xfff6da));
-  const hinge = new THREE.SphereGeometry(0.13, 8, 6); xform(hinge, 0, 0.02, -0.5, 0, 0, 0);
-  parts.push(paint(hinge, 0xf0b64a));
-  const gg = M(parts); gg.rotateX(-0.35); return gg;
+  parts.push(paint(g, 0xfff3e6));
+  // gold rim along the outer edge of the fan
+  const rimPts = [];
+  for (let i = 0; i <= 24; i++) {
+    const a = (i / 24) * Math.PI;
+    const rr = 1 + 0.075 * Math.sin(a * rib) * 0.9;
+    rimPts.push(new THREE.Vector3(Math.cos(a) * R * rr, 0.02, -Math.sin(a) * R * rr * 1.06));
+  }
+  const rimG = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rimPts), 26, 0.038, 5, false);
+  parts.push(paint(rimG, 0xffcf6a));
+  // hinge + ears at the base
+  const hinge = new THREE.SphereGeometry(0.115, 8, 6); xform(hinge, 0, 0.01, 0.02);
+  parts.push(paint(hinge, 0xf3c76e));
+  const ear = new THREE.BoxGeometry(0.16, 0.07, 0.10); xform(ear, 0, 0.0, -0.02);
+  parts.push(paint(ear, 0xe8b558));
+  const gg = M(parts); gg.rotateX(1.22); return gg;
 })();
-const shellMat = new THREE.MeshStandardMaterial({ color: 0xffd75e, emissive: 0xff9b1e, emissiveIntensity: 0.75, roughness: 0.3, metalness: 0.35, side: THREE.DoubleSide, flatShading: false });
+const shellMat = new THREE.MeshStandardMaterial({ color: 0xfff6ea, emissive: 0xffb347, emissiveIntensity: 0.42, roughness: 0.22, metalness: 0.55, side: THREE.DoubleSide });
+const shellGlowG = (() => { const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,236,180,0.85)'); gr.addColorStop(0.35, 'rgba(255,196,90,0.35)'); gr.addColorStop(1, 'rgba(255,180,60,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const shellGlowMat = new THREE.SpriteMaterial({ map: shellGlowG, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.75 });
 
 // --- driftwood log: a new hazard that rolls ACROSS the face, so you must time a line ---
 const logMat = new THREE.MeshStandardMaterial({ color: 0x7a5a38, roughness: 0.92, flatShading: true });
@@ -1770,13 +1895,16 @@ function buildPools() {
         m = g;
       } else {
         const g = new THREE.Group();
-        const s = new THREE.Mesh(shellG, shellMat); s.scale.setScalar(1.05); g.add(s);
+        const s = new THREE.Mesh(shellG, shellMat); s.scale.setScalar(0.72); g.add(s);
         const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-          map: glowTexture('rgba(255,240,170,0.75)', 'rgba(255,180,60,0.30)'),
-          blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.7
+          map: shellGlowG,
+          blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.42
         }));
-        halo.scale.setScalar(2.0); g.add(halo);
-        g.userData.core = s;
+        halo.scale.setScalar(1.35); g.add(halo);
+        // a ripple ring on the water under it, so it sits IN the wave instead of floating
+        const rip = new THREE.Mesh(ringG, new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.30, depthWrite: false }));
+        rip.scale.setScalar(0.26); rip.rotation.x = -Math.PI / 2; rip.position.y = -0.85; g.add(rip);
+        g.userData.core = s; g.userData.halo = halo; g.userData.rip = rip;
         m = g;
       }
       m.visible = false; scene.add(m);
@@ -1893,12 +2021,16 @@ function applyLevelLook() {
   oceanUni.uDeep.value.setHex(L.sea[0]);
   oceanUni.uMid.value.setHex(L.sea[1]);
   oceanUni.uShallow.value.setHex(L.sea[2]);
-  // fog is the main source of the pale wash: keep it far away and tint it with the water, not the sky
-  oceanUni.uFogCol.value.setHex(L.sea[1]).lerp(new THREE.Color(L.fog), 0.34).multiplyScalar(L.night ? 0.5 : 0.82);
-  oceanUni.uFogNear.value = 300; oceanUni.uFogFar.value = 1700;
+  /* R12 FOG. The water shader fogs to a pale sky colour from 300 m, and the open half of the
+     frame is 400-1700 m of water — so more than half the screen was a flat grey-blue wash.
+     Fog now starts far out and is tinted with the DEEP water, so distance stays ocean-coloured
+     and only the last few hundred metres soften into the horizon haze. */
+  oceanUni.uFogCol.value.setHex(L.sea[1]).lerp(new THREE.Color(L.fog), 0.20)
+    .lerp(new THREE.Color(L.sea[0]), 0.42).multiplyScalar(L.night ? 0.55 : 0.92);
+  oceanUni.uFogNear.value = L.night ? 700 : 900; oceanUni.uFogFar.value = L.night ? 2200 : 2600;
   skyUni.uTop.value.setHex(L.sky[0]); skyUni.uMid.value.setHex(L.sky[1]); skyUni.uHor.value.setHex(L.sky[2]);
   oceanUni.uSkyCol.value.setHex(L.sky[1]);
-  scene.fog = new THREE.Fog(L.fog, L.night ? 260 : 520, L.night ? 1400 : 2500);
+  scene.fog = new THREE.Fog(L.fog, L.night ? 700 : 900, L.night ? 2200 : 2600);
   hemi.color.setHex(L.sky[1]); hemi.groundColor.setHex(L.sand);
   oceanUni.uFoamGlow.value = L.night ? 0.45 : 1.0;
   if (L.night) {
@@ -1909,6 +2041,18 @@ function applyLevelLook() {
     hemi.intensity = 0.72; sun.intensity = 2.5;
     fill.color.setHex(0xffe3bb); fill.intensity = 0.62; rim.intensity = 0.34;
     renderer.toneMappingExposure = 1.06;
+  }
+  /* R12: the clouds were bright daylight cumulus over a navy night sky — the single most
+     "unfinished" thing in the night palette. Cloud tops and the horizon landmasses now take the
+     level look like everything else does. */
+  if (L.night) {
+    cloudUni.uTopL.value.setHex(0x8fa4c4); cloudUni.uMidL.value.setHex(0x5c6f8f); cloudUni.uBotL.value.setHex(0x2b3a54);
+    tintHorizon(0.42, 0.6);
+    glare.material.opacity = 0.35;
+  } else {
+    cloudUni.uTopL.value.setHex(0xfffdf6); cloudUni.uMidL.value.setHex(0xdfeef8); cloudUni.uBotL.value.setHex(0x8fb6d6);
+    tintHorizon(1, 1);
+    glare.material.opacity = 0.85;
   }
   grade.uniforms.uWarm.value = L.night ? -0.6 : G.level === 6 ? 1.15 : 0.5;
   buildOcean(L.wave * WH_SCALE);
@@ -2712,10 +2856,14 @@ function animateWorldObjs(t, dt) {
         /* R10: the shell used to spin around Y, which showed the same dome from every angle and
            read as a yellow blob at range. It now stands the fan UP and rolls it, so the
            silhouette flickers between fan and edge and it reads as a shell. */
-        c.rotation.x = -1.15 + Math.sin(t * 1.6 + o.ph) * 0.12;
-        c.rotation.y += dt * 1.5; c.rotation.z = Math.sin(t * 2 + o.ph) * 0.4;
-        m.position.y += Math.sin(t * 3 + o.ph) * 0.18;
-        m.children[1].scale.setScalar((2.0 + Math.sin(t * 5 + o.ph) * 0.25) * clamp(0.4 + o.z * 0.045, 0.4, 1));
+        c.rotation.x = Math.sin(t * 1.6 + o.ph) * 0.12;
+        c.rotation.y += dt * 1.5; c.rotation.z = Math.sin(t * 2 + o.ph) * 0.18;
+        m.position.y += Math.sin(t * 3 + o.ph) * 0.14;
+        m.userData.halo.scale.setScalar((1.25 + Math.sin(t * 5 + o.ph) * 0.14) * clamp(0.5 + o.z * 0.030, 0.5, 1));
+        const rs = 0.20 + ((t * 0.55 + o.ph) % 1) * 0.22;
+        m.userData.rip.scale.setScalar(rs);
+        // fade out with distance: far away the ring is a grey saucer floating on the crest
+        m.userData.rip.material.opacity = 0.30 * (1 - ((t * 0.55 + o.ph) % 1)) * clamp(1 - o.z / 55, 0, 1);
       } else if (k === 'rock') {
         const s = 1 + Math.sin(t * 4 + o.ph) * 0.12;
         m.children[2].scale.setScalar(5.2 * s);
