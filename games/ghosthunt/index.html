@@ -109,11 +109,16 @@
      on the right. They are smaller now and sit clear BELOW the objective line. */
   /* R14: on the 11-wisp floors the fifth chip pushed the row out from under the floor plate and
      the hearts. It is now a centred row that WRAPS between two fixed side margins. */
-  #bounties{position:absolute;left:50%;top:98px;transform:translateX(-50%);display:flex;gap:6px;
-            flex-wrap:wrap;justify-content:center;width:max-content;max-width:min(680px,52vw)}
-  .bo{font-size:10.5px;letter-spacing:1.4px;color:#e2d3ae;background:linear-gradient(180deg,rgba(34,23,18,.92),rgba(14,9,14,.9));
-      border:1px solid rgba(214,175,104,.5);border-radius:2px;padding:3px 10px;transition:all .3s;text-transform:uppercase;
-      text-shadow:0 1px 3px #000;box-shadow:0 2px 10px rgba(0,0,0,.55)}
+  /* R19: the bounty chips were a centred row floating under the objective line, attached to
+     nothing, and on the 14-wisp floors they wrapped to two rows of loose pills across the middle
+     of the screen. They now live INSIDE the floor plaque on the left, as an ORDERS list with a
+     tick column — the whole top-centre of the frame belongs to the objective and the message
+     lane and nothing else. */
+  #bounties{display:flex;flex-direction:column;gap:2px;margin-top:6px;align-items:stretch;
+            border-top:1px solid rgba(196,158,92,.22);padding-top:5px}
+  .bo{font-size:10px;letter-spacing:1.2px;color:#e2d3ae;background:linear-gradient(180deg,rgba(34,23,18,.72),rgba(14,9,14,.7));
+      border:1px solid rgba(214,175,104,.34);border-radius:2px;padding:2px 7px;transition:all .3s;text-transform:uppercase;
+      text-shadow:0 1px 3px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .bo b{color:#fff2cf;font-weight:normal}
   .bo.done{color:#22160a;background:linear-gradient(180deg,#ffe9ad,#f2c463);border-color:#ffd76a;box-shadow:0 0 16px rgba(255,200,90,.55)}
   .bo.done b{color:#1a1204;font-weight:bold}
@@ -254,7 +259,7 @@
   @keyframes jamburn{0%,100%{filter:brightness(.85)}50%{filter:brightness(1.35)}}
   #shutter{position:fixed;inset:0;pointer-events:none;z-index:11;opacity:0;background:radial-gradient(circle at 50% 50%, rgba(255,255,255,.5) 0%, rgba(255,255,255,.1) 30%, rgba(0,0,0,0) 60%)}
   #fades{position:fixed;inset:0;pointer-events:none;z-index:11;background:radial-gradient(ellipse at center, rgba(255,20,40,0) 54%, rgba(255,20,40,.7) 100%);opacity:0}
-  #waveb{position:fixed;left:0;right:0;top:26%;text-align:center;z-index:12;pointer-events:none;opacity:0;transition:opacity .5s}
+  #waveb{position:fixed;left:0;right:0;top:14%;text-align:center;z-index:12;pointer-events:none;opacity:0;transition:opacity .5s}
   #waveb .w1{font-size:13px;letter-spacing:9px;color:#c9a86a;text-shadow:0 2px 6px #000}
   #waveb .w2{font-size:46px;letter-spacing:6px;color:#ffd76a;text-shadow:0 0 28px #b8860b,0 3px 10px #000;margin-top:2px}
   #waveb .w3{font-size:14px;letter-spacing:3px;color:#cdbb9c;margin-top:6px;font-style:italic;text-shadow:0 2px 6px #000}
@@ -386,6 +391,7 @@
       <div id="fstat">WISPS <b id="souls">0/4</b> &nbsp;&middot;&nbsp; <span id="time">0:00</span> &nbsp;&middot;&nbsp; SCORE <b id="score">0</b></div>
       <div id="pips"></div>
       <div id="rule"></div>
+      <div id="bounties"></div>
     </div>
     <div id="right" class="panel">
       <div id="hlab">SOULS INTACT</div>
@@ -394,7 +400,6 @@
     </div>
   </div>
   <div id="objline">Capture every wisp &mdash; aim, then CLICK / SPACE to flash-snap</div>
-  <div id="bounties"></div>
   <div id="combo"></div>
   <div id="dmg"></div>
   <div id="arrows"></div>
@@ -438,7 +443,7 @@
   <div class="row"><span>RELOAD</span><div id="abils"></div></div>
   <div class="locknote" id="abnote" style="margin-top:2px"></div>
   <div style="margin-top:14px"><button class="btn big" id="bplay">HUNT</button><button class="btn" id="bfloors">FLOORS</button><button class="btn" id="bvigil">THE VIGIL</button></div>
-  <div class="locknote">Endless night: waves that never stop &mdash; best score <b id="vbest">0</b>. Progress is saved in this browser. Add #all to the URL to open every floor.</div>
+  <div class="locknote">Endless night: waves that never stop &mdash; best score <b id="vbest">0</b> &middot; deepest wave <b id="vwave">0</b>. Progress is saved in this browser. Add #all to the URL to open every floor.</div>
 </div>
 
 <div id="levels" class="ov hidden">
@@ -599,6 +604,8 @@ const realCount = arr => arr.filter(k => !(SPEC[k] && SPEC[k].bonus)).length;
 //      number on the card is the reason to play a floor you have already beaten.
 const rankTarget = i => Math.round((1200 + LEVELS[i].ghosts * 250 * (1 + (RULES[i].pts - 1) * .5)) / 50) * 50;
 const RANK_COL = {S: '#ffe27a', A: '#8fe6ff', B: '#c9a0ff', C: '#8a7f9a'};
+// R19: the endless night had no grade at all — you could never tell a good run from a bad one.
+const rankOfWave = w => w >= 20 ? 'S' : w >= 14 ? 'A' : w >= 9 ? 'B' : 'C';
 function rankOf(i, sc) {
   const t = rankTarget(i);
   if (!sc) return '';
@@ -2242,7 +2249,9 @@ const pMat = new THREE.ShaderMaterial({
     void main(){
       vC = color;
       vec4 mv = modelViewMatrix * vec4(position, 1.0);
-      gl_PointSize = size * 320.0 / max(1.0, -mv.z);
+      // R19: unclamped, a burst that happens AT your face (a poltergeist strike) put 200 px star
+      // sprites all over the frame. Sparks are now capped at a readable size.
+      gl_PointSize = clamp(size * 320.0 / max(1.0, -mv.z), 0.0, 40.0);
       gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader: `
@@ -2847,7 +2856,7 @@ function freeSpot(rnd, S, minPlayerDist, tries) {
   return [(rnd() - .5) * (S - 8), (rnd() - .5) * (S - 8)];
 }
 function spawnWave(kinds, size, spread, firstClose) {
-  const rnd = mulberry32(level * 31 + 7 + (waveN || 0) * 977);
+  const rnd = mulberry32(level * 31 + 7 + (waveN || 0) * 977 + spawnBatch * 131);
   const placed = [], made = [];
   const H = size / 2 - 3;
   const clampP = (v, s) => THREE.MathUtils.clamp(v, -s, s);
@@ -2899,7 +2908,7 @@ function spawnWave(kinds, size, spread, firstClose) {
     const eg = makeGhost(g.kind, ex, ez, 1, true, true);
     ghosts.push(eg);
   }
-  ghostTotal = realCount(kinds);
+  ghostTotal = floorTotal || realCount(kinds);
   return kinds.length;
 }
 // ---- the chain of light between a sworn pair
@@ -2931,7 +2940,49 @@ function dropChains() {
   for (const c of chains) { scene.remove(c.m); c.m.material.dispose(); }
   chains.length = 0;
 }
-function spawnGhosts(n, L) { return spawnWave(L.mix, L.size, 17, true); }
+// ---- R19: PACING. A 14-wisp floor used to drop every wisp into the room on the first frame:
+//      the screen filled with a museum of coloured bottles, the far half of the floor was a
+//      row of statues, and there was no reason to move. The floor is now played in BATCHES —
+//      you clear the first six, the dark gives up the next six, and so on. Each release is
+//      announced (a wail, a ring of frost, the objective line updates) so the room feels like
+//      it is breathing instead of being a picture.
+const BATCH = 6;
+let pendingMix = [], floorTotal = 0, spawnBatch = 0, releasedReal = 0;
+function spawnGhosts(n, L) {
+  pendingMix = []; spawnBatch = 0;
+  floorTotal = realCount(L.mix);
+  const m = L.mix.slice();
+  if (m.length > BATCH) { pendingMix = m.splice(BATCH); }
+  releasedReal = realCount(m);
+  return spawnWave(m, L.size, 17, true);
+}
+function pendingLeft() { return pendingMix.length; }
+function releaseBatch() {
+  if (!pendingMix.length || state !== 'play' || winDelay > 0 || loseDelay > 0) return;
+  // R19: the trigger is CAPTURED, not "the room is empty" — mirror echoes, splitter shards and
+  // embers stay alive forever, and an "empty room" test stalled the floor at 6/14 with six
+  // wisps still waiting in the dark.
+  if (captured < releasedReal) return;
+  releasedReal += realCount(pendingMix.slice(0, BATCH));
+  const batch = pendingMix.splice(0, BATCH);
+  spawnBatch++;
+  const before = ghosts.length, gt = ghostTotal;
+  spawnWave(batch, curSize, 15, true);
+  ghostTotal = Math.max(gt, floorTotal);
+  for (let i = before; i < ghosts.length; i++) {
+    const g = ghosts[i];
+    ringFx(g.grp.position.x, .07, g.grp.position.z, 0x9ff0d0, true);
+    burst(g.grp.position.x, .5, g.grp.position.z, g.spec.col.aura, 10, 1.6, .8, .14);
+  }
+  buildPips(Math.min(8, ghostTotal)); updatePips();
+  ui.souls.textContent = captured + '/' + ghostTotal;
+  const more = pendingLeft();
+  floatText(more ? 'THE DARK GIVES UP ' + batch.length + ' MORE' : 'THE LAST OF THEM COME OUT',
+    'gold', 0, -150);
+  tone(150, 1.0, 'sawtooth', .12, 62); noiseHit(.7, .10, 300, 0, .8); sWail();
+  bloomKick = Math.max(bloomKick, .32);
+  shake = Math.max(shake, .22);
+}
 // bonus shards from a captured splitter
 function spawnShards(g) {
   for (const sg of [-1, 1]) {
@@ -3054,6 +3105,10 @@ function waveMix(n) {
   if (n >= 9) add('tether', 2);
   if (n >= 11) add('leech', 1 + Math.floor((n - 11) / 6));
   if (n >= 13) add('thief', n >= 19 ? 2 : 1);
+  // R19: the endless night now reaches the back of the bestiary. It stopped at THIEF, so the two
+  // species added last round could never be met unless you replayed floor 11.
+  if (n >= 10) add('screech', 1);
+  if (n >= 12) add('veil', 1);
   return m.slice(0, 14);
 }
 // derived from the mixes themselves — the old hand-written table announced SPLITTER on the
@@ -3085,7 +3140,7 @@ function makeBounties(L) {
   ];
   // the house throws furniture from floor 3 on: on those floors there is a fifth, BONUS bounty
   // (it pays, it does not take a star away from the other three)
-  if (level >= 2) out.push({key: 'polt', label: 'SHOOT DOWN 3 POLTERGEISTS', goal: 3, prog: 0, done: false, bonus: true});
+  if (level >= 2) out.push({key: 'polt', label: 'SHOOT DOWN 3 THROWN', goal: 3, prog: 0, done: false, bonus: true});
   return out;
 }
 function refreshBounties() {
@@ -3133,6 +3188,7 @@ function objectiveLine(L) {
 }
 function startWave() {
   killGhosts();
+  pendingMix = []; floorTotal = 0; spawnBatch = 0;
   captured = 0; winDelay = 0;
   woken = false;
   // a grace ramp for the endless run: the first waves are slow and you are untouchable for a
@@ -3388,7 +3444,9 @@ function addPolaroid(gh) {
   d.appendChild(cap);
   ui.strip.appendChild(d);
   $('striplab').style.opacity = 1;
-  if (ui.strip.children.length > 9) ui.strip.removeChild(ui.strip.firstChild);
+  // R19: nine polaroids ran into the centre of the screen and covered the message lane. Six, and
+  // the shelf reads as a catalogue instead of a wall.
+  while (ui.strip.children.length > 6) ui.strip.removeChild(ui.strip.firstChild);
 }
 
 // screen-space shockwave at a world point — the single biggest "that hit" cue in the game
@@ -3820,9 +3878,13 @@ function loseLevel() {
   if (endless) {
     const rec = score > vigilBest;
     if (rec) { vigilBest = score; save.vigil = score; persist(); }
+    if (waveN > (save.vw || 0)) { save.vw = waveN; persist(); }
+    const vr = rankOfWave(waveN);
     ui.losestats.innerHTML =
-      '<div class="wgrid"><span>wave reached</span><b>' + waveN + '</b><span>time held out</span><b>' + fmt(elapsed) + '</b>' +
-      '<span>best combo</span><b>x' + comboMax + '</b><span>best vigil</span><b>' + vigilBest + '</b></div>' +
+      '<div class="wgrid"><span>wave reached</span><b>' + waveN + ' &nbsp;<span style="color:' + RANK_COL[vr] + ';letter-spacing:2px">RANK ' + vr + '</span></b>' +
+      '<span>time held out</span><b>' + fmt(elapsed) + '</b>' +
+      '<span>best combo</span><b>x' + comboMax + '</b><span>best vigil</span><b>' + vigilBest + '</b>' +
+      '<span>deepest wave</span><b>' + (save.vw || waveN) + '</b></div>' +
       '<div class="wscore">SCORE<b>' + score + '</b>' + (rec ? '<em>NEW BEST</em>' : '') + '</div>' +
       '<span style="font-size:13px;color:#8f8298">' + tip + '</span>';
   } else {
@@ -3915,6 +3977,7 @@ $('sens').oninput = e => {
   $('sensv').textContent = sens.toFixed(2);
 };
 $('vbest').textContent = vigilBest;
+$('vwave').textContent = save.vw || 0;
 AB = (save.ab !== undefined && save.ab >= 0 && save.ab < ABIL.length && abUnlocked(save.ab)) ? save.ab : -1;
 applyAbil(); buildAbils();
 $('bvigil').onclick = () => { sUI(); startLevel(2, true); };
@@ -4145,25 +4208,72 @@ function updateSeance(dt, t) {
 // R13: at gravity 11 a throw from 20 m peaked FOUR metres up and sailed clean over the player's
 // head — an obstacle you cannot see and cannot dodge. It is a flat, fast, readable throw now.
 const POLT_G = 6.5;
-const poltGeos = (() => {
-  const plate = new THREE.CylinderGeometry(.30, .26, .05, 14); plate.__shared = true;
-  const stick = new THREE.CylinderGeometry(.05, .075, .58, 8); stick.__shared = true;
-  const bust = new THREE.DodecahedronGeometry(.24, 0); bust.__shared = true;
-  return [plate, stick, bust];
-})();
-const poltMats = [
-  new THREE.MeshStandardMaterial({color: 0xd8d2c4, roughness: .35, metalness: .05, emissive: 0x201c18, emissiveIntensity: .5}),
-  new THREE.MeshStandardMaterial({color: 0xb08a34, roughness: .3, metalness: .9, emissive: 0x30200a, emissiveIntensity: .7}),
-  new THREE.MeshStandardMaterial({color: 0x5a3f28, roughness: .85, metalness: 0, emissive: 0x180f08, emissiveIntensity: .5})
-];
+// R19: the house used to throw a PLATE, a STICK and a ROCK — three unidentifiable shapes that
+// read as flying cards. It now throws three things you could pick up out of a Victorian room:
+// a CHAIR, a MIRROR and a CANDELABRUM. The silhouette tells you what is coming before the halo
+// does, and a mirror tumbles with something bright in it.
+const poltWood = new THREE.MeshStandardMaterial({color: 0x4a3220, roughness: .82, metalness: 0, emissive: 0x180f08, emissiveIntensity: .55});
+const poltBrass = new THREE.MeshStandardMaterial({color: 0xc09434, roughness: .28, metalness: .95, emissive: 0x3a2408, emissiveIntensity: .8});
+const poltGlass = new THREE.MeshStandardMaterial({color: 0xa8c4d8, roughness: .06, metalness: 1, emissive: 0x2a3a48, emissiveIntensity: .9});
+const PG = {
+  seat: new THREE.BoxGeometry(.42, .05, .40),
+  back: new THREE.BoxGeometry(.42, .46, .045),
+  leg: new THREE.CylinderGeometry(.028, .032, .40, 6),
+  rung: new THREE.CylinderGeometry(.018, .018, .36, 5),
+  frame: new THREE.TorusGeometry(.24, .035, 6, 18),
+  pane: new THREE.CircleGeometry(.235, 18),
+  stem: new THREE.CylinderGeometry(.028, .055, .44, 8),
+  foot: new THREE.CylinderGeometry(.13, .16, .04, 10),
+  arm: new THREE.TorusGeometry(.13, .022, 5, 10, Math.PI),
+  cup: new THREE.CylinderGeometry(.045, .03, .06, 8),
+  wax: new THREE.CylinderGeometry(.022, .024, .13, 6)
+};
+for (const k in PG) PG[k].__shared = true;
+function poltProp(kind) {
+  const g = new THREE.Group();
+  if (kind === 0) {                                     // the chair
+    const seat = new THREE.Mesh(PG.seat, poltWood); seat.position.y = .20; g.add(seat);
+    const back = new THREE.Mesh(PG.back, poltWood); back.position.set(0, .43, -.18); g.add(back);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const l = new THREE.Mesh(PG.leg, poltWood);
+      l.position.set(sx * .17, 0, sz * .16); g.add(l);
+    }
+    const r = new THREE.Mesh(PG.rung, poltWood);
+    r.rotation.z = Math.PI / 2; r.position.set(0, .06, .16); g.add(r);
+    g.position.y = -.18;
+  } else if (kind === 1) {                              // the mirror
+    const f = new THREE.Mesh(PG.frame, poltBrass); g.add(f);
+    const p = new THREE.Mesh(PG.pane, poltGlass); p.position.z = .012; g.add(p);
+    const p2 = new THREE.Mesh(PG.pane, poltGlass); p2.position.z = -.012; p2.rotation.y = Math.PI; g.add(p2);
+    const knob = new THREE.Mesh(PG.cup, poltBrass); knob.position.y = -.27; g.add(knob);
+  } else {                                              // the candelabrum
+    const st = new THREE.Mesh(PG.stem, poltBrass); st.position.y = .04; g.add(st);
+    const ft = new THREE.Mesh(PG.foot, poltBrass); ft.position.y = -.20; g.add(ft);
+    for (let i = 0; i < 3; i++) {
+      const a = i / 3 * 6.283;
+      const arm = new THREE.Mesh(PG.arm, poltBrass);
+      arm.position.set(Math.cos(a) * .10, .20, Math.sin(a) * .10);
+      arm.rotation.set(Math.PI / 2, 0, -a); g.add(arm);
+      const cup = new THREE.Mesh(PG.cup, poltBrass);
+      cup.position.set(Math.cos(a) * .21, .24, Math.sin(a) * .21); g.add(cup);
+      const wax = new THREE.Mesh(PG.wax, waxMat);
+      wax.position.set(Math.cos(a) * .21, .32, Math.sin(a) * .21); g.add(wax);
+      const fl = new THREE.Mesh(flameGeo, flameMat);
+      fl.position.set(Math.cos(a) * .21, .41, Math.sin(a) * .21); fl.scale.setScalar(.55); g.add(fl);
+    }
+    g.position.y = -.05;
+  }
+  g.traverse(o => { if (o.isMesh) o.castShadow = false; });
+  return g;
+}
 const polts = [];
 let poltT = 8, poltN = 0, poltFirst = true;
 function poltPool() {
   if (poltN < 6) {
     for (let i = poltN; i < 6; i++) {
       const k = i % 3;
-      const m = new THREE.Mesh(poltGeos[k], poltMats[k]);
-      m.visible = false; m.castShadow = false;
+      const m = poltProp(k);
+      m.visible = false;
       // a thrown object is 30 cm of dark wood 20 m away — it is invisible unless it carries its
       // own light. Every poltergeist is wrapped in a warm halo so you can track it in the air.
       const gl = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex, color: 0xffb060, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: .6}));
@@ -4827,6 +4937,7 @@ function loop(now) {
     if (!woken && !endless && loseDelay <= 0 && winDelay <= 0 &&
         (captured >= Math.ceil(ghostTotal / 2) || elapsed > 55)) wakeTheHouse();
     if (!woken && endless && loseDelay <= 0 && winDelay <= 0 && elapsed > 26 + waveN * 2) wakeTheHouse();
+    releaseBatch();
     comboT = Math.max(0, comboT - dt);
     heartT = Math.max(0, heartT - rdt);
     if (comboT <= 0 && combo) { combo = 0; ui.combo.style.opacity = 0; }
@@ -4993,6 +5104,24 @@ function loop(now) {
     ui.guard.style.opacity = guard ? 1 : 0;
     if (guard && !guardWas) { tone(58, .5, 'sine', .12, 40); noiseHit(.28, .05, 420, 0, .7); }
     guardWas = guard;
+    // ---- R19: THE MESSAGE LANE. Four banners used to be able to sit on screen at the same time
+    //      (INSIDE YOUR GUARD + INCOMING + the thief chip + AIM AT A WISP), which turned the bottom
+    //      of the frame into a stack of shouting boxes. Exactly ONE line is allowed now, chosen by
+    //      urgency; everything else waits its turn.
+    {
+      const tbEl = $('thiefbar');
+      const seanceOn = !!latched || !!(seance && !seance.used && seanceDist() < 3.4);
+      const thiefOn = tbEl.style.opacity !== '0' && tbEl.className === 'urgent';
+      const threatOn = $('threat').style.opacity !== '0';
+      let idx = -1;                                   // 0 guard · 1 thief · 2 threat · 3 hint
+      if (guard) idx = 0;
+      else if (seanceOn) idx = 3;
+      else if (thiefOn) idx = 1;
+      else if (threatOn) idx = 2;
+      else if (ui.hint.style.opacity !== '0') idx = 3;
+      const lane = [ui.guard, tbEl, $('threat'), ui.hint];
+      for (let i = 0; i < 4; i++) if (i !== idx) lane[i].style.opacity = 0;
+    }
     ui.cross.classList.toggle('hidden', !!best && bestD >= 4.2);
     if (best && bestD >= 4.2) {
       ghostAim(best, aimV);
