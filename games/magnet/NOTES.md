@@ -7,88 +7,83 @@ onto the glowing green truck bed (or the orange hazmat skip). 20 shifts + endles
 par time and two bonus contracts per shift.
 
 ## Older rounds (summary)
-* **R1-R3** — real gantry + one-button loop, bloom/IBL/cab, 12 shifts each adding an idea.
-* **R4-R5** — yard tightened, weight ladder, authored contracts, medal rule, chain multiplier,
-  held-load tag, off-screen pad arrows, Web Audio music, live contracts.
-* **R6-R7** — camera framing fixes, 3rd-star bug, art direction pass (palette, HUD plates).
-* **R8** — coil heat mechanic, 4 late shifts, magnet skins, contact shadows / oil decals / ruts.
-* **R9** — precision bullseye drops, auto-framing camera, curve rebuilt, medal rating, HUD declutter.
-* **R10-R11** — the bed fills with real scrap clones, tight camera on the load, slow-mo + hit-stop.
-* **R12** — art direction: bed lamp, lighting re-rig, scrap palette lifted, hand-authored camera rig.
-* **R13** — NEW CONTENT: the through road + the SHUNTER train, the GRUBBER rival crew with a race
-  bar, 4 new shifts (17-20), 2 new contracts, bay-camera fix, girder fade doubled.
+* **R1-R5** — real gantry + one-button loop, bloom/IBL/cab, 12 shifts each adding an idea; yard
+  tightened, weight ladder, authored contracts, medal rule, chain multiplier, held-load tag,
+  off-screen pad arrows, Web Audio music, live contracts.
+* **R6-R9** — camera framing fixes, art direction pass, coil heat + magnet skins + contact shadows,
+  precision bullseye drops, auto-framing camera, curve rebuilt, HUD declutter.
+* **R10-R12** — the bed fills with real scrap clones, tight camera on the load, slow-mo + hit-stop,
+  bed lamp, lighting re-rig, hand-authored camera rig.
+* **R13** — the through road + the SHUNTER train, the GRUBBER rival crew with a race bar, 4 new
+  shifts (17-20), 2 new contracts, bay-camera fix.
+* **R14** — published shunter timetable + directional audio, a Grubber that fights back and steals
+  brass, two new payloads (copper x2 pay, jammer drag), deliveries scaled by load, conditional
+  track scenery.
 
-## Round 14 (this round) — FOCUS: FUN AND DEPTH
+## Round 15 (this round) — FOCUS: FULL PLAYTHROUGH POLISH
 
 ### The 10 worst problems I could see when I started this round
-1. **The shunter was a coin flip.** Random 15-25 s cycle, random direction, no way to plan — pure
-   punishment with a 2.6 s "oh no" banner. Nothing to learn, nothing to master.
-2. **The horn came from nowhere.** A mono `sndHorn()` regardless of which way the consist came from,
-   so the most important audio cue in the game told you nothing.
-3. **The Grubber was a metronome.** Fixed 140-270 kg per load, fixed idle timer, never reacted to
-   your score, never stole anything, hopper never filled. It could not beat you, so it was not an
-   opponent — it was a progress bar.
-4. **Two new payload ideas were missing entirely.** 20 shifts hauled the same 9 meshes; every new
-   shift added a hazard to dodge but never a decision to make.
-5. **Every delivery hit the same.** A 30 kg can and a 520 kg coil produced the same burst, the same
-   shake, the same 0.05 s hit-stop and the same thud. The biggest moments felt like the smallest.
-6. **The through road was in the yard on all 20 shifts**, including the 16 with no train — a rule
-   with no rule attached, cutting the working area in half.
-7. **Contract labels were still truncated** ("OUT-HAUL THE GRU…", "NEVER CAUGHT BY THE SHU…") and
-   the rail/rival chips butted their labels together.
-8. **The shift report never mentioned the race** or made the record feel like a thing to chase —
-   "NEW BEST" was a grey word at the end of a line.
-9. **The new timetable had no home in the HUD** the first time I tried it — the chip wrapped onto
-   three lines over the yard.
-10. **No reason to replay a cleared shift**: nothing new to find, no payload gamble, no score to
-    beat against an opponent.
+1. **The HUD was six unrelated objects** (4 top plates, a contract column, a rail chip, a bottom
+   bar, a prompt, a corner legend) — deferred for six rounds. Nothing read as designed.
+2. **The crane hid your work.** The bridge girder, the trolley and the cab are all between the lens
+   and the hook half the time, so the load and the bed were regularly painted over by structure.
+3. **Every shift looked identical** — the same brown golden hour, sky and fog on all 20 shifts.
+   NOTES had flagged this as the single biggest remaining variety win since R12.
+4. **The scrap was evenly scattered confetti**, not heaps: six clouds of the same six meshes spread
+   ±3 m, all at one height, so there was no route to plan and no payload to read.
+5. **The heap mounds read as HOLES** — a near-black squashed icosahedron punched into bright dirt.
+6. **The shift report was crossed by a bright slab.** Fourteen rounds of screenshots have this; I
+   finally traced it: the win camera kept the fogged horizon in frame, so the far ground cut a
+   bright diagonal band straight across the payoff shot.
+7. **The win/lose shot was framed too wide and too flat** — the loaded bed was a small object in a
+   lot of empty dirt, and the truck drove out of it while the bed beacon column stayed behind.
+8. **The chain readout collided with the SOUND toggle** in the top-right corner.
+9. **The truck meter and the briefing card sat over the drop zone** in the middle-bottom of the
+   screen, on top of the bullseye you are aiming at.
+10. **Console plates truncated** ("ON THE MA…", "HAZMAT SK…") and doors/panels lay flat on the dirt
+    reading as torn sheets of paper.
 
 ### Changed
-- **THE SHUNTER IS NOW ON A PUBLISHED TIMETABLE.** Fixed cycle per shift (`L.cycle`, 15 s early →
-  12 s on Deadlock), direction **alternates in order**, first pass deliberately late so you can read
-  the chip before it matters. New always-on **timetable chip** under the clock: countdown, direction
-  arrow, a fill bar and a green "safe window" band on the last seconds. Crossing text switches
-  TRACK CLEAR → CROSSING CLOSED IN n → SHUNTER PASSING.
-- **CROSSING CLEARED pays.** Being off the lane for a whole pass gives **+1.5 s**, a green ring, a
-  chain sting and ticks the new **CLEAR THE LINE 5 TIMES** contract — so waiting for a train is now
-  a decision with a reward, not dead time.
-- **Directional audio.** New `panHorn()`/`panOf()` pan the horn, the approach rumble and the pass by
-  the camera's right vector, so you can hear which way the lane is being swept.
-- **THE GRUBBER FIGHTS BACK.** Catch-up `rage` (faster trolley, shorter pauses, bigger loads when
-  you are 400+ kg ahead, eases off when it leads), it now **steals PRIZE brass** on the shifts with
-  `rivalSteal` (pink burst, "-YOUR BRASS" callout, sad sting), its **hopper visibly fills**, and it
-  **taunts** on every lead change ("GRUBBER PULLS AHEAD!" / "WE ARE AHEAD — HOLD THE LINE").
-- **TWO NEW PAYLOADS.** `copper` — a strapped bundle of copper pipe, 90 kg, **pays x2** with a
-  confetti + x2 callout, and the **HAUL THREE COPPER BUNDLES** contract. `jam` — a dead
-  electromagnet, 210 kg, **drags the gantry to 55% speed and whips the cable** with arcs and a buzz.
-  Both are seeded into shifts 10, 13-20 and endless, so the back half of the campaign is now about
-  *what to carry*, not only what to dodge. Both have their own prompt lines and briefing text.
-- **Deliveries are scaled by load.** `q = kg/520` drives the burst count, deck-dust shockwave,
-  spark sprays, a second ring wave, a deeper shake, a longer hit-stop and a rising chain sting; big
-  loads now feel like superloads.
-- **Track scenery is conditional** — rails, sleepers, ballast and both crossing signals are hidden
-  on every shift without a train.
-- **HUD**: contracts column widened to 304 px (no more ellipsis), the shunter contract renamed
-  "NEVER HIT BY THE SHUNTER", the timetable chip given a proper flex header, and the shift report
-  now ends with the **race result** ("BEAT THE GRUBBER 17800 vs 9400 kg").
+- **ONE CONSOLE.** All gameplay readouts now live in a single 322 px column on the left rail:
+  shift + clock on the top row, load / wind / skip on the second, then the truck meter, coil heat,
+  CRT integrity, the chain chip and the contract column. The centre of the screen belongs to the
+  yard, the bottom belongs to the prompt, and the top-right belongs to the sound toggle only.
+  Rows are CSS grid, so nothing truncates at any level.
+- **X-RAY CRANE.** `fadeMat` now dissolves any crane fragment within ~1-3.4 m of the line from the
+  camera to the hook, on top of the old distance and along-X fades. The girder, walkway, trolley,
+  cab, glass, roof, arms and runway legs all use it. The machine you steer no longer hides the
+  thing you are steering it onto.
+- **EIGHT LOOK PRESETS.** The sky shader now takes zenith / mid / horizon / ground colours, a night
+  factor, a moon and a star field from uniforms, and `applyLook()` also drives the sun direction and
+  colour, hemi / ambient / fill / rim, fog colour and range, exposure, IBL intensity and bloom.
+  `LOOK_MAP` scripts the campaign dawn → morning → high sun → dust haze → overcast → golden hour →
+  dusk → NIGHT and back; endless is night. Night is floodlit, not pitch black.
+- **AUTHORED HEAPS.** The pool is sorted into families, each family gets its own mound placed at
+  least 8.5 m from the others, pieces STACK in layers (up to 4 high) and the specials (brass, coils,
+  copper, jammers, bottles, CRTs) are seeded first so they always get a visible heap. Mounds are
+  now floor-coloured, low and wide.
+- **THE SHIFT REPORT.** The crane, the trolley and the bed's 17 m beacon column are hidden and the
+  camera is pitched down onto the bed: no horizon slab, no rust beam, the loaded bed is the subject.
+- Panels lean instead of lying flat; HUD labels shortened; objChip reads "0 / 3 in skip".
 
 ### Verified
-Shot-tested levels 1, 17, 18, 19 and 20 plus a forced win and a forced loss: **zero console errors**,
-timetable chip readable, copper + jammer spawning, rival race bar and hopper fill live, win/lose
-panels intact.
+Shot-tested shift 1 (start, brief, drop, carry, full autopilot win), shift 9 (night), shift 18 and
+shift 20, a forced win, a forced loss, RETRY, NEXT and the level-select board with `#all`:
+**zero console errors** on every run.
 
-## Still weak (honest, for round 15)
-- **The yard still looks the same on every shift.** Same dirt, same sky, same ridge, same lighting.
-  A per-shift time-of-day / weather preset (dawn → dusk → night, dust haze, rain on the coil shifts)
-  is the single biggest remaining variety win and nobody has done it.
-- **The scrap heap is still visual noise**: flat-topped mounds of 9 meshes, and axles/brass dominate
-  the colour. Piles need authored shapes (a crushed-car stack, a tyre wall, a drum rack) and a
-  weight-graded colour mix so the player can plan a route by looking at the yard.
-- **The HUD is still 6 separate objects** (4 top plates, a contract column, a rail chip, a bottom
-  bar + prompt + legend). One clustered console would read as designed; this keeps getting deferred.
-- **The Grubber's taunts are world text only** — no voice, no character, and it is off-camera most
-  of the time, so the race is still read through a bar rather than seen.
-- **Copper and jammer are untested by a human.** Their numbers (x2 on 90 kg = 180 kg for a light
-  piece; 55% speed drag) are guesses. The `line` contract may be too easy on a 15 s cycle.
-- **No touch / gamepad**, and no ghost/best-run replay to give a cleared shift a reason to revisit.
-- **The lose shot is dull** — the beauty push-in plays over an empty bed in the dark.
+## Still weak (honest, for round 16)
+- **The gantry can still drive into empty desert.** The clamp allows x to -23 and z to ±15 while the
+  heaps live inside the fence; there is no wall, no penalty and no reason to stop. A visible hard
+  boundary (bump stops + a shove back) would tighten every shift.
+- **The rival chip is cramped** inside the console — "YOU 0 kg GRUBBER 0 kg" runs into one line and
+  the race bar is 6 px tall. It deserves its own plate, and the Grubber is still off-camera most of
+  the time so the race is read, not seen.
+- **No touch / gamepad**, and no ghost of your best run to give a cleared shift a reason to revisit.
+- **The scrap palette is still warm-on-warm.** Rust, ochre and brown dominate; the one cool note
+  (teal doors) reads as debris. A per-family colour identity (painted red truck parts, galvanised
+  grey, brass) would make the heaps readable at a glance, which is the point of authoring them.
+- **Copper and jammer numbers are still untested by a human** (x2 on 90 kg, 55 % speed drag).
+- **The play camera still shows the girder** as a solid rust beam across the upper frame when the
+  hook is under the bridge — the x-ray only clears it within a few metres of the hook.
+- **The end shot is now a good picture of an EMPTY bed** when the player quits early or the win was
+  forced; a real win fills it, but the confetti is small for the biggest moment in the game.
