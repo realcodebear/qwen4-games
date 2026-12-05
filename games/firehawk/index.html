@@ -231,6 +231,16 @@ h2{font-size:26px;margin:0 0 6px;color:#ffd9a0}
 /* alerts used to fire dead centre over the fire you were fighting. They now live in a strip
    under the score panel, where nothing else is. */
 #alert{position:absolute;top:104px;left:50%;transform:translateX(-50%);font-size:24px;font-weight:800;color:#ff6a4a;text-shadow:0 0 18px rgba(255,60,20,.6),0 2px 6px #000;letter-spacing:2px;opacity:0;transition:opacity .2s}
+/* R24: MAJOR THREAT banner. Every big event in this game (airship arrival, chem plant, wave
+   start) used the same 24 px line of text, so nothing ever felt like an event. A major alert
+   now slams in as a full-width hazard strip above the frame with a red sweep. */
+#bigAlert{position:absolute;top:150px;left:50%;transform:translateX(-50%) scale(.86);opacity:0;pointer-events:none;
+  padding:9px 34px 10px;border-top:2px solid rgba(255,120,50,.85);border-bottom:2px solid rgba(255,120,50,.85);
+  background:linear-gradient(90deg,rgba(120,20,10,0),rgba(150,26,12,.80) 18%,rgba(150,26,12,.80) 82%,rgba(120,20,10,0));
+  font-size:27px;font-weight:900;letter-spacing:5px;color:#ffe0b8;text-shadow:0 0 20px rgba(255,90,30,.85),0 2px 8px #000;
+  transition:opacity .22s, transform .22s cubic-bezier(.2,1.6,.4,1);white-space:nowrap}
+#bigAlert small{display:block;font-size:11px;font-weight:700;letter-spacing:3px;color:#ffc79a;margin-top:3px;text-align:center}
+#bigAlert.on{opacity:1;transform:translateX(-50%) scale(1)}
 #flash{position:fixed;inset:0;pointer-events:none;z-index:12;opacity:0;background:radial-gradient(ellipse at 50% 50%,rgba(255,80,30,0) 40%,rgba(255,60,20,.55) 100%)}
 #danger{position:fixed;inset:0;pointer-events:none;z-index:11;opacity:0;background:radial-gradient(ellipse at 50% 50%,rgba(190,20,10,0) 42%,rgba(170,14,8,.62) 100%)}
 /* SMOKE BANK veil: warm soot, thick in the middle of the view where the bank is */
@@ -395,6 +405,7 @@ h2{font-size:26px;margin:0 0 6px;color:#ffd9a0}
     <div id="hullRow"></div><div id="hullLbl">AIRFRAME</div></div>
   <canvas id="map" width="190" height="190"></canvas>
   <div id="alert"></div>
+  <div id="bigAlert"></div>
   <div id="hint"></div>
   <div id="soak"><div id="soakLbl">SOAKING BLAZE</div><div id="soakBar"><div id="soakFill"></div></div></div>
   <div id="waterWrap">
@@ -1900,15 +1911,25 @@ const ENVTEX = canvasTex(256,128,(g,w,h)=>{
   // R23b: the first envelope was a near-white sphere and read as a pale yellow balloon in the
   // dusk grade. It is now a dark olive-grey doped-fabric skin with hard rib seams and a red
   // livery band, so it reads as a machine against a lit skyline instead of a highlight blob.
-  g.fillStyle='#6d685c'; g.fillRect(0,0,w,h);
+  // R24: R23b darkened the fabric but the MATERIAL colour multiplied it back up to a pale
+  // grey, and with the bloom on top the whole envelope bloomed into one orange blob. The
+  // skin is now a dark charcoal-olive with a cool top-lit sheen so the rib seams and the
+  // livery band survive the dusk grade and the airship reads as a MACHINE.
+  g.fillStyle='#3b3a36'; g.fillRect(0,0,w,h);
+  for(let y=0;y<h;y+=1){ const v = 1-y/h;
+    g.fillStyle='rgba(150,168,200,'+(v*v*0.16).toFixed(3)+')'; g.fillRect(0,y,w,1); }
   for(let x=0;x<w;x+=1){ const v = 0.5+0.5*Math.sin(x*0.245);
-    g.fillStyle='rgba(255,250,235,'+(v*0.055).toFixed(3)+')'; g.fillRect(x,0,1,h); }
+    g.fillStyle='rgba(210,222,245,'+(v*0.05).toFixed(3)+')'; g.fillRect(x,0,1,h); }
   for(let i=0;i<w;i+=16){ g.fillStyle='rgba(20,17,14,0.42)'; g.fillRect(i,0,2,h);
     g.fillStyle='rgba(230,222,205,0.10)'; g.fillRect(i+2,0,1,h); }
   for(let y=0;y<h;y+=8){ g.fillStyle='rgba(24,20,16,0.26)'; g.fillRect(0,y,w,1); }
-  g.fillStyle='#8e2418'; g.fillRect(0,h*0.45,w,h*0.11);
-  g.fillStyle='rgba(220,208,186,0.55)'; g.fillRect(0,h*0.425,w,h*0.02);
+  g.fillStyle='#a02b1c'; g.fillRect(0,h*0.45,w,h*0.11);
+  g.fillStyle='rgba(226,216,196,0.75)'; g.fillRect(0,h*0.425,w,h*0.02);
   g.fillRect(0,h*0.565,w,h*0.02);
+  // R24: a stencilled registry number on the flank — the one detail that makes a 21 m
+  // silhouette read as a real airship instead of a pill.
+  g.fillStyle='rgba(232,226,212,0.80)'; g.font='bold 22px monospace';
+  g.fillText('FH-07', w*0.30, h*0.40); g.fillText('FH-07', w*0.80, h*0.40);
   for(let i=0;i<260;i++){ g.fillStyle='rgba(16,12,10,'+(0.08+Math.random()*0.30).toFixed(2)+')';
     g.fillRect(Math.random()*w, Math.random()*h, 2+Math.random()*11, 1+Math.random()*5); }
   for(let i=0;i<40;i++){ g.fillStyle='rgba(12,10,8,'+(0.2+Math.random()*0.4).toFixed(2)+')';
@@ -1918,7 +1939,7 @@ const bombGeo = new THREE.IcosahedronGeometry(0.62, 0);
 const bombMat = new THREE.MeshStandardMaterial({color:0x2a1610, emissive:0xff4a10, emissiveIntensity:2.4, roughness:0.6});
 function buildAirshipProto(){
   const g = new THREE.Group();
-  const skin  = new THREE.MeshStandardMaterial({map:ENVTEX, color:0xcfcabd, roughness:0.9, metalness:0.04});
+  const skin  = new THREE.MeshStandardMaterial({map:ENVTEX, color:0xc2beb2, roughness:0.94, metalness:0.04});
   const metal = new THREE.MeshStandardMaterial({color:0x2c3138, roughness:0.38, metalness:0.78});
   const hot   = new THREE.MeshStandardMaterial({color:0x2a120c, emissive:0xff5a12, emissiveIntensity:2.2, roughness:0.6});
   const fin   = new THREE.MeshStandardMaterial({color:0x8e2418, roughness:0.6, metalness:0.2});
@@ -1950,16 +1971,47 @@ function buildAirshipProto(){
   }
   // the fire: a glowing blister on the aft envelope (the shells are OPEN boxes elsewhere, this
   // one is a sphere so it never puts a flat plate across the frame)
-  const burn = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), hot);
-  burn.scale.set(4.6, 2.3, 3.6); burn.position.set(0, 1.7, -5.4); g.add(burn);
+  // R24: THE FIRE BLISTER WAS A SPHERE. A smooth emissive ball on the aft envelope is not a
+  // fire — it is a lump of light, and with bloom it swallowed the whole airship. It is now a
+  // scorched hull panel with a RING of emissive flame tongues licking up its flank, plus a
+  // dark soot wash aft of it, so you can see the shape of the ship AND the shape of the fire.
+  const burn = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10),
+    new THREE.MeshStandardMaterial({color:0x140a06, roughness:1.0, metalness:0.0}));
+  burn.scale.set(4.3, 2.5, 3.4); burn.position.set(0, 1.5, -5.4); g.add(burn);
+  // R24b: the first build of the tongues used an emissive standard material and read as NINE
+  // flat YELLOW CARTOON SPIKES stuck on the hull. They are now additive flame cards with a
+  // vertical heat gradient — bright orange at the root, cool red smoke at the tip.
+  const TONGUE_TEX = canvasTex(16, 64, (c,w,h)=>{
+    const gr = c.createLinearGradient(0,h,0,0);
+    gr.addColorStop(0.00,'rgba(255,238,190,0.95)');
+    gr.addColorStop(0.18,'rgba(255,168,60,0.85)');
+    gr.addColorStop(0.52,'rgba(232,84,20,0.50)');
+    gr.addColorStop(1.00,'rgba(70,30,18,0.0)');
+    c.fillStyle=gr; c.fillRect(0,0,w,h);
+  });
+  const hot2 = new THREE.MeshBasicMaterial({map:TONGUE_TEX, color:0xffffff, transparent:true,
+    blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide, fog:false});
+  keep(hot2);
+  const tongueGeo = new THREE.ConeGeometry(1.05, 4.0, 9, 1, true);
+  tongueGeo.translate(0, 2.0, 0);
+  const tongues = [];
+  for(let i=0;i<11;i++){
+    const m = new THREE.Mesh(tongueGeo, hot2);
+    const a = (i/11)*Math.PI*2;
+    m.position.set(Math.cos(a)*2.5, 0.4+Math.sin(a*1.7)*0.7, -3.6-Math.random()*4.2);
+    m.rotation.set((Math.random()-0.5)*0.6, 0, (Math.random()-0.5)*0.6);
+    m.renderOrder = 7;
+    m.userData.s = 0.6+Math.random()*0.9; m.userData.p = Math.random()*9;
+    g.add(m); tongues.push(m);
+  }
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(1,1), new THREE.MeshBasicMaterial({map:softTex,
-    color:0xff5a18, transparent:true, opacity:0.5, blending:THREE.AdditiveBlending, depthWrite:false, fog:false}));
+    color:0xff5a18, transparent:true, opacity:0.30, blending:THREE.AdditiveBlending, depthWrite:false, fog:false}));
   keep(glow.material);
-  glow.scale.setScalar(11); glow.renderOrder = 6; g.add(glow);
+  glow.scale.setScalar(7.0); glow.renderOrder = 6; glow.position.set(0,1.6,-5.0); g.add(glow);
   const strobe = new THREE.Mesh(new THREE.SphereGeometry(0.30,8,6), new THREE.MeshBasicMaterial({color:0xff3a2a, fog:false}));
   keep(strobe.material);
   strobe.position.set(0, 3.6, 0); g.add(strobe);
-  return {grp:g, env, burn, glow, strobe, props, winMat};
+  return {grp:g, env, burn, glow, strobe, props, winMat, tongues};
 }
 function spawnAirship(){
   if(airships.length >= AIRSHIP_MAX || state!=='play') return;
@@ -1986,6 +2038,10 @@ function spawnAirship(){
   sfx.alarm();
   $('alert').textContent = 'BURNING AIRSHIP OVER THE CITY'; $('alert').style.color = '#ffb060';
   $('alert').style.opacity = '1'; alertT = 3.0;
+  // R24: the arrival had no beat at all — a line of small text and a popup. It is now a
+  // full-width hazard banner, a red screen pulse, a camera shake and an air-horn siren.
+  bigAlert('BURNING AIRSHIP', 'GET ABOVE THE ENVELOPE AND HOLD F — DOUSE IT BEFORE THE CLOCK RUNS OUT', 3.4);
+  screenFlash(0.22); shake = Math.max(shake, 0.55);
   popup('AIRSHIP ON FIRE', sx, A.alt+9, sz, 'bad');
 }
 function dropBomb(x, y, z, vx, vz){
@@ -2116,9 +2172,18 @@ function updateAirships(dt, t){
     // ---- the fire reads: a blister of flame + a rolling smoke trail on the wind ----
     P.burn.getWorldPosition(_av);
     const heat = 0.35 + (1-A.hp)*0.9;
-    P.burn.material.emissiveIntensity = 1.4 + heat*2.2*(0.8+0.2*Math.sin(t*11+A.seed));
-    P.glow.material.opacity = 0.16 + heat*0.30*(0.85+0.15*Math.sin(t*7+A.seed));
-    P.glow.scale.setScalar(9 + heat*6 + Math.sin(t*6+A.seed)*1.0);
+    // R24: the blister is now a scorched hull panel, so the fire lives in the flame tongues
+    P.glow.material.opacity = 0.10 + heat*0.20*(0.85+0.15*Math.sin(t*7+A.seed));
+    P.glow.scale.setScalar(5.5 + heat*3.5 + Math.sin(t*6+A.seed)*0.7);
+    // flame tongues: stretch, flicker and shrink as the envelope is soaked
+    for(let k=0;k<P.tongues.length;k++){
+      const m = P.tongues[k], u = m.userData;
+      const fl = 0.72 + 0.42*Math.sin(t*13 + u.p) + 0.18*Math.sin(t*29 + u.p*2.3);
+      const sc = u.s * fl * (0.35 + heat*0.95);
+      m.scale.set(sc*0.85, sc*1.35, sc*0.85);
+      m.visible = heat > 0.14 && A.hp > 0.02;
+      m.rotation.z = 0.22*Math.sin(t*7+u.p) + windX*0.05;
+    }
     P.strobe.material.color.setRGB(1, 0.18+0.18*Math.sin(t*9), 0.14);
     if(Math.random() < dt*(10+heat*30)){
       flames.spawn(_av.x+(Math.random()-0.5)*6, _av.y+1.0, _av.z+(Math.random()-0.5)*4,
@@ -3221,6 +3286,15 @@ function popup(txt, wx, wy, wz, cls){
   setTimeout(()=>d.remove(), 1350);
 }
 let flashT=0;
+// R24: MAJOR THREAT banner — a real event beat. bigAlert(title, sub, seconds)
+let bigAlertT = 0;
+function bigAlert(title, sub, secs){
+  const el = $('bigAlert'); if(!el) return;
+  el.innerHTML = title + (sub ? '<small>'+sub+'</small>' : '');
+  el.classList.add('on');
+  bigAlertT = secs || 2.6;
+  sfx.alarm();
+}
 function screenFlash(a){ flashT = Math.max(flashT, a); }
 function addScore(n, x, y, z, label){
   const mult = 1 + Math.min(4, combo)*0.25;
@@ -3976,7 +4050,13 @@ function nextWave(){
   if(L.drones && wave >= 7){ droneSpawnWanted = true; droneT = Math.min(droneT, 8); }
   // R23: from wave 6 the endless siege sends airships over the skyline as well
   if(L.airship && wave >= 6 && !airships.length){ airshipWanted = true; airshipLeft = Math.max(airshipLeft, 1); airshipT = Math.min(airshipT||99, 6); }
-  sfx.alarm(); screenFlash(0.35);
+  screenFlash(0.35);
+  const sub = wave>=6 ? 'AIRSHIPS AND DRONES INBOUND — HOLD THE SKYLINE'
+    : wave>=4 ? 'GAS CYLINDERS AND RESCUES JOIN THE SIEGE'
+    : wave>=2 ? 'SPOT FIRES ARE JUMPING BUILDINGS — WATCH THE MAP'
+    : n+' NEW BLAZES';
+  bigAlert('WAVE '+wave, sub, 2.6);
+  shake = Math.max(shake, 0.4);
   popup('WAVE '+wave+' INCOMING', heliPos.x, heliPos.y+6, heliPos.z, 'big');
   updateHud(true);
 }
@@ -4322,7 +4402,10 @@ const jetMat = new THREE.ShaderMaterial({transparent:true, depthWrite:false, sid
    // R14: the clamp was 0.20, i.e. invisible past 25 m. 0.34 gives the column a silhouette
    // at fighting distance without going back to the solid white funnel (the grain streaks
    // and the dissolve still break it up).
-   ' gl_FragColor=vec4(c, clamp(a2,0.0,0.46));}'});
+   // R24: the sheet was STILL an opaque white pillar (a rocket plume, not water) because the
+   // 0.46 clamp stacked with the additive core, 24 fat droplets and the mist fan into one
+   // saturated white column. The sheet is now a thin translucent veil; the DROPLETS carry it.
+   ' gl_FragColor=vec4(c, clamp(a2,0.0,0.26));}'});
 // R15: the sheet was narrowed to 0.55 m at the bottom in R12 and then dimmed to nothing, so
 // the jet was a 3 px white thread at every fighting distance — the core verb was invisible.
 // The sheet is now 1.15 m wide at the roof with a 0.34 m nozzle, which reads as a real
@@ -4675,7 +4758,7 @@ function update(dt){
     // sunlit roof — you could soak a blaze for four seconds and see almost nothing. The sheet
     // is back to a readable cascade (still grain-streaked and dissolving, so it never becomes
     // the old solid funnel) and the mist fan marks the impact point.
-    jetMat.uniforms.a.value = 0.70*jetPress; coreMat.uniforms.a.value = 0.13*jetPress;
+    jetMat.uniforms.a.value = 0.62*jetPress; coreMat.uniforms.a.value = 0.07*jetPress;
     fanMat.uniforms.a.value = 0.46*jetPress;
     jetMat.uniforms.b.value.copy(jetBend); coreMat.uniforms.b.value.copy(jetBend);
     // R11: the droplet stream is now the read, not the sheet. 9 streaked drops a frame
@@ -4685,33 +4768,41 @@ function update(dt){
     // R16: 9 drops/frame was a sparse sprinkle. 22 larger, brighter drops leaves a real
     // curtain of water between the belly and the roof — the thing you actually look at
     // when you decide whether the stream is landing on the fire.
-    const ndrop = odOn ? 14 : 24;                     // od: fewer, so the column stops blowing out
+    const ndrop = odOn ? 20 : 34;                     // R24: more, thinner drops = a real stream
+    // R24: every droplet left the nozzle inside a 0.34 m circle with under 2 m/s of lateral
+    // speed, so the whole stream fell as one unbroken 20 px white COLUMN. Real bucket water
+    // breaks up into a FANNING cone: wider spawn, more lateral speed, and a second slower
+    // skirt of drops thrown out low down where the stream loses pressure.
     for(let i=0;i<ndrop;i++){
-      const a=Math.random()*Math.PI*2, rr=Math.random()*0.34;
-      const spd = 20+Math.random()*10;
+      const a=Math.random()*Math.PI*2, rr=Math.random()*0.42;
+      const spd = 20+Math.random()*10, lat = 1.4+Math.random()*3.6;
       splash.spawn(heliPos.x+Math.cos(a)*rr + jetBend.x*fall*0.5, jetTop-0.3, heliPos.z+Math.sin(a)*rr + jetBend.y*fall*0.5,
-        Math.cos(a)*(0.5+Math.random()*1.8) + heliVel.x*0.30 + jetBend.x*1.4,
-        -spd, Math.sin(a)*(0.5+Math.random()*1.8) + heliVel.z*0.30 + jetBend.y*1.4,
-        jetLen/(spd*0.85), 1.15+Math.random()*0.75, 0.50, 0.72, 1.0);
+        Math.cos(a)*lat + heliVel.x*0.30 + jetBend.x*1.4,
+        -spd, Math.sin(a)*lat + heliVel.z*0.30 + jetBend.y*1.4,
+        jetLen/(spd*0.85), 0.55+Math.random()*0.42, 0.30, 0.60, 1.00);
+    }
+    // the low-pressure skirt: slow, wide, misty — the part of the stream you see flare out
+    for(let i=0;i<5;i++){
+      const a=Math.random()*Math.PI*2, lat = 3.0+Math.random()*4.5;
+      splash.spawn(heliPos.x+Math.cos(a)*0.5 + jetBend.x*fall, jetTop-jetLen*(0.45+Math.random()*0.3),
+        heliPos.z+Math.sin(a)*0.5 + jetBend.y*fall,
+        Math.cos(a)*lat + heliVel.x*0.3, -7-Math.random()*7, Math.sin(a)*lat + heliVel.z*0.3,
+        0.42, 0.55+Math.random()*0.45, 0.40, 0.66, 0.95);
     }
     // R14: FEWER, MUCH BIGGER droplets. 0.4 m drops at a 40 m standoff are 2 px, so from
     // anywhere you actually fight the fire from the only visible thing was the core thread
     // and the jet read as a laser. 0.9-1.4 m blobs are 6-9 px and read as a real cascade.
     // R20: 8 fat 1.4 m additive blobs a frame, 48 a second, all inside a 1 m column: the
     // sum saturated to a solid WHITE TRAFFIC CONE. Half as many, thinner, dimmer.
-    for(let i=0;i<4;i++){
-      const a=Math.random()*Math.PI*2, rr=Math.random()*0.42;
-      const spd = 16+Math.random()*8;
+    // R24: 7 fat 0.6-1.0 m additive blobs a frame stacked into a GREY CAULIFOLDER hanging
+    // under the belly. Two smaller, bluer ones is all the body the stream needs.
+    for(let i=0;i<2;i++){
+      const a=Math.random()*Math.PI*2, rr=Math.random()*0.36;
+      const spd = 18+Math.random()*8;
       splash.spawn(heliPos.x+Math.cos(a)*rr + jetBend.x*fall*0.5, jetTop-jetLen*0.45, heliPos.z+Math.sin(a)*rr + jetBend.y*fall*0.5,
-        Math.cos(a)*(0.8+Math.random()*2.6) + heliVel.x*0.35, -spd,
-        Math.sin(a)*(0.8+Math.random()*2.6) + heliVel.z*0.35,
-        jetLen*0.40, 0.62+Math.random()*0.34, 0.30, 0.54, 0.86);
-    }
-    for(let i=0;i<3;i++){
-      const a=Math.random()*Math.PI*2, rr=Math.random()*0.5;
-      splash.spawn(heliPos.x+Math.cos(a)*rr + jetBend.x*fall*0.5, jetTop-jetLen*0.35, heliPos.z+Math.sin(a)*rr + jetBend.y*fall*0.5,
-        Math.cos(a)*(1.0+Math.random()*2.4), -13-Math.random()*6, Math.sin(a)*(1.0+Math.random()*2.4),
-        jetLen*0.42, 0.60+Math.random()*0.40, 0.36, 0.62, 0.94);
+        Math.cos(a)*(0.9+Math.random()*2.2) + heliVel.x*0.35, -spd,
+        Math.sin(a)*(0.9+Math.random()*2.2) + heliVel.z*0.35,
+        jetLen*0.40, 0.34+Math.random()*0.22, 0.16, 0.44, 0.88);
     }
     // the water breaks up into spray halfway down: a second, slower, wider burst
     if(Math.random()<dt*70){
@@ -4975,10 +5066,18 @@ function update(dt){
       shockwave(f.x, f.y+0.4, f.z, 22, 0xff3a10, 0.8);
     }
   }
+  // R24: the combo panel was blank ("COMBO" with nothing next to it) for the first 20 s of
+  // every mission — the single most "debug box" thing left on screen. It now always states
+  // the live multiplier and the fuse, so the panel is never empty and the chain window is
+  // always legible before it starts.
   if(comboT>0){
     comboT -= dt;
-    if(comboT<=0){ combo=0; $('comboTxt').textContent=''; }
-    else $('comboTxt').textContent = combo>1 ? 'x'+combo+' · '+comboT.toFixed(0)+'s' : '';
+    if(comboT<=0){ combo=0; }
+  }
+  {
+    const ct=$('comboTxt');
+    if(ct) ct.textContent = combo>1 ? 'x'+combo+'  '+comboT.toFixed(0)+'s' : 'x1';
+    if(ct) ct.style.color = combo>2 ? '#ffe066' : combo>1 ? '#ffd24a' : '#6d7f9e';
   }
   const cb=$('comboBar'), cf=$('comboFill');
   if(cb){ const on = comboT>0 && combo>1;
@@ -5082,6 +5181,7 @@ function update(dt){
     if(timeLeft<=0){ endLevel(false,'Time ran out — the fire got the better of the city.'); return; }
   }
   if(alertT>0){ alertT -= dt; if(alertT<=0) $('alert').style.opacity='0'; }
+  if(bigAlertT>0){ bigAlertT -= dt; if(bigAlertT<=0){ const b=$('bigAlert'); if(b) b.classList.remove('on'); } }
   // ---- LAST-BUILDING TENSION: one tower from a total loss changes the whole frame ----
   {
     const dl = $('danger'), dw = $('dangerWarn');
@@ -5207,6 +5307,38 @@ function update(dt){
     if(tmpA.x>B.x-B.hw-2 && tmpA.x<B.x+B.hw+2 && tmpA.z>B.z-B.hd-2 && tmpA.z<B.z+B.hd+2){
       const need = B.h + 5.0 - tmpA.y;
       if(need > 0) tmpA.y += need;                 // rise above the roof
+    }
+  }
+  // R24: OCCLUSION — THE CAMERA WENT THROUGH TOWERS. The old test only lifted the camera
+  // point if it landed inside a roof box, so any time you flew down a street with a tower
+  // between you and the chase position the frame filled with flat facade and the helicopter
+  // vanished (it is in almost every "warp onto a blaze" screenshot). The camera now marches
+  // back along its own boom until the sight line to the aircraft is clear, then lifts over
+  // whatever it stopped on. Short boom + high boom = you always see your own helicopter.
+  {
+    const ox = tmpA.x, oy = tmpA.y, oz = tmpA.z;
+    const ax = aimX, ay = aimY + hgt*0.5, az = aimZ;
+    const STEPS = 10;
+    const clearAt = f => {
+      const px = ax + (ox-ax)*f, py = ay + (oy-ay)*f, pz = az + (oz-az)*f;
+      for(const B of buildings){
+        if(B.burned) continue;
+        if(px>B.x-B.hw-1.5 && px<B.x+B.hw+1.5 && pz>B.z-B.hd-1.5 && pz<B.z+B.hd+1.5 && py < B.h+2.0) return false;
+      }
+      return true;
+    };
+    let tHit = 1;
+    if(!clearAt(1)) for(let s=STEPS-1; s>=1; s--){ if(clearAt(s/STEPS)){ tHit = s/STEPS; break; } }
+    if(tHit < 1){
+      tmpA.set(ax + (ox-ax)*tHit, ay + (oy-ay)*tHit, az + (oz-az)*tHit);
+      // lift clear of whatever it stopped on instead of clipping into its side
+      for(const B of buildings){
+        if(B.burned) continue;
+        if(tmpA.x>B.x-B.hw-1.5 && tmpA.x<B.x+B.hw+1.5 && tmpA.z>B.z-B.hd-1.5 && tmpA.z<B.z+B.hd+1.5){
+          const need = B.h + 3.2 - tmpA.y;
+          if(need > 0) tmpA.y += need*Math.min(1, dt*7+0.35);
+        }
+      }
     }
   }
   if(tmpA.y < 2.5) tmpA.y = 2.5;
