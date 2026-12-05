@@ -27,88 +27,90 @@ a between-depth boon draft, a relic altar, score + best-per-depth, stars, localS
   SPLITTER (divides into two slimes on death), BONEWRIGHT (kites, raises 3 skeletons, killing it
   breaks the rite), THE GRINDER (a rolling bone mill that hurts foes too), UNLIT DEPTHS, 4 new
   depths (13-16), teaching lines for every new idea.
+- **R9 (fun)** WAVES (every depth is 2-3 companies instead of one blob), score + best-per-depth,
+  a real economy (par derived from the depth fought), a difficulty curve that is not flat,
+  chain payouts, a wider camera, tamer bloom, lava rebuilt as magma under crust, an audio bus with
+  a generated stone-chamber reverb, unlit depths that are actually unlit, a tell on the bone mill.
 
-## Round 9 — FUN AND DEPTH: waves, score, a real economy, a readable arena
-Shot the whole flow first (menu, select, depths 1/3/8/10/12/16, endless, win, lose) with a new
-in-page autopilot (`DBG.bot(on)`) so the game could actually be played headlessly and reviewed.
+## Round 10 — FULL PLAYTHROUGH POLISH: the camera, the hero, the light
+Shot the whole flow headlessly first (menu, select, depths 1/3/16, endless card, win, lose, altar)
+using the in-page autopilot. `DBG.st()` now returns a string and `DBG.auto(on,level)` exists so
+`shot.mjs` can drive a whole depth end-to-end — that is how every number below was measured.
 
-### The 10 problems I saw
-1. **A depth was over in FOUR SECONDS.** Depth 1 = 4 slimes, one blob, portal. There was no arc,
-   no tension, nothing to get good at. This was the whole game's problem in one line.
-2. **The economy was broken.** Par was a fixed 55s, so a 3.7s clear paid +102 of 108 gold. The
-   time bonus WAS the loot and the Relic Altar was decoration.
-3. **The difficulty curve was literally flat.** `hpMul`/`spdMul` were `1+k*0.12` where k is the
-   *endless* counter — so outside endless they were exactly 1 forever. A depth-15 knight had the
-   same 5 hit points as the one in depth 6.
-4. **You could not see the fight.** The lens was tight enough that a pack on the far side of the
-   room was not in frame, and standing in a corner swung the camera outside the crypt onto black
-   void past the wall.
-5. **Every kill flash clipped into a featureless white blob** over the knight (bloom 0.46 @ 0.85 +
-   a 0.5-opacity pooled flash), which is exactly where you need to see what you just hit.
-6. **The lava pool read as a HOLE in the floor** with a fire floating over it: a near-black disc +
-   an additive orange blob.
-7. **The chain did nothing.** A combo counter multiplied gold by at most 1.12x and then expired.
-8. **The audio had no bus.** Every oscillator hit `a.destination` raw; a boom + kill + three hits
-   in one frame clipped into a flat buzz, and the crypt had no space in it.
-9. **"The Grinding Dark" was not dark.** The brazier *lights* went cold but their additive flame
-   sprites did not, and the per-frame flicker re-captured the already-shrunk scale as its base.
-10. **No reason to replay a cleared depth.** No score, no best, nothing on the card you chase.
-    (Plus, from earlier rounds and still true: the hero is the weakest art in the game.)
+### The 10 worst problems I saw
+1. **THE HERO WAS A FLAT RED DISC.** Three rounds of "hero rebuild" had all failed for the same
+   reason: everything on top of him was oxblood cloth, and from the play camera the top is all you
+   see. He had no head read, no shoulders, no facing. This was the single worst thing in the game.
+2. **THE CAMERA WAS 52 DEGREES DOWN AND THE GAME LOST ITS THIRD DIMENSION.** R9 raised the pitch to
+   keep a far pack in frame; the price was that every character became a disc, the pillars became
+   grey lozenges and the top 40% of the frame was back wall.
+3. **THE FLOOR HAD TWO COMPETING HUES.** The 0.30 blue fill plus one hard sun shadow split the arena
+   into a warm half and a saturated violet half with no value ramp between them.
+4. **THE UNLIT DEPTH WAS BROKEN GEOMETRY.** "Unlit" was implemented as "ambient off", so every
+   rubble heap, skull and crystal became a pure black cut-out scattered over a GLOWING MAGENTA
+   floor. It read as a rendering bug, not as a dark room.
+5. **THE DASH AFTERIMAGES LEFT DIRT ON THE LENS.** Fat additive cyan capsules that GREW as they
+   faded, so a few seconds of dashing left six pale blue smears lying on the floor.
+6. **DEPTH 1 WAS OVER IN 7.9 SECONDS** (bot) / ~40s (human) for 8 slimes. No arc, nothing to learn.
+7. **THE SCORE WAS 67% A FLAT LUMP.** +600 for a no-hit clear dominated everything; killing things
+   barely scored, so a careful player outscored a bold one and the chain meant nothing.
+8. **THE CHAIN PLAQUE SAT AT `left:24px;top:29%`** — half clipped by the frame edge and drawn over
+   the masonry, far from the fight it was rewarding.
+9. **THE LOCKED BADGE SAT ON TOP OF THE BEST-SCORE NUMBERS** on 15 of 17 level cards ("◈98LOCKED").
+10. **AFTER A WIN THE PANEL SAID THE RUN WAS OVER.** RETRY was the bright gold button; the only way
+    forward (a boon card) was labelled as a reward rather than as "descend".
+    (Also fixed in passing: the title screen opened on the knight's BACK — `rotation.y=menuAng+PI`.)
 
 ### What I changed
-- **WAVES — the big one.** `buildWaves()` splits a depth's roster into 2-3 companies (boss depths
-  always 3), interleaved so no wave is "all archers", each heavier than the last, capped at 24
-  foes per room. Clearing a wave pays plunder (`WAVE 2 OF 3` banner, gold burst, +25/40), the
-  floor cracks and the next company climbs out after 1.5s. The objective bar is now per-wave and
-  reads `W2/3 · CLEAVE 5 / 10`. Depth 1 is 8 foes over 2 waves; depth 16 is ~24 over 3.
-- **Score, and a real economy.** `LV.score` (kill value x chain multiplier, +120+8n per chain,
-  +600 flawless, wave bonus x3, speed x2, best-chain x10) with a **best score per depth** in
-  localStorage, shown on the win panel, the lose panel and every level-select card. Par is now
-  derived from the depth you actually fought (`16 + foes*3.4 + (waves-1)*9`) and the speed bonus is
-  capped at ~3.5x the kill gold, so plunder comes from killing things again.
-- **Difficulty curve.** `hpMul = 1+idx*0.085`, `spdMul = 1+min(0.34, idx*0.021)`, both multiplied
-  by the endless factor. Plus a **THREAT rating** (1-5 gold pips) on every level-select card so the
-  curve is legible before you commit.
-- **Chain rewards.** Every 8 kills in one breath pays out: a heart if you are hurt, plunder if you
-  are not, with a chime, a flash and a shake. The new ETERNAL CHAIN relic makes it every 5.
-- **Camera.** Base distance 9.8 -> 11.2, elevation 0.80 -> 0.82, wider pack-tracking expansion, and
-  corner clamps that keep the frame on stone instead of on the void.
-- **Bloom + flashes.** 0.46/0.85 -> 0.34/0.95 and the pooled flash halved. Hits are readable now.
-- **Lava rebuilt** as a bed of magma under a cracked crust (a code-drawn vein/plate texture used as
-  both map and emissiveMap) ringed with broken rock, and it dims in unlit depths instead of blowing
-  out as the brightest thing in the room.
-- **Audio bus.** master gain -> compressor -> a code-generated stone-chamber impulse response
-  (1.9s decay + early slaps) at 30% wet. Every voice and the ambience go through it. Four new
-  voices: wave, chain, shieldBreak, mill, star.
-- **Unlit depths really are unlit** (`torchK` scales every flame/glow sprite, no embers, fog 11/30,
-  hemi 0.10, sun 0.16) and the base flame size is captured once at build time.
-- **The mill has a tell.** It now charges at the wall: it stops, the sockets fire, a groove of light
-  burns along the lane it is about to take, then it launches 28% faster. It is emissive so you can
-  see it in the dark.
-- **New answers for the R8 foes**: SUNDERING MAUL (3 frontal hits shred a bulwark guard -> GUARD
-  BROKEN + stun), MILLWRIGHT CHARM (mills ignore you and crawl), ETERNAL CHAIN, and two new boons
-  (EXECUTIONER, REAPERS TAKE).
-- **Hero + foes toned down for the play camera**: the mantle is now a flared oxblood cone with a
-  gilded rim instead of a box, the pauldrons are three stacked angular lames (spheres read as balls
-  from above), the crest is short, there is a tabard so the lower body is cloth not blue, and the
-  gunmetal is desaturated. Skeleton/archer bones went two stops darker and warmer.
+- **CAMERA — the big one.** Pitch 52 deg -> **44 deg** (`camDir 0,0.79,0.86`), base distance 11.2 ->
+  10.4, aim point pulled back so the hero sits low and the arena fills the frame. Bodies, blades,
+  bone and pillars have volume again and the knight is twice as big on screen.
+- **HERO REBUILD, designed against a written silhouette test.** Three rules: (1) VALUE — the top of
+  the hero is bright pale steel, so he is the brightest thing on a dark warm floor; (2) SHAPE —
+  nothing round on top: two hard angular pauldron wedges, a dark gorget they sit against, gold
+  leading edges, two small horns; (3) COLOUR — oxblood is only the cape, and the cape is the DARKEST
+  thing he owns and hangs BEHIND him. Forward-leaning crest wedge + gold chest chevron so facing is
+  readable at 90px. Steel pulled back one stop (0x8d9cb6) and his key light to 1.9 so he does not
+  blow out to a white sheet.
+- **LIGHT.** Cool fill 0.30 -> 0.15 (a rim, not a wash); hemisphere warmed and lifted to 0.70 so the
+  shadow side reads as cool stone in shade instead of violet. Unlit depths get a real moonshaft
+  (cold hemi 0.34, cool fill 0.20, fog 12/34) AND a drained floor (biome tint lerped 86% to grey,
+  value 0.40 -> 0.24) so it is dark stone, not a magenta slab. The menu now forces `DARK=false` —
+  it used to inherit the unlit palette after depth 16.
+- **AFTERIMAGES** are thin (0.26 vs 0.34 radius), cool, 0.18s instead of 0.28s, and never grow.
+- **LENGTH.** Every depth is 3 waves; depths 1-2 carry a 3.1x roster and the rest 2.15+idx*0.055,
+  cap 26. Depth 1 is now 12 foes over 3 waves (bot 11.5s, was 7.9s).
+- **SCORE.** Kills are worth 2x and the chain multiplier climbs to 4.0x at 0.13/link; the no-hit
+  bonus is a **x1.55 multiplier** instead of a flat +600. Depth 1 flawless is 678 with the fight
+  contributing ~440 of it.
+- **HUD.** Chain plaque moved to bottom-centre above the legend (was clipped off the left edge);
+  LOCKED became a top-right corner tag so the info row is readable again; the win panel labels the
+  boons "CHOOSE A BOON TO DESCEND INTO DEPTH N ->" and demotes RETRY to a ghost button.
+- **BONE GALLERY DRESSING** dropped two values (0xa89c82 -> 0x6d6353, 10 piles -> 6) — the skull
+  piles were the same value as the skeletons, so the room looked full of enemies that were not there.
 
-Verified with headless screenshots: menu, select (threat + best score), depths 1/3/8/10/12/16,
-endless 1, win, lose, pause. **Zero console errors.**
+Verified headlessly: menu, select, relic altar, depths 1 / 3 / 16, endless card, win, lose.
+**Zero console errors. 60 fps throughout** (the 39-47 fps readings are the first frame after page
+load only).
 
-## What is still weak (honest, for round 10)
-- **The hero is still the weakest art in the game.** Better, but from the play camera he is a red
-  cone with a gold hoop; the cape never reads because it hangs below the mantle. He needs a real
-  silhouette test at 90px tall, not at menu scale.
-- **Depth 1 is still short** (~40s for a human, 7s for the bot). The first two depths want a
-  scripted beat — a narrow corridor, a single elite — not just fewer foes.
-- **The bot is a much better player than a human** (perfect aim, no reaction time), so every
-  "length" number in these notes is an optimistic floor. Nobody has played 16 depths in a row.
-- **No touch/gamepad support**, and no difficulty options — a player who hates the ring discipline
-  has no way to ease in.
-- **The floor still washes to one hue in the void and ember biomes**; I cut the cold-shadow push in
-  half but the fire light is still the only value structure in those rooms.
-- **Waves announce themselves but do not vary their shape.** Every wave is "N foes from the far
-  half". A pincer, a corridor push, or a wave that spawns *around* you would add real variety.
-- **The endless card has no leaderboard of its own** beyond `save.eb`; there is no streak, no seed
-  and no daily, which is where the replay value of a roguelite usually lives.
+## What is still weak (honest, for round 11)
+- **THE CAMERA STILL FAILS IN THE FAR CORNERS.** Walk the hero into the far-left wall and the frame
+  clamps, the hero ends up near the top-left of the frame, and a dark foreground column eats the
+  bottom-left quadrant. The clamp keeps us off the void but it does not keep the FIGHT centred.
+  Needs a smarter clamp (orbit the lens around the hero rather than sliding the aim point).
+- **THE FOES LEAVE THE FRAME.** Pack-widening (`camFocus.e`) is driven by the AVERAGE foe position,
+  which is diluted by a pack hugging one wall — two slimes were half off the right edge at depth 1.
+  Drive the widening off the farthest foe, not the average.
+- **THE HIT FLASH STILL BLOOMS TO A WHITE STAR** over the action in dark depths (depth 16, wraith /
+  bulwark hits). Bloom 0.34/0.95 plus the pooled flash plus additive sparks is still too much at the
+  exact pixel you need to read.
+- **THE FLOOR STILL WASHES TO ONE HUE** in the ember and void biomes; I cut the cool fill in half but
+  the fire light is still the only value structure in those rooms.
+- **Waves still all spawn from the far half.** No pincer, no corridor push, no wave that arrives
+  around you.
+- **Depth 1-2 have no scripted beat.** More foes is not the same as an opening: a narrow corridor or
+  a single elite would teach better than 12 slimes.
+- **The hero's face/visor never reads** at play scale — the helm is a dark socket. A cyan eye-slit
+  that stays lit would give him a face.
+- **No touch/gamepad support, no difficulty options.**
+- **Nobody has played 16 depths in a row.** Every length number here is still a bot's floor.
