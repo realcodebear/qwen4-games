@@ -3,103 +3,119 @@
 Toy-plastic sumo with bumper cars. One file: `games/bumper/index.html`
 (three r187 + RoomEnvironment / RoundedBoxGeometry / post-processing).
 
-## Round 25 — FULL PLAYTHROUGH POLISH: the grey wash is dead
+## Round 26 — the toys got their paint back, the camera commits to a fall
 
-Briefed as: **start screen → win/lose → restart, zero console errors, steady
-60 fps, every rough edge fixed.** I shot ~30 frames: the menu, the countdown,
-the opening charge, cup 1 rounds 1-2, cup 8 round 1 (gulls/crab floor), overdrive
-fired, the chase camera, the pause panel, score attack, hot seat, the win panel,
-the lose panel, restart and NEXT CUP. Every one of them ran at 60 fps with zero
-console errors before and after the edits.
+Briefed as: **bugs, controls, camera and game feel — it has to feel responsive
+and satisfying in the first 10 s.** ~45 screenshots: the menu, the countdown,
+the opening charge, driving, boosting, the lip and the climb-back save, a KO,
+the lose panel, plus ~20 forensic frames hunting one artefact (below).
 
 ### The 10 worst problems I saw going in
 
-1. **A pale wedge was painted across the playmat.** NOTES had carried it as
-   "a soft grey wash — bloom artefact, pre-existing, not chased" for three
-   rounds. It is a SHADOW, and it sat over the middle-right of the mat in
-   almost every frame, turning the printed vinyl into a smeared plate.
-2. **The whole sea was a shadow caster.** Balls, ducks, boats, pool rings and
-   spectator blobs all had `castShadow`, and the sun is low enough that a raft
-   15 units out throws a long sliver clean onto the mat.
-3. **The arena cast shadows onto its own mat.** The belly, foot-knob, circus
-   skirt, curb and the crumbling debris were all shadow casters; one of them
-   was the wedge in problem 1. Verified: killing `sun.castShadow` removed it,
-   killing the arena group's casters removed it, and the mat came back clean.
-4. **Every single round opened with two big words printed on top of each
-   other.** The 98px 3·2·1·GO! sits at 36% and the ROUND banner at 33%, so
-   "ROUND 1" was printed straight through a half-hidden "2" — every round.
-5. **Pop-ups only reserved the banner band**, so a bonk in the opening second
-   landed through the GO! numeral as well.
-6. **The result panel printed a fifth toy on a four-car cup.** The roster array
-   always holds MOJO (score attack needs her), so the win/lose cards showed
-   "MOJO 0 knockouts" on PLAYSET, and the "you took the cup 3–0" line could be
-   measured against a toy who never entered the ring.
-7. **Your own car blows out to white-pink from the play camera.** Tomato red +
-   clearcoat + a 2.55 key light = a blown highlight on the body from above; in
-   the chase camera it is properly red. The biggest object on screen is the
-   least saturated one.
-8. **Cars out on the lip read as floating in mid-air.** The climb-back state
-   puts a toy over open water with no visual anchor, so it looks like a bug
-   rather than a scrape.
-9. **The menu is a wall of small text** — seven keycaps, a two-line rule,
-   eight cup cards with par numbers, five role chips and a skin row. The
-   trophy chips are unreadable grey circles at 100%.
-10. **The result panel sits ~50 px high**, leaving a band of empty sea under it
-    and the arena peeking out at the bottom.
+1. **YOUR OWN CAR WAS A WHITE-PINK BLOB.** Every body was clearcoat 1 /
+   clearcoatRoughness 0.07 / envMapIntensity 0.85 under a 2.55 key light, so
+   from the play camera — which looks straight down at the top deck — the
+   biggest object on screen clipped to white and lost its paint. Fifth round
+   running with this note.
+2. **THE DEATH WAS OFF-STAGE.** Go over the lip and the fit solver kept
+   framing the whole island, so your toy tumbled away into a screen corner at
+   a third of the size. The most important half-second of the round happened
+   at the edge of the frame, small.
+3. **"NOBODY IS FALLING — GO SHOVE SOMEONE!" FIRED WHILE YOU WERE FALLING.**
+   `out` is only set once the splash registers, and `edgeWarnOn` had already
+   cleared, so the hint contradicted the frame one beat after you went over.
+4. **The cup cards were unreadable** — 10px names, 7.5px sub-lines and an
+   11px star row that read as a smear of grey. The one thing that tells you
+   what you have earned was the least legible thing on the sheet.
+5. **A pale wedge is painted across the playmat** (see the hunt below).
+6. The player's "YOU" pennant and the roster cards overlap when you drive to
+   the top of the arena.
+7. The climb-back still has no visual anchor — a car over the lip reads as
+   "bug" until the red bar appears.
+8. Late cups do not escalate with overdrive (it is still player-only).
+9. Heat still only comes from car-on-car contact.
+10. No touch / gamepad support.
 
 ### What I changed
 
-1. **The grey wash is GONE — three separate shadow casters removed.** The sea
-   toys (`toyField` instances, `rafts`, `specs`) no longer cast, and neither do
-   the island's own `under`, `knob`, `skirt`, `curb` or `debris`. The platform
-   still sits in the sea because it already has a painted shade pool under it,
-   and the only shadows left are the ones the player reads: the toys and the
-   hazards. This is the single biggest visual change in the game in five rounds.
-2. **The countdown owns the middle of the frame.** A banner raised during the
-   intro is now HELD and fired 0.7 s after the whistle, so you get a clean
-   3·2·1·GO! and then "ROUND 2 · the floor is crumbling…" while you are
-   already driving. It covers the round banner, the SCORE ATTACK! line, the HOT
-   SEAT line and SUDDEN DEATH! for free, and it is cleared on menu/match start
-   so a stale line can never fire late.
-3. **Pop-ups now reserve BOTH bands** (banner at 33%, countdown at 36%) via a
-   small band list instead of one hard-coded check.
-4. **The result panel reads from the cars that actually brawled** (`inCup`),
-   so a four-car cup shows four cards and the score line is measured against a
-   real rival.
-5. QA hooks kept and re-used this round: `#all #cup8 #end #lose`, `__game.od()`,
-   `__game.kill`, `__game.give`.
+1. **THE BLOWN-OUT TOY IS FIXED.** `plastic()` is now clearcoat 0.55 /
+   clearcoatRoughness 0.20 / envMapIntensity 0.46 / rougher base, and every
+   body colour is darkened 12% before it is used. The highlight is still a
+   crisp printed-plastic specular, but the tomato, sunny yellow, sky blue and
+   mint now read as those colours from the play camera. Verified in ten
+   frames: the red car is red, the yellow is yellow. This is the single
+   biggest visual change since round 22.
+2. **DEATH CAM.** When the player is teetering or falling more than 2 units
+   from the middle, the camera commits: it leans 82% of the way onto the car,
+   drops the look target to follow it down, clamps the distance to 0.92 R and
+   flattens the pitch to 0.62 rad. It eases straight back out on the recovery.
+3. **The "nobody is falling" hint** now also waits for every car to be on the
+   floor (`cars.some(k => k.falling || !k.alive)`).
+4. **Menu legibility pass:** cup names 10→11.5px, sub-lines 7.5→8.5px, the
+   star row 11→14px with inked (not faded) empty stars, the how-to line
+   11→12.5px — and the vertical budget reclaimed from six margins so START
+   still fits a 720px window (it did NOT before the reclaim; I clipped the
+   button and fixed it in the same round).
 
-### Verified
+### The wedge — 20 frames of forensics, still unfixed. Evidence for round 27
 
-Zero console errors and 60 fps on: the menu, cup 1 rounds 1→2, cup 8 round 1
-with gulls/crab/bar/posts/oil/pads, score attack, hot seat, the win panel
-(grade S, 3 stars, confetti), the lose panel, RESTART ROUND, BRAWL AGAIN and
-NEXT CUP → HARBOUR.
+A pale, hard-edged triangle sits on the mat: apex at the centre medallion,
+opening to the rim, roughly 30° wide, on the +X side. It is in EVERY frame of
+the game including the menu. What I ruled out, each with a screenshot:
 
-### Still weak (honest list for round 26)
+- **Not a shadow.** `sun.castShadow=false` — still there. `floorMesh.
+  receiveShadow=false` — still there. Round 25 removed every arena/sea
+  caster and it is still there.
+- **Not post-processing.** `__game.nofx(true)` (bloom + grade off) — still there.
+- **Not DOM.** `document.elementsFromPoint()` at the wedge returns
+  CANVAS/BODY/HTML only.
+- **Not the env map.** `scene.environmentIntensity=0` + `envMapIntensity=0`
+  on the mat — still there (and the toys went flat, so don't ship that).
+- **Not mipmaps.** `generateMipmaps=false`, `minFilter=LinearFilter` — still there.
+- **It DOES depend on the floor texture.** Replacing `floorMesh.material.map`
+  with a solid magenta CanvasTexture makes it vanish; a flat white map makes
+  it invisible (white on white). BUT reading the canvas back — `getImageData`
+  at 24 angles at 4/7/9.5 units, and a 56×56 hue-classified dump of the whole
+  canvas — shows a perfectly regular, symmetric playmat with no wedge at all.
+- **It is not arena-group geometry.** With literally only `floorMesh`
+  visible (every other scene child and sibling hidden) the wedge is still
+  painted on the mat. Raycasts through it return the floor and nothing else.
+- It does NOT rotate with the arena group (I rotated the wrong group first —
+  the beach ball — so re-check that one).
 
-- **The player's car is still blown out from above** (problem 7). Needs the
-  body material's clearcoat/envMapIntensity dialled back, or a lower exposure,
-  without flattening the other three toys. Not attempted: every global lighting
-  change risks the round-22 art direction.
-- **The climb-back lip still has no anchor** (problem 8). A claw-hold graphic
-  or a rope-to-the-lip would make it read as a save instead of a bug.
-- **The menu density** (problem 9) is untouched — it needs a real layout pass,
-  not tweaks.
-- **The result panel is not vertically centred** (problem 10).
-- **The par numbers are still guessed**, not measured: I have never played a
-  five-round cup end to end with a human hand to find what a good score is.
-- **No touch / gamepad support** (round 22, untouched).
-- **HOT SEAT still has no on-screen hold meter** (round 23) and I still have
-  never seen a 10-second hold through to the win panel.
-- **Overdrive is still player-only**, so late cups do not escalate with it.
-- **Heat still only comes from car-on-car contact**; gull dives, crab pinches,
-  surf, bombs and planks fill nothing.
+So: a screen-anchored brightening over the mat that needs the floor's map to
+be visible, yet is absent from the map's pixels. Next round, put a
+`floorMesh.onAfterRender` / a debug `MeshBasicMaterial({map, color:0xff0000})`
+swap on the floor, or screenshot the floor from a top-down orthographic camera
+and diff it against `patCv` — that will localise it in one frame instead of
+twenty.
+
+### Verified this round
+
+Zero console errors and 60 fps on: the menu, cup 1 rounds 1 (start → drive →
+boost → lip → climb-back save → KO → combo chip), the lose panel, overdrive,
+and every forensic frame above.
+
+### Still weak (honest list for round 27)
+
+- **THE WEDGE** (problem 5) — unfixed, evidence above.
+- **The menu is still a wall of text.** I made it readable, not simpler. It
+  needs a real layout pass: the seven keycaps and the three-line HEAT paragraph
+  should become one line each, and the five role chips could move into a
+  tooltip.
+- **The pennant/roster overlap** (problem 6) is untouched.
+- **The climb-back anchor** (problem 7) is untouched.
+- **The par numbers are still guessed** — nobody has played a five-round cup
+  end to end with a human hand.
+- Overdrive is player-only; heat only comes from car-on-car contact; no touch
+  or gamepad support.
 
 ### Older rounds (summary)
 
-- **Round 24** — HEAT → OVERDRIVE gauge + `E` key, per-cup PAR and an S–D grade,
-  readability pass (pennant, decals, banner, chips), AI respects the hazards.
+- **Round 25** — the grey wash traced to three shadow casters and removed;
+  the countdown owns the middle of the frame; result panel reads the real roster.
+- **Round 24** — HEAT → OVERDRIVE gauge + `E`, per-cup PAR and an S–D grade,
+  readability pass, AI respects the hazards.
 - **Round 23** — SEAGULL + PINCH THE CRAB, HOT SEAT mode, cup 8, legend chips.
 - **Round 22** — art direction: underside follows the radius, real lighting
   contrast, printed vinyl playmat, emissive clouds, bigger faces.
