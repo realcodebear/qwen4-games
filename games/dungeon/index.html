@@ -116,6 +116,17 @@ button.ghost{background:rgba(255,255,255,.07);color:#e8dcc0;box-shadow:none;bord
 #pinfo{font-size:17px;color:#cfc4a6;line-height:1.9;margin-bottom:22px}
 .float{position:fixed;z-index:7;pointer-events:none;font-size:20px;letter-spacing:1px;text-shadow:0 2px 3px #000;transition:transform .8s ease-out,opacity .8s}
 #dmgflash{position:fixed;inset:0;pointer-events:none;z-index:8;background:radial-gradient(ellipse,transparent 55%,rgba(255,40,60,.5));opacity:0;transition:opacity .5s}
+/* boon draft — the reward screen between depths */
+#boonrow{margin:6px 0 20px}
+#boonLbl{font-size:14px;letter-spacing:4px;color:#f0c75e;margin-bottom:10px;text-shadow:0 0 12px rgba(240,199,94,.35)}
+.bgrid{display:flex;gap:10px;justify-content:center}
+.boon{width:184px;background:linear-gradient(#2b2130,#140f18);border:1px solid rgba(240,199,94,.35);border-radius:6px;padding:12px 10px;cursor:pointer;
+ transition:transform .13s,border-color .13s,box-shadow .13s;box-shadow:0 6px 18px rgba(0,0,0,.55)}
+.boon:hover{transform:translateY(-4px) scale(1.03);border-color:#f0c75e;box-shadow:0 10px 26px rgba(0,0,0,.7),0 0 26px rgba(240,199,94,.28)}
+.boon .bg{font-size:30px;color:#f0c75e;line-height:1;text-shadow:0 0 16px rgba(240,199,94,.6)}
+.boon .bn{font-size:13px;letter-spacing:2px;color:#f6e6bd;margin:7px 0 4px}
+.boon .bd{font-size:11px;color:#a79cbd;line-height:1.35}
+#boonChip{border-color:rgba(190,140,255,.6);color:#e0c4ff}
 </style>
 </head>
 <body>
@@ -127,6 +138,7 @@ button.ghost{background:rgba(255,255,255,.07);color:#e8dcc0;box-shadow:none;bord
     <div class="chip"><span id="hearts"></span></div>
     <div class="chip gold"><span id="gold"></span></div>
     <div class="chip hidden" id="relicChip"><span id="relics"></span></div>
+    <div class="chip hidden" id="boonChip" title="boons this run"><span id="boons2"></span></div>
   </div>
   <div class="hudC">
     <div id="depthLbl"></div>
@@ -179,6 +191,7 @@ button.ghost{background:rgba(255,255,255,.07);color:#e8dcc0;box-shadow:none;bord
     <div id="ptitle"></div>
     <div id="pstars"></div>
     <div id="pinfo"></div>
+    <div id="boonrow"><div id="boonLbl"></div><div id="boons" class="bgrid"></div></div>
     <button id="btnRetry">RETRY</button>
     <button id="btnNext">NEXT DEPTH</button>
     <button id="btnMenu" class="ghost">MENU</button>
@@ -205,7 +218,7 @@ renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.18;
+renderer.toneMappingExposure=1.34;
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x08070e);
 scene.fog=new THREE.Fog(0x0a0913,24,50);
@@ -242,8 +255,11 @@ composer.addPass(bloom);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);});
 
 // --- lighting rig: cold moonlight from a grate above + warm torch pools below ---
-const hemi=new THREE.HemisphereLight(0x6a7cc0,0x2a2130,1.25);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xb9c8ff,1.25);
+// R4: the ambient flood was washing every biome into one flat hue. The hemisphere is much
+// dimmer now so the torch pools, the crystals and the foes carry the colour, and the stone
+// keeps real dark-to-light values instead of a single tinted value.
+const hemi=new THREE.HemisphereLight(0x6a7cc0,0x1a1520,0.62);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xb9c8ff,1.05);
 sun.position.set(9,20,5);sun.castShadow=true;
 sun.shadow.mapSize.set(1024,1024);
 sun.shadow.camera.left=-20;sun.shadow.camera.right=20;sun.shadow.camera.top=20;sun.shadow.camera.bottom=-20;
@@ -253,8 +269,8 @@ const torchLight=new THREE.PointLight(0xffa14a,5.0,14,2);scene.add(torchLight);
 // static braziers: real lights so the stone gets warm pools instead of a flat brown wash
 const brazierL=new THREE.PointLight(0xff8f34,9,17,2);scene.add(brazierL);
 const brazierR=new THREE.PointLight(0xff8f34,9,17,2);scene.add(brazierR);
-const coolFill=new THREE.DirectionalLight(0x6f8fe8,0.75);coolFill.position.set(-9,6,-10);scene.add(coolFill);
-const rimLight=new THREE.DirectionalLight(0x7fd8ff,0.35);rimLight.position.set(4,4,-12);scene.add(rimLight);
+const coolFill=new THREE.DirectionalLight(0x6f8fe8,0.30);coolFill.position.set(-9,6,-10);scene.add(coolFill);
+const rimLight=new THREE.DirectionalLight(0x7fd8ff,0.28);rimLight.position.set(4,4,-12);scene.add(rimLight);
 
 /* ---------- save ---------- */
 const SAVE_KEY='cryptCleaverSave';
@@ -279,6 +295,45 @@ const RELICS=[
  {id:'thorn',g:'✸',n:"SAINT'S BONE",d:'being hit bursts a shockwave',max:1,cost:()=>170},
  {id:'gold',g:'⚱',n:'MIDAS POUCH',d:'+25% gold from every foe',max:2,cost:l=>120+l*90}
 ];
+/* ---------- boons: pick one after every depth. This is what makes a run a run. ---------- */
+const BOONS=[
+ {id:'cinder',g:'✹',n:'CINDER BLADE',d:'Your hits set foes alight — they burn for 3s'},
+ {id:'frost',g:'❉',n:'GRAVEFROST EDGE',d:'Hits chill foes: they move 45% slower for 2.5s'},
+ {id:'clap',g:'✷',n:'THUNDER CLAP',d:'Every 5th hit bursts a shockwave that shoves the pack'},
+ {id:'glass',g:'✜',n:'GLASS FURY',d:'+60% slash damage, but you lose one heart'},
+ {id:'whirl',g:'↻',n:'WHIRLWIND',d:'Your slash becomes a full circle'},
+ {id:'blood',g:'✚',n:'BLOODTHIRST',d:'30% of kills cough up a heart'},
+ {id:'midas',g:'⚱',n:'MIDSAS FURY',d:'+60% gold, but foes move 12% faster'},
+ {id:'wind',g:'☩',n:'SECOND WIND',d:'Cheat death once per depth'},
+ {id:'haste',g:'»',n:'UNREAL HASTE',d:'+22% speed and 40% shorter dash cooldown'},
+ {id:'reach',g:'†',n:'OATHBLADE',d:'+35% reach on every slash'},
+ {id:'ward',g:'⛨',n:'MERCY OF STONE',d:'+0.8s of invulnerability after every hit'},
+ {id:'quake',g:'◈',n:'GRAVEQUAKE',d:'Dashing ends in a shockwave that cuts for 1'}
+];
+let RUN=null;
+function newRun(){
+ RUN={dmg:1,arc:1,reach:1,gold:1,spd:1,dashCd:1,hp:0,burn:false,chill:false,clap:0,whirl:false,
+  blood:0,wind:false,foeSpd:1,ward:0,quake:false,owned:[]};
+}
+newRun();
+function applyBoon(b){
+ if(!b||RUN.owned.indexOf(b.id)>=0)return;
+ RUN.owned.push(b.id);
+ if(b.id==='cinder')RUN.burn=true;
+ else if(b.id==='frost')RUN.chill=true;
+ else if(b.id==='clap')RUN.clap=1;
+ else if(b.id==='glass'){RUN.dmg=1.6;RUN.hp=-1;}
+ else if(b.id==='whirl')RUN.whirl=true;
+ else if(b.id==='blood')RUN.blood=0.30;
+ else if(b.id==='midas'){RUN.gold=1.6;RUN.foeSpd=1.12;}
+ else if(b.id==='wind')RUN.wind=true;
+ else if(b.id==='haste'){RUN.spd=1.22;RUN.dashCd=0.6;}
+ else if(b.id==='reach')RUN.reach=1.35;
+ else if(b.id==='ward')RUN.ward=0.8;
+ else if(b.id==='quake')RUN.quake=true;
+ sfx.boon();
+}
+function boonGlyphs(){let s='';for(const id of RUN.owned){const b=BOONS.find(x=>x.id===id);if(b)s+=b.g+' ';}return s.trim();}
 const rlvl=id=>save.r[id]|0;
 function relicCost(r){return r.cost(rlvl(r.id));}
 function buildAltar(){
@@ -303,18 +358,58 @@ const s=a.createBufferSource();s.buffer=noiseBuf;s.loop=true;
 const flt=a.createBiquadFilter();flt.type=type||'bandpass';flt.frequency.setValueAtTime(f0,t);flt.frequency.exponentialRampToValueAtTime(Math.max(40,f1),t+dur);flt.Q.value=1;
 const g=a.createGain();env(g,t,0.01,dur,peak);s.connect(flt).connect(g).connect(a.destination);s.start(t);s.stop(t+dur+0.05);}
 const sfx={
+ // every foe family and every action has its own voice now — a crypt you can hear
  swing(){noise(0.13,0.25,2600,500);},
- hit(){tone('square',300,90,0.09,0.22);noise(0.06,0.2,1400,400);},
- kill(){tone('triangle',520,140,0.22,0.25);noise(0.15,0.15,900,200);},
+ hit(combo){const k=1+Math.min(6,combo||0)*0.06;tone('square',300*k,90,0.09,0.22);noise(0.06,0.2,1400,400);},
+ clang(){tone('square',760,240,0.12,0.18);noise(0.09,0.22,3200,900);tone('sine',1500,900,0.16,0.08);},
+ squish(){tone('sine',260,70,0.20,0.24);noise(0.16,0.18,700,180,'lowpass');},
+ clack(){noise(0.05,0.3,2400,1200);tone('square',420,180,0.07,0.14);},
+ boom(){const t=ac().currentTime;tone('sine',120,32,0.6,0.4,t);noise(0.5,0.32,900,80,'lowpass');noise(0.18,0.2,3000,400);},
+ spike(){noise(0.14,0.28,1800,5200);tone('square',900,1800,0.09,0.10);},
+ burn(){noise(0.35,0.16,500,140,'lowpass');},
+ mist(){noise(0.4,0.16,3000,600);tone('sine',900,300,0.4,0.07);},
+ runes(){[880,1180,1560].forEach((f,i)=>{const t=ac().currentTime;tone('triangle',f,f*1.5,0.22,0.10,t+i*0.05);});},
+ kill(combo){const k=1+Math.min(8,combo||0)*0.05;tone('triangle',520*k,140,0.22,0.25);noise(0.15,0.15,900,200);},
  coin(){const t=ac().currentTime;tone('sine',880,880,0.07,0.18,t);tone('sine',1320,1320,0.12,0.18,t+0.07);},
  hurt(){tone('sawtooth',180,60,0.28,0.3);noise(0.2,0.2,600,150,'lowpass');},
+ heart(){const t=ac().currentTime;tone('sine',110,70,0.16,0.28,t);tone('sine',100,64,0.14,0.22,t+0.20);},
  dash(){noise(0.2,0.22,900,3000);},
  tele(){tone('sine',700,700,0.06,0.1);},
  portal(){const t=ac().currentTime;[523,659,784,1046].forEach((f,i)=>tone('sine',f,f,0.5,0.14,t+i*0.09));},
+ boon(){const t=ac().currentTime;[660,880,1320].forEach((f,i)=>tone('triangle',f,f,0.4,0.16,t+i*0.08));},
+ phase(){const t=ac().currentTime;tone('sawtooth',90,240,0.9,0.26,t);noise(0.8,0.2,200,1600);},
  win(){const t=ac().currentTime;[523,659,784,1046,1318].forEach((f,i)=>tone('triangle',f,f,0.35,0.2,t+i*0.12));},
  lose(){const t=ac().currentTime;[392,330,262,196].forEach((f,i)=>tone('sawtooth',f,f*0.9,0.4,0.15,t+i*0.18));},
  summon(){tone('triangle',220,440,0.3,0.2);noise(0.25,0.15,400,1200);}
 };
+/* ---------- crypt ambience: a low drone that swells with the horde + a slow bell ---------- */
+const AMB={on:false,g:null,drone:null,lfo:null,bell:0,heartT:0};
+function ambience(on){
+ if(!on&&!AMB.on)return;      // never spin up an AudioContext before the player asks for one
+ const a=ac();
+ if(on&&!AMB.on){
+  AMB.on=true;
+  const g=a.createGain();g.gain.value=0.0001;g.connect(a.destination);AMB.g=g;
+  const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=340;lp.Q.value=2;lp.connect(g);
+  for(const f of[55,82.5,110.3]){const o=a.createOscillator();o.type='sawtooth';o.frequency.value=f;
+   const og=a.createGain();og.gain.value=0.13;o.connect(og).connect(lp);o.start();}
+  const n=a.createBufferSource();const buf=a.createBuffer(1,a.sampleRate*2,a.sampleRate);const d=buf.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;n.buffer=buf;n.loop=true;
+  const nf=a.createBiquadFilter();nf.type='bandpass';nf.frequency.value=520;nf.Q.value=0.6;
+  const ng=a.createGain();ng.gain.value=0.05;n.connect(nf).connect(ng).connect(g);n.start();
+  g.gain.linearRampToValueAtTime(0.30,a.currentTime+2.0);
+ }else if(!on&&AMB.on&&AMB.g){AMB.on=false;try{AMB.g.gain.linearRampToValueAtTime(0.0001,a.currentTime+0.4);}catch(e){}}
+}
+// dread rises while foes remain, drops when the portal opens; a heartbeat when you are on 1 heart
+function ambTick(dt){
+ if(!AMB.on||!AMB.g)return;
+ const alive=ents.reduce((s,e)=>s+(e.dead?0:1),0);
+ const want=mode!=='play'?0.16:(LV.cleared?0.12:0.20+Math.min(0.22,alive*0.02));
+ try{AMB.g.gain.value+=(want-AMB.g.gain.value)*Math.min(1,dt*1.5);}catch(e){}
+ AMB.bell-=dt;if(AMB.bell<0&&mode==='play'){AMB.bell=rnd(9,17);
+  const f=[110,146.8,164.8,196][(Math.random()*4)|0];tone('sine',f,f,2.6,0.055);tone('triangle',f*2,f*2,1.4,0.02);}
+ if(mode==='play'&&P3.hp===1){AMB.heartT-=dt;if(AMB.heartT<0){AMB.heartT=1.15;sfx.heart();}}
+}
 
 /* ---------- particle systems (sparks additive + puffs normal) ---------- */
 function makePSys(max,additive){
@@ -529,7 +624,7 @@ function clearWorld(){
  world.traverse(o=>{if(o.geometry&&!SHARED.has(o.geometry))o.geometry.dispose();
   if(o.material){if(Array.isArray(o.material))o.material.forEach(disposeMat);else disposeMat(o.material);}});
  while(world.children.length)world.remove(world.children[0]);
- pillars.length=0;torchFlames.length=0;emberSrcs.length=0;sparks.clear();puffs.clear();
+ pillars.length=0;torchFlames.length=0;emberSrcs.length=0;sparks.clear();puffs.clear();hazards.length=0;
  for(const d of decals){d.t=0;d.m.visible=false;}
  for(const t of trails){t.t=0;t.m.visible=false;}
  for(const m of marks){m.t=0;m.follow=null;m.m.visible=false;}
@@ -563,13 +658,18 @@ function buildRoom(hx,hz,seed){
  BIO=biomeFor(Math.max(0,seed-1));
  // the whole world takes the biome's colours: fog, sky bounce and key light
  scene.fog.color.setHex(BIO.fog);scene.background.setHex(BIO.bg);
- hemi.color.setHex(BIO.hemi[0]);hemi.groundColor.setHex(BIO.hemi[1]);
+ // desaturate the ambient bounce: the biome colour should live in the fire, the crystals and
+ // the foes — flooding the whole hemisphere is what made every depth read as one flat hue
+ hemi.color.setHex(BIO.hemi[0]).lerp(new THREE.Color(0x7f8fb4),0.5);
+ hemi.groundColor.setHex(BIO.hemi[1]).lerp(new THREE.Color(0x181420),0.5);
  sun.color.setHex(BIO.sky);
+ sun.intensity=BIO.id==='ember'?1.25:1.05;
  for(const l of[brazierL,brazierR])l.color.setHex(BIO.fire);
  const floorTex=stoneTex(BIO.floor,22,'#141110',{rows:4,cols:3,moss:BIO.id!=='frost'});
  floorTex.repeat.set(hx/2.2,hz/2.2);
  const floor=new THREE.Mesh(new THREE.PlaneGeometry(hx*2+2,hz*2+2),
-  new THREE.MeshStandardMaterial({map:floorTex,bumpMap:floorTex.bump,bumpScale:1.4,roughness:0.78,metalness:0.08,color:BIO.tint}));
+  new THREE.MeshStandardMaterial({map:floorTex,bumpMap:floorTex.bump,bumpScale:1.4,roughness:0.78,metalness:0.08,
+   color:new THREE.Color(BIO.tint).multiplyScalar(0.60)}));
  floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;world.add(floor);
  // endless dark stone beyond the walls so the camera never reveals a black void
  const outTex=floorTex.clone();outTex.needsUpdate=true;outTex.repeat.set(hx,hz);
@@ -577,7 +677,8 @@ function buildRoom(hx,hz,seed){
  outer.rotation.x=-Math.PI/2;outer.position.y=-0.14;world.add(outer);
  // dark rim so the floor falls off at the walls (fake AO / depth)
  const rimCv=document.createElement('canvas');rimCv.width=rimCv.height=256;{const g=rimCv.getContext('2d');
-  const gr=g.createRadialGradient(128,128,40,128,128,128);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(.62,'rgba(0,0,0,0.10)');gr.addColorStop(1,'rgba(0,0,0,0.82)');
+  const gr=g.createRadialGradient(128,128,20,128,128,128);gr.addColorStop(0,'rgba(6,5,12,0.10)');gr.addColorStop(.45,'rgba(6,5,12,0.34)');
+  gr.addColorStop(.78,'rgba(5,4,10,0.72)');gr.addColorStop(1,'rgba(3,2,8,0.95)');
   g.fillStyle=gr;g.fillRect(0,0,256,256);}
  const rim=new THREE.Mesh(new THREE.PlaneGeometry(hx*2+2,hz*2+2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(rimCv),transparent:true,depthWrite:false}));
  rim.rotation.x=-Math.PI/2;rim.position.y=0.012;world.add(rim);
@@ -585,10 +686,11 @@ function buildRoom(hx,hz,seed){
  const wallTex=stoneTex(BIO.wall,22,'#161210',{rows:5,cols:4});
  const mkWall=(w,d,x,z,h)=>{const t2=wallTex.clone();t2.needsUpdate=true;t2.repeat.set(Math.max(w,d)/3.0,h/2.2);
   const b2=t2.bump;t2.bump=null;
-  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({map:t2,bumpMap:b2,bumpScale:1.1,roughness:0.88,color:BIO.tint}));
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({map:t2,bumpMap:b2,bumpScale:1.1,roughness:0.88,color:new THREE.Color(BIO.tint).multiplyScalar(0.80)}));
   m.position.set(x,h/2,z);m.castShadow=true;m.receiveShadow=true;world.add(m);return m;};
  mkWall(hx*2+3,1.2,0,-hz-0.6,4.6);mkWall(hx*2+3,1.2,0,hz+0.6,0.92);
- mkWall(1.2,hz*2+1,-hx-0.6,0,4.6);mkWall(1.2,hz*2+1,hx+0.6,0,4.6);
+ // side walls are taller than the far wall: from this camera angle they hide the crypt exterior
+ mkWall(1.2,hz*2+5,-hx-0.6,0,7.2);mkWall(1.2,hz*2+5,hx+0.6,0,7.2);
  // outer shell: from above you see the outside of the crypt, not a black void
  const shellMat=new THREE.MeshStandardMaterial({map:wallTex.clone(),color:0x3b352e,roughness:1});
  shellMat.map.needsUpdate=true;shellMat.map.repeat.set(hx/3,hz/3);
@@ -662,7 +764,7 @@ function buildRoom(hx,hz,seed){
   f3.scale.set(0.06*s,0.20*s,0.06*s);f3.position.y=0.24*s;
   g.add(f1);g.add(f2);g.add(f3);
   torchFlames.push(f1);torchFlames.push(f2);torchFlames.push(f3);
-  {emberSrcs.push(new THREE.Vector3(x,y+0.5*s,z));pool(x,z,3.6*s,BIO.fire,0.30);}
+  {emberSrcs.push(new THREE.Vector3(x,y+0.5*s,z));pool(x,z,4.6*s,BIO.fire,0.44);pool(x,z,1.9*s,0xffd9a0,0.30);}
   return g;}
  // two big floor braziers flank the arch — these are the lights the camera sees
  brazier(-hx*0.55,-hz+1.35,1.05,1.35,true);brazier(hx*0.55,-hz+1.35,1.05,1.35,true);
@@ -773,7 +875,7 @@ function buildRoom(hx,hz,seed){
    pool(bx,bz,3.2,BIO.fire,0.14);}}
  // foreground columns at the near corners: they frame the shot like a proscenium arch
  const fgMat=new THREE.MeshStandardMaterial({color:0x211c1a,roughness:1});
- for(const sx of[-1,1]){const fx=sx*(hx+1.3),fz=hz+1.6;
+ for(const sx of[-1,1]){const fx=sx*(hx+2.9),fz=hz+2.9;
   const col=new THREE.Mesh(new THREE.CylinderGeometry(0.95,1.15,6.4,10),fgMat);col.position.set(fx,3.2,fz);world.add(col);
   const cap=new THREE.Mesh(new THREE.BoxGeometry(2.6,0.5,2.6),fgMat);cap.position.set(fx,6.4,fz);world.add(cap);
   pool(fx-sx*1.6,fz-1.6,4.5,BIO.fire,0.10);}
@@ -1084,10 +1186,12 @@ function spawnEnemy(t,x,z,hpMul,spdMul,delay){
  const def=ETYPES[t];
  const m=buildEnemyMesh(t);m.position.set(x,0,z);m.scale.setScalar(0.01);world.add(m);
  const e={t,def,m,pos:new THREE.Vector3(x,0,z),kb:new THREE.Vector3(),hp:Math.ceil(def.hp*hpMul),maxhp:Math.ceil(def.hp*hpMul),
-  spd:(t==='knight'?2.4:t==='golem'?1.7:t==='archer'?3:t==='skeleton'?3.2:t==='slimeking'?3:
+  spd0:(t==='knight'?2.4:t==='golem'?1.7:t==='archer'?3:t==='skeleton'?3.2:t==='slimeking'?3:
       t==='wraith'?3.9:t==='bomber'?2.3:t==='cultist'?3.2:t==='colossus'?2.1:4.4)*spdMul,
+  spd:0,burn:0,chill:0,burnAcc:0,lavaT:0,phased:false,
   state:'walk',st:rnd(0.1,0.5),flash:0,hop:rnd(0,6.28),atkCd:rnd(1.4,2.8),spawnT:0.9+(delay||0),contactR:def.r,dead:false,
   dir:new THREE.Vector2(0,-1),hitCd:0,stagger:0,tel:0,telMax:1,mark:null,blinkCd:0,boomed:false};
+ e.spd=e.spd0;
  ents.push(e);
  groundMark(x,z,def.r*5,0xff6a3c,0.9+(delay||0));
  if(def.boss){bossE=e;$('bossName').textContent=t==='golem'?'THE STONE GOLEM':t==='colossus'?'THE BONE COLOSSUS':'THE SLIME KING';}
@@ -1140,6 +1244,98 @@ for(let i=0;i<4;i++){const m=new THREE.Mesh(new THREE.RingGeometry(0.85,1,32),
  new THREE.MeshBasicMaterial({color:0xffa040,transparent:true,opacity:0,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:0}));
  m.rotation.x=-Math.PI/2;m.position.y=0.15;m.visible=false;scene.add(m);waves.push({m,r:0,t:0,hitDone:false});}
 function spawnWave(x,z){for(const w of waves){if(w.t>0)continue;w.m.position.set(x,0.15,z);w.r=0.4;w.t=0.5;w.hitDone=false;w.m.visible=true;return;}}
+
+/* ---------- hazard terrain: spike traps and lava pools (R4 — the crypt fights back) ---------- */
+const hazards=[];
+const pitGeo=new THREE.CircleGeometry(1,18);SHARED.add(pitGeo);
+const coneGeoHz=new THREE.ConeGeometry(0.17,0.9,5);SHARED.add(coneGeoHz);
+function hazardSpot(hx,hz){
+ for(let k=0;k<50;k++){
+  const x=rnd(-hx+3,hx-3),z=rnd(-hz+3,hz-4);
+  if(Math.hypot(x,z-(hz-2.5))<5.5)continue;          // player spawn
+  if(Math.hypot(x,z-(-hz+3.4))<4.5)continue;         // portal
+  if(Math.hypot(x,z)<2.6)continue;                   // the centre sigil stays clear
+  if(pillars.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+2.2))continue;
+  if(hazards.some(h=>Math.hypot(x-h.x,z-h.z)<5.5))continue;
+  return{x,z};}
+ return null;}
+function addSpikeTrap(x,z){
+ const g=new THREE.Group();g.position.set(x,0,z);world.add(g);
+ const pit=new THREE.Mesh(pitGeo,new THREE.MeshBasicMaterial({color:0x0a0810,transparent:true,opacity:0.92}));
+ pit.rotation.x=-Math.PI/2;pit.position.y=0.03;pit.scale.setScalar(1.5);g.add(pit);
+ const ring=new THREE.Mesh(new THREE.RingGeometry(1.42,1.62,24),
+  new THREE.MeshBasicMaterial({color:0xff6a30,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
+ ring.rotation.x=-Math.PI/2;ring.position.y=0.05;g.add(ring);
+ const sm=new THREE.MeshStandardMaterial({color:0xa8b2c4,roughness:0.32,metalness:0.75,flatShading:true});
+ const spikes=[];
+ for(let i=0;i<7;i++){const a=i/7*6.283,rr=i===0?0:rnd(0.45,0.95);
+  const s=new THREE.Mesh(coneGeoHz,sm);s.position.set(Math.cos(a)*rr,0.0,Math.sin(a)*rr);
+  s.scale.y=0.11;s.rotation.set(rnd(-0.12,0.12),rnd(0,6),rnd(-0.12,0.12));s.castShadow=true;g.add(s);spikes.push(s);}
+ hazards.push({kind:'spike',x,z,r:1.55,g,ring,spikes,t:rnd(1.2,3.4),state:'idle',hitP:false,hitF:[]});}
+function addLavaPool(x,z){
+ const g=new THREE.Group();g.position.set(x,0,z);world.add(g);
+ const R=rnd(1.5,2.1);
+ const base=new THREE.Mesh(pitGeo,new THREE.MeshBasicMaterial({color:0x1a0a06}));
+ base.rotation.x=-Math.PI/2;base.position.y=0.03;base.scale.setScalar(R);g.add(base);
+ const lava=new THREE.Mesh(new THREE.CircleGeometry(R*0.88,20),
+  new THREE.MeshBasicMaterial({map:glowTex,color:0xff5a12,transparent:true,opacity:0.95,blending:THREE.AdditiveBlending,depthWrite:false}));
+ lava.rotation.x=-Math.PI/2;lava.position.y=0.05;g.add(lava);
+ const crust=new THREE.Mesh(new THREE.RingGeometry(R*0.86,R,20),
+  new THREE.MeshBasicMaterial({color:0x2a1410}));
+ crust.rotation.x=-Math.PI/2;crust.position.y=0.045;g.add(crust);
+ pool(x,z,R*2.6,0xff5a12,0.30);
+ hazards.push({kind:'lava',x,z,r:R*0.88,g,lava,t:0,hitP:0,hitF:0});}
+function buildHazards(hx,hz,n){
+ hazards.length=0;
+ if(!n)return;
+ for(let i=0;i<n;i++){const s=hazardSpot(hx,hz);if(!s)continue;
+  // the ember biome is full of open lava; everywhere else the traps are mechanical
+  if(BIO.id==='ember'&&i%2===0)addLavaPool(s.x,s.z);else addSpikeTrap(s.x,s.z);}
+}
+function updateHazards(dt){
+ for(const h of hazards){
+  if(h.kind==='lava'){
+   h.t+=dt;
+   h.lava.material.opacity=0.78+0.2*Math.sin(h.t*2.4);
+   h.lava.rotation.z+=dt*0.15;
+   if(Math.random()<dt*10)sparks.spawn(h.x+rnd(-h.r,h.r)*0.8,0.1,h.z+rnd(-h.r,h.r)*0.8,rnd(-0.2,0.2),rnd(0.6,1.5),rnd(-0.2,0.2),
+    1.7,0.6,0.16,rnd(1.4,2.8),rnd(0.5,1.1),-0.4);
+   const pd=Math.hypot(P3.pos.x-h.x,P3.pos.z-h.z);
+   h.hitP-=dt;
+   if(pd<h.r&&h.hitP<=0){h.hitP=1.0;damagePlayer(h.x,h.z);sfx.burn();
+    burst(sparks,P3.pos.x,0.5,P3.pos.z,10,{r:1.8,g:0.7,b:0.2,sp0:1,sp1:4,sz0:1.4,sz1:3,l0:0.2,l1:0.5,grav:5});}
+   for(const e of ents){if(e.dead||e.spawnT>0||e.def.boss)continue;
+    if(Math.hypot(e.pos.x-h.x,e.pos.z-h.z)<h.r){e.lavaT-=dt;
+     if(e.lavaT<=0){e.lavaT=1.4;hurtEnt(e,1,rnd(-0.3,0.3),rnd(-0.3,0.3));}}}
+   continue;}
+  // spike trap: idle -> warn (ring fills) -> erupt (hurts) -> retract
+  h.t-=dt;
+  if(h.state==='idle'){
+   h.ring.material.opacity=0.10+0.06*Math.sin(h.t*3);
+   for(const s of h.spikes)s.scale.y=Math.max(0.11,s.scale.y-dt*3);
+   if(h.t<=0){h.state='warn';h.t=0.62;h.hitP=false;h.hitF.length=0;sfx.tele();}
+  }else if(h.state==='warn'){
+   const k=1-Math.max(0,h.t)/0.62;
+   h.ring.material.opacity=0.35+0.45*Math.abs(Math.sin(h.t*26));
+   h.ring.scale.setScalar(0.6+0.4*k);
+   for(const s of h.spikes)s.scale.y=Math.max(0.02,k*0.30);
+   if(h.t<=0){h.state='up';h.t=0.30;sfx.spike();shake=Math.max(shake,0.18);
+    burst(puffs,h.x,0.2,h.z,10,{r:0.32,g:0.29,b:0.26,sp0:1,sp1:4,sz0:2,sz1:4,l0:0.25,l1:0.5,grav:3});
+    burst(sparks,h.x,0.3,h.z,6,{r:1.5,g:1.1,b:0.6,sp0:1,sp1:4,sz0:1.2,sz1:2.6,l0:0.15,l1:0.35,grav:6});}
+  }else if(h.state==='up'){
+   h.ring.material.opacity=0.8;
+   for(const s of h.spikes)s.scale.y=Math.min(1,s.scale.y+dt*7);
+   if(Math.hypot(P3.pos.x-h.x,P3.pos.z-h.z)<h.r&&!h.hitP){h.hitP=true;damagePlayer(h.x,h.z);}
+   for(const e of ents){if(e.dead||e.spawnT>0||e.def.boss||h.hitF.indexOf(e)>=0)continue;
+    if(Math.hypot(e.pos.x-h.x,e.pos.z-h.z)<h.r){h.hitF.push(e);hurtEnt(e,1,rnd(-0.4,0.4),rnd(-0.4,0.4));}}
+   if(h.t<=0){h.state='down';h.t=0.5;}
+  }else{
+   h.ring.material.opacity=Math.max(0,h.ring.material.opacity-dt*2);
+   for(const s of h.spikes)s.scale.y=Math.max(0.11,s.scale.y-dt*2.4);
+   if(h.t<=0){h.state='idle';h.t=rnd(2.2,4.6)-Math.min(1.6,LV.idx*0.12);}
+  }
+ }
+}
 
 /* ---------- gold / heart pickups (pooled, magnet to the player) ---------- */
 const pickups=[];
@@ -1208,14 +1404,18 @@ let hitstop=0,shake=0,bossE=null,fovKick=0;
 const HEARTS=5;
 const MOD={maxhp:HEARTS,spd:1,dashCd:1,arc:1,reach:1,mag:1,ward:0,thorn:false,gold:1,leech:0};
 function applyRelics(){
- MOD.maxhp=HEARTS+rlvl('heart');MOD.spd=1+0.10*rlvl('swift');MOD.dashCd=1-0.20*rlvl('dash');
- MOD.arc=1+0.30*rlvl('arc');MOD.reach=1+0.18*rlvl('reach');MOD.mag=1+0.80*rlvl('magnet');
- MOD.ward=0.4*rlvl('ward');MOD.thorn=rlvl('thorn')>0;MOD.gold=1+0.25*rlvl('gold');MOD.leech=0.22*rlvl('leech');
+ MOD.maxhp=Math.max(2,HEARTS+rlvl('heart')+RUN.hp);MOD.spd=(1+0.10*rlvl('swift'))*RUN.spd;
+ MOD.dashCd=(1-0.20*rlvl('dash'))*RUN.dashCd;
+ MOD.arc=RUN.whirl?2.40:(1+0.30*rlvl('arc'));MOD.reach=(1+0.18*rlvl('reach'))*RUN.reach;
+ MOD.mag=1+0.80*rlvl('magnet');
+ MOD.ward=0.4*rlvl('ward')+RUN.ward;MOD.thorn=rlvl('thorn')>0;
+ MOD.gold=(1+0.25*rlvl('gold'))*RUN.gold;MOD.leech=0.22*rlvl('leech');
 }
 let hudT=0;
 function hud(){
  let rr='';for(const r of RELICS){const l=rlvl(r.id);if(l)rr+=r.g+(l>1?l:'')+' ';}
  $('relics').textContent=rr.trim();$('relicChip').classList.toggle('hidden',!rr.trim());
+ const bg2=boonGlyphs();$('boons2').textContent=bg2;$('boonChip').classList.toggle('hidden',!bg2);
  let h='';for(let i=0;i<MOD.maxhp;i++)h+='<span class="'+(i<P3.hp?(P3.hp===1?'beat':''):'')+'">&#9829;</span>';$('hearts').innerHTML=h;
  $('gold').textContent='◈ '+LV.gold;
  const alive=ents.reduce((s,e)=>s+(e.dead?0:1),0);
@@ -1248,6 +1448,8 @@ function setMode(m){
  if(m==='altar')buildAltar();
  const inGame=m==='play';
  show('hud',inGame);show('dashwrap',inGame);show('keys',inGame);
+ if(m!=='win')show('boonrow',false);
+ try{ambience(m==='play');}catch(e){}
  if(!inGame&&m!=='win'&&m!=='lose')$('bossbar').classList.add('hidden');
  if(m==='menu'){menuScene();menuStats();}
  if(m==='select')buildSelect();
@@ -1257,7 +1459,9 @@ function pauseGame(){if(mode!=='play')return;setMode('pause');attackHeld=false;}
 function resumeGame(){if(mode!=='pause')return;last=performance.now();setMode('play');}
 
 /* ---------- start a level ---------- */
-function startLevel(idx){
+function startLevel(idx,keepRun){
+ if(!keepRun)newRun();          // a new descent starts with a clean slate; boons only carry between depths
+ RUN.windUsed=false;
  applyRelics();timers.length=0;
  LV.idx=idx;LV.def=levelDef(idx);LV.gold=0;LV.hits=0;LV.time=0;LV.cleared=false;LV.combo=0;LV.comboT=0;LV.grace=2.2;FUSING=0;HEXES=0;
  const k=LV.def.endless?LV.def.endless:0;
@@ -1271,6 +1475,7 @@ function startLevel(idx){
  const hx=11+(LV.def.boss?2:0),hz=8+(LV.def.boss?1.5:0);
  BOSS_ROOM=!!LV.def.boss;
  buildRoom(hx,hz,idx+1);
+ buildHazards(hx,hz,idx<2?0:Math.min(5,1+Math.floor(idx/2)));
  P3.pos.set(0,0,hz-2.5);P3.vel.set(0,0,0);P3.hp=MOD.maxhp;P3.inv=1.6;P3.dashT=0;P3.dashCd=0;P3.swing=1;P3.yaw=Math.PI;P3.atkCd=0;P3.runT=0;
  player.position.copy(P3.pos);player.scale.set(1.3,1.3,1.3);player.visible=true;
  let n=0;
@@ -1309,8 +1514,20 @@ function winLevel(){
  $('pstars').innerHTML=s;
  $('pinfo').innerHTML='Gold plundered: <b style="color:#f0c75e">◈ '+LV.gold+'</b> (time bonus +'+timeBonus+') &middot; purse ◈ '+wallet()+'<br>Time '+LV.time.toFixed(1)+'s &middot; hits taken '+LV.hits+' &middot; longest chain '+LV.best+'x<br>'+(stars<3?'Take 0 hits for 3 stars':stars===2?'Almost spotless — 3 stars awaits':'FLAWLESS CLEAVE!')+
  (wallet()>=60?'<div style="font-size:13px;color:#7dff9a;margin-top:6px;letter-spacing:2px">SPEND ◈ '+wallet()+' AT THE RELIC ALTAR</div>':'');
- $('btnNext').classList.remove('hidden');
- $('btnNext').textContent=LV.idx+1>=12?'ENDLESS DEPTHS →':'NEXT DEPTH';
+ // R4: the depth is not finished until you choose a boon — every depth rewrites the next one
+ const row=$('boons');row.innerHTML='';
+ const pool=BOONS.filter(b=>RUN.owned.indexOf(b.id)<0);
+ const picks=[];
+ while(picks.length<3&&pool.length)picks.push(pool.splice((Math.random()*pool.length)|0,1)[0]);
+ $('boonLbl').textContent=picks.length?'CHOOSE A BOON — IT LASTS THIS RUN':'NO BOONS LEFT';
+ for(const b of picks){
+  const el=document.createElement('div');el.className='boon';
+  el.innerHTML='<div class="bg">'+b.g+'</div><div class="bn">'+b.n+'</div><div class="bd">'+b.d+'</div>';
+  el.onclick=()=>{applyBoon(b);startLevel(LV.idx+1,true);};
+  row.appendChild(el);}
+ if(picks.length){$('btnNext').classList.add('hidden');show('boonrow',true);}
+ else{show('boonrow',false);$('btnNext').classList.remove('hidden');
+  $('btnNext').textContent=LV.idx+1>=12?'ENDLESS DEPTHS →':'NEXT DEPTH';}
  setMode('win');
 }
 function loseLevel(){
@@ -1404,7 +1621,7 @@ addEventListener('keydown',e=>{
   if(mode==='select'){setMode('menu');return;}
   if(mode==='altar'){setMode('select');return;}
  }
- if(e.code==='Enter'){if(mode==='menu')setMode('select');else if(mode==='win')startLevel(LV.idx+1);else if(mode==='lose')startLevel(LV.idx);return;}
+ if(e.code==='Enter'){if(mode==='menu')setMode('select');else if(mode==='win')startLevel(LV.idx+1,true);else if(mode==='lose')startLevel(LV.idx);return;}
  if(keys[e.code]&&mode==='play')return; // ignore auto-repeat
  keys[e.code]=true;
  if(mode!=='play')return;
@@ -1437,6 +1654,7 @@ function tryDash(){
  sfx.dash();shake=Math.max(shake,0.12);
  burst(puffs,P3.pos.x,0.4,P3.pos.z,12,{r:0.30,g:0.28,b:0.26,sp0:1,sp1:4,sz0:2.2,sz1:4.5,l0:0.25,l1:0.45,grav:2});
  for(let i=0;i<3;i++)afterimage(0.06*i);
+ if(RUN.quake)after(DASH_T*0.9,()=>{if(mode==='play')quakeAt(P3.pos.x,P3.pos.z);});
 }
 function tryAttack(){
  if(mode!=='play'||P3.atkCd>0||P3.dashT>0)return;
@@ -1455,16 +1673,40 @@ function tryAttack(){
   const ang=Math.abs(Math.atan2(dx,dz)-P3.yaw);
   const aa=Math.min(ang,Math.PI*2-ang);
   if(aa>1.15*MOD.arc)continue;
-  hurtEnt(e,1,dx/d,dz/d);hitAny=true;if(e.def.boss)hitBoss=true;
+  hurtEnt(e,RUN.dmg,dx/d,dz/d);hitAny=true;if(e.def.boss)hitBoss=true;
  }
- if(hitAny){hitstop=hitBoss?0.05:0.075;shake=Math.max(shake,0.3);sfx.hit();fovKick=Math.max(fovKick,0.35);}
+ if(hitAny){hitstop=hitBoss?0.05:0.075;shake=Math.max(shake,0.3);sfx.hit(LV.combo);fovKick=Math.max(fovKick,0.35);}
 }
 function hurtEnt(e,dmg,nx,nz){
  e.hp-=dmg;e.flash=0.1;e.stagger=e.def.boss?0.06:0.22;
  e.kb.x+=nx*(e.def.boss?1.5:7);e.kb.z+=nz*(e.def.boss?1.5:7);
  burst(sparks,e.pos.x,0.9,e.pos.z,9,{r:1.6,g:1.05,b:0.35,sp0:2,sp1:6,sz0:1.6,sz1:4,l0:0.15,l1:0.4,grav:8});
  burst(puffs,e.pos.x,0.9,e.pos.z,3,{r:0.5,g:0.45,b:0.4,sp0:0.5,sp1:2,sz0:2,sz1:4,l0:0.2,l1:0.35,grav:1});
+ // boon statuses
+ if(RUN.burn&&!e.dead){e.burn=3.0;
+  burst(sparks,e.pos.x,0.8,e.pos.z,5,{r:1.9,g:0.8,b:0.2,sp0:0.6,sp1:2.4,sz0:1.4,sz1:3,l0:0.2,l1:0.45,grav:-0.6});}
+ if(RUN.chill&&!e.dead&&!e.def.boss){e.chill=2.5;
+  burst(sparks,e.pos.x,0.9,e.pos.z,4,{r:0.6,g:1.1,b:1.6,sp0:0.5,sp1:2,sz0:1.2,sz1:2.6,l0:0.2,l1:0.45,grav:1});}
  if(e.hp<=0)killEnt(e);
+ else if(e.def.boss&&!e.phase2&&e.hp<=e.maxhp*0.5){e.phase2=true;bossPhase2(e);}
+ else if(RUN.clap&&++RUN.clap>=5){ // thunder clap
+  RUN.clap=0;clapBurst(e.pos.x,e.pos.z);}
+}
+function clapBurst(x,z){
+ spawnWave(x,z);sfx.clang();shake=Math.max(shake,0.4);hitstop=Math.max(hitstop,0.04);
+ groundMark(x,z,9,0xffe08a,0.4);
+ burst(sparks,x,0.8,z,18,{r:1.7,g:1.5,b:0.9,sp0:2,sp1:7,sz0:1.4,sz1:3.6,l0:0.2,l1:0.5,grav:5});
+ for(const e of ents){if(e.dead||e.spawnT>0||e.def.boss)continue;
+  const dx=e.pos.x-x,dz=e.pos.z-z,d=Math.hypot(dx,dz)||1;
+  if(d<4.6)hurtEnt(e,1,dx/d,dz/d);}
+}
+function quakeAt(x,z){ // gravequake boon: the dash ends in a shockwave
+ spawnWave(x,z);sfx.clang();shake=Math.max(shake,0.35);
+ burst(puffs,x,0.25,z,12,{r:0.34,g:0.3,b:0.27,sp0:1.5,sp1:5,sz0:2.2,sz1:4.6,l0:0.25,l1:0.5,grav:3});
+ groundMark(x,z,7,0xffd070,0.35);
+ for(const e of ents){if(e.dead||e.spawnT>0||e.def.boss)continue;
+  const dx=e.pos.x-x,dz=e.pos.z-z,d=Math.hypot(dx,dz)||1;
+  if(d<3.6)hurtEnt(e,1,dx/d,dz/d);}
 }
 let FUSING=0,HEXES=0;
 function killEnt(e){
@@ -1478,17 +1720,37 @@ function killEnt(e){
  const val=Math.round(e.def.gold*mult*MOD.gold);
  const nCoins=e.def.boss?8:(val>=12?3:val>=6?2:1);
  for(let i=0;i<nCoins;i++)dropPickup(e.pos.x,e.pos.z,Math.max(1,Math.round(val/nCoins)),false);
- if((e.def.boss||Math.random()<0.09+MOD.leech)&&P3.hp<MOD.maxhp)dropPickup(e.pos.x,e.pos.z,1,true);
- sfx.kill();
+ if((e.def.boss||Math.random()<0.09+MOD.leech+RUN.blood)&&P3.hp<MOD.maxhp)dropPickup(e.pos.x,e.pos.z,1,true);
+ sfx.kill(LV.combo);
  const c=e.def.clr;const r=((c>>16)&255)/255,g=((c>>8)&255)/255,b=(c&255)/255;
  burst(puffs,e.pos.x,0.6,e.pos.z,8,{r:r*0.55,g:g*0.55,b:b*0.55,sp0:1,sp1:4,sz0:1.4,sz1:2.8,l0:0.22,l1:0.42,grav:4});
  burst(sparks,e.pos.x,0.7,e.pos.z,e.def.boss?46:14,{r:r*1.7,g:g*1.7,b:b*1.7,sp0:2,sp1:e.def.boss?10:7,sz0:1.6,sz1:e.def.boss?5:4.5,l0:0.3,l1:0.7,grav:6});
+ // every family dies differently — you should be able to tell from the smoke what you killed
+ if(e.t==='slime'||e.t==='slimeking'){
+  burst(puffs,e.pos.x,0.5,e.pos.z,12,{r:0.18,g:0.55,b:0.14,sp0:1,sp1:4.5,sz0:2,sz1:4.4,l0:0.3,l1:0.6,grav:6});
+  splat(e.pos.x,e.pos.z,e.contactR*2.4,0x3fd02a);}
+ else if(e.t==='wraith'){ // dissolves into rising mist
+  burst(puffs,e.pos.x,1.0,e.pos.z,16,{r:0.42,g:0.55,b:0.85,sp0:0.4,sp1:2.2,sz0:2.4,sz1:5,l0:0.5,l1:1.0,grav:-0.8});
+  burst(sparks,e.pos.x,1.1,e.pos.z,16,{r:0.5,g:0.9,b:1.7,sp0:0.6,sp1:3,sz0:1.2,sz1:3,l0:0.3,l1:0.7,grav:-1.2});
+  sfx.mist();}
+ else if(e.t==='bomber'){ burst(sparks,e.pos.x,0.8,e.pos.z,22,{r:1.9,g:0.9,b:0.3,sp0:2,sp1:7,sz0:1.6,sz1:4,l0:0.25,l1:0.6,grav:7});sfx.boom();}
+ else if(e.t==='cultist'){ // pops into runes
+  burst(sparks,e.pos.x,1.1,e.pos.z,20,{r:1.2,g:0.45,b:1.7,sp0:1,sp1:4.5,sz0:1.4,sz1:3.4,l0:0.3,l1:0.7,grav:1.5});
+  groundMark(e.pos.x,e.pos.z,5.5,0xc060ff,0.5);sfx.runes();}
+ else if(e.t==='skeleton'||e.t==='archer'||e.t==='knight'){ // bone clatter
+  burst(puffs,e.pos.x,0.7,e.pos.z,7,{r:0.62,g:0.6,b:0.55,sp0:1,sp1:3.5,sz0:1.6,sz1:3.2,l0:0.25,l1:0.5,grav:6});
+  splat(e.pos.x,e.pos.z,e.contactR*1.8,0xcfc7b2);if(e.t!=='knight')sfx.clack();}
+ else if(e.t==='bat'){ burst(sparks,e.pos.x,1.2,e.pos.z,12,{r:0.7,g:0.3,b:1.5,sp0:1,sp1:4,sz0:1.2,sz1:2.8,l0:0.2,l1:0.5,grav:4});sfx.clack();}
+ else if(e.t==='colossus'||e.t==='golem'){
+  burst(puffs,e.pos.x,1.2,e.pos.z,26,{r:0.6,g:0.55,b:0.45,sp0:2,sp1:7,sz0:3,sz1:6,l0:0.5,l1:1.0,grav:5});
+  splat(e.pos.x,e.pos.z,3.4,0xd8cdb0);shake=Math.max(shake,1.0);}
  groundMark(e.pos.x,e.pos.z,e.contactR*7,0xffd070,0.35);
  splat(e.pos.x,e.pos.z,e.contactR*1.6,c);
  shake=Math.max(shake,e.def.boss?0.8:0.32);
  hitstop=Math.max(hitstop,e.def.boss?0.14:0.055);
  if(LV.combo>=3)floatText(LV.combo+'x',e.pos.x,1.9,e.pos.z,'#ffd86a');
- if(e===bossE){bossE=null;banner('THE '+(e.t==='golem'?'GOLEM':'KING')+' FALLS',1600);}
+ if(e===bossE){bossE=null;banner((BOSSNAME[e.t]||'THE KING')+' FALLS',1800);sfx.win();
+  hint('CHOOSE A BOON WHEN THE DEPTH IS CLEARED',2200);}
  const alive=ents.reduce((s,x)=>s+(x.dead?0:1),0);
  if(alive===0&&!LV.cleared){
   LV.cleared=true;sfx.portal();
@@ -1516,8 +1778,41 @@ function damagePlayer(srcX,srcZ){
  burst(sparks,P3.pos.x,1,P3.pos.z,14,{r:1.8,g:0.35,b:0.45,sp0:2,sp1:6,sz0:1.8,sz1:4.5,l0:0.2,l1:0.5,grav:8});
  burst(puffs,P3.pos.x,0.9,P3.pos.z,3,{r:0.42,g:0.06,b:0.09,sp0:1,sp1:3,sz0:1.1,sz1:2.2,l0:0.18,l1:0.32,grav:2});
  groundMark(P3.pos.x,P3.pos.z,3.2,0xff3040,0.4);
- if(P3.hp<=0)loseLevel();
+ if(P3.hp<=0){
+  if(RUN.wind&&!RUN.windUsed){ // second wind: one free death per depth
+   RUN.windUsed=true;P3.hp=1;P3.inv=2.4;
+   banner('SECOND WIND',1500);sfx.phase();shake=Math.max(shake,0.9);
+   burst(sparks,P3.pos.x,1,P3.pos.z,34,{r:1.9,g:1.5,b:0.7,sp0:2,sp1:8,sz0:2,sz1:5,l0:0.4,l1:0.9,grav:3});
+   groundMark(P3.pos.x,P3.pos.z,10,0xffe08a,0.8);
+   for(const e of ents){if(e.dead||e.spawnT>0||e.def.boss)continue;
+    const dx=e.pos.x-P3.pos.x,dz=e.pos.z-P3.pos.z,d=Math.hypot(dx,dz)||1;
+    if(d<5)hurtEnt(e,2,dx/d,dz/d);}
+   hud();return;}
+  loseLevel();}
  hud();
+}
+
+/* ---------- boss phase 2: half health and the fight changes ---------- */
+const BOSSNAME={slimeking:'THE SLIME KING',golem:'THE STONE GOLEM',colossus:'THE BONE COLOSSUS'};
+function bossPhase2(e){
+ const add=e.t==='slimeking'?'slime':e.t==='golem'?'bat':'skeleton';
+ const n=e.t==='colossus'?3:2;
+ banner('PHASE TWO',1400);
+ hint(e.t==='colossus'?'THE COLOSSUS CALLS THE DEAD — IT IS FASTER NOW':
+   e.t==='golem'?'THE GOLEM SHATTERS — SHARDS FLIE':
+   'THE KING BOILS OVER — MORE SLIMES',2400);
+ sfx.phase();shake=Math.max(shake,0.9);hitstop=Math.max(hitstop,0.1);
+ burst(sparks,e.pos.x,1.4,e.pos.z,44,{r:1.9,g:0.5,b:0.3,sp0:2,sp1:9,sz0:2,sz1:5,l0:0.4,l1:0.9,grav:4});
+ burst(puffs,e.pos.x,1.0,e.pos.z,20,{r:0.4,g:0.16,b:0.12,sp0:1,sp1:5,sz0:3,sz1:6,l0:0.5,l1:1.0,grav:1});
+ groundMark(e.pos.x,e.pos.z,16,0xff3a20,0.9);
+ splat(e.pos.x,e.pos.z,4.5,0xff4020);
+ if(e.m.userData.aura){e.m.userData.aura.material.color.setHex(0xff2a10);e.m.userData.aura.material.opacity=0.4;}
+ e.spd=e.spd0*1.28*RUN.foeSpd;      // phase two is always quicker
+ e.atkCd=Math.min(e.atkCd,0.5);
+ e.enrage=1;
+ for(let i=0;i<n;i++){const a=Math.random()*6.28;
+  const sx=clamp(e.pos.x+Math.cos(a)*3.4,-room.hx+1.5,room.hx-1.5),sz=clamp(e.pos.z+Math.sin(a)*3.4,-room.hz+1.5,room.hz-1.5);
+  spawnEnemy(add,sx,sz,LV.hpMul,LV.spdMul,0.5);LV.total++;}
 }
 
 /* ---------- enemy AI ---------- */
@@ -1529,9 +1824,16 @@ function updateEnt(e,dt){
   return;}
  if(e.flash>0){e.flash-=dt;if(e.flash<=0&&e.tel<=0)setTint(e,null);}
  if(e.stagger>0)e.stagger-=dt;
+ // statuses: chill slows, burn ticks, an enraged boss winds up faster
+ if(e.chill>0)e.chill-=dt;
+ e.spd=e.spd0*(e.chill>0?0.55:1)*RUN.foeSpd*(e.phase2?1.28:1);
+ if(e.burn>0){e.burn-=dt;e.burnAcc-=dt;
+  if(Math.random()<dt*16)sparks.spawn(e.pos.x+rnd(-0.3,0.3),rnd(0.3,1.2),e.pos.z+rnd(-0.3,0.3),
+   rnd(-0.2,0.2),rnd(0.8,2.0),rnd(-0.2,0.2),1.9,0.75,0.2,rnd(1.4,2.8),rnd(0.25,0.5),-1.2);
+  if(e.burnAcc<=0&&!e.dead){e.burnAcc=0.75;hurtEnt(e,1,rnd(-0.2,0.2),rnd(-0.2,0.2));}}
  const px=P3.pos.x-e.pos.x,pz=P3.pos.z-e.pos.z,pd=Math.hypot(px,pz)||1;
  const ux=px/pd,uz=pz/pd;
- e.atkCd-=dt;
+ e.atkCd-=dt*(e.phase2?1.5:1);
  // grace: for the first moments of a depth the horde shuffles instead of rushing you
  const graceK=LV.grace>0?0.3:1;
  if(LV.grace>0)e.atkCd=Math.max(e.atkCd,0.6);
@@ -1811,7 +2113,9 @@ function steer(e,ux,uz,pd){
 /* ---------- camera: closer 3/4 view, aim look-ahead, clamped to the room, FOV punch ---------- */
 let camSnap=true;
 const camTarget=new THREE.Vector3(),camPos=new THREE.Vector3(),lookAt=new THREE.Vector3();
-const camDir=new THREE.Vector3(0,0.80,0.60).normalize();
+// R4: a slightly lower, closer 3/4 view than R3 (characters read bigger) but NOT so shallow that
+// the foreground columns and the near parapet swing into the middle of the frame.
+const camDir=new THREE.Vector3(0,0.80,0.62).normalize();
 let menuAng=0.6;
 function updateCam(dt){
  if(mode==='menu'||mode==='select'){ // slow orbit over a lit crypt as the backdrop
@@ -1834,10 +2138,12 @@ function updateCam(dt){
  const a=aimWorld();
  const lx=clamp((a.x-P3.pos.x)*0.20,-2.6,2.6),lz=clamp((a.z-P3.pos.z)*0.20,-2.2,2.2);
  // frame the whole arena: bigger rooms need a longer lens, or foes spawn off-screen
- const dist=16.4+Math.max(0,(room.hx-11))*0.62+Math.max(0,(room.hz-8))*0.95;
- camTarget.set(P3.pos.x+lx*0.55,0,P3.pos.z+lz*0.55-2.4);
+ const dist=14.2+Math.max(0,(room.hx-11))*0.62+Math.max(0,(room.hz-8))*0.95;
+ camTarget.set(P3.pos.x+lx*0.55,0,P3.pos.z+lz*0.55-1.7);
  // keep the frame inside the room: never show the void beyond the walls
- camTarget.x=clamp(camTarget.x,-room.hx+3.4,room.hx-3.4);
+ // R4: hug the camera to the room. Looser clamps let the player walk into a corner and the frame
+ // swung outside the crypt — the frame ended on black void instead of on stone.
+ camTarget.x=clamp(camTarget.x,-room.hx+4.4,room.hx-4.4);
  camTarget.z=clamp(camTarget.z,-room.hz+1.0,room.hz-2.4);
  camPos.copy(camTarget).addScaledVector(camDir,dist);
  if(camSnap){camera.position.copy(camPos);lookAt.copy(camTarget);camSnap=false;}
@@ -1935,6 +2241,7 @@ function loop(){
    aimDot.material.opacity=inReach?0.5:0.22;
   }
   runTimers(dt);
+  updateHazards(dt);
   // enemies
   for(const e of ents)updateEnt(e,dt);
   // pairwise separation
@@ -1998,6 +2305,7 @@ function loop(){
   swordArm.rotation.z=-0.5+Math.sin(nowT*0.0014)*0.14;
   if(Math.random()<dt*3)burst(puffs,rnd(-8,8),0.1,rnd(-6,6),1,{r:0.3,g:0.29,b:0.27,sp0:0.1,sp1:0.5,sz0:1.2,sz1:2.6,l0:0.4,l1:0.9,grav:0.4});
  }
+ ambTick(dt);
  sparks.update(dt);puffs.update(dt);
  for(const d of decals){if(d.t>0){d.t-=dt;d.m.material.opacity=Math.min(0.55,d.t*0.3);if(d.t<=0)d.m.visible=false;}}
  for(const t of trails){if(t.t>0){t.t-=dt;const k=clamp(t.t/0.24,0,1),p=1-k;
@@ -2024,10 +2332,10 @@ $('btnAltar').onclick=()=>{ac();setMode('altar');};
 $('btnABack').onclick=()=>setMode('select');
 $('btnAltar2').onclick=()=>setMode('altar');
 $('btnRetry').onclick=()=>startLevel(LV.idx);
-$('btnNext').onclick=()=>startLevel(LV.idx+1);
+$('btnNext').onclick=()=>startLevel(LV.idx+1,true);
 $('btnMenu').onclick=()=>setMode('select');
 $('btnResume').onclick=()=>resumeGame();
-$('btnPRetry').onclick=()=>startLevel(LV.idx);
+$('btnPRetry').onclick=()=>startLevel(LV.idx,true);
 $('btnPMenu').onclick=()=>setMode('select');
 
 /* ---------- debug hooks ---------- */
