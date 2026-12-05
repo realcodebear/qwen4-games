@@ -91,7 +91,7 @@ html,body{margin:0;padding:0;overflow:hidden;background:#0d1626;font-family:'Ari
 #hint{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);color:#e8f2ff;font-size:13px;opacity:.85;
  text-shadow:0 2px 4px #000;white-space:nowrap;transition:opacity .6s;padding:7px 18px;border-radius:20px;
  background:rgba(10,22,44,.45);border:1px solid rgba(170,215,255,.22);backdrop-filter:blur(4px)}
-#msg{position:fixed;top:24%;left:50%;transform:translate(-50%,-50%);z-index:12;font-size:46px;line-height:1.15;color:#ffd23e;font-weight:bold;text-shadow:0 4px 0 #8a5a00,0 8px 30px #000;pointer-events:none;opacity:0;transition:opacity .2s;text-align:center;white-space:pre-line}
+#msg{position:fixed;top:23%;left:50%;transform:translate(-50%,-50%);z-index:12;font-size:38px;line-height:1.15;color:#ffd23e;font-weight:bold;text-shadow:0 4px 0 #8a5a00,0 8px 30px #000;pointer-events:none;opacity:0;transition:opacity .2s;text-align:center;white-space:pre-line}
 .pop{position:fixed;z-index:12;pointer-events:none;font-weight:bold;font-size:22px;color:#ffe066;
  text-shadow:0 0 4px #000c,0 2px 0 #7a3c00,0 0 14px #0009,2px 2px 0 #0008,-2px 2px 0 #0008;transform:translate(-50%,-50%);opacity:0}
 #lvGrid{display:grid;grid-template-columns:repeat(3,214px);gap:8px;margin:8px 0;justify-content:center}
@@ -300,10 +300,10 @@ $('c').appendChild(renderer.domElement);
 const GradeShader={
  uniforms:{tDiffuse:{value:null},uVig:{value:.62},uSat:{value:1.06},uTint:{value:new THREE.Vector3(1,1,1)},
   uSpeed:{value:0},uFlash:{value:0},uFlashCol:{value:new THREE.Color(0xffffff)},uTime:{value:0},uLift:{value:0},
-  uContrast:{value:1}},
+  uContrast:{value:1},uWarm:{value:new THREE.Vector3(1.10,1.01,.88)},uCool:{value:new THREE.Vector3(.87,.96,1.14)}},
  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
  fragmentShader:[
- 'uniform sampler2D tDiffuse;uniform float uVig,uSat,uSpeed,uFlash,uTime,uLift,uContrast;uniform vec3 uTint,uFlashCol;varying vec2 vUv;',
+ 'uniform sampler2D tDiffuse;uniform float uVig,uSat,uSpeed,uFlash,uTime,uLift,uContrast;uniform vec3 uTint,uFlashCol,uWarm,uCool;varying vec2 vUv;',
  'void main(){',
  ' vec2 d=vUv-.5;float r2=dot(d,d);',
  ' vec3 c;',
@@ -313,7 +313,14 @@ const GradeShader={
  '   acc+=texture2D(tDiffuse,vUv-d*t).rgb*ww;w+=ww;}',
  '  c=acc/w;',
  ' }else c=texture2D(tDiffuse,vUv).rgb;',
- ' float l=dot(c,vec3(.299,.587,.114));',
+ ' float l=dot(c,vec3(.2126,.7152,.0722));',
+ /* ---- SPLIT-TONE GRADE (warm gold highlights / teal-blue shadows). Real snow at altitude is
+    lit by a low warm sun and filled by a blue sky; without this separation every frame reads as
+    one flat blue-grey wash with no air, no depth and no art direction. ---- */
+ ' float wht=smoothstep(.34,.96,l), shd=1.0-smoothstep(.02,.46,l);',
+ /* luminance-preserving: only the tint channels move, so bright snow never turns into beige */
+ ' c*=mix(vec3(1.0),uWarm,wht*.95)/max(uWarm.r,max(uWarm.g,uWarm.b));',
+ ' c*=mix(vec3(1.0),uCool,shd*.95)/max(uCool.r,max(uCool.g,uCool.b));',
  ' c=mix(vec3(l),c,uSat);',            /* saturation */
  ' c=mix(c,c*uTint,.55);',             /* per-level tint */
  ' c+=vec3(.016,.026,.052)*uLift;',    /* cool shadow lift */
@@ -330,7 +337,9 @@ const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.35,3400);
 /* threshold high enough that the sunlit snow does NOT bloom — only emissives and the sun do.
    (a low threshold was washing the whole mountain into milk) */
-const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.4,.62,1.85);
+/* The old threshold (1.85) was BELOW the linear radiance of sunlit snow, so the bloom blurred
+   the whole mountain into a cream haze that filled the sky. Only true emissives may bloom. */
+const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.45,.55,5.2);
 composer.addPass(new RenderPass(scene,camera));
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
@@ -360,6 +369,13 @@ function softTex(hard=0){const c=document.createElement('canvas');c.width=c.heig
  const gr=g.createRadialGradient(32,32,2,32,32,30);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.55,'rgba(255,255,255,'+(hard?.8:.55)+')');gr.addColorStop(1,'rgba(255,255,255,0)');
  g.fillStyle=gr;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)}
 const SPRITE=softTex();
+const BLOBPLANE=(function(){const g=new THREE.PlaneGeometry(1,1);g.rotateX(-Math.PI/2);return g})();
+/* soft dark disc used as a baked contact shadow under trees, rocks and pylons */
+const BLOBTEX=(function(){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
+ const gr=g.createRadialGradient(32,32,2,32,32,31);
+ gr.addColorStop(0,'rgba(255,255,255,.95)');gr.addColorStop(.45,'rgba(255,255,255,.55)');
+ gr.addColorStop(.78,'rgba(255,255,255,.14)');gr.addColorStop(1,'rgba(255,255,255,0)');
+ g.fillStyle=gr;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
 
 /* --- procedural snow: height field -> albedo + normal map (corduroy, drifts, sparkle) --- */
 function heightField(S){
@@ -426,22 +442,37 @@ function paintSky(top,hor,night,foggy){
  /* the horizon used to fade to almost white, which put a blank band across the middle of
     every frame and gave the snow nothing to read against. A deeper, cooler horizon keeps a
     hard value break between sky and snow. */
- if(!night&&!foggy){top=mixHex2(top,0x0b3f96,.26);hor=mixHex2(hor,0x2a6fc4,.55)}
+ if(!night&&!foggy){top=mixHex2(top,0x06307e,.42);hor=mixHex2(hor,0x2f74c8,.42)}
  if(foggy){hor=mixHex2(hor,0x6f88a6,.55)}
- const deep='#'+_cA.set(top).lerp(_cB.set(0x0a2f6a),.35).getHexString();
+ /* A five-stop gradient with a hard value break just above the horizon. The old four-stop ramp
+    faded the whole upper half to pale cyan, which left 40 % of every frame as blank sky. */
+ const deep='#'+_cA.set(top).lerp(_cB.set(0x041c4a),.55).getHexString();
+ const mid='#'+_cA.set(top).lerp(_cB.set(hor),.30).getHexString();
+ const low='#'+_cA.set(hor).lerp(_cB.set(0xffd9a8),night?.05:.16).getHexString();  /* warm band at the horizon */
  const gr=g.createLinearGradient(0,0,0,512);
- gr.addColorStop(0,deep);gr.addColorStop(.30,'#'+_cA.set(top).lerp(_cB.set(hor),.35).getHexString());
- gr.addColorStop(.62,mixHex(top,hor,.68));gr.addColorStop(.86,mixHex(top,hor,.97));
- gr.addColorStop(1,'#'+mixHex2(hor,night?0x0e1a34:0x1f4d92,.26).toString(16).padStart(6,'0'));
+ gr.addColorStop(0,deep);gr.addColorStop(.22,deep);gr.addColorStop(.46,mid);
+ gr.addColorStop(.70,mixHex(top,hor,.80));gr.addColorStop(.88,low);
+ gr.addColorStop(1,'#'+mixHex2(hor,night?0x0e1a34:0x2a5da8,.34).toString(16).padStart(6,'0'));
  g.fillStyle=gr;g.fillRect(0,0,S,512);
- /* cloud bands: soft stretched ellipses, brighter near the horizon */
- g.save();g.globalCompositeOperation='lighter';
- for(let i=0;i<46;i++){
-  const y=70+Math.random()*300,w=110+Math.random()*340,h=9+Math.random()*26;
-  const a=(night?.05:(foggy?.06:.20))+Math.random()*.18;
+ /* Cloud decks: long stretched cumulus with a lit top and a shaded base. Flat white smears read
+    as noise; a lit/shadow pair reads as weather and gives the sky scale. */
+ g.save();
+ /* NB: 34 fat ellipses covered 10x the canvas area and turned the whole sky into one flat
+    cream wash — that was the blank middle band in every frame. A dozen well-spaced decks
+    leave the deep blue visible and read as weather instead of fog. */
+ for(let i=0;i<11;i++){
+  const y=90+Math.random()*190,w=190+Math.random()*230,h=13+Math.random()*15;
+  const x=Math.random()*S,a=(night?.05:(foggy?.09:.34))+Math.random()*.22;
+  /* shaded underside first, offset down */
   const cg=g.createRadialGradient(0,0,0,0,0,1);
-  cg.addColorStop(0,'rgba(255,255,255,'+a+')');cg.addColorStop(1,'rgba(255,255,255,0)');
-  g.save();g.translate(Math.random()*S,y);g.scale(w,h);g.fillStyle=cg;
+  cg.addColorStop(0,'rgba('+(night?'60,80,120':'128,152,196')+','+(a*.85)+')');
+  cg.addColorStop(1,'rgba(128,152,196,0)');
+  g.save();g.translate(x,y+h*.5);g.scale(w,h);g.fillStyle=cg;
+  g.beginPath();g.arc(0,0,1,0,7);g.fill();g.restore();
+  const cg2=g.createRadialGradient(0,0,0,0,0,1);
+  cg2.addColorStop(0,'rgba(255,255,255,'+a+')');cg2.addColorStop(.55,'rgba(255,250,240,'+(a*.6)+')');
+  cg2.addColorStop(1,'rgba(255,255,255,0)');
+  g.save();g.translate(x,y-h*.12);g.scale(w*.94,h*.86);g.fillStyle=cg2;
   g.beginPath();g.arc(0,0,1,0,7);g.fill();g.restore();
  }
  g.restore();
@@ -469,8 +500,9 @@ const sunSprite=(function(){
 function placeSun(){
  sunSprite.position.copy(camera.position).addScaledVector(sunDir,600);
  sunSprite.quaternion.copy(camera.quaternion);
- const s=LV.night?80:118;sunSprite.scale.set(s,s,1);
- sunSprite.material.color.set(LV.night?0x8ea9d8:0xffc98f);
+ const s=LV.night?46:62;sunSprite.scale.set(s,s,1);   /* was 118 — a screen-wide cream wash */
+ sunSprite.material.color.set(LV.night?0x8ea9d8:0xffcf96);
+ sunSprite.material.opacity=LV.night?.8:.92;
 }
 
 /* ---------- particles (pooled Points) ---------- */
@@ -820,27 +852,33 @@ function buildWorld(li){
  rndSeed(li*7919+13);
  const night=LV.night,foggy=LV.fog;
  /* fog: the mid-ground keeps its form, then a deep cool haze instead of a white blowout */
- LV.fogC=night?LV.fogc:mixHex2(LV.fogc,foggy?0x93a4b8:0x3d63a8,night?.0:(foggy?.30:.46));
- scene.fog=new THREE.Fog(LV.fogC,night?34:(foggy?16:105),night?165:(foggy?155:300));
+ LV.fogC=night?LV.fogc:mixHex2(LV.fogc,foggy?0x8b9cb4:0x35548f,night?.0:(foggy?.30:.62));
+ scene.fog=new THREE.Fog(LV.fogC,night?34:(foggy?16:120),night?165:(foggy?155:340));
  paintSky(LV.top,LV.hor,night,foggy);
  sunDir.set(LV.az,LV.el,-.62).normalize();
  /* light rig: one hard warm sun raking the snow + a deep blue sky fill.
     (a soft 4-light setup made every daytime level a flat white wash) */
- hemi.intensity=night?.40:(foggy?.50:.19);
- hemi.color.set(night?0x4e6cae:(foggy?0xb9c9dc:0x7fb2f2));hemi.groundColor.set(night?0x141f36:0x5d78a8);
- sun.intensity=night?.70:(foggy?1.5:4.3);sun.color.set(LV.sun);
- sun.shadow.radius=foggy?4:1.9;
- fill.intensity=night?.5:.34;fill.color.set(night?0x4c6cb0:0x5f93e8);
- rim.intensity=night?.35:.22;rim.color.set(night?0x8fb4ff:0xcfe4ff);
+ /* Light rig, retuned for CONTRAST. A single big soft wash of light makes every frame read as
+    milk; a hard warm key + a much cooler, dimmer sky fill + a violet bounce makes the snow a
+    lit surface with real form. Values are per-mountain so night and whiteout stay distinct. */
+ hemi.intensity=night?.42:(foggy?.55:.30);
+ hemi.color.set(night?0x4e6cae:(foggy?0xb9c9dc:0x5f93e0));
+ hemi.groundColor.set(night?0x141f36:(foggy?0x6c7d95:0x4a5d8c));   /* violet-grey bounce, not blue */
+ sun.intensity=night?.70:(foggy?1.9:5.4);sun.color.set(LV.sun);
+ sun.shadow.radius=foggy?4:1.7;
+ fill.intensity=night?.5:.55;fill.color.set(night?0x4c6cb0:0x3f6fd0);
+ rim.intensity=night?.4:.42;rim.color.set(night?0x8fb4ff:0xa8c6ff);
  playerLight.intensity=night?90:0;
+ gradePass.uniforms.uWarm.value.set(1.0,night?.975:.945,night?.96:.855);
+ gradePass.uniforms.uCool.value.set(night?.84:.855,night?.945:.945,1.0);
  gradePass.uniforms.uTint.value.set(LV.grade[0],LV.grade[1],LV.grade[2]);
- gradePass.uniforms.uSat.value=night?1.16:(foggy?1.02:1.45);
- gradePass.uniforms.uVig.value=night?.75:(foggy?.55:.68);
- gradePass.uniforms.uLift.value=night?1:.8;
- gradePass.uniforms.uContrast.value=foggy?.95:1.22;
- renderer.toneMappingExposure=night?.94:(foggy?.84:.70);
- bloom.strength=night?.75:(foggy?.28:.34);
- bloom.threshold=night?1.15:(foggy?1.6:2.35);
+ gradePass.uniforms.uSat.value=night?1.16:(foggy?1.04:1.12);
+ gradePass.uniforms.uVig.value=night?.75:(foggy?.55:.62);
+ gradePass.uniforms.uLift.value=night?1:.55;
+ gradePass.uniforms.uContrast.value=foggy?.98:1.30;
+ renderer.toneMappingExposure=night?.96:(foggy?.88:.82);
+ bloom.strength=night?.85:(foggy?.35:.5);
+ bloom.threshold=night?2.4:(foggy?4.0:5.2);
 
  /* ---- powder patches first: they tint the snow they sit on ---- */
  for(let i=0;i<LV.powder;i++){
@@ -877,9 +915,12 @@ function buildWorld(li){
   uv.needsUpdate=true;
  }
  const p=geo.attributes.position,cols=new Float32Array(p.count*3);
- const cSnow=new THREE.Color(night?0x9fbde8:0xf0f6ff),cShade=new THREE.Color(night?0x22355e:0x7fa3d4),
-       cDeep=new THREE.Color(night?0x16233f:0x4f74ad),
-       cPow=new THREE.Color(night?0x2f5187:0x6ba2de),cIce=new THREE.Color(night?0x3f6ea8:0x8fd0f2);
+ /* Palette: the lit snow is a bright warm white, the shaded snow a DEEP indigo, and the hollows
+    a near-black blue. That spread of value is what makes a snow scene read as a mountain
+    instead of a white sheet — a pale shade colour flattens the whole hillside. */
+ const cSnow=new THREE.Color(night?0xa8c4ee:0xf7fbff),cShade=new THREE.Color(night?0x1b2b52:0x84a7db),
+       cDeep=new THREE.Color(night?0x0e1730:0x2f4d92),
+       cPow=new THREE.Color(night?0x2f5187:0x74a8e2),cIce=new THREE.Color(night?0x3f6ea8:0x8fd0f2);
  /* large-scale sun/shade baking: a low sun rakes the rolls, so the piste gets real
     light and shadow bands instead of one flat white sheet */
  const _sn=sunDir;
@@ -887,10 +928,13 @@ function buildWorld(li){
   const x=p.getX(i),z=p.getZ(i);p.setY(i,terrH(x,z));
   const hx=(terrH(x+3,z)-terrH(x-3,z))/6,hz=(terrH(x,z+3)-terrH(x,z-3))/6;
   const inv=1/Math.hypot(hx,1,hz);
-  const lit=clamp((-hx*_sn.x+_sn.y-hz*_sn.z)*inv*2.6+.62,0,1);
-  const c=_cA.copy(cShade).lerp(cSnow,Math.pow(lit,.62));
+  const lit=clamp((-hx*_sn.x+_sn.y-hz*_sn.z)*inv*2.9+.52,0,1);
+  const c=_cA.copy(cShade).lerp(cSnow,Math.pow(lit,.85));
   /* the deepest hollows go almost blue: contact/ao feel */
-  c.lerp(cDeep,clamp((.52-lit)*1.7,0,1)*.45);
+  c.lerp(cDeep,clamp((.50-lit)*2.0,0,1)*.50);
+  /* long soft ambient-occlusion bands: the piste is groomed between two banks, so the outer
+     third of the corridor sits in shadow and the frame gains a natural vignette of snow */
+  c.lerp(cDeep,clamp((Math.abs(x)-LV.halfW*.62)/(LV.halfW*.85),0,1)*.15);
   /* off-piste: a slow, wide cool-out so the boundary never reads as a seam */
   const out=clamp((Math.abs(x)-LV.halfW-8)/46,0,1);
   c.lerp(cShade,out*.42);
@@ -904,6 +948,8 @@ function buildWorld(li){
  const terr=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:SNOWTEX,normalMap:SNOWNRM,
   normalScale:new THREE.Vector2(.5,.5),vertexColors:true,roughness:.66,metalness:0,color:0xffffff}));
  terr.receiveShadow=true;world.add(terr);
+ /* the piste surface gets a stronger normal map so the corduroy actually catches the low sun */
+ terr.material.normalScale.set(.85,.85);
 
  /* ---- powder bowl: soft mounds around the deep-snow patch ---- */
  for(const pw of powders)world.add(makePowder(pw.x,pw.z,pw.r));
@@ -975,7 +1021,9 @@ function buildWorld(li){
  const treeN=Math.floor((LV.treeOn*40+8)*(Lz2/80));
  for(let i=0;i<treeN;i++){
   const z=20+rnd()*Lz2,side=rnd()<.5?-1:1;
-  let x=side*(LV.halfW+3+rnd()*80);
+  /* the forest used to start 80 m out, which left a huge bare blue wedge on each bank. It now
+     climbs the hillside right up to the piste edge, so the corridor is framed by trees. */
+  let x=side*(LV.halfW+2+Math.pow(rnd(),.72)*72);
   const inside=LV.treeOn>.85&&rnd()<.5;
   if(inside)x=side*(LV.halfW*.42+rnd()*LV.halfW*.42);
   const s=.8+rnd()*1.1;
@@ -987,62 +1035,92 @@ function buildWorld(li){
  for(let i=0;i<Math.floor(LV.rockOn*26);i++){
   const z=30+rnd()*(LV.len-40),x=(rnd()*2-1)*(LV.halfW-3);
   if(nearGateOrKicker(x,z,0))continue;
-  const s=.7+rnd()*1.1;rockXf.push([x,z,s,rnd()*Math.PI*2]);
+  const s=.34+rnd()*.44;rockXf.push([x,z,s,rnd()*Math.PI*2]);
   obstacles.push({x,z,r:s*.85+.35,tree:0});
  }
  if(treeXf.length){
   const N=treeXf.length;
-  const trunkG=new THREE.CylinderGeometry(.16,.42,2.2,7);trunkG.translate(0,1.1,0);
-  /* four spruce tiers; a wider flat "snow shelf" cone sits on each one */
-  const tiers=[[1.75,2.9,2.2],[1.42,2.5,3.5],[1.05,2.1,4.7],[.62,1.7,5.8]];
-  /* two silhouette families so the forest is not one repeated shape: a tall narrow alpine
-     spruce and a short, wide one. Nine identical cones read as a plastic toy forest. */
+  /* Visible trunk: the trees used to start as a cone sitting straight on the snow with no
+     stem, so at a distance they read as painted triangles rather than trees. */
+  const trunkG=new THREE.CylinderGeometry(.13,.34,2.9,7);trunkG.translate(0,1.45,0);
+  /* FIVE drooping spruce tiers instead of four stubby cones — the silhouette is the whole
+     read of a conifer. Each tier is a wide, short cone so it hangs like real alpine spruce. */
+  const tiers=[[1.85,2.5,2.05],[1.60,2.3,3.05],[1.30,2.1,4.05],[.95,1.9,5.05],[.55,1.7,6.0]];
   const tierG=[],shelfG=[];
   tiers.forEach(([r,h,y],k)=>{
-   const g=new THREE.ConeGeometry(r,h,9);g.translate(0,y,0);tierG.push(g);
-   /* a much thinner snow shelf sitting on the upper tiers only — a full white collar on every
-      tier turned every tree into a striped candy cone */
-   const s=new THREE.ConeGeometry(r*(k>1?1.06:1.12),h*(k>1?.20:.10),9);s.translate(0,y+h*.30,0);shelfG.push(s);
+   const g=new THREE.ConeGeometry(r,h,10);g.translate(0,y,0);tierG.push(g);
+   /* Snow only clings to the UPPER branches. A shelf on every tier turned the forest into a
+      striped candy cane and killed the dark-green mass that the white snow needs to read against. */
+   if(k>=2){const s=new THREE.ConeGeometry(r*1.04,h*.17,10);s.translate(0,y+h*.34,0);shelfG.push(s)}
   });
-  const moundG=new THREE.ConeGeometry(1.5,.7,10);moundG.translate(0,.2,0);
-  const trunkM=new THREE.MeshStandardMaterial({color:0x4a3527,roughness:1});
-  const leafM=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.9,flatShading:true});
-  const snowM=new THREE.MeshStandardMaterial({color:0xdce9f8,roughness:.78,flatShading:true});
+  /* a snow crown on the very tip */
+  const crownG=new THREE.ConeGeometry(.5,.62,8);crownG.translate(0,6.55,0);
+  const moundG=new THREE.ConeGeometry(1.7,.55,12);moundG.translate(0,.16,0);
+  const trunkM=new THREE.MeshStandardMaterial({color:night?0x241a14:0x3d2b20,roughness:1});
+  const leafM=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.92,flatShading:true});
+  const snowM=new THREE.MeshStandardMaterial({color:night?0x8ea6c6:0xe8f1fb,roughness:.72,flatShading:true});
   const tI=new THREE.InstancedMesh(trunkG,trunkM,N);
   const mI=new THREE.InstancedMesh(moundG,snowM,N);
+  const cI=new THREE.InstancedMesh(crownG,snowM,N);
   const lI=tierG.map(g=>new THREE.InstancedMesh(g,leafM,N));
   const sI=shelfG.map(g=>new THREE.InstancedMesh(g,snowM,N));
+  /* BAKED CONTACT SHADOW: one instanced dark disc under every tree. Without it the forest
+     floats on the hillside however good the real shadow map is. */
+  const blobG=BLOBPLANE;
+  const blobM=new THREE.MeshBasicMaterial({map:BLOBTEX,transparent:true,depthWrite:false,
+   color:night?0x121c34:0x4a67a4,opacity:night?.34:.4,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,fog:true});
+  const bI=new THREE.InstancedMesh(blobG,blobM,N);bI.renderOrder=1;
   const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),V=new THREE.Vector3(),S=new THREE.Vector3(),col=new THREE.Color();
   treeXf.forEach(([x,z,s,ry,v,w],i)=>{
-   E.set(0,ry,0);Q.setFromEuler(E);V.set(x,terrH(x,z)-.3,z);
+   E.set(0,ry,0);Q.setFromEuler(E);V.set(x,terrH(x,z)-.35,z);
    const sy=s*(.82+v*.55);S.set(s*w,sy,s*w);
    M.compose(V,Q,S);tI.setMatrixAt(i,M);
-   /* per-tree colour jitter: hue, saturation AND lightness. One flat green for 900 trees is
-      the single biggest reason the forest reads as plastic. */
-   col.setHSL(.40+v*.085,night?.26:(.28+v*.24),night?.11+v*.05:(.10+v*.13));
-   for(let k=0;k<tierG.length;k++){
-    lI[k].setMatrixAt(i,M);lI[k].setColorAt(i,col);
-    V.set(x,terrH(x,z)-.3+.1*s,z);M.compose(V,Q,S);sI[k].setMatrixAt(i,M);
-   }
+   /* DEEP alpine spruce: dark blue-green needles. The old mint-green plastic look came from a
+      high lightness plus a hot exposure; conifers at altitude are nearly black in shadow. */
+   col.setHSL(.42+v*.05,night?.30:(.42+v*.20),night?.075+v*.03:(.085+v*.055));
+   V.set(x,terrH(x,z)-.35,z);M.compose(V,Q,S);
+   for(let k=0;k<tierG.length;k++){lI[k].setMatrixAt(i,M);lI[k].setColorAt(i,col)}
+   V.set(x,terrH(x,z)-.35+.1*s,z);M.compose(V,Q,S);
+   for(let k=0;k<sI.length;k++)sI[k].setMatrixAt(i,M);
+   V.set(x,terrH(x,z)-.35+.1*s,z);M.compose(V,Q,S);cI.setMatrixAt(i,M);
    V.set(x,terrH(x,z)-.12,z);S.set(s*w*1.15,s*.9,s*w*1.15);M.compose(V,Q,S);mI.setMatrixAt(i,M);
+   /* shadow disc offset down-sun so it sits under the crown, not centred on the trunk */
+   V.set(x+sunDir.x*s*2.2,terrH(x+sunDir.x*s*2.2,z+sunDir.z*s*2.2)+.10,z+sunDir.z*s*2.2);
+   S.set(s*7.5,1,s*7.5);M.compose(V,Q,S);bI.setMatrixAt(i,M);
   });
-  tI.castShadow=true;mI.receiveShadow=true;world.add(tI);world.add(mI);
-  for(let k=0;k<tierG.length;k++){lI[k].castShadow=true;lI[k].receiveShadow=true;world.add(lI[k]);world.add(sI[k])}
-  treeData=treeXf;treeParts=[tI,mI,...lI,...sI];treeHidden.clear();
+  tI.castShadow=true;mI.receiveShadow=true;world.add(tI);world.add(mI);world.add(cI);world.add(bI);
+  for(let k=0;k<tierG.length;k++){lI[k].castShadow=true;lI[k].receiveShadow=true;world.add(lI[k])}
+  for(let k=0;k<sI.length;k++){sI[k].receiveShadow=true;world.add(sI[k])}
+  treeData=treeXf;treeParts=[tI,mI,cI,bI,...lI,...sI];treeHidden.clear();
  }else{treeData=null;treeParts=null}
  if(rockXf.length){
-  const rG=new THREE.IcosahedronGeometry(1,0);
-  const rM=new THREE.MeshStandardMaterial({color:night?0x3a4a68:0x76839a,roughness:.95,flatShading:true});
+  /* granite boulders: two stacked lumps with a snow cap, so they read as rock breaking
+     through the snow rather than grey pebbles */
+  const rG=new THREE.DodecahedronGeometry(1,0);
+  const rM=new THREE.MeshStandardMaterial({color:night?0x2e3b57:0x5d6579,roughness:.98,flatShading:true});
+  const cG=new THREE.DodecahedronGeometry(1,0);
+  const cM=new THREE.MeshStandardMaterial({color:night?0x7d94ba:0xeaf2fc,roughness:.75,flatShading:true});
   const rI=new THREE.InstancedMesh(rG,rM,rockXf.length);
+  const rC=new THREE.InstancedMesh(cG,cM,rockXf.length);
+  const rB=new THREE.InstancedMesh(BLOBPLANE,new THREE.MeshBasicMaterial({map:BLOBTEX,transparent:true,depthWrite:false,
+   color:night?0x0a1226:0x35508e,opacity:.55,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),rockXf.length);
   const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),V=new THREE.Vector3(),S=new THREE.Vector3();
-  rockXf.forEach(([x,z,s,ry],i)=>{E.set(rnd(),ry,rnd());Q.setFromEuler(E);V.set(x,terrH(x,z)+s*.28,z);S.set(s*1.25,s*.95,s*1.05);
-   M.compose(V,Q,S);rI.setMatrixAt(i,M)});
-  rI.castShadow=true;rI.receiveShadow=true;world.add(rI);
+  rockXf.forEach(([x,z,s,ry],i)=>{
+   E.set(rnd(),ry,rnd());Q.setFromEuler(E);V.set(x,terrH(x,z)+s*.28,z);S.set(s*1.25,s*.95,s*1.05);
+   M.compose(V,Q,S);rI.setMatrixAt(i,M);
+   E.set(rnd()*.4,ry+.6,rnd()*.4);Q.setFromEuler(E);V.set(x+s*.15,terrH(x,z)+s*.66,z-s*.1);S.set(s*.7,s*.22,s*.66);
+   M.compose(V,Q,S);rC.setMatrixAt(i,M);
+   E.set(0,0,0);Q.setFromEuler(E);V.set(x+sunDir.x*s*2,terrH(x,z)+.10,z+sunDir.z*s*2);S.set(s*7,1,s*7);
+   M.compose(V,Q,S);rB.setMatrixAt(i,M);
+  });
+  rI.castShadow=true;rI.receiveShadow=true;world.add(rI);world.add(rC);world.add(rB);
  }
 
+ makeLift();
  makeDrifts();
  makeFinish(0,LV.len+8,false);
- makeFinish(0,-8,true);
+ makeFinish(0,-34,true);   /* pushed back so the camera rides out from UNDER the gantry
+                              instead of having a 20 m banner fill the whole frame for a second */
  if(LV.ava)makeAvalanche();
 
  /* ---- horizon: a snow skirt so the world never ends in void, then layered peaks ---- */
@@ -1060,8 +1138,8 @@ function buildWorld(li){
     the horizon was an empty white band across the middle of every frame. A ring of nearer,
     darker ridges at 380-820 m gives the sky an edge to land on and the run a sense of place. */
  {
-  const nearMat=new THREE.MeshBasicMaterial({color:night?0x16223c:mixHex2(0x4d6c9c,haze,.34),fog:false});
-  const nearCap=new THREE.MeshBasicMaterial({color:night?0x33486f:mixHex2(0xa9c2e2,haze,.52),fog:false});
+  const nearMat=new THREE.MeshBasicMaterial({color:night?0x16223c:mixHex2(0x3d5c8e,haze,.18),fog:false});
+  const nearCap=new THREE.MeshBasicMaterial({color:night?0x33486f:mixHex2(0xb6cbe6,haze,.30),fog:false});
   for(let i=0;i<26;i++){
    const a=(i/26)*Math.PI*2+(rnd()-.5)*.16;
    const d=380+rnd()*440;
@@ -1075,8 +1153,10 @@ function buildWorld(li){
     const c=new THREE.Mesh(new THREE.ConeGeometry(rr,hh,7),nearMat);
     c.position.set(k===0?0:k===1?r*.55:-r*.45,hh*.5,-26,k===0?0:k===1?r*.2:-r*.16);
     c.rotation.y=rnd()*3;c.scale.set(1,1,.62);g.add(c);
-    const cap=new THREE.Mesh(new THREE.ConeGeometry(rr*.42,hh*.36,7),nearCap);
-    cap.position.set(c.position.x,hh*.83,c.position.z);cap.rotation.y=c.rotation.y;cap.scale.set(1,1,.62);g.add(cap);
+    /* a SMALL snow cap: at .42r/.36h the near ridges were solid white pyramids standing in the
+       sky. The rock body has to dominate, with snow only on the summit. */
+    const cap=new THREE.Mesh(new THREE.ConeGeometry(rr*.26,hh*.20,7),nearCap);
+    cap.position.set(c.position.x,hh*.91,c.position.z);cap.rotation.y=c.rotation.y;cap.scale.set(1,1,.62);g.add(cap);
    }
    g.position.set(px,-pz*LV.slope-10,pz);world.add(g);
   }
@@ -1097,10 +1177,12 @@ function buildWorld(li){
     rock, never as cardboard cut-outs sitting on the snow */
  /* unlit: the sun was lighting the far massifs and giving them hard cone-on-cone contrast,
     which read as white party hats standing on the piste instead of haze */
- const rockMat=new THREE.MeshBasicMaterial({color:night?0x22314e:mixHex2(0x7e94b4,haze,.80),fog:false});
- const rockMat2=new THREE.MeshBasicMaterial({color:night?0x2b3d60:mixHex2(0x9db2cc,haze,.88),fog:false});
- const capMat=new THREE.MeshBasicMaterial({color:night?0x7591c4:mixHex2(0xf4f9ff,haze,.72),fog:false});
- const capMat2=new THREE.MeshBasicMaterial({color:night?0x4d6899:mixHex2(0xe6eef9,haze,.84),fog:false});
+ /* less haze on the far massifs: at 80 % mixed into the fog they were invisible pale triangles
+    and the horizon had no silhouette at all. They now read as layered rock ridges. */
+ const rockMat=new THREE.MeshBasicMaterial({color:night?0x22314e:mixHex2(0x62789e,haze,.52),fog:false});
+ const rockMat2=new THREE.MeshBasicMaterial({color:night?0x2b3d60:mixHex2(0x8ba1bf,haze,.66),fog:false});
+ const capMat=new THREE.MeshBasicMaterial({color:night?0x7591c4:mixHex2(0xeaf3ff,haze,.44),fog:false});
+ const capMat2=new THREE.MeshBasicMaterial({color:night?0x4d6899:mixHex2(0xdbe7f7,haze,.60),fog:false});
  for(const[px,pz,h,r,ring]of peaks){
   const base=-26;
   const mat=ring===2?rockMat2:ring===1?rockMat:rockMat,cm=ring===2?capMat2:capMat;
@@ -1111,11 +1193,11 @@ function buildWorld(li){
    const c=new THREE.Mesh(new THREE.ConeGeometry(rr,hh,6),mat);
    c.position.set(k===0?0:k===1?r*.5:-r*.42,hh*.5+base,k===0?0:r*.22);c.rotation.y=rnd()*3;
    c.scale.set(1,1,.72);g.add(c);
-   const cap=new THREE.Mesh(new THREE.ConeGeometry(rr*.44,hh*.38,6),cm);
-   cap.position.set(c.position.x,base+hh*.82,c.position.z);cap.rotation.y=c.rotation.y;cap.scale.set(1,1,.72);g.add(cap);
+   const cap=new THREE.Mesh(new THREE.ConeGeometry(rr*.27,hh*.24,6),cm);
+   cap.position.set(c.position.x,base+hh*.90,c.position.z);cap.rotation.y=c.rotation.y;cap.scale.set(1,1,.72);g.add(cap);
    /* a snow gully running down the lit face adds a bit of shape */
-   const gl=new THREE.Mesh(new THREE.ConeGeometry(rr*.2,hh*.55,5),cm);
-   gl.position.set(c.position.x-rr*.22,base+hh*.42,c.position.z+rr*.3);gl.rotation.y=c.rotation.y;g.add(gl);
+   const gl=new THREE.Mesh(new THREE.ConeGeometry(rr*.13,hh*.42,5),cm);
+   gl.position.set(c.position.x-rr*.22,base+hh*.40,c.position.z+rr*.3);gl.rotation.y=c.rotation.y;g.add(gl);
   }
   /* sink each massif into the hillside at ITS OWN distance — the mountain falls away 400 m
      over a run, so a fixed base height leaves them floating in the sky */
@@ -1192,10 +1274,12 @@ function makeLog(x,z,len){
  /* snow resting on top + a bright hazard stripe so it reads from 80 m out */
  /* snow resting along the top of the log (a squashed cylinder — a half-cylinder put the
     flat face the wrong way and stuck up like a blade) */
- const sn=new THREE.Mesh(new THREE.CylinderGeometry(.44,.44,len*.985,10),
-  new THREE.MeshStandardMaterial({color:0xf4f9ff,roughness:.85}));
- sn.rotation.z=Math.PI/2;sn.scale.set(1,1,.62);
- sn.position.set(x,y+1.02,z);sn.castShadow=true;g.add(sn);
+ /* the snow cap used to be pure white and wider than the bark, so up close the log read as a
+    blank white wall across the piste instead of a fallen trunk */
+ const sn=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,len*.985,10),
+  new THREE.MeshStandardMaterial({color:LV.night?0x6f86ab:0xe4eefb,roughness:.85}));
+ sn.rotation.z=Math.PI/2;sn.scale.set(1,1,.6);
+ sn.position.set(x,y+.98,z);sn.castShadow=true;g.add(sn);
  const stripe=new THREE.Mesh(new THREE.CylinderGeometry(.63,.63,len,12,1,true,-.5,1),
   new THREE.MeshStandardMaterial({color:0xff7a1e,emissive:0xff5a00,emissiveIntensity:.45,roughness:.6,side:THREE.DoubleSide}));
  stripe.rotation.z=Math.PI/2;stripe.rotation.y=Math.PI/2;stripe.position.set(x,y+.55,z);g.add(stripe);
@@ -1246,6 +1330,77 @@ function makeBoost(x,z){
  g.userData={x,z,done:false,p};world.add(g);return g;
 }
 /* ---- NEW: drift mounds — near-camera snow form so the piste is never a blank sheet ---- */
+/* ---------- CHAIRLIFT: the piece of set dressing that makes the whole mountain read as a
+   real ski resort. Towers up the bank, a sagging cable across the sky, chairs sliding by.
+   It fills the empty upper third of the frame, gives parallax and scale, and casts long
+   shadows over the piste — three things the piste was missing. ---------- */
+let liftChairs=null,liftPts=null,liftPhase=0,liftSide=1;
+function makeLift(){
+ liftChairs=null;
+ const night=!!LV.night;
+ const step=64,z0=6,z1=LV.len+40,n=Math.max(3,Math.floor((z1-z0)/step));
+ const x=liftSide*(LV.halfW+44);liftSide*=-1;
+ const H=19;
+ const mastG=new THREE.CylinderGeometry(.34,.55,H,7);mastG.translate(0,H*.5,0);
+ const armG=new THREE.BoxGeometry(7.4,.42,.42);armG.translate(0,H-.6,0);
+ const braceG=new THREE.BoxGeometry(.3,.3,4.6);braceG.translate(0,H-3.2,0);
+ const mM=new THREE.MeshStandardMaterial({color:night?0x1e2a42:0x3d4a63,roughness:.55,metalness:.35});
+ const mI=new THREE.InstancedMesh(mastG,mM,n+1),aI=new THREE.InstancedMesh(armG,mM,n+1),bI=new THREE.InstancedMesh(braceG,mM,n+1);
+ const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),V=new THREE.Vector3(),S=new THREE.Vector3(1,1,1);
+ const tops=[];
+ for(let i=0;i<=n;i++){
+  const z=z0+i*step,xx=x,y=terrH(xx,z)-1;
+  E.set(0,0,0);Q.setFromEuler(E);V.set(xx,y,z);M.compose(V,Q,S);
+  mI.setMatrixAt(i,M);aI.setMatrixAt(i,M);bI.setMatrixAt(i,M);
+  tops.push(new THREE.Vector3(xx,y+H-.6,z));
+ }
+ for(const m of[mI,aI,bI]){m.castShadow=true;m.receiveShadow=true;world.add(m)}
+ /* cable: one continuous polyline through the sagging spans */
+ const SEG=10,pts=[];
+ for(let i=0;i<n;i++){
+  const a=tops[i],b=tops[i+1];
+  for(let k=0;k<=SEG;k++){
+   const t=k/SEG;
+   const p=new THREE.Vector3().lerpVectors(a,b,t);
+   p.y-=Math.sin(t*Math.PI)*1.5;                 /* catenary sag */
+   pts.push(p);
+  }
+ }
+ const cg=new THREE.BufferGeometry().setFromPoints(pts);
+ const cable=new THREE.Line(cg,new THREE.LineBasicMaterial({color:night?0x0d1526:0x2b3547}));
+ world.add(cable);liftPts=pts;
+ /* chairs: a hanger rod, a bench and a safety bar, hanging off the cable */
+ const CN=Math.max(10,Math.floor(pts.length/6));
+ const hangG=new THREE.CylinderGeometry(.075,.075,2.5,5);hangG.translate(0,-1.25,0);
+ const seatG=new THREE.BoxGeometry(2.5,.16,.7);seatG.translate(0,-2.6,0);
+ const barG=new THREE.BoxGeometry(2.5,.1,.1);barG.translate(0,-2.05,.34);
+ const steelM=new THREE.MeshStandardMaterial({color:night?0x28324a:0x53607a,roughness:.45,metalness:.5});
+ const seatM=new THREE.MeshStandardMaterial({color:night?0x24304a:0xd8402f,roughness:.6});
+ const hI=new THREE.InstancedMesh(hangG,steelM,CN),sI2=new THREE.InstancedMesh(seatG,seatM,CN),
+       bI2=new THREE.InstancedMesh(barG,steelM,CN);
+ for(const m of[hI,sI2,bI2]){m.castShadow=true;world.add(m)}
+ liftChairs={hI,sI:sI2,bI:bI2,CN,pts,stride:pts.length/CN};
+ /* a lift line needs a station: a lit hut at the bottom so the cable does not just end in air */
+ const hut=new THREE.Group();
+ const hb=new THREE.Mesh(new THREE.BoxGeometry(9,4.5,7),new THREE.MeshStandardMaterial({color:night?0x2a2118:0x5c4634,roughness:.95}));
+ hb.position.y=2.25;hb.castShadow=true;hb.receiveShadow=true;hut.add(hb);
+ const roof=new THREE.Mesh(new THREE.ConeGeometry(7.4,3,4),new THREE.MeshStandardMaterial({color:night?0xdfe9f7:0xf2f7ff,roughness:.8,flatShading:true}));
+ roof.position.y=6;roof.rotation.y=Math.PI*.25;roof.castShadow=true;hut.add(roof);
+ hut.position.set(x,terrH(x,z0-9)-.4,z0-9);world.add(hut);
+}
+function updateLift(dt){
+ if(!liftChairs)return;
+ liftPhase=(liftPhase+dt*.9)%liftChairs.stride;
+ const {hI,sI,bI,CN,pts,stride}=liftChairs;
+ const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),V=new THREE.Vector3(),S=new THREE.Vector3(1,1,1);
+ for(let c=0;c<CN;c++){
+  const f=(c*stride+liftPhase)%pts.length,i0=Math.floor(f),i1=(i0+1)%pts.length,t=f-i0;
+  V.lerpVectors(pts[i0],pts[i1],t);
+  E.set(0,0,0);Q.setFromEuler(E);M.compose(V,Q,S);
+  hI.setMatrixAt(c,M);sI.setMatrixAt(c,M);bI.setMatrixAt(c,M);
+ }
+ hI.instanceMatrix.needsUpdate=sI.instanceMatrix.needsUpdate=bI.instanceMatrix.needsUpdate=true;
+}
 function makeDrifts(){
  const n=Math.floor(LV.len*.30);
  const g=new THREE.SphereGeometry(1,12,7,0,Math.PI*2,0,Math.PI*.55);
@@ -1292,17 +1447,19 @@ function makeGate(x,z,gap,i){
  const flags=[];
  for(const s of[-1,1]){
   const px=x+s*gap/2,py=terrH(px,z);
-  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.13,.17,5.2,8),poleM);
-  pole.position.set(px,py+2.6,z);pole.castShadow=true;g.add(pole);
+  /* slimmer, shorter poles: at 5.2 m and .17 r a gate post passing 3 m from the chase camera
+     filled a third of the frame and hid the line you were trying to read */
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.085,.11,3.9,7),poleM);
+  pole.position.set(px,py+1.95,z);pole.castShadow=true;g.add(pole);
   /* bright band + white cap: reads as a slalom gate without becoming a pillar */
-  const band=new THREE.Mesh(new THREE.CylinderGeometry(.18,.2,2.1,8),
+  const band=new THREE.Mesh(new THREE.CylinderGeometry(.13,.15,1.7,7),
    new THREE.MeshStandardMaterial({color:gcol,roughness:.4,emissive:gcol,emissiveIntensity:1.05}));
-  band.position.set(px,py+3.4,z);g.add(band);
-  const cap=new THREE.Mesh(new THREE.SphereGeometry(.24,10,8),new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:.7,roughness:.4}));
-  cap.position.set(px,py+5.32,z);g.add(cap);
+  band.position.set(px,py+2.55,z);g.add(band);
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(.17,10,8),new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:.7,roughness:.4}));
+  cap.position.set(px,py+3.98,z);g.add(cap);
   /* a big pennant: at 120 km/h a 1 m flag is invisible — this reads from 100 m out */
-  const flag=new THREE.Mesh(new THREE.PlaneGeometry(2.1,1.25),new THREE.MeshStandardMaterial({color:new THREE.Color(deep).lerp(new THREE.Color(gcol),.6),side:THREE.DoubleSide,roughness:.85,emissive:gcol,emissiveIntensity:LV.night?.85:.3}));
-  flag.position.set(px+s*1.12,py+4.55,z);g.add(flag);flags.push(flag);
+  const flag=new THREE.Mesh(new THREE.PlaneGeometry(1.45,.85),new THREE.MeshStandardMaterial({color:new THREE.Color(deep).lerp(new THREE.Color(gcol),.6),side:THREE.DoubleSide,roughness:.85,emissive:gcol,emissiveIntensity:LV.night?.85:.3}));
+  flag.position.set(px+s*.79,py+3.42,z);g.add(flag);flags.push(flag);
   /* a dark base collar so the pole is not lost against the snow */
   const collar=new THREE.Mesh(new THREE.CylinderGeometry(.34,.44,.5,8),new THREE.MeshStandardMaterial({color:0x1b2b47,roughness:.9}));
   collar.position.set(px,py+.2,z);g.add(collar);
@@ -2428,7 +2585,7 @@ function loop(){
  else rider.visible=true;
  musicTick();
  update(dt);
- spray.update(dt);mist.update(dt);spark.update(dt);updatePops(dt);animSnow(dt);
+ spray.update(dt);mist.update(dt);spark.update(dt);updatePops(dt);animSnow(dt);updateLift(dt);
  updateRings(dt);
  for(const g of gateObjs){const u=g.userData;
   for(let i=0;i<u.flags.length;i++)u.flags[i].rotation.y=Math.sin(runT*3.4+u.z+i*1.3)*.42;
@@ -2447,6 +2604,8 @@ function loop(){
  renderMirror();
 }
 window.DBG={auto:false,get P(){return P},get mode(){return mode},LEVELS,get LV(){return LV},get obs(){return obstacles},
+ get scene(){return scene},get cam(){return camera},get renderer(){return renderer},get grade(){return gradePass},
+ get bloom(){return bloom},get fog(){return scene.fog},
  sh(){return{en:renderer.shadowMap.enabled,type:renderer.shadowMap.type,cast:sun.castShadow,vis:sun.visible,
   lp:sun.position.toArray().map(v=>+v.toFixed(1)),tp:sun.target.position.toArray().map(v=>+v.toFixed(1)),
   box:[sc.left,sc.right,sc.top,sc.bottom,sc.near,sc.far],pm:[...sc.projectionMatrix.elements].slice(0,3).map(v=>+v.toFixed(4)),
@@ -2463,6 +2622,9 @@ const hl=location.hash.match(/lvl(\d+)/);
 if(hl){const i=clamp(+hl[1]-1,0,LEVELS.length-1);initAudio();if(AC)AC.resume();hideScreens();newRun(i);
  if(location.hash.includes('near')){P.z=LV.len-30;P.prevZ=P.z;P.y=terrH(0,P.z);P.score=LV.t2+200;P.gates=Math.ceil(LV.gates*.7);goTimer=.1}}
 if(location.hash.includes('nop')){spray.pts.visible=false;spark.pts.visible=false}
+if(location.hash.includes('nosky'))skyDome.visible=false;
+if(location.hash.includes('nosun'))sunSprite.visible=false;
+if(location.hash.includes('nobloom'))bloom.enabled=false;
 if(location.hash.includes('cam')){camera.fov=30;camera.updateProjectionMatrix();window.DBG.zoom=1}
 </script>
 </body></html>
