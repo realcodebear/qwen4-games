@@ -79,6 +79,16 @@
     70%{transform:rotate(-4deg) scale(1.04)}
     100%{transform:rotate(-3deg) scale(1)}}
   #comboChip b{color:#e04a3d;font-size:15px}
+  /* the bounty sticker: a mid-round mini-goal. Gold foil, ink rim, tilted the
+     other way to the combo chip so the two never read as one blob */
+  #bountyChip{position:absolute;left:16px;top:198px;padding:5px 12px 6px;transform:rotate(2.5deg);
+    background:linear-gradient(180deg,#ffedb0,#ffc93c);border:3.5px solid #2b2118;border-radius:12px;
+    box-shadow:0 4px 0 #a86e00;font-size:10px;font-weight:900;letter-spacing:1.2px;text-transform:uppercase;
+    display:none;animation:hazpop .3s cubic-bezier(.2,1.7,.4,1)}
+  #bountyChip.on{display:block}
+  #bountyChip.bump{animation:comboBump .42s cubic-bezier(.2,1.9,.4,1)}
+  #bountyChip b{color:#c22b1e;font-size:13px}
+  #bountyChip .val{color:#7a5200}
 
   /* --- trophy shelf --- */
   #starBox{position:absolute;right:12px;top:10px;padding:7px 13px 8px;font-size:14px;font-weight:900;
@@ -212,6 +222,16 @@
     border:3px solid #2b2118;border-radius:10px;padding:5px 10px;box-shadow:0 3px 0 rgba(43,33,24,.34)}
   .k b{color:#e04a3d}
   #roster{display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+  /* skin picker: little painted toy swatches with a lock badge */
+  #skins{display:flex;gap:9px;justify-content:center;margin-top:6px}
+  .skin{width:32px;height:32px;border-radius:50%;border:3px solid #2b2118;cursor:pointer;position:relative;
+    box-shadow:0 3px 0 rgba(43,33,24,.35), inset 0 -6px 0 rgba(0,0,0,.14), inset 0 5px 0 rgba(255,255,255,.35);
+    display:flex;align-items:center;justify-content:center;transition:transform .12s}
+  .skin:hover{transform:scale(1.12)}
+  .skin.sel{outline:3px solid #ffc72e;outline-offset:2px}
+  .skin.lock{filter:grayscale(.85);opacity:.6}
+  .skin .lk{position:absolute;font-size:9px;font-weight:900;color:#fff;-webkit-text-stroke:2px #2b2118;
+    letter-spacing:.5px;white-space:nowrap}
   .r{display:flex;align-items:center;gap:7px;font-size:10.5px;font-weight:900;letter-spacing:.8px;text-transform:uppercase;
     background:linear-gradient(180deg,#fffdf6,#ffeecd);border:3px solid #2b2118;border-radius:12px;padding:4px 11px 4px 5px;
     box-shadow:0 3px 0 rgba(43,33,24,.3)}
@@ -372,6 +392,7 @@
     <div id="scoreLine">score <b>0</b></div>
   </div>
   <div id="comboChip">combo <b>x2</b></div>
+  <div id="bountyChip">👑 bounty <b>—</b></div>
   <div id="starBox" class="panel"><span class="ic">★</span><b id="starTxt">0</b> / <span id="starTot">12</span></div>
   <div id="hazBox">
     <div class="haz" id="hazBar">spinning bar</div>
@@ -423,6 +444,8 @@
     <div id="cupLabel" style="margin-top:10px;font-size:9.5px;font-weight:900;letter-spacing:2px;text-transform:uppercase;opacity:.65">pick a cup</div>
     <div id="cups"></div>
     <div id="roster"></div>
+    <div id="skinLabel" style="margin-top:9px;font-size:9.5px;font-weight:900;letter-spacing:2px;text-transform:uppercase;opacity:.65">paint your toy — earn more ★ to unlock</div>
+    <div id="skins"></div>
     <div id="stars"></div>
     <div id="strow" style="display:none"></div>
     <div id="score"></div>
@@ -2929,7 +2952,7 @@ let time = 0;
 /* ---------- save / progression ---------- */
 const SAVE_KEY = 'bumperBrawl.save.v1';
 const UNLOCK_ALL = /all/i.test(location.hash);
-let save = { stars:CUPS.map(() => 0), cup:0, best:CUPS.map(() => 0), hi:0 };
+let save = { stars:CUPS.map(() => 0), cup:0, best:CUPS.map(() => 0), hi:0, skin:0, kos:0 };
 try {
   const o = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
   if (o && Array.isArray(o.stars)) {
@@ -3321,6 +3344,27 @@ function awardKO(by, victim) {
     bumpScore(); crowdCheer(0.5 + mult*0.25);
     if (mult >= 3) { toast('COMBO x' + mult + '!', 1.4); flash = Math.min(1, flash + 0.35); }
     hitStop = Math.max(hitStop, 0.05 + mult*0.02);
+    save.kos = (save.kos || 0) + 1; writeSave();
+    /* the crown: knocking out the bountied toy pays a fat bonus */
+    if (victim === bounty) {
+      const bonus = BOUNTY_PTS * mult;
+      player.score += bonus; bumpScore();
+      popText(victim.x, 5.4, victim.z, 'BOUNTY DOWN!  +' + bonus, '#ffc72e', 46);
+      confetti.burst(victim.x, 3.2, victim.z, 60, 1.35); crowdCheer(1.2); sfxCheer(1.2);
+      flash = Math.min(1, flash + 0.4);
+      dropBounty(); bountyT = 6;
+    } else {
+      /* special-knockout bonuses: a shoving boost, or revenge for a KO you
+         took from this same toy earlier in the match */
+      let extra = 0, label = '';
+      if (by.boostT > 0) { extra += 75; label = 'BOOST KO!'; }
+      if (by.revengeOf === victim) { extra += 75; label = (label ? label + ' + ' : '') + 'REVENGE!'; by.revengeOf = null; }
+      if (extra) {
+        player.score += extra; bumpScore();
+        popText(victim.x, 4.5, victim.z, label + '  +' + extra, '#8ef0b6', 32);
+        sfxBeep(true);
+      }
+    }
   }
 }
 function bumpScore() {
@@ -3333,6 +3377,71 @@ function bumpScore() {
     el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
   }
 }
+/* ============================== BOUNTY ==============================
+   Every round drops a golden crown on whichever rival is doing the most
+   damage: KO the crowned toy and you get a fat bonus on top of the normal
+   KO points. The crown hops to a new head every 18 s (or as soon as its
+   owner splashes), so there is always a mini-goal on screen — the round
+   stops being "survive until the AI makes a mistake" and becomes a hunt. */
+const BOUNTY_PTS = 250;
+let bounty = null, bountyT = 6, bountyPulse = 0;
+function bountyTex() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const g = cv.getContext('2d');
+  g.translate(64, 76); g.lineJoin = 'round';
+  const path = () => { g.beginPath();
+    g.moveTo(-44, 24); g.lineTo(-52, -30); g.lineTo(-24, -6); g.lineTo(0, -42);
+    g.lineTo(24, -6); g.lineTo(52, -30); g.lineTo(44, 24); g.closePath(); };
+  path(); g.lineWidth = 14; g.strokeStyle = '#2b2118'; g.stroke();
+  const grad = g.createLinearGradient(0, -42, 0, 24);
+  grad.addColorStop(0, '#ffe27a'); grad.addColorStop(1, '#f5a91d');
+  path(); g.fillStyle = grad; g.fill();
+  path(); g.lineWidth = 5; g.strokeStyle = '#c22b1e'; g.stroke();
+  g.fillStyle = '#ff5a4d';
+  for (const p of [[-44, 18], [0, 12], [44, 18]]) { g.beginPath(); g.arc(p[0], p[1], 7, 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+const bountyTag = new THREE.Sprite(new THREE.SpriteMaterial({ map: bountyTex(), transparent: true, depthTest: false, depthWrite: false }));
+bountyTag.scale.set(1.9, 1.9, 1); bountyTag.renderOrder = 19; bountyTag.visible = false; scene.add(bountyTag);
+const bountyChipEl = document.getElementById('bountyChip');
+function dropBounty() { bounty = null; bountyTag.visible = false; bountyChipEl.classList.remove('on'); }
+function pickBounty(quietFirst) {
+  const pool = cars.filter(c => c !== player && c.active && c.alive && !c.falling && !c.inSea);
+  if (!pool.length) { bounty = null; return; }
+  /* crown the most dangerous rival: knockouts first, round wins as tiebreak */
+  pool.sort((a, b) => (b.kos * 2 + b.wins) - (a.kos * 2 + a.wins) || b.score - a.score);
+  bounty = pool[0];
+  bountyT = 18; bountyPulse = 0.4;
+  bountyChipEl.innerHTML = '👑 bounty <b>' + bounty.name + '</b> <span class="val">· ko for +' + BOUNTY_PTS + '</span>';
+  bountyChipEl.classList.add('on');
+  bountyChipEl.classList.remove('bump'); void bountyChipEl.offsetWidth; bountyChipEl.classList.add('bump');
+  if (!quietFirst) { sfxBeep(true); ringPulse(bounty.x, bounty.z, 0xffc72e, 1.0, 4.4, 0.7); }
+}
+function updateBounty(dt) {
+  if (bounty) {
+    /* NB: a FALLING bounty keeps its crown until the KO is settled — dropping
+       it at the first wobble meant the killer never got the bonus */
+    if (!bounty.alive || bounty.inSea) { dropBounty(); if (bountyT <= 0) bountyT = 8; return; }
+    if (!bounty.falling) {
+      bountyT -= dt; bountyPulse -= dt;
+      if (bountyPulse <= 0) { bountyPulse = 1.15; ringPulse(bounty.x, bounty.z, 0xffc72e, 0.7, 3.2, 0.8); }
+      if (bountyT <= 0) pickBounty(false);
+    }
+  } else {
+    bountyT -= dt;
+    if (bountyT <= 0) pickBounty(true);
+  }
+}
+function updateBountyMarker(t) {
+  const on = bounty && bounty.alive && !bounty.inSea;
+  bountyTag.visible = !!on;
+  if (!on) return;
+  bountyTag.position.set(bounty.x, bounty.y + 3.55 * bounty.scl + Math.sin(t * 3.1) * 0.13, bounty.z);
+  const s = 1.5 * (1 + Math.sin(t * 5.2) * 0.07) * (bounty.falling ? 0.7 : 1);
+  bountyTag.scale.set(s, s, 1);
+}
+
 /* ============================== round flow ============================== */
 const bannerEl = document.getElementById('banner');
 const bannerT = document.getElementById('bannerT'), bannerS = document.getElementById('bannerS');
@@ -3382,6 +3491,8 @@ function beginRound(n) {
   slowMo = 0; hitStop = 0; camFollow = null; camFollowT = 0; centreT = -1; centreShown = -1; sudden = false;
   ROUND_R = CUPS[cupIdx].radii.slice();
   setCars(CUPS[cupIdx]);
+  dropBounty(); bountyT = 6;
+  for (const c of cars) c.revengeOf = null;
   SINK_AT = CUPS[cupIdx].sinkAt; SINK_MIN = 3.4;
   const to = ROUND_R[Math.min(n-1, ROUND_R.length-1)];
   arena.from = arena.r; arena.to = to; arena.t = 0; arena.dur = 1.7;
@@ -3412,7 +3523,8 @@ function onCarDown(c) {
   if (state !== 'play' && state !== 'menu') return;  /* dying mid-intro / mid-result is ignored */
   if (mode === 'attack') {
     const ab = c.lastHit && c.lastHit.alive ? c.lastHit : null;
-    if (ab && ab !== c) { ab.kos++; awardKO(ab, c); updateHudCards(); }
+    if (ab && ab !== c) { ab.kos++; c.revengeOf = ab; awardKO(ab, c); updateHudCards(); }
+    if (c === bounty && ab !== player) { dropBounty(); if (bountyT <= 0) bountyT = 4; }
     if (c === player) {
       player.lives--;
       updateHudCards(); sfxLose();
@@ -3427,6 +3539,7 @@ function onCarDown(c) {
   const by = c.lastHit && c.lastHit.alive ? c.lastHit : null;
   if (by && by !== c) {
     by.kos++;
+    c.revengeOf = by;                 /* the victim wants this toy back */
     awardKO(by, c);
     if (by.kos === 2) { banner('DOUBLE TROUBLE!', by.name + ' has two knockouts', 1.6); crowdCheer(0.9); }
     else if (by.kos >= 3) { banner('RAMPAGE!', by.name + ' has ' + by.kos + ' knockouts', 1.6); crowdCheer(1.1); }
@@ -3436,6 +3549,8 @@ function onCarDown(c) {
   popText(c.x, 4.2, c.z, 'KO!', '#ff5a4d', 52);
   if (by && by !== player) toast(by.name + ' knocked out ' + c.name, 1.6);
   else if (by === player) toast('you knocked out ' + c.name + '!', 1.6);
+  /* someone else got to the crowned toy: the hunt moves on */
+  if (c === bounty && by !== player) { dropBounty(); if (bountyT <= 0) bountyT = 8; }
   updateHudCards();
   const alive = cars.filter(k => k.alive);
   if (alive.length <= 1) { endRound(alive[0] || null, c); return; }
@@ -3488,6 +3603,7 @@ function beginSuddenDeath() {
      radius, so a shrinking intro would drop them on the lip at the whistle */
   arena.from = 7.6; arena.to = 7.6; arena.t = 0; arena.dur = 1.2;
   clearPowers(); powTimer = 2.5;
+  dropBounty(); bountyT = 3;
   resetCars(7.6);
   /* hz 3, NOT 4: bar + posts + oil is already chaos on a floor this small —
      adding the beach ball and two launch pads on top made it noise, not a fight */
@@ -3547,6 +3663,8 @@ function beginAttack() {
   ROUND_R = [9.2, 9.2];
   SINK_AT = 1e9; SINK_MIN = 9.2;
   clearPowers(); powTimer = 3;
+  dropBounty(); bountyT = 4;
+  for (const c of cars) c.revengeOf = null;
   resetCars(9.2);
   setupHazards(3, 9.2, 3);
   document.getElementById('roundNo').innerHTML = '0:60';
@@ -3612,6 +3730,41 @@ function buildRoster(el) {
 }
 buildRoster(document.getElementById('roster'));
 
+/* ---------- unlockable toy skins ----------
+   Four extra paints behind the trophy shelf. A reason to keep replaying cups
+   even after the cup itself is won, and it is YOUR car that changes. */
+const SKINS = [
+  { name:'tomato',    hex:0xff5a4d, stars:0 },
+  { name:'grape',     hex:0x9d5cff, stars:3 },
+  { name:'bubblegum', hex:0xff4fa3, stars:6 },
+  { name:'turquoise', hex:0x17d3c0, stars:10 },
+  { name:'midnight',  hex:0x59618f, stars:15 }
+];
+const skinsEl = document.getElementById('skins');
+function skinUnlocked(s) { return UNLOCK_ALL || totalStars() >= s.stars; }
+function buildSkins() {
+  skinsEl.innerHTML = SKINS.map((s, i) =>
+    '<div class="skin' + (i === save.skin ? ' sel' : '') + (skinUnlocked(s) ? '' : ' lock') + '" data-i="' + i + '"' +
+    ' style="background:#' + new THREE.Color(s.hex).getHexString() + '">' +
+    (skinUnlocked(s) ? '' : '<span class="lk">🔒' + s.stars + '★</span>') + '</div>').join('');
+  [...skinsEl.children].forEach(el => el.addEventListener('click', () => {
+    const i = +el.dataset.i, s = SKINS[i];
+    if (!skinUnlocked(s)) { toast('earn ' + s.stars + '★ to unlock the ' + s.name + ' paint', 1.7); sfxLose(); return; }
+    save.skin = i; writeSave(); applySkin(s.hex); sfxBeep(true); buildSkins();
+  }));
+}
+function applySkin(hex) {
+  if (player.hex === hex) return;
+  scene.remove(player.m.root);
+  const m = buildCar(hex, player.role);
+  scene.add(m.root);
+  player.m = m; player.hex = hex;
+  updateHudCards();
+  buildRoster(document.getElementById('roster'));
+}
+buildSkins();
+if (save.skin > 0 && SKINS[save.skin] && skinUnlocked(SKINS[save.skin])) applySkin(SKINS[save.skin].hex);
+
 /* ---------- cup select ---------- */
 const cupsEl = document.getElementById('cups');
 function starStr(n) { return '<b>' + '★'.repeat(n) + '</b>' + '<i>' + '★'.repeat(3-n) + '</i>'; }
@@ -3634,6 +3787,8 @@ function buildCups() {
 }
 function refreshStars() {
   document.getElementById('stars').innerHTML = 'trophy shelf: <b>' + totalStars() + '</b> / ' + (CUPS.length*3) + ' ★' +
+    (save.hi ? '  ·  best <b>' + save.hi + '</b>' : '') +
+    (save.kos ? '  ·  <b>' + save.kos + '</b> ko' + (save.kos === 1 ? '' : 's') + ' thrown' : '') +
     (UNLOCK_ALL ? '  ·  all cups open' : '');
 }
 buildCups();
@@ -3647,6 +3802,8 @@ function showEndScreen() {
       ' into the sea with ' + Math.max(0, player.lives) + ' live' + (Math.max(0,player.lives) === 1 ? '' : 's') + ' to spare.';
     document.getElementById('keys').style.display = 'none';
     document.getElementById('roster').style.display = 'none';
+    document.getElementById('skins').style.display = 'none';
+    document.getElementById('skinLabel').style.display = 'none';
     document.getElementById('cups').style.display = 'none';
     document.getElementById('cupLabel').style.display = 'none';
     document.getElementById('stars').style.display = 'none';
@@ -3676,6 +3833,8 @@ function showEndScreen() {
     : matchWinner.name + ' was the last one rolling. Run it back?';
   document.getElementById('keys').style.display = 'none';
   document.getElementById('roster').style.display = 'none';
+  document.getElementById('skins').style.display = 'none';
+  document.getElementById('skinLabel').style.display = 'none';
   document.getElementById('cups').style.display = 'none';
   document.getElementById('cupLabel').style.display = 'none';
   document.getElementById('stars').style.display = 'none';
@@ -3785,6 +3944,10 @@ function showMenu() {
   document.getElementById('keys').style.display = '';
   document.getElementById('roster').style.display = '';
   document.getElementById('modeRow').style.display = '';
+  document.getElementById('skins').style.display = '';
+  document.getElementById('skinLabel').style.display = '';
+  dropBounty(); bountyT = 6;
+  buildSkins();
   document.getElementById('ttl').innerHTML = 'BUMPER <em>BRAWL</em>';
   document.getElementById('sub').textContent = 'Shove the other three toy cars into the sea — last car rolling wins the round!';
   document.getElementById('starTxt').textContent = totalStars();
@@ -4586,6 +4749,14 @@ function updateCamera(dt, raw) {
   /* the menu sheet sits on the left, so push the arena to the right of frame */
   const wantOff = state === 'menu' && innerWidth > 1100 ? -innerWidth*0.17 : 0;
   camViewOff = lerp(camViewOff, wantOff, 1 - Math.exp(-3.5*raw));
+  if (/fitdbg/i.test(location.hash) && Math.floor(stateT*2) !== window.__fitLast) {
+    window.__fitLast = Math.floor(stateT*2);
+    const _dv = new THREE.Vector3(); let mx = 0, my = 0; const hg = arena.r + 1.55;
+    for (let i = 0; i < 28; i++) { const a = i/28*6.283;
+      _dv.set(Math.cos(a)*hg, 0.15, Math.sin(a)*hg).project(camera);
+      mx = Math.max(mx, Math.abs(_dv.x)); my = Math.max(my, Math.abs(_dv.y)); }
+    console.warn('FITDBG ndc', mx.toFixed(2), my.toFixed(2), 'cam', camera.position.toArray().map(n => n.toFixed(1)).join(','), 'fov', camera.fov.toFixed(1), 'R', arena.r.toFixed(1));
+  }
   if (Math.abs(camViewOff) > 0.5) {
     camera.setViewOffset(innerWidth, innerHeight, camViewOff, 0, innerWidth, innerHeight);
     viewOffOn = true;
@@ -4709,6 +4880,8 @@ function frame() {
     updateCarVisual(c, dt);
   }
   updateYouMarker(time);
+  updateBountyMarker(time);
+  if (state === 'play' && !attract) updateBounty(dt);
   if (drive || attract) {
     collideCars(dt); collidePosts(dt); magnetForces(dt);
     updateBall(dt, arena.r); updatePads(dt, arena.r);
@@ -4829,6 +5002,14 @@ showMenu();
   const hr = /round([0-9])/i.exec(location.hash || '');
   if (/play/i.test(location.hash) || hr) { startMatch(); if (hr) beginRound(clamp(+hr[1], 1, MAX_ROUNDS + 1)); }
   if (/\bsd\b/i.test(location.hash)) { startMatch(); for (const c of cars) c.wins = 2; beginSuddenDeath(); }
+  /* #bkd: QA — keep splashing the crowned toy so the bounty reward can be shot */
+  if (/\bbkd\b/i.test(location.hash)) setInterval(() => {
+    if (bounty && !bounty.falling) window.__game.kill = cars.indexOf(bounty);
+    /* keep the idle test player away from the lip so the round keeps going */
+    if (state === 'play' && player.alive && Math.hypot(player.x, player.z) > 2.5) {
+      player.x *= 0.4; player.z *= 0.4; player.vx = player.vz = 0;
+    }
+  }, 900);
   /* #end / #lose jump straight to the match-end panel (screenshots / QA) */
   if (/\bend\b/i.test(location.hash) || /\blose\b/i.test(location.hash)) {
     startMatch();
@@ -4857,7 +5038,8 @@ window.__st = {
   get cup() { return CUPS[cupIdx].name; }, get stars() { return totalStars(); },
   get cars() { return cars.map(c => [rnd1(c.x), rnd1(c.z), c.alive ? 1 : 0]); },
   get cam() { return [rnd1(camera.position.x), rnd1(camera.position.y), rnd1(camera.position.z), camera.fov]; },
-  get dbgD() { window.__dbgD = 1; return 1; }
+  get dbgD() { window.__dbgD = 1; return 1; },
+  get bounty() { return bounty ? bounty.name : '-'; }
 };
 window.__game = { cars, arena, camera, scene, beginRound, startMatch, showMenu, CUPS, THREE, seaMat,
   ar(){ return seaMat.uniforms.ar.value; },
