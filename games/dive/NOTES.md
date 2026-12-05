@@ -2,96 +2,88 @@
 
 ## Pitch
 You ARE the falling object. Rocket-kid freefall down a column of sky: thread gates for combo
-multipliers (PERFECT = dead centre = 2x, and 5 in a row = free OVERDRIVE), BURN the jet pack for
-2x points, grab coins to refill the jet, ride updrafts, dodge crows / storms / whirlwinds /
-hunter drones / laser sweeps, pop the chute (SHIFT flares), stick the bullseye on the beacon pad.
-13 drops + SKY RUN (endless) + CHAIN. 1-3 stars + S/A/B/C rank + GOLD/SILVER/BRONZE score medal,
+multipliers (PERFECT = dead centre = 2x, 5 in a row = free OVERDRIVE), BURN the jet pack for 2x
+points, grab coins to refill the jet, ride updrafts, dodge crows / storms / whirlwinds / drones /
+lasers, pop the chute (SHIFT flares), stick the bullseye on the beacon pad.
+13 drops + SKY RUN (endless) + CHAIN. 1-3 stars + S/A/B/C rank + GOLD/SILVER/BRONZE medal,
 4 suits, endless top-3 leaderboard, `#all` unlocks all.
 
-## Round 11 — focus was BUGS, CONTROLS, CAMERA AND GAME FEEL
+## Round 12 — focus was ART DIRECTION. The ground rewrite is the round.
 
-### The 10 worst things I saw
-1. **A DARK-RED SLAB CRASHED THROUGH THE WIN CINEMATIC IN EVERY TEST RUN.** Root cause found:
-   `barn`/`roof` were allocated for 52 instances but only 40 got matrices, and `bale` for 90 with
-   16. Un-written instances keep an IDENTITY matrix, so 12 white boxes + 12 red roof prisms + 74
-   hay bales were stacked at the WORLD ORIGIN — and the pad is placed within 72 m of the origin.
-   Five rounds of "something broken near the landing" was this one line.
-2. **THE HERO HAD NO FACE.** The visor sat at z=.16 INSIDE a .55 helmet sphere that wrapped 81°
-   down from the crown. Eleven rounds and the character was a featureless egg from every angle.
-3. **NO SENSE OF SPEED AT ALL** (ten rounds). 3D line streaks failed five times (rain). At 400 m a
-   field does not move on screen, so the frame was a still image of a map.
-4. **THE CHUTE LANDING WAS ARITHMETICALLY IMPOSSIBLE WHEN YOU MISSED GATES.** 13.5 m/s over 74 m
-   = 5.5 s of glide, 26 m/s of chute authority = 143 m. A player who missed 5 gates ends the fall
-   150 m off the pad — a guaranteed crash with no way to recover.
-5. **THE COMBO CHIP SAT BOTTOM-CENTRE**, directly on the next gate and directly on the landing
-   reticle — exactly where the eye is.
-6. **THE LEFT HUD WAS A PILE OF SIX WIDGETS IN TWO STYLES**, including a bare jet bar with a stray
-   "JET PACK" pill hanging under it, and an OVERDRIVE chip printing the same number the combo
-   chip was already printing.
-7. **THE ALTITUDE COLUMN READ AS A STRIPED CANDY STICK**: a pale track with 29 grey ticks inside
-   it, so there was no visible FILL at all.
-8. **THE TOUCHDOWN POSE WAS `rotation.x = -1.3`** — the kid ended every drop lying face-down on
-   the pad like a bag of laundry. That was the last image of the game.
-9. **A CAMERA-FACING SHOCKWAVE RING WAS STILL PLANTED ON THE PAD AT LANDING** — the exact
-   "giant vertical rainbow hoop" round 9 thought it had removed.
-10. **CLOUDS SAT ON THE FIELDS.** The corridor-wisp and far-cloud loops had no altitude floor, so
-    low puffs landed on the grass as white lumps of debris in most review frames.
+### The 10 worst things in the frames I reviewed
+1. **THE GROUND WAS A CONFETTI QUILT.** 135 parcels from a 12-colour palette spanning near-black
+   brown to pale cream, every one with a hard dark hedgerow and 20 % black furrows. Not farmland —
+   maximum local contrast everywhere. Nine rounds had blamed fog, tiles and the camera. It was the art.
+2. **THERE WAS NO AERIAL PERSPECTIVE, AND I FOUND THE LINE.** `scene.fog.near = fogFar*.30` runs
+   every frame — 1300 m at 700 m altitude. Nothing the player can see took ANY haze, so the ground
+   2 km away and the ground at his feet had identical contrast. That expression is the mathematical
+   reason the game "looks like a map" for ten rounds. Editing `scene.fog` at the top of the file
+   does NOTHING: this line overwrites it. **Anyone touching fog must edit THIS line.**
+3. **THE UPDRAFT WAS A STACK OF WHITE HOOPS DOWN THE FALL CORRIDOR.** Round 6 noticed hoops read as
+   gates; the "thin ribbon" fix still left 4-5 white circles below the player, in a game about
+   flying through hoops. Plus an additive cyan cone that washed the green fields into mint jelly.
+4. **THE WIN CINEMATIC WAS A WALL OF CORAL RINGS WITH THE HERO'S ARM CLIPPED BY THE FRAME.** The rig
+   sat 6.5 m above the pad at 21 m out, skimming across a 22 m disc. The last image of the game was
+   not the character.
+5. **THE LANDING PAD WAS OFF SCREEN IN THE LAST EIGHT SECONDS.** At 46 m altitude the pad is 13 m
+   away and 46 m BELOW the aim point, so it fell under the bottom edge. The finale's subject was a chevron.
+6. **THE COMBO CHIP WAS A 380x44 SLAB OF FULL-SATURATION ORANGE** parked bottom-left over the play
+   area for most of a drop — the brightest object in the frame, reading as an alarm.
+7. **THE OFF-LINE WARNING WAS A PULSING ORANGE SIREN** that fired in the first second of every drop.
+8. **THE LEFT HUD WAS FIVE BOXES IN FOUR STYLES** — gates chip, hearts pill, coin pill, misses box,
+   jet box; none of the same width or alignment.
+9. **THE SPEED STREAKS WERE HARD-EDGED WHITE LINES** from 36 % of the frame radius outward: over
+   blue sky they read as cracks in the screen.
+10. **BALLOONS WERE DARK EGGS**, and one cream balloon against cloud left only its brown basket
+    floating in the sky. The wind turbines were 12 px white pins with red dots = litter.
 
 ### What I changed
-- **`barn.count=40; roof.count=40; bale.count=16`** — the origin slab is gone for good.
-- **FACE.** Helmet theta 1.42 → 1.08, visor pushed to z=.30 and made to protrude, plus two
-  catchlights. The character finally reads as a character at 30 m.
-- **SPEED WARP OVERLAY (new).** A half-res 2D canvas of 30 screen-space radial streaks anchored to
-  the FRAME EDGES only (the middle third is always clear), alpha driven live by fall speed, boost
-  and overdrive, off entirely under the chute. It is not the failed 3D line streaks: it cannot be
-  mistaken for weather because it never covers the middle of the frame.
-- **CAMERA 41 m → 33 m back, 13 → 11 up** (same 19° look-down, so the aim mapping and gate
-  framing are untouched). The hero is ~25 % bigger and the fields foreshorten more.
-- **CHUTE 13.5 → 9.6 m/s (6.6 flaring), chute authority x.85 → x1.02 (flare x1.45).** ~220 m of
-  glide: still a fight, always winnable. The canopy is no longer slower than freefall steering.
-- **LANDING CINEMATIC REBUILT.** It orbited 360° and spent most of the shot looking at the jet
-  pack; it now sways ±40° in FRONT of him (+Z — the visor side; -Z is the pack, which is what the
-  chase cam shows all game), closer and lower, subject offset 9 → 5 so he is not at the frame
-  edge. New pose: upright, slight crouch, knees down, both arms up in a V (sign of the arm
-  rotation matters — see the code comment).
-- **`dustRing()` pool** — flat ground rings for anything that happens on the grass. The landing
-  shockwave uses it now instead of the camera-facing `shock()`, and `landWave` is half the size
-  and half the opacity (it used to wash out the bottom half of the win frame).
-- **HUD.** Combo chip → bottom-left above the hint. Jet pack is now a real chip (label row + %
-  readout + meter) matching the instrument language. OVERDRIVE chip deleted (duplicate).
-  Altitude column: dark track, hot gold fill with a glow, faint mint gate ticks that light up.
-- **Miss budget 11 → 6** (was 9 → 5). Measured: the follow-bot blew 4 misses in the first 7 s of
-  drop 10 on a budget of 5. A budget that evaporates before you read the HUD is a wall.
-- **Path line opacity .8 → .22, dots bigger.** The 1 px line was the most "glitch" thing in the
-  frame — a hard pale scratch running through every gate.
-- **Level select shows the medal** you earned as a gold/silver/bronze dot next to the stars.
-- **Bloom tested and rejected.** The composer had been wired up for eight rounds and
-  `renderer.render` was called directly, so it had NEVER run. I switched it on to check: the whole
-  frame turned into a white smear, because this is a sunlit cartoon whose sky is already above the
-  bloom threshold. Left off on purpose, documented in the code.
+- **GROUND REWRITE (`fieldTexture`).** 2048 px, 72 BIG parcels instead of 135 small ones, one
+  palette inside a narrow value band (hue does the work, not lightness), jittered superellipse
+  outlines instead of rounded rects, hedgerows on 45 % of fields only, furrows on 50 %, baked fine
+  grain, a muted teal river instead of the blue plastic pipe, softer woodland.
+- **AERIAL PERSPECTIVE FIXED** (see #2): `near = altitude*.72` (the ground under you must stay
+  crisp), `far = 2650+alt*1.7`. The world finally has a foreground, a middle and a back, and the
+  ground dissolves into the hills instead of running to a hard edge.
+- **UPDRAFT IS NOW AIR.** 11 soft additive puffs streaming UP a 26 m shaft, fading at the top; the
+  tori are gone. It cannot be mistaken for a gate at any distance.
+- **LANDING CINEMATIC** is a 3/4 hero shot at 31 m out / 15 m up: whole pad, beacons, confetti and
+  the hero's face and V-arms in frame.
+- **CHUTE CAMERA SINKS WITH THE PLAYER** (`lowK`): below 160 m the aim point drops toward the pad,
+  so the landing site climbs into the bottom third while the horizon stays up top.
+- **CANOPY REBUILT**: 10 gores with seams and a crown-to-skirt value ramp, a fabric hem torus, a top
+  vent, and a squashed (1.12,.78,1.12) profile — a parachute, not a beach ball.
+- **HUD**: hearts + coins + misses are ONE 214 px instrument strip with hairline dividers, the same
+  width as the gates chip above it, and the jet chip lines up under it. Combo is now a small dark
+  glass readout (caption over a big number). The warning is a dark chip with a coral dot.
+- **SPEED STREAKS** are tapered gradient strokes, warm, thinner, pushed out to the outer 52 %.
+- **CLOUDS**: 84 big puffs (26-60 m) instead of 132 popcorn-sized ones; the near wisps moved out to
+  r>300 so they stop sitting on the fields. Cloud shade colour deepened for form.
+- **BALLOONS**: near-white gore texture with seam lines only (the old grey gore was MULTIPLIED by the
+  instance colour, darkening half of every balloon), an emissive lift, and every palette entry is
+  saturated enough to survive a white cloud behind it.
+- **TURBINES**: 7 tall ones at 760-1380 m instead of 11 short ones that read as litter.
 
 ### Still weak (start the next round here)
-- **I STILL HAVE NOT FIXED "IT LOOKS LIKE A MAP" AT THE ROOT.** The streaks and the closer camera
-  help a lot, but the ground is still one huge sharp patchwork to the horizon. The real fix is
-  probably aerial perspective that BITES below 800 m (fog near at ~.30 of far is too far away)
-  plus fewer, larger field parcels near the drop. Nobody has had the nerve to touch the ground
-  texture in five rounds.
-- **THE NEXT GATE IS OFTEN OFF SCREEN.** Gates are 25 m apart and the rig is 33 m back, so a gate
-  25 m straight down sits near the bottom edge and a lateral offset puts it out of frame entirely.
-  The coral edge arrow covers it, but the frame should show the line.
-- **THE CHUTE PHASE IS STILL THE WEAKEST 8 SECONDS.** It is now winnable and has the flare verb,
-  but there is nothing to LOOK at: no ground features to line up against, and the pad is a small
-  disc 150 m away with a chevron.
-- **DRONE, LASER AND WHIRLWIND VFX ARE UNCHANGED** (round 8/9 leftovers).
-- **NO AUDIO VERIFICATION AT ALL.** Eleven rounds; headless Chrome cannot hear it.
-- **NO TOUCH TESTING**, and no narrow-viewport pass since round 8.
-- **CHAIN AND SKY RUN ARE STILL UNTESTED.**
-- **THE DIFFICULTY NUMBERS ARE STILL GUESSES.** The follow-bot is not a human; it threads 29/29 on
-  drop 1 and blows the miss budget on drop 10. The truth is somewhere between and I cannot see it.
+- **THE FAR GROUND IS STILL A PALE WASH NEAR THE HORIZON.** The haze ramp works, but the last 400 m
+  before the hills go almost white-yellow and the ridge rings read as flat paper cut-outs sitting on
+  top of it. The ridge colours need to sit IN the haze.
+- **CLOSE-UP PROPS ARE STILL WEAK.** At 40 m the barns are 4x2.7x5.5 m boxes that read as red
+  confetti, the conifers are single cones, and the pad's "mown clearing" is a pale halo on the grass.
+- **THE MENU CARD IS UNCHANGED SINCE ROUND 8** and is now the plainest thing in the game: a cream
+  rectangle. The in-game art has moved far past it.
+- **THE GATE RINGS ARE FLAT MATTE PLASTIC.** No inner glow, no depth cue between the "next" gate and
+  the ones behind it.
+- **NO ATMOSPHERIC LAYER.** The sky is a clean gradient with nothing in it above 900 m; late drops
+  are still mostly empty blue. No god rays, no contrails.
+- **DRONE, LASER AND WHIRLWIND VFX ARE UNCHANGED** (round 8/9 leftovers) and are now the weakest
+  objects in an otherwise rebuilt world.
+- **NO AUDIO VERIFICATION AT ALL.** Twelve rounds; headless Chrome cannot hear it.
+- **NO TOUCH TESTING**, no narrow-viewport pass since round 8. **CHAIN AND SKY RUN UNTESTED.**
+- **THE DIFFICULTY NUMBERS ARE STILL GUESSES.** The follow-bot threads 29/29 on drop 1.
 
 Old rounds, still true: `shock()` is camera-facing and must NOT be used for anything on the ground
-(use `dustRing`); the camera rig must stay a shallow-ish look-down or the gates leave the frame;
-the menu backdrop is a low orbit looking up the column and must not go back to looking down; the
-OFF-LINE warning must stay driven by the aim point and must not fire before the 1.6 s grace; the
-ground texture and far hills are done — do not "improve" the palette again; keep `window.__dbg()`
-(follow bot needs `nscr`, `pad`, `chute`, `ended`).
+(use `dustRing`); the camera rig must stay a shallow-ish look-down or the gates leave the frame; the
+menu backdrop is a low orbit looking up the column; the OFF-LINE warning must stay driven by the aim
+point and must not fire before the 1.6 s grace; bloom is wired up but deliberately OFF (white smear);
+keep `window.__dbg()` (the follow bot needs `nscr`, `pad`, `chute`, `ended`).
