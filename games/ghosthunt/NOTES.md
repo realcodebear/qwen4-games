@@ -7,7 +7,7 @@ per-floor CURSES, an interactive SEANCE TABLE, an endless Vigil, combos, bountie
 RELOADS, an S/A/B/C rank per floor, 3 hearts, 1-3 stars per floor, best scores saved. `#all`
 opens every floor.
 
-## Rounds 0-19 (summary)
+## Rounds 0-20 (summary)
 - **R0-R2** WASD + drag-look + click-snap, seeded floors, particle pool, Web Audio, level select
   with stars/locks, `#all`; pointer lock, sprint, spirit sense, pause; art pass, viewfinder HUD.
 - **R3-R5** species table + per-floor `mix`, endless Vigil waves; readability + juice + goals;
@@ -24,79 +24,84 @@ opens every floor.
   lathes, brass player chrome, edge markers clamped to a HUD-safe rect.
 - **R18** SCREECH + VEIL species, FLOOR 11 THE SEANCE ROOM, the interactive SEANCE TABLE, the
   gauntleted hand on the lamp, wisp hands, level-grid swatches.
-- **R19** PACING: the floor is played in BATCHES of 6 with a staged release, progress is counted
-  in CAPTURES (no more soft-lock), ONE message lane, bounties inside the floor plaque, real
-  thrown furniture, point-size clamp, wave rank for the Vigil.
-- **R20** full-playthrough polish: the `.pol` class collision that painted white cards over the
-  game for six rounds; the moon fill flattened every floor; a real VALUE pass on the wisp shader;
-  the thrown furniture blown out to white; the gauntlet black wedge; the curse banner printing
-  through the floor plaque; the guard band now names the bearing; floor clutter darkened; the
-  house no longer wakes at 3 s on the small floors.
+- **R19** PACING: batches of 6, progress in CAPTURES, one message lane, real thrown furniture,
+  point-size clamp, wave rank for the Vigil.
+- **R20** the `.pol` CSS collision (white cards over the game for six rounds), the flattened moon
+  fill, a real VALUE pass on the wisp shader, blown-out furniture, the black gauntlet wedge, the
+  curse banner over the floor plaque, floor clutter darkened.
 
-## Round 21 — bugs, controls, camera and game feel (this round)
-Focus: make the first ten seconds responsive and non-janky. Played start-to-finish with real
-input (HUNT -> walk -> drag-look -> snap -> Q -> P), floors 1/5/8/11, win and lose cards.
+## Round 21 — bugs, controls, camera and game feel
+Responsive-first pass. Found the real cause of the "glowing balloon wisp" that 20 rounds had
+missed: the rim peaked at **2.44x** the rim colour on a body with a **.34 alpha floor** — brighter
+than the room and see-through in the middle. Dark-core pass (cloth x.58, `pow(f,3.2)` rim, alpha
+floor .58), aura shell .55 -> .22, score-float collision resolver, combo moved off the score
+lane, sense callout lane raised, lock bracket re-aimed to the middle of the silhouette, objective
+bar widened, capture bursts shrunk, menu condensed to four species.
+
+## Round 22 — ART DIRECTION (this round)
+Focus: nothing may look placeholder, flat or debug-like. Played with real input on floor 1
+(menu, walk, look, snap, sense, capture, floor grid) and reviewed eight PNGs as a harsh reviewer.
 
 ### The ten problems I could see, and what I did
-1. **THE WISP WAS STILL A GLOWING BALLOON — the top complaint for 21 rounds, and I finally found
-   the real cause.** Every previous round treated it as a *rim light* problem and kept cranking
-   the rim. Measured in GHOST_FS: `uRim * (rim*(.34+.30*near) + pow(rim,3)*(.85+.95*near))` peaks
-   at **2.44 x the rim colour** at the silhouette, on a body whose alpha floor was **.34** — so
-   the middle of the figure was see-through and the candlelit room showed straight through it,
-   while the edge was 2.4x brighter than anything else in the room. Add the additive aura shell
-   (alpha .55) and bloom on top and you get a filled glowing disc. **Fixed with a DARK-CORE
-   pass:** the cloth is multiplied to .58, the rim becomes `pow(f,3.2)` + a `pow(f,8)` hairline
-   (peak ~0.62 instead of 2.44), the ambient `uColor` lift drops from .09 to .035, and the alpha
-   floor rises to .58 far / .34 near so the body has a real core and OCCLUDES the room. A wisp at
-   7 m is now a dark hooded figure with amber eyes instead of a lamp with a hat on it.
-2. **THE ADDITIVE AURA SHELL WAS THE SECOND HALF OF THE BALLOON.** Same diagnosis: a soft
-   fresnel disc drawn *over* the whole figure at .55. Now .22 and it only exists past 2.4 m.
-3. **POINT-BLANK WAS STILL A PALE SHEET.** The dissolve started at 1.85 m, which is already
-   inside the figure. Now `smoothstep(.5,1.55,vDist)` plus a further 30% alpha cut under 3 m —
-   at 2.4 m a wisp is a threat you snap, not a bedsheet over the lens.
-4. **THE SCORE FLOATS PRINTED THROUGH EACH OTHER.** R20's collision resolver *clamped* the lines
-   into a band, and three texts clamped to the same limit landed on the same pixel —
-   "BOUNTY · CHAIN x2" was printed straight over "+100" on every chain bounty. **Fixed:** the
-   bounty toast left `floatText` entirely and got its own pinned brass line under the floor
-   plaque, and the score lane now resolves collisions FIRST (push down 50 px per clash, 240 px
-   horizontal test) and only clamps as a last resort, pushing sideways instead of into a
-   neighbour. Four stacked captures now read as four clean lines.
-5. **THE COMBO READOUT SAT ON TOP OF THE SCORE STACK.** `#combo` was pinned at +66 px from
-   centre, exactly where "+300 x3" ends. Moved to +168 px / +96 px, clear of the lane.
-6. **"SPIRIT SENSE" WAS UNREADABLE UNDER THE CURSE BANNER.** `floatText` clamped to y=168 and the
-   banner occupies y=100..190, so the sense callout printed through "veils fold away twice as
-   fast". The lane minimum is now 236, or 322 while a banner is up.
-7. **THE LOCK BRACKET WRAPPED THE WRONG PART OF THE FIGURE.** `ghostAim` returned `y + 1.0` and
-   the box was 2.45 m at .92 scale, so at 5 m the bracket sat across the wisp's chest with the
-   hood above the top corner — the marker read as decoration, not a lock. Aim point is now
-   y + 1.24 (the middle of the visible silhouette) and the box is 2.95 m, uncapped down-scale.
-8. **THE TOP OBJECTIVE BAR WRAPPED INTO A CRAMPED TWO-LINE BLOCK** at 39vw on the 14-wisp floors,
-   squeezing "CAPTURE ALL 14 WISPS · NEW: LEECH · MIRRORS LIE · SWORN: ONE FLASH, BOTH" against
-   the floor plaque and the hearts. Widened to 40vw with a taller leading.
-9. **THE CAPTURE BURST LITTERED THE ROOM WITH BIG SQUARE STAR SPRITES** that stayed on screen for
-   a second and read as debris (the R0 lesson about `THREE.Points` again). Sizes and lifetimes
-   cut so a capture is a flash at the wisp, not confetti across the floor.
-10. **THE MENU IS A WALL OF TEXT.** 13 species chips + how-to + reloads fill the screen before
-    you play; the first thing a new player sees is a spec sheet. Condensed to the four species
-    that actually appear on floor 1-3 with a "13 species" line.
+1. **A wisp at 1.4 m was a pale glass DOME over the entire lens with two cartoon headlights.**
+   R21 started the dissolve at 1.55 m — *inside* the figure, so a point-blank wisp was still 86%
+   opaque and 1.9 m tall at arm's length. The robe now fades `smoothstep(1.30, 3.05, dist)`, the
+   aura shell `1.5 -> 3.4`, the cowl got a `vDist` fade of its own, the eyes/eye-glow sprites and
+   the cowl brim fade out with `clamp((dist-1.55)/1.5)`. A wisp inside your personal space is now
+   a shove and a heartbeat, not a bedsheet. THEN IT CAME BACK AND I FOUND THE REAL CULPRIT: the
+   SPIRIT-SENSE halo — a 2.5-4 m additive sprite with `depthTest:false` — is never range-clamped,
+   so with Q up it painted a pale disc over half the frame at any distance. It is gated by
+   `clamp((dist-1.9)/1.9)` now, along with its scale.
+2. **The cloth rendered as a woven PLAID SWATCH.** `sin(vAng*9)` folds crossed with a
+   `sin(vY*20)` horizontal band = a grid, and with fresnel on top it looked like a checked shirt.
+   Folds are now 6 soft lobes at low contrast, the drape band is `.94 +- .06` at a third of the
+   frequency, and the vertical striations are half as deep. It reads as drapery, not fabric swatch.
+3. **THE SILHOUETTE WAS A BOTTLE.** The notes had said "fins, not sleeves" for three rounds and
+   nobody had added arms. There are now real hanging sleeves (a shared lathe: shoulder joint ->
+   tapered arm -> bell cuff) placed at **x +-0.485, i.e. OUTSIDE the 0.43-wide mantle** — the
+   first attempt was buried inside the cloak and changed nothing — plus a cowl BRIM (half-torus)
+   jutting over the face so the head has a shadow line instead of a smooth alien dome.
+4. **The lamp view-model was the darkest object in the game.** Every `shade()` ramp started at
+   `#05060a`-`#140e05`, so in a candlelit hall the thing you are holding was a black pipe. All
+   five ramps lifted a stop and a half; the blued steel is a dark BRONZE now (full blue read as
+   plumbing), and the .255 m coat sleeve that crossed the whole bottom-right corner is a .15 m cuff
+   that exits the frame.
+5. **THE MIDDLE OF EVERY HALL WAS A HARD BLACK BAND.** At moon-fill .46/.15 every partition,
+   pillar and chair back between the torch pool and the far wall rendered as a solid bar of
+   nothing, splitting the frame into lit floor / black stripe / dark ceiling. The key is .66/.26
+   and every partition carries a wall-tinted emissive, so the middle distance reads as
+   silhouettes with an edge.
+6. **The ceiling was a black plane and the top third of the frame was void.** Plaster emissive
+   .085 -> .19; the beams and the crown moulding now read against it.
+7. **The floor turned into a flat LAVENDER sheet** once the moon key came back up (exactly the
+   R20 failure mode). Boards are a stop darker and roughness .46 -> .62, so the cool light is a
+   sheen on wax instead of a purple carpet.
+8. **The captured polaroids were the brightest pixels in the frame** — two #e9e2d2 white ID cards
+   parked in the corner. Aged sepia with a brass edge, 52x66 -> 46x60.
+9. **The objective — the one thing you must always know — was smaller than the bounty list.**
+   12 px muted tan -> 14 px #f6e6bd, brighter border, more padding, a little more tracking.
+10. **Four white "pearls" floated around each wisp.** The R22 sleeve hands were first built as
+    bright basic spheres and read as floating beads at 15 m; they now use the robe shader.
 
 ### Verified this round
-Zero console errors on: the menu, the floor grid, a REAL-INPUT run of floor 1 (click HUNT, hold
-W, drag-look, click-snap, Q, P), floors 5 / 8 / 11, spirit sense on a 14-wisp floor, three
-poltergeists in the air, the win card (S, 3 stars) and the lose card.
+Zero console errors on: the menu, the floor grid with `#all`, and four real-input runs of floor 1
+(HUNT -> W -> drag-look -> snap -> capture -> bounty banner -> combo), plus a point-blank wisp.
 
 ## Still weak (start the next round here)
-- **THE WISP SILHOUETTE IS STILL A DOME ON A CONE.** The value problem is finally fixed, but the
-  SHAPE is not: the hood is a smooth dome and the mantle reads as two flat translucent fins at
-  the shoulders. It needs a real cowl point, a neck gap and sleeves that hang, not fins.
-- **THE ROOM IS STILL A STAGE IN A VOID.** The ceiling is a black plane and the middle 20 m of
-  every floor is bare boards. Still the biggest ENVIRONMENT weakness after 21 rounds.
-- **THE HAND STILL READS AS AN OBJECT, NOT A HAND** — tubes on a stick, visible wrist joint.
+- **THE ROOM IS STILL A STAGE IN A VOID.** The ceiling and the middle distance are better, but
+  the far 20 m is still unlit architecture and the hall has no foreground framing (no doorway,
+  arch, banister or hanging sheet you ever walk *under*). Biggest remaining environment weakness.
+- **THE HAND STILL READS AS AN OBJECT** — better lit, but it is still tubes on a stick with a
+  visible wrist joint; no fingers wrapping the grip.
+- **THE WISP IS BETTER BUT STILL NOT GREAT UP CLOSE.** At 4-8 m the sleeves read; at 2-3 m the
+  body is a soft blob because the whole figure is dissolving. It needs a closer-range LOD, not a
+  fade.
 - **THE SEANCE TABLE HAS STILL NEVER BEEN SEEN IN PLAY** — no teleport hook to stand at it.
 - **SCREECH AND VEIL ARE STILL UNVERIFIED** visually (never saw a maw open or a veil fold).
-- **FLOOR 11 IS STILL SATURATED SICK GREEN**, flat on the right half; floors 5 and 11 share it.
-- **NO NEW REWARD STRUCTURE.** Stars gate three reloads and nothing else.
-- **AUDIO IS STILL ALL STINGS**; the procedural score has never been touched.
-- **THE DIFFICULTY CURVE IS STILL LINEAR IN COUNT** — "more of the same, slightly faster".
-- **THE POLTERGEIST THROW IS STILL HARD TO READ** — a purple smudge in the dark rather than a
-  chair flying at you.
+- **BLOWOUTS:** a flash-snap or a nearby chandelier still blooms to a white sun in the middle of
+  the frame; the bloom threshold needs to ride the exposure.
+- **FLOOR 11 IS STILL SATURATED SICK GREEN** and floors 5/11 share it.
+- **THE LEVEL-SELECT GRID IS A WALL OF TEXT** with an empty bottom half; the swatch bar is 4 px.
+- **NO NEW REWARD STRUCTURE** beyond three star-gated reloads; **AUDIO IS ALL STINGS** (the
+  procedural score has never been heard in a review); **THE DIFFICULTY CURVE IS STILL LINEAR IN
+  COUNT**; **THE POLTERGEIST THROW IS STILL HARD TO READ** in the dark.
