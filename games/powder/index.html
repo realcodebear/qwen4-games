@@ -81,7 +81,7 @@ html,body{margin:0;padding:0;overflow:hidden;background:#0d1626;font-family:'Ari
 #avaFill{height:100%;width:100%;background:linear-gradient(90deg,#ff3b1e,#ff9a3e);box-shadow:0 0 10px #ff6a3e}
 #avaD{color:#fff;font-size:13px;min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
 /* --- per-level idea banner --- */
-#objBar{position:absolute;bottom:74px;left:50%;transform:translateX(-50%);padding:8px 22px;border-radius:16px;
+#objBar{position:absolute;top:104px;left:50%;transform:translateX(-50%);padding:8px 22px;border-radius:16px;
  background:linear-gradient(180deg,rgba(255,214,90,.92),rgba(255,164,40,.9));color:#3a2200;font-size:14px;font-weight:bold;
  letter-spacing:1px;box-shadow:0 6px 22px rgba(4,10,24,.5);opacity:0;transition:opacity .4s;white-space:nowrap}
 /* --- blowing-snow proximity wash (avalanche) --- */
@@ -219,14 +219,17 @@ html,body{margin:0;padding:0;overflow:hidden;background:#0d1626;font-family:'Ari
 </div>
 <div id="msg"></div>
 <div class="screen" id="startScr">
-  <h1>PO<em>W</em>WDER</h1>
+  <h1>PO<em>W</em>DER</h1>
   <p style="font-size:20px;color:#ffd23e;margin:0">alpine snowboard trick run</p>
   <p style="font-size:19px">Carve down the mountain, pop off kickers and chain <b>spins, flips and grabs</b><br>through the slalom gates &mdash; reach the finish banner with points to spare.</p>
   <p style="margin:14px 0"><span class="kbd">&#8592;&#8594;</span>/<span class="kbd">A D</span> carve &nbsp; <span class="kbd">&#8593;</span>/<span class="kbd">W</span> tuck &nbsp; <span class="kbd">SPACE</span> hold = charge ollie<br>
   in the air: <span class="kbd">&#8592;&#8594;</span> spin &nbsp; <span class="kbd">&#8593;&#8595;</span> flip &nbsp; <span class="kbd">SHIFT</span> grab &nbsp; <span class="kbd">R</span> restart</p>
   <p style="color:#9fc4ff">Land square = points &amp; chain. Eat snow = &minus;4 s. Miss a gate and the chain dies.</p>
   <div id="startCareer"></div>
-  <button class="btn gold" id="playBtn">RIDE &#9656;</button>
+  <div>
+   <button class="btn gold" id="playBtn">RIDE &#9656;</button>
+   <button class="btn gray small" id="selBtn" style="display:none">&#9650; PICK A MOUNTAIN</button>
+  </div>
 </div>
 <div class="screen" style="display:none" id="selScr">
   <h2>PICK A MOUNTAIN</h2>
@@ -867,6 +870,13 @@ function terrH(x,z){
  h+=ov*.30+ov*ov*.011;                            /* banks, then a hillside */
  return h;
 }
+/* R11: terrain normal — every prop that is not upright (rock ribs, contact-shadow discs,
+   drifts) is now aligned to this so nothing can hang off the hillside. */
+const _tn=new THREE.Vector3();
+function terrN(x,z){
+ const e=1.6,hx=(terrH(x+e,z)-terrH(x-e,z))/(2*e),hz=(terrH(x,z+e)-terrH(x,z-e))/(2*e);
+ return _tn.set(-hx,1,-hz).normalize();
+}
 const world=new THREE.Group();scene.add(world);
 /* trees that the camera is standing inside get their instances scaled to nothing — a chase cam
    behind a crashed rider used to end up buried in a spruce on the wooded mountains */
@@ -1203,6 +1213,7 @@ function buildWorld(li){
    color:night?0x121c34:0x4a67a4,opacity:night?.34:.4,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,fog:true});
   const bI=new THREE.InstancedMesh(blobG,blobM,N);bI.renderOrder=1;
   const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),V=new THREE.Vector3(),S=new THREE.Vector3(),col=new THREE.Color();
+  const UPN=new THREE.Vector3(0,1,0),BQ=new THREE.Quaternion();
   treeXf.forEach(([x,z,s,ry,v,w],i)=>{
    E.set(0,ry,0);Q.setFromEuler(E);V.set(x,terrH(x,z)-.35,z);
    const sy=s*(.82+v*.55);S.set(s*w,sy,s*w);
@@ -1216,9 +1227,13 @@ function buildWorld(li){
    for(let k=0;k<sI.length;k++)sI[k].setMatrixAt(i,M);
    V.set(x,terrH(x,z)-.35+.1*s,z);M.compose(V,Q,S);cI.setMatrixAt(i,M);
    V.set(x,terrH(x,z)-.12,z);S.set(s*w*1.15,s*.9,s*w*1.15);M.compose(V,Q,S);mI.setMatrixAt(i,M);
-   /* shadow disc offset down-sun so it sits under the crown, not centred on the trunk */
-   V.set(x+sunDir.x*s*2.2,terrH(x+sunDir.x*s*2.2,z+sunDir.z*s*2.2)+.10,z+sunDir.z*s*2.2);
-   S.set(s*7.5,1,s*7.5);M.compose(V,Q,S);bI.setMatrixAt(i,M);
+   /* R11: the contact disc was a 14 m plate laid FLAT on a 45° bank, so half of every disc
+      stuck out into the air — the white ellipses floating over both hillside in every shot.
+      It is now a small disc aligned to the slope normal and sunk into the snow. */
+   const bx=x+sunDir.x*s*1.4,bz=z+sunDir.z*s*1.4,bn=terrN(bx,bz);
+   BQ.setFromUnitVectors(UPN,bn);
+   V.set(bx,terrH(bx,bz),bz).addScaledVector(bn,-.10);
+   S.set(s*3.3,1,s*3.3);M.compose(V,BQ,S);bI.setMatrixAt(i,M);
   });
   tI.castShadow=true;mI.receiveShadow=true;world.add(tI);world.add(mI);world.add(cI);world.add(bI);
   for(let k=0;k<tierG.length;k++){lI[k].castShadow=true;lI[k].receiveShadow=true;world.add(lI[k])}
@@ -1242,8 +1257,9 @@ function buildWorld(li){
    M.compose(V,Q,S);rI.setMatrixAt(i,M);
    E.set(rnd()*.4,ry+.6,rnd()*.4);Q.setFromEuler(E);V.set(x+s*.15,terrH(x,z)+s*.66,z-s*.1);S.set(s*.7,s*.22,s*.66);
    M.compose(V,Q,S);rC.setMatrixAt(i,M);
-   E.set(0,0,0);Q.setFromEuler(E);V.set(x+sunDir.x*s*2,terrH(x,z)+.10,z+sunDir.z*s*2);S.set(s*7,1,s*7);
-   M.compose(V,Q,S);rB.setMatrixAt(i,M);
+   {const bn=terrN(x,z),bq=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),bn);
+    V.set(x,terrH(x,z),z).addScaledVector(bn,-.08);S.set(s*3.6,1,s*3.6);
+    M.compose(V,bq,S);rB.setMatrixAt(i,M);}
   });
   rI.castShadow=true;rI.receiveShadow=true;world.add(rI);world.add(rC);world.add(rB);
  }
@@ -1262,17 +1278,26 @@ function buildWorld(li){
   const capM=new THREE.MeshStandardMaterial({color:night?0x6e83aa:0xe6eef9,roughness:.85,flatShading:true});
   const sI=new THREE.InstancedMesh(rockG,rockM,N*2),cI=new THREE.InstancedMesh(rockG,capM,N*2);
   sI.castShadow=true;sI.receiveShadow=true;cI.receiveShadow=true;
-  const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),V=new THREE.Vector3(),S=new THREE.Vector3();
+  const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),V=new THREE.Vector3(),S=new THREE.Vector3();
+  const UP=new THREE.Vector3(0,1,0),NQ=new THREE.Quaternion(),YAW=new THREE.Quaternion();
   let k=0;
   for(let i=0;i<N;i++)for(const s of[-1,1]){
    if(rnd()<.3)continue;
-   const z=20+i*30+rnd()*18,sx=s*(LV.halfW+7+rnd()*26);
-   const w=5+rnd()*9,d=4+rnd()*7,hh=1.8+rnd()*3.4;
-   const y=terrH(sx,z)-hh*.45;
-   E.set((rnd()-.5)*.5,rnd()*3,(rnd()-.5)*.5);Q.setFromEuler(E);
-   V.set(sx,y,z);S.set(w,hh,d);M.compose(V,Q,S);sI.setMatrixAt(k,M);
-   E.set((rnd()-.5)*.3,rnd()*3,(rnd()-.5)*.3);Q.setFromEuler(E);
-   V.set(sx+w*.08,y+hh*.62,z-d*.06);S.set(w*.7,hh*.34,d*.66);M.compose(V,Q,S);cI.setMatrixAt(k,M);
+   const z=20+i*30+rnd()*18,sx=s*(LV.halfW+7+rnd()*24);
+   const w=3.2+rnd()*4.4,d=3+rnd()*4,hh=1.6+rnd()*2.2;
+   /* R11: these used to be flat pancakes dropped on terrH() with a random tilt — on a 45°
+      bank the downhill half of every slab hung in the air, which is the giant grey plate that
+      floated in half of every screenshot for three rounds. The slab is now ORIENTED TO THE
+      SLOPE: its up axis is the terrain normal, so it lies on the hillside and only a rib of
+      granite shows. Nothing can float any more. */
+   const n=terrN(sx,z);
+   NQ.setFromUnitVectors(UP,n);
+   YAW.setFromAxisAngle(UP,rnd()*3.14);NQ.multiply(YAW);
+   const ex=.5+rnd()*1.1;                    /* how much granite breaks the surface */
+   V.set(sx,terrH(sx,z),z).addScaledVector(n,ex-hh*.8);
+   S.set(w,hh,d);M.compose(V,NQ,S);sI.setMatrixAt(k,M);
+   V.set(sx,terrH(sx,z),z).addScaledVector(n,ex+hh*.30);
+   S.set(w*.74,hh*.44,d*.68);M.compose(V,NQ,S);cI.setMatrixAt(k,M);
    k++;
   }
   sI.count=cI.count=k;world.add(sI);world.add(cI);
@@ -1379,6 +1404,7 @@ const _hc=new THREE.Color();
 function mixHex2(a,b,t){return _hc.set(a).lerp(_cB.set(b),t).getHex()}
 /* powder bowl: real snow mounds ringing a deeper patch + marker flags */
 const MOUND_G=(function(){const g=new THREE.SphereGeometry(1,12,8,0,Math.PI*2,0,Math.PI*.5);return g})();
+const UPV=new THREE.Vector3(0,1,0);
 function makePowder(x,z,r){
  const g=new THREE.Group();
  const bowlM=new THREE.MeshStandardMaterial({color:0xe9f1fc,map:SNOWTEX,normalMap:SNOWNRM,
@@ -1392,8 +1418,13 @@ function makePowder(x,z,r){
   const px=x+Math.cos(a)*rr,pz=z+Math.sin(a)*rr;
   const s=r*(.075+rnd()*.05);
   const m=new THREE.Mesh(MOUND_G,bowlM);
-  m.position.set(px,terrH(px,pz)-.55,pz);
-  m.scale.set(s*2.2,s*.5,s*1.7);m.rotation.y=rnd()*3;
+  /* R11: the rim mounds are up to 8 m wide and were laid FLAT and sunk .55 m, so the ones on
+     the bank hung in the air — the row of white lozenges floating over the right-hand bank.
+     Aligned to the slope and sunk by their own height now. */
+  const pn=terrN(px,pz);
+  m.quaternion.setFromUnitVectors(UPV,pn);
+  m.position.set(px,terrH(px,pz),pz).addScaledVector(pn,-s*.70);
+  m.scale.set(s*2.2,s*.5,s*1.7);m.rotateY(rnd()*3);
   m.receiveShadow=true;g.add(m);
  }
  const poleM=new THREE.MeshStandardMaterial({color:0x35a6ff,emissive:0x1a6fbf,emissiveIntensity:.7,roughness:.5});
@@ -1594,8 +1625,12 @@ function makeDrifts(){
   let bad=false;for(const o of obstacles){if(Math.hypot(o.x-x,o.z-z)<2.6){bad=true;break}}
   if(bad)continue;
   const s=(edge?.55:.35)+rnd()*(edge*1.0+.6);
-  E.set(0,rnd()*6.28,0);Q.setFromEuler(E);
-  V.set(x,terrH(x,z)-.95,z);S.set(s*2.1,s*.28,s*.95);
+  /* R11: the drifts were squashed hemispheres laid FLAT and sunk .95 m, but an edge drift is
+     up to 9 m wide on a 45° bank — the downhill half hung 3-4 m in the air. They are the flat
+     grey lozenges that floated over the left bank in every shot. Aligned to the slope now. */
+  const dn=terrN(x,z);Q.setFromUnitVectors(new THREE.Vector3(0,1,0),dn);
+  E.set(0,0,0);Q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),rnd()*6.28));
+  V.set(x,terrH(x,z),z).addScaledVector(dn,-s*.55);S.set(s*1.5,s*.26,s*.75);
   M.compose(V,Q,S);im.setMatrixAt(k,M);k++;
  }
  im.count=k;im.castShadow=true;im.receiveShadow=true;world.add(im);
@@ -2129,6 +2164,9 @@ function newRun(li){
  $('hint').style.opacity=.8;
  /* the new idea of this mountain, taught once at the start */
  $('objBar').textContent=levelIdea(LV);
+ /* R11: the idea banner sat at the bottom of the screen directly on top of the rider and the
+    controls hint. It now sits under the score chips at the top, clear of everything. */
+ $('objBar').style.top=(LV.ava?152:104)+'px';$('objBar').style.bottom='auto';
  $('objBar').style.opacity=1;clearTimeout(window._objT);
  window._objT=setTimeout(()=>$('objBar').style.opacity=0,4200);
  /* rail ticks for every gate */
@@ -2284,7 +2322,7 @@ function updateHUD(){
   $('avaChip').style.boxShadow='0 0 '+(d<18?40:22)+'px rgba(255,'+(d<18?40:70)+',40,'+(d<18?.6:.3)+')';}
  $('lvlName').textContent=LV.name.toUpperCase();$('lvlNo').textContent=LV.li+1;
  $('spd').textContent=Math.round(pl.speed*3.6);
- $('spdFill').style.width=clamp(pl.speed/34,0,1)*100+'%';
+ $('spdFill').style.width=clamp((pl.speed-8)/34,0,1)*100+'%';
  const pr=clamp(pl.z/LV.len,0,1);
  $('railFill').style.width=pr*100+'%';
  $('railDot').style.left=pr*100+'%';
@@ -2504,12 +2542,19 @@ function update(dt){
   const grip=(1-Math.min(.7,Math.abs(d)*.42))*(onIce?.24:1);
   pl.va+=clamp(d,-6*grip*dt,6*grip*dt);
   pl.va=clamp(pl.va,-1.15,1.15);
-  const slopeAcc=G*Math.sin(Math.atan(LV.slope))*1.4;
+  /* R11 GAME FEEL: drag was a flat fraction of speed under a hard 34 m/s cap, so the terminal
+     speed was 60+ m/s and the cap pinned you at 122 km/h from the first second to the last.
+     The speedometer never moved, TUCK DID NOTHING and carving was free. Quadratic drag makes
+     the terminal speed real: tucked and straight ~135 km/h, tucked-on-ice faster, a hard carve
+     scrubs you down to ~95. Now every input has a speed consequence you can read. */
+  const slopeAcc=G*Math.sin(Math.atan(LV.slope))*.75;
   pl.speed+=slopeAcc*dt;
-  let fr=tuck?.1:.2;
-  fr+=Math.abs(d)*.85;
-  if(onIce)fr*=.45;
-  pl.speed=Math.max(4,pl.speed-pl.speed*fr*dt*.6);
+  let drag=(tuck?.0038:.0060)*pl.speed*pl.speed;
+  drag+=Math.abs(d)*pl.speed*.12;
+  if(pl.charging)drag*=1.5;                 /* crouching to charge an ollie kills your speed */
+  if(onIce)drag*=.45;
+  pl.speed-=drag*dt;
+  pl.speed=Math.max(4,pl.speed);
   /* powder = deep snow: slow, huge spray */
   let inPow=false;
   for(const pw of powders){
@@ -2524,7 +2569,7 @@ function update(dt){
   }
   /* deep snow used to drag you to a crawl (55 km/h) which killed all momentum for 3 s */
   if(pl.pow>0){pl.pow-=dt;pl.speed*=1-.62*dt}
-  pl.speed=Math.min(pl.speed,34);
+  pl.speed=Math.min(pl.speed,42);
   /* carve spray: proportional to slide + speed */
   const slide=Math.abs(d),sp=clamp(pl.speed/26,0,1);
   if((slide>.05||sp>.3)&&rnd()<.55+sp*.7+slide){
@@ -2670,7 +2715,7 @@ function update(dt){
  /* ---- boost strips: free speed for a clean line ---- */
  for(const b of boostsArr){const u=b.userData;
   if(!u.done&&pl.grounded&&Math.abs(pl.x-u.x)<3.1&&Math.abs(pl.z-u.z)<4.2){
-   u.done=true;pl.score+=120;pl.speed=Math.min(34,pl.speed+7.5);
+   u.done=true;pl.score+=120;pl.speed=Math.min(42,pl.speed+7.5);
    popText('BOOST +120',u.x,terrH(u.x,u.z)+2,u.z);
    spark.burst(u.x,terrH(u.x,u.z)+.6,u.z,22,4,.35,1,.75,.6,2,2);
    ring(u.x,terrH(u.x,u.z),u.z,5,0x59ffc2,.4,.8);
@@ -3002,10 +3047,18 @@ function careerLine(){
  $('startCareer').innerHTML=tot?
   '&#9733; <b>'+tot+' / '+(LEVELS.length*3)+'</b> &nbsp;&middot;&nbsp; &#10004; <b>'+cl+'</b> clean &nbsp;&middot;&nbsp; rank <b>'+rank+'</b> &nbsp;&middot;&nbsp; next: <b>'+(next+1)+'. '+LEVELS[next].name+'</b>'
   :LEVELS.length+' mountains &middot; '+(LEVELS.length*3)+' stars &middot; rails, rings &amp; 3 bonus objectives';
+ /* R11: RIDE used to open the level select, so the first drop onto the mountain cost three
+    clicks. It now drops you straight onto the next mountain you have not starred, and only
+    offers the level select as a second button. */
  $('playBtn').innerHTML=tot?'RIDE &#9656;':'RIDE &#9656;';
+ $('selBtn').style.display='';
+ $('selBtn').innerHTML='&#9650; MOUNTAINS <b style="color:#ffd85e">'+(next+1)+'/12</b>';
 }
 careerLine();
-$('playBtn').onclick=()=>{initAudio();if(AC)AC.resume();musicStart();hideScreens();toSelect()};
+$('playBtn').onclick=()=>{initAudio();if(AC)AC.resume();
+ let n=0;while(n<LEVELS.length-1&&save.stars['l'+n]!==undefined)n++;
+ hideScreens();newRun(n)};
+$('selBtn').onclick=()=>{initAudio();if(AC)AC.resume();musicStart();hideScreens();toSelect()};
 const toMenu=()=>{hideScreens();mode='menu';careerLine();$('startScr').style.display='flex'};
 $('backBtn').onclick=toMenu;
 $('menuBtn').onclick=toMenu;
@@ -3026,14 +3079,18 @@ function menuCam(dt){
  /* R10: the menu fly-through ran 6 m above the snow and straight THROUGH the gate banners,
     kickers and cliff rocks, so the start screen kept getting a full-frame orange slab or a
     grey box parked behind the title. It now cranes above every prop on the mountain. */
+ /* R11: the menu fly-through sat 9 m above the snow INSIDE the corridor, so every frame was a
+    wall of banked snow with a gate banner punched through it — the title screen read as
+    abstract blue shards. It is now a wide three-quarter establishing shot from above the
+    off-piste ridge: you see the whole valley, the piste line and the forest. */
  {
-  const cx=clamp(x+9,-LV.halfW+2,LV.halfW-2)+Math.sin(menuT*.4)*2.5;
-  const cy=Math.max(terrH(cx,z)+9.2,terrH(cx,z+14)+7.4);
-  camera.position.set(cx,cy,z-12);
-  camera.lookAt(x-2,terrH(x,z+26)+1.4,z+26);
+  const cx=Math.sin(menuT*.3)*LV.halfW*.55,cz=z-20;
+  const cy=Math.max(terrH(cx,cz)+17,terrH(cx,cz+45)+13);
+  camera.position.set(cx,cy,cz);
+  camera.lookAt(cx*.3,terrH(0,z+72)-3,z+72);
  }
  skyDome.position.copy(camera.position);
- camera.fov=lerp(camera.fov,66,dt*3);camera.updateProjectionMatrix();
+ camera.fov=lerp(camera.fov,58,dt*3);camera.updateProjectionMatrix();
  sun.position.set(x+34,y+58,z-24);sun.target.position.set(x,y,z+16);
  fill.position.set(x-30,y+22,z+30);fill.target.position.set(x,y,z);
  playerLight.position.set(x,y+4.5,z);
@@ -3063,7 +3120,9 @@ function loop(){
   /* near-lens fade: gates and their flags ghost out instead of filling the frame */
   {const dx=camPos.x-u.x,dz=camPos.z-u.z,d=Math.sqrt(dx*dx+dz*dz);
    const want=u.passed===null?1:.55;
-   const target=(d<9?clamp((d-2.2)/6.8,0,1):1)*want;
+   /* R11: the 9 m fade started far too late — an 8 m banner 6 m from a 60° lens still ate a
+      third of the frame right as you committed to the line. Ghost out from 17 m instead. */
+   const target=(d<17?clamp((d-3.5)/13.5,0,1):1)*want;
    if(Math.abs(target-u.fade)>.02){u.fade=lerp(u.fade,target,.35);
     for(const m of u.fadeMats){m.opacity=m===u.fadeMats[0]?.35+.65*u.fade:u.fade}}}
   if(u.beam.visible){u.beam.position.y=terrH(u.x,u.z)+7.4+Math.sin(runT*2.4+u.z)*.3;
