@@ -21,7 +21,7 @@ level)` is a real bot player; `auto:<ms>,<lvl>,<every>` in shot.mjs walks a cons
 `DBG.mk(kind)` builds one wagon of any kind right in front of the lens (test aid).
 
 ## OLD ROUNDS (compressed)
-- R1-R5: camera, NaN vx, squash/stretch; canyon/river/sky/art pass; car kinds, SHARPSHOOTER,
+- R1-R5: camera, NaN vx, squash/stretch; canyon/river/sky/art pass; car kinds, SHARPESHOOTER,
   6 runs, endless LONG HAUL; HURDLE/STACK/VENT, NEAR MISS + bullet-time, live star gates.
 - R6-R9: legibility, dust-chase sign, slide, camera rig; art direction, WALLX 31, level
   select; TORN DECK, SWINGING WRECK, BULL, THROWER, endless WAVES, results crane;
@@ -38,71 +38,73 @@ level)` is a real bot player; `auto:<ms>,<lvl>,<every>` in shot.mjs walks a cons
 - R18: THE CATTLE CAR (steers that paw then CHARGE; BOLT / BULL-DOGGE), THE IRONCLAD
   (a punch rings off; stomp or dynamite only), runs 20-21, `pal:` override, bandit value
   separation, banner ribbon.
+- R19: camera push-back so 45 m of deck is readable; car ENDS made legible (void, sills,
+  chevrons, end marking); the rider's black-cross back replaced by a crimson cape; grade
+  highlight shoulder; loot sack dark burlap + outline; new sfx; mid-run difficulty ramp.
 
-## ROUND 19 — THE TRAIN, THE RIDER AND THE TONE
+## ROUND 20 — PLAYTHROUGH POLISH
 
 ### The 10 problems I saw, and what I did about each
-1. **THE CAMERA HID THE OBSTACLES.** At 5.45 m back / 3.12 m high / aim 18 m ahead the
-   rider covered the entire lane in front of him; the first obstacle was invisible behind
-   his own coat until it was ~8 m away. The lens is now 6.75 m back, 3.58 m high, aimed
-   23 m down the deck. 45 m of deck is readable and the rider is a silhouette in the lower
-   third instead of a wall in the middle. This is the single best change of the round.
-2. **THE TRAIN STILL READ AS ONE BOARDWALK (round 12 complaint, never actually fixed).**
-   There have always been 2.6 m gaps between wagons, but from this camera a dark plank 0.3 m
-   under a sunlit deck is invisible. Every wagon now has a BLACK VOID in the gap, heavy iron
-   end sills standing proud at both ends, a lit trim edge on each sill, a hazard chevron pair
-   in the corners, a pale painted END MARKING band, and a narrower gangway that drops below
-   the sills. The consist now has a visible rhythm — you can count the cars.
-3. **THE RIDER WAS A WHITE CROSS.** R17's "thin dark accents" left a dark YOKE across the
-   shoulders and a dark SPINE SEAM down the back; from the chase camera they lined up into a
-   black cross painted on a paper bag. Both are gone. He now wears a CRIMSON SHOULDER CAPE
-   with a dark hem and a knot — one big colour block that reads as a person at 40 m on any
-   palette — plus thin piping instead of solid bars. The first draft of the cape swallowed
-   his whole armature; the arm pivots moved out to +/-0.44 and down to 1.34.
-4. **THE WHOLE PICTURE WAS ONE CREAM COLOUR.** Nineteen rounds of sandstone grading put every
-   wall, every wagon and the rider inside the same 20 % of the tonal range. The grade now has
-   a highlight SHOULDER that rolls the top off instead of clipping to white, contrast 1.20,
-   and a lifted-black floor. The canyon has dark walls and lit faces again and the frame
-   reads in three values at any distance. Verified on run 1 AND run 17.
-5. **THE LOOT SACK WAS A PALE BALLOON** (R13 and R18 complaints). 0xd9b070 canvas blew out to
-   featureless cream at 30 m. It is now dark burlap 0x8f6531 with a hard BackSide outline
-   shell and a gold "$" stencilled on both faces the camera sees.
-6. **THE NEW CONTENT WAS SILENT** (R18 carry-over). Added `low` (a distorted steer bellow),
-   `paw`, `bolt`, `clang` (four inharmonic partials + metallic transient), `plate`. Wired:
-   paw on the telegraph, low on the charge and on BOLTED, clang when a fist rings off an
-   IRONCLAD, plate on PLATE DOWN.
-7. **A COMBO CHIMED THE SAME TWO NOTES SIXTY TIMES A RUN.** Loot now uses `lootC`, pitched
-   by the current combo, so a hot streak audibly climbs.
-8. **THE DIFFICULTY CURVE ONLY EXISTED BETWEEN LEVELS, NEVER INSIDE ONE.** Every run was the
-   same density from metre 1 to the gate, so the last 500 m felt like the first. Open wagons
-   now scale their hazard count on a curve driven by progress THROUGH the run (`prog`),
-   capped at 3, so the deck genuinely tightens as the gate comes into view.
-9. **THE ARMS AND THE HAT FIGHTED THE CAPE.** Fixed by the cape radii (0.33 -> 0.47, height
-   0.28) and the arm repositioning above; the brim and both arms are clear.
-10. **NOTHING WAS VERIFIED ON A LATE RUN.** Re-shot run 1 with the bot end to end (60 fps,
-    zero console errors), run 17 with `#all`, and the menu and the results panel.
+1. **THE RUN RAIL WAS A VIDEO SCRUBBER.** One 66 %-wide black rounded rectangle, a thin
+   orange fill, a tiny emoji and two labels underneath. It is now a narrow brass rail with
+   a sleeper pattern, the level name and distance ABOVE it, a gate flag at the finish and
+   the train marker on the rail.
+2. **THE RAIL'S STAGE TICKS LIED.** They were pinned to 25 / 50 / 75 % in CSS while the
+   stages actually fire on `stBase + n*(dist-stBase)/4`. The flags are now drawn from the
+   real schedule (`S.stageD`), named S1-S4, and turn green once passed.
+3. **THE BANNERS WERE CREAM TYPE ON A CREAM SKY.** "ALL THREE STARS!" and "CRASH!" landed
+   on the sunlit vanishing point and read as nothing. They are a real ribbon now: a dark
+   plate, brass keyline and a hard drop shadow, legible over sky, cliff and deck alike.
+4. **THE LEVEL SELECT WAS CLIPPED.** The heading sat on the top edge and RUN 21 + THE LONG
+   HAUL were cut in half — 22 cards of three different heights do not fit 720 p and
+   nothing could scroll. Cards are a uniform height, tips are clamped, and the grid is a
+   real scroll area. A run's best score now sits beside its `*` target on one line.
+5. **THE RESULTS PANEL WAS TYPE ON A SUNSET.** The top half (tag, title, star row, run
+   stats) washed out to cream-on-cream; only the scorecard card was legible. The panel
+   carries its own scrim now and the empty stars have a stronger outline.
+6. **THE MENU HAD NO REPLAY HOOK.** A best score was stored per run and shown nowhere but
+   a level card. The menu now names the next run you can ride and your best on it, with
+   the star target you have to beat — a number to chase every time you press RIDE.
+7. **THE OUTFIT SWATCHES WERE UNREADABLE** on the key art at 0.45 alpha. They sit on a
+   console plate at 0.68 now.
+8. **A CRATE STACK WAS DARK WOOD ON A DARK DECK** — the least legible object in the game
+   at 40 m. Stacks carry two pale painted bands and read against the planks from a wagon away.
+9. **THE BRIDGE ABUTMENTS ATE A QUARTER OF THE FRAME.** They sat at x = 20-25 m in a 31 m
+   gorge, 11-17 m across and 0.36-0.66 in value: every 330 m a dark slab punched into the
+   middle distance at the lens. Pushed back into the cliff face, narrowed, lifted out of
+   the eyeline and lightened. The frame finally breathes.
+10. **THE FRAME RATE DIPPED TO 47-55 fps IN THE MIDDLE OF A RUN**, and the difficulty ramp
+    was killing the first run: from 55 % of ANY run a third hazard could land in every
+    wagon, and the bot could not pass 531 m of the 820 m tutorial. The ramp is now scaled
+    by run index (run 1 never gets the third hazard), run 1's warm-up is 300 m, and the
+    shadow map is 1536 instead of 2048. The bot now reaches 698 m and the frame holds
+    58-61 fps.
 
-### Verified with shot.mjs (12 screenshots this round, zero console errors everywhere)
-Framing before/after, the car-end rhythm at 150 m, the rider up close, run 1 played by the
-bot past 500 m at 60 fps, run 17 in the new grade, the menu, the results panel.
+### Also this round
+The default outfit was paper white (0xf2e6cd) standing in front of cream canyon walls, so
+the rider dissolved into the background at every distance. RAW CANVAS is now two values —
+a bone duster over a dark leather skirt — and keeps a silhouette against the brightest
+part of the palette.
 
-### Still weak (round 20 starts here)
-- **NO NEW VERB IN TWO ROUNDS.** R19 was a legibility/feel round. The game still has no
-  mid-run DECISION beyond "dodge left or right" — no risk/reward choice, no build, no
-  reason to prefer one line down the deck to another. A boon draft at each STAGE break
-  (+1 heart / double dyn / x2 loot value / faster adrenaline) is the obvious next system.
+### Verified with shot.mjs (zero console errors on every shot)
+Start screen, the menu next-run pill, level select (all 22 cards), a full bot run of run 1
+(60 s, 58-61 fps, dies at 698/820 m), the win panel and the lose panel.
+
+### Still weak (round 21 starts here)
+- **THE NEAR WALLS ARE STILL FLAT MASSES.** Pushing the abutments back helped the frame a
+  lot but the shaded (+x) cliff is still a smooth cream plane with no relief in the last
+  20 m, and the near-left cliff is a smooth dark mass. The wall needs real near geometry:
+  ledges the camera can read as parallax, not another vertex-colour trick.
+- **NO NEW VERB IN THREE ROUNDS.** Still no mid-run DECISION beyond "dodge left or right":
+  no risk/reward line down the deck, no build. A boon draft at each STAGE break (+1 heart /
+  double dyn / x2 loot value / faster adrenaline) remains the obvious next system.
+- **THE BOT STILL DOES NOT FINISH A RUN.** 698/820 m is much better than 531 m but nobody
+  has watched a human complete run 1 either, and the ironclad / cattle car are still
+  unplayed by a real player.
+- **THE HUD IS STILL ELEVEN CHIPS.** Consolidating the top-left cluster (hearts / loot /
+  K.O. / bounty / ADR / DYNO / FLAWLESS / WARM-UP / stage) into two meaningful groups was
+  not attempted; the "SPRINT" pace pill duplicates the W key.
+- **THE FEED AND THE WORLD POP-UPS ARE TWO SYSTEMS SAYING THE SAME THING** and a burst of
+  them still stacks four pills in the bottom-left corner.
 - **MEDALS ARE STILL ONLY SHOWN, NEVER SPENT.** Outfits are the only star sink.
-- **NO REPLAY HOOK AT ALL.** Best score is stored but nothing in the run acknowledges it.
-  A ghost lane from your best run, or a "BEAT YOUR BEST" line at the start, would give the
-  21 runs a reason to be played twice.
-- **THE NEAR-LEFT WALL IS STILL A SMOOTH MASS** and the rock bridge is still a flat slab.
-  The new grade helps them but they are unchanged geometry.
-- **THE STEERS ARE STILL SMALL IN FRAME** at 50 m. The charge now has a bellow, which is
-  half the fix; the silhouette still needs work.
-- **THE BOT DIES AROUND 500 m ON RUN 1** (crates and pipes). The difficulty curve has now
-  been tuned against the bot twice and it still cannot finish a short run — the mid-run
-  ramp I added this round makes that harder still, and nobody has checked it by hand.
-- **THE IRONCLAD AND THE CATTLE CAR ARE STILL UNPLAYED BY A HUMAN.** Both now have sound
-  and neither has been through a full run under a real player.
-- **THE MID-DISTANCE STILL HAZES OUT** on the amber palettes (pal 3 / pal 9). Unchecked
-  this round — the grade change may have made it worse on those two.
+- **THE MID-DISTANCE STILL HAZES OUT** on the amber palettes (pal 3 / pal 9) — unchecked.
