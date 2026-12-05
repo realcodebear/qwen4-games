@@ -5,107 +5,110 @@
   scatter, stamina, chase camera, Web Audio. ACES + bloom, sky dome, clouds,
   hill bands, crop fields / woodland / haystacks / barn / windmill, glass HUD +
   minimap, hearts / BAA / dust on penning.
-- **R3 - content**: 10 levels with a curve (Sunny Meadow -> Grand Final), rams,
-  crows, wolves, lambs, prize sheep, mud, chain bonus, hit-stop / shake /
-  vignette / toasts, victory camera, `#all` unlock, save file.
+- **R3 - content**: 10 levels with a curve, rams, crows, wolves, lambs, prize
+  sheep, mud, chain bonus, hit-stop / shake / vignette / toasts, `#all`, save.
 - **R4/R5**: Neutral tone mapping, collie rebuild, ground cover rewrite, warm
   wool palette, guidance everywhere, herding fixes, audio bed, loop polish.
 - **R6 - bugs / controls / camera**: warm charcoal dog + red bandana, clouds,
-  ground cover thinned, minimap zoom-to-fit, soft shadows, real night, camera
-  pulled back / raised with instant yaw, tighter bark rings.
-- **R7 - art direction**: ground palette + code-built tiling detail texture,
-  grass rebuilt as wind-aligned clumps, tighter flower drifts, `rbox()` rounded
-  boxes on every sheep / dog / leaf, five tree species, HUD regrouped into real
-  panels, menu scrim instead of a full-screen backdrop blur, round star sprites,
-  night hills pulled to the fog colour, ragged crop fields.
+  soft shadows, real night, camera pulled back with instant yaw, tight bark rings.
+- **R7 - art direction**: ground palette + tiling detail texture, wind-aligned
+  grass clumps, `rbox()` on every animal / leaf, five tree species, HUD panels.
+- **R8 - new content**: the **bull** (rear tell -> 1.7 s charge, bark to swerve),
+  **golden fleece** pickups (+250 / +6 s), the **gale** (wind pushes the flock,
+  rain, lightning), three new levels (11-13, 13 rounds total), onboarding toasts,
+  night-wool glow fix, HUD pip wrap fix, pen sign / tree fade fixes.
 
-## Round 8 (this round) - focus: NEW CONTENT
-Zero console errors. Verified with shot.mjs: title, level select (13 cards),
-brief, first seconds, walking, sprinting (stamina 100 -> 32 in 4 s), bark,
-mid-round, the new bull charging and hitting, a golden fleece pickup, both new
-weather levels, the Grand Final at night, the win card and the fail card.
-Two full autoplay runs: level 1 won in 21.5 s, level 12 (Bull Pasture, 2 bulls)
-won in 39.4 s - the new content does not break the loop.
+## Round 9 (this round) - focus: fun, depth, juice, readability
+Zero console errors. Verified with shot.mjs: title, brief, first seconds, walk,
+sprint (stamina 100 -> 73 with grass kick-up), bark, mid-round, level select,
+Bull Pasture, Wind Over the Hill (storm), Wolf at the Fence (dusk), The Blackout
+(night, storm, 16 head), the win card and the fail card.
 
 ### The 10 worst problems I saw at the start of the round
-1. **No new content since R3.** Ten levels, four hazards, all of them known.
-   Nothing in the game taught you anything after round 5.
-2. **The night flock was unreadable.** `applyTod()` ran *before* `spawnEntities()`,
-   so every wool material of a new level was minted with no emissive lift: under
-   moonlight the Grand Final flock was a clump of blue-grey boulders.
-3. **16 head wrapped the HUD pips onto a second row**, shoving the score under
-   the panel edge on the two biggest rounds.
-4. **The PEN sign filled the whole screen** whenever you ran a sheep in - a 3 m
-   board six metres from the lens, with no fade.
-5. **Trees right behind the dog did not fade**, so the chase view was regularly
-   blocked by a green pillow (the brief card camera sat inside one too).
-6. **Rain-less storm was the only missing weather** - every level looked and
-   played identical apart from the clock and the hazard count.
-7. **Wool materials leaked**: each sheep minted 3 uniquely-jittered materials
-   per level and none were ever disposed.
-8. **Nothing rewarded exploring the meadow** - the space between the flock and
-   the gate was dead ground with no reason to cross it.
-9. **The bull-scale problem** (found while building it): a full-size bull stood
-   between the chase camera and the dog and swallowed the frame.
-10. **New mechanics had no onboarding** - a player met bulls and gales by dying.
+1. **The meadow was the worst thing on screen.** Every plant was a unit BOX, so
+   the field read as 30 000 scattered green Lego chips / dark thorns. It was in
+   every single frame and it was called out as the top art problem in R7 and R8.
+2. **The dog was unreadable.** From the chase camera it was a small white box
+   with a red stripe: no head, no ears, no tail. You could not find your own
+   animal in a heap of sheep.
+3. **The core action had no feel.** Running across grass kicked up nothing. No
+   blades, no dust on the green, nothing to say "this animal is moving".
+4. **Penning a sheep had no impact.** A chime and a heart, no shake, no
+   hit-stop, no thump. A x5 chain sounded exactly like a x1.
+5. **Toasts stacked under the minimap**, covering the map label and the level
+   chip - the two things you look at while driving a flock.
+6. **Bulls were scenery.** They only ever targeted the dog, so a careful player
+   could walk past one and nothing happened. A brown box on green grass is also
+   almost impossible to see among white sheep.
+7. **Rain read as white scratches on the lens**, especially at night where the
+   short fat bars were bright white dashes.
+8. **The last few seconds were silent.** The clock ticked down with the same
+   audio as the first minute - no tension ramp at all.
+9. **The camera was too high and too far** (9.6 m up, 13.6 m back): you saw the
+   top of the dog and a lot of empty grass, and the flock was squeezed at the
+   horizon.
+10. **Levels 11-13 were still unmeasured** and the flock could scatter into a
+    shape the player could not read from that camera.
 
-### What changed (content first)
-- **NEW ENEMY: the bull.** `buildBull()` - humped russet hide, pale underside,
-  swept horns, nose ring, angry brows, tail swish. AI: graze -> rear (red `!`,
-  snort, dust) -> 1.7 s charge at 16 m/s that drums dust and shakes the camera;
-  a hit stuns the dog for 1.15 s, costs 34 stamina, shoves it 2.8 m and panics
-  the flock. **Barking at a charging bull makes it swerve: +150, WHOAH! pop,
-  ring, snort.** Sheep flee it much harder than the dog does, so a bull is also
-  a herding tool. Minimap dot, hazard chip, level tag.
-- **NEW MECHANIC: golden fleece.** 3-4 per new level, bobbing and spinning with
-  a halo and a ground ring, sparkle trail when you are near. Run through one:
-  **+250, +6 s, chime, gold burst, ring, toast.** They are scattered off the
-  flock->gate line, so collecting one is a real risk/reward choice.
-- **NEW WEATHER: the gale.** `cfg.storm` gives a breathing, slowly veering wind
-  that pushes every loose sheep downwind (harder while they are panicked), 420
-  pooled rain streaks kept out of the near field, and lightning every 7-16 s:
-  double screen flash, hemi + sun spike from a saved baseline, sub-bass thunder.
-  A wind arrow is drawn on the minimap so the push is readable.
-- **THREE NEW LEVELS (11-13), 13 rounds total**: *Wind Over the Hill* (storm +
-  crows + mud), *Bull Pasture* (2 bulls + a ram, wide race walls), *The Blackout*
-  (night + storm + 2 bulls + 2 wolves + 3 crows + 16 head). New head counts,
-  pars and times; old levels untouched.
-- **Onboarding toasts** at 1.6 / 3 / 4.4 s for bulls, gale and fleeces, plus new
-  chips on the brief and hazard tags on the level cards; the title now says
-  "13 rounds" and mentions bulls and fleeces.
+### What changed
+- **Grass rebuilt (the big one).** New `bladeGeo`: two crossed, tapered,
+  gently curved planes - a real blade with a point and see-through gaps - plus a
+  `stemGeo` cylinder for flower stems. `makeInstanced()` now takes a geometry and
+  a double-sided flag; every tuft, wisp and stem uses them. Blades are rooted at
+  the ground (`y = terrainH - 0.04`) instead of centred, taller, wider, and
+  lighter than the ground (lerp 0.26 -> 0.40, +0.05 lightness). `windify()`
+  takes a geometry base height so the bend now eases from the roots
+  (`amp = amp*amp*(1.4 - 0.4*amp)`) instead of translating the whole plant.
+  The meadow reads as a meadow.
+- **Dog readability**: `DOG_S` 1.0 -> 1.16, the player ring brightened
+  (0.24 -> 0.44 base opacity) so you can always find yourself, and the chase
+  camera lowered and pulled in (dist 13.6 -> 12.8, height 9.6 -> 8.3). The head,
+  ears, bandana and tail brush now read from behind.
+- **Grass kick-up**: running throws dust *and* 1-3 green blade bits from the
+  ground behind the dog (3 when sprinting), so the run has weight. Mud still
+  throws brown clods and a splat.
+- **Penning has impact**: every sheep in adds screen shake
+  (`0.14 + combo*0.06`) and hit-stop (`0.03 + combo*0.012`) plus a dust burst at
+  the pen, so a x5 chain lands noticeably harder than a x1.
+- **Bulls are a threat now**: while grazing a bull picks its victim - the dog if
+  it is inside 13 m, otherwise the nearest loose sheep inside 11 m - rears at it
+  and charges *that* point. A charge that passes within 4.5 m of a sheep panics
+  it hard (2.6 s) and throws wool tufts, with a per-sheep cooldown so one pass
+  cannot strobe the flock. A loose bull is now a reason to keep moving the flock,
+  not a reason to walk around it.
+- **Bull readability**: a hot orange additive dashed ring on the ground under
+  every bull, dim while grazing, flaring and spinning faster while it rears or
+  charges. You can now see where the danger is from the chase camera.
+- **Toasts moved** to the empty left column under the round-up panel (they used
+  to sit on top of the minimap). Slide-in direction flipped to match.
+- **Rain retuned**: 420 short fat bars -> 760 long thin ones (0.022 x 1.05),
+  opacity 0.34 -> 0.20, cooler colour. It reads as falling rain, not scratches.
+- **Last-seconds tension audio**: under 15 s a woodblock tick fires every
+  second, accelerating (1 s -> 0.34 s) and rising in pitch (760 -> 1240 Hz) over
+  a low swelling note. The end of a round now sounds like the end of a round.
 
-### What changed (fixes)
-- **Night wool**: `woolGlow(key)` factored out and called again after the flock
-  is built; lift raised to 0.46 warm (dog 0.52). The flock finally reads as
-  sheep at night instead of rocks.
-- **Wool jitter quantised** to 1/15 steps so materials are shared and reused
-  instead of leaking three per sheep per level.
-- **HUD pips** are 10 px wide and never wrap: 16 head fits one row.
-- **Pen sign fades** out within 9 m of the camera; **tree canopies fade** within
-  `r + 3.2 m` (was `r + 1.6`), so the view behind the dog clears.
-- **Bull scaled to 0.74-0.82** so it is enormous next to a sheep without eating
-  the screen.
-- **Rain tuned** twice: thinner (0.03 x 0.62), 0.34 opacity, spawned in an
-  annulus 7-30 m out and recycled if it comes within 6 m of the lens.
-- **Fleece pop text** shortened to `+250` at 0.7 scale (it was a screen-wide
-  banner).
-
-### Still weak (honest list for round 9)
-- **The bulls are a novelty, not yet a difficulty.** They only target the dog,
-  so a careful player can ignore them completely. They should sometimes target
-  the *flock* (a bull loose among sheep is the real farm disaster), and there
-  should be a visible "safe lane" tell.
-- **The storm is visual, not tactical.** The wind pushes sheep but nothing in
-  the world reacts to it: no bending grass, no swaying trees, no puddles, no
-  wind sound. It should read as weather, not as a filter.
-- **Levels 11-13 have only been autoplayed on 12.** 11 and 13 are unmeasured;
-  13 in particular (16 head, night, storm) may still be unfair.
-- **The mud patches are still hard-edged discs** and the trodden trail is still
-  a flat beige slab near the pen - both read as decals, not ground.
-- **Grass is still individual clumps.** The real fix is a shader-driven ground
-  or instanced blades with LOD; that remains the top art problem.
-- **No colour grade / AO.** No contact darkening under the animals, no post
-  chain beyond a weak bloom.
-- **The horizon is still paper** (flat instanced cones, no tree-line, no haze).
-- **No music**, and the sheep are still one silhouette family (no heavy-fleece
-  vs shorn variation, no size range beyond lamb).
+### Still weak (honest list for round 10)
+- **Night is still a green daytime.** In The Blackout the ground stays a
+  saturated mid-green while the trees and sky go properly dark. The ground needs
+  a per-tod colour multiply (a `groundMul` in `applyTod`), not just less light.
+- **The pen floor and the trodden trail are still flat beige slabs with hard
+  polygon edges** - visible from the win camera as a big tan shape with a
+  saw-tooth border. They need a soft alpha falloff or a noise-masked edge.
+- **The PEN sign still reads as "P N"** - the gate posts overlap the middle of
+  the board texture. Either move the board or cut a gap in the posts.
+- **Bulls still have no onboarding for the new behaviour.** A player will not
+  know the bull now charges the flock; the brief chip only mentions swerving.
+- **Levels 11 and 13 are still unmeasured by a full autoplay.** The `herd` bot
+  repeatedly stalls at 5/6 on level 1 (it clears its keys inside 1.8 m and cannot
+  set up behind a fleeing ewe), so "the bot lost the last sheep" is a bot
+  limitation, not proof the level is fair - but it also means I have no autoplay
+  signal for the late game. A smarter bot (orbit to the gate side) would fix
+  that for the next round.
+- **Difficulty is still only "more hazards".** No level changes the *rule*: no
+  closing gate, no moving target, no sheep that must be driven in a set order.
+- **No music.** The ambience bed is birds + wind + an occasional baa.
+- **Sheep are still one silhouette family** (no heavy-fleece vs shorn, no size
+  range beyond lamb), and **grass is still individual instances** rather than a
+  shader-driven ground with LOD.
+- **No colour grade / contact AO** under the animals, so they still float a
+  little on the new grass.

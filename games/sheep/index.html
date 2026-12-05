@@ -184,14 +184,16 @@
     transition:opacity .25s ease}
   #hurt.on{opacity:1;transition:opacity .05s ease}
 
-  #toasts{position:absolute;right:18px;top:190px;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+  /* toasts used to stack under the minimap, where they covered the map label and
+     the level chip. The left column under the round-up panel is always empty. */
+  #toasts{position:absolute;left:18px;top:162px;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
   .toast{font-size:13px;font-weight:900;letter-spacing:.6px;padding:6px 13px;border-radius:11px;
     color:#fff;border:1px solid var(--edge);background:var(--glass);
     box-shadow:0 6px 16px rgba(0,0,0,.3);animation:tin .3s cubic-bezier(.2,1.6,.4,1);white-space:nowrap}
   .toast b{color:var(--gold)}
   .toast.bad{border-color:rgba(255,110,90,.7);background:linear-gradient(180deg,rgba(96,22,16,.7),rgba(58,12,10,.72))}
   .toast.good{border-color:rgba(150,240,140,.7)}
-  @keyframes tin{from{transform:translateX(24px) scale(.9);opacity:0}to{transform:none;opacity:1}}
+  @keyframes tin{from{transform:translateX(-24px) scale(.9);opacity:0}to{transform:none;opacity:1}}
 
   /* ---- off-screen target arrows pinned to the edge of the view ---- */
   #marks{position:absolute;inset:0;pointer-events:none}
@@ -935,9 +937,36 @@ function disposeLevel() {
   levelOwned.length = 0;
   levelRoot = null;
 }
-function makeInstanced(list, cast, recv) {
+/* A grass blade: two crossed tapered planes. Every plant in the meadow used to
+   be a unit BOX, which is why the field read as a scatter of green Lego chips.
+   A crossed pair of tapered quads has a point, a curve of light along it and
+   see-through gaps, so 30k of them read as sward instead of litter. */
+const bladeGeo = (() => {
+  const mk = () => {
+    const g = new THREE.PlaneGeometry(1, 1, 1, 3);
+    g.translate(0, 0.5, 0);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i);
+      p.setX(i, p.getX(i) * (1 - y * 0.9));          // taper to a point
+      p.setZ(i, p.getZ(i) + y * y * 0.22);           // a gentle forward curve
+    }
+    g.computeVertexNormals();
+    return g;
+  };
+  const a = mk(), b = mk(); b.rotateY(Math.PI / 2);
+  const g = mergeGeometries([a, b]);
+  g.__keep = true;
+  return g;
+})();
+const stemGeo = (() => {
+  const g = new THREE.CylinderGeometry(0.18, 0.34, 1, 4, 1, true);
+  g.translate(0, 0.5, 0); g.__keep = true; return g;
+})();
+function makeInstanced(list, cast, recv, geo, dbl) {
   if (!list.length) return null;
-  const im = new THREE.InstancedMesh(unitBox, new THREE.MeshLambertMaterial({ color: 0xffffff }), list.length);
+  const im = new THREE.InstancedMesh(geo || unitBox,
+    new THREE.MeshLambertMaterial({ color: 0xffffff, side: dbl ? THREE.DoubleSide : THREE.FrontSide }), list.length);
   for (let i = 0; i < list.length; i++) {
     const b = list[i];
     _d.position.set(b.x, b.y, b.z);
@@ -1159,7 +1188,8 @@ function buildPenFloor() {
 }
 /* grass tufts and flowers, swaying in the wind (a small vertex-shader patch) */
 const windU = { value: 0 };
-function windify(m, strength) {
+function windify(m, strength, base) {
+  const b = base === undefined ? -0.5 : base;
   m.onBeforeCompile = sh => {
     sh.uniforms.uTime = windU;
     sh.uniforms.uWind = { value: strength };
@@ -1170,14 +1200,17 @@ function windify(m, strength) {
         '  mvPosition = instanceMatrix * mvPosition;',
         '#endif',
         'float ph = uTime * 1.9 + mvPosition.x * 0.42 + mvPosition.z * 0.33;',
-        'float amp = clamp(position.y + 0.5, 0.0, 1.0);',
+        // bend from the roots only: 0 at the base, 1 at the tip, eased so the
+        // tip whips and the bottom of the blade stays put
+        'float amp = clamp(position.y - (' + b.toFixed(3) + '), 0.0, 1.0);',
+        'amp = amp * amp * (1.4 - 0.4 * amp);',
         'mvPosition.x += sin(ph) * uWind * amp;',
         'mvPosition.z += cos(ph * 1.27) * uWind * 0.7 * amp;',
         'mvPosition = modelViewMatrix * mvPosition;',
         'gl_Position = projectionMatrix * mvPosition;',
       ].join('\n'));
   };
-  m.customProgramCacheKey = () => 'wind' + strength;
+  m.customProgramCacheKey = () => 'wind' + strength + '_' + b;
   return m;
 }
 const TUFT = [0x5cae3c, 0x74bd44, 0x4a9634, 0x8cc94c, 0x69ad3c];
@@ -1202,8 +1235,8 @@ function buildMeadow(inside) {
     const pal = dry ? STRAW : TUFT;
     // keep the lift SMALL: bright green spikes on a darker green field read as
     // scattered litter at any density. Grass has to be a texture, not an object.
-    const lift = base.clone().lerp(new THREE.Color(pick(pal)), dry ? 0.44 : 0.26)
-      .offsetHSL(0, 0.06, 0.028);
+    const lift = base.clone().lerp(new THREE.Color(pick(pal)), dry ? 0.5 : 0.4)
+      .offsetHSL(0, 0.07, 0.05);
     /* Every blade leans the SAME way (the prevailing wind) with a little jitter.
        Fanning them radially - the obvious way to build a tuft - makes a starburst
        that at 20 m reads as a scattered green claw mark instead of grass. */
@@ -1214,12 +1247,12 @@ function buildMeadow(inside) {
       const a = (b / n) * TAU + Math.random() * 0.7;
       const rr = 0.02 + Math.random() * 0.09;
       const x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr;
-      const h = (0.3 + Math.random() * 0.22) * tall;
-      const tilt = 0.16 + Math.random() * 0.3;
+      const h = (0.34 + Math.random() * 0.3) * tall;
+      const tilt = 0.14 + Math.random() * 0.28;
       const la = wind + (Math.random() - 0.5) * 0.9;
       tufts.push({
-        x, y: terrainH(x, z) + h / 2 - 0.05, z,
-        sx: 0.075 + Math.random() * 0.03, sy: h, sz: 0.05,
+        x, y: terrainH(x, z) - 0.04, z,
+        sx: 0.1 + Math.random() * 0.05, sy: h, sz: 0.1 + Math.random() * 0.05,
         rx: Math.cos(la) * tilt, ry: Math.random() * TAU, rz: -Math.sin(la) * tilt,
         color: lift.clone().offsetHSL(0, 0, (Math.random() - 0.5) * 0.05).getHex(),
       });
@@ -1228,7 +1261,7 @@ function buildMeadow(inside) {
     if (dry && Math.random() < 0.5) {
       const a = wind + Math.random(), x = cx + Math.cos(a) * 0.16, z = cz + Math.sin(a) * 0.16;
       wisps.push({
-        x, y: terrainH(x, z) + 0.34, z, sx: 0.05, sy: 0.5 + Math.random() * 0.2, sz: 0.05,
+        x, y: terrainH(x, z) - 0.04, z, sx: 0.11, sy: 0.55 + Math.random() * 0.25, sz: 0.11,
         rx: Math.cos(a) * 0.4, ry: a, rz: -Math.sin(a) * 0.4,
         color: new THREE.Color(pick(STRAW)).getHex(),
       });
@@ -1275,12 +1308,12 @@ function buildMeadow(inside) {
       putTuft(Math.cos(a) * r, Math.sin(a) * r, 0.7);
     }
   }
-  const t = makeInstanced(tufts, false, false);
-  if (t) windify(t.material, inside ? 0.1 : 0.13);
-  const w = makeInstanced(wisps, false, false);
-  if (w) windify(w.material, inside ? 0.14 : 0.18);
-  const s = makeInstanced(stems, false, false);
-  if (s) windify(s.material, 0.07);
+  const t = makeInstanced(tufts, false, false, bladeGeo, true);
+  if (t) windify(t.material, inside ? 0.1 : 0.13, 0);
+  const w = makeInstanced(wisps, false, false, bladeGeo, true);
+  if (w) windify(w.material, inside ? 0.14 : 0.18, 0);
+  const s = makeInstanced(stems, false, false, stemGeo);
+  if (s) windify(s.material, 0.07, 0);
   const h = makeInstanced(heads, false, false);
   if (h) windify(h.material, 0.1);
   makeInstanced(rocks, true, true);
@@ -1843,7 +1876,7 @@ function buildMud() {
 const WHITE = 0xf6f2e6, BLACK = 0x1a1d28;
 /* the fence is 1.95 m, so an animal model built around a 2.3 m body reads as a
    fridge. Everything living is scaled to a believable height against it. */
-const DOG_S = 1.0, ANIMAL_S = 0.88;
+const DOG_S = 1.16, ANIMAL_S = 0.88;
 /* A border collie: BLACK body with white socks, chest, blaze and tail tip.
    A dark dog on a green field reads instantly from the chase camera - the old
    all-white dog turned into a grey slab with no silhouette. Faces +Z. */
@@ -2258,7 +2291,17 @@ function buildBull() {
   warn.visible = false;
   warn.scale.multiplyScalar(1.05);
   g.add(warn);
-  g.userData = { head, tail, legs, warn };
+  /* A russet box on green grass is easy to lose in a heap of sheep. A hot ring
+     on the ground under the bull, flaring while it rears and charges, makes the
+     danger readable from the chase camera and tells you where NOT to drive. */
+  const danger = new THREE.Mesh(new THREE.PlaneGeometry(7.4, 7.4),
+    new THREE.MeshBasicMaterial({ map: dashRingTex(), color: 0xff5a2e, transparent: true,
+      opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+  danger.material.__own = true;
+  danger.rotation.x = -Math.PI / 2;
+  danger.position.y = 0.09;
+  g.add(danger);
+  g.userData = { head, tail, legs, warn, danger };
   return g;
 }
 
@@ -3157,8 +3200,18 @@ function updateDog(dt, t) {
         bits.spawn(D.x, terrainH(D.x, D.z) + 0.1, D.z, { n: 2, spread: 1.8, up: 2.4, size: 0.16, color: [0x6b5334, 0x57432a], life: 0.6, grav: 11 });
         if (Math.random() < 0.12) sfxSplat();
       }
-    } else if (Math.random() < (sprinting ? 0.8 : 0.4)) {
-      dust.spawn(D.x - mx * 0.7, D.y, D.z - mz * 0.7, 1, sprinting ? 2.4 : 1.2);
+    } else if (Math.random() < (sprinting ? 0.9 : 0.45)) {
+      // grass kicked up behind the dog: a few blades plus a soft puff. Without
+      // this the run feels like a chess piece sliding over a texture.
+      const bx0 = D.x - mx * 0.8, bz0 = D.z - mz * 0.8;
+      dust.spawn(bx0, D.y, bz0, 1, sprinting ? 2.4 : 1.2);
+      if (Math.random() < (sprinting ? 0.85 : 0.4)) {
+        bits.spawn(bx0, D.y + 0.12, bz0, {
+          n: sprinting ? 3 : 1, spread: sprinting ? 2.6 : 1.4, up: sprinting ? 3.4 : 2.2,
+          size: 0.13, grav: 12, life: 0.5,
+          color: [0x74bd44, 0x5cae3c, 0x8cc94c, 0x9ecb55],
+        });
+      }
     }
   }
   const p = collideWalls(D.x, D.z, 0.85);
@@ -3189,7 +3242,7 @@ function updateDog(dt, t) {
   const flap = moving ? Math.sin(D.phase) * 0.28 * run : Math.sin(t * 2.2) * 0.06;
   u.eL.rotation.x = -0.14 + flap; u.eR.rotation.x = -0.14 - flap;
   u.ring.rotation.z += dt * 0.5;
-  u.ring.material.opacity = (0.24 + Math.sin(t * 3) * 0.05 + (D.stun > 0 ? 0.3 : 0)) * (over ? 0.3 : 1);
+  u.ring.material.opacity = (0.44 + Math.sin(t * 3) * 0.07 + (D.stun > 0 ? 0.3 : 0)) * (over ? 0.3 : 1);
   u.ring.material.color.set(D.stun > 0 ? 0xff8a6a : 0xfff3cf);
   D.barkCd = Math.max(0, D.barkCd - dt);
   D.barkFx = Math.max(0, D.barkFx - dt * 3);
@@ -3222,7 +3275,7 @@ function updateDog(dt, t) {
     if (victory) camYaw += dt * 0.16;
     const boost = (sprinting && !victory) ? 1 : 0;
     D.spd = lerp(D.spd || 0, boost, 1 - Math.exp(-7 * dt));
-    const dist = victory ? 23 : 13.6 + D.spd * 1.5, hgt = victory ? 15 : 9.6 + D.spd * 0.5;
+    const dist = victory ? 23 : 12.8 + D.spd * 1.5, hgt = victory ? 15 : 8.3 + D.spd * 0.5;
     const tx = victory ? PEN.cx : D.x, tz = victory ? PEN.cz : D.z;
     const wx = clamp(tx - Math.sin(camYaw) * dist, -TERR + 8, TERR - 8);
     const wz = clamp(tz - Math.cos(camYaw) * dist, -TERR + 8, TERR - 8);
@@ -3261,7 +3314,7 @@ let camInit = false;
 /* ================================================================== *
  * Sheep, lambs, rams, crows, wolves: behaviour
  * ================================================================== */
-let combo = 0, comboT = 0;
+let combo = 0, comboT = 0, tensionT = 0;
 function penSheep(s) {
   s.penned = true; s.scare = 0; s.panic = 0; s.vx = 0; s.vz = 0;
   combo = comboT > 0 ? Math.min(5, combo + 1) : 1;
@@ -3277,6 +3330,10 @@ function penSheep(s) {
     color: [0xfffdf3, 0xfff0b8, 0xffd15c], life: 1.1, grav: 6 });
   sfxChime(penned + combo - 1);
   sfxBaa(s.baa);
+  // a chain earns a heavier thump: the pen, the ground and the ear all agree
+  shake = Math.max(shake, 0.14 + combo * 0.06);
+  hitStop = Math.max(hitStop, 0.03 + combo * 0.012);
+  dust.spawn(s.x, s.y + 0.1, s.z, 3, 2.4);
   updateScore();
   flash();
   let gain = 120 * combo;
@@ -3700,23 +3757,49 @@ function updateBulls(dt, t) {
       }
       desX = b.wx * 1.3; desZ = b.wz * 1.3;
       b.head = 1;
-      // the dog is small, fast and loud: bulls notice it long before they notice a sheep
+      b.tgt = null;
+      // A bull loose in a field of sheep is the real farm disaster, so it picks
+      // its victim: the dog if it is close, otherwise the nearest loose sheep.
+      // That turns the bull from scenery into a reason to keep the flock moving.
       if (d < 13 && b.cd <= 0) { b.state = 'rear'; b.t = 0.8; b.g.userData.warn.visible = true; sfxSnort(); }
+      else if (b.cd <= 0) {
+        let best = null, bd = 11;
+        for (const s of sheep) {
+          if (s.penned || s.lost) continue;
+          const q = Math.hypot(s.x - b.x, s.z - b.z);
+          if (q < bd) { bd = q; best = s; }
+        }
+        if (best) { b.tgt = best; b.state = 'rear'; b.t = 0.9; b.g.userData.warn.visible = true; sfxSnort(); }
+      }
     } else if (b.state === 'rear') {
       b.head = -0.5;
       desX = 0; desZ = 0;
-      if (d > 22) { b.state = 'graze'; b.g.userData.warn.visible = false; b.cd = 2; }
+      // keep tracking whichever it chose, so the tell means something
+      if (b.tgt && !b.tgt.penned && !b.tgt.lost) { b.tx = b.tgt.x; b.tz = b.tgt.z; }
+      else if (!b.tgt) { b.tx = D.x; b.tz = D.z; }
+      const td = Math.hypot(b.tx - b.x, b.tz - b.z);
+      if (td > 24) { b.state = 'graze'; b.g.userData.warn.visible = false; b.cd = 2; b.tgt = null; }
       if (Math.random() < 0.5) { dust.spawn(b.x, b.y, b.z, 1, 1.8); b.stamp = (b.stamp || 0) + dt; }
       if (b.t <= 0) {
         b.state = 'charge'; b.t = 1.7; b.g.userData.warn.visible = false;
-        const l = Math.hypot(dx, dz) || 1;
-        b.cyaw = Math.atan2(dx, dz);
-        b.vx = (dx / l) * 16; b.vz = (dz / l) * 16;
+        const l = Math.hypot(b.tx - b.x, b.tz - b.z) || 1;
+        b.cyaw = Math.atan2(b.tx - b.x, b.tz - b.z);
+        b.vx = ((b.tx - b.x) / l) * 16; b.vz = ((b.tz - b.z) / l) * 16;
         sfxHit(); shake = Math.max(shake, 0.25);
       }
     } else if (b.state === 'charge') {
       desX = b.vx; desZ = b.vz; acc = 7;
       b.head = 0;
+      // a bull thundering through the flock scatters it hard: this is the moment
+      // the player loses ground, and it is entirely their fault for leaving it near sheep
+      for (const s of sheep) {
+        if (s.penned || s.lost) continue;
+        const q = Math.hypot(s.x - b.x, s.z - b.z);
+        if (q < 4.5 && (s.bullCd || 0) <= t) {
+          s.bullCd = t + 2.4; s.scare = 1; s.panic = 2.6;
+          bits.spawn(s.x, s.y + 1, s.z, { n: 5, spread: 3, up: 2.6, size: 0.16, color: [0xfffdf3, 0xfff0b8], life: 0.7, grav: 7 });
+        }
+      }
       // hooves drum the ground: dust, shake and a rumble all the way down the field
       b.drum = (b.drum || 0) - dt;
       if (b.drum <= 0) { b.drum = 0.14; dust.spawn(b.x, b.y, b.z, 2, 2.2); shake = Math.max(shake, 0.12); }
@@ -3763,6 +3846,11 @@ function updateBulls(dt, t) {
     u.tail.rotation.x = Math.sin(b.phase * 2.2) * 0.35 - (b.state === 'charge' ? 0.5 : 0);
     u.warn.position.y = 4.2 + Math.sin(t * 14) * 0.16;
     u.warn.material.opacity = 0.7 + Math.sin(t * 18) * 0.3;
+    b.dang = lerp(b.dang || 0, b.state === 'charge' ? 0.9 : b.state === 'rear' ? 0.65 : 0.34,
+      1 - Math.exp(-9 * dt));
+    u.danger.material.opacity = b.dang * (0.6 + Math.sin(t * 7) * 0.22);
+    u.danger.rotation.z += dt * (b.state === 'graze' ? 0.25 : 1.4);
+    u.danger.scale.setScalar(b.state === 'charge' ? 1.18 : 1);
     b.g.position.set(b.x, b.y + (sp > 0.5 ? Math.abs(Math.sin(b.phase * 2)) * 0.07 : 0), b.z);
     b.g.rotation.y = b.yaw;
     if (sp > 3 && Math.random() < 0.25) dust.spawn(b.x, b.y, b.z, 1, 1.4);
@@ -3819,9 +3907,11 @@ function wxStart(c) {
   rainSetVisible(WX.on);
 }
 const rain = (() => {
-  const N = 420;
-  const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.03, 0.62, 0.03),
-    new THREE.MeshBasicMaterial({ color: 0xb9d6ea, transparent: true, opacity: 0.34, depthWrite: false }), N);
+  const N = 760;
+  // long, very thin and faint: a short fat bar reads as a scratch on the lens,
+  // a long thin one reads as a falling drop
+  const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.022, 1.05, 0.022),
+    new THREE.MeshBasicMaterial({ color: 0xa8c6de, transparent: true, opacity: 0.2, depthWrite: false }), N);
   im.frustumCulled = false;
   im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   im.visible = false;
@@ -4166,6 +4256,18 @@ function frame(now) {
     elapsed += dt;
     timeLeft = Math.max(0, cfg.time - elapsed);
     if (comboT > 0) { comboT -= dt; if (comboT <= 0) combo = 0; }
+    // last-seconds tension: a woodblock tick each second, faster and higher as
+    // the gate closes, over a low swelling note. Silence at the finish line made
+    // the last ten seconds feel identical to the first.
+    if (timeLeft <= 15) {
+      tensionT -= dt;
+      if (tensionT <= 0) {
+        const k = 1 - timeLeft / 15;
+        tensionT = lerp(1, 0.34, k);
+        tone(lerp(760, 1240, k), 0, 0.055, 'square', 0.045 + k * 0.03);
+        tone(150, 0, 0.3, 'sine', 0.05 + k * 0.05, 96);
+      }
+    } else tensionT = 0;
     if (timeLeft <= 0) failLevel('time');
   }
   updateDog(dt, t);
