@@ -168,20 +168,23 @@
 <div id="start" class="screen">
   <div class="card" style="text-align:center">
     <h1>EMBER WINDS</h1>
-    <div class="sub">a paper-cut balloon gauntlet &mdash; eleven canyons, one burner</div>
+    <div class="sub">a paper-cut balloon gauntlet &mdash; fifteen canyons and one endless drift</div>
     <div class="how" style="text-align:left">
       Hold <b>SPACE</b> (or the mouse / a finger) to fire the <b>burner</b> and rise; let go to sink.
       <b>S</b> dumps ballast for a fast drop. The burner runs out of heat, so tap it in rhythm &mdash;
       thread the arches, ride the <b>thermals</b>, scoop the <b>&#9670; embers</b>, dive under the
       <b>windmills</b>, dodge the <b>fire vents</b> and the hunting <b>wisps</b>, fly through
       <b>&#9678; golden gates</b> to refuel, and light the beacon before your three <b>hearts</b> are gone.
+      Later canyons add <b>carrion crows</b>, fireball-lobbing <b>kiln statues</b> and wandering <b>dust devils</b>.
       Every ember, gate and near miss scores &mdash; chain them for a <b>S rank</b> and beat your best score.
     </div>
     <div class="row" style="justify-content:center">
       <button id="bplay">FLY</button>
+      <button id="bdrift" class="ghost">THE DRIFT &mdash; ENDLESS</button>
       <button id="blevels" class="ghost">LEVELS</button>
     </div>
-    <div class="tiny">Stars unlock the next canyon and new balloon skins. &nbsp;&middot;&nbsp; add <b>#all</b> to the URL to open every canyon.</div>
+    <div class="tiny">Stars unlock the next canyon and new balloon skins. &nbsp;&middot;&nbsp; add <b>#all</b> to the URL to open every canyon.<br>
+      <b>THE DRIFT</b> is a separate endless run: no beacon, no par, a new hazard family every 190 m &mdash; your best distance is kept.</div>
   </div>
 </div>
 
@@ -189,6 +192,9 @@
   <div class="card">
     <div class="title2">CHOOSE A CANYON</div>
     <div class="kv" id="lvtot"></div>
+    <div class="seclbl">ENDLESS RUN</div>
+    <div class="grid" id="driftgrid" style="grid-template-columns:1fr"></div>
+    <div class="seclbl">THE FIFTEEN CANYONS</div>
     <div class="grid" id="lvgrid"></div>
     <div class="seclbl">BALLOON SKIN</div>
     <div class="skins" id="skgrid"></div>
@@ -241,6 +247,14 @@ let save = {stars:[], best:[], skin:0};
 try{ const s = JSON.parse(localStorage.getItem(SAVE_KEY)||'null'); if(s && s.stars) save = s; }catch(e){}
 function persist(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }catch(e){} }
 function totalStars(){ return save.stars.reduce((a,b)=>a+(b||0),0); }
+// THE DRIFT keeps its own record: the best distance flown and the best score made
+const DRIFT_KEY = 'emberwinds.drift.v1';
+function driftRec(){ try{ return JSON.parse(localStorage.getItem(DRIFT_KEY)||'null') || {best:0, score:0, runs:0}; }catch(e){ return {best:0,score:0,runs:0}; } }
+function driftBest(){ return driftRec().best||0; }
+function driftSave(dist, score){
+  try{ const o = driftRec(); const rec = {best:Math.max(o.best||0, Math.round(dist)), score:Math.max(o.score||0, Math.round(score)), runs:(o.runs||0)+1};
+    localStorage.setItem(DRIFT_KEY, JSON.stringify(rec)); return rec; }catch(e){ return {best:dist,score:score,runs:1}; }
+}
 
 /* ============================ audio ============================ */
 const AU = {
@@ -295,6 +309,12 @@ const AU = {
   win(){ [0,4,7,12,16].forEach((s,i)=>setTimeout(()=>this.tone(440*Math.pow(2,s/12),0.4,'triangle',0.16),i*110)); },
   fail(){ [0,-3,-7,-12].forEach((s,i)=>setTimeout(()=>this.tone(330*Math.pow(2,s/12),0.5,'sawtooth',0.12),i*150)); },
   thunder(){ this.noise(1.1,0.4,180); },
+  /* ---- round 8 hazard voices ---- */
+  caw(){ if(!this.ctx) return; this.tone(680,0.10,'sawtooth',0.055,300); setTimeout(()=>this.tone(540,0.13,'sawtooth',0.045,240),110); },
+  launch(){ this.noise(0.34,0.30,900,'bandpass'); this.tone(180,0.30,'sawtooth',0.10,620); },
+  rumble(){ this.noise(0.9,0.16,150); this.tone(58,0.9,'sine',0.06,44); },
+  roar(){ this.noise(0.55,0.34,420); this.tone(90,0.5,'sawtooth',0.10,58); },
+  hum(){ this.tone(320,0.5,'sine',0.035,300); this.tone(482,0.5,'sine',0.02); },
   star(i){ this.tone(700+i*220,0.3,'triangle',0.18); },
   /* ---- wind that answers the flight, and a slow ember-drone music bed ---- */
   windSet(v){
@@ -341,8 +361,17 @@ const LEVELS = [
   {name:'EMBER WINDS',   len:420, speed:9.2, ceiling:27, par:56, emb:12, amp:2.0,  theme:'dusk',   tip:'The last canyon. Light the great beacon.'},
   {name:'THE MILLS',     len:400, speed:9.0, ceiling:27, par:53, emb:10, amp:1.7,  theme:'amber',  tip:'Mills hang from the deck — dive under the blades.'},
   {name:'FIRE FIELDS',   len:420, speed:9.2, ceiling:27, par:54, emb:11, amp:1.9,  theme:'warm',   tip:'Ground vents erupt on a beat. Stay high, then drop.'},
-  {name:'WISP MOON',     len:440, speed:9.4, ceiling:28, par:55, emb:12, amp:2.0,  theme:'night',  tip:'Wisps hunt you. Never fly a straight line.'}
+  {name:'WISP MOON',     len:440, speed:9.4, ceiling:28, par:55, emb:12, amp:2.0,  theme:'night',  tip:'Wisps hunt you. Never fly a straight line.'},
+  {name:'CROW FLIGHT',   len:460, speed:9.6, ceiling:27, par:56, emb:12, amp:1.9,  theme:'dusk',   tip:'Carrion crows circle in flocks — they take the middle.'},
+  {name:'THE KILNS',     len:470, speed:9.6, ceiling:27, par:56, emb:12, amp:2.0,  theme:'amber',  tip:'Kiln statues lob fireballs at you. Keep moving.'},
+  {name:'DUST DEVILS',   len:480, speed:9.8, ceiling:28, par:57, emb:13, amp:2.1,  theme:'warm',   tip:'Devils drag you up and spin you back. Their cores shred fabric.'},
+  {name:'THE LAST ASCENT',len:520, speed:10.0, ceiling:28, par:58, emb:14, amp:2.2, theme:'dawn',  tip:'Every hazard at once, and faster than anything before.'}
 ];
+// ENDLESS DRIFT — a separate mode: no beacon, no par, speed ramps the whole way.
+const ENDLESS = {name:'THE DRIFT', len:1150, speed:8.4, ceiling:27, amp:1.8, theme:'dusk',
+  tip:'ENDLESS RUN — no beacon. Fly as far as the wind lets you; a new hazard joins every 190 m.'};
+const SHOT_G = 15.0;   // gravity on a kiln fireball
+const KILN_MOUTH = 8.4; // world height of a kiln bowl (the statue is scaled 1.95x)
 
 /* ============================ three setup ============================ */
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
@@ -753,6 +782,27 @@ function fgTexture(){
   const t = tex(c); t.wrapS = THREE.ClampToEdgeWrapping; t.repeat.set(1,1); return t;
 }
 /* fire column for the ground geysers: hot core, feathered edges, torn top */
+/* soft vertical dust streaks: the dust-devil column. Alpha-masked at both ends so
+   the cone dissolves into the sky and into the valley floor instead of reading as glass. */
+function dustTexture(){
+  const [c,x] = cvs(128,256);
+  const R = rnd(23);
+  for(let i=0;i<80;i++){
+    const px = R()*128, w = 3+R()*11, y0 = R()*256, h = 50+R()*150;
+    const g = x.createLinearGradient(0,y0,0,y0+h);
+    g.addColorStop(0,'rgba(206,168,128,0)');
+    g.addColorStop(0.45,'rgba(214,178,138,'+(0.25+R()*0.35).toFixed(2)+')');
+    g.addColorStop(1,'rgba(150,112,80,0)');
+    x.fillStyle = g; x.fillRect(px-w*0.5, y0, w, h);
+  }
+  x.globalCompositeOperation = 'destination-in';
+  const m = x.createLinearGradient(0,0,0,256);
+  m.addColorStop(0,'rgba(0,0,0,0.10)'); m.addColorStop(0.30,'rgba(0,0,0,0.95)');
+  m.addColorStop(0.80,'rgba(0,0,0,1)'); m.addColorStop(1,'rgba(0,0,0,0.35)');
+  x.fillStyle = m; x.fillRect(0,0,128,256);
+  x.globalCompositeOperation = 'source-over';
+  return tex(c);
+}
 function fireTexture(){
   const [c,x] = cvs(128,256);
   x.clearRect(0,0,128,256);
@@ -984,7 +1034,7 @@ function buildCourse(idx){
   const L = LEVELS[idx];
   const c = {idx, len:L.len, speed:L.speed, ceiling:L.ceiling, par:L.par, need:L.emb, theme:L.theme, amp:L.amp,
     seed: 7.7 + idx*3.19, boxes:[], circles:[], zones:[], embers:[], storms:[], checkpoints:[], decor:[],
-    geysers:[], rotors:[], hoops:[], wisps:[]};
+    geysers:[], rotors:[], hoops:[], wisps:[], crows:[], kilns:[], shots:[], devils:[]};
   GC = c;
   const R = rnd(idx+11);
   const box = (x,y,hw,hh)=>c.boxes.push({x,y,hw,hh});
@@ -1033,6 +1083,17 @@ function buildCourse(idx){
   const hoop = (x,y,r)=>c.hoops.push({x, y:clamp(y, groundY(x)+5.5, c.ceiling-5), r:r||3.3, taken:false, ph:R()*6.28});
   const wisp = (x,y,amp,spd)=>c.wisps.push({x0:x, y0:clamp(y, groundY(x)+5, c.ceiling-5), y:y, x:x,
     ax:5+R()*5, amp:amp||5, spd:spd||(0.55+R()*0.5), ph:R()*6.28, hunt:0});
+  /* ---- round 8 hazards ----
+     crow  : a flock that circles a point. Five birds in a V, fast, unpredictable.
+     kiln  : a statue that charges and lobs a fireball along an arc at your altitude.
+     devil : a wandering dust devil. Its updraft lifts and drags you backwards;
+             the dark core at its foot shreds the envelope.                             */
+  const crow = (x,y,n,spd)=>c.crows.push({x0:x, y0:clamp(y, groundY(x)+7, c.ceiling-7), x:x, y:y,
+    n:n||(4+Math.floor(R()*3)), ax:6+R()*6, amp:5+R()*5, spd:spd||(0.85+R()*0.55), ph:R()*6.28, caw:0, flap:R()*6.28});
+  const kiln = (x,per)=>{ const g=groundY(x);
+    c.kilns.push({x, y:g, per:per||(3.4+R()*1.6), ph:R()*per, t:0, chg:0}); };
+  const devil = (x,amp)=>c.devils.push({x0:x, x:x, y:groundY(x), amp:amp||(7+R()*7),
+    r:4.2+R()*1.6, spd:0.28+R()*0.26, ph:R()*6.28, rot:0});
 
   for(let i=0;i<c.len;i+=95) c.checkpoints.push(20+i);
   if(c.checkpoints[0] > 20) c.checkpoints.unshift(20);
@@ -1084,6 +1145,34 @@ function buildCourse(idx){
       const g = 8.4 - k*1.8;
       gpillar(x-4.5, 1.9, mid-g*0.5); gpillar(x+4.5, 1.9, mid-g*0.5);
       emb(x, mid-g*0.5+3.4);
+    },
+    /* ---- round 8 beats ---- */
+    flock(x,k){                                 // a crow flock owning the middle of the lane
+      crow(x+4, mid+(R()-0.5)*7, 5+Math.round(k*2), 0.95+k*0.45);
+      emb(x-8, groundY(x)+6.5);                 // the safe line is low and tight
+      if(k>0.45) crow(x+26, groundY(x)+13, 4, 1.1);
+    },
+    highflock(x,k){                             // crows high: the floor is the road
+      crow(x+6, c.ceiling-8, 5, 1.0+k*0.4);
+      emb(x, groundY(x)+6.0); emb(x+14, groundY(x)+7.0);
+    },
+    kiln(x,k){                                  // a kiln statue firing at you
+      kiln(x, 3.2+R()*1.2-k*0.7);
+      emb(x+9, mid+(R()-0.5)*8);
+      if(R()<0.5) hoop(x+20, clamp(mid+(R()-0.5)*8, groundY(x)+6.5, c.ceiling-6), 3.1);
+    },
+    devilb(x,k){                                // a dust devil to fly around, not through
+      devil(x+6, 6+R()*8);
+      emb(x-6, mid+(R()-0.5)*9); emb(x+18, mid+(R()-0.5)*9);
+    },
+    gust(x,k){                                  // a head wind that eats your ground speed
+      zone(x, 22, 1, c.ceiling, -(2.6+k*2.2), 0, 'wind');
+      emb(x-4, groundY(x)+7.5); emb(x+10, groundY(x)+9.5);
+      if(k>0.4) rock(x+16, mid+(R()-0.5)*8, 2.0+k*0.5, 2.2, 0.7);
+    },
+    kilngate(x,k){                              // kiln + a gate you must dive for
+      kiln(x, 3.0+R()*1.0);
+      hoop(x+16, groundY(x)+7.0, 3.0); emb(x+16, groundY(x)+7.0);
     }
   };
   // one idea per canyon; later canyons mix in everything before them
@@ -1098,9 +1187,13 @@ function buildCourse(idx){
     ['arch','boulder','mill','gate','spire','sink','storm','twins'], // 7 EMBER WINDS
     ['mill','mill','gate','arch','lift','shelf'],                    // 8 THE MILLS
     ['vent','vent','boulder','gate','spire','lift','mill'],          // 9 FIRE FIELDS
-    ['wisp','mill','vent','arch','boulder','gate','storm','shelf']   // 10 WISP MOON
+    ['wisp','mill','vent','arch','boulder','gate','storm','shelf'],  // 10 WISP MOON
+    ['flock','flock','highflock','arch','gate','spire','shelf'],     // 11 CROW FLIGHT
+    ['kiln','kiln','kilngate','arch','lift','gate','spire'],         // 12 THE KILNS
+    ['devilb','devilb','gust','arch','spire','gate','sink'],         // 13 DUST DEVILS
+    ['flock','kiln','devilb','mill','vent','wisp','arch','gust','storm','gate']  // 14 THE LAST ASCENT
   ];
-  const STEP = [30, 23, 22, 20, 19, 13, 17, 16, 18, 21, 17];
+  const STEP = [30, 23, 22, 20, 19, 13, 17, 16, 18, 21, 17, 17, 18, 16, 14];
 
   if(idx===0){                                   // MEADOW DAWN — pure altitude control
     emb(24, mid-3); emb(38, mid+2); emb(52, mid-1);
@@ -1122,7 +1215,8 @@ function buildCourse(idx){
     let x = 62;
     for(let i=0;i<n;i++){
       const k = n<2 ? 1 : i/(n-1);
-      const kind = (i<2) ? mix[0] : mix[(Math.floor(R()*mix.length)+i)%mix.length];
+      // the opening beats are always gentle: a gate, then one lone floor rock
+      const kind = (i===0) ? 'gate' : (i===1) ? 'spire' : mix[(Math.floor(R()*mix.length)+i)%mix.length];
       beat[kind](x, k);
       x += step*(0.86+R()*0.30);
     }
@@ -1281,11 +1375,100 @@ function buildCourse(idx){
   return c;
 }
 
-function buildWorld(idx){
+/* ================== THE DRIFT — endless score run ==================
+   One long course built from the WHOLE hazard vocabulary, generated in legs.
+   Every leg adds a hazard family and the wind picks up, so the run gets harder
+   the further you get. No beacon, no par: the goal is distance and score.     */
+const DRIFT_LEGS = ['dusk','amber','storm','warm','night','dawn'];
+function buildDriftCourse(){
+  const L = ENDLESS;
+  const c = {idx:-1, len:L.len, speed:L.speed, ceiling:L.ceiling, par:0, need:0, theme:L.theme, amp:L.amp,
+    endless:true, seed:41.3, boxes:[], circles:[], zones:[], embers:[], storms:[], checkpoints:[], decor:[],
+    geysers:[], rotors:[], hoops:[], wisps:[], crows:[], kilns:[], shots:[], devils:[]};
+  GC = c;
+  const R = rnd(777);
+  const box = (x,y,hw,hh)=>c.boxes.push({x,y,hw,hh});
+  const gpillar = (x,hw,top)=>{ const g=groundY(x);
+    if(c.ceiling-top < 6) top = c.ceiling-6; if(top-g < 4) return;
+    box(x,(g+top)/2,hw,(top-g)/2); box(x,top-0.45,hw*1.32,0.45); };
+  const hang = (x,hw,bot)=>{ const g=groundY(x);
+    if(bot-g < 6) bot = g+6; if(c.ceiling-bot < 4) return;
+    box(x,(c.ceiling+bot)/2,hw,(c.ceiling-bot)/2); box(x,bot+0.45,hw*1.32,0.45); };
+  const rock = (x,y,r,bob,spd)=>{ bob=bob||0; spd=spd||0; const g=groundY(x);
+    const span = Math.max(0,(c.ceiling-g-12.5)*0.5); if(r+bob>span) bob = Math.max(0,span-r);
+    const lo=g+5.6+r+bob, hi=c.ceiling-5.6-r-bob;
+    if(hi>lo) y=clamp(y,lo,hi); else y=(g+c.ceiling)*0.5;
+    c.circles.push({x,y,r,bob,spd,ph:R()*6.28,y0:y,rx:0.9+R()*0.35,ry:0.8+R()*0.34,rz:0.85+R()*0.3}); };
+  const emb = (x,y)=>c.embers.push({x,y,taken:false,ph:R()*6.28});
+  const zone = (x,w,y0,y1,fx,fy,kind)=>c.zones.push({x,w,y0,y1,fx,fy,kind});
+  const gey = (x,per,off)=>c.geysers.push({x,y:groundY(x),h:c.ceiling-3,per:per||(2.6+R()*1.4),
+    ph:(off==null?R()*per:off),t:0,warn:0,fire:0});
+  const rotor = (x,len,spd,bl)=>{ const g=groundY(x); len=Math.min(len,(c.ceiling-g-13)*0.5); if(len<3.2) return;
+    const hy=c.ceiling-len-1.6; box(x,(c.ceiling+hy)/2,0.5,(c.ceiling-hy)/2);
+    c.rotors.push({x,y:hy,len,spd:spd||(0.9+R()*0.8),bl:bl||2,a:R()*6.28,ph:R()*6.28}); };
+  const hoop = (x,y,r)=>c.hoops.push({x,y:clamp(y,groundY(x)+5.5,c.ceiling-5),r:r||3.2,taken:false,ph:R()*6.28});
+  const crow = (x,y,n,spd)=>c.crows.push({x0:x,y0:clamp(y,groundY(x)+7,c.ceiling-7),x:x,y:y,
+    n:n||5,ax:6+R()*6,amp:5+R()*5,spd:spd||(0.9+R()*0.5),ph:R()*6.28,caw:0,flap:R()*6.28});
+  const kiln = (x,per)=>c.kilns.push({x,y:groundY(x),per:per||(3.2+R()*1.4),ph:R()*3.2,t:0,chg:0});
+  const devil = (x,amp)=>c.devils.push({x0:x,x:x,y:groundY(x),amp:amp||(6+R()*8),
+    r:4.2+R()*1.6,spd:0.28+R()*0.26,ph:R()*6.28,rot:0});
+  const mid = c.ceiling*0.5;
+  for(let i=0;i<c.len;i+=88) c.checkpoints.push(20+i);
+  emb(22, mid); emb(36, mid+3);
+  // one family unlocks per leg; leg 0 is the old vocabulary, so it teaches gently
+  const POOL = [
+    ['arch','spire','gate','shelf'],
+    ['boulder','lift','sink','arch'],
+    ['mill','vent','storm','arch'],
+    ['wisp','flock','arch','gate'],
+    ['kiln','devilb','gust','spire'],
+    ['kilngate','highflock','vent','twins','storm','mill']
+  ];
+  const LEGLEN = 190;
+  let leg = 0;
+  for(let x=64; x<c.len-70; ){
+    const k = clamp((x-64)/(c.len-200), 0, 1);
+    leg = Math.min(POOL.length-1, Math.floor(x/LEGLEN));
+    const pool = POOL[leg];
+    const kind = pool[Math.floor(R()*pool.length)];
+    const step = 24 - k*7;
+    if(kind==='arch'){ const cy=mid+(R()-0.5)*(c.ceiling-16), g=10.6-k*3.0;
+      gpillar(x,2.3+R()*0.6,cy-g*0.5); hang(x,2.3+R()*0.6,cy+g*0.5); emb(x,cy); }
+    else if(kind==='spire'){ const top=groundY(x)+9+k*4+R()*3; gpillar(x,2.2+R()*0.8,top); emb(x,top+4.5); }
+    else if(kind==='shelf'){ const bot=c.ceiling-5.2-R()*2.4; hang(x,2.5+R()*0.8,bot); emb(x,bot-4.2); }
+    else if(kind==='gate'){ hoop(x, mid+(R()-0.5)*9, 3.3); emb(x, mid+(R()-0.5)*7); }
+    else if(kind==='boulder'){ rock(x, mid+(R()-0.5)*(c.ceiling-17), 2.0+R()*0.6+k*0.6, 2.2+k*1.4, 0.6+R()*0.6);
+      emb(x+6, mid+(R()-0.5)*(c.ceiling-18)); }
+    else if(kind==='lift'){ zone(x,12,1,c.ceiling,0,11+k*2.5,'up'); emb(x,c.ceiling-6.5); }
+    else if(kind==='sink'){ zone(x,12,1,c.ceiling,0,-(7+k*2.5),'down'); emb(x,7.6); }
+    else if(kind==='storm'){ const cy=c.ceiling-3.5; c.storms.push({x,y:cy,r:8.5,t:1+R()*2});
+      zone(x,14,1,cy-2.5,-1.2,-(7.5+k*2),'storm'); emb(x,6.2); }
+    else if(kind==='mill'){ rotor(x,6+R()*1.3,0.95+R()*0.5+k*0.4,R()<0.4?3:2); hoop(x,groundY(x)+7,3.1); emb(x,groundY(x)+7); }
+    else if(kind==='vent'){ gey(x,3.4+R()*0.9); emb(x,groundY(x)+11.5); if(R()<0.5) hoop(x,groundY(x)+12.6,3.0); }
+    else if(kind==='wisp'){ c.wisps.push({x0:x,y0:clamp(mid+(R()-0.5)*9,groundY(x)+5,c.ceiling-5),y:mid,x:x,
+        ax:5+R()*5,amp:5+R()*2.5,spd:0.55+R()*0.4+k*0.3,ph:R()*6.28,hunt:0}); emb(x+8,mid+(R()-0.5)*(c.ceiling-18)); }
+    else if(kind==='flock'||kind==='highflock'){ const hi = kind==='highflock';
+      crow(x+5, hi?c.ceiling-8:mid+(R()-0.5)*6, 5+Math.round(k*2), 0.95+k*0.45);
+      emb(x-7, hi?groundY(x)+6:groundY(x)+7); }
+    else if(kind==='kiln'){ kiln(x, 3.2+R()*1.2-k*0.7); emb(x+9, mid+(R()-0.5)*8); }
+    else if(kind==='kilngate'){ kiln(x,3.0+R()); hoop(x+16,groundY(x)+7,3.0); emb(x+16,groundY(x)+7); }
+    else if(kind==='devilb'){ devil(x+6, 6+R()*8); emb(x-6,mid+(R()-0.5)*9); emb(x+18,mid+(R()-0.5)*9); }
+    else if(kind==='gust'){ zone(x,22,1,c.ceiling,-(2.6+k*2.2),0,'wind'); emb(x+10,groundY(x)+9); }
+    else if(kind==='twins'){ const g=8.4-k*1.8; gpillar(x-4.5,1.9,mid-g*0.5); gpillar(x+4.5,1.9,mid-g*0.5); emb(x,mid-g*0.5+3.4); }
+    x += step*(0.85+R()*0.32);
+  }
+  c.embers.push({x:22,y:mid,taken:false,ph:R()*6.28});
+  c.embers.sort((a,b)=>a.x-b.x);
+  c.embers.forEach(e=>{ e.y = clamp(e.y, 7.5, c.ceiling-4.5); });
+  c.need = clamp(Math.round(c.embers.length*0.55), 10, 999);   // a soft bonus target, not a gate
+  return c;
+}
+
+function buildWorld(idx, ext){
   disposeWorld();
-  course = buildCourse(idx);
+  course = ext || buildCourse(idx);
   GC = course;
-  const L = LEVELS[idx], T = THEMES[course.theme];
+  const L = LEVELS[clamp(idx,0,LEVELS.length-1)], T = THEMES[course.theme];
   world = new THREE.Group(); scene.add(world);
 
   /* ---- sky, fog, lights ---- */
@@ -1853,6 +2036,100 @@ function buildWorld(idx){
     course.wispMesh = cores; course.wispHalo = halos;
   }
 
+  /* ---- CROW FLOCKS (round 8): a dark V silhouette per bird, wings flap by scale ---- */
+  if(course.crows.length){
+    const total = course.crows.reduce((a,w)=>a+w.n, 0);
+    const bg = new THREE.BufferGeometry();
+    // two swept wings + a small body, all in the XY plane: reads as a bird from the side
+    const V = [-1.15,0.62,0, -0.22,0.02,0, -0.98,0.06,0,
+                1.15,0.62,0,  0.22,0.02,0,  0.98,0.06,0,
+               -0.34,0.10,0,  0.34,0.10,0,  0.00,-0.30,0];
+    bg.setAttribute('position', new THREE.Float32BufferAttribute(V,3));
+    bg.computeVertexNormals();
+    const bm = new THREE.MeshStandardMaterial({color:0x1a1424, roughness:0.85, side:THREE.DoubleSide, flatShading:true,
+      emissive:0x2a1c30, emissiveIntensity:0.6});
+    const birds = new THREE.InstancedMesh(bg, bm, total);
+    birds.frustumCulled = false; birds.castShadow = true;
+    let k = 0;
+    course.crows.forEach(w=>{ w.bi = k; k += w.n; });
+    world.add(birds);
+    course.crowMesh = birds;
+    // a red eye-glint on the lead bird so the flock is findable against dark rock
+    const eg = new THREE.PlaneGeometry(0.5,0.5);
+    const eyes = new THREE.InstancedMesh(eg, new THREE.MeshBasicMaterial({map:TEX.puff, color:0xff7a5c,
+      transparent:true, opacity:0.85, blending:THREE.AdditiveBlending, depthWrite:false}), total);
+    eyes.frustumCulled = false; world.add(eyes); course.crowEye = eyes;
+  }
+
+  /* ---- KILN STATUES + fireballs (round 8) ---- */
+  if(course.kilns.length){
+    const stone = new THREE.MeshStandardMaterial({map:TEX.stone, color:stoneTint(T).multiplyScalar(0.34),
+      roughness:1, flatShading:true});
+    course.kilns.forEach(kl=>{
+      const g = new THREE.Group(); g.position.set(kl.x, kl.y, 0); g.scale.setScalar(1.95);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.7,2.6,8), stone);
+      base.position.y = 1.3; base.castShadow = true; base.receiveShadow = true; g.add(base);
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.55,0.85,1.15,10), stone);
+      bowl.position.y = 3.1; bowl.castShadow = true; g.add(bowl);
+      // the coals: a bright disc that swells while it charges
+      const coal = new THREE.Mesh(new THREE.CircleGeometry(1.25,14),
+        new THREE.MeshBasicMaterial({color:0xff7a2c, transparent:true, opacity:0.5}));
+      coal.rotation.x = -Math.PI/2; coal.position.y = 3.62; g.add(coal);
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(5.5,5.5),
+        new THREE.MeshBasicMaterial({map:TEX.puff, color:0xff8a3c, transparent:true, opacity:0,
+          blending:THREE.AdditiveBlending, depthWrite:false}));
+      glow.position.y = 4.4; glow.renderOrder = 3; g.add(glow);
+      // a stone face so it reads as a statue and not a bucket
+      const face = new THREE.Mesh(new THREE.BoxGeometry(1.5,1.3,0.5), stone);
+      face.position.set(-1.05,2.1,0.9); face.rotation.z = 0.16; g.add(face);
+      world.add(g);
+      kl.mesh = {grp:g, coal, glow};
+    });
+    const SH_N = 20;
+    const sGeo = new THREE.IcosahedronGeometry(0.55, 1);
+    const sMat = new THREE.MeshStandardMaterial({color:0xffd08a, emissive:0xff6a1c, emissiveIntensity:1.5,
+      roughness:0.4, flatShading:true});
+    const sm = new THREE.InstancedMesh(sGeo, sMat, SH_N);
+    sm.frustumCulled = false; sm.castShadow = true; world.add(sm);
+    const shHalo = new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),
+      new THREE.MeshBasicMaterial({map:TEX.puff, color:0xffa03c, transparent:true, opacity:0.8,
+        blending:THREE.AdditiveBlending, depthWrite:false}), SH_N);
+    shHalo.frustumCulled = false; world.add(shHalo);
+    for(let i=0;i<SH_N;i++) course.shots.push({life:0, x:0, y:0, vx:0, vy:0});
+    course.shotMesh = sm; course.shotHalo = shHalo; course.shotN = SH_N;
+  }
+
+  /* ---- DUST DEVILS (round 8): a spinning cone of sand with orbiting debris ---- */
+  if(course.devils.length){
+    course.devils.forEach(dv=>{
+      const h = course.ceiling + 2;
+      const cg = new THREE.CylinderGeometry(dv.r*1.5, dv.r*0.42, h, 14, 1, true);
+      cg.translate(0, h*0.5, 0);
+      const t = dustTexture(); t.wrapS = t.wrapT = THREE.RepeatWrapping; disposables.push(t);
+      const cone = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({map:t, color:0xb08a62,
+        transparent:true, opacity:0.72, depthWrite:false, side:THREE.DoubleSide}));
+      cone.position.set(dv.x, dv.y, 0); cone.renderOrder = 2; world.add(cone);
+      const inner = new THREE.Mesh(new THREE.CylinderGeometry(dv.r*0.62, dv.r*0.30, h, 10, 1, true),
+        new THREE.MeshBasicMaterial({map:t, color:0x5c422c, transparent:true, opacity:0.88,
+          depthWrite:false, side:THREE.DoubleSide}));
+      inner.position.set(dv.x, dv.y, 0.4); inner.renderOrder = 2; world.add(inner);
+      // a scoured ring on the valley floor so the foot of the devil is legible
+      const scuff = new THREE.Mesh(new THREE.PlaneGeometry(dv.r*3.4, dv.r*3.4),
+        new THREE.MeshBasicMaterial({map:TEX.puff, color:0xa8825c, transparent:true, opacity:0.55, depthWrite:false}));
+      scuff.rotation.x = -Math.PI/2; scuff.position.set(dv.x, dv.y+0.25, 0); world.add(scuff);
+      dv.cone = cone; dv.inner = inner; dv.scuff = scuff; dv.tex = t;
+    });
+    const DN = 26;
+    const dg = new THREE.PlaneGeometry(1,1);
+    const dm = new THREE.InstancedMesh(dg, new THREE.MeshBasicMaterial({map:TEX.puff, color:0x7d5f42,
+      transparent:true, opacity:0.85, depthWrite:false}), course.devils.length*DN);
+    dm.frustumCulled = false; world.add(dm);
+    course.devilMesh = dm; course.devilN = DN;
+    const R6 = rnd(idx*17+3);
+    course.devils.forEach(dv=>{ dv.debris = []; for(let i=0;i<DN;i++)
+      dv.debris.push({a:R6()*6.28, h:R6(), s:1.1+R6()*1.9, sp:1.4+R6()*1.8}); });
+  }
+
   /* ---- embers ---- */
   const eGeo = new THREE.OctahedronGeometry(0.72, 0);
   const eMat = new THREE.MeshStandardMaterial({color:0xffd257, emissive:0xff9b2e, emissiveIntensity:1.25, roughness:0.35, metalness:0.3});
@@ -2003,7 +2280,7 @@ const elLvName=$('lvname'), elEmb=$('emb'), elHearts=$('hearts'), elTimer=$('tim
 const elScore=$('score');
 const elBar=$('barf'), elBarWrap=$('bar'), elBarMark=$('barmark'), elToast=$('toast'), elCombo=$('combo');
 const elVig=$('vig'), elLow=$('lowg'), elFlash=$('flash'), elHint=$('hint'), elWarn=$('warn');
-const elHeat=$('heat'), elHeatFill=$('heatfill'), elBarLbl=$('barlbl');
+const elHeat=$('heat'), elHeatFill=$('heatfill'), elBarLbl=$('barlbl'), elBarGoal=$('bargoal');
 /* the little burner icon on the gauge, drawn once */
 {
   const c = $('heatico'), x = c.getContext('2d');
@@ -2055,16 +2332,19 @@ function toast(msg, col){
 /* ============================ level flow ============================ */
 function unlocked(i){ return ALL || i===0 || (save.stars[i-1]||0)>0; }
 
-function startLevel(i){
+let mode = 'canyon';           // 'canyon' | 'drift'
+function startLevel(i, endless){
+  mode = endless ? 'drift' : 'canyon';
   levelIdx = clamp(i,0,LEVELS.length-1);
-  buildWorld(levelIdx);
-  const L = LEVELS[levelIdx];
+  buildWorld(levelIdx, endless ? buildDriftCourse() : null);
+  const L = endless ? ENDLESS : LEVELS[levelIdx];
   // launch already airborne: the first seconds must feel like flight, not like falling
   P.x = 8; P.y = clamp(groundY(8)+9.5, 8, course.ceiling-6); P.vy = 1.6; P.hearts = 3; P.inv = 1.2;
   P.emb = 0; P.combo = 0; P.comboT = 0; P.gates = 0; P.score = 0;
   for(const h of course.hoops){ h.taken = false; h.done = false; }
   elGates.classList.toggle('hide', course.hoops.length===0);
   P.heat = 1; P.cold = false; P.lift = 0; P.auto = 0; P.grace = 5.0; P.pop = 0; P.popping = false; P.sq = 1; P.tilt = 0;
+  P.leg = 0; P.driftRec = null; P.lastHit = null;
   time = 0; hitStop = 0; shake = 0; warn = 0;
   burning = false; AU.burner(false);
   pAdd.clear(); pSoft.clear();
@@ -2077,8 +2357,10 @@ function startLevel(i){
   elHint.innerHTML = '<b>' + L.tip + '</b> &nbsp;&middot;&nbsp; <b>S</b> vent &nbsp;&middot;&nbsp; <b>R</b> restart &nbsp;&middot;&nbsp; <b>M</b> sound &nbsp;&middot;&nbsp; <b>ESC</b> menu';
   elHint.style.transition = 'none'; elHint.style.opacity = '1';
   setTimeout(()=>{ elHint.style.transition = 'opacity 1.2s'; elHint.style.opacity = '0.34'; }, 9000);
-  elLvName.textContent = (levelIdx+1) + ' · ' + L.name;
-  elPar.textContent = 'par ' + L.par + 's';
+  elLvName.textContent = mode==='drift' ? ('∞ · ' + L.name) : ((levelIdx+1) + ' · ' + L.name);
+  elPar.textContent = mode==='drift' ? 'no par — fly' : 'par ' + L.par + 's';
+  elPar.classList.toggle('hide', mode==='drift');
+  elBarGoal.classList.toggle('hide', mode==='drift');
   elLow.style.opacity = '0'; elWarn.style.opacity = '0';
   syncHUD();
   elStart.classList.add('hide'); elLevels.classList.add('hide'); elEnd.classList.add('hide');
@@ -2091,6 +2373,7 @@ function startLevel(i){
 
 function buildBarTicks(){
   [...elBarWrap.querySelectorAll('.tick')].forEach(t=>t.remove());
+  if(mode==='drift') return;         // the drift bar counts one leg, not the whole run
   course.checkpoints.forEach(k=>{
     const t = document.createElement('div'); t.className='tick'; t.dataset.x = k;
     t.style.left = clamp(k/course.len*100,0,100)+'%';
@@ -2101,7 +2384,7 @@ function buildBarTicks(){
 /* ---------- score: every risky thing you do is worth points ---------- */
 function addScore(n){
   P.score = (P.score||0) + Math.round(n);
-  elScore.textContent = 'SCORE ' + P.score;
+  elScore.textContent = 'SCORE ' + Math.round(P.score);
   elScore.classList.remove('pop'); void elScore.offsetWidth; elScore.classList.add('pop');
 }
 function rankFor(score){
@@ -2115,9 +2398,12 @@ function scoreTarget(){
 }
 
 function syncHUD(){
-  elScore.textContent = 'SCORE ' + (P.score||0);
-  elEmb.innerHTML = '&#9670; ' + P.emb + ' / ' + course.need;
-  elEmb.classList.toggle('done', P.emb >= course.need);
+  elScore.textContent = 'SCORE ' + Math.round(P.score||0);
+  if(mode==='drift'){ elEmb.innerHTML = '&#9670; ' + P.emb + ' EMBERS'; elEmb.classList.remove('done'); }
+  else {
+    elEmb.innerHTML = '&#9670; ' + P.emb + ' / ' + course.need;
+    elEmb.classList.toggle('done', P.emb >= course.need);
+  }
   if(course.hoops.length){
     elGates.innerHTML = '&#9678; ' + (P.gates||0) + ' / ' + course.hoops.length + ' GATES';
     elGates.classList.toggle('done', (P.gates||0) >= course.hoops.length);
@@ -2131,9 +2417,12 @@ function syncHUD(){
     if(prev > P.hearts){ elHearts.classList.remove('hurt'); void elHearts.offsetWidth; elHearts.classList.add('hurt'); }
   }
   elTimer.textContent = time.toFixed(1)+'s';
-  elTimer.classList.toggle('late', time > LEVELS[levelIdx].par);
-  elBarLbl.textContent = 'FLIGHT PATH · ' + Math.max(0, Math.round(course.len - P.x)) + ' m TO THE BEACON';
-  const pc = clamp(P.x/course.len*100,0,100);
+  elTimer.classList.toggle('late', mode!=='drift' && time > LEVELS[levelIdx].par);
+  if(mode==='drift'){
+    const leg = Math.min(6, Math.floor(P.x/190)+1);
+    elBarLbl.textContent = 'LEG ' + leg + ' · ' + Math.round(P.x) + ' m FLOWN · BEST ' + Math.round(driftBest()) + ' m';
+  } else elBarLbl.textContent = 'FLIGHT PATH · ' + Math.max(0, Math.round(course.len - P.x)) + ' m TO THE BEACON';
+  const pc = mode==='drift' ? (P.x%190)/190*100 : clamp(P.x/course.len*100,0,100);
   elBar.style.width = pc.toFixed(1)+'%';
   elBarMark.style.left = pc.toFixed(1)+'%';
   [...elBarWrap.querySelectorAll('.tick')].forEach(t=> t.classList.toggle('on', +t.dataset.x <= P.x));
@@ -2144,6 +2433,7 @@ function syncHUD(){
 }
 
 function starsFor(){
+  if(mode==='drift') return 1 + (P.x>420?1:0) + (P.x>820?1:0);
   const L = LEVELS[levelIdx];
   let s = 1;                                        // lit the beacon
   if(P.emb >= Math.ceil(course.need*0.7)) s++;      // gathered most of the embers
@@ -2153,6 +2443,21 @@ function starsFor(){
 function winLevel(){
   state='won';
   const s = starsFor(), L = LEVELS[levelIdx];
+  if(mode==='drift'){
+    // no canyon is written: the run is scored on distance alone
+    P.score = (P.score||0) + 1500 + Math.round(P.x*3) + P.hearts*220;
+    P.rank = rankFor(P.score);
+    const rec = driftSave(P.x, P.score);
+    P.driftRec = rec; P.newHi = Math.round(P.x) >= (rec.best||0);
+    AU.win(); flashScreen(0.6); addShake(1.0);
+    toast('THE HORIZON', '#ffe0a0');
+    const c2 = course.beacon, by2 = groundY(course.len) + c2.ring.position.y;
+    ring(course.len, by2, '#ffd257', 1.0, 24, 0.9);
+    burst(pAdd, course.len, by2, 0, 140, {cols:['#ffd257','#ff7a3c','#8ef2a0','#7ad4ff'], spd:14, size:0.8, life:1.8, grav:-9, drag:0.5, rad:3.0, depth:5});
+    P.auto = 9;
+    setTimeout(()=>showEnd(true, s), 1400);
+    return;
+  }
   const prevBest = save.best[levelIdx];
   const newBest = prevBest==null || time < prevBest;
   // the payout: beacon, hearts left, embers, gates and a bonus for beating par
@@ -2184,11 +2489,13 @@ function winLevel(){
 }
 function failLevel(){
   state='lost';
+  if(mode==='drift'){ driftSave(P.x, P.score||0); P.driftRec = driftRec(); }
   AU.fail();
   setTimeout(()=>showEnd(false, 0), 500);
 }
 function showEnd(won, s){
   const L = LEVELS[levelIdx];
+  if(mode==='drift'){ showDriftEnd(won, s); return; }
   $('endtitle').textContent = won ? 'BEACON LIT' : 'THE BALLOON IS LOST';
   $('endtitle').style.color = won ? '#ffe0a0' : '#ff9b8a';
   const st = $('endstars').children;
@@ -2222,6 +2529,33 @@ function showEnd(won, s){
   if(won && s>=3) setTimeout(()=>flashScreen(0.2), 1350);
 }
 
+/* ---- THE DRIFT result panel: distance, score, personal best ---- */
+function showDriftEnd(won, s){
+  const rec = P.driftRec || driftRec();
+  const dist = Math.round(P.x);
+  $('endtitle').textContent = won ? 'THE HORIZON' : 'THE DRIFT ENDS';
+  $('endtitle').style.color = won ? '#ffe0a0' : '#ff9b8a';
+  const st = $('endstars').children;
+  for(let i=0;i<3;i++){ st[i].className='';
+    if(i<s) setTimeout(()=>{ st[i].className='on'; AU.star(i); }, 400+i*280); }
+  const rk = rankFor(P.score||0);
+  const rkCol = {S:'#8ef2a0',A:'#ffe08a',B:'#ffca6a',C:'#e0a882',D:'#c89a86'}[rk]||'#ffd9ad';
+  $('endstats').innerHTML =
+    '<span>DISTANCE <b>'+dist+' m</b></span>'+
+    '<span>BEST <b>'+ (rec.best||0) +' m</b></span>'+
+    '<span>TIME <b>'+time.toFixed(1)+'s</b></span>'+
+    '<span>EMBERS <b>'+P.emb+'</b></span>'+
+    '<span>RANK <b style="color:'+rkCol+';font-size:22px">'+rk+'</b></span>'+
+    '<span>SCORE <b>'+Math.round(P.score||0)+'</b></span>'+
+    '<span>BEST SCORE <b>'+((P.driftRec&&P.driftRec.score)||rec.score||0)+'</b></span>';
+  const nb = dist >= (rec.best||0) && dist>0;
+  $('endnote').innerHTML = (nb ? '<b>NEW PERSONAL BEST.</b> ' : '') +
+    'One more run? The wind never stops rising.';
+  $('bnext').classList.add('hide');
+  elEnd.classList.remove('hide');
+  elHud.classList.add('hide');
+}
+
 /* ---- safe respawn helpers: find an altitude (and x) that is not inside stone ---- */
 function clearOf(c, x, y){
   for(const b of c.boxes){
@@ -2236,6 +2570,9 @@ function clearOf(c, x, y){
   for(const r of c.rotors) if(Math.abs(r.x-x) < r.len+3.4 && Math.hypot(x-r.x, y-r.y) < r.len+2.6) return false;
   for(const g of c.geysers) if(Math.abs(g.x-x) < 4.5) return false;
   for(const w of c.wisps) if(Math.hypot(x-w.x, y-w.y) < 6) return false;
+  for(const w of c.crows) if(Math.abs(x-w.x0) < w.ax+w.n*1.4 && Math.abs(y-w.y0) < w.amp+3) return false;
+  for(const d of c.devils) if(Math.abs(x-d.x) < d.r+2.5) return false;
+  for(const k of c.kilns) if(Math.abs(x-k.x) < 4.5) return false;
   return y - BASKET_DROP > groundY(x) + 3.0 && y + R_ENV < c.ceiling - 1.5;
 }
 function safeAltitude(x){
@@ -2381,9 +2718,13 @@ function updateStreaks(dt, c, on){
   strMesh.instanceMatrix.needsUpdate = true;
 }
 
-function crash(){
+const HIT_NAME = {STONE:'STONE', GROUND:'THE VALLEY FLOOR', CROWS:'THE CROWS', FIREBALL:'A KILN FIREBALL',
+  BLADE:'A MILL BLADE', FIRE:'A FIRE GEYSER', WISP:'A WISP', DEVIL:'A DUST DEVIL', CEILING:'THE CLOUD DECK'};
+function crash(cause){
   if(P.inv>0 || state!=='play' || P.popping) return;
   P.hearts--;
+  P.lastHit = HIT_NAME[cause] || HIT_NAME.STONE;
+  toast(P.lastHit, '#ff9b8a');
   AU.crash(); addShake(1.5); hitStopNow(0.13);
   elVig.style.opacity = '0.95'; setTimeout(()=>{elVig.style.opacity='0';}, 300);
   flashScreen(0.24);
@@ -2452,6 +2793,14 @@ const AUTO = {
         if(Math.abs(px-w.x) > 10) continue;
         d = Math.min(d, Math.hypot(px-w.x, y-w.y) - 3.0);
       }
+      for(const w of c.crows){
+        if(Math.abs(px-w.x0) > w.ax+w.n*1.6) continue;
+        d = Math.min(d, Math.hypot((px-w.x0)*0.6, (y-w.y0)*0.7) - Math.max(w.ax,w.amp)*0.7 - 2.0);
+      }
+      for(const dv of c.devils){
+        if(Math.abs(px-dv.x) > dv.r+8) continue;
+        d = Math.min(d, Math.abs(px-dv.x) - dv.r - 2.5);
+      }
       return d;
     };
     // a downdraft or storm column ahead is a place we do not want to be
@@ -2463,6 +2812,8 @@ const AUTO = {
       }
       // never park low over a vent, and prefer the middle of a golden gate
       for(const g of c.geysers) if(Math.abs(px-g.x) < 5) d = Math.max(d, clamp((11 - (y-g.y))/8, 0, 1));
+      for(const dv of c.devils) if(Math.abs(px-dv.x) < dv.r+3) d = Math.max(d, 0.9);
+      for(const k of c.kilns) if(Math.abs(px-k.x) < 5.5) d = Math.max(d, 0.6);
       return d;
     };
     // reward: aim at the next gate if there is one coming
@@ -2495,6 +2846,19 @@ function update(dt){
     time += dt;
     if(P.inv>0) P.inv -= dt;
     if(P.grace>0) P.grace -= dt;
+    /* ---- THE DRIFT: the wind rises every leg, and distance pays ---- */
+    if(mode==='drift'){
+      c.speed = ENDLESS.speed + Math.min(4.6, P.x/230);
+      P.score = (P.score||0) + c.speed*dt*1.4;
+      const leg = Math.min(DRIFT_LEGS.length-1, Math.floor(P.x/190));
+      if(leg !== (P.leg|0)){
+        P.leg = leg;
+        if(leg>0){
+          toast('LEG '+(leg+1)+' · '+DRIFT_LEGS[leg], '#ffd9a0');
+          AU.tone(520,0.5,'triangle',0.12,780); ring(P.x, P.y, '#ffd257', 1, 14, 0.6);
+        }
+      }
+    }
   }
 
   /* ---- crash / respawn sequence ---- */
@@ -2599,7 +2963,7 @@ function update(dt){
           dir:Math.PI*0.6, spread:1.5, grav:-5, drag:1.1, rad:1.2, depth:1.5});
         burst(pAdd, P.x, gy+0.3, 0, 6, {cols:['#ffd9a0'], spd:3, size:0.4, life:0.4, dir:Math.PI*0.7, spread:1.2, drag:1.6, rad:1.0});
         AU.bump(); addShake(0.22);
-      } else crash();
+      } else crash('GROUND');
     }
     // stone boxes (+ near-miss sparks) — stone is inert while you are in the grace window
     if(P.inv<=0 && P.grace<=0){
@@ -2619,7 +2983,7 @@ function update(dt){
           near = Math.min(near, d - o.r - R_ENV);
         }
       }
-      if(hit) crash();
+      if(hit) crash('STONE');
       else if(near < 1.5){
         P.nearT = (P.nearT||0) - dt;
         if(P.nearT <= 0){
@@ -2860,7 +3224,7 @@ function hazardTick(dt, t, live){
     if(live){
       if(near < 1.85){
         burst(pAdd, P.x, P.y, 0, 16, {cols:['#ffe9a8','#c9a88a','#fff'], spd:7, size:0.5, life:0.5, drag:1.6, rad:1.2});
-        crash();
+        crash('BLADE');
       } else if(near < 3.1 && Math.abs(P.nearT||0) >= 0){
         P.nearT = (P.nearT||0) - dt;
         if(P.nearT <= 0){
@@ -2888,7 +3252,10 @@ function hazardTick(dt, t, live){
       m.warn.material.opacity = wk*wk*(0.45+0.45*Math.sin(t*17));
       m.lgt.intensity = fire*85 + wk*22;
     }
-    if(fire > 0.12 && Math.abs(g.x-camX) < 52){
+    const nearG = Math.abs(g.x-camX) < 44;
+    if(fire > 0.55 && !g.roared){ g.roared = true; if(nearG) AU.roar(); }
+    if(fire < 0.08) g.roared = false;
+    if(fire > 0.12 && nearG){
       for(let i=0;i<(fire>0.5?3:1);i++){
         burst(pAdd, g.x+(Math.random()-0.5)*2.6, g.y+1+Math.random()*g.h*fire, (Math.random()-0.5)*2.4, 1,
           {cols:['#fff0b0','#ffb44d','#ff6a2c'], spd:2.4, size:0.7, life:0.9, vy:9*fire, grav:1.5, drag:0.9, rad:1.0, depth:2});
@@ -2898,7 +3265,7 @@ function hazardTick(dt, t, live){
     }
     if(live && fire>0.3 && Math.abs(P.x-g.x) < 2.15 && P.y < g.y + g.h*fire*0.95){
       burst(pAdd, P.x, P.y, 0, 26, {cols:['#ffd257','#ff6a2c','#fff0cc'], spd:9, size:0.7, life:0.6, drag:1.3, rad:1.4});
-      crash();
+      crash('FIRE');
     }
   }
   /* ---- golden gates ---- */
@@ -2935,6 +3302,8 @@ function hazardTick(dt, t, live){
     for(let i=0;i<c.wisps.length;i++){
       const w = c.wisps[i];
       if(live && Math.abs(w.x-P.x) < 34){
+        w.hum = (w.hum||0) - dt;
+        if(w.hum<=0){ w.hum = 1.1+Math.random()*0.9; AU.hum(); }
         w.y0 += clamp(P.y - w.y0, -1, 1) * dt * 0.7;      // it hunts your altitude, slowly
         w.y0 = clamp(w.y0, groundY(w.x0)+5.5, c.ceiling-5.5);
       }
@@ -2947,7 +3316,7 @@ function hazardTick(dt, t, live){
       c.wispHalo.setMatrixAt(i,_m4);
       if(live && Math.hypot(P.x-w.x, P.y-w.y) < 2.5){
         burst(pAdd, w.x, w.y, 0, 22, {cols:['#bfe4ff','#7fd0ff','#fff'], spd:8, size:0.6, life:0.6, drag:1.4, rad:1.2});
-        crash();
+        crash('WISP');
       }
       if(Math.abs(w.x-camX) < 46 && Math.random()<0.6){
         burst(pAdd, w.x, w.y, (Math.random()-0.5)*1.2, 1,
@@ -2956,6 +3325,139 @@ function hazardTick(dt, t, live){
     }
     c.wispMesh.instanceMatrix.needsUpdate = true;
     c.wispHalo.instanceMatrix.needsUpdate = true;
+  }
+  /* ================= ROUND 8 HAZARDS ================= */
+  /* ---- CROW FLOCKS ---- */
+  if(c.crowMesh){
+    for(const w of c.crows){
+      w.x = w.x0 + Math.sin(t*0.55 + w.ph)*w.ax;
+      w.y = w.y0 + Math.sin(t*w.spd + w.ph*1.7)*w.amp;
+      if(live && Math.abs(w.x-P.x) < 42){
+        w.y0 += clamp(P.y - w.y0, -1, 1) * dt * 0.5;      // they hunt your altitude too
+        w.y0 = clamp(w.y0, groundY(w.x0)+6.5, c.ceiling-6.5);
+        w.caw -= dt;
+        if(w.caw <= 0 && Math.abs(w.x-P.x) < 26){ w.caw = 1.4 + Math.random()*2.2; AU.caw(); }
+      }
+      for(let i=0;i<w.n;i++){
+        const id = w.bi + i, side = (i%2)?1:-1, ring = Math.floor(i/2)+1;
+        const ox = -side*ring*1.25 + Math.sin(t*2+i)*0.22;
+        const oy = ring*0.30 + Math.sin(t*2.6 + i*1.3)*0.28;
+        const fl = Math.sin(t*9.5 + w.flap + i*0.7);
+        const bx = w.x+ox, by = w.y+oy;
+        _pv2.set(bx,by,0); _sc.set(1.25+0.3*Math.abs(fl), 0.45+1.25*fl, 1);
+        _qq.identity(); _m4.compose(_pv2,_qq,_sc); c.crowMesh.setMatrixAt(id,_m4);
+        _pv2.set(bx,by+0.05,0.55); _sc.setScalar(1); _m4.compose(_pv2,_qq,_sc); c.crowEye.setMatrixAt(id,_m4);
+        if(live && Math.hypot(P.x-bx, P.y-by) < 1.9){
+          burst(pSoft, bx, by, 0, 16, {cols:['#241c30','#3a2c46','#120e1a'], spd:6.5, size:0.85, life:0.85, grav:-4, drag:1.3, rad:0.8, depth:1});
+          burst(pAdd, bx, by, 0, 10, {cols:['#ff7a5c','#ffd257'], spd:5, size:0.4, life:0.4, drag:2, rad:0.6});
+          crash('CROWS');
+        }
+      }
+      if(Math.abs(w.x-camX) < 46 && Math.random()<0.4)
+        burst(pSoft, w.x+(Math.random()-0.5)*5, w.y-0.8, 0.5, 1, {cols:['#2a2036'], spd:1.4, size:0.4, life:0.55, drag:1.5, rad:0.4});
+    }
+    c.crowMesh.instanceMatrix.needsUpdate = true;
+    c.crowEye.instanceMatrix.needsUpdate = true;
+  }
+  /* ---- KILN STATUES AND THEIR FIREBALLS ---- */
+  if(c.shotMesh){
+    for(const kl of c.kilns){
+      const u = ((t + kl.ph) % kl.per) / kl.per;
+      const chg = u > 0.60 ? (u-0.60)/0.40 : 0;
+      kl.chg = chg;
+      const m = kl.mesh;
+      if(m){
+        m.coal.material.opacity = 0.30 + chg*0.7 + 0.12*Math.sin(t*18);
+        m.glow.material.opacity = chg*chg*0.85;
+        m.glow.scale.setScalar(0.55 + chg*1.0);
+      }
+      if(Math.abs(kl.x-camX) < 44){
+        if(chg>0 && Math.random()<0.55)
+          burst(pAdd, kl.x+(Math.random()-0.5)*2.6, kl.y+KILN_MOUTH, (Math.random()-0.5)*1.2, 1,
+            {cols:['#ffb44d','#ff6a2c'], spd:1.6, size:0.5, life:0.6, vy:3.4, drag:1.2, rad:0.5});
+        // the statue is solid stone as well as a gun
+        if(live && Math.abs(P.x-kl.x) < 2.3 && P.y - BASKET_DROP < kl.y + 7.2 && P.y > kl.y - 2) crash('A KILN STATUE');
+        if(live && kl.lastU!=null && kl.lastU > 0.5 && u < kl.lastU && Math.abs(P.x-kl.x) < 80){
+          // FIRE!
+          let s = null;
+          for(const q of c.shots) if(q.life<=0){ s = q; break; }
+          if(!s){ s = c.shots[0]; for(const q of c.shots) if(q.life < s.life) s = q; }
+          const T = clamp(Math.abs(P.x - kl.x)/10.5, 0.85, 2.1);
+          s.x = kl.x; s.y = kl.y + KILN_MOUTH; s.vx = (P.x - kl.x)/T;
+          s.vy = (P.y - s.y)/T + 0.5*SHOT_G*T; s.life = T + 0.25; s.trail = 0;
+          AU.launch(); addShake(0.12);
+          burst(pAdd, kl.x, kl.y+KILN_MOUTH, 0, 26, {cols:['#ffd257','#ff7a2c','#fff0cc'], spd:9, size:0.7, life:0.65, grav:-4, drag:1.4, rad:1.4});
+          ring(kl.x, kl.y+KILN_MOUTH, '#ff9b2e', 1.0, 9, 0.45);
+        }
+      }
+      kl.lastU = u;
+    }
+    for(let i=0;i<c.shotN;i++){
+      const s = c.shots[i];
+      if(s.life<=0){ _pv2.set(0,-999,0); _qq.identity(); _sc.setScalar(0.0001); _m4.compose(_pv2,_qq,_sc);
+        c.shotMesh.setMatrixAt(i,_m4); c.shotHalo.setMatrixAt(i,_m4); continue; }
+      s.vy -= SHOT_G*dt; s.x += s.vx*dt; s.y += s.vy*dt; s.life -= dt;
+      const pul = 1 + Math.sin(t*22+i)*0.14;
+      _pv2.set(s.x,s.y,0); _qq.setFromAxisAngle(_up, t*4+i); _sc.setScalar(pul); _m4.compose(_pv2,_qq,_sc);
+      c.shotMesh.setMatrixAt(i,_m4);
+      _pv2.set(s.x,s.y,0.4); _sc.setScalar(3.4*pul); _qq.identity(); _m4.compose(_pv2,_qq,_sc); c.shotHalo.setMatrixAt(i,_m4);
+      if(Math.abs(s.x-camX) < 46){
+        s.trail = (s.trail||0) - dt;
+        if(s.trail<=0){ s.trail = 0.014;
+          burst(pAdd, s.x, s.y, 0, 2, {cols:['#ffd257','#ff6a2c'], spd:1.4, size:0.7, life:0.42, drag:1.6, rad:0.4});
+        }
+      }
+      if(live && Math.hypot(P.x-s.x, P.y-s.y) < 2.1){
+        burst(pAdd, s.x, s.y, 0, 30, {cols:['#ffd257','#ff6a2c','#fff0cc'], spd:10, size:0.7, life:0.7, drag:1.3, rad:1.2});
+        ring(s.x, s.y, '#ff9b2e', 0.8, 10, 0.45); s.life = 0; crash('FIREBALL');
+      }
+      if(s.y < groundY(s.x)+0.4){
+        burst(pAdd, s.x, groundY(s.x)+0.6, 0, 14, {cols:['#ffb44d','#8a7264'], spd:6, size:0.6, life:0.6, grav:-5, drag:1.4, rad:0.8});
+        s.life = 0;
+      }
+    }
+    c.shotMesh.instanceMatrix.needsUpdate = true;
+    c.shotHalo.instanceMatrix.needsUpdate = true;
+  }
+  /* ---- DUST DEVILS ---- */
+  if(c.devilMesh){
+    let id = 0;
+    for(const dv of c.devils){
+      dv.x = dv.x0 + Math.sin(t*dv.spd + dv.ph)*dv.amp;
+      dv.rot += dt*3.4;
+      dv.cone.position.x = dv.x; dv.cone.rotation.y = -dv.rot;
+      dv.inner.position.x = dv.x; dv.inner.rotation.y = dv.rot*1.8;
+      dv.scuff.position.x = dv.x; dv.scuff.rotation.z = dv.rot*0.6;
+      dv.tex.offset.y = (dv.tex.offset.y - dt*0.42 + 1) % 1;
+      for(let i=0;i<c.devilN;i++){
+        const d = dv.debris[i], a = d.a + dv.rot*d.sp, r = dv.r*(0.30+0.95*d.h);
+        _pv2.set(dv.x + Math.cos(a)*r, dv.y + d.h*c.ceiling*0.98, Math.sin(a)*r*0.7);
+        _qq.setFromAxisAngle(_up, a*2); _sc.setScalar(d.s*(0.6+0.5*Math.sin(t*3+d.a)));
+        _m4.compose(_pv2,_qq,_sc); c.devilMesh.setMatrixAt(id++, _m4);
+      }
+      const dx = P.x - dv.x;
+      if(live && Math.abs(dx) < dv.r + 2.0){
+        const k = 1 - Math.abs(dx)/(dv.r+2.0);
+        P.vy += 26*k*dt;                       // the updraft throws you at the cloud deck
+        P.x  -= 5.5*k*dt;                      // and drags you backwards
+        if(Math.random()<0.7)
+          burst(pSoft, dv.x+(Math.random()-0.5)*dv.r*1.4, P.y+(Math.random()-0.5)*6, (Math.random()-0.5)*3, 1,
+            {cols:['#d8b184','#b08a60','#8a6f52'], spd:3, size:1.1, life:0.8, vy:8, drag:1.0, rad:1.0, depth:2});
+        if(Math.abs(dx) < 1.75 && !P.popping){
+          burst(pSoft, P.x, P.y, 0, 20, {cols:['#d8b184','#8a6f52'], spd:7, size:1.0, life:0.7, drag:1.2, rad:1.0});
+          crash('DUST DEVIL');
+        }
+      }
+      if(Math.abs(dv.x-camX) < 50 && Math.random()<0.5){
+        const h = Math.random()*c.ceiling;
+        const a = Math.random()*6.28, r = dv.r*(0.35+0.9*Math.random());
+        burst(pSoft, dv.x+Math.cos(a)*r, dv.y+h, Math.sin(a)*r*0.6, 1,
+          {cols:['#cba984','#a8886a'], spd:1.2, size:0.9, life:1.1, vy:7, drag:0.9, rad:0.8, depth:2});
+      }
+      dv.hum = (dv.hum||0) - dt;
+      if(live && Math.abs(dv.x-P.x) < 30 && dv.hum<=0){ dv.hum = 1.6+Math.random(); AU.rumble(); }
+    }
+    c.devilMesh.instanceMatrix.needsUpdate = true;
   }
 }
 
@@ -3062,7 +3564,7 @@ requestAnimationFrame(frame);
 addEventListener('keydown', e=>{
   if(e.code==='Space'||e.code.startsWith('Arrow')) e.preventDefault();
   keys[e.code]=true;
-  if(e.code==='KeyR' && (state==='play'||state==='lost'||state==='won'||state==='paused')) startLevel(levelIdx);
+  if(e.code==='KeyR' && (state==='play'||state==='lost'||state==='won'||state==='paused')) startLevel(levelIdx, mode==='drift');
   if(e.code==='Escape'){ if(state==='play') pauseGame(); else if(state==='paused') resumeGame(); else toMenu(); }
   if(e.code==='KeyP' && (state==='play'||state==='paused')){ state==='play'?pauseGame():resumeGame(); }
   if(e.code==='KeyM'){ AU.init(); const m = AU.toggleMute(); toast(m?'SOUND OFF':'SOUND ON','#ffd9a0'); }
@@ -3117,6 +3619,16 @@ function renderLevels(){
     g.appendChild(d);
   });
   renderSkins();
+  // the endless card lives outside the canyon grid: it has no stars and no lock
+  const dg = $('driftgrid'); dg.innerHTML='';
+  const d = document.createElement('div');
+  d.className = 'lv'; d.style.borderColor = 'rgba(255,210,140,.6)';
+  const dr = driftRec();
+  d.innerHTML = '<div class="n">ENDLESS RUN</div><div class="t">THE DRIFT</div>'+
+    '<div class="s"><i>&#8734;</i></div>'+
+    '<div class="b">best <b>'+(dr.best||0)+' m</b> &middot; score <b>'+(dr.score||0)+'</b> &middot; '+(dr.runs||0)+' runs</div>';
+  d.onclick = ()=>{ AU.init(); AU.resume(); startLevel(0, true); };
+  dg.appendChild(d);
 }
 function renderSkins(){
   const g = $('skgrid'); g.innerHTML='';
@@ -3140,13 +3652,14 @@ $('bplay').onclick = ()=>{ AU.init(); AU.resume();
   let i = 0; for(let j=0;j<LEVELS.length;j++) if(unlocked(j)) i=j;
   if(save.stars[i] && i<LEVELS.length-1) i = (save.stars[i]<3)? i : Math.min(i+1, LEVELS.length-1);
   startLevel(i); };
+$('bdrift').onclick = ()=>{ AU.init(); AU.resume(); startLevel(0, true); };
 $('blevels').onclick = ()=>{ AU.init(); AU.resume(); renderLevels(); elStart.classList.add('hide'); elLevels.classList.remove('hide'); };
 $('bback').onclick = toMenu;
-$('bretry').onclick = ()=>startLevel(levelIdx);
+$('bretry').onclick = ()=>startLevel(levelIdx, mode==='drift');
 $('bnext').onclick = ()=>startLevel(Math.min(levelIdx+1, LEVELS.length-1));
 $('bmenu').onclick = toMenu;
 $('bpresume').onclick = resumeGame;
-$('bretry2').onclick = ()=>startLevel(levelIdx);
+$('bretry2').onclick = ()=>startLevel(levelIdx, mode==='drift');
 $('bmenu2').onclick = toMenu;
 
 // build a preview world immediately so the menu has a scene behind it
