@@ -1,101 +1,117 @@
 # Marble Labyrinth — iteration notes
 
-## Round 9 (NEW MECHANIC: the magnet coil + a medal chase)
+## Round 10 (full-playthrough polish + MIRROR GLASS)
 
 ### The 10 worst things I could see at the start of the round
-1. **The frame was a quarter empty desk.** `fitCamera` kept a 10% margin on every
-   side; on 16:9 that is a wide empty band left and right and the tray read as a
-   stamp in a void rather than the subject.
-2. **The toast banner sat at 26vh — dead centre of the plate.** It covered the top
-   row of holes on half the boards, and on 43 it sat exactly on the new coil.
-3. **No score existed until the end panel.** A gem was worth 220×chain and nothing
-   on screen was counting, so the reward was invisible while you played.
-4. **No reward chase beyond stars.** Five rounds running with the same single gate
-   (beat the time). Nothing made you replay a board for fun.
-5. **The coil-less last three rounds had one idea** (mortar = a teleport with a
-   nice arc). No new skill expression since round 8.
-6. **Loud overlays were louder than the cup**: hot-red bumper halos at 0.16, two
-   `#ff5a24` kerbs at 0.5 on the crusher stroke, an orange hazard band and four
-   white mortar tubes on board 41.
-7. **The bottom-left instruments are still ugly** — the SPEED label sits on the
-   arc, the TILT widget is a grey dot, both are generic dark panels.
-8. **Board 42's first draft pinned the marble to the wall at spawn** (a push coil
-   whose field contained the start pad).
-9. **5 coils on one board stacked additive fields** into a smear that out-shone
-   the goal — the first screenshot of board 44 was unreadable mush.
-10. **The level grid had to be re-verified at 44 cards** and the thumbnails knew
-    nothing about the new piece.
+1. **The bottom-left HUD was two floating dark rectangles.** The SPEED word was
+   painted *inside* the dial face on top of the needle, and the tilt dial was a
+   13px grey dot on a grey plate. Two unattached boxes, one of them unreadable.
+2. **The hint note repeated the board name** that was already the title of the
+   plate directly above it ("First Roll — tilt to roll — …").
+3. **The marble left no visible mark.** The only rolling VFX was an *additive*
+   glow, which on lit varnished wood is invisible — the plate looked dead while
+   you played and you could not read your own line.
+4. **The goal cup read as a flat brass plate.** A lathed collar seen from a 57°
+   camera has no depth cue; the one object the game is about had none.
+5. **No new mechanic since round 8's mortar.** Coils are a static field: nothing
+   to switch, no chain, and the BFS bot cannot use them, so 42-44 had never been
+   played start-to-finish by anything.
+6. **Board 45/46 did not exist** — the catalogue stopped at 44 and the last three
+   rounds had all been "one more coil board".
+7. **The score box starts at 2,058 on a fresh board** with nothing on screen that
+   says what it is or that it is draining.
+8. **Nothing on the desk ever moves or reacts** — a spare-board stack and a pencil
+   that read as debris and stay debris through a crash.
+9. **The mirrored/reversed state would have been invisible** if I had shipped the
+   mechanic without a HUD state: reversed controls you cannot see are just bugs.
+10. **`info()` returns `goal` twice** and the win panel happily prints
+    `time 0.00 · best 0.00` for an impossible run — small, but it is the panel
+    everybody sees.
 
 ### What changed
-**NEW MECHANIC — the magnet coil** (`coils:[{x,z,power,r,mode,period,phase}]`).
-A cast-iron base sunk in the plate, three copper windings that spin while live, a
-brass yoke and a glowing cap. `mode:"pull"` drags the marble in, `"push"` shoves
-it out; `r` is the reach in cells and is **painted on the plate** as a field
-diagram with arrowheads pointing in or out, plus a hard edge ring, so you can read
-every coil on the board without rolling into one. Force peaks at the rim and dies
-at the centre (it can never become a black hole), and the field brakes you slightly
-— that brake is the control you are buying. A `period` makes the coil live for half
-of every cycle, so it doubles as a timing gate. `SFX.coilOn()` is a rising electric
-whine; iron-filing sparks stream along the field; entering the field is a distinct
-event with its own sound.
+**NEW MECHANIC — mirror glass** (a zone type, `zones:[{type:"mirror"}]`). A sheet
+of violet looking-glass let into the plate: while the marble is on it (plus a
+0.55 s linger) **the board answers the tilt backwards** — press D and it tips
+left. Painted as real glass: a hard lit horizon down the middle, vertical
+smears, and doubled arrows so you can read the crossing before you commit. Grip
+is normal, so it is a place you *cross with speed*, not live in.
+It is fed by the existing zone system, so it stacks safely with every other
+piece, and the state is impossible to miss: a violet rim flash, a violet
+instrument console with a violet bubble, a pulsing **MIRROR** chip in the timer
+box, and a "MIRRORED — your hands are reversed" toast on entry.
 
-**Three new boards, all open from the grid (44 boards, no locks).**
-- **42 Iron Filings** — teaches the coil. Three lanes, two gaps each; a big pull
-  coil sits on the straight shot to the cup with four holes just off the centreline
-  to be curved *into*; a small push coil ahead of the spawn is a brake; a third
-  pull coil helps you reach the far corner gem.
-- **43 Polarity** — coils as a lock. The central chasm is crossed by a one-cell
-  plank whose **both mouths are inside a push coil's field**: you cannot creep
-  across, you arrive with speed, get shoved, arrive faster. The far coil is on a
-  period. Sealed cup; one gem is on the plank itself.
-- **44 The Dynamo** — the finale. Four coils ring the hub (two pull, two push) so
-  every approach is bent somewhere else, a fifth on the hub shoves anything that
-  gets near the cup, the cup orbits, a crusher rakes the top gem lane, four corner
-  gems seal it.
+**Two new boards, all open from the grid (46 boards, no locks).**
+- **45 The Looking Glass** — teaches the pane. Two shelves force one route: down
+  the right gap, straight through a 2-cell-deep pane, then back left along the
+  bottom. One hole sits *in* the glass; a bumper waits in the bottom lane; two
+  gems, one in each far corner.
+- **46 Hall of Mirrors** — harder by construction. Three strips joined only by a
+  one-cell gap in each shelf, and a pane running the full width of the middle
+  strip, so **every lap crosses the glass twice in both directions**. The cup is
+  sealed until all four corner gems are yours, which is four forced crossings.
 
-**Medals — the new reward layer.** Three named medals per board, kept in
-localStorage next to the time: **GOLD TIME** (beat the printed 3★), **GEM SWEEP**
-(all gems; boards with no gems get **PAR TIME**) and **FLAWLESS** (no drops, ever —
-new `f` flag on the save record). Three pips on every level card, a three-medal row
-on the win panel, and a `n/132 MEDALS` counter in the menu. They never gate a board.
-
-**Live score.** `SCORE` in the timer box updates every frame from the same
-`scoreFor` the end panel uses, so the number **drains as the clock runs** and jumps
-when a gem is taken. The reward is now on screen while you play.
-
-**Composition and noise.** `fitCamera` margins 0.90/0.865 → 0.955/0.925 (the tray
-now fills the frame; the follow offsets were cut 0.44/0.34 → 0.30/0.22 so it still
-cannot clip). Toast moved to the empty strip above the tray. Bumper halo 0.16 →
-0.09, crusher kerbs `#ff5a24`@0.5 → scorched brass @0.2, hazard band emissive
-0.5 → 0.26, mortar tubes 0.22 → 0.14, coil fields only flare while the marble is
-inside them. Win panel now says **"new best by 1.24s"**.
+**HUD rebuilt.** `#tiltBox` + `#speedBox` are now one riveted brass console:
+a bigger spirit level whose bubble travels the whole graded well, the speed dial
+with its tick ring, and the digital readout in its own window BESIDE the dial so
+it can never sit on the needle. Every label is engraved on the plate.
+**Rolling dust.** A second, *non-additive* sprite pool of warm sawdust puffs,
+thrown off the contact patch backwards along the direction of travel (rate
+scales with speed) and off wall feet on every real knock — the plate now shows
+where you have been. **The cup** gained a polished torus rim and a dark inner
+sleeve, so it casts a shadow into its own throat and reads as a cup.
 
 ### Verified with shot.mjs
-- `window.__M.sweep()` builds all 44 boards in one pass: **44 boards, 0 errors**.
-- Board 42 played: the pull coil measurably drags a stationary marble (tp to
-  (-2,0), no input, 0.7 units east in 1.4 s) — `info().pos`.
-- Boards 43 and 44 screenshotted at spawn and mid-play; the coil models, field
-  decals and the plank crossing all read at 1280x720.
-- Level grid re-fitted and screenshotted at **1024x700 with 44 cards** (12 columns,
-  nothing clipped, medal pips visible). Win panel with all three medals lit checked.
+- `window.__M.sweep()` — **46 boards, 0 errors**.
+- Mirror measured, not assumed: on board 45 the marble is parked on the pane,
+  **KeyD held**, `info().tilt.z = +0.182` (unmirrored it is `-0.182`). The whole
+  mirrored HUD state screenshotted (violet console, chip, toast, board tipped
+  the wrong way).
+- Level grid re-fitted and screenshotted at **1280x720 and 1024x700 with 46
+  cards** — four rows, nothing clipped, no locks, medal pips visible.
+- Every screenshot round: no console errors, `fps 60` in `info()`.
 
-### Still weak (honest list for round 10)
-- **The coil has no "off" switch and no chain.** It is a static field: nothing lets
-  you *energise* a coil on purpose (a key, a lever, a marble sitting on a pad), and
-  two coils never interact. A hand-cranked coil you switch with a checkpoint pad,
-  or a coil pair you must ride as a slingshot chain, is the obvious depth.
-- **Coils are still only argued solvable by hand** on 43/44 — the BFS bot cannot
-  use them, so no autopilot has ever finished 39-44.
-- **The instruments are untouched.** The SPEED label still sits on the arc, the
-  TILT dial is still a grey dot, and the whole HUD is nine-round-old dark panels
-  that are not art-directed like the board is.
-- **The desk is still three props in the dark.** A wooden square and two sticks on
-  the right read as debris; nothing in the room reacts to a crash and the props
-  never move.
-- **The goal cup still reads as a brass plate**, not a cup, from this camera — the
-  one object the whole game is about is the least three-dimensional thing on it.
-- **Gems in dark corners (44's top pair) are hard to find.** They need a small
-  additive halo or a light of their own.
-- **Board 1 still opens in the far corner** and the first shelf gap is not obvious.
-- **No audio identity for the new board family**: the coil has one entry sound, no
-  sustained hum while you are inside the field.
+### Still weak (honest list for round 11)
+- **The pane is a rectangle you can see the edge of.** It has no *entry* event on
+  the plate — a shimmer that runs along the horizon when you touch it would sell
+  it. And it never combines with a second idea (a pane that flips on a period, or
+  a pane over a pit).
+- **Boards 45/46 are argued solvable by hand, not by a bot.** The BFS bot does
+  not model zones, and it is weak enough that it could not finish board 1 in 45 s
+  either — nobody has autopilot-played a win in several rounds.
+- **The desk is still three props in the dark** and still never reacts to a crash.
+- **The score box is still unexplained** (item 7 above is untouched): it needs a
+  label that says what drains, or a small "-12/s" tell.
+- **The win panel still prints `time 0.00 · best 0.00`** for a synthetic win, and
+  the medals do not pop one by one.
+- **The mirror pane is the only cool colour on the board.** It is meant to stand
+  out, but at full saturation it is the loudest thing on boards 45/46 and it
+  fights the cup for attention.
+- **The instruments are fixed but the top-right box is not**: nine-round-old dark
+  plate, five chips that appear and disappear with no order.
+- **Board 1 still opens in the far corner** and the first shelf gap is still not
+  announced.
+- **No audio identity for the pane** — entry uses `warn`, there is no sustained
+  shimmer while you are on the glass.
+
+---
+
+## Earlier rounds (condensed)
+- **R9** magnet coils (`coils`, pull/push, painted field diagrams, timed periods),
+  three medals per board (gold time / gem sweep / flawless) + pips on cards, live
+  draining score in the timer box, camera margins 0.90→0.955, boards 42-44.
+- **R8** mortars (a fixed parabola that owns the marble), boards 39-41, quieter
+  overlays, camera follows the marble.
+- **R7** the goal became an inlaid rosette with a light shaft; hint panel folded
+  into the objective plate; toast moved off the board.
+- **R6** camera follow + counter-shift so the tilt reads; speed gauge shrunk to
+  the bottom-left cluster; level grid became a centred wrapping flex row solved
+  to fit the window.
+- **R5** ice/mud/pit textures repainted at real opacity; the steel rule became
+  brass; board names allowed to wrap.
+- **R4** pits, bridges, one-way gates, wardens, wreckers, conveyors; the first
+  sealed-cup boards.
+- **R3** bumpers, spinners, movers, ice, mud, gems, combos, floating score, Web
+  Audio roll/click/hum, skins.
+- **R1-2** the toy itself: varnished plate, brass tray, PMREM room environment,
+  hand-written tilt physics, holes and falls, level select, best times, medals of
+  star ranks.
