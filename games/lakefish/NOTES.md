@@ -6,7 +6,7 @@ approach, click the instant it STRIKES, then win a tension duel: hold to reel, e
 surges and RUNS, tap out weed snags, shoo the heron, chum your own line. Land it -> it thrashes
 in the net while the weigh-in card pays out. 21 trips, 15 species, 5 lures, endless session.
 
-## Rounds 1-12 (compressed)
+## Rounds 1-13 (compressed)
 - **R1 feel:** rod with a real reel + bend, per-state camera, readable fight, line durability,
   guaranteed biter, slow-mo catch. **R2 art:** procedural sky, water, bloom/grade, instanced
   trees, per-species models. **R3 content:** 10 species incl. Old Boot, trips incl. ENDLESS,
@@ -23,72 +23,81 @@ in the net while the weigh-in card pays out. 21 trips, 15 species, 5 lures, endl
 - **R11 bugs/camera/first-10-seconds:** fish kept out of the pier/lens, hookset shrinking ring,
   LINES row restyled, rod wind-up clamped, surges take line even when released.
 - **R12 art direction:** water shader rewritten (ripple normals, real sky reflection, glitter,
-  sun pillar), all five palettes repainted as photographed light, fish rebuilt with painted skin
-  maps + real fin membranes + eyes, hairline fishing line, duel camera punched in, dark lamp by
-  day, a 150-tree forest wall, compact STRIKE plate.
+  sun pillar), all five palettes repainted, fish rebuilt with painted skin maps + real fin
+  membranes + eyes, hairline fishing line, duel camera punched in, 150-tree forest wall.
+- **R13 new content:** 3 species with their own verbs (Mirror Carp DIVES, Mud Lurker AMBUSHES,
+  Glass Darter), CHUM (key E), RISING WATER bonus, the DIVE that inverts the duel, the `set`
+  goal type, trips 18-21 (rises / lurkers / storm carp / three-species finale).
 
-## Round 13 (this round) — NEW CONTENT PASS
-### The 10 worst problems I saw (screenshots: start, level select, R13 trips, wait, chum,
-### lurker, dive, fight HUD, win, regression on trips 1 and 16)
-1. **The wait phase was dead air** — you cast, you stare at a bobber, something arrives. The
-   lake had no life on the surface and nothing for the player to READ.
-2. **No trip had ever added a new verb.** Heron / weeds / driftwood / frenzy are switches on one
-   loop; the duel had exactly two rules (release on surge, tap on weed).
-3. **Every fish fought the same fight.** 12 species, one tension bar.
-4. **No resource decisions.** Once a cast was out there was nothing to spend.
-5. **The chum/bait idea the whole fantasy rests on was missing entirely.**
-6. **Goals were only ever counts, species or points** — no compound objectives.
-7. **Only 17 trips and the last three reused the same hazard mix.**
-8. **The trophy shelf claimed 12 species and the game had 12 near-identical models.**
-9. **Nothing on screen told you the water was alive** (no rises, no slicks, no silt).
-10. **An ambush predator is the one fish behaviour every angler game has and this had none.**
+## Round 14 (this round) — FUN, GOALS AND READABILITY
+### The 10 worst problems I saw (screenshots: start, level select, wait, strike, fight x3,
+### dive, rises, bonus HUD, win panel, auto-bot run)
+1. **Trip 21 was literally unreachable.** The trip grid was a fixed 5x152 px with `max-height:47vh`
+   and no visible scrollbar: the last two trips sat below the fold with their tag text clipped
+   mid-word. Nothing told you to scroll.
+2. **Every trip had exactly one goal and nothing to chase inside it.** Catch N / score N. No
+   secondary objective, no way to play a trip "well" beyond not failing.
+3. **The rises — the one thing the lake does on its own — were invisible.** A rise 25 m out was a
+   ~1.5 m additive ring: a few white pixels. The player learned "RISING WATER" from HUD text.
+4. **The duel camera was punched in past the point of readability.** R12's framing put the hooked
+   fish 75 % across the frame with the angler reduced to a shoulder in the corner and the line
+   leaving through the top of the screen.
+5. **The angler was a lavender capsule.** A blue shirt lit by a golden-hour sun turns purple;
+   from behind he was a featureless blob and the worst thing in every fight frame.
+6. **The bonus/score HUD had no room.** Adding anything to the goal chip pushed it into the LINES
+   plate (they were 4 px apart at 70 px).
+7. **Level cards said "best" only if you had a best** — a fresh trip showed an empty line, so the
+   select screen gave no sense of what had been played.
+8. **Nothing recorded which trips you had mastered**, only stars and score.
+9. **The start-of-trip hint never mentioned the trip's own twist**, so trips 18-21 started with
+   no idea what was new.
+10. **The weigh-in / win panel did not report the trip's side goals**, so a player could never
+    tell what they had missed.
 
-### What I added (all of it new content; every old trip/species/mechanic still works)
-- **3 NEW SPECIES with their own verbs.** `Mirror Carp` (armoured, **dives**), `Mud Lurker`
-  (**ambush**: it is already under your bobber when it lands, dead still, half-size hookset
-  window, spooked by twitching), `Glass Darter` (tiny, near-invisible, constant bites).
-  New skin markings: bronze mirror patches for the carp, mud mottling for the lurker.
-- **NEW MECHANIC · CHUM (key E, 2-3 charges per trip, HUD row of bait dots).** Throw it on your
-  own line: bite rush x1.8, trophies turn, junk comes too, a heron comes faster. A warm speckled
-  slick + a cloud of sinking bait particles + ripples sit on the water for 15 s and every fish
-  within 18 m gets a big pull bonus in `pickBiter`.
-- **NEW MECHANIC · RISING WATER.** Ten pooled surface rises spawn all over the bay: a faint ring
-  swells, then the fish breaks with white rings, a spray column and a glub. Land your lure within
-  3.4 m as it breaks -> **RISING WATER**: +25 pts, 4 s of fast bites, the nearest fish charges
-  your lure, the meter reads "THEY ARE RISING HERE". Half of all casts land beside a rise so the
-  player learns to read it.
-- **NEW MECHANIC · THE DIVE (inverts the duel).** Carp wind up (cyan telegraph ring, "taking
-  soundings" hint), then drop and anchor: now HOLDING is correct but the line shreds while you
-  pump. Rod slams down, the fish pitches nose-down and sinks, cyan edge wash from below, its own
-  bar label and bar colour. Runs, surges and weed snags are untouched.
-- **NEW WAIT BEHAVIOUR · AMBUSH.** `lurk` fish state: motionless, silt drifting off its flank,
-  bold shadow, strikes at point-blank after 1.5-3.8 s with a 0.62x window; two twitches scare it.
-- **NEW GOAL TYPE · `set`.** "Land ONE of each: Pike, Carp, Lurker", +150 for the first of each.
-- **4 NEW TRIPS (18-21)** appended after the endless so no save index moves:
-  18 Rising Water (day, rises + 3 chum), 19 The Lurkers (fog, 3 Mud Lurkers),
-  20 Deep Soundings (storm, 5200 pts, 4 diving carp + driftwood),
-  21 The Iron Hour (dawn finale, the three-species goal with every hazard).
-- Level select now tags RISES / CHUM xN / LURKERS / DIVING FISH; start screen and the tip bar
-  teach E and the rises; trophy shelf is 15 species.
-- Debug hooks: `__lf.chum() .rise() .dive() .lurk() .cdbg() .rdbg() .gtxt()`.
+### What I changed
+- **NEW SYSTEM · BONUS OBJECTIVE on every trip.** `bonusFor(level)` derives a second, smaller
+  goal from the trip's own roster, on a 5-kind cycle that steepens every 5 trips:
+  `perfect` (N perfect hooksets), `big` (a fish over N cm, scaled to the biggest species ON that
+  trip so it is always reachable), `combo` (reach a ×N streak), `species` (land N different fish),
+  `noloss` (lose no lines — paid at the flag fall). Pays **+400 pts** with a gold popup, confetti
+  burst, slow-mo, record chime; shown live in the goal chip (`BONUS 1/3 · REACH A ×3 STREAK`),
+  on the trip card, in the start hint and on the win panel. Cleared bonuses are saved
+  (`SAVE.bo`) and tick green on the trip card. This is the round's main depth addition: every
+  trip now has a goal AND a style of play to master.
+- **Rises are now an event you can see from the pier.** Each rise carries a dark feeding SLICK
+  that swells on the surface, a ring 3x wider than before (up to ~13 m across when it pops), and
+  a **leaping fish**: a pooled arcing silhouette (8 of them) with spray droplets thrown off it.
+  `riseReset` clears all three.
+- **Duel camera re-centred** (R14): camera pulled back 2.80+0.50·near, side 1.40+0.22·near, FOV
+  40, look target blended 26 % toward the pier. The fish now sits near centre frame with the
+  whole angler, rod, line and wake in shot.
+- **Angler repainted:** rust-red flannel shirt, sand hat. He reads as a person against the water
+  instead of a purple pill.
+- **Level select rebuilt as a flex column:** the panel is now height-bounded, the grid takes the
+  leftover room and scrolls with a real amber rail, cards are compact (4 columns at 1280), names
+  wrap instead of truncating, every card shows a best-score line and its ★ bonus objective, and a
+  "21 TRIPS · SCROLL FOR MORE · ★ IS THE BONUS OBJECTIVE" rail sits under the grid.
+- **HUD spacing fixed** for the taller goal chip: LINES 70→96 px, SHADOW 106→128, FRENZY 132→156.
 
-Verified: zero console errors on load, `#all`, trips 1 / 16 / 18 / 19 / 20 / 21, chum throw,
-rise bonus, lurk plant + spook, dive fight, and a 25 s auto-bot run.
+Verified: zero console errors on load, `#all`, trips 1 / 8 / 18 / 21, level select, cast, strike,
+surge, weed snag, dive fight, rise + leaper, bonus payout, win panel, a 20 s auto-bot run.
 
 ### Still weak (start next round here)
-- **The DIVE is only on one species.** Two of the four new trips use it; the OLD SILAS fight does
-  not. Give the boss a dive + surge combo, and put a diving fish in trips 11/14/17 too.
-- **The chum slick is subtle** (a warm sprite over bright water at 20 m). It should also darken
-  the water underneath and pull a visible ring of fish in.
-- **The rises are still small on screen.** A rise 30 m out is a 10 px ring; the player mostly
-  learns the bonus from the HUD text rather than from the lake.
-- **The wait is better but still one button.** No wind drift, no re-aim, no reason to move the
-  lure other than chum.
-- **Fish colour at distance** is still the R11 problem: a hooked fish 12 m out is a grey pebble
-  (see the bluegill fight shot). Needs a species-aware rim light.
-- **The angler is still a capsule with a ball head** — no face from behind, no cast recoil, no
-  lean into the fight.
-- **The weigh-in card is text only** — no portrait, no size comparison against the last fish.
-- **No music melody**; the pad is still a drone, and the new trips have no theme of their own.
-- **Star thresholds for trips 18-21 are estimates** — nobody has traced them for 3 stars.
-- **No stats / records screen** to chase between trips.
+- **The bonus objectives are generated, not designed.** A cycle of five kinds is variety, not
+  craft: hand-write `bonus:{}` for the 21 trips so each one fits its fiction, and make the reward
+  matter more than +400 (a star nudge, an extra chum charge, a lure unlock).
+- **Nothing new was added to the DUEL this round.** The fight still has four verbs (release on
+  surge, hold on dive, tap weeds/logs, shoo heron) and the same tension bar for 15 species.
+  Per-species fight *personalities* (a pike that only surges in bursts, a carp that feints) are
+  the obvious next depth pass.
+- **The wait is still one button.** No wind drift, no re-aim, no reason to move the lure except
+  chum. The rises are now visible but you still cannot steer toward them.
+- **The rise leaper is a dark ellipsoid**, not a fish shape; at 20 m it reads as a rock.
+- **Fish colour at distance** is still the R11 problem for the darkest species (the Mud Lurker in
+  the dive shot is a brown log).
+- **No stats / records screen.** Personal bests exist per species but there is nowhere to look at
+  them outside the select-screen shelf; no totals, no best trip, no completion percentage.
+- **The weigh-in card is still text only** — no portrait, no size comparison.
+- **No music melody**; the pad is still a drone and the trips share it.
+- **Star thresholds have never been traced** for trips 18-21, and the +400 bonus now shifts them
+  all by one notch — they need re-checking.
