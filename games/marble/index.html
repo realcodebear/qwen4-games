@@ -585,6 +585,9 @@ const MAX_TILT = 0.182;
 const GRAV = 57;   /* round 11: stronger drive, matched by higher rolling drag */
 const REST = 0.5;
 const BOARD_T = 0.44;
+/* ROUND 24 — the speed a marble must arrive with to topple a plank. Above the
+   wall-click range and below a full-tilt slam, so it takes a real run-up. */
+const DM_NEED = 3.05;
 const cellX = cx => (cx + 0.5) * CELL - HALF;
 const cellZ = cz => (cz + 0.5) * CELL - HALF;
 
@@ -1921,6 +1924,45 @@ const LEVELS = [
     bumpers: [[11, 6]],
     checks: [[9, 11]],
   },
+  { // 77 — round 24: THE FELLING — the plank you knock into the chasm
+    name: "The Felling", tag: "topple the planks", mech: "dominos ×3 · chasm · holes",
+    hint: "a plank only falls if you hit it HARD — line up a run along the near row, slam it into the gap, then roll over what you dropped",
+    /* ROUND 24's first new part, and the first board where you change the maze
+       instead of dodging it. A chasm runs the full width of the plate and the
+       only way across is the three planks propped on the near lip: hit one with
+       more than 3 u/s and it topples into the gap and lies flat as a bridge.
+       A soft bump only clicks — so you have to gather speed in the lane first,
+       which is what makes this board a puzzle and not a door. */
+    start: [6, 1], goal: [6, 11], stars: [34, 62], pal: "warm", timeLimit: 120,
+    dominos: [[3, 5, 2], [6, 5, 2], [9, 5, 2]],
+    pits: [[1, 6, 11, 1]],
+    walls: [[1, 1, 3, 1], [9, 1, 3, 1], [1, 11, 3, 1], [9, 11, 3, 1]],
+    holes: [[6, 3], [2, 8], [10, 8], [6, 9]],
+    gems: [[1, 2], [11, 2], [6, 8]],
+    bumpers: [[11, 5], [1, 5]],
+    checks: [[6, 2]],
+  },
+  { // 78 — round 24: THE DEMOLITION YARD — two chasms, six planks, a dog
+    name: "The Demolition Yard", tag: "planks, pits and a dog", mech: "dominos ×6 · two chasms · hound · sealed",
+    hint: "two chasms, six planks — topple one, cross it, and topple the next from the middle strip while the warden paces it",
+    /* Round 24's second board stacks the new part on everything the game already
+       knows. Two full-width chasms split the plate into three strips; six planks
+       are the only crossings, and every plank you drop is a one-way ticket — so
+       the order you fell them in is the route you get. A warden paces the middle
+       strip (where you have to stand to build speed for the second row of
+       planks) and a hound is leashed to the far corner by the cup. Three gems
+       seal the cup. */
+    start: [1, 1], goal: [11, 11], stars: [52, 96], pal: "rust", needGems: true, timeLimit: 170,
+    dominos: [[3, 4, 2], [7, 4, 2], [10, 4, 2], [2, 8, 2], [6, 8, 2], [10, 8, 2]],
+    pits: [[1, 5, 11, 1], [1, 9, 11, 1]],
+    walls: [[5, 1, 1, 2], [8, 2, 1, 2], [4, 7, 1, 1], [9, 7, 1, 1]],
+    holes: [[1, 3], [11, 1], [5, 7], [8, 7]],
+    gems: [[1, 7], [11, 7], [6, 2]],
+    wardens: [{ path: [[1, 7], [11, 7]], speed: 3.7 }],
+    hounds: [{ x: 11, z: 10, speed: 2.8, leash: 4.4 }],
+    bumpers: [[1, 2]],
+    checks: [[7, 7]],
+  },
 ];
 /* --------------------------------------------------------------- renderer */
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -2840,6 +2882,35 @@ const texAO = makeAOTex();
 const texShaft = makeShaftTex();
 const texPad = makePadTex();
 const texPitFloor = makePitFloorTex();
+/* the painted face of a domino plank: birch ground, an oxblood rule and a brass
+   pin, drawn once and shared by every plank on every board */
+function makeDominoTex() {
+  const W = 128, H = 200, c = canvasOf(W, H), g = c.getContext("2d");
+  const R = rng(4471);
+  g.fillStyle = "#e6cb97"; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 70; i++) {
+    g.strokeStyle = "rgba(" + (150 + R() * 40 | 0) + "," + (112 + R() * 34 | 0) + "," + (66 + R() * 26 | 0) + "," + (0.05 + R() * 0.13) + ")";
+    g.lineWidth = 0.6 + R() * 2.2;
+    const x = R() * W;
+    g.beginPath(); g.moveTo(x, 0);
+    g.bezierCurveTo(x + (R() - 0.5) * 9, H * 0.33, x + (R() - 0.5) * 9, H * 0.66, x + (R() - 0.5) * 6, H);
+    g.stroke();
+  }
+  /* the rule + the pip, so the plank reads as a toy part from the camera */
+  g.fillStyle = "rgba(120,26,38,0.86)";
+  g.fillRect(9, 20, W - 18, 7);
+  g.fillRect(9, H - 27, W - 18, 7);
+  g.beginPath(); g.arc(W / 2, H / 2, 15, 0, 6.2832); g.fill();
+  g.fillStyle = "rgba(255,240,210,0.9)";
+  g.beginPath(); g.arc(W / 2, H / 2, 6.5, 0, 6.2832); g.fill();
+  const v = g.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, H * 0.7);
+  v.addColorStop(0, "rgba(255,240,210,0.10)"); v.addColorStop(1, "rgba(60,36,14,0.34)");
+  g.fillStyle = v; g.fillRect(0, 0, W, H);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const texDominoFace = makeDominoTex();
 const texBeltBase = makeBeltTex();
 const texGate = makeGateTex();
 const texStripe = makeStripeTex();
@@ -2914,6 +2985,16 @@ const MAT = {
   pitLid: new THREE.MeshBasicMaterial({ color: "#000000", side: THREE.BackSide, toneMapped: false }),
   holeDark: new THREE.MeshStandardMaterial({ color: "#0a0705", roughness: 1, metalness: 0, side: THREE.DoubleSide }),
   kerb: new THREE.MeshStandardMaterial({ color: "#2a1d0f", roughness: 0.7, metalness: 0.05, envMapIntensity: 0.2 }),
+  /* ROUND 24 · the domino planks. Pale birch, so a domino is never confused
+     with the dark oak walls it stands in front of, plus a painted oxblood band
+     and a brass pin so the face reads as a machined toy part. */
+  domino: new THREE.MeshPhysicalMaterial({
+    map: texBoard, bumpMap: texBoard, bumpScale: 0.3, color: "#cfa969",
+    roughness: 0.58, metalness: 0, clearcoat: 0.5, clearcoatRoughness: 0.35, envMapIntensity: 0.5,
+  }),
+  dominoFace: new THREE.MeshStandardMaterial({
+    map: texDominoFace, roughness: 0.55, metalness: 0.05, envMapIntensity: 0.4,
+  }),
   /* round 22: polished brass for the hole collars — the one metal on the board
      that is allowed to be MIRROR, because a collar is the only thing that gives
      a hole a rim you can see light run around. */
@@ -3459,6 +3540,11 @@ let gustList = [];
    pull here is mostly TANGENTIAL, so the marble orbits the basin and is slowly
    dragged around it: a current, not a hole. */
 let bandList = [], whirlList = [];
+/* ROUND 24 · THE DOMINO — the first part on the plate that is not an obstacle
+   you dodge but a piece of the board you can USE. A tall plank propped upright
+   in a brass socket: hit it hard enough and it topples, stays down, and becomes
+   a plank bridge over the chasm it was leaning against. Slow taps only click. */
+let dominoList = [];
 let seesawList = [];
 let goalAt = { x: 0, z: 0 }, startAts = [], balls = [];
 let goalMesh = null, goalHalo = null, goalBeam = null, goalCupMat = null, goalShaft = null;
@@ -3766,6 +3852,7 @@ function buildLevel(idx) {
   flipList = [];
   gustList = [];
   bandList = []; whirlList = [];
+  dominoList = [];
   seesawList = [];
   launchList = [];
   mortarList = [];
@@ -4851,11 +4938,17 @@ function buildLevel(idx) {
     merged.computeVertexNormals();
     return merged;
   })();
+  /* ROUND 24 · the gem stopped being jelly. It was 94% transparent with a hot
+     emissive, so at gameplay scale the facets washed out and every stone read
+     as the same soft cyan blob. It is now OPAQUE and dark at the base with the
+     brightness coming from the environment reflected off the flat facets — a
+     stone catches light, it does not glow. */
   const gemMat = new THREE.MeshPhysicalMaterial({
-    color: "#2cc8f0", emissive: "#0a5480", emissiveIntensity: 0.6,
-    metalness: 0.15, roughness: 0.02, clearcoat: 1, clearcoatRoughness: 0.02,
-    transparent: true, opacity: 0.94, envMapIntensity: 3.0,
-    flatShading: true, iridescence: 0.5, iridescenceIOR: 1.6,
+    color: "#1aa7d6", emissive: "#06304a", emissiveIntensity: 0.22,
+    metalness: 0.05, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02,
+    envMapIntensity: 4.2, reflectivity: 1,
+    flatShading: true, iridescence: 0.65, iridescenceIOR: 1.9,
+    sheen: 0.4, sheenColor: new THREE.Color("#bff4ff"),
   });
   for (const gm of L.gems || []) {
     const gx = cellX(gm[0]), gz = cellZ(gm[1]);
@@ -4865,7 +4958,7 @@ function buildLevel(idx) {
     crystal.position.y = 0.5; crystal.scale.setScalar(1.22); crystal.castShadow = true;
     g.add(crystal);
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.4, 30), new THREE.MeshBasicMaterial({
-      color: "#7fe4ff", transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false,
+      color: "#7fe4ff", transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false,
     }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02;
     g.add(ring);
@@ -5268,8 +5361,11 @@ function buildLevel(idx) {
     /* ROUND 23 · the rings were painted at 0.60, which on a plate with a dog or
        two is a red scribble across the whole maze — the contract was louder than
        the board. They are now a quiet painted rule that you read once. */
-    const ringBase = multiHound ? 0.16 : (L.dark ? 0.22 : 0.32);
-    const ringMat = new THREE.MeshBasicMaterial({ color: "#e0442a", transparent: true, opacity: ringBase, depthWrite: false, toneMapped: false });
+    /* ROUND 24 · still too loud at 0.32 in scarlet — on a warm board a saturated
+       red circle is the brightest thing on the plate. It is now a dim burnt-ochre
+       rule you read once and then ignore, which is what a painted rule should be. */
+    const ringBase = multiHound ? 0.11 : (L.dark ? 0.15 : 0.19);
+    const ringMat = new THREE.MeshBasicMaterial({ color: "#c05a30", transparent: true, opacity: ringBase, depthWrite: false, toneMapped: false });
     const dashGeo = new THREE.PlaneGeometry(0.74, 0.19);
     /* the wash is painted from the SAME clipped dashes as the line — a RingGeometry
        sweep ran straight off the plate and across the desk on board 68, which is
@@ -5612,13 +5708,77 @@ function buildLevel(idx) {
     bowl.rotation.x = -Math.PI / 2; bowl.position.y = 0.012; bowl.renderOrder = 1;
     g.add(bowl);
     const spiral = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({
-      map: texWhirl, color: "#a9e6ff", transparent: true, opacity: 0.5,
+      map: texWhirl, color: "#8fc4dd", transparent: true, opacity: 0.3,
       depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
     }));
     spiral.rotation.x = -Math.PI / 2; spiral.position.y = 0.02; spiral.renderOrder = 3;
     g.add(spiral);
     levelGroup.add(g);
     whirlList.push({ x: wx, z: wz, r, power: wh.power || 16, dir: wh.dir || 1, spin: spiral, t: 0 });
+  }
+
+  /* ---- ROUND 24 · THE DOMINO — a plank you can topple ----
+     dominos: [[cx, cz, dir]]  dir 0=+x 1=-x 2=+z 3=-z   (optional 4th: length in cells)
+     The plank stands on edge in a brass socket, H tall and only T thick. Hit it
+     with more than DM_NEED of speed and it rotates about its far base edge until
+     it lies flat — and then it is a BRIDGE, because the rect it lands in is
+     pushed into bridgeList. That is the whole trick: the chasm next to a domino
+     is crossed by knocking the domino into it. A soft bump only clicks. */
+  /* ROUND 24 · the planks are 1.95 tall (twice a wall) and 0.22 thick, because
+     the first draft read as a row of little pale drawers at gameplay scale.
+     They must also REACH: the pivot sits DOM_T/2 out from the cell centre and
+     the plank has to cover a whole neighbouring cell (1.1) to bridge it. */
+  const DOM_H = 1.95, DOM_T = 0.22;
+  for (const dm of L.dominos || []) {
+    const cx = cellX(dm[0]), cz = cellZ(dm[1]), dir = dm[2] | 0;
+    const len = (dm[3] || 1) * CELL * 0.94;
+    const fx = dir === 0 ? 1 : dir === 1 ? -1 : 0;
+    const fz = dir === 2 ? 1 : dir === 3 ? -1 : 0;
+    /* the group sits on the FALL EDGE, so rotating about its own z tips the
+       plank over exactly where it should land */
+    const g = new THREE.Group();
+    g.position.set(cx + fx * DOM_T / 2, 0, cz + fz * DOM_T / 2);
+    g.rotation.y = dir === 0 ? 0 : dir === 1 ? Math.PI : dir === 2 ? -Math.PI / 2 : Math.PI / 2;
+    const geo = new THREE.BoxGeometry(DOM_T, DOM_H, len);
+    geo.translate(-DOM_T / 2, DOM_H / 2, 0);
+    const plank = new THREE.Mesh(geo, MAT.domino);
+    plank.castShadow = true; plank.receiveShadow = true;
+    g.add(plank);
+    /* end-grain stripe so the plank reads as a board and not a post */
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(len * 0.9, DOM_H * 0.86), MAT.dominoFace);
+    face.position.set(-DOM_T - 0.004, DOM_H / 2, 0);
+    face.rotation.y = -Math.PI / 2;
+    g.add(face);
+    const face2 = face.clone();
+    face2.position.set(0.004, DOM_H / 2, 0);
+    face2.rotation.y = Math.PI / 2;
+    g.add(face2);
+    levelGroup.add(g);
+    /* the socket: two brass shoes the plank stands in */
+    for (const s of [-1, 1]) {
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.09, 0.16), MAT.brassDark);
+      shoe.position.set(cx - fz * 0 + (fz ? s * len * 0.34 : 0), 0.045, cz + (fx ? s * len * 0.34 : 0));
+      shoe.rotation.y = fx ? Math.PI / 2 : 0;
+      levelGroup.add(shoe);
+    }
+    /* a contact shadow, so a standing plank sits ON the plate instead of on it */
+    const csh = new THREE.Mesh(new THREE.PlaneGeometry(len * 1.5, len * 1.5), new THREE.MeshBasicMaterial({
+      color: "#000000", transparent: true, opacity: 0.42, alphaMap: texAO, depthWrite: false,
+    }));
+    csh.rotation.x = -Math.PI / 2;
+    csh.position.set(cx + fx * 0.34, 0.011, cz + fz * 0.34);
+    csh.renderOrder = 1;
+    levelGroup.add(csh);
+    const box = fx
+      ? { minX: cx - DOM_T / 2, maxX: cx + DOM_T / 2, minZ: cz - len / 2, maxZ: cz + len / 2 }
+      : { minX: cx - len / 2, maxX: cx + len / 2, minZ: cz - DOM_T / 2, maxZ: cz + DOM_T / 2 };
+    dominoList.push({
+      g, plank, x: cx, z: cz, fx, fz, dir, len, state: 0, ang: 0, t: 0, wobble: 0,
+      box, need: DM_NEED, hitCool: 0,
+      land: fx
+        ? { x0: Math.min(cx + fx * DOM_T / 2, cx + fx * (DOM_T / 2 + DOM_H)), x1: Math.max(cx + fx * DOM_T / 2, cx + fx * (DOM_T / 2 + DOM_H)), z0: cz - len / 2, z1: cz + len / 2 }
+        : { x0: cx - len / 2, x1: cx + len / 2, z0: Math.min(cz + fz * DOM_T / 2, cz + fz * (DOM_T / 2 + DOM_H)), z1: Math.max(cz + fz * DOM_T / 2, cz + fz * (DOM_T / 2 + DOM_H)) },
+    });
   }
 
   /* ---- brass checkpoint pins: light one and a drop puts you back here ---- */
@@ -6078,6 +6238,26 @@ function circleBand(b, bd) {
   return sp;
 }
 
+/* ROUND 24 · TOPPLE. A plank that takes DM_NEED of normal speed leaves its
+   socket and falls; while it falls it stops being solid, and the moment it
+   lands flat the rect it now covers goes into bridgeList — so a plank knocked
+   into a chasm IS the bridge. Everything else is theatre: splinters, dust,
+   a low crack, a hit-stop and a shake scaled by how hard you hit it. */
+function toppleDomino(dm, b) {
+  if (dm.state) return;
+  dm.state = 1; dm.t = 0;
+  const sp = Math.hypot(b.vx, b.vz);
+  const hard = clamp(sp / 9, 0, 1);
+  SFX.crack(); SFX.click(2.2 + hard * 1.4);
+  burst(b.x, 0.7, b.z, 0xe8cf9c, 10 + (hard * 10 | 0));
+  spawnDust(b.x, 0.2, b.z, dm.fx * 1.6, dm.fz * 1.6, 6, 0.9);
+  hitStop(0.045 + hard * 0.035);
+  addShake(0.13 + hard * 0.16);
+  rattleDesk(0.7);
+  floatText(dm.x + dm.fx * 0.6, dm.z + dm.fz * 0.6, hard > 0.72 ? "CRACK!" : "TOPPLE", "#f0d79a");
+  trickPts += 60;
+}
+
 function circleWarden(b, wd) {
   const dx = b.x - wd.x, dz = b.z - wd.z, rr = MR + 0.52, d2 = dx * dx + dz * dz;
   if (d2 > rr * rr || d2 < 1e-8) return;
@@ -6437,6 +6617,12 @@ function stepBall(b, dt) {
     for (const wr of wreckList) circleWrecker(b, wr);
     for (const hd of houndList) if (hd.stun <= 0) circleHound(b, hd);
     for (const bd of bandList) hit = Math.max(hit, circleBand(b, bd));
+    for (const dm of dominoList) {
+      if (dm.state) continue;
+      const h = circleBox(b, dm.box, REST);
+      if (h > dm.need) toppleDomino(dm, b);
+      else if (h > 0.9 && dm.hitCool <= 0) { dm.hitCool = 0.14; SFX.click(h * 0.6); dm.wobble = 1; }
+    }
   }
   if (balls.length > 1) for (const o of balls) ballBall(b, o);
   if (hit > 0.7) {
@@ -6717,6 +6903,45 @@ const _tm = new THREE.Matrix4(), _tq = new THREE.Quaternion(),
   _tp = new THREE.Vector3(), _ts = new THREE.Vector3(1, 1, 1);
 
 function updateKinematics(dt, now) {
+  /* ROUND 24 · DOMINOES. A plank that has left its socket accelerates over
+     (ang goes 0 -> PI/2 with an ease-in, like real gravity on a toppling
+     body), wobbles a little when it is merely bumped, and on landing hands its
+     footprint to bridgeList so a plank across a chasm is actually crossable. */
+  for (const dm of dominoList) {
+    dm.hitCool = Math.max(0, dm.hitCool - dt);
+    if (dm.state === 0) {
+      dm.wobble = Math.max(0, dm.wobble - dt * 3.2);
+      const w = Math.sin(now * 26) * dm.wobble * 0.045;
+      dm.plank.rotation.z = -w * dm.fx; dm.plank.rotation.x = w * dm.fz;
+      continue;
+    }
+    if (dm.state === 1) {
+      dm.t += dt;
+      const u = clamp(dm.t / 0.42, 0, 1);
+      dm.ang = (u * u) * Math.PI / 2;
+      dm.plank.rotation.z = -dm.ang * dm.fx;
+      dm.plank.rotation.x = dm.ang * dm.fz;
+      if (u > 0.55 && !dm.puff) {
+        dm.puff = 1;
+        spawnDust(dm.x + dm.fx * dm.len * 0.5, 0.1, dm.z + dm.fz * dm.len * 0.5, 0, 0, 7, 1.1);
+      }
+      if (u >= 1) {
+        dm.state = 2; dm.ang = Math.PI / 2;
+        dm.plank.rotation.z = -dm.ang * dm.fx;
+        dm.plank.rotation.x = dm.ang * dm.fz;
+        SFX.thud(); SFX.click(1.1);
+        addShake(0.16); rattleDesk(0.85); hitStop(0.04);
+        const lx = (dm.land.x0 + dm.land.x1) / 2, lz = (dm.land.z0 + dm.land.z1) / 2;
+        spawnDust(lx, 0.08, lz, 0, 0, 10, 1.4);
+        burst(lx, 0.12, lz, 0xd8b98a, 9);
+        ringPulse(lx, lz);
+        /* the landing rect is now a bridge — this is the whole point */
+        bridgeList.push({ x0: dm.land.x0, z0: dm.land.z0, x1: dm.land.x1, z1: dm.land.z1 });
+        toast("the plank is down — it bridges the gap", "#f0d79a");
+        updateHud();
+      }
+    }
+  }
   for (const mv of moverList) {
     mv.t += dt * mv.speed;
     const s = 0.5 - 0.5 * Math.cos(mv.t);
@@ -7964,6 +8189,8 @@ const SFX = {
     this.tone(f * 2, 0.4, 0.09, "sine", 0.06);
   },
   crack() { this.tone(180, 0.1, 0.16, "square", 0, 90); this.click(1.4); },
+  /* round 24 — a plank hitting the deck: a low wooden body thud plus the snap */
+  thud() { this.tone(74, 0.28, 0.3, "triangle", 0, 44); this.tone(150, 0.12, 0.14, "square", 0, 88); this.click(1.8); },
   crush() { this.tone(90, 0.5, 0.3, "sawtooth", 0, 40); this.tone(240, 0.22, 0.2, "square", 0, 70); this.click(3); },
   belt() { this.tone(70, 0.3, 0.1, "sawtooth", 0, 58); },
   warn(k) { this.tone(58 + 40 * k, 0.26, 0.13 + 0.1 * k, "triangle", 0, 44); },
@@ -8437,6 +8664,23 @@ function drawThumb(cv, L) {
       g.stroke();
     }
   }
+  if (L.dominos) for (const dm of L.dominos) {
+    /* a plank on edge: a pale slab with an oxblood pip, tipped the way it falls */
+    const px = cx(dm[0] + 0.5), pz = cy(dm[1] + 0.5), dir = dm[2] | 0;
+    const horiz = dir === 0 || dir === 1;
+    g.fillStyle = "#f0dcae";
+    g.fillRect(px - (horiz ? u * 0.14 : u * 0.42), pz - (horiz ? u * 0.42 : u * 0.14),
+      horiz ? u * 0.28 : u * 0.84, horiz ? u * 0.84 : u * 0.28);
+    g.fillStyle = "#8a1f2c";
+    g.beginPath(); g.arc(px, pz, u * 0.15, 0, 7); g.fill();
+    /* a dashed arrow showing which way it drops */
+    const ax = dir === 0 ? 1 : dir === 1 ? -1 : 0, az = dir === 2 ? 1 : dir === 3 ? -1 : 0;
+    g.strokeStyle = "rgba(240,215,154,.85)"; g.lineWidth = Math.max(1, u * 0.1);
+    g.setLineDash([u * 0.16, u * 0.14]);
+    g.beginPath(); g.moveTo(px + ax * u * 0.5, pz + az * u * 0.5);
+    g.lineTo(px + ax * u * 1.25, pz + az * u * 1.25); g.stroke();
+    g.setLineDash([]);
+  }
   if (L.gusts) for (const gu of L.gusts) {
     /* the bellows mouth and the lane its blast rakes */
     const bx = cx(gu.x + 0.5), by = cy(gu.z + 0.5);
@@ -8640,6 +8884,9 @@ function objectiveText(i) {
   if (g && !L.needGems) parts.push("grab the <b>" + g + " gems</b><em class=bo>bonus</em>");
   if ((L.way || []).length) parts.push("light the <b>rings in order</b>");
   if ((L.keys || []).length) parts.push("turn all <b>" + L.keys.length + " keys</b>");
+  /* ROUND 24 — a domino board is the one place the player changes the maze, so
+     the objective line has to say so or nobody reads the hint. */
+  if ((L.dominos || []).length) parts.push("topple the <b>" + L.dominos.length + " planks</b> into the gaps");
   if ((L.wardens || []).length) parts.push("dodge the <b>warden</b>");
   if ((L.wreckers || []).length) parts.push("time the <b>swinging arms</b>");
   if ((L.belts || []).length) parts.push("mind the <b>conveyors</b>");
@@ -9267,6 +9514,10 @@ window.__M = {
     return LEVELS.length + " boards, " + err + " errors";
   },
   tp: (x, z) => { for (const b of balls) { b.x = x; b.z = z; b.vx = 0; b.vz = 0; } },
+  /* round 24 test hooks: fire the marble at a speed and report the dominoes */
+  sh: (vx, vz) => { for (const b of balls) { b.vx = vx; b.vz = vz; b.state = "roll"; } },
+  dom: () => dominoList.map(d => [d.state, +d.ang.toFixed(2), +d.x.toFixed(2), +d.z.toFixed(2)]),
+  bridges: () => bridgeList.length,
   info: () => ({
     mode, lvl: levelIndex, timer: +timer.toFixed(1), drops, gemGot, gemsTotal,
     /* round 15: live gem positions (world x,z) so the test bot can go and get
@@ -9290,6 +9541,7 @@ window.__M = {
     check: lastCheck ? [+lastCheck.x.toFixed(2), +lastCheck.z.toFixed(2)] : null,
   }),
 };
+if (location.hash.indexOf("sweep") >= 0) setTimeout(() => console.error("SWEEP " + __M.sweep()), 1200);
 animate();
 </script>
 </body>
