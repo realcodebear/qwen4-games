@@ -21,6 +21,25 @@
                inset 0 -3px 0 rgba(0,0,0,.32), inset 0 0 0 3px rgba(0,0,0,.13)}
   #hud{position:fixed;left:16px;top:14px;pointer-events:none;z-index:5}
   #load{padding:9px 14px 10px;min-width:214px}
+  /* ---- R19 side jobs: two bonus objectives per contract, ticking chips ---- */
+  #jobs{padding:7px 12px 8px;min-width:214px;margin-top:9px;display:none}
+  #jobs.on{display:block}
+  #jlist{display:flex;flex-direction:column;gap:4px;margin-top:4px}
+  .job{display:flex;align-items:center;gap:7px;font-size:10.5px;font-weight:800;letter-spacing:.6px;
+    color:#f0dcb0;opacity:.92;transition:color .2s,opacity .2s}
+  .job .bx{width:13px;height:13px;flex:0 0 13px;border:2px solid #c39a56;border-radius:3px;
+    background:rgba(0,0,0,.28);position:relative;box-sizing:border-box}
+  .job .jv{margin-left:auto;font-variant-numeric:tabular-nums;color:#e7c98d;font-size:10px}
+  .job.done{color:#9ee87a;opacity:1}
+  .job.done .bx{background:#5fbf3c;border-color:#bff09a}
+  .job.done .bx:after{content:"";position:absolute;left:2px;top:-2px;width:5px;height:9px;
+    border:solid #17320c;border-width:0 2px 2px 0;transform:rotate(42deg)}
+  .job.done .jv{color:#c6f2ac}
+  .job.broke{color:#ff9b86;opacity:.85}
+  .job.broke .bx{background:#a33122;border-color:#e0836d}
+  .job.broke .bx:after{content:"\00d7";position:absolute;left:0;top:-5px;font-size:14px;color:#ffd9cf}
+  .job.pop{animation:jpop .45s both}
+  @keyframes jpop{0%{transform:scale(1)}40%{transform:scale(1.14)}100%{transform:scale(1)}}
   /* ---- top centre contract bar (one hero panel, progress tucked under it) ---- */
   #topc{position:fixed;left:50%;transform:translateX(-50%);top:14px;z-index:6;pointer-events:none;
     padding:7px 18px 6px;display:flex;align-items:center;gap:18px;width:min(452px,44vw);
@@ -236,6 +255,12 @@
   #sbox h2{margin:6px 0 0;font-size:10px;font-weight:800;letter-spacing:4px;color:#e9cf9a;opacity:.85}
   #medals{position:absolute;right:16px;top:14px;font-size:11px;font-weight:800;letter-spacing:1.4px;
     color:#ffd75e;background:rgba(0,0,0,.28);border-radius:9px;padding:5px 10px}
+  /* R19: the two side jobs of the selected contract, shown before you start */
+  #sjobs{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin:10px 0 1px}
+  #sjobs .sl{font-size:9px;font-weight:800;letter-spacing:2.4px;color:#e8c98a;opacity:.75}
+  #sjobs .jb{font-size:10.5px;font-weight:800;letter-spacing:.8px;color:#ffeeb8;
+    background:linear-gradient(180deg,rgba(255,190,80,.22),rgba(120,70,10,.3));
+    border:1px solid rgba(255,214,140,.45);border-radius:20px;padding:4px 13px}
   #srule{width:72%;height:2px;margin:8px auto 0;
     background:linear-gradient(90deg,transparent,rgba(233,207,154,.55),transparent)}
   #lvgrid{margin:8px auto 0;display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
@@ -378,6 +403,10 @@
   <div id="dist">TO BARN <b>710</b> m</div>
   <div id="gtxt">GATES <b>0/6</b></div>
   <div id="stxt">WINDFALLS <b>0/0</b></div>
+</div>
+<div class="wood" id="jobs">
+  <div class="lbl">SIDE JOBS<i></i></div>
+  <div id="jlist"></div>
 </div></div>
 <div id="topc" class="wood">
   <div id="tcName">CONTRACT<small id="tcSub">morning &middot; dry</small></div>
@@ -444,6 +473,7 @@
     <div><b>Jump kickers</b> launch the rig: stay off the ground as long as you can for a BIG AIR bonus &mdash; but the hay slides in the air.</div>
     <div><b>Oncoming lorries</b> come down the lane. Swerve into the verge and pass close for +200.</div>
   </div>
+  <div id="sjobs"></div>
   <div id="srow">
     <button id="go">START CONTRACT</button>
     <button id="howto" class="alt">HOW TO PLAY</button>
@@ -2663,16 +2693,27 @@ const RUSH = {
   sky: [0x2b5fa8, 0xd08a63, 0xf3d3a4, 0xe6bd92], sunAz: -2.2, sunEl: 0.3,
   sunCol: 0xffc98c, sunInt: 2.9, hemiInt: 0.74, fogNear: 140, fogFar: 720, expo: 1.15
 };
+/* R19 DIFFICULTY CURVE. Every contract used to carry a two-minute clock, so the
+   clock never bit and a gate paying +2.5s was worth nothing; the only real
+   pressure was the bale quota. The par for the 866 m run is ~72 s at a good
+   clip, and the clocks below run from 1.7x par on contract 1 down to about
+   1.4x on the storm nights - tight enough that the gate economy decides the
+   run, loose enough that a clean line still finishes comfortably. */
+const TIME_CURVE = [124, 118, 116, 114, 114, 112, 110, 108, 116, 120, 114, 118,
+  112, 110, 108, 124, 116, 118];
+for (let i = 0; i < LEVELS.length; i++) LEVELS[i].time = TIME_CURVE[i] || LEVELS[i].time;
 const ALL_LV = LEVELS.concat([RUSH]);
 const ALL_UNLOCKED = (location.hash || '').indexOf('all') >= 0;
 
 /* ---- progress ---- */
 const SAVE_KEY = 'hayrun.contracts.v4';
 function loadSave() {
-  const s = { st: LEVELS.map(() => 0), bs: LEVELS.map(() => 0), rushSt: 0, rushBs: 0 };
+  const s = { st: LEVELS.map(() => 0), bs: LEVELS.map(() => 0), bt: LEVELS.map(() => 0),
+    rushSt: 0, rushBs: 0 };
   try {
     const o = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-    if (o && o.st) { for (let i = 0; i < LEVELS.length; i++) { s.st[i] = o.st[i] | 0; s.bs[i] = o.bs[i] | 0; } }
+    if (o && o.st) { for (let i = 0; i < LEVELS.length; i++) { s.st[i] = o.st[i] | 0; s.bs[i] = o.bs[i] | 0;
+      s.bt[i] = +(o.bt && o.bt[i]) || 0; } }
     if (o) { s.rushSt = o.rushSt | 0; s.rushBs = o.rushBs | 0; }
   } catch (e) { /* first run */ }
   return s;
@@ -2697,6 +2738,17 @@ function setBest(i, score, stars) {
 }
 const SAVE = loadSave();
 function saveSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) { } }
+/* R19: one deterministic seed per contract - the same road, the same scatter,
+   every attempt, so a contract is a track you can learn instead of a dice roll. */
+const levelSeed = i => (1013904223 + i * 668265263) & 0x7fffffff;
+const fmtTime = t => { t = Math.max(0, t); const m = Math.floor(t / 60);
+  return m + ':' + String(Math.floor(t % 60)).padStart(2, '0'); };
+/* best TIME on a contract (seconds; 0 = never beaten). Only wins count. */
+function setTimeBest(i, t) {
+  if (isRush(i) || !(t > 0)) return false;
+  if (!SAVE.bt[i] || t < SAVE.bt[i]) { SAVE.bt[i] = t; return true; }
+  return false;
+}
 const unlocked = i => ALL_UNLOCKED || i === 0 || SAVE.st[i - 1] > 0 || SAVE.bs[i - 1] > 0;
 
 /* ---- hazard meshes (built once, shown per contract) ---- */
@@ -3421,20 +3473,28 @@ const lamps = [], beamMeshes = [];
 let wetness = 0;
 function placeHazards(L) {
   const used = [];
-  const spot = (f0, f1, off) => {
-    for (let tries = 0; tries < 60; tries++) {
+  /* R19: the scatter used to demand 22 samples (~21 m) of clear road for every
+     single object and silently DROP anything that did not fit - the finale asks
+     for six windfall bales and was only ever getting one. The search now has a
+     relaxed second pass (13 m) so a crowded contract actually gets its content;
+     obstacles still keep the full 21 m, small pickups take the tight one. */
+  const spot = (f0, f1, off, tight) => {
+   for (let pass = 0; pass < 2; pass++) {
+    const gap = pass ? 13 : (tight ? 13 : 22);
+    for (let tries = 0; tries < (pass ? 50 : 60); tries++) {
       const f = rr(f0, f1);
       const i = clamp(Math.round(f * (SAMPLES.length - 1)), 0, SAMPLES.length - 1);
       if (onBridge(i) || i < 40) continue;
       const s = SAMPLES[i];
       let ok = true;
-      for (const u of used) if (Math.abs(u - i) < 22) ok = false;
+      for (const u of used) if (Math.abs(u - i) < gap) ok = false;
       if (!ok) continue;
       used.push(i);
       const o = off === undefined ? rr(-2.4, 2.4) : off;
       return { i, s, x: s.x - s.tz * o, z: s.z + s.tx * o, y: s.y };
     }
-    return null;
+   }
+   return null;
   };
   const hide = a => { a.on = false; if (a.m) a.m.visible = false; if (a.g) a.g.visible = false;
     if (a.c) a.c.on = false; };
@@ -3529,7 +3589,7 @@ function placeHazards(L) {
   strayGot = 0;
   for (let k = 0; k < (L.stray || 0); k++) {
     const h = HAZ.stray[k]; if (!h) break;
-    const p = spot(0.08, 0.94);
+    const p = spot(0.08, 0.94, undefined, true);
     if (!p) continue;
     // most lie across the lane, a couple are out on the verge as a detour
     const off = k % 3 === 2 ? (rnd() < .5 ? -1 : 1) * (ROAD_HALF + rr(3.5, 6.5)) : rr(-2.6, 2.6);
@@ -3930,6 +3990,8 @@ function showCd(txt) {
 }
 let state = 'menu';                       // menu | play | deliver | over
 let lost = 0, unloadDone = 0, toUnload = 0, deliverT = 0;
+/* R19 side-job trackers */
+let offTotal = 0, maxCombo = 1, bestAir = 0, nearMisses = 0, topSpd = 0;
 const slotTaken = SLOTS.map(() => true);
 /* ---- contract run state ---- */
 let LVL = 0, LV = LEVELS[0];
@@ -4564,6 +4626,107 @@ function floatText(txt, x, y, z, cls) {
   clearTimeout(d._t);
   d._t = setTimeout(() => { d.style.display = 'none'; }, 1200);
 }
+/* ==================================================================== R19
+   SIDE JOBS.  Every contract carries two bonus objectives picked from a pool
+   by the level seed: one "keep it clean" job and one "go and get it" job.
+   They are the reason a contract is played twice - the first time to deliver,
+   the second time to clean up both jobs - and they pay straight into the
+   score the moment they are satisfied. */
+const elJobs = document.getElementById('jobs'), elJList = document.getElementById('jlist');
+const JOB_POOL = [
+  /* ---- keep jobs: green while it holds, crossed out the moment it breaks ---- */
+  { id: 'keep', keep: true, txt: 'not one bale off', goal: 1,
+    avail: () => true, cur: () => lost === 0 ? 1 : 0 },
+  { id: 'lane', keep: true, txt: 'stay on the lane', goal: 1,
+    avail: () => true, cur: () => offTotal < 5 ? 1 : 0 },
+  /* grow: earned once and kept - it must not open the run looking "broken" */
+  { id: 'clean', keep: true, grow: true, txt: 'clean combo x3', goal: 1,
+    avail: () => true, cur: () => maxCombo >= 3 ? 1 : 0, fmt: () => 'x' + maxCombo },
+  /* ---- get jobs: they tick up as you go ---- */
+  { id: 'gates', txt: 'clear the gates', goal: 6,
+    avail: L => (L.gates === undefined ? GATE_N : L.gates) >= 5, cur: () => gatesHit,
+    goalOf: L => Math.max(4, Math.round((L.gates === undefined ? GATE_N : L.gates) * 0.7)) },
+  { id: 'perf', txt: 'perfect lines', goal: 3,
+    avail: L => (L.gates === undefined ? GATE_N : L.gates) >= 5, cur: () => gatesPerfect,
+    goalOf: L => Math.max(2, Math.round((L.gates === undefined ? GATE_N : L.gates) * 0.4)) },
+  { id: 'fast', txt: 'reach 50 km/h', goal: 1,
+    avail: () => true, cur: () => topSpd >= 50 ? 1 : 0,
+    fmt: c => Math.round(topSpd) + ' km/h' },
+  { id: 'stray', txt: 'windfall bales', goal: 3,
+    avail: L => (L.stray || 0) >= 3, cur: () => strayGot,
+    goalOf: L => Math.min(L.stray, Math.max(2, L.stray - 1)) },
+  { id: 'gold', txt: 'bag a golden bale', goal: 1,
+    avail: L => (L.prize || 0) > 0, cur: () => prizeLoaded },
+  { id: 'air', txt: 'big air 1.2 s', goal: 1,
+    avail: L => (L.ramps || 0) > 0, cur: () => bestAir >= 1.2 ? 1 : 0,
+    fmt: () => bestAir > 0 ? bestAir.toFixed(1) + 's' : '' },
+  { id: 'near', txt: 'pass a lorry close', goal: 1,
+    avail: L => (L.traffic || 0) > 0, cur: () => nearMisses }
+];
+const JOB_PAY = 400;
+let jobs = [], jobPay = 0;
+function pickJobs(L, seed) {
+  const ok = JOB_POOL.filter(j => { try { return j.avail(L); } catch (e) { return false; } });
+  const keeps = ok.filter(j => j.keep), gets = ok.filter(j => !j.keep);
+  const out = [];
+  if (keeps.length) out.push(keeps[Math.floor(rnd() * keeps.length) % keeps.length]);
+  if (gets.length) {
+    let g = gets[Math.floor(rnd() * gets.length) % gets.length], guard = 0;
+    while (out.indexOf(g) >= 0 && guard++ < 8) g = gets[Math.floor(rnd() * gets.length) % gets.length];
+    out.push(g);
+  }
+  return out.map(def => {
+    const goal = def.goalOf ? def.goalOf(L) : def.goal;
+    return { def, goal, txt: def.txt, done: !!def.keep && !def.grow, broke: false, paid: !!def.keep,
+      el: null, last: '' };
+  });
+}
+function buildJobHud() {
+  elJList.innerHTML = '';
+  elJobs.classList.toggle('on', jobs.length > 0);
+  for (const j of jobs) {
+    const d = document.createElement('div');
+    d.className = 'job' + (j.done ? ' done' : '');
+    d.innerHTML = '<span class="bx"></span><span class="jt"></span><span class="jv"></span>';
+    d.querySelector('.jt').textContent = j.txt.toUpperCase();
+    elJList.appendChild(d);
+    j.el = d; j.last = '';
+  }
+}
+function jobProg(j) {
+  const c = clamp(j.def.cur(), 0, j.goal);
+  return { c, txt: j.def.fmt ? j.def.fmt(c) : (j.goal > 1 ? c + '/' + j.goal : (c >= j.goal ? 'OK' : '-')) };
+}
+function updateJobs(payNow) {
+  if (!jobs.length) return;
+  for (const j of jobs) {
+    const p = jobProg(j), ok = p.c >= j.goal;
+    if (j.def.keep && !j.def.grow) {
+      if (!ok && !j.broke) {                       // the job just broke
+        j.broke = true; j.done = false;
+        if (j.el) { j.el.classList.add('pop'); j.el.classList.remove('done'); }
+        toast('side job lost: ' + j.txt, 1500);
+        blip(300, 150, 0.22, 0.07, 'square');
+      }
+    } else if (ok && !j.done) {
+      j.done = true;
+      if (j.el) { j.el.classList.add('pop', 'done'); }
+      burst(car.x, car.y + 2.4, car.z, 14, 0x8fe06a, 3.2);
+      floatText('JOB DONE', car.x, car.y + 5, car.z, 'good');
+      chime(4);
+      if (payNow !== false) { score += JOB_PAY; jobPay += JOB_PAY; }
+    }
+    if (j.el) {
+      const s = (j.def.keep && !j.def.grow
+        ? (j.broke ? 'BROKEN' : (p.c >= j.goal ? 'OK' : '-')) : p.txt);
+      if (s !== j.last) { j.el.querySelector('.jv').textContent = s; j.last = s; }
+      j.el.classList.toggle('done', j.done && !j.broke);
+      j.el.classList.toggle('broke', j.broke);
+    }
+  }
+}
+function jobsDone() { let n = 0; for (const j of jobs) if (j.done && !j.broke) n++; return n; }
+
 function syncCombo() {
   const el = document.getElementById('combo');
   el.classList.toggle('on', combo > 1);
@@ -4836,7 +4999,13 @@ function paintGrid() {
     let s = '';
     for (let k = 0; k < 3; k++) s += '<span class="' + (k < SAVE.st[i] ? '' : 'off') + '">&#9733;</span>';
     d.querySelector('.st').innerHTML = s;
-    d.querySelector('.bs').textContent = ok ? (SAVE.bs[i] ? 'best ' + SAVE.bs[i] : L.load + ' bales') : '';
+    /* R19: the card now carries the track record as well as the high score */
+    d.querySelector('.bs').textContent = ok
+      ? (SAVE.bs[i] || SAVE.bt[i]
+        ? 'best ' + (SAVE.bs[i] || '-') + (SAVE.bt[i] ? '  ·  ' + fmtTime(SAVE.bt[i]) : '')
+        : L.load + ' bales')
+      : '';
+    d.classList.toggle('rec', !!(ok && SAVE.bt[i]));
     d.querySelector('.lk').textContent = ok ? '' : 'LOCKED';
     d.querySelector('.lk').style.display = ok ? 'none' : 'flex';
     d.querySelector('.n').textContent = 'CONTRACT ' + (i + 1);
@@ -4867,7 +5036,15 @@ function selectLevel(i, go) {
 function previewLevel(i) {
   const L = ALL_LV[i];
   applyLevelLook(L);
+  _s = levelSeed(i);          // R19: the menu preview shows the real layout
   placeHazards(L);
+  const pv = pickJobs(L);     // ... and the real side jobs, so you know the goal
+  _s = (0x2b7e45 + ((performance.now() * 1000) | 0)) & 0x7fffffff;
+  document.getElementById('sjobs').innerHTML = pv.length
+    ? '<span class="sl">SIDE JOBS</span>' +
+      pv.map(j => '<span class="jb">' + j.txt.toUpperCase() +
+        (j.goal > 1 ? ' &times;' + j.goal : '') + '</span>').join('')
+    : '';
 }
 
 /* ------------------------------------------------- delivery and the score */
@@ -4993,6 +5170,14 @@ function showCard(win, why) {
   ];
   if (strayTotal) rows.push(['Windfall bales', strayGot + ' / ' + strayTotal]);
   if (gateBonus) rows.push(['Gate bonus', '+' + gateBonus]);
+  /* R19: the two side jobs are paid out here so the card says what you left
+     on the table ("side jobs 1/2") and what a clean second run is worth */
+  if (jobs.length) {
+    const keepPay = jobs.filter(j => j.def.keep && j.done && !j.broke).length * JOB_PAY;
+    score += keepPay; jobPay += keepPay;
+    rows.push(['Side jobs', jobsDone() + ' / ' + jobs.length +
+      (jobPay ? '  (+' + jobPay + ')' : '')]);
+  }
   if (perfect) rows.push(['Perfect load', '+' + perfectBonus]);
   let html = '';
   for (const r of rows) html += '<div><span>' + r[0] + '</span><span>' + r[1] + '</span></div>';
@@ -5001,16 +5186,25 @@ function showCard(win, why) {
   const elB = document.getElementById('obest');
   let isNew = false;
   if (win) isNew = setBest(LVL, score, stars);
+  /* R19 TRACK RECORD. Alongside the score every contract keeps the fastest
+     time it has ever been driven - the number that makes a repeat run mean
+     something even after the score has plateaued. */
+  let isRec = false;
+  if (win && !L.rush && elapsed > 25 && roadProg > 0.9) isRec = setTimeBest(LVL, elapsed);
   saveSave();
-  elB.className = isNew ? 'new' : '';
+  elB.className = (isNew || isRec) ? 'new' : '';
   elB.style.color = win ? '' : '#ff9d86';
   /* R16: "NO PAY - TRY AGAIN" was a shrug. The fail line now says how close the
      run was, what the best score on this contract is, and that R restarts. */
   elB.textContent = !win
-    ? (bestOf(LVL) ? 'BEST HERE: ' + bestOf(LVL) + '  ·  ' : '') +
-      'PRESS R - YOU GOT ' + Math.round(roadProg * 100) + '% OF THE RUN'
-    : isNew ? (L.rush ? 'NEW RUSH RECORD!' : 'NEW BEST SCORE!')
-      : 'best ' + (L.rush ? 'rush score' : 'on this contract') + ': ' + bestOf(LVL);
+    ? ((bestOf(LVL) || SAVE.bt[LVL])
+      ? 'BEST HERE: ' + bestOf(LVL) + (SAVE.bt[LVL] ? '  ·  ' + fmtTime(SAVE.bt[LVL]) : '') + '  ·  '
+      : '') + 'PRESS R - YOU GOT ' + Math.round(roadProg * 100) + '% OF THE RUN'
+    : (isNew && isRec) ? 'NEW BEST SCORE  ·  NEW TRACK RECORD ' + fmtTime(elapsed) + '!'
+      : isRec ? 'NEW TRACK RECORD  ·  ' + fmtTime(elapsed) + '  (best ' + fmtTime(SAVE.bt[LVL]) + ')'
+        : isNew ? (L.rush ? 'NEW RUSH RECORD!' : 'NEW BEST SCORE!')
+          : 'best ' + (L.rush ? 'rush score' : 'on this contract') + ': ' + bestOf(LVL) +
+            (SAVE.bt[LVL] ? '  ·  record ' + fmtTime(SAVE.bt[LVL]) : '');
   document.getElementById('again').classList.toggle('pri', !win);
   document.getElementById('bNext').style.display =
     (win && LVL < LEVELS.length - 1) ? '' : 'none';
@@ -5067,6 +5261,7 @@ function reset(play) {
   offRoad = false; dangerCount = 0; slideCount = 0; loadForce = 0;
   score = 0; combo = 1; smoothT = 0; cleanBonus = 0; prizeLoaded = 0; delivered = 0;
   distScore = 0;
+  offTotal = 0; maxCombo = 1; bestAir = 0; nearMisses = 0; topSpd = 0; jobPay = 0;
   hitStop = 0; tickAt = 99; massK = 1; inMud = false; inFord = false; hornCool = 0;
   timeLeft = LV.time;
   state = play ? 'play' : 'menu';
@@ -5109,8 +5304,20 @@ function reset(play) {
     introQueue(extra.slice(0, 2));
   }
   applyLevelLook(LV);
+  /* R19 LEARNABLE LAYOUTS. The hazard scatter used to run off one global random
+     stream that never reset, so contract 7 was a different road every single
+     time: no layout is ever learned, and "one more try" is a lottery ticket.
+     Every contract now seeds the same stream from its own index, so the mud,
+     the logs, the fords and the gates land in EXACTLY the same places on every
+     attempt - the run becomes a track you can memorise and get faster on. */
+  _s = levelSeed(LVL);
   placeHazards(LV);
   resetGates();
+  _s = (0x5f3a1c + ((performance.now() * 1000) | 0)) & 0x7fffffff;   // cosmetic randomness again
+  jobs = pickJobs(LV);
+  buildJobHud();
+  if (play && jobs.length) setTimeout(() => toast('SIDE JOBS: ' +
+    jobs.map(j => j.txt.toUpperCase()).join('  +  '), 3000), 3400);
   car.y = surfaceAt(car.x, car.z);
   for (const b of BUMPS) b.cool = 0;
   tractor.position.set(car.x, car.y, car.z);
@@ -5349,6 +5556,7 @@ function updateHazards(dt) {
     // a clean pass earns a near-miss bonus
     if (h.near && !h.scored && !h.hit && h.i < roadIdx - 5) {
       h.scored = true;
+      nearMisses++;
       score += 200;
       floatText('+200 NEAR MISS', car.x, car.y + 4.6, car.z, '');
       blip(880, 1320, 0.12, 0.07, 'triangle');
@@ -5610,6 +5818,7 @@ function frame(now) {
   car.v = clamp(car.v, -7, MAXV);
   if (Math.abs(car.v) < 0.03 && !keys.w && !keys.s) car.v = 0;
   vehAcc = lerp(vehAcc, (car.v - prevV) / dt, 0.3);
+  if (Math.abs(car.v) * 3.6 > topSpd) topSpd = Math.abs(car.v) * 3.6;
 
   const steerIn = canDrive ? (keys.a ? 1 : 0) - (keys.d ? 1 : 0) : 0;
   const vr = clamp(Math.abs(car.v) / MAXV, 0, 1);
@@ -5652,7 +5861,7 @@ function frame(now) {
      bogged down in the hedge and you had to reverse out. Now the shoulder pulls
      you gently back onto the lane, so a mistake costs seconds, not the run. */
   if (offRoad && !nearEnd && live) {
-    offT += dt;
+    offT += dt; offTotal += dt;
     const over = Math.abs(lat) - edge;
     if (over < 7) {
       const pull = clamp(over * 0.9, 0, 3.4) * dt * clamp(1.4 - Math.abs(car.v) / MAXV, 0.35, 1);
@@ -5709,6 +5918,7 @@ function frame(now) {
       }
       baleJolt(rr(-3, 3) * impact, rr(-2.5, 2.5) * impact);
       hitStop = Math.max(hitStop, 0.04);
+      if (car.airTime > bestAir) bestAir = car.airTime;
       if (car.airTime > 0.45) {
         const g = Math.round(120 * car.airTime * 10) / 10 | 0;
         score += g;
@@ -5872,6 +6082,7 @@ function frame(now) {
       if (smoothT >= 6) {
         smoothT = 0;
         if (combo < 4) { combo++; syncCombo(); }
+        if (combo > maxCombo) maxCombo = combo;
         const g = 100 * combo;
         score += g; cleanBonus += g;
         // high enough to clear the cab and the hay stack, which it used to sit on
@@ -5912,6 +6123,7 @@ function frame(now) {
   sun.position.set(car.x + SUN_OFF.x, car.y + SUN_OFF.y, car.z + SUN_OFF.z);
   sun.target.position.set(car.x, car.y, car.z);
   if (state !== 'menu') updateHUD(loaded);
+  if (live) updateJobs(true);
   rumble(live ? clamp(Math.abs(car.v) / MAXV, 0, 1) * (offRoad ? 0.15 : 0.045) + (inMud ? 0.09 : 0) : 0, 180);
   squeal(live ? clamp((car.slip - 1.2) / 3.2, 0, 1) * clamp(Math.abs(car.v) / MAXV, 0, 1) * 0.09
     + (live && keys.hand && Math.abs(car.v) > 3 ? 0.07 : 0) : 0);

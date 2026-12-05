@@ -21,81 +21,85 @@ real `hide is not defined` crash, intro tips turned into a queue.
 **R15** geometric gate fade, camera re-framed (boom 26.5 m), BACK ON THE LANE chevron, WINCH,
 real pause, water shader fixed, sky haze/cirrus, ranks earned on the lane, tips re-stacked.
 **R16** 3-2-1-GO countdown, gate arch dissolves as a whole and early, OFF ROAD threshold 8.5 m,
-HUD decluttered, pale gravel lane edges in `dirtTex`, milestone posts sunk, a real loss card.
-**R17** camera no longer cranes over canopies (sideways dodge instead), a 2048 px world-aligned
-macro map for field structure, ground palette rebuilt, exposure/fog/hills re-balanced, the right
-edge became one instrument column, messages moved to the left gutter, the arch got timber mass.
+HUD decluttered, pale gravel lane edges, milestone posts sunk, a real loss card.
+**R17** camera no longer cranes over canopies, a 2048 px world-aligned macro map, ground palette
+rebuilt, exposure/fog/hills re-balanced, the right edge became one instrument column, messages
+moved to the left gutter, the arch got timber mass.
+**R18** NEW MODE HAY RUSH (time attack, virtual 19th level), NEW HAZARD flooded fords, 2 more
+contracts (18 / 54 stars), gates avoid fords, prize beacons fade when you drive through them,
+the menu grid went to 5 columns so 18 cards + the mode strip still fit.
 
-## Round 18 - focus: NEW CONTENT (a second mode, two new contracts, a new hazard)
+## Round 19 - focus: FUN AND DEPTH (goals, mastery, rewards)
 
 ### The 10 worst problems I could see after playing 8+ screenshots
-1. **One mode, forever.** 18 contracts on the same 866 m lane; after 48 stars there is nothing
-   but chasing your own best score. The single biggest gameplay gap, carried since R4.
-2. **The hazard vocabulary stopped growing in R13.** Every contract after 13 is the same 11
-   objects re-scattered. Nothing in the game changes how you *drive*, only what you dodge.
-3. **A full-screen yellow wash whenever you passed a golden bale or windfall.** The additive
-   beacon columns (prize `beam`, stray `glow`) are 2.6-5 m radius and the chase camera sits
-   20 m back, so you drive *through* them and they smear the whole left half of the frame
-   (seen in 2 of 6 shots).
-4. **The menu could not fit the campaign.** Adding two contracts pushed the panel past the
-   bottom of a 720 px screen: the START row and "or press space" were clipped and the sound
-   button was hidden behind the panel.
-5. **A checkpoint arch could stand in the middle of a hazard.** Gates are placed on fixed
-   fractions and hazards never told the gate planner where they were, so an arch and a log
-   shared the same 20 m of road.
-6. **The rig is parked on grass in the menu**, cut in half by the panel, on the wrong side of
-   the frame from the thing the player is choosing.
-7. **The near-field meadow is still texture only** (R17 carry-over) - no blades in the first
-   20 m.
-8. **The crop fields are still lime-green walls of cubes** with a hard rectangular edge and a
-   brown soil border, visible from every contract that passes FIELDS.
-9. **The camera is so close that the load fills the bottom third** and hides the road 30 m
-   ahead; the trailer's rear rail touches the bottom edge of the frame in most shots.
-10. **No feedback that a mode is different.** Anything new has to say what it is in the first
-   two seconds, or the player never finds it.
+1. **No layouts you can ever learn.** The hazard scatter ran off one global RNG stream that was
+   never re-seeded, so contract 7 was a different road every attempt. Nothing could be
+   memorised, so "one more try" was a lottery ticket, not a skill run.
+2. **The clock never bit.** Every contract carried ~2:00-2:15 for a ~75 s run, so time was
+   never the pressure and a gate paying +2.5 s was worth nothing. No tension until the last
+   20 seconds, which is also when nothing can be done about it.
+3. **Late contracts silently lose most of their content.** `spot()` demanded 21 m of clear road
+   for every object and *dropped* whatever did not fit: the finale asks for 6 windfall bales and
+   was measurably placing **1**. Contracts 13-18 were far emptier than their cards claim, so the
+   difficulty curve flattened exactly where it should have peaked.
+4. **No goals besides "get to the barn".** One objective, one number, for 19 modes. Nothing to
+   aim at inside a run, so a delivered contract has no reason to be played again.
+5. **Only a high score to chase.** Stars cap at 3 and the score plateaus; there is no second
+   metric, no record to beat, nothing that makes run 12 different from run 3.
+6. **The menu could not tell you what a contract was about** beyond a name and a bale count.
+7. **A "keep it clean" objective that opens the screen already BROKEN** reads as a bug and as
+   punishment for something you have not done yet (found while testing my own job chips).
+8. **Warp/test finishes wrote a 0:01 track record** into the save (found in testing).
+9. Camera is still so close the load owns the bottom third and hides the near lane; gate posts
+   and barrier arms still cut across the frame (carry-over, R15/16/17).
+10. Near-field grass is still texture only and the crop fields still have hard rectangular edges
+    (carry-over from R17).
 
 ### What changed (this round)
-- **NEW MODE: HAY RUSH - a time attack.** A gold "BONUS MODE" card spans the bottom of the
-  contract grid. 8 bales, **62 s** on the clock, no patience: a gate pays **+6 s** (+11 s for a
-  perfect line, `LV.gateSecs` / `LV.gatePerfectSecs` - contracts still pay 2.5 / 5), windfall
-  bales +3 s, and the score is what you have left when you reach the barn. 3 stars at 18 s /
-  10 s left, its own best score and medals in localStorage (`SAVE.rushBs/rushSt`, old saves
-  load unchanged). Implemented as a virtual 19th level (`ALL_LV`, `RUSH_I`, `bestOf/starsOf/
-  setBest`) so every existing system - hazards, gates, weather, delivery, HUD - works in it
-  untouched. Rush card, HUD label, intro tip, clock label and the result card all branch on
-  `LV.rush`.
-- **NEW HAZARD: FLOODED FORDS** (`HAZ.ford`, 5 pools). Water laid ACROSS the lane over a
-  gravel bed, with earth kerbs, five stone rip-raps either side and two amber marker posts.
-  Animated ripple map, pulsing foam lips. It is the first hazard that is not something you
-  crash into: inside it the rig loses 28% grip, takes a constant speed drag, throws a white
-  spray off both front wheels (3 pooled puffs / 55 ms + splash sfx), shakes the camera,
-  jolts the load and breaks the clean-driving combo. "FORD!" pops on entry.
-- **TWO NEW CONTRACTS (18 total / 54 stars):** *17 The River is Up* (thaw, 3 fords) and
-  *18 Night of the Fords* (black night, storm, 5 fords, everything else on).
-- **Gates now avoid fords** - the planner nudges an arch 40 samples clear of any ford bed.
-- **Fixed the yellow wash**: the prize and windfall beacons fade out inside 22 m / 20 m
-  (`camera.position.distanceTo`) instead of washing the frame when you drive through them.
-- **Menu fits 18 contracts + the mode card**: the grid is 5 columns instead of 4, and the rush
-  card is a full-width strip (mode name / medals / best) so it reads as a mode, not a level.
+- **SIDE JOBS - two bonus objectives on every contract.** A new wood panel under HAY LOAD lists
+  them all run; each pays **+400** the instant it is satisfied (green burst, chime, "JOB DONE"
+  float, chip pops), and the result card gets a `Side jobs n / 2 (+800)` row. Pool of 10, picked
+  deterministically from the level seed and filtered by what the contract actually contains:
+  *keep* jobs (not one bale off / stay on the lane - green while it holds, crossed out red with
+  a toast the moment it breaks), *grow* jobs (clean combo x3 - earned once, kept) and *get* jobs
+  (clear N gates, N perfect lines, N windfalls, bag a golden bale, big air 1.2 s, pass a lorry
+  close, reach 50 km/h). New trackers feed them: `offTotal`, `maxCombo`, `bestAir`,
+  `nearMisses`, `topSpd`. The selected contract's jobs are also shown as chips in the menu above
+  the START button, so you know the goal before you drive.
+- **LEARNABLE LAYOUTS.** `levelSeed(i)` re-seeds the RNG at the top of every `placeHazards`
+  (and in the menu preview), so mud, logs, rocks, cattle, fords, windfalls, bulls, barriers,
+  kickers and the gate arches land in **exactly the same places every attempt** - verified: two
+  restarts of contract 7 return byte-identical hazard coordinates. Cosmetic randomness (particles,
+  shake) is re-seeded from the clock straight after, so nothing else changed.
+- **TRACK RECORDS.** `SAVE.bt[i]` (old saves load unchanged) keeps the fastest *time* per
+  contract. The card says `NEW TRACK RECORD 1:14` / `NEW BEST SCORE · NEW TRACK RECORD`, the fail
+  line quotes the record, and the menu card shows `best 4820 · 1:14`. Guarded by
+  `elapsed > 25 && roadProg > 0.9` so a warp or a test can never write a fake record.
+- **CONTENT RESTORED (problem 3).** `spot()` gained a relaxed second pass at 13 m; pickups ask
+  for it. Contract 16 now places 6/6 windfalls (was 1/6), 6 mud, 5 logs; contract 18 places
+  5/5 fords, 5 windfalls, 2 bulls. The late game is finally as dense as its card says.
+- **DIFFICULTY CURVE.** `TIME_CURVE` replaces the flat two-minute clock: 2:04 on contract 1 down
+  to 1:48 on the storm nights (~1.4x par, plus the +2.5 s a gate pays), so the gate economy now
+  decides the run instead of the last ten seconds.
+- **Fixed problems 6, 7 and 8** above.
 
 ### Verified
-Menu (18 cards + rush strip, nothing clipped) -> rush from the menu -> countdown -> drive ->
-gate -> HUD in rush mode; contract 17 warping to the barn -> delivery -> win card -> contract 18
-unlocked; contract 18 out-of-time fail card; rush result card ("BLISTERING - RANK A", 3 stars,
-NEW RUSH RECORD). **Zero console errors on every run.**
+Menu with side-job chips -> contract 1 driven (both jobs ticked green, +400 each) -> contract 4
+and 16 started -> contract 3 warped to the barn -> win card with the Side jobs row and the record
+line -> Hay Rush with jobs active -> two restarts of the same contract return identical hazard
+layouts. **Zero console errors on every run** (`#all` and a fresh save).
 
 ### Still weak (start the next round here)
-- **Still ONE route.** 18 contracts and the rush all use the same 866 m lane. A real second
-  track (or a looped lap mode) is still the biggest content gap and still the biggest risk.
-- **The ford is placed but not yet *read*.** From 60 m it is a blue band; it needs a wet
-  sheen on the road either side, spray left in the air after you pass, and a proper "wade"
-  sound. It also does not slow the trailer's bales beyond the generic jolt.
-- **Hay Rush has one difficulty.** No tiers, no ghost, no per-gate split times - the reason to
-  replay it is only the high score.
-- **The menu rig is still parked on grass** and the panel is still an opaque slab (problem 6,
-  not fixed this round).
+- **Still ONE route.** 18 contracts and the rush all use the same 866 m lane. Now that the
+  layouts are fixed and learnable, a real second track (or a looped lap mode) is both the biggest
+  remaining gap and, with a seeded scatter, no longer as scary as it was.
+- **The side jobs are not yet tuned.** Two of the ten are nearly free (reach 50 km/h, and
+  "not one bale off" on an easy contract), and the pay is a flat +400 regardless of difficulty.
+  They need per-job pay and a difficulty gate; a "both jobs" bonus on top would close the loop.
+- **The jobs are hidden behind the load panel**, top-left, where the eye is not; a tick-up moment
+  deserves a bigger beat than a chip popping.
+- **Camera still too close/low** (problem 9, untouched for four rounds): the load hides the near
+  lane and gate posts still slice through the frame.
 - **Near-field grass is still texture only**; crop fields still have hard rectangular edges.
-- **Camera still too close/low**: the load hides the road ahead (problem 9, untouched).
-- Steering is still binary (A/D on/off); the trailer is still not pulled back by the verge
-  assist; the gate fade is still a dissolve; bulls are still hard to see at 40 m.
+- **Hay Rush still has one difficulty** - no tiers, no ghost, no per-gate splits.
 - **Sound has never been heard by a human**; perf only verified in headless Chrome.
