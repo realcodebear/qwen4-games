@@ -2,8 +2,8 @@
 
 Hold SPACE (or mouse / finger) = burner, S = vent ballast, R = restart, M = mute, ESC/P = pause.
 Fifteen paper-cut canyons PLUS an endless mode, **THE DRIFT**. Fly the stone, ride the thermals,
-scoop embers, thread the golden gates, dodge windmills / fire vents / wisps / **carrion crows** /
-**kiln fireballs** / **dust devils**, and light the beacon. 3 stars + a letter rank + a best score
+scoop embers, thread the golden gates, dodge windmills / fire vents / wisps / carrion crows /
+kiln fireballs / dust devils, and light the beacon. 3 stars + a letter rank + a best score
 per canyon, 4 balloon skins and a separate endless best-distance record in localStorage.
 `#all` unlocks everything, `#lvN` jumps to a canyon, `#autoN` runs the dev autopilot (prints WIN/LOSE).
 `window.__eb` exposes startLevel / P / course / scene / world / st / AUTO for testing.
@@ -15,95 +15,77 @@ per canyon, 4 balloon skins and a separate endless best-distance record in local
 - **R4** — beat-based course generator (12 beats), parallax walls, score + rank, wind + music bed.
 - **R5** — colour/contrast pass: one warm sandstone tint, fog pulled in, dry vegetation.
 - **R6** — the canyon became real 3D instanced buttes; camera re-fit; capped crash setback; speed streaks.
-- **R7** — art direction round: stone texture rebuilt on fBm noise, cool accent light rig, 3-layer
-  aerial perspective, the far wall lowered so real sky is visible, the balloon rebuilt (lathe profile,
-  gores, crown, cables, burner, flame), cloud billows tinted, sky de-striped, obstacle stone darkened.
+- **R7** — art direction round: stone fBm texture, cool accent light rig, 3-layer aerial perspective,
+  the balloon rebuilt (lathe profile, gores, crown, cables, burner, flame), sky de-striped.
+- **R8** — new content round: crow flocks, kiln statues + fireballs, dust devils; 4 new canyons (15
+  total); **THE DRIFT** endless mode; deaths now name themselves; hazard voices; fairer openings.
 
-## Round 8 (this round) — NEW CONTENT: three new hazards, four new canyons, an endless mode
+## Round 9 (this round) — READABILITY + JUICE PASS
 
 ### The 10 worst problems, all seen in screenshots
-1. **The hazard vocabulary ran out.** Ten beats for eleven canyons meant canyons 9-11 were the same
-   shapes at faster speed. Nothing new arrived after ~1/3 of the game, so there was no reason to
-   keep playing. (The single biggest complaint left in R7's notes was "no reason to replay".)
-2. **No mode with a different rule set.** Every level ended at a beacon; once you had the stars
-   there was nothing to chase.
-3. **Every hazard was static.** Geysers blink on a beat and rotors spin in place; the only moving
-   enemies were wisps, which drift slowly. Nothing ever *came at you*.
-4. **Death never said what killed you** (R7 note, still true). You just lost a heart.
-5. **The hazards were silent** — no geyser roar, no wisp hum (R7 note, still true).
-6. **Every canyon opened with its hardest beat.** The first two beats used `mix[0]`, so canyon 4
-   started with bobbing boulders and canyon 10 with geysers. The autopilot lost hearts in 12 s.
-7. **The dust devil's first build read as a glass wedge** — a pale translucent cone with hard
-   chevrons showing the background wall straight through it, plus lit square "debris" cubes that
-   looked like cardboard boxes floating in the air.
-8. **The kiln statues were the size of flowerpots** next to 8 m pillars, and had no collision, so
-   you flew straight through a solid stone statue.
-9. **The thermal shafts are huge saturated wedges** (`w*1.25` wide, full corridor tall, additive) —
-   in a canyon with `lift` beats they smear across a third of the frame.
-10. **~140 lines of dead legacy layout code** behind `if(false&&idx===N)` were still in the file.
+1. **The pickup / crash ring VFX was a screen-filling smudge.** `RingGeometry(0.84,1.0)` scaled to
+   radius 8.5-26 units, additive, on top of light sandstone = a pale translucent disc across a third
+   of the frame, fired on *every ember*. It read as a dirty lens, not as a shockwave.
+2. **The valley floor ate the bottom third of every shot.** A flat, brightly lit tan plane plus a
+   camera that would sink to `groundY+3.4` meant the lower 35-45% of the frame was empty mud.
+3. **All the important text sat on top of the play area.** The level name, the death cause and every
+   leg announcement were a 42 px headline dead-centre at 40% height, directly over the balloon and
+   the next obstacle — exactly when you needed to see them.
+4. **The HUD was six generic dark chips stacked top-left**, and on canyon 15 the panel grew so wide
+   that it ran underneath the progress bar and clipped the gate counter.
+5. **The gates counter read like a requirement** (`0 / 11 GATES`) when gates are only a bonus. Players
+   were chasing hoops instead of the beacon.
+6. **Nothing told you what score to beat.** `save.hs` (best score per canyon) existed and was written
+   but was never shown during a run, so the score chip had no target and no reason to push.
+7. **The combo multiplier had no visible window.** `P.comboT` ran for 3.2 s and then silently reset;
+   the `x3` chip gave no hint that it was about to expire.
+8. **The loss panel never said what killed you**, even though `P.lastHit` was set on every crash and
+   toasted in red. R8 fixed the toast and forgot the panel.
+9. **Ember targets were too greedy for a 1-3 minute level.** `need = 78% of embers`, clamped to 26,
+   so canyon 13 asked for 16 embers in 56 s on top of dodging kilns.
+10. **The camera framed too tight** (`ceiling+1.6`), so the corridor filled the frame edge to edge and
+    there was no sky margin above the cloud deck to read the hazard spacing against.
 
 ### What changed
-- **Three new hazard families, all built in code:**
-  - **CROW FLOCKS** (`c.crows`) — 4-7 birds in a V, one `InstancedMesh` of a swept-wing silhouette
-    whose wings flap by animating the instance Y scale through zero. They circle a point, hunt your
-    altitude, caw when close, and leave feather puffs. Per-bird collision, red eye-glints so they
-    read against dark rock.
-  - **KILN STATUES** (`c.kilns`, `c.shots`) — a stone plinth + bowl + face, scaled 1.95x, that
-    charges (coals brighten, embers rise) and then lobs a **fireball** along a solved ballistic arc
-    at your current altitude (`SHOT_G`, flight time from distance). A pooled `InstancedMesh` of 20
-    fireballs with trails, halos, muzzle rings and a ground burst. The statue is solid stone too.
-  - **DUST DEVILS** (`c.devils`) — a wandering vortex with a new `dustTexture()` (80 alpha-masked
-    vertical streaks, fading at both ends), a dark inner funnel, a scuffed ring on the valley floor
-    and 26 orbiting soft debris billboards. It **throws you up and drags you backwards**, and its
-    core shreds the envelope.
-- **A new beat for each: `flock`, `highflock`, `kiln`, `kilngate`, `devilb`, `gust`** — the last one
-  finally uses the horizontal wind force that has existed unused since R4.
-- **Four new canyons**: 12 CROW FLIGHT, 13 THE KILNS, 14 DUST DEVILS, 15 THE LAST ASCENT
-  (everything at once, `len` 520, `speed` 10.0). 15 canyons, 45 stars.
-- **NEW MODE — THE DRIFT** (`buildDriftCourse`, endless): a 1150 m procedurally generated run built
-  from the whole hazard vocabulary in **6 legs of 190 m**, each leg unlocking a new family
-  (arches → drifts → mills & vents → wisps & crows → kilns & devils → everything). The wind rises
-  continuously (`speed = 8.4 + x/230`), distance pays score every frame, there is no beacon goal and
-  no par. A toast + ring announces every leg. Best distance / best score / run count are kept in a
-  separate localStorage key and shown on the level-select card and the result panel. Reachable from
-  the start screen and from the level select (where it sits above the canyon grid).
-- **Death now names itself**: `crash(cause)` + a `HIT_NAME` table → "THE VALLEY FLOOR", "A MILL
-  BLADE", "A KILN FIREBALL", "THE CROWS", "A DUST DEVIL"… toasted in red on every hit and shown on
-  the end panel's loss line.
-- **Hazard voices** (all Web Audio): `caw()` (two descending sawtooth squawks), `launch()` (a
-  band-passed whoosh + rising tone), `roar()` on every geyser eruption near the camera, `hum()`
-  from a wisp that is hunting you, `rumble()` from a nearby dust devil.
-- **Fairer openings**: the first beat of every generated canyon is now always a golden gate and the
-  second a lone floor spire, whatever the canyon's mix.
-- **Respawn and the dev autopilot both learned about the new hazards** (`clearOf` rejects crow
-  flocks, devil columns and kiln plinths; `AUTO.clear`/`badAt` avoid them) so an auto-lift never
-  drops you back into the thing that killed you.
-- Small fixes found while testing: the drift score was printing 17 digits (`Math.round` in the HUD),
-  the drift hint read `undefined` (ENDLESS had no `tip`), the drift progress bar was showing
-  checkpoint ticks from a different coordinate system (ticks are skipped in drift mode), the par
-  chip and the beacon icon are hidden in drift mode, and R / RETRY now restart the drift as a drift.
+- **Rings rebuilt**: `RingGeometry(0.90,1.0)` (a thin band, not a disc), opacity ramp to 0.95, and
+  every call site retuned to a readable size — ember 8.5→3.0, gate `r*3.4`→`r*1.7`, crash 11→4.6,
+  relocate 9→3.8, drift leg 14→5.0, kiln/fireball 9-10→4.2-4.6, beacon 22-26→13-17.
+- **New `#floorshade`**: a permanent 42%-tall gradient over the bottom of the frame, and the camera's
+  floor clamp raised from `groundY+3.4` to `groundY+8.0` so the lane, not the ground, owns the frame.
+- **Toasts moved into a band at 15% height**, dropped to 27 px, given a pill background, and given
+  three styles driven by the message text: `.bad` (red — every death cause), `.good` (green — embers,
+  legs, best score), neutral otherwise. Nothing lands on the balloon any more.
+- **HUD consolidated into one panel**: canyon name · hearts · embers · gates on a single ruled row,
+  with SCORE and a new **BEST / NEW BEST / NO RECORD** chip beneath it. The best chip lights green the
+  moment you pass your record, which turns every run into a race against yourself.
+- **The flight bar moved to the bottom edge** (above the hint strip). It no longer collides with the
+  HUD panel on the long canyon names, and the bottom band was empty anyway.
+- **Gates are labelled as what they are** — a bare `◎ 0 / 7` bonus counter, no "GATES" wording.
+- **Combo window is visible**: a 96 px draining bar now sits under the `xN` chip.
+- **The loss panel names the killer** (`LAST HIT: A KILN FIREBALL`) and shows the ember count.
+- **Crash toasts now say how many hearts are left** (`A MILL BLADE · 2 LEFT`).
+- **Camera pulled back**: the corridor fit is `ceiling+4.6` instead of `ceiling+1.6`, so there is sky
+  margin above the deck and the hazard spacing is readable at speed.
+- **Ember targets retuned**: `need = 72% of embers`, clamped to 5-16 (was 78%, clamped 6-26).
 
 ### Verified this round
-All 15 canyons + the drift generate and play with **zero console errors**; the dev autopilot flew
-canyon 12; win panel (canyon 15), drift loss panel, drift HUD, death-cause toast, level select with
-the endless card and the three-button start screen were all screenshotted and read.
+Start screen, canyon 1 open / mid / close pass, canyon 7, canyon 10, canyon 13, canyon 15, THE DRIFT
+HUD, the win panel (3 stars, rank, best score) and the loss panel — all screenshotted and read.
+**Zero console errors** on every run.
 
 ### Still weak (start the next round here — be blunt about it)
-- **The dust devil still reads as translucent plastic**, not sand. The cone is a smooth cylinder; it
-  needs a helical/undulating silhouette (a lathe with a wavy profile, or 3 stacked cones offset in
-  x), a darker core, and far more debris. This is the weakest new asset.
-- **Crows read as bats.** The silhouette has no body or head, and the wings flap symmetrically. A
-  small body blob + a beak + asymmetric flap phase per bird would fix it.
-- **Kilns look like stone bowls on pedestals**, not statues. No head, no arms, no carved detail, and
-  the charge telegraph is easy to miss at speed — it needs a visible ground-level warning line or a
-  bright arc preview.
-- **Thermal / storm shafts (problem 9) were NOT fixed this round.** They are still 15-unit-wide
-  additive wedges that swamp a third of the frame in `lift`-heavy canyons.
-- **The bottom half of the frame is still muddy** (R7 note, untouched): flat tan floor, few details.
-- **No post-processing** — no bloom on embers/gates/beacon/fireballs, no grade, no grain.
-- **The HUD was not touched** and is still six generic dark chips stacked top-left.
-- **THE DRIFT is not truly endless**: the course is generated once for 1150 m and winning there is
-  the (rare) "reach the horizon" ending. A real infinite runner would need streaming geometry.
-- **No music variation** — one pentatonic bed for every canyon and the drift.
-- **The ~140 lines of dead `if(false&&idx===N)` legacy layout code are still in the file** (problem
-  10 — not deleted this round; the file is now ~3600 lines and this is the last easy cleanup left).
+- **The bottom is better but the rocks are still mud.** The near stone is one dark umber value with
+  little separation between a pillar and the wall behind it. It needs a rim light on the sunward edge
+  and a cooler shadow value so hazards pop out of the background at speed.
+- **No post-processing.** Still no bloom on embers / gates / beacon / fireballs, no grade, no grain.
+  This is the single biggest "looks like a 2012 web game" tell left.
+- **The dust devil still reads as translucent plastic** (R8 note, untouched) and **crows still read as
+  bats** (R8 note, untouched). The kiln statues are still bowls on pedestals with a weak telegraph.
+- **THE DRIFT is still not truly endless** — the course is generated once for 1150 m.
+- **No music variation**: one pentatonic bed for every canyon and the drift.
+- **The ~140 lines of dead `if(false&&idx===N)` legacy layout code are still in the file** (R7 note,
+  still not deleted).
+- **The difficulty curve was only tuned by number.** No playtest data beyond the dev autopilot; a
+  human may still find canyon 11-15 unfair, and canyon 1-3 may be too easy to matter.
+- **The floating score text (`+3 x3`) is drawn over the balloon** because it spawns at the pickup
+  point, which is often right on top of the player.
