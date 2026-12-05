@@ -5,10 +5,11 @@ Beach tower defense on a small 3D island. **17 foe kinds**, **21 beaches** + an 
 bonus mode + a **STORM SURGE** modifier, 5 bonus goals per beach, 3-card tide gift draft,
 2 tide powers, **7 towers**, a **PEARLS meta shop** (6 permanent upgrades).
 - Debug hashes: `#all`, `#lvlN`, `#win`, `#lose`, `#cast`, `#dbg`; `window.DBG`
-  (start, give, place, spawn, skip, win, lose, state, towers, foes, spots, draft, pick, zoom, …).
-  Harness: `node shot.mjs games/sandcastle/index.html … eval:… shot:name`.
+  (start, give, place, spawn, skip, win, lose, state, towers, foes, spots, draft, pick, zoom,
+  **only(layer,on)** to isolate paths/pads/sea/sky/decor). Harness:
+  `node shot.mjs games/sandcastle/index.html … eval:… shot:name`.
 
-## Rounds before R26 (summary)
+## Rounds before R27 (summary)
 - **R00-R06** skeleton: 6 towers, wall-blocking AI, predictive lobs, pooled particles/chunks/rings/
   floats/HP bars, Web Audio sfx, menus, stars, burrow telegraphs, shake, hit-stop, camera rig,
   art direction (shader ocean, sand + bump, PMREM env, ACES, sky dome), unlock curve, end screens.
@@ -25,71 +26,86 @@ bonus mode + a **STORM SURGE** modifier, 5 bonus goals per beach, 3-card tide gi
   rebuilt 7x3 so everything fits 720p.
 - **R25** burrows baked to 5 draws, pads rebuilt as one raked decal, foe contrast pass, critical-HP
   vignette retuned, HP bars tied to bodies, THREAT METER, bloom + auto-off, `DBG.place` hardening.
+- **R26** PAD COLOUR-SPACE BUG FIXED (both pad/bang canvas textures were missing `SRGBColorSpace`
+  and rendered lighter than the sand — 21 rounds of "where do I build?" was one line). Free-pad
+  pins, float discipline (rate-limited flavour words, rolled-up damage numbers, hard cap), threat
+  words, HUD de-collision, foe scale back up, shorter intro camera, weaker ghost range, confetti
+  over the castle.
 
-## Round 26 (this round) — BUGS, LEGIBILITY, THE FIRST TEN SECONDS
-### The 10 worst things I saw (16 screenshots: menu, level select, beach 1 build, beach 1
-### wave, beach 17 wave 1, draft, win card, lose card, plus zoomed-in pad inspection)
-1. **THE BUILD PADS WERE RENDERING INSIDE-OUT — A REAL BUG.** `padTexture()` returned a raw
-   `THREE.CanvasTexture` with no `colorSpace`, so three treated the canvas as LINEAR and pushed
-   every value out to sRGB. The "dark damp imprint" came out **paler than the sand**. 21 rounds of
-   "I can't see where to build" was one missing line. `bangTexture()` had the same bug.
-2. **Floating text was a word salad.** ~90 numbers plus a word per mechanic ('SNAP!', 'glance',
-   'clank', 'VEILED', 'SPAWN', 'JAMMED', …) at 24px with a 3x pop and a 2.3 s life. Beach 17 was
-   unreadable; numbers lingered over empty sand for seconds after the foe was gone.
-3. **The threat chip shouted SUICIDE on the first screen of the first beach** — it compared the wave
-   against a DPS of nothing and told a new player to kill themselves before they placed anything.
-4. **The coaching line sat dead centre over the castle and the far beach** (`#sub` at top:160), the
-   two things you must see when a wave arrives; `#msg` (top:84) overlapped `#foes` (top:58).
-5. **STREAK x9 was bare orange letters straight onto the sky** — unreadable against sea and sand.
-6. **Foes were smaller than the towers they attacked.** Walkers had been scaled down to 1.14 in R19
-   and at fit distance a crab was ~30 px; you watched the HUD instead of the beach.
-7. **The intro camera flew in from 38 units over 1.2 s**, so for the first second every pad the
-   player aimed at slid out from under the cursor.
-8. **The ghost range ring painted a flat .15 green disc across half the island** — it read as a
-   rendering artefact, not as reach.
-9. **The end card cropped the island bottom-right with a dead band of flat grey grazing sea** on the
-   left third, and the win confetti launched at y=10-14 hung in the sky like floating debris.
-10. **Nothing marked a free pad at a glance.** With a card in hand the highlight was a .5 amber ring
-    that vanished into the sand; the only way to learn the build spots was to sweep the mouse.
+## Round 27 (this round) — ART DIRECTION: LIGHT, COLOUR, COMPOSITION
+Focus was purely visual quality. Ten screenshots before the edits (menu, board, beach 1 build,
+beach 1 wave, beach 17 with 7 towers, beach 17 wave, draft, win, lose, plus a zoomed pad check).
+
+### The 10 worst things I saw
+1. **Nothing cast a visible shadow.** The rig was hemi .34 + key 3.25 + THREE extra directionals +
+   env .5. The fills alone out-lit the key, so palms, towers, crabs and the castle all floated on a
+   flat plate and the beach had no shape at all. This one fact caused most of the other nine.
+2. **The whole frame was one pale pastel value.** Sand, sea, castle and towers all sat at 15-30%
+   saturation. There was no warm/cool split, no sun side and no shadow side.
+3. **The build pads read as hardware.** R26's dark disc + hard black ring + bold cream DASH turned
+   under a real sun into fourteen woven basket-lids / manhole covers plastered across the beach.
+4. **The "worn crab lanes" were PALE MINT RIBBONS.** `Color.setRGB()` writes the LINEAR working
+   space, so the intended damp brown (.46,.37,.22) came out of the renderer as sRGB ~(.71,.65,.51).
+   Every beach had milky translucent ribbons arcing to the castle — the most artificial thing in
+   the frame, and it had been there since R19.
+5. **The sea haze started at d=24**, nine units past the shoreline, so the entire shelf, reef line
+   and horizon were the same dead grey-blue. The far water had no depth and no colour.
+6. **The CSS vignette laid a flat grey-blue wash (rgba(4,40,68,.20-.40)) over the whole outer
+   frame.** With the sea haze on top of it, every edge pixel was the same grey. No framing, just
+   a dirty border.
+7. **The title screen was a manual page over a cropped island**: nine key chips, a dark scrim over
+   the entire frame, and the beach pushed a third of the way off the bottom edge.
+8. **Sky met the far water in a hard value step** across the top of every frame — a visible seam.
+9. **Locked build cards printed the shell cost AND the unlock beach on top of each other**, so five
+   of the seven cards looked broken on the very first beach.
+10. **The castle-integrity number was dark brown on a dark track** — unreadable exactly when it
+    mattered (at 0%). The end camera also cropped the island's right and bottom edges.
 
 ### What changed
-- **THE PAD BUG IS FIXED** (`padTexture`, `bangTexture`): both canvas textures now declare
-  `SRGBColorSpace`. Pads render as mid-brown raked discs with a bold cream dashed rim — plainly
-  darker than dry sand but not black, so they still cannot be mistaken for a burrow hole.
-- **PINS**: every free pad grows a small amber down-cone that bobs while a card is in hand (1.45x on
-  the hovered pad). The build spots are now findable from across the island at a glance.
-- **FLOAT DISCIPLINE**: `chat(key,…)` rate-limits every flavour word per key (1.4-3 s) and draws it
-  small; `dmgNum(e,…)` rolls damage up per foe over a 0.43 s window so three guns on one crab print
-  ONE number, not three overlapping smears; hard cap of 11 small floats in the air; base size
-  24px -> 19px, pop 3.2x -> 2.4x, life 2.3 s -> 0.95 s, rise 2.4 -> 1.75.
-- **THREAT WORDS**: `TRIVIAL / MANAGEABLE / HEAVY / BRUTAL / OVERRUN`, and **BUILD NOW** when you own
-  no towers at all.
-- **HUD DE-COLLISION**: `#sub` moved to a bottom strip above the build bar, `#msg` to top:96,
-  `#bossbar` to top:142, and the streak is now a real gold chip (top-right) instead of bare letters.
-- **FOE SCALE** back up (walker 1.14 -> 1.28, hermit .98 -> 1.06, gull 1.0 -> 1.12, king 1.26):
-  still under the R19 value that "swallowed the castle", but the foe is no longer smaller than its
-  own counter.
-- **CAMERA**: intro shortened (1.0 -> .55, start dist 31) so the first click lands where you aimed.
-  End camera steepened (el .40 -> .62), pulled to d=34 and shifted less sideways: the whole island
-  now fits the right half with no grey sea band.
-- **Ghost range** disc .15 -> .05 with a weaker inner edge — reach reads as an outline.
-- **Win confetti** launches at y=6.5-9 over the castle instead of y=10-14 in the sky.
-- Verified end to end with ZERO console errors: menu -> level select -> beach 1 -> real mouse build
-  (card + pad click, shells deducted, tower snapped to the pad) -> wave -> draft -> win card ->
-  lose card -> beach 17 wave 1. 60 fps throughout.
+- **THE LIGHT RIG IS A REAL SUN.** Key `0xffeeb8` @ 4.30 from (-24,30,14); hemi .34→.20, rim
+  .42→.26, bounce .34→.17, bounce2 .14→.06, `environmentIntensity` .5→.24, exposure .94→.86.
+  The shadow frustum is now ±19 (was ±26) so the 2k map actually resolves on a 15-unit island,
+  `normalBias` .022→.016 and `radius` 2.2→1.7 for tighter, darker contact shadows. **Every object
+  on the beach now sits in the sand.**
+- **SAND IS SAND AGAIN.** The dry vertex colours were ~90% luminance (`#fce3ae` + a near-white
+  dune crest) and clipped to flat cream. Now `#efc987 / #c2904c`, crest `#f7dc9f`, wet `#6b4718`,
+  with the ripple strokes thinned and de-darkened (they were smearing into long brown scratches).
+- **PADS ARE SCOOPS, NOT LIDS.** The basket-lid recipe is gone: a soft warm damp hollow with a
+  faint thrown-up lip, a whisper of occlusion under the rim, scattered grains, and only two short
+  bright arcs instead of a full dashed ring.
+- **THE LANES ARE DAMP SAND NOW** (`.155,.115,.070` linear, opacity .55→.42). Verified with the new
+  `DBG.only('paths',on)` toggle: off = clean beach, on = a faint trodden trail.
+- **SEA**: haze pushed from d=24 to d=40-165 and weakened (.94→.72), haze colour `#d6eef4`→`#8ecbe8`
+  and multiplied by .86. The shelf keeps its turquoise, the mid water is genuinely blue, and only
+  the true horizon softens.
+- **GRADE / VIGNETTE**: the grey wash shrank to a tenth of its area and moved outward; the warm
+  sun-side lift got tighter and stronger, so the eye goes to the castle instead of to a border.
+- **SKY** re-graded with a bright haze band at the horizon that matches the sea haze — the seam is
+  gone — and a deeper zenith blue.
+- **TITLE SCREEN**: four key chips instead of nine, the scrim clears out by the horizon, and the
+  menu camera is d=39 / el=.55 / y=-108 so the whole island sits as a poster under the type.
+- **HUD**: locked cards drop the meaningless cost and centre the unlock line; the integrity number
+  is cream with a hard outline.
+- **END CAMERA** pulled to d=41 — the whole island fits the right half of the win card.
+- Verified end to end with ZERO console errors: menu → board → beach 1 build (real card click +
+  pad click) → wave → beach 17 with all 7 towers → wave 1 with 24 foes → win card → lose card.
 
-### Still weak (honest list for round 27)
-- **Tower silhouettes are STILL the weakest read on the board** (fourth round on this list). The
-  Bucket Cannon is a blue bucket, the Crab Trap a yellow cone with a red cap, the Sun Ray a gold
-  hoop. They need real shapes, a dark base plate and a per-tower pennant so they read at fit distance.
-- **Wave pacing on the early beaches is flat**: beach 1 is 5 crabs that cross in ~12 s with nothing
-  to do. The build phase is longer than the wave.
+### Still weak (honest list for round 28)
+- **Tower silhouettes are STILL the weakest read on the board** (fifth round on this list). Pennants
+  and contact shadows exist but at fit distance the Bucket Cannon is a blue bucket and the Sun Ray
+  is a gold hoop. They need bigger, chunkier bodies and a shared dark plinth.
+- **The parasol / enemy threat auras are pale grey discs** that wash the sand where several overlap
+  (clearly visible on beach 17 mid-wave). They want a warm tint, a rim instead of a fill, and a
+  much lower opacity.
+- **Burrows are PALE ellipses.** Under the new sun they read as flat sand cakes, not holes; the slit
+  is invisible from the play camera. They should be the darkest thing on the beach.
+- **Palm fronds are still flat textured cards** with visible white speckle. At the frame edge they
+  are the last obviously-placeholder asset in the game.
 - **Draw calls are still unbounded** (~970 with 16 foes before bloom). Foe shadows, threat auras,
-  bubbles and now the pad pins are individual meshes; they want one InstancedMesh each.
-- **The start screen still crops the island at the bottom** under a wall of nine control chips —
-  it reads as a manual page, not a title screen.
+  bubbles and pad pins are individual meshes; they want one InstancedMesh each.
+- **Wave pacing on the early beaches is flat**: beach 1 is 5 crabs that cross in ~12 s. The build
+  phase is still longer than the wave.
 - **STORM SURGE is still a modifier, not a mode** — same wave tables as the normal run.
-- **Endless HP still scales linearly** with no ceiling or shaping.
-- **No music variation**; one ambient loop for all 21 beaches.
-- **The pads are now dark; the risk is the opposite one** — on the wet near-shore sand they can
-  read as shallow pools. If round 27 sees confusion, warm the interior rather than the rim.
+- **Endless HP still scales linearly** with no ceiling; **no music variation** across 21 beaches.
+- **Damage floats still stack** when three guns kill one foe in the same frame (R26's roll-up
+  window is 0.43 s but the offsets are identical, so the numbers print on top of each other).
