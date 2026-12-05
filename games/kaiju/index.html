@@ -377,7 +377,8 @@ html,body{margin:0;padding:0;overflow:hidden;background:#0b1020;font-family:'Ari
  </div>
  <div id="startBtns">
   <button class="btn" id="playBtn">START RAMPAGE</button>
-  <button class="btn gray" id="endlessBtn">ENDLESS RAMPAGE</button>
+  <button class="btn gray" id="selBtn">LEVELS</button>
+  <button class="btn gray" id="endlessBtn">ENDLESS</button>
  </div>
  <div id="startMeta"></div>
  <div class="optRow" id="optStart"></div>
@@ -593,7 +594,13 @@ const sfx={
  cash(n){const b=680+Math.min(6,n||0)*70;tone(b,b,0.06,'square',0.10);tone(b*1.5,b*1.5,0.09,'square',0.10,0.06);},
  chain(n){const b=520+Math.min(8,n)*90;tone(b,b,0.09,'triangle',0.16);tone(b*2,b*2,0.08,'triangle',0.10,0.05);},
  star(i){tone(700+i*220,700+i*220,0.16,'triangle',0.25);},
- win(){[523,659,784,1047].forEach((f,i)=>tone(f,f,0.24,'triangle',0.3,i*0.13));},
+ // R25: the clear sting was the same four notes for a 1-star loss of nerve and a flawless
+ // 3-star run. A perfect rampage now gets a full fanfare AND the city cheering.
+ win(st){[523,659,784,1047].forEach((f,i)=>tone(f,f,0.24,'triangle',0.3,i*0.13));
+  if((st||0)>=2){[1047,1319,1568].forEach((f,i)=>tone(f,f,0.5,'triangle',0.24,0.56+i*0.1));
+   noise(1.5,0.26,2600,0.5);noise(1.2,0.18,900,0.62);}
+  if((st||0)>=3){[784,1047,1319,1568,2093].forEach((f,i)=>tone(f,f,0.7,'sine',0.2,0.95+i*0.09));
+   noise(2.2,0.3,3200,0.9);}},
  lose(){[330,262,196,147].forEach((f,i)=>tone(f,f*0.9,0.32,'sawtooth',0.2,i*0.18));},
  thump(v){tone(72,38,0.16,'sine',0.32*(v||1));noise(0.1,0.06,220);},
  // --- R9: distinct motifs ---
@@ -1575,11 +1582,15 @@ const KJS=0.95;
 // Now it carries a pulsing heat aura, a gold ground light and glowing spines for the 11 s.
 // R22: a soft additive BUBBLE around the kaiju hid the creature it was celebrating. This is a
 // tight heat SHELL that sits just outside the hide, so the outline still reads through it.
+// R25: the aura was a 0.34 orange BUBBLE around the whole body and the fury light was a 55 cd
+ // lamp INSIDE the chest, so FURY turned the green kaiju into a beige mannequin — the skin,
+ // the face and the eyes all vanished for the 11 s the power-up is up. The heat now lives
+ // LOW (a ground fire under the feet) and the shell is a thin ember rim.
 const furyAura=new THREE.Mesh(new THREE.SphereGeometry(1,18,14),
- new THREE.MeshBasicMaterial({map:softTexture(3.6),color:0xff8a20,transparent:true,opacity:0.34,
+ new THREE.MeshBasicMaterial({map:softTexture(4.4),color:0xff5a12,transparent:true,opacity:0.20,
   blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
 furyAura.scale.set(10.5,16,10.5);furyAura.position.y=10;furyAura.visible=false;furyAura.castShadow=false;
-const furyLight=new THREE.PointLight(0xffa030,0,80,2);furyLight.position.set(0,11,0);
+const furyLight=new THREE.PointLight(0xff6a18,0,70,2);furyLight.position.set(0,3.5,0);
 // a scorching ring of light rolling out across the street — readable from the chase camera
 const furyRing=new THREE.Mesh(new THREE.TorusGeometry(1,0.075,8,48).rotateX(Math.PI/2),
  new THREE.MeshBasicMaterial({color:0xffb040,transparent:true,opacity:0.8,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
@@ -1883,12 +1894,33 @@ const beamGrp=new THREE.Group();beamGrp.visible=false;scene.add(beamGrp);
 // R16: the beam was reading as a puff of fog — additive white over a bright sky plus bloom
 // turns any saturated colour into haze. The body is now an OPAQUE, fog-free electric blue with
 // a thin hot core on top, so it reads as a laser against daylight, dusk and night alike.
-const beamCore=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,16,1,true),
- new THREE.MeshBasicMaterial({color:0x0b9dff,transparent:true,opacity:1,depthWrite:false,side:THREE.DoubleSide,fog:false,toneMapped:false}));
-const beamHot=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,12,1,true),
- new THREE.MeshBasicMaterial({color:0xbdf2ff,transparent:true,opacity:0.30,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false,toneMapped:false}));
-const beamGlow=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,16,1,true),
- new THREE.MeshBasicMaterial({color:0x1f6fff,transparent:true,opacity:0.20,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false,toneMapped:false}));
+// R25: THE BEAM WAS A STICKER. Three flat-shaded open cylinders of CONSTANT radius, drawn with
+ // no depth write, read from the chase camera as one hard-edged blue RECTANGLE laid across the
+ // sky — it looked like a rendering glitch, not an attack. It is a volumetric jet now: a tapered
+ // tube whose alpha follows |dot(N,V)| so the silhouette melts away and the middle is dense,
+ // with a travelling pulse down its length and a hot white core inside a blue sheath.
+function beamMat(hex,core,pow,op){
+ return new THREE.ShaderMaterial({
+  uniforms:{uC:{value:new THREE.Color(hex)},uOp:{value:op},uT:{value:0}},
+  vertexShader:`varying vec3 vN;varying vec3 vV;varying float vY;
+   void main(){vY=uv.y;vec4 mv=modelViewMatrix*vec4(position,1.0);
+    vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);
+    gl_Position=projectionMatrix*mv;}`,
+  fragmentShader:`uniform vec3 uC;uniform float uOp;uniform float uT;
+   varying vec3 vN;varying vec3 vV;varying float vY;
+   void main(){
+    float f=abs(dot(normalize(vN),normalize(vV)));
+    float a=pow(f,${pow.toFixed(2)});
+    float pulse=0.78+0.30*sin(vY*26.0-uT*22.0)+0.12*sin(vY*61.0-uT*37.0);
+    a*=smoothstep(0.0,0.05,vY)*mix(1.0,0.62,vY)*pulse;
+    gl_FragColor=vec4(uC*(0.55+1.15*f),clamp(a,0.0,1.0)*uOp);}`,
+  transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false});
+}
+// taper: radiusBottom (uv.y=0, the MOUTH) is narrow, radiusTop (the far end) is wide
+const beamCore=new THREE.Mesh(new THREE.CylinderGeometry(1,0.40,1,20,1,true),beamMat(0x1f8cff,false,1.7,0.62));
+const beamHot =new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.20,1,14,1,true),beamMat(0xd6f6ff,true,1.05,0.5));
+const beamGlow=new THREE.Mesh(new THREE.CylinderGeometry(1.25,0.62,1,18,1,true),beamMat(0x1550ff,false,2.4,0.30));
+const beamMats=[beamCore.material,beamHot.material,beamGlow.material];
 const beamLight=new THREE.PointLight(0x7fe8ff,0,140,2);
 beamCore.rotation.x=Math.PI/2;beamGlow.rotation.x=Math.PI/2;beamHot.rotation.x=Math.PI/2;      // geometry along +Z
 // R18: the muzzle was a solid white BALL that swallowed the kaiju's head at close range.
@@ -1906,26 +1938,31 @@ function fireBreath(dt){
  const mouth=breathMouth(_bm);
  // aim: forward of the monster, slightly levelled at mid building height
  _bd.set(Math.sin(P.yaw),0,Math.cos(P.yaw));
- const len=130;
+ // R25: 130 m painted a hard stripe from one end of the map to the other. A 96 m jet that
+ // stops inside the block you are burning reads as a weapon with a REACH.
+ const len=96;
  let hits=0,hitDist=999;
  beamGrp.visible=true;
+ for(const m of beamMats)m.uniforms.uT.value=mt;
  const wob=0.92+Math.sin(mt*40)*0.08;
  // R11: the beam was a 1.3 m stick 60 m away — a few pixels wide, so the signature attack
  // read as a smear. Real widths now: fat sheath, hot core, and a flare at the impact.
- const r0=3.9*wob,r1=7.6*wob;
+ const r0=3.0*wob,r1=6.4*wob;
  // place the beam between mouth and the far point
- const ex=mouth.x+_bd.x*len,ez=mouth.z+_bd.z*len,ey=mouth.y-3.2;    // nearly flat: reaches blocks AND low flyers
+ const ex=mouth.x+_bd.x*len,ez=mouth.z+_bd.z*len,ey=mouth.y-6.5;    // a gentle downward jet
  beamGrp.position.set((mouth.x+ex)/2,(mouth.y+ey)/2,(mouth.z+ez)/2);
  beamGrp.lookAt(ex,ey,ez);
- beamCore.scale.set(r0*0.92,len,r0*0.92);            // opaque plasma body
- beamHot.scale.set(r0*0.34,len,r0*0.34);             // white-hot centre line
- beamGlow.scale.set(r1,len,r1);                      // soft halo
- beamGlow.material.opacity=0.17+Math.sin(mt*33)*0.05;
- const impLen=Math.min(len,hits?hitDist:86);
+ // R25: the geometry is tapered (narrow at uv.y=0 = the mouth), so the scales below only set
+ // the mouth radius; the far end grows on its own to about 2.4x.
+ beamCore.scale.set(r0,len,r0);
+ beamHot.scale.set(r0*0.44,len,r0*0.44);
+ beamGlow.scale.set(r0*1.5,len*1.005,r0*1.5);
+ const impLen=Math.min(len,hits?hitDist:70);
  beamTip.position.set(0,0,-len*0.5+impLen);
- beamTip.scale.setScalar(r1*(hits?2.5:1.5)+Math.sin(mt*25)*0.9);
- beamTip.material.opacity=hits?1:0.5;
- muzzle.position.set(0,0,-len*0.5);muzzle.scale.setScalar(r0*1.35+Math.sin(mt*31)*0.5);
+ beamTip.scale.setScalar(r1*(hits?1.7:1.1)+Math.sin(mt*25)*0.7);
+ beamTip.material.opacity=hits?0.8:0.3;
+ muzzle.position.set(0,0,-len*0.5);muzzle.scale.setScalar(r0*1.15+Math.sin(mt*31)*0.4);
+ muzzle.material.opacity=0.34+Math.sin(mt*38)*0.12;
  beamLight.position.set(mouth.x+_bd.x*impLen*0.55,mouth.y-2,mouth.z+_bd.z*impLen*0.55);
  beamLight.intensity=24+Math.sin(mt*30)*6;
  if(S.furyT<=0)BREATH.charge=Math.max(0,BREATH.charge-26*dt);
@@ -2016,7 +2053,7 @@ function kaijuGlow(){
  for(const m of kj.glowMats){
   // R22: 0.55 of orange emissive on top of an additive aura turned the whole monster into a
  // flat orange blob with no face. The glow is a RIM now: a quarter of the old strength.
- if(fu){m.emissive.setHex(0xff4a10);m.emissiveIntensity=0.17;}
+ if(fu){m.emissive.setHex(0xff4a10);m.emissiveIntensity=0.0;}
   else{m.emissive.copy(kj.glowCol||WHITE);m.emissiveIntensity=base;}
  }
  for(const m of kj.spikeMats)m.emissiveIntensity=fu?2.4:m.userData.baseEi;
@@ -3103,8 +3140,15 @@ function startFury(){
  S.furyT=11;S.rage=0;S.furyN++;
  S.slowmo=Math.max(S.slowmo,0.55);                 // a beat of slow-mo so the burst lands
  if(furyAura){furyAura.visible=true;}
- for(const m of kj.spikeMats)m.emissiveIntensity=2.4;
- for(const m of kj.glowMats){m.emissive.setHex(0xff6a12);m.emissiveIntensity=0.55;}
+ // R25: 0.55 of orange emissive on a GREEN kaiju rendered the whole monster as a beige
+ // mannequin at night — the skin, the face and the eyes all vanished and the power-up read as
+ // a texture bug. It is a molten CRACK now: a much weaker body glow that keeps the hide colour
+ // and a ferocious crest/claw burn.
+ // R25 (again): ANY orange emissive added to a green hide renders as OLIVE — red+green is
+ // yellow, which is exactly the beige mannequin. The body glow is now zero; the burn is carried
+ // by the crest, the claws, the ground ring and the heat shell.
+ for(const m of kj.spikeMats)m.emissiveIntensity=3.6;
+ for(const m of kj.glowMats){m.emissive.setHex(0xff3a06);m.emissiveIntensity=0.0;}
  sfx.fury();flash(0.46,200);addShake(1.6);hitStop(0.12);screenShock(1.35);
  $('furyTint').style.opacity=1;$('furyTag').classList.add('on');$('rageBar').classList.add('fury');
  shockwave(P.x,P.z,28,0xffd24a,1.5);shockwave(P.x,P.z,17,0xffffff,2.8);
@@ -3762,7 +3806,7 @@ function endLevel(win){
   const isBest=score>prevBest;
   if(isBest)save.best[S.lv]=score;
   if(S.lv+2>save.unlocked)save.unlocked=Math.min(LEVELS.length,S.lv+2);
-  persist();sfx.win();
+  persist();sfx.win(st);
   $('endTitle').textContent=allObj?'PERFECT RAMPAGE!':'CITY FLATTENED!';
   let s='';for(let i=0;i<3;i++)s+=i<st?'★':'<span class="off">★</span>';
   $('stars').innerHTML=s;
@@ -3965,6 +4009,7 @@ function buildSelScreen(){
  if(endlessOpen())et.onclick=()=>{initAudio();startEndless();};
  grid.insertBefore(et,grid.firstChild);
  $('goBtn').textContent='PLAY LEVEL '+Math.min(save.unlocked,LEVELS.length)+' — '+LEVELS[Math.min(save.unlocked,LEVELS.length)-1].name;
+ updatePlayBtn();
  // R20: the skin row was four anonymous coloured dots — you could not tell which monster you
  // had picked, what they were called or what the next one costs. Each swatch is now a card
  // with a name and a star price.
@@ -3981,7 +4026,12 @@ function buildSelScreen(){
 }
 function gotoSel(){S.mode='sel';S.paused=false;$('startScr').style.display='none';$('endScr').style.display='none';
  $('pauseScr').style.display='none';$('hud').style.display='none';$('selScr').style.display='flex';buildSelScreen();updateStartMeta();}
-$('playBtn').onclick=()=>{initAudio();gotoSel();};
+// R25: START RAMPAGE used to open the level-select screen, so a brand new player had to read
+// a 23-tile grid and find the yellow button before they played a single second. The primary
+// button now boots the next city you have not cleared INSTEAD, and the grid moved to LEVELS.
+function nextLevelIdx(){const i=Math.min(save.unlocked,LEVELS.length)-1;return clamp(i,0,LEVELS.length-1);}
+$('playBtn').onclick=()=>{initAudio();startLevel(nextLevelIdx());};
+$('selBtn').onclick=()=>{initAudio();gotoSel();};
 const ENDLESS_NEED=4;
 function endlessOpen(){return ALL||totalStars()>=ENDLESS_NEED;}
 $('endlessBtn').onclick=()=>{initAudio();
@@ -3998,8 +4048,18 @@ const MEDALS=[[24,'PLATINUM','#dfe9ff'],[18,'GOLD','#ffd94a'],[12,'SILVER','#c8d
 function rankOf(st){let r=RANKS[0];for(const x of RANKS)if(st>=x[0])r=x;return r[1];}
 function nextRank(st){for(const x of RANKS)if(st<x[0])return x;return null;}
 function medalOf(w){for(const m of MEDALS)if(w>=m[0])return m;return null;}
+// R25: the start button names the city it is about to drop you in, so "START RAMPAGE" is
+// never a mystery click.
+function updatePlayBtn(){
+ const pb=$('playBtn');if(!pb)return;
+ const i=nextLevelIdx();
+ pb.innerHTML='&#9654; RAMPAGE CITY '+(i+1)
+  +'<span style="display:block;font-size:12px;letter-spacing:1px;opacity:.8;margin-top:3px">'
+  +LEVELS[i].name.toUpperCase()+'</span>';
+}
 function updateStartMeta(){
  const e=$('startMeta');if(!e)return;
+ updatePlayBtn();
  const st=totalStars(),nr=nextRank(st),md=medalOf(save.ewave||0);
  const nextSkin=SKINS.find(s2=>st<s2.need);
  e.innerHTML='<b style="color:#ffd94a;letter-spacing:2px">'+rankOf(st)+'</b>'
@@ -4580,11 +4640,11 @@ function animateKaiju(dt,t,spd,moving){
  if(furyAura.visible){
   const k=0.9+Math.sin(t*13)*0.1+Math.min(1,S.furyT*0.2)*0.08;
   furyAura.scale.set(10.5*k,16*(1+Math.sin(t*13)*0.03),10.5*k);
-  furyAura.material.opacity=0.30+Math.sin(t*19)*0.07;
+  furyAura.material.opacity=0.17+Math.sin(t*19)*0.05;
   if(furyRing){furyRing.visible=true;furyRing.position.set(P.x,0.5,P.z);
    const rk=1+((t*1.6)%1)*0.55;furyRing.scale.setScalar(11*rk);
    furyRing.material.opacity=0.85*(1-((t*1.6)%1));}
-  furyLight.intensity=55+Math.sin(t*21)*18;
+  furyLight.intensity=26+Math.sin(t*21)*9;
  }
  // R20 END POSES. The result card used to show the monster standing at ease, healthy and
  // bored, whether you had just flattened a city or bled out in the street. It now holds a

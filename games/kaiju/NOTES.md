@@ -1,14 +1,14 @@
-# Kaiju! Toy City Rampage — marathon 24 (round 24)
+# Kaiju! Toy City Rampage — marathon 25 (round 25)
 
 ## Pitch
 40 m toy-scale monster in a sunny / dusk / night tilt-shift toy metropolis. WASD lumber, **SHIFT** RUSH,
 SPACE leap (hold = higher), SPACE again = SLAM, **F** = ATOMIC BREATH, **Q** = ROAR, **E** = FURY.
 Flatten X% of the city before the clock dies **and clear the level's BONUS GOALS**. 22 levels, 3 skies,
-civilians, war blimps, barrage zones, worms + the SUBTERRA TITAN, MUTATORS, WAR HAULERS (with a hunt
-beacon + armour bar), 4 skins, 3 difficulties, RANKS + endless medals, stars + best scores,
-`#all` unlocks everything, `#lv7` boots level 7, `#endless` boots ENDLESS RAMPAGE.
+civilians, war blimps, barrage zones, worms + the SUBTERRA TITAN, MUTATORS, WAR HAULERS, 4 skins,
+3 difficulties, RANKS + endless medals, stars + best scores, `#all` unlocks everything, `#lv7` boots
+level 7, `#endless` boots ENDLESS RAMPAGE.
 
-## Rounds 1-23 (kept, summarised — read older entries in git history)
+## Rounds 1-24 (kept, summarised — read older entries in git history)
 - **R1-R3** camera solver + camera-relative WASD, jump/slam, monster rig, trample/topple/rubble,
   HUD chips + minimap + threat arrows, pause; ATOMIC BREATH, ROAR, artillery silos, MECHA-GORILLA
   boss, night sky, persistent rubble, level select.
@@ -31,71 +31,78 @@ beacon + armour bar), 4 skins, 3 difficulties, RANKS + endless medals, stars + b
   hero light, fairness (i-frames + damage arcs), end cameras.
 - **R22** ART DIRECTION: toy palette per sky + exposure/grade cut, inverted-hull OUTLINE on the
   whole kaiju, coral crest blades, belly scutes, dust shader rewritten, contact shadow.
-- **R23** camera anchored to `bodyYaw` at a fixed 2.02 rad (the face is finally in frame), the WAR
-  HAULER land dreadnought (road-grid AI, 3-missile salvo, drone bay), the `carrier` objective,
-  cities 20-22, hauler as a camera obstacle.
+- **R23** camera anchored to `bodyYaw` at a fixed 2.02 rad, the WAR HAULER land dreadnought,
+  the `carrier` objective, cities 20-22, hauler as a camera obstacle.
+- **R24** PACE PASS (targets ~doubled, clocks stretched), star ceiling, hauler beacon + armour bar,
+  breath broadside camera, FURY call-to-action pill, collapse dust columns.
 
-## Round 24 (this round) — PACE, FINDABILITY and JUICE
-### The 10 worst things I saw in the shots
-1. **The whole campaign was over in twenty seconds.** Autopilot on level 1 flattened 23 of 22
-   buildings in 22 s, the card came up with 75 of 95 s left and **three stars**. Every level was a
-   twenty-second errand with a decorative clock. This was by far the worst problem in the game.
-2. **Three stars was automatic.** Win + goals + a quarter of the clock = perfect. No ceiling.
-3. **The ATOMIC BREATH — the signature move — was never on screen.** The camera swung only 0.78 of
-   the way round the flank, so the lens sat dead behind the skull and the beam, which leaves the
-   mouth pointing AWAY from the lens, was hidden by the monster's own back.
-4. **The WAR HAULER was still invisible.** NOTES said it last round; it was still just a dark blob
-   half-hidden behind a facade at 55 m with an arrow doing all the work.
-5. **The hauler had no health bar** — an eight-breath, multi-minute target with zero progress read.
-6. **FURY had no call to action.** RAGE sat at 100% filling a 9 px bar in the corner; the autopilot
-   never once pressed E, and neither would a new player.
-7. **Collapsing a tower was not an event.** The block shrank, a small dust puff and the building
-   was gone. No column of dust, no avalanche, nothing you feel from three blocks away.
-8. The hauler's new beacon (this round) had `depthTest` on, so it was occluded by the very
-   buildings it existed to be seen over — invisible for the first two test shots.
-9. The RAMPAGE-full banner and the objective chips overlapped on the dusk cities.
-10. The hauler hull at 0.62 scale was small enough to disappear between two towers.
+## Round 25 (this round) — PLAYTHROUGH POLISH
+### The 10 worst things I saw in the shots (14 screenshots: menu, walk, rush, leap, slam,
+### breath x3, roar, night, fury x3, win panel, lose panel, a full autopilot clear)
+1. **TWO CLICKS TO PLAY.** START RAMPAGE opened the 23-tile level-select grid and stopped there.
+   A new player had to read every tile and find the yellow button before playing one second.
+   The start screen even said "START RAMPAGE" while doing the least starting thing possible.
+2. **THE ATOMIC BREATH WAS A STICKER, NOT A BEAM.** Three flat-shaded open cylinders of constant
+   radius drew as one hard-edged blue RECTANGLE laid across the sky, with square ends, no falloff
+   and no taper. It looked like a rendering glitch, and it was still the signature move.
+3. **The muzzle flash was a big white DISC over the kaiju's face** and the impact was a pale
+   lens-flare blob — the two ends of the beam both read as artifacts.
+4. **The beam reached 130 m**, i.e. from one end of the map to the other, so it had no weight:
+   nothing in the frame stopped it.
+5. **FURY TURNED THE KAIJU INTO A BEIGE MANNEQUIN.** 0.55 orange emissive + a 55 cd lamp inside
+   the chest + a 0.34 orange bubble. Red emissive added to a green hide is YELLOW: the skin, the
+   face and the eyes all vanished for the 11 s the power-up was up (identical on day and night).
+6. **The start button never said what it started** — no city name, no "continue" hint, and the
+   rank/star meta line was the only progress read before you pressed it.
+7. **A 3-star clear sounded exactly like a 1-star clear** — one four-note arpeggio for the whole
+   campaign, no crowd, no fanfare.
+8. The win/lose card covers the left 60% of the frame and the end pose can be cropped by the
+   right edge (seen in three separate wins).
+9. Kill floaters still collide with each other and with the level chips ("SLAM!" stacked on
+   "SCATTERED" over a tower in one shot).
+10. The kaiju is still a stack of rounded boxes — the money shot on the result card is lumpy.
 
 ### What changed
-- **PACE PASS (the big one).** `LEVELS.forEach` now multiplies every flatten target by
-  `clamp(2.05 + i*0.020, 2.05, 2.50)` (capped at 0.62) and stretches every clock by up to 1.24x
-  (capped at 170 s). Level 1 went 22 buildings / 95 s -> **45 buildings / 118 s**; level 5 is 77 /
-  125 s. Autopilot now finishes level 1 in ~42 s with 80 s left; a human has a real clock to beat.
-- **STAR RULE rewritten.** 1 for winning, 2 for the bonus goals (or a clean fast run), 3 only for
-  **frac>0.30 AND chain>=18 AND hp>60**. The campaign now has a ceiling to chase.
-- **THE HAULER BEACON.** Twin exhaust stacks, a raised rotating command cupola with a mast and an
-  amber blinker, and a 78 m additive **light column with a pulsing halo head**, `depthTest:false`
-  so it draws over every rooftop. Hull scaled 0.62 -> 0.72 and the emissive lifted so it reads in
-  shadow. The column fades with distance so it guides instead of glare.
-- **WAR HAULER ARMOUR BAR** (`#haulWrap`) — name + live distance, top centre, glows when you are
-  within 52 m. Driven by `haulBar()` at the end of `updateCarriers`; the beacon dies with the hull.
-- **BREATH IS NOW A CINEMATIC BEAT.** The chase arm swings a full `BREATH.side` broadside instead
-  of 0.78 of it, the look point is driven 15 m out along the beam axis and the arm lengthens
-  56 -> 64 m, so the muzzle, the beam and the impact all cross the frame.
-- **FURY CALL TO ACTION.** A persistent pulsing `PRESS E — UNLEASH KAIJU FURY` pill above the
-  control bar, gated on `rage>=100 && furyT<=0`, with a sting, shake and a ground dust ring the
-  first time it lights. The overlapping transient banner was removed.
-- **COLLAPSE JUICE.** Every tower death now throws a full-height dust COLUMN up the shaft it used
-  to occupy (9 stacked bursts scaled to the tower height), a ring of thrown slabs along the street
-  and a wide `groundRing` — on top of the existing debris, shockwave, scorch and fire.
-- Verified with shot.mjs on levels 1, 4, 5, 20, the level select, the hauler fight and a full
-  level-1 clear: **zero console errors, 60 fps.**
+- **ONE CLICK TO PLAY.** `playBtn` now boots the next uncleared city immediately and is labelled
+  `▶ RAMPAGE CITY n / <NAME>` (kept in sync by `updatePlayBtn()` from `updateStartMeta`). The grid
+  moved to its own grey `LEVELS` button; `ENDLESS` shortened to fit the row. Level select is still
+  reachable from the start screen, from the pause menu and from the result card.
+- **THE BEAM IS VOLUMETRIC NOW** (the big one). New `beamMat()` ShaderMaterial: a tapered tube
+  (radius 0.40 at the mouth to 1.0 at the tip) whose alpha follows `pow(|dot(N,V)|, p)`, so the
+  silhouette melts away and the middle is dense; a travelling double-frequency pulse runs down its
+  length; three layers (blue sheath / hot white core / deep blue halo) at additive blend with the
+  depth buffer still ON so towers occlude it. Length 130 -> 96 m with a 6.5 m drop, so the jet now
+  lands INSIDE a block instead of striping the sky. Muzzle ring 1.9r -> 1.15r at 0.34 alpha and the
+  impact flare 2.6r -> 1.7r at 0.8 alpha: both are accents now, not white holes in the frame.
+- **FURY KEEPS ITS SKIN.** Body emissive is 0 (in `startFury` AND in `kaijuGlow`), the aura is a
+  0.17 deep-red ember shell, the chest lamp is 26 cd at ankle height so it lights the ground ring
+  instead of the monster, and the burn is carried by 3.6-intensity crest/claw spines. FURY finally
+  looks like the green kaiju standing in a fire.
+- **CLEAR FANFARE.** `sfx.win(st)` takes the star count: 1 star keeps the old arpeggio, 2 adds a
+  rising triad plus 1.5 s of crowd noise, 3 adds a five-note fanfare over 2.2 s of roar.
+- Verified with shot.mjs: menu, one-click drop-in, walk, breath (x2 frames), fury, a full autopilot
+  clear of city 1 (45/45 in 46 s, 3 stars) and the result card — **zero console errors, 60 fps**
+  throughout, `DBG.st()` reporting fps 60 and ~90 draws.
 
-## Still weak (round 25 starts here)
-- **The breath camera change is verified only indirectly** — I never caught a frame with the beam
-  actually in shot. NEXT ROUND: add a `DBG.breathNow()` that forces a breath at a warping target
-  and prove the beam frames. If it still hides, the fallback is a dedicated beam-cam that orbits
-  90 deg to the beam side and pulls back to 80 m.
-- **Difficulty is now untested against a human.** The targets roughly doubled on my reading of a
-  bot's trample rate. If level 5+ turns out unwinnable on KAIJU difficulty, dial the multiplier
-  back toward 1.8 or raise `L.time`, and add a per-level PAR display so the player can see the pace.
-- **FURY is still never used by the autopilot**, so its balance and its VFX are unverified.
-- **The kaiju is still a stack of rounded boxes.** Bigger head, a neck curve and real legs are the
-  obvious next model pass; the outline hides a lot but the money shot is still lumpy.
-- **The hauler beacon is a light column, not a silhouette.** From some angles it reads as haze.
-  A dark smoke plume off the stacks, or a rotating red hazard strobe on the cupola, would sell it.
-- **Facades are one repeated tile**; no roof furniture read from the street, no signage.
-- **The city edge is empty** — flat green plane and giant cones.
-- **Civilians are capsules, cars are boxes.**
+## Still weak (round 26 starts here)
+- **The beam is better but not finished.** It is a straight tapered tube: no wobble along its
+  length, no heat shimmer, no dust kicked up where it crosses a street, and the vertical aim used
+  by the heli/blimp/drone hit tests is still the old 3.2 m drop while the beam now drops 6.5 m.
+  NEXT ROUND: bend the tube (a sine offset in the vertex shader), match the hit-test drop, and add
+  a scorch/steam trail along the ground under it.
+- **FURY is now correct but WEAK.** With the body glow gone the only cues are the ground ring and
+  the spines. It needs a real identity: an ember trail behind every step, screen-edge heat vignette,
+  and the buildings it kills bursting into flame instead of dust.
+- **The result card hides the hero.** It is a left-anchored 480 px slab and the end pose is often
+  cropped at the right edge. The end camera should frame the kaiju in the RIGHT third and the card
+  should shrink or slide.
+- **Floater popups still collide** with each other and with the goal chips.
+- **The kaiju is still a stack of rounded boxes.** Bigger head, a curved neck and real legs are the
+  obvious next model pass; the outline hides a lot but the result-card shot is still lumpy.
+- **Difficulty is still untested against a human.** The R24 multipliers were tuned on a bot; the
+  bot clears city 1 with 76 s left, which suggests a human has room, but levels 5+ are unverified.
+  A per-level PAR display would let the player see the pace.
+- **The hauler beacon is a light column, not a silhouette**; it reads as haze from some angles.
+- **Facades are one repeated tile**, no roof furniture or signage read from the street.
+- **The city edge is empty** — flat green plane and giant cones. Civilians are capsules, cars are boxes.
 - **Worms have no ground hole and no slam telegraph.**
-- **Sound is still sparse on success**; no music sting on a 3-star clear, no crowd roar.
