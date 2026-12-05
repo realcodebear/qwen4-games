@@ -123,11 +123,12 @@
   #trick.ready #trickSub{color:#8affd0}
 
   #banner{position:absolute;left:50%;top:17%;transform:translateX(-50%);text-align:center;opacity:0;
+    padding:6px 20px 8px;border-radius:14px;background:rgba(4,38,56,.42);backdrop-filter:blur(2px);
     transition:opacity .22s,transform .45s cubic-bezier(.2,1.8,.4,1)}
   #banner.on{opacity:1;transform:translateX(-50%) scale(1)}
   #banner .b1{font-size:11px;letter-spacing:.42em;color:#eafcff;font-weight:800;text-transform:uppercase;
     text-shadow:0 2px 8px rgba(2,30,44,.95),0 0 3px rgba(2,30,44,.9)}
-  #banner .b2{font-size:30px;letter-spacing:.04em;font-weight:800;color:#fff;margin-top:1px;max-width:min(760px,88vw);
+  #banner .b2{font-size:23px;letter-spacing:.03em;font-weight:800;color:#fff;margin-top:1px;max-width:min(760px,88vw);
     text-shadow:0 4px 0 rgba(6,70,95,.95),0 10px 30px rgba(2,26,40,.75)}
   #pops{position:absolute;left:50%;top:44%;width:0;height:0}
   .pop{position:absolute;left:0;transform:translate(-50%,0);white-space:nowrap;font-size:21px;font-weight:800;
@@ -328,6 +329,12 @@ const LIP_X = -15;        // x of the crest / lip
 const TROUGH_X = -1;      // x where the face flattens into open sea
 const FACE_W = TROUGH_X - LIP_X;
 const faceX = fp => LIP_X + Math.pow(1 - clamp(fp, 0, 1), 1.5) * FACE_W;   // fp 0=trough .. 1=lip
+/* exact inverse of faceX. Every clamp that asks "how high is the water at this x?" used the
+   LINEAR guess (x-LIP_X)/FACE_W instead, which reads the face 60% too high outboard of the lip:
+   the camera float was pushed metres above where it should sit, the lens looked down on the
+   rider and the whole frame filled with sky. This is the single most expensive wrong number in
+   the game — ten rounds of "bad camera" were partly this. */
+const faceFpAt = x => 1 - Math.pow(clamp((x - LIP_X) / FACE_W, 0, 1), 2 / 3);
 const faceY = (fp, H) => H * Math.pow(clamp(fp, 0, 1), 2.15) - 0.15;
 
 /* ======================= 1. levels, unlocks, save ======================= */
@@ -703,7 +710,9 @@ const oceanMat = new THREE.ShaderMaterial({
       bar = clamp(bar,0.0,1.5);
       if(face>0.78){
         float a = smoothstep(0.78,1.0,face);
-        float amt = clamp(bar*max(uCurl,0.62) + uBase, 0.0, 1.0)*a*a;
+        // R11: the lip ALWAYS throws a little, not only in a barrel — a crest with no
+        // overhang reads as a hill, an overhanging crest reads as a breaking wave.
+        float amt = clamp(max(bar*uCurl, uCurl*0.46) + uBase, 0.0, 1.0)*a*a;
         if(amt>0.001){
           vec2 pivot = vec2(${LIP_X.toFixed(1)}, uWaveH*0.72);
           vec2 d = p.xy - pivot;
@@ -767,7 +776,11 @@ const oceanMat = new THREE.ShaderMaterial({
       col = mix(col, uMid*0.60 + uDeep*0.20, smoothstep(0.26,0.95,vFace)*0.64);
       // laminar bands: the face of a real wave has long diagonal striations running down it
       float lam = sin((vW.x*1.7 - zc*0.85) + fbm(vec2(vW.x*0.5, zc*0.10))*5.0);
-      col *= 1.0 + lam*0.085*onFace0*det;
+      col *= 1.0 + lam*0.19*onFace0*det;
+      // R11: broad light/dark bands running DOWN the face. This is the structure that stops
+      // the near field reading as a smooth teal gradient — real wave faces are striped.
+      float band2 = sin(vW.x*0.62 - zc*0.30 + fbm(vec2(vW.x*0.22, zc*0.05))*6.0);
+      col *= 1.0 + band2*0.16*onFace0;
       // the wave throws a shadow of itself onto the face just under the crest
       col *= 1.0 - 0.34*smoothstep(0.58,0.88,vFace)*(1.0-smoothstep(0.90,1.0,vFace));  // thin water under the lip
       // ---- flow streaks: fixed in WAVE space, so they stream past the rider ----
@@ -801,6 +814,14 @@ const oceanMat = new THREE.ShaderMaterial({
       float chop2 = fbm(vec2(vW.x*19.0, zc*6.4) - vec2(0.0,uTime*4.6));
       col *= 1.0 + (chop-0.5)*0.34*det2 + (chop2-0.5)*0.20*det2;
       col = mix(col, uDeep*0.50, det2*0.52*(1.0-smoothstep(0.0,0.34,vFace)));
+      // ---- R11 NEAR FIELD ---- at 20 m/s the eye needs something to track PAST the lens or
+      // the wave reads as a painted backdrop. Fast white flecks + thrown-water streaks that
+      // run down the face give the frame motion from metre one.
+      float fleck = smoothstep(0.58, 0.74, fbm(vec2(vW.x*6.0 + 2.0, zc*3.4) - vec2(0.0, uTime*3.6)));
+      col = mix(col, vec3(0.92,0.98,1.0), fleck*0.30*det2*onFace);
+      float shed2 = smoothstep(0.50,0.78, fbm(vec2(vW.x*2.6 - 1.0, zc*0.95 - uTime*2.2)))
+                  * smoothstep(0.08,0.40,vFace) * (1.0-smoothstep(0.74,0.94,vFace));
+      col = mix(col, col*1.42 + vec3(0.02,0.10,0.11), shed2*0.40*det);
       float crest  = smoothstep(0.86,1.05,vFace)*0.92;
       // a SOLID band of white water along the top of the wall — the single strongest
       // cue that this is a wave and not a pale ramp
@@ -897,7 +918,7 @@ let waveOff = 0;
 /* WH_SCALE: the raw level wave numbers built a near-vertical cliff out of the upper face (the
    surface slope at fp 0.9 was about 4:1), so from any camera outboard of the rider the frame was
    one flat teal wall. Scaling the whole swell down keeps the wave big but makes it READABLE. */
-const WH_SCALE = 0.62;
+const WH_SCALE = 1.0;
 const waveHAt = z => G.lv.wave * WH_SCALE * waveEnv(z + waveOff) * (G.envMul || 1);
 const NZ = 900, NA = 74;
 const OZ0 = -90, OZMID = 300, OZ1 = 3300;
@@ -1327,6 +1348,7 @@ function buildProps(level) {
 
 /* ======================= 6. the surfer ======================= */
 const surfer = new THREE.Group();
+surfer.scale.setScalar(1.18);   // R11: at 1:1 the rider was a red speck on a 12 m wave
 const tiltG = new THREE.Group();
 const bodyG = new THREE.Group();
 surfer.add(tiltG); tiltG.add(bodyG);
@@ -1341,12 +1363,12 @@ function boardGeometry(skin) {
   s.quadraticCurveTo(0, -1.04, -w * 0.44, -0.96);
   s.bezierCurveTo(-w * 0.72, -0.78, -w, -0.42, -w, 0.06);
   s.bezierCurveTo(-w, 0.48, -w * 0.55, 0.94, 0, 1.06);
-  const g = new THREE.ExtrudeGeometry(s, { depth: 0.075, bevelEnabled: true, bevelSize: 0.035, bevelThickness: 0.03, bevelSegments: 2, curveSegments: 10 });
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelSize: 0.022, bevelThickness: 0.02, bevelSegments: 2, curveSegments: 12 });
   g.rotateX(Math.PI / 2);
   const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {           // rocker: nose & tail lift
-    const z = p.getZ(i);
-    p.setY(i, p.getY(i) + Math.pow(Math.abs(z) / 1.06, 2.6) * 0.30 + (z > 0 ? 0.02 : 0));
+  for (let i = 0; i < p.count; i++) {           // rocker: nose & tail lift (R11: was 0.30,
+    const z = p.getZ(i);                        // which made the board read as a banana)
+    p.setY(i, p.getY(i) + Math.pow(Math.abs(z) / 1.06, 3.0) * 0.15 + (z > 0 ? 0.012 : 0));
   }
   g.computeVertexNormals();
   return g;
@@ -1358,7 +1380,7 @@ function stripeGeometry(skin) {
   const g = new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: false, curveSegments: 4 });
   g.rotateX(Math.PI / 2);
   const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { const z = p.getZ(i); p.setY(i, p.getY(i) + Math.pow(Math.abs(z) / 1.06, 2.6) * 0.30 + 0.075); }
+  for (let i = 0; i < p.count; i++) { const z = p.getZ(i); p.setY(i, p.getY(i) + Math.pow(Math.abs(z) / 1.06, 3.0) * 0.15 + 0.052); }
   g.computeVertexNormals();
   return g;
 }
@@ -1858,7 +1880,7 @@ function resetRun() {
   // coming at you and one hazard, so there is something to do from frame one.
   G.sections[0].entered = false; enterSection(0);
   if (G.state === 'play') { banner(G.sections[0].name, G.sections[0].sub); }
-  spawnShellRun(64); spawnShellRun(112);
+  spawnShellRun(26); spawnShellRun(64); spawnShellRun(112);
   G_spawn.rock = G.lv.haz.rocks ? 0.9 : 0;
   G_spawn.surfer = G.lv.haz.surfers ? 0.55 : 0;
 }
@@ -2160,8 +2182,9 @@ function sprayArc(x, y, z, dirX, dirZ, amount, speed) {
   for (let i = 0; i < amount; i++) {
     const s = rnd(0.4, 1) * speed;
     spawn(x + rnd(-0.3, 0.3), y + rnd(0, 0.25), z + rnd(-0.6, 0.6),
-      dirX * s * rnd(0.4, 1.5) + rnd(-1, 1), rnd(2.2, 6.5), dirZ * s * 0.5 - rnd(1, 4),
-      rnd(0.07, 0.19), rnd(0.4, 0.95), 0xf2fdff, 1, 0.93);
+      dirX * s * rnd(0.4, 1.5) + rnd(-1, 1), rnd(2.6, 7.2), dirZ * s * 0.5 - rnd(1, 4),
+      rnd(0.11, 0.30), rnd(0.45, 1.0), 0xf2fdff, 1, 0.93);   // R11: 2x the size — the old
+                                                             // spray was invisible at speed
   }
 }
 function lipMist(x, y, z) {
@@ -2333,8 +2356,10 @@ G.tubeHold = 0; G.clipCd = 0; G.spaceLatch = false;
 function updateTrickHud() {
   const t = trickParts();
   const deg = Math.max(t.spinDeg, t.flipDeg);
-  elTrickDeg.textContent = deg + '°';
   const started = t.spins > 0 || t.flips > 0;
+  // R11: a permanent "0°" hanging in the air was noise — the readout only appears once you
+  // have actually rotated something.
+  elTrickDeg.textContent = started ? deg + '°' : '';
   const ok = started && nearHalf(G.spin) < 0.55 && nearHalf(G.flip) < 0.55 && Math.abs(G.spinV) < 9 && Math.abs(G.flipV) < 9;
   elTrick.classList.toggle('ready', ok);
   const bits = [];
@@ -2356,7 +2381,9 @@ function updatePlayer(dt) {
     G.wipe -= dt;
     bodyG.rotation.x -= dt * 7.5; bodyG.rotation.z += dt * 5.0;
     bodyG.position.z = lerp(bodyG.position.z, -1.5, dt * 2);
-    G.y = lerp(G.y, waveY(G.fp) - 0.55, dt * 3.5);
+    // R11: the wipeout used to sink the rider 0.55 m UNDER the surface, so the camera (clamped
+    // above the water) lost the body completely and you watched an empty wave. Ride the foam.
+    G.y = lerp(G.y, waveY(G.fp) + 0.12, dt * 3.5);
     G.spd = Math.max(L.baseSpeed * 0.3, G.spd - dt * 14);
     if (Math.random() < 0.5) sprayArc(surferX(), G.y, -0.6, rnd(-1, 1), -1, 2, G.spd * 0.3);
     if (G.wipe <= 0) {
@@ -2516,10 +2543,13 @@ function updatePlayer(dt) {
   const px = surferX(), py = G.y;
   const carving = Math.abs(carve) > 0.2 && !G.air;
   if (carving) {
+    // R11: a real rooster tail off the back rail — the single best "I am moving fast" cue
     const dir = carve > 0 ? -1 : 1;
-    if (Math.random() < 0.95) sprayArc(px + dir * 0.55, py, -0.4, dir * 1.15, -1, 2 + Math.floor(G.fp * 4), G.spd * 0.26);
-  } else if (!G.air && Math.random() < 0.6) {
-    sprayArc(px, py, -0.7, rnd(-0.3, 0.3), -1, 1, G.spd * 0.13);
+    sprayArc(px + dir * 0.6, py, -0.5, dir * 1.4, -1, 2 + Math.floor(G.fp * 5), G.spd * 0.36);
+    sprayArc(px - dir * 0.2, py - 0.1, -1.5, dir * 0.4, -1, 2, G.spd * 0.18);
+  } else if (!G.air) {
+    sprayArc(px, py, -0.8, rnd(-0.3, 0.3), -1, 1, G.spd * 0.15);
+    if (G.spd > G.lv.baseSpeed * 1.05) sprayArc(px + rnd(-0.5, 0.5), py - 0.05, -1.8, rnd(-0.4, 0.4), -1, 1, G.spd * 0.12);
   }
   if (G.fp > 0.86 && !G.air && Math.random() < 0.55) lipMist(px - 1.4, waveY(1.0), rnd(-6, 6));
   if (G.tube > 0 && Math.random() < 0.5) lipMist(px - 2, G.y + 2.5, rnd(-4, 8));
@@ -2766,32 +2796,43 @@ function updateCamera(dt, real) {
      at 65% across the frame and the wave a thin white line on the horizon. The camera is now
      close behind the board and almost over the rider's shoulder: the rider is big, the wall
      rises beside them and the near field is water you can read. */
-  let dist = 5.2, h = 1.85, side = 3.6, ahead = 18.0, side2 = -1.2, fov = 60, up = 2.1, over = 0.0, maxDrop = 3.4;
+  /* R11 RE-RIG — THREE-QUARTER SURF CAM. The old rig looked almost straight DOWN THE LINE
+     (look target only 1.2 m outboard of the rider), so the wave — which runs down the line —
+     was always seen edge on: a thin white stripe on the horizon and a flat teal sheet in front.
+     Ten rounds of "I can't tell I'm on a wave" all came from this one number. The lens is now
+     yawed hard across the wave: the face fills the left of the frame as a real wall, the crest
+     and the beach are over it, and the rider still travels up-screen so you can read what is
+     coming. side2/lookX is the yaw; every other number is distance. */
+  const CT = window.__cam = window.__cam || { side: 5.3, h: 5.2, dist: 6.4, ahead: 19.5, lookX: -14.5, lookY: 2.1, fov: 62 };
+  let dist = CT.dist, h = CT.h, side = CT.side, ahead = CT.ahead, side2 = CT.lookX, fov = CT.fov, up = CT.lookY, over = 0.0, maxDrop = 4.2;
   /* the rig backs off the wall as you ride high: at fp 0.9 the camera used to sit almost inside
      the face and the wave filled the frame as one flat teal sheet. Pulling out and up shows the
      crest silhouette, the beach over the lip and the whole profile of the wave. */
-  const hi = clamp((G.fp - 0.34) / 0.42, 0, 1);
+  const hi = clamp((G.fp - 0.30) / 0.50, 0, 1);
   const hN = clamp(waveHAt(0) / Math.max(1, G.lv.wave), 0.26, 1.35);
-  const big = (hN - 0.72) * 2.4;                       // in a set the rig has to stand further back
+  const big = (hN - 0.80) * 2.2;                       // in a set the rig has to stand further back
   if (dist > 4) {
-    dist += hi * 1.5 + big * 0.8; side += hi * 1.1 + big * 0.9;
-    h += hi * 0.7 + big * 1.1; up += hi * 0.8 + big * 1.2; ahead += hi * 2.4; fov += hi * 5;
+    dist += hi * 0.7 + big * 0.7; side += hi * 0.9 + big * 0.8;
+    h += hi * 0.5 + big * 1.0; up += hi * 0.5 + big * 0.9; ahead += hi * 1.6; fov += hi * 3;
+    side2 += hi * 1.6;                                  // riding high, look more down the line
   }
   /* aerial: the old rig dropped to the water and looked UP, which threw the rider off the top
      edge of the frame. Now it pulls back, stays level with the launch and keeps the rider in
      the middle third with water below and sky above, so height and rotation both read. */
   if (G.air) {
     const rise = Math.max(0, G.y - waveY(G.fp));
-    dist = 7.4 + Math.min(3.4, rise * 0.30); h = 0.9; side = 3.0;
-    ahead = 12.0; side2 = -1.6; fov = 70; up = -0.4; over = 0.0; maxDrop = 22;
+    dist = 8.2 + Math.min(3.6, rise * 0.30); h = 1.2; side = 5.2;
+    ahead = 14.0; side2 = -6.0; fov = 70; up = -0.6; over = 0.0; maxDrop = 24;
   }
-  if (G.tube > 0) { dist = 4.2; h = 0.5; side = 0.7; ahead = 15.0; side2 = -2.2; fov = 56; up = 0.4; over = 0; maxDrop = 2.4; }
-  if (G.wipe > 0) { dist = 6.4; h = 2.2; side = 2.6; ahead = 6.0; side2 = -1.4; fov = 62; up = 1.6; over = 0; maxDrop = 6; }
+  if (G.tube > 0) { dist = 4.6; h = 0.6; side = 2.2; ahead = 15.0; side2 = -3.4; fov = 58; up = 0.4; over = 0; maxDrop = 2.6; }
+  // R11: the wipeout rig used to look 1.6 m above a rider who was sinking under the water,
+  // so the tumbling body sat on the bottom edge of the frame. Now it leans IN on the mess.
+  if (G.wipe > 0) { dist = 5.4; h = 1.9; side = 3.2; ahead = 5.0; side2 = -3.2; fov = 64; up = 0.3; over = 0; maxDrop = 5; }
   if (G.state === 'menu') {
     // slow cinematic drift so the beach, the wave and the rider all get seen
     const a = Math.sin(G.t * 0.13);
-    dist = 8.4 + a * 1.4; h = 3.0 + a * 0.7; side = 4.2 + a * 1.2;
-    ahead = 12.0; side2 = -4.0; fov = 60; up = 1.4;
+    dist = 9.0 + a * 1.4; h = 3.4 + a * 0.8; side = 5.6 + a * 1.2;
+    ahead = 14.0; side2 = -11.0; fov = 60; up = 1.0;
   }
   // swing the rig outboard to lead the carve — makes turning read
   const lead = clamp(G.fpV * 1.9, -1, 1);
@@ -2814,7 +2855,7 @@ function updateCamera(dt, real) {
   let ty = G.tube > 0 ? py + h : G.air ? Math.max(waveY(G.fp) + 1.0, py - 0.9)
     : G.wipe > 0 ? py + 0.9 + h : py + h + (crestY - py) * 0.055;
   ty = Math.min(ty, crestY + (G.air ? 7.0 : 2.0), py + maxDrop);   // never float absurdly above a monster set
-  ty = Math.max(ty, waveY(clamp((px + side - LIP_X) / FACE_W, 0, 1)) + 1.15);
+  ty = Math.max(ty, waveY(faceFpAt(px + side)) + 1.15);
   // never let the camera end up inside the curl: keep it clear of the lip's forward throw
   const tx = Math.max(px + side, LIP_X + 4.2), tz = -dist;
   const k2 = snapCam ? 1 : k; snapCam = false;
@@ -2824,7 +2865,7 @@ function updateCamera(dt, real) {
   const lx = px + side2, ly = py + up - airLift, lz = ahead;
   camLook.x = lerp(camLook.x, lx, k2); camLook.y = lerp(camLook.y, ly, k2); camLook.z = lerp(camLook.z, lz, k2);
   // never dip into the wave face
-  const camFp = clamp((camPos.x - LIP_X) / FACE_W, -0.2, 1.2);
+  const camFp = faceFpAt(camPos.x);
   const minY = waveY(clamp(camFp, 0, 1)) + 1.25;
   if (camPos.y < minY) camPos.y = lerp(camPos.y, minY, 0.45);
   camera.position.copy(camPos);
