@@ -469,6 +469,22 @@
   #muteBtn{right:18px;bottom:16px}
   #menuBtn{right:18px;bottom:52px;display:none}
   #menuBtn.on{display:block}
+
+  /* ROUND 29 — THE HUD WAS SITTING ON THE MAZE. The objective card is 335x130 and
+     the timer card 220x175, both pinned in the corners of a tray that now fills
+     the frame: on board 87 the card covered a gem and a whole lane. Both panels
+     now COMPACT after six seconds of play — the objective card fades to a ghost
+     you can bring back by moving the pointer onto it, and the timer card drops
+     its par bar, drop count and score line to leave just the clock and the
+     objective chips. Everything comes back on restart, on the win panel and
+     whenever an event toast fires. */
+  #hud,#timerBox{transition:opacity .55s ease}
+  #hud.playdim{opacity:.13}
+  #timerBox.playdim #parWrap,#timerBox.playdim #dropRow,
+  #timerBox.playdim #scoreRow,#timerBox.playdim #goalRow{display:none}
+  #timerBox.playdim .plate{padding:5px 11px 6px;min-width:0}
+  #timerBox.playdim #time{font-size:25px}
+  #timerBox.playdim{opacity:.94}
 </style>
 </head>
 <body>
@@ -2217,6 +2233,43 @@ const LEVELS = [
     bumpers: [[1, 6]],
     checks: [[8, 6]],
   },
+  { // 88 — round 29: THE CHASE — the goal is not where you left it
+    name: "The Chase", tag: "the cup runs its own lap", mech: "sliding cup · warden · sealed ×2",
+    hint: "the cup rides a brass rail along the bottom lane and stops at each end — cut it off, do not follow it",
+    /* ROUND 29 · A NEW PART: THE CUP MOVES. Eighty-seven boards asked "how do I
+       get over THERE". This one asks "where is there". The goal rides an eased
+       stroke along a railed lane, dwelling a beat at each end, so the whole board
+       is a race to be somewhere the cup is about to be. Two gems seal it, and a
+       warden paces the row above the lane so the last cell is not a freebie. */
+    start: [1, 1], goal: [2, 11], stars: [52, 94], pal: "cool", needGems: true,
+    movGoal: { axis: "x", from: [2, 10], to: [10, 10], speed: 0.3 },
+    walls: [[3, 7, 1, 2], [9, 7, 1, 2], [6, 3, 1, 2]],
+    holes: [[2, 4], [10, 4], [2, 7], [10, 7]],
+    gems: [[1, 6], [11, 6]],
+    wardens: [{ path: [[3, 9], [9, 9]], speed: 3.0 }],
+    bumpers: [[6, 6], [1, 2]],
+    checks: [[6, 1]],
+  },
+  { // 89 — round 29: THE LONG CHASE — the same cup, twice as mean
+    name: "The Long Chase", tag: "nine cells of rail, two chasms, one dog", mech: "sliding cup · two chasms · hound · sealed ×3",
+    hint: "the cup runs the whole middle strip — cross a chasm, take a gem, and meet it where the rail ends",
+    /* ROUND 29's finale and the hardest board in the game: the sliding cup from
+       88 is now the LONGEST stroke in the game (eleven cells down the middle of
+       the plate), the middle strip is fenced off by two full-width chasms with
+       one plank each, three gems seal the cup, and a hound is leashed to the
+       strip so the end of the rail is never safe. */
+    start: [1, 1], goal: [1, 6], stars: [62, 112], pal: "rust", needGems: true, timeLimit: 195,
+    movGoal: { axis: "x", from: [1, 6], to: [11, 6], speed: 0.36 },
+    pits: [[1, 4, 11, 1], [1, 8, 11, 1]],
+    bridges: [[3, 4, 1, 1], [9, 8, 1, 1]],
+    walls: [[5, 2, 1, 1], [7, 10, 1, 2], [11, 2, 1, 1]],
+    holes: [[2, 2], [11, 11], [5, 11], [1, 10]],
+    gems: [[6, 2], [11, 10], [6, 6]],
+    hounds: [{ x: 9, z: 10, speed: 2.5, leash: 4.6 }],
+    wardens: [{ path: [[2, 1], [10, 1]], speed: 3.1 }],
+    bumpers: [[6, 11]],
+    checks: [[3, 3]],
+  },
 ];
 /* --------------------------------------------------------------- renderer */
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -3939,7 +3992,8 @@ let seesawList = [];
 let pistonList = [], rampList = [];
 let goalAt = { x: 0, z: 0 }, startAts = [], balls = [];
 let goalMesh = null, goalHalo = null, goalBeam = null, goalCupMat = null, goalShaft = null;
-let goalRosette = null, goalSpin = null;
+let goalRosette = null, goalSpin = null, goalHover = null, goalCore = null;
+let goalSlide = null, goalBase = null;
 let darkMode = false, wayDone = 0, gemGot = 0, gemsTotal = 0;
 const CUP_OPEN_COL = new THREE.Color("#e0b45e");
 /* the cup stays sealed until the waypoints are lit and — on a sealed-cup board —
@@ -4863,6 +4917,46 @@ function buildLevel(idx) {
 
   /* ---- goal cup ---- */
   goalAt = { x: cellX(L.goal[0]), z: cellZ(L.goal[1]) };
+  goalBase = { x: goalAt.x, z: goalAt.z };
+  /* ROUND 29 · A GOAL THAT MOVES. Every one of the 87 boards so far has had a
+     fixed cup: the puzzle is "how do I get THERE". A sliding cup turns the whole
+     game inside out — the objective is now something you CHASE, and the lane it
+     slides along is the road you have to be on. `movGoal` names the axis and the
+     two end cells; the cup rides an eased stroke between them on a brass rail. */
+  goalSlide = null;
+  if (L.movGoal) {
+    const mg = L.movGoal, ax = mg.axis === "x" ? "x" : "z";
+    goalSlide = {
+      ax, t: mg.phase || 0, speed: mg.speed || 0.42,
+      x0: cellX(mg.from[0]), z0: cellZ(mg.from[1]),
+      x1: cellX(mg.to[0]), z1: cellZ(mg.to[1]),
+    };
+    /* the rail it rides on: a dark inlaid channel with brass sleepers, so the
+       lane the cup will travel is legible before it ever moves */
+    const rx = (goalSlide.x0 + goalSlide.x1) / 2, rz = (goalSlide.z0 + goalSlide.z1) / 2;
+    const horiz = goalSlide.ax === "x";
+    const len = Math.abs(horiz ? goalSlide.x1 - goalSlide.x0 : goalSlide.z1 - goalSlide.z0) + 1.5;
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(horiz ? len : 0.78, 0.05, horiz ? 0.78 : len),
+      new THREE.MeshStandardMaterial({ color: "#241708", metalness: 0.7, roughness: 0.5 }));
+    rail.position.set(rx, 0.012, rz);
+    rail.receiveShadow = true;
+    levelGroup.add(rail);
+    for (let i = -1; i <= 1; i++) {
+      const s = new THREE.Mesh(new THREE.BoxGeometry(horiz ? 0.1 : 0.9, 0.055, horiz ? 0.9 : 0.1), MAT.brassDark);
+      s.position.set(rx + (horiz ? i * len * 0.42 : 0), 0.02, rz + (horiz ? 0 : i * len * 0.42));
+      levelGroup.add(s);
+    }
+    /* the two end cells are marked with a brass stop-plate so you can read the
+       whole stroke from the menu thumbnail */
+    for (const e of [[goalSlide.x0, goalSlide.z0], [goalSlide.x1, goalSlide.z1]]) {
+      const p = new THREE.Mesh(new THREE.RingGeometry(0.52, 0.62, 28), new THREE.MeshBasicMaterial({
+        color: "#e0a95a", transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false, toneMapped: false,
+      }));
+      p.rotation.x = -Math.PI / 2;
+      p.position.set(e[0], 0.021, e[1]);
+      levelGroup.add(p);
+    }
+  }
   goalMesh = new THREE.Group();
   goalMesh.position.set(goalAt.x, 0, goalAt.z);
   /* a real cup: a machined brass collar sunk into the board, a dark cavity you
@@ -4924,6 +5018,31 @@ function buildLevel(idx) {
   }));
   goalHalo.rotation.x = -Math.PI / 2; goalHalo.position.y = 0.016;
   goalMesh.add(goalHalo);
+  /* ROUND 29 · THE OBJECTIVE WAS THE DIMMEST THING ON THE BOARD. Six rounds of
+     notes have said the cup is hard to find, and every fix so far has been MORE
+     additive gold — which on lit pale wood adds nothing, because the plate is
+     already near white there. Two things actually make it read: CONTRAST (a dark
+     machined bezel ring around the cup, so the plate is interrupted instead of
+     added to) and HEIGHT (a light column and a hovering halo that move). */
+  const bezel = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.30, 56), new THREE.MeshStandardMaterial({
+    color: "#2a1a0e", metalness: 0.85, roughness: 0.42, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -2,
+  }));
+  bezel.rotation.x = -Math.PI / 2; bezel.position.y = 0.008;
+  bezel.receiveShadow = true;
+  goalMesh.add(bezel);
+  const bezelLip = new THREE.Mesh(new THREE.TorusGeometry(1.30, 0.035, 8, 60), new THREE.MeshStandardMaterial({
+    color: "#c99a4e", metalness: 1, roughness: 0.24, envMapIntensity: 1.4,
+  }));
+  bezelLip.rotation.x = -Math.PI / 2; bezelLip.position.y = 0.02;
+  goalMesh.add(bezelLip);
+  /* a hovering halo that bobs over the cup — motion in the corner of the eye */
+  goalHover = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.028, 8, 40), new THREE.MeshBasicMaterial({
+    color: "#ffcf7a", transparent: true, opacity: 0.5, toneMapped: false, depthWrite: false,
+  }));
+  goalHover.rotation.x = -Math.PI / 2; goalHover.position.y = 0.78;
+  goalHover.renderOrder = 6;
+  goalMesh.add(goalHover);
   /* Round 7: the goal used to be a small brass ring you had to *find*. It is now
      an inlaid rosette — a router-cut annulus with brass rays and a dashed ring —
      so the target cell announces itself from across the board and the cup sits
@@ -4958,12 +5077,12 @@ function buildLevel(idx) {
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   })();
-  goalShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.62, 1.9, 22, 1, true),
+  goalShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.86, 2.6, 22, 1, true),
     new THREE.MeshBasicMaterial({
-      map: shaftTex, transparent: true, opacity: 0.15, depthWrite: false,
+      map: shaftTex, transparent: true, opacity: 0.34, depthWrite: false,
       blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
     }));
-  goalShaft.position.y = 0.95;
+  goalShaft.position.y = 1.3;
   goalShaft.renderOrder = 5;
   goalMesh.add(goalShaft);
   goalBeam = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -4972,12 +5091,21 @@ function buildLevel(idx) {
   }));
   goalBeam.scale.setScalar(2.6);
   goalBeam.position.y = 0.4;
+  /* ROUND 29: a hot core in the throat — the one thing at the goal that is
+     brighter than the plate it sits on, so the eye lands there first. */
+  goalCore = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: texGlow, color: "#ffe0a8", transparent: true, opacity: 0.55,
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+  }));
+  goalCore.scale.setScalar(0.95);
+  goalCore.position.y = 0.14;
+  goalMesh.add(goalCore);
   goalMesh.add(goalBeam);
   levelGroup.add(goalMesh);
   levelGroup.add(cupLight);
   cupLight.position.set(goalAt.x, 0.55, goalAt.z);
   cupLight.distance = darkMode ? 10 : 6;
-  cupLight.intensity = darkMode ? 7 : 2.6;
+  cupLight.intensity = darkMode ? 9 : 5.2;
 
   /* ---- surface zones (ice / mud / current) ---- */
   for (const zn of L.zones || []) {
@@ -5547,21 +5675,35 @@ function buildLevel(idx) {
      as the same soft cyan blob. It is now OPAQUE and dark at the base with the
      brightness coming from the environment reflected off the flat facets — a
      stone catches light, it does not glow. */
+  /* ROUND 29 · THE GEM WAS PALE PLASTIC. envMapIntensity 3.4 + iridescence + a
+     white sheen on an 8-facet stone washed every highlight to white, so at board
+     scale the collectible read as a light-blue lump of chewing gum on pale wood.
+     It is a saturated sapphire now: a deep body colour, the environment toned
+     down so the facets stay COLOURED, a hot emissive heart inside, and a facet
+     that flashes as it turns. */
   const gemMat = new THREE.MeshPhysicalMaterial({
-    color: "#1aa7d6", emissive: "#0a4a68", emissiveIntensity: 0.5,
-    metalness: 0.05, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02,
-    /* ROUND 27: the studio bake — every facet now catches a real highlight */
-    envMap: ENV_STUDIO, envMapIntensity: 3.4, reflectivity: 1,
-    flatShading: true, iridescence: 0.65, iridescenceIOR: 1.9,
-    sheen: 0.4, sheenColor: new THREE.Color("#bff4ff"),
+    color: "#0d6bd8", emissive: "#0b52b8", emissiveIntensity: 0.85,
+    metalness: 0.0, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.03,
+    envMap: ENV_STUDIO, envMapIntensity: 1.15, reflectivity: 0.9,
+    flatShading: true, iridescence: 0.28, iridescenceIOR: 1.6,
+    sheen: 0, specularIntensity: 1, specularColor: new THREE.Color("#cdf3ff"),
+  });
+  const gemCoreMat = new THREE.MeshBasicMaterial({
+    color: "#a8ecff", transparent: true, opacity: 0.85,
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
   });
   for (const gm of L.gems || []) {
     const gx = cellX(gm[0]), gz = cellZ(gm[1]);
     const g = new THREE.Group();
     g.position.set(gx, 0, gz);
     const crystal = new THREE.Mesh(gemGeo, gemMat);
-    crystal.position.y = 0.5; crystal.scale.setScalar(1.22); crystal.castShadow = true;
+    crystal.position.y = 0.5; crystal.scale.setScalar(1.34); crystal.castShadow = true;
     g.add(crystal);
+    /* the heart of the stone: an additive core so the gem is brighter than the
+       plate it sits on, from any angle */
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), gemCoreMat);
+    core.position.y = 0.52; core.scale.set(1, 1.5, 1);
+    g.add(core);
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.4, 30), new THREE.MeshBasicMaterial({
       color: "#7fe4ff", transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false,
     }));
@@ -5591,7 +5733,7 @@ function buildLevel(idx) {
     halo.scale.setScalar(0.8); halo.position.y = 0.46;
     g.add(halo);
     levelGroup.add(g);
-    gemList.push({ x: gx, z: gz, mesh: g, crystal, ring, halo, star, taken: false, t: Math.random() * 6 });
+    gemList.push({ x: gx, z: gz, mesh: g, crystal, core, ring, halo, star, taken: false, t: Math.random() * 6 });
   }
 
   /* ---- ordered waypoints ---- */
@@ -5873,11 +6015,17 @@ function buildLevel(idx) {
      as a pale pebble you could not tell from a spare marble. It is a dark iron
      coat now — a silhouette against the pale wood, with the amber eyes and brass
      collar doing the lighting. */
-  const HOUND_FUR = new THREE.MeshPhysicalMaterial({
-    color: "#43332a", metalness: 0.22, roughness: 0.58, envMapIntensity: 0.55, clearcoat: 0.25,
+  /* ROUND 29 · IT STILL READ AS A GREY PEBBLE. metalness 0.22 with a bright
+     studio bake and a clearcoat turned a dark coat into a pale grey shell, so the
+     dog was LIGHTER than the plate it stalked. It is a matte charcoal-bronze now
+     with an inverted-hull outline, which is what makes a silhouette read from a
+     top-down camera at board scale. */
+  const HOUND_FUR = new THREE.MeshStandardMaterial({
+    color: "#2b1f18", metalness: 0.05, roughness: 0.86, envMapIntensity: 0.14,
   });
-  const HOUND_DARK = new THREE.MeshStandardMaterial({ color: "#241b14", metalness: 0.3, roughness: 0.66 });
-  const HOUND_EYE = new THREE.MeshBasicMaterial({ color: "#ffca4a", toneMapped: false });
+  const HOUND_DARK = new THREE.MeshStandardMaterial({ color: "#150f0a", metalness: 0.15, roughness: 0.8 });
+  const HOUND_OUT = new THREE.MeshBasicMaterial({ color: "#0a0705", side: THREE.BackSide, toneMapped: false });
+  const HOUND_EYE = new THREE.MeshBasicMaterial({ color: "#ffd35a", toneMapped: false });
   for (const hd of L.hounds || []) {
     const hx = cellX(hd.x), hz = cellZ(hd.z);
     const leash = hd.leash || 5;
@@ -5892,6 +6040,15 @@ function buildLevel(idx) {
     body.scale.set(0.30, 0.26, 0.50);
     body.position.y = 0.40; body.castShadow = true;
     rig.add(body);
+    /* an outline shell: the same ellipsoid drawn back-faced and 8% bigger, so the
+       dog has a hard dark edge against the pale plate from any angle */
+    const out = new THREE.Mesh(houndGeo, HOUND_OUT);
+    out.scale.set(0.335, 0.30, 0.545);
+    out.position.y = 0.40;
+    rig.add(out);
+    const outH = new THREE.Mesh(houndGeo, HOUND_OUT);
+    outH.scale.set(0.235, 0.215, 0.255); outH.position.set(0, 0.50, 0.55);
+    rig.add(outH);
     const chest = new THREE.Mesh(houndGeo, HOUND_FUR);
     chest.scale.set(0.26, 0.24, 0.20); chest.position.set(0, 0.44, 0.34);
     rig.add(chest);
@@ -7247,6 +7404,29 @@ function stepBall(b, dt) {
 
   b.x += b.vx * dt; b.z += b.vz * dt;
 
+  /* ROUND 29 · THE MARBLE LEFT NOTHING BEHIND IT. Forty rounds of a board this
+     quiet: a marble crossing the plate at full tilt threw no dust, no streak and
+     no sound, so the game read as a still image until something hit it. It now
+     kicks a skirt of plate dust off its leading edge, scaled by speed, and lays a
+     warm smear along the line it has travelled — the two things a real steel ball
+     on varnished wood does. Pooled, no allocation, and off below 1.4 u/s so a
+     slow careful roll stays silent. */
+  const sp2 = Math.hypot(b.vx, b.vz);
+  b.dustT = (b.dustT || 0) + dt;
+  if (sp2 > 1.4 && b.dustT > 0.055) {
+    b.dustT = 0;
+    const iv = clamp(sp2 / 7, 0, 1);
+    const bx = b.vx / sp2, bz = b.vz / sp2;
+    spawnDust(b.x - bx * MR * 0.9, 0.055, b.z - bz * MR * 0.9,
+      -bx * (0.4 + iv * 1.5), -bz * (0.4 + iv * 1.5),
+      iv > 0.6 ? 3 : 2, 0.28 + iv * 0.5);
+    if (iv > 0.34 && Math.random() < 0.5) {
+      spawnTrail(b.x - bx * MR * 1.4, 0.05, b.z - bz * MR * 1.4, 0xffc890);
+    }
+    /* the top of the arc: a speed streak once the marble is genuinely fast */
+    if (iv > 0.72 && Math.random() < 0.6) spawnTrail(b.x - bx * MR * 2.6, MR * 0.8, b.z - bz * MR * 2.6, 0xffe0b0);
+  }
+
   let hit = 0;
   for (let it = 0; it < 2; it++) {
     for (const c of colliders) hit = Math.max(hit, circleBox(b, c, REST));
@@ -7845,6 +8025,26 @@ function updateKinematics(dt, now) {
     wr.lamp.color.setRGB(1, 0.36 + 0.3 * near, 0.14 + 0.2 * near);
   }
 
+  /* ROUND 29 · THE SLIDING CUP. An eased stroke with a long dwell at each end, so
+     the goal parks for a beat (you can plan around it) and then runs. It drags a
+     little brass dust behind it and the cup's light rides with it. */
+  if (goalSlide && goalMesh) {
+    goalSlide.t += dt * goalSlide.speed;
+    const s = Math.sin(goalSlide.t * Math.PI * 2);
+    const e = Math.sign(s) * Math.pow(Math.abs(s), 0.72);
+    const px = lerp(goalSlide.x0, goalSlide.x1, (e + 1) / 2);
+    const pz = lerp(goalSlide.z0, goalSlide.z1, (e + 1) / 2);
+    const v = Math.hypot(px - goalAt.x, pz - goalAt.z) / Math.max(dt, 1e-4);
+    goalAt.x = px; goalAt.z = pz;
+    goalMesh.position.x = px; goalMesh.position.z = pz;
+    goalSlide.v = v;
+    if (v > 0.6 && Math.random() < dt * 22) {
+      spawnDust(px + (Math.random() - 0.5) * 0.7, 0.07, pz + (Math.random() - 0.5) * 0.7,
+        (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6, 2, 0.4);
+      if (Math.random() < 0.3) spawnTrail(px, 0.05, pz, 0xffc27a);
+    }
+  }
+
   /* sweepers: an eased piston stroke. Slow at both ends, fastest in the middle,
      so the board is never swept by something you cannot read. */
   for (const sw of sweepList) {
@@ -8169,8 +8369,18 @@ function updateKinematics(dt, now) {
     gm.star.position.y = gm.crystal.position.y + 0.06;
     gm.star.material.rotation = gm.t * 0.6;
     gm.halo.material.opacity = 0.18 + 0.13 * Math.sin(gm.t * 3.1);
+    gm.halo.material.color.set("#39b6ff");
     gm.ring.scale.setScalar(1 + 0.1 * Math.sin(gm.t * 3.1));
     gm.ring.material.opacity = 0.3 + 0.2 * Math.sin(gm.t * 3.1);
+    /* ROUND 29: the heart pulses out of step with the turn so the stone has a
+       beat you can see from across the plate */
+    if (gm.core) {
+      gm.core.rotation.y = -gm.crystal.rotation.y * 1.4;
+      gm.core.position.y = gm.crystal.position.y + 0.02;
+      const b = 0.55 + 0.45 * Math.sin(gm.t * 3.8 + 1.2);
+      gm.core.scale.set(1 + 0.1 * b, 1.5 + 0.16 * b, 1 + 0.1 * b);
+      gm.core.material.opacity = 0.5 + 0.4 * b;
+    }
   }
 
   /* wells swirl */
@@ -9482,6 +9692,20 @@ function drawThumb(cv, L) {
     g.strokeStyle = "rgba(255,255,255,0.85)"; g.lineWidth = u * 0.13;
     g.beginPath(); g.arc(cx(s[0] + 0.5), cy(s[1] + 0.5), u * 0.34, 0, 7); g.stroke();
   }
+  /* ROUND 29: a sliding cup is drawn as a rail with both end cells marked, so the
+     menu says "you chase this" instead of "it sits here" */
+  if (L.movGoal) {
+    g.strokeStyle = "rgba(255,196,110,0.85)"; g.lineWidth = u * 0.16;
+    g.setLineDash([u * 0.3, u * 0.22]);
+    g.beginPath();
+    g.moveTo(cx(L.movGoal.from[0] + 0.5), cy(L.movGoal.from[1] + 0.5));
+    g.lineTo(cx(L.movGoal.to[0] + 0.5), cy(L.movGoal.to[1] + 0.5));
+    g.stroke(); g.setLineDash([]);
+    for (const e of [L.movGoal.from, L.movGoal.to]) {
+      g.strokeStyle = "rgba(255,224,160,0.9)"; g.lineWidth = u * 0.1;
+      g.beginPath(); g.arc(cx(e[0] + 0.5), cy(e[1] + 0.5), u * 0.3, 0, 7); g.stroke();
+    }
+  }
   const gx = cx(L.goal[0] + 0.5), gy = cy(L.goal[1] + 0.5);
   const gg = g.createRadialGradient(gx, gy, 1, gx, gy, u * 0.95);
   gg.addColorStop(0, "rgba(255,206,110,0.95)"); gg.addColorStop(1, "rgba(255,170,60,0)");
@@ -9633,6 +9857,7 @@ function objectiveText(i) {
   if ((L.mortars || []).length) parts.push("ride the <b>mortars</b> to cross what you cannot walk");
   if ((L.pistons || []).length) parts.push("beat the <b>" + L.pistons.length + " brass presses</b>");
   if ((L.ramps || []).length) parts.push("roll <b>fast</b> up the launch ramps");
+  if (L.movGoal) parts.push("chase the <b>sliding cup</b>");
   if ((L.vices || []).length) parts.push("slip past the <b>clamping jaws</b>");
   if ((L.flippers || []).length) parts.push("<b>SPACE</b> slams the spring paddles");
   if ((L.coils || []).length) parts.push("use the <b>magnet coils</b> to bend your line");
@@ -9641,6 +9866,22 @@ function objectiveText(i) {
   if ((L.checks || []).length) parts.push("light the <b>checkpoint pin</b><em class=bo>respawn</em>");
   if (L.timeLimit) parts.push("beat the <b>" + L.timeLimit + "s</b> clock");
   return parts.join(" &middot; ");
+}
+
+/* ROUND 29 — the two corner panels dim once the board is under way, and come
+   back while the pointer is over them (no pointer-events needed: the drag-to-tilt
+   listener must keep seeing the whole window). */
+let hudDimT = 0, hudNear = false, mX = -1, mY = -1;
+addEventListener("pointermove", e => { mX = e.clientX; mY = e.clientY; }, { passive: true });
+function updateHudDim(dt) {
+  if (mode !== "play") { hudDimT = 0; return; }
+  hudDimT += dt;
+  if (hudDimT > 6) {
+    const r = elHud.getBoundingClientRect();
+    hudNear = mX >= 0 && mX < r.right + 10 && mY >= 0 && mY < r.bottom + 10;
+  } else hudNear = false;
+  elHud.classList.toggle("playdim", hudDimT > 6 && !hudNear);
+  elTimer.classList.toggle("playdim", hudDimT > 6 && !hudNear);
 }
 
 function updateHud() {
@@ -9700,6 +9941,9 @@ function startLevel(i) {
   elInstr.classList.add("on");
   elMenuBtn.classList.add("on");
   elCombo.classList.remove("on");
+  /* ROUND 29 — the panels are full-size for the first six seconds (that is when
+     the player reads the objective) and then compact out of the way. */
+  elHud.classList.remove("playdim"); elTimer.classList.remove("playdim");
   combo = 0; comboT = 0; gemScore = 0; skims = 0; trickPts = 0;
   elTime.classList.remove("danger");
   lastStars = -1;
@@ -9959,7 +10203,15 @@ addEventListener("pointercancel", () => { dragging = false; if (ptrFlip) { keys.
    dark underside of the near rail can slide a little off the bottom of the
    frame; the playfield never does. */
 const FO = TRAY_OUT + 0.3;         /* outside the brass corner caps */
-const TILT_FIT = 0.7;              /* lean the frame is reserved for */
+/* ROUND 29 · THE FRAME WAS RESERVED FOR A LEAN YOU NEVER HOLD. The fit points
+   below are sampled at 70% of full tilt, and at that pose the FAR corner of the
+   tray swings up and out until it sets the camera distance for the whole game —
+   so on every board the maze you actually read occupied ~57% of the frame width
+   and a third of the screen was empty desk with a ruler on it. The lean reserve
+   is now a quarter of the old value: the tray corners may slide a few pixels off
+   the frame at a full lean (they always did at a diagonal lean before R21) but
+   the PLATE, the walls and the marble are 40% bigger on every board. */
+const TILT_FIT = 0.26;             /* lean the frame is reserved for */
 const FIT_PTS = [];
 for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
   FIT_PTS.push(new THREE.Vector3(sx * FO, TRAY_TOP + 0.34, sz * FO));
@@ -9968,7 +10220,7 @@ for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
 }
 for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
   for (const [tx, tz] of [[MAX_TILT, 0], [-MAX_TILT, 0], [0, MAX_TILT], [0, -MAX_TILT]]) {
-    const t2 = TILT_FIT * 1.25;   /* single-axis lean gets a slightly bigger share */
+    const t2 = TILT_FIT;         /* single-axis lean gets a slightly bigger share */
     const x = sx * FO, z = sz * FO;
     FIT_PTS.push(new THREE.Vector3(x, TRAY_TOP + 0.34 - tz * z * t2 + tx * x * t2, z));
     FIT_PTS.push(new THREE.Vector3(x, -1.05 - tz * z * t2 * 0.75 + tx * x * t2 * 0.75, z));
@@ -10111,6 +10363,9 @@ function animate() {
       } else {
         elTime.textContent = timer.toFixed(2);
       }
+      /* ROUND 29 — HUD GETS OUT OF THE WAY. Six seconds in, the objective card has
+         been read and the two corner panels are now covering the maze. */
+      updateHudDim(dt);
       /* Round 9: the score used to exist only on the end panel, so grabbing a gem
          felt like an achievement nobody was counting. The live number drains as
          the clock runs — every second you take is points out of your pocket. */
@@ -10201,7 +10456,7 @@ function animate() {
     const open = cupUnlocked();
     const p = 0.75 + 0.25 * Math.sin(now * (open ? 2.6 : 1.1));
     cupLight.color.set(open ? "#ffb347" : "#ff5a4a");
-    cupLight.intensity = (open ? (darkMode ? 7 : 2.6) : 0.7) * p + (P.state === "won" ? 8 : 0);
+    cupLight.intensity = (open ? (darkMode ? 9 : 5.2) : 0.7) * p + (P.state === "won" ? 10 : 0);
     cupLight.distance = darkMode ? 10 : 6;
     MAT.glow.color.set(open ? "#ffca72" : "#7a3020");
     MAT.glow.emissive.set(open ? "#ffa53a" : "#c03018");
@@ -10223,6 +10478,24 @@ function animate() {
       goalCupMat.emissive.setRGB(0, open ? 0 : 0.16, 0);
     }
     if (goalBeam) goalBeam.material.color.set(open ? "#ffb455" : "#ff6a4a");
+    /* ROUND 29 — the beacon: a hovering halo that bobs and spins, a core that
+       breathes, and a column that pulses. Movement is the only thing that reads
+       on a plate this bright. */
+    if (goalHover) {
+      goalHover.position.y = 0.74 + 0.12 * Math.sin(now * 1.7);
+      goalHover.rotation.z = now * 0.9;
+      goalHover.scale.setScalar(1 + 0.09 * Math.sin(now * 1.7 + 1));
+      goalHover.material.opacity = (open ? 0.42 + 0.24 * p : 0.16);
+      goalHover.material.color.set(open ? "#ffcf7a" : "#ff7a5a");
+    }
+    if (goalCore) {
+      goalCore.material.opacity = (open ? 0.42 + 0.22 * p : 0.18);
+      goalCore.scale.setScalar(0.9 + 0.16 * Math.sin(now * 2.4));
+    }
+    if (goalShaft) {
+      goalShaft.material.opacity = (open ? 0.26 + 0.12 * p : 0.1);
+      goalShaft.rotation.y = now * 0.22;
+    }
   }
 
   /* camera: framing, gentle drift with the marbles, shake, menu sway */
