@@ -205,6 +205,22 @@
   @keyframes urgentPulse { 50% { box-shadow: inset 0 0 150px 34px rgba(210,50,10,.58) } }
   #medals .ml.ok { color: #16320a; background: #9be15d; border-color: #d6ffab;
     box-shadow: 0 0 12px rgba(155,225,93,.5) }
+  /* R19: bonus contracts - two side goals per field, ticking live */
+  #ctBox { margin-top: 6px; border-top: 1px solid rgba(255,255,255,.10); padding-top: 5px }
+  #ctBox .ctlbl { font-size: 8.5px; font-weight: 900; letter-spacing: 1.2px; color: #8fa882;
+    display: flex; justify-content: space-between }
+  #ctBox .ctlbl b { color: #ffe27a; font-variant-numeric: tabular-nums }
+  #ctList .ct { display: flex; align-items: center; gap: 5px; margin-top: 3px;
+    font-size: 10px; font-weight: 700; color: #d7e2cc; line-height: 1.25 }
+  #ctList .ct .bx { flex: 0 0 auto; width: 11px; height: 11px; border-radius: 3px;
+    border: 1.5px solid rgba(255,255,255,.35); background: rgba(0,0,0,.3); position: relative }
+  #ctList .ct .tx { flex: 1; min-width: 0 }
+  #ctList .ct .pg { font-variant-numeric: tabular-nums; color: #9fb392; font-size: 9.5px }
+  #ctList .ct.done .bx { background: #9be15d; border-color: #d6ffab; box-shadow: 0 0 8px rgba(155,225,93,.6) }
+  #ctList .ct.done .tx { color: #b6f07e; text-decoration: line-through; text-decoration-thickness: 1px }
+  #ctList .ct.dead .bx { background: #6b2b1c; border-color: #a8452c }
+  #ctList .ct.dead .tx { color: #8a7a72; text-decoration: line-through }
+  #ctList .ct.done .pg { color: #b6f07e }
   /* R15: this used to animate `transform`, and while it ran the chip jumped ~35 px
      to the left, out over the panel border, so every chain-up flashed a ghost
      "CHAIN x4" half off the left edge of the screen.  The independent `scale`
@@ -290,6 +306,7 @@
     <div id="comboWrap"><div id="comboTxt">CHAIN x1</div>
       <div class="bar" style="height:6px"><i id="comboFill" style="background-color:#ffcf3a;background-image:none"></i></div></div>
     <div id="medals"><span class="ml" id="m1">&#9733; FINISH</span><span class="ml" id="m2">&#9733; 0:36 SPARE</span><span class="ml" id="m3">&#9733; 80% CUT</span></div>
+    <div id="ctBox"><div class="ctlbl">CONTRACTS <b id="ctScore">+0</b></div><div id="ctList"></div></div>
   </div>
 
   <div id="mapWrap"><canvas id="map" width="110" height="110"></canvas><div id="mapLbl">FIELD MAP</div></div>
@@ -321,7 +338,7 @@
   <div id="start" class="overlay">
     <div id="card">
       <h1>HARVEST DAY</h1>
-      <div class="tag">SIXTEEN FIELDS &middot; ONE COMBINE &middot; BEAT THE SUN</div>
+      <div class="tag" id="tagLine">TWENTY-ONE FIELDS &middot; ONE COMBINE &middot; BEAT THE SUN</div>
       <div id="lvGrid"></div>
       <div id="lvInfo"></div>
       <div id="skinRow"></div>
@@ -1611,12 +1628,19 @@ function paintWheat(i) {
      darker and warmer (light ~0.50, hue 0.122 = true wheat gold) with a wider
      row spread, so the sunlit ears are the brightest thing in the frame without
      blowing out, and the shaded body of the crop is a readable mass of gold. */
-  COL_STALK.setHSL(ur ? 0.128 : 0.108 + g * 0.016, ur ? 0.55 : 0.82,
-    0.235 + g * 0.070 + jj * 0.014 + rowL * 1.30);
+  /* R19 crop regrade.  The stalks were HSL(0.108, 0.82, 0.235): a dark, heavily
+     saturated olive that under the blue hemisphere light rendered as grey-green
+     rubble, and the bright ears sat on top of it like confetti on gravel.  The
+     body of the plant is now a mid warm straw (higher lightness, LOWER
+     saturation, hue pushed to true wheat) so the canopy mass itself reads as
+     gold and only the ears are the bright accent.  The row banding was also
+     halved - the dark troughs between rows were half of the "rubble" read. */
+  COL_STALK.setHSL(ur ? 0.124 : 0.120 + g * 0.014, ur ? 0.52 : 0.74,
+    0.325 + g * 0.072 + jj * 0.012 + rowL * 0.62);
   COL_HEAD.setHSL(
-    (ur ? 0.126 : 0.122) + g * 0.014 + g2 * 0.008 + jj * 0.005,
-    (ur ? 0.72 : 0.93) + g2 * 0.05,
-    0.505 + g * 0.075 + g2 * 0.032 + jj * 0.018 + rowL * 1.55);
+    (ur ? 0.126 : 0.118) + g * 0.014 + g2 * 0.008 + jj * 0.005,
+    (ur ? 0.72 : 0.90) + g2 * 0.05,
+    0.520 + g * 0.070 + g2 * 0.030 + jj * 0.016 + rowL * 0.85);
   /* cut ground: dark tilled soil with a little straw, so a swath reads as a
      brown lane instead of more yellow noise.  R16: darker still - the old
      0.135-0.21 was close to the headland dirt, so a finished pass had almost
@@ -1629,7 +1653,7 @@ function paintWheat(i) {
   COL_WIND.setHSL(0.118 + c1 * 0.014, 0.88 + c1 * 0.08, 0.545 + c1 * 0.07 + (c2 < 0.4 ? -0.07 : 0.045));
   /* the canopy floor: the shaded interior of the crop.  Darker and less
      saturated than the ears so the bright tips still pop out of it. */
-  COL_FLOOR.setHSL(0.108 + g * 0.014, 0.52 + g * 0.10, 0.165 + g * 0.045 + rowL * 0.9);
+  COL_FLOOR.setHSL(0.112 + g * 0.014, 0.66 + g * 0.10, 0.330 + g * 0.055 + rowL * 0.6);
   stalkMesh.setColorAt(i, COL_STALK);
   headMesh.setColorAt(i, COL_HEAD);
   floorMesh.setColorAt(i, COL_FLOOR);
@@ -1680,7 +1704,7 @@ function setWheat(i) {
   _s.set(wsx[i], sy, wsz[i]);
   _m.compose(_v, _q, _s);
   stalkMesh.setMatrixAt(i, _m);
-  _s.set(wsx[i] * 1.16, sy, wsz[i] * 1.16);
+  _s.set(wsx[i] * 1.34, sy, wsz[i] * 1.34);
   _m.compose(_v, _q, _s);
   headMesh.setMatrixAt(i, _m);
   stubMesh.setMatrixAt(i, ZERO_M);
@@ -1834,6 +1858,9 @@ function buildWheat(lv) {
   }
   buildFringe();
   placeFieldProps(lv);
+  /* R19: the contract count must match the sheaves that actually spawned
+     (placement can fail on a tight plot, which would make the goal impossible) */
+  lv._sheaves = sheafList.length;
   for (let k = 0; k < COUNT; k++) {
     if (!inField[k]) continue;
     if (!blocked[k]) needTotal++;
@@ -2170,6 +2197,7 @@ function scareCrows(cr) {
     puffPool.spawn(c.x, c.y, c.z, rnd(-2, 2), rnd(1, 3), rnd(-2, 2), 1.1, 0.7, 0x9aa4b4, 2);
   }
   if (n) {
+    ctHit('crow');
     crowScared += n;
     const pts = 60 * n * state.mult;
     state.score += pts;
@@ -2891,6 +2919,7 @@ function weedStep(dt) {
         w.cd = 2.4;
         if (fast) {
           /* smash it: straw everywhere, a little speed lost, points banked */
+          ctHit('weed');
           const pts = Math.round(220 * state.mult);
           state.score += pts;
           popup('+' + pts + '  SMASHED', w.x, 2.6, w.z, 'good');
@@ -3367,7 +3396,8 @@ const ui = {
   pops: $('pops'), lvGrid: $('lvGrid'), lvInfo: $('lvInfo'), skinRow: $('skinRow'), starBar: $('starBar'),
   starsOut: $('starsOut'), newBest: $('newBest'), bAgain: $('bAgain'), bRetry: $('bRetry'), bMenu: $('bMenu'),
   banner: $('banner'), flash: $('flash'), m1: $('m1'), m2: $('m2'), m3: $('m3'),
-  bestLine: $('bestLine'), unlockLine: $('unlockLine')
+  bestLine: $('bestLine'), unlockLine: $('unlockLine'),
+  ctList: $('ctList'), ctScore: $('ctScore'), ctBox: $('ctBox')
 };
 
 LEVELS.forEach((l, i) => { l._id = i; });
@@ -3376,7 +3406,8 @@ const state = {
   cut: 0, tank: 0, tankCap: 600, loads: 0, tonnes: 0, delivered: 0,
   left: 150, used: 0, score: 0, combo: 0, comboT: 0, mult: 1,
   lv: 0, started: false, finished: false, over: false, lost: 0,
-  speed: 0, heading: 0, steer: 0, thr: 0, mud: 0, warnT: 0, intro: 0, _miles: []
+  speed: 0, heading: 0, steer: 0, thr: 0, mud: 0, warnT: 0, intro: 0, _miles: [],
+  contracts: []
 };
 /* field-cut milestones: each one pays a bonus and throws a celebration */
 const MILES = [
@@ -3385,6 +3416,76 @@ const MILES = [
   { f: 0.75, t: 'THREE QUARTERS!', b: 1400 },
   { f: 0.999, t: 'FIELD STRIPPED!', b: 2500 }
 ];
+/* ============================== R19: bonus contracts ==============================
+   Every field now carries TWO side goals on top of "deliver the tonnage".  They
+   are drawn deterministically from the level, so a field always plays the same
+   way, they tick live in the HUD, they pay a score bonus banked at the end of
+   the run, and the count is saved per field.  This is the replay hook: the
+   stars say "you finished", the contracts say "come back and do it properly". */
+const sheafN = (L) => ((L._sheaves === undefined ? L.sheaves : L._sheaves) | 0);
+const CONTRACTS = [
+  /* _sheaves is the number that actually spawned (placement can fail on a tight
+     plot); before a field has been built it falls back to the requested count */
+  { id: 'sheaf', label: L => 'Grab all ' + sheafN(L) + ' golden sheaves',
+    need: L => sheafN(L), pts: 900, avail: L => sheafN(L) > 0 },
+  { id: 'chain', label: L => 'Push the chain to x' + (L.cells > 1800 ? 5 : 4),
+    need: L => (L.cells > 1800 ? 5 : 4), pts: 1000, avail: () => true },
+  { id: 'weed', label: L => 'Smash ' + Math.min(4, L.weed | 0) + ' tumbleweeds',
+    need: L => Math.min(4, L.weed | 0), pts: 1200, avail: L => (L.weed | 0) > 0 },
+  { id: 'crow', label: L => 'Scatter ' + Math.min(6, L.crows | 0) + ' crow flocks',
+    need: L => Math.min(6, L.crows | 0), pts: 900, avail: L => (L.crows | 0) > 0 },
+  { id: 'clean', label: () => 'Finish without hitting a boulder',
+    need: () => 1, pts: 1400, avail: L => (L.rocks | 0) >= 6 },
+  { id: 'load', label: L => 'First load in before ' + fmt(L.time * 0.42) + ' has gone',
+    need: () => 1, pts: 1100, avail: () => true },
+  { id: 'rival', label: () => 'Bank the first load before the rival',
+    need: () => 1, pts: 1300, avail: L => (L.rival | 0) > 0 }
+];
+function pickContracts(L) {
+  const pool = CONTRACTS.filter(c => c.avail(L));
+  /* deterministic: seed off the level index so a field is always the same run */
+  let s = (L._id * 2654435761) >>> 8;
+  const out = [];
+  for (let i = 0; i < 2 && pool.length; i++) {
+    s = (s * 1103515245 + 12345) >>> 0;
+    const k = s % pool.length;
+    out.push({ def: pool[k], need: pool[k].need(L), have: 0, done: false, dead: false });
+    pool.splice(k, 1);
+  }
+  return out;
+}
+/* every event that can move a contract funnels through here */
+function ctHit(id, n) {
+  if (!state.started) return;
+  for (const c of state.contracts) {
+    if (c.def.id !== id || c.done) continue;
+    c.have = Math.min(c.need, c.have + (n || 1));
+    if (c.have >= c.need) {
+      c.done = true;
+      state.score += c.def.pts;
+      banner('CONTRACT DONE', c.def.label(lv()));
+      popup('+' + c.def.pts + '  CONTRACT', harv.position.x, 5.2, harv.position.z, 'good');
+      audio.chime(); audio.pickup();
+      shake = Math.max(shake, 0.3);
+      flashScreen();
+      for (let i = 0; i < 26; i++) {
+        const a = rnd(0, 6.28);
+        strawPool.spawn(harv.position.x + Math.cos(a) * 3, 2.5, harv.position.z + Math.sin(a) * 3,
+          Math.cos(a) * rnd(4, 10), rnd(6, 13), Math.sin(a) * rnd(4, 10),
+          rnd(0.8, 1.4), rnd(0.8, 1.3), 0x9be15d, 20);
+      }
+    }
+  }
+}
+function ctBreak(id) {
+  for (const c of state.contracts) if (c.def.id === id && !c.done) c.dead = true;
+}
+function ctBonus() {
+  let n = 0, pts = 0;
+  for (const c of state.contracts) if (c.done && !c.dead) { n++; pts += c.def.pts; }
+  return { n: n, pts: pts };
+}
+
 let unloading = false, pipeSwing = 0, pipeYaw = Math.PI, pipePitch = 0;
 let shake = 0, lastBump = 0, hitStop = 0, timeScale = 1, cutShake = 0;
 let reelSpin = 0;
@@ -3654,7 +3755,10 @@ function renderMenu() {
     (L.sky === 'night' ? ' &middot; <b style="color:#9fc4ff">night &mdash; headlights on</b>' : '') + '</div>' +
     '<div class="g" style="margin-top:3px;opacity:.8;font-size:11.5px">' +
     '&#9733;&#9733;&#9733; = finish &middot; finish with ' + (L.time * 0.25 | 0) + 's to spare &middot; cut ' +
-    Math.round(L.third * 100) + '% of the plot &middot; best <b>' + (save.best[selLv] | 0).toLocaleString() + '</b></div>';
+    Math.round(L.third * 100) + '% of the plot &middot; best <b>' + (save.best[selLv] | 0).toLocaleString() + '</b></div>' +
+    '<div class="g" style="margin-top:3px"><b style="color:#b6f07e">CONTRACTS</b> &middot; ' +
+    pickContracts(L).map(c => c.def.label(L)).join(' &nbsp;&middot;&nbsp; ') +
+    ' &nbsp;<span style="opacity:.7">(best ' + ((save.ct && save.ct[selLv]) | 0) + '/2)</span></div>';
   let s = '';
   SKINS.forEach((k, i) => {
     const un = totalStars() >= k.stars;
@@ -3675,6 +3779,13 @@ function renderMenu() {
 }
 function openMenu() {
   state.started = false;
+  /* R19: the tagline used to be hard-coded "SIXTEEN FIELDS" while the game had
+     21 - the count is now read from the level table. */
+  const words = ['ZERO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT',
+    'NINE', 'TEN', 'ELEVEN', 'TWELVE', 'THIRTEEN', 'FOURTEEN', 'FIFTEEN', 'SIXTEEN',
+    'SEVENTEEN', 'EIGHTEEN', 'NINETEEN', 'TWENTY', 'TWENTY-ONE', 'TWENTY-TWO'];
+  const tn = words[LEVELS.length] || LEVELS.length;
+  $('tagLine').innerHTML = tn + ' FIELDS &middot; TWO CONTRACTS EACH &middot; BEAT THE SUN';
   selLv = Math.min(selLv, LEVELS.length - 1);
   renderMenu();
   ui.done.classList.add('hide');
@@ -4101,6 +4212,7 @@ function collide() {
           rnd(-5, 5), rnd(1.5, 4), rnd(-5, 5), rnd(0.8, 1.6), rnd(0.4, 0.8), col, 9);
       }
       if (hard) {
+        if (bumpKind === 'rock') ctBreak('clean');
         for (let i = 0; i < 14; i++) {
           strawPool.spawn(harv.position.x + rnd(-2, 2), 1.4, harv.position.z + rnd(-2, 2),
             rnd(-9, 9), rnd(4, 11), rnd(-9, 9), rnd(0.7, 1.3), rnd(0.5, 0.9), col, 26);
@@ -4250,6 +4362,7 @@ function harvestStep(now) {
   const mult = clamp(1 + Math.floor(state.combo / 90), 1, 6);
   if (mult > state.mult) {
     state.mult = mult;
+    ctHit('chain');
     /* R16: a full-screen CHAIN banner on every single chain-up, sitting right
        on top of the CHAIN chip in the panel, was noise.  Only x4 and x6 - the
        two that actually change how the run is going - get the banner. */
@@ -4281,6 +4394,7 @@ function sheafStep() {
     const dx = harv.position.x - s.x, dz = harv.position.z - s.z;
     if (dx * dx + dz * dz > 20) continue;
     s.taken = true;
+    ctHit('sheaf');
     state.left += 8;
     state.score += 500 * state.mult;
     popup('+8 s   +' + (500 * state.mult), s.x, 3.4, s.z, 'good');
@@ -4357,6 +4471,8 @@ function unloadStep(dt) {
     if (state.tank <= 0.01) {
       unloading = false;
       state.loads++;
+      if (state.left >= lv().time * 0.58) ctHit('load');
+      if (riv.on && riv.delivered < riv.cap) ctHit('rival');
       const t = unloadAmt * TPC;
       state.tonnes += t;
       state.delivered += t;
@@ -4744,6 +4860,11 @@ function endGame(kind) {
     if (pc >= Math.round(L.third * 100)) stars++;
     state.score += Math.round(state.left * 25);
     if (kind === 'full') state.score += 1500;
+    /* R19: contracts pay out on the panel, and the best run per field is kept */
+    const cb = ctBonus();
+    state.score += cb.pts;
+    if (!save.ct) save.ct = {};
+    if (cb.n > (save.ct[state.lv] | 0)) save.ct[state.lv] = cb.n;
   }
   ui.sField.textContent = pc + '%';
   ui.sTime.textContent = fmt(state.left);
@@ -4793,9 +4914,12 @@ function endGame(kind) {
     ui.doneTitle.textContent = stars >= 3 ? 'PERFECT HARVEST!'
       : kind === 'full' ? 'PLOT STRIPPED!' : 'LEVEL COMPLETE!';
     if (stars >= 3) shake = Math.max(shake, 0.7);
+    const cbn = ctBonus();
     ui.doneMsg.innerHTML = L.n + ' - <b>' + state.delivered.toFixed(1) + ' t</b> delivered of ' +
       L.target.toFixed(1) + ' t with <b>' + fmt(state.left) + '</b> to spare - rank <b>' +
       ['D', 'C', 'A', 'S'][stars] + '</b>.<br>' +
+      (cbn.n ? '<b style="color:#b6f07e">CONTRACTS ' + cbn.n + '/2</b> +' + cbn.pts + ' pts'
+        : '<span style="color:#c9a06a">no contracts completed</span>') + '<br>' +
       (stars < 3
         ? 'Still to earn: ' + (stars < 2
           ? 'finish with <b>' + fmt(L.time * 0.22) + '</b> to spare'
@@ -4933,6 +5057,20 @@ function updateHUD() {
   ui.m3.classList.toggle('ok', cutOk);
   ui.m3.textContent = (cutOk ? '✓ ' : '★ ') + Math.round(L.third * 100) + '% CUT';
 
+  /* R19: the two bonus contracts, ticking live */
+  const cbs = ctBonus();
+  ui.ctScore.textContent = '+' + cbs.pts;
+  const csig = state.contracts.map(c => c.have + '' + (c.done ? 1 : 0) + (c.dead ? 1 : 0)).join('|');
+  if (ui.ctList._s !== csig) {
+    ui.ctList._s = csig;
+    ui.ctList.innerHTML = state.contracts.map(c => {
+      const cls = c.done ? 'done' : c.dead ? 'dead' : '';
+      const pg = c.need > 1 ? (c.have + '/' + c.need) : (c.done ? '+' + c.def.pts : (c.dead ? 'LOST' : '+' + c.def.pts));
+      return '<div class="ct ' + cls + '"><i class="bx"></i><span class="tx">' +
+        c.def.label(L) + '</span><span class="pg">' + pg + '</span></div>';
+    }).join('');
+  }
+
   /* last ten seconds: the frame goes hot and the clock ticks */
   const urgent = state.started && !state.finished && !state.over && state.left < 10;
   ui.vig.classList.toggle('urgent', urgent);
@@ -5016,6 +5154,7 @@ function startLevel(i) {
   harv.rotation.set(0, 0, 0);
   state.heading = Math.PI;
   harv.rotation.y = Math.PI;
+  state.contracts = pickContracts(L);
   crowsReset(L.crows | 0);
   weedsReset(L.weed | 0);
   rivalReset(L.rival ? L.target : 0);
@@ -5061,7 +5200,8 @@ updateDustScale();
 
 window.DBG = {
   state, harv, endGame, startLevel, openMenu, setAuto, setSky, setCam, swarm,
-  weedList, riv, rival, weedMesh, weedStep,
+  weedList, riv, rival, weedMesh, weedStep, scene, camera,
+  stalkMesh, headMesh, floorMesh, stubMesh, windMesh,
   st: () => ({ cut: state.cut | 0, need: needTotal | 0, del: +state.delivered.toFixed(1),
     target: lv().target, tank: +state.tank.toFixed(1), left: +state.left.toFixed(1),
     score: state.score, over: state.over, fps: Math.round(fps), x: +harv.position.x.toFixed(1),
