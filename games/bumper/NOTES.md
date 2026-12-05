@@ -3,132 +3,124 @@
 Toy-plastic sumo with bumper cars. One file: `games/bumper/index.html`
 (three r187 + RoomEnvironment / RoundedBoxGeometry / post-processing).
 
-## Round 19 — FUN & DEPTH: difficulty, rewards, a real tell, a music bed
+## Round 21 — BUGS, CONTROLS, CAMERA, GAME FEEL (the first 10 seconds)
 
-Briefed as: **fun and depth — difficulty curve, variety, goals, rewards, juice,
-reasons to replay.** I shot the menu, ten seconds of driving, cup 5 round 4, the
-surf warning, score attack, the champion panel and `#all`, and read every PNG.
+Briefed as: **it must feel responsive and satisfying in the first 10 seconds;
+fix anything janky.** I shot the menu, ten separate opening runs, cup 2 round 2
+with the bomb, cup 4 round 3 with the whole hazard set, the surf, `#all` and the
+lose panel, and read every PNG.
 
 ### The 10 worst problems I saw going in
 
-1. **No difficulty setting at all.** TSUNAMI TOYBOX at `ai 1.46` with five toys is
-   genuinely brutal and there was no knob. A new player had one setting for both
-   "too easy" and "impossible".
-2. **The player had no agency in the first seconds.** Every round opened with the
-   toys converging on you, so on the mean cups a round could be lost before you
-   found the arrow keys — and on easy the toys still ganked you at the lip while
-   you were trying to climb back, which is the single most unfair moment in the
-   game.
-3. **The wide camera cropped the arena out of frame.** It multiplied the *solved*
-   distance by 0.93–0.95 to "lean in" on a falling or spectated car, but the fit
-   solver already fits the box exactly, so the punch-in cut the plate off the top
-   of the screen. Unfixed since round 16.
-4. **The surf was still unreadable.** A wave crosses the plate and the only tell
-   is a small chip far from the action. Nothing on the floor said *where* or
-   *which way*. Round 18's note, still true.
-5. **Seven loose white stickers down the right edge** read as debug text, not
-   design, and sat right under the trophy shelf.
-6. **No music.** Nineteen rounds of pure SFX: the game is silent the whole time
-   you are actually driving. Round 14's note, still true.
-7. **The hot potato only passed on a *solid* bump** (power > 0.20), so a toy
-   scraping along the lip with a live bomb could be physically unable to get rid
-   of it. Round 18's note, still true.
-8. **Winning a round was a flat +300.** No receipt, no reason to go for the KO,
-   no reason to keep your wheels on the floor. The five-round grind had no
-   texture, so there was nothing to chase inside a cup.
-9. **Pop-ups and banners landed on the HUD.** A "KO!" over the far lip floated up
-   into the round-win cards, and a two-line banner ("NEAREST THE MIDDLE WINS!")
-   covered the whole top bar.
-10. **The bomb had no off-screen pin** (the crown does), so losing sight of the
-    carrier meant losing the round.
+1. **The camera cropped your own car off the bottom of the frame exactly when
+   you went over the lip.** The fit ring was `R*1.02` but a car can legally
+   hang at `R+1.12` with a body 1.34 wide, so the solver fitted the mat and
+   threw the teetering toy off screen. The single worst moment to lose sight of
+   yourself, and it happened in most rounds.
+2. **The fit solver never converged.** 10 iteration passes with the box changing
+   fast (start of round, a car hitting the lip) ran out mid-convergence and left
+   the plate at ~68% of the frame with a dead band of sea under it.
+3. **The camera lagged the fight by ~80 ms.** Position smoothed at 12.5/s, look
+   target at 18/s, while the fit was solved for the *current* frame.
+4. **You spawned 3.5 units from the lip (0.66 R) and top speed is 8 u/s**, so
+   half a second of throttle from disaster. Almost every round opened with the
+   player already fighting the edge instead of playing.
+5. **The whistle was dead air.** Four toys coasting at a standstill for two
+   seconds while the player hunted for a rival. The first thing you saw was an
+   empty floor and the first thing you *did* was nothing.
+6. **The hot potato bomb sat on the driver's head.** At 1.85 scale it covered
+   the googly eyes of the one car you must be able to read, and read as a black
+   hole in a candy-coloured toy set.
+7. **Pop-ups landed on top of the cars.** The 1.7×-size sideways throw was ~40 px,
+   i.e. still dead centre on the toy and its bonk. "BONK!" and "WHACK!" sat on
+   the two cars doing the bonking.
+8. **The bottom 90 px was a three-message pile-up**: the red climb-back bar, a
+   toast and a banner, so "HOLD A DRIVE KEY — CLIMB BACK" was the line you
+   could not read. "NOBODY IS FALLING — GO SHOVE SOMEONE" also fired directly
+   underneath it, which is both wrong and confusing.
+9. **Surf told you the same thing three times** (chip + painted lane + toast),
+   and the toast was the copy that landed on the climb-back bar.
+10. **The safe rect reserved 68 px of empty sea all the time**, shrinking the
+    plate ~8% for a message that is usually not on screen.
 
 ### What I changed
 
-1. **DIFFICULTY — three settings, saved, on the menu.** 🧸 EASY / 🏁 NORMAL /
-   🔥 HARD sit on the trophy-shelf line (so they cost the sheet **zero** extra
-   height — it was already at 97 vh with seven cups). Each one scales four things
-   independently: `aiMul` (toy skill), `aggro` (how hungrily they pick on *you*),
-   `pImp` (how hard they shove *you* — your own shoves are never weakened, so
-   easy feels fair without feeling dead) and your boost recharge (1.5× / 1× /
-   0.86×). Hard also runs the tune 7% faster and louder.
-2. **Rewards for replaying: HARD is a badge.** Clearing a cup on hard writes
-   `save.hard[i]` and the cup card grows a red 🔥hard chip next to its stars.
-   That is a real reason to go back and beat a cup you have already won.
-3. **AI fairness pass.** (a) OPENING GRACE — on easy/normal the player is not
-   worth hunting for the first 3.6 s of a round; (b) on easy nobody targets a
-   player who is already hanging over the lip (−4.5 to their score); (c) the
-   shove you *receive* is scaled by `pImp`. Verified: an idle player now survives
-   the opening of cup 7 round 5 instead of being flushed in four seconds.
-4. **CAMERA HONESTY.** The wide camera no longer shrinks the solved distance
-   (`dScale` is 1 everywhere; the falling-car punch-in now comes from the pitch
-   and the pivot). The whole plate is in frame during spectate, falls and the
-   end-game island.
-5. **SURF LANE PAINT — the wave finally has a tell.** A printed chevron corridor
-   is laid flat on the playmat for the whole warning *and* stays painted for a
-   beat after the crest has passed, aligned to the travel direction, sized to the
-   real ±2.1 shove band, pulsing and shoving forward along its own axis. The
-   warning is also longer (2.0 → 2.7 s) because 2 s was not enough to read a lane,
-   cross the arena and get out of it.
-6. **HAZARD LEGEND rebuilt.** The seven stickers are now one printed "ON THE
-   FLOOR" card with a blue header and small wrapped pills inside — a single tidy
-   object on the right edge instead of a debug column.
-7. **MUSIC BED.** A procedural toy-fair tune: oom-pah triangle bass, plucked
-   square/sine arpeggio over a I–V–vi–IV change, a little melody every other bar
-   and a shaker. Scheduled 350 ms ahead from a 40 ms timer so it never drifts with
-   the frame rate; it sits under the SFX bus at 0.052 gain, thins to 30% on the
-   menu and swells in play. `M` still mutes everything.
-8. **ROUND REWARDS — a receipt.** Winning a round is no longer +300. You now get
-   the round win **plus 70 per knockout you scored that round** plus a floor-work
-   bonus (NOT A SCRAPE +200 if you never teetered, STEADY +90 if you teetered
-   under three times), itemised in the banner and popped over your car, with a
-   bigger confetti burst and a HAT-TRICK toast at 2+ KOs.
-9. **HOT POTATO passes on ANY contact** (power > 0.035), and always on a boost
-   ram. The "you physically cannot dump the bomb" trap is gone.
-10. **HUD hygiene.** Pops now clamp to `safeRect + 78 px` so the whole upward rise
-    stays clear of the cards; the banner moved to 33% and is capped at 92 vw, so
-    a two-line banner can only use the empty sea. Added a 💣 **bomb pin**
-    (clamped inside the safe rect, bobbing faster than the crown) so the carrier
-    can never hide off-frame.
+1. **CAMERA — the fit is honest and it converges.** 22 solver passes instead of
+   10. The fit ring is `R*1.035` while everybody is on the mat and opens to
+   `R+2.3` (plus a lean of zero) the instant any car is teetering or falling
+   near the lip, so a hanging toy is always in shot; the per-car points still
+   cover the body.
+2. **ZOOM OUT INSTANTLY, ZOOM IN GENTLY.** A new `camD` snaps upward the frame
+   the fit demands more room and eases back at 5.5/s afterwards. The push-back
+   is now free; the return is a calm zoom-in. This alone kills the crop.
+3. **Camera catch-up 12.5/s → 22/s** (look target already fast). The plate is
+   where the solver said it would be.
+4. **Safe rect bottom margin is earned by the message** (`edgeWarnOn || toastOn`),
+   and the fit padding went 26/14 → 12/8. Combined with (1)-(3) the plate is
+   ~25% bigger on screen than it was and the toys read at a glance.
+5. **THE CHARGE.** At GO! every car is flung at the middle (5.4 u/s impulse,
+   0.5 s of boost, a dust puff and a ring pulse each, whoosh SFX). Contact
+   inside a second, a bonk inside two, score moving inside three.
+6. **Spawn ring 0.66 R → 0.50 R.** Real runway to read the floor before the lip
+   is a thing.
+7. **OPENING PROTECTION — first 2.4 s of a round nobody can be lost**: no
+   `teeterHard`, and every AI scores the player −5 so nobody hunts you. The
+   scrum at the lip is now a scrum, not an execution.
+8. **THE BOMB READS.** Scale 1.85 → 1.25, height 3.1 → 3.75, and it is offset
+   away from the camera so the carrier's face stays visible; the pulsing floor
+   ring and glow under the carrier do the "this one has it" job.
+9. **POP-UPS OFF THE CARS.** Sideways throw 1.7× → 3.1× size and the word is
+   dropped 0.9× size below the impact, so the bonk and the car are both readable.
+10. **ONE MESSAGE AT THE BOTTOM.** `toast()` now holds any message raised while
+    the climb-back bar is up and plays it once you are back on the mat;
+    "nobody is falling" no longer fires while the edge bar is up or you are out;
+    the redundant surf toast is gone (the chip and the painted lane say it).
 
 ### Verified
 
-Zero console errors on every run: the menu with the difficulty picker and seven
-cups, ten seconds of driving on PLAYSET, HARBOUR round 1, TOYBOX PRO round 2 with
-the surf lane painted, GALE DOCK round 4 with the island shrinking, TSUNAMI TOYBOX
-round 5 with five toys and the full hazard card, score attack, the champion panel
-and `#all`.
+Zero console errors on every run: the menu and `#all` (seven cups, the difficulty
+picker), ten opening runs on PLAYSET round 1, STORM BAY round 2 with the bomb,
+MAYHEM PIER round 3 with the full hazard set, the surf warning, the teeter
+push-back and the lose panel.
 
-### Still weak (honest list for round 20)
+### Still weak (honest list for round 22)
 
-- **The AI still deletes each other.** In most unattended runs two or three toys
-  are in the sea inside ten seconds, so half the round is spent watching. They
-  need to be *better* at staying on — a stronger predictive lip brake and a rule
-  that nobody commits to a shove they cannot finish from their current speed.
-- **The player is still eliminated too easily and there is no comeback.** Once
-  you are out you watch. There is no "sponsor" mechanic, no way to influence the
-  rest of the round, and the spectate camera still leans hard onto the last car.
-- **The music is a loop, not a score.** It does not react to anything: no build
-  as the floor shrinks, no duck under a banner, no separate round-win /
-  sudden-death cue. It also has no bass drum, so it sits flat.
-- **The lane tell is good but the wave itself is still weak.** The crest is a
-  translucent sheet; at a glance it can still read as weather rather than as the
-  thing that is about to hit you. It needs a lit foam lip and a shadow on the
-  floor ahead of it.
-- **Round rewards are printed but not *shown*.** There is no between-round card
-  with the receipt on it — the banner flashes and is gone. A 2 s summary panel
-  (KOs, floor work, total, cup standing) would make the loop feel earned.
-- **Difficulty does not change the arena**, only the toys. Easy should probably
-  also widen the floor a touch and slow the shrink.
+- **The player still ends up at the lip a lot.** The opening is fixed but by
+  second 8-10 a passive player is usually hugging the rim with the bully next
+  to them. There is no *lip assist* at all: no rail, no outward-damping when you
+  are slow and near the edge. That is the biggest remaining feel gap and the
+  most likely next win (a gentle inward pull that only applies below a speed
+  threshold, so a real shove still kills).
+- **The plate is cropped through the bottom skirt.** The mat is always fully in
+  frame but the platform wall runs off the bottom edge. Harmless, but it makes
+  the arena read as "bigger than the screen" instead of "a floating island".
+- **Composition is still solver-led, not art-directed.** When the fight sits in
+  one quadrant the plate slides off-centre and half the frame is empty sea. A
+  bias that keeps the plate's *centre* near the frame centre and only leans the
+  toys would look better.
+- **The clouds read as white smears** across the sea in the corners, especially
+  during the surf. They need a softer, rounder, further-below treatment.
+- **Hazard hierarchy is still flat.** Bar, posts, pads, ball, oil, fans and
+  planks all sit at the same visual weight; nothing tells you what is about to
+  hurt you in the next second except the spinning bar.
+- **The AI still deletes each other** in an unattended run (round 19's note,
+  still true) and there is still no comeback once you are out.
+- **Round rewards are printed but not shown** — no between-round receipt card
+  (round 19's note, still true).
+- **The music is a loop, not a score**: no build as the floor shrinks, no duck
+  under a banner (round 19's note, still true).
 - **No touch / gamepad support.** Skins still only recolour.
-- The `#atk` path was re-shot but not deeply played this round.
 
 ### Older rounds (summary)
 
-- **Round 18** — HOT POTATO (bomb, pass-by-ram, detonation), SURF SURGE (the first
-  moving hazard), cup 7 TSUNAMI TOYBOX, menu refit, island size, bomb reads.
-- **Round 17/16** — floor repaint, GO! colour, hazard trim; hit ramp retune
-  (bonks are loud again), star-burst VFX, countdown rebuilt, pitch 0.80, safe
-  rect, HUD shrunk.
+- **Round 19** — difficulty settings (easy/normal/hard + a 🔥 hard badge),
+  opening grace, camera honesty, surf lane paint, hazard legend card, procedural
+  music bed, itemised round rewards, hot potato passes on any contact, pop/banner
+  clamps, a bomb pin.
+- **Round 18** — HOT POTATO (bomb, pass-by-ram, detonation), SURF SURGE (the
+  first moving hazard), cup 7 TSUNAMI TOYBOX, menu refit, island size, bomb reads.
+- **Round 17/16** — floor repaint, GO! colour, hazard trim; hit ramp retune,
+  star-burst VFX, countdown rebuilt, pitch 0.80, safe rect, HUD shrunk.
 - **Round 15/14** — safe-rect camera framing, fit-the-fight box, SPLASH! stamps,
   crown pin; the BOUNTY, 5 paints, BOOST-KO / REVENGE bonuses, `#bkd` hook.
 - **Round 12/11** — floor print + dust/bloom/grade art direction; box-fit
@@ -139,8 +131,8 @@ and `#all`.
   cup 6; two-value cars, printed playmat, decals, ink.
 - **Round 6/5** — fit-everything camera solver, bigger cars, teeter + slow-mo;
   speed retune, YOU pennant, danger vignette, idle stations, KO scoring.
-- **Round 4/3** — climbable teeter lip, SCORE ATTACK, combo/KO points; beach ball,
-  launch pads, ballistic Y, SHIELD/NITRO/GOO, sudden death.
+- **Round 4/3** — climbable teeter lip, SCORE ATTACK, combo/KO points; beach
+  ball, launch pads, ballistic Y, SHIELD/NITRO/GOO, sudden death.
 - **Round 2/1 + original** — sky/sea/clouds, ink, googly eyes, sticker HUD;
   camera fitted to the action, drift, pause, cups + stars; arcade physics, AI
   personalities, power-ups, hazards, crumbling arena, BONK pop-ups, Web Audio.

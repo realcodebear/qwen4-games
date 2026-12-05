@@ -2707,7 +2707,10 @@ function resetCars(roundR) {
     if (!c.active) { c.alive = false; c.falling = false; c.m.root.visible = false; continue; }
     /* start well apart on the outer guide ring: the old 0.58R grid had the four
        toys touching at the whistle, so every round opened with a pile-up */
-    const a = Math.PI/2 + i/NCARS*Math.PI*2, rad = roundR*0.66;
+    /* ROUND 21: 0.66R put you 3.5 units from the lip — half a second of full
+       throttle from disaster, so almost every round opened with you fighting
+       the edge. 0.50R gives real runway to read the floor first. */
+    const a = Math.PI/2 + i/NCARS*Math.PI*2, rad = roundR*0.50;
     c.x = Math.cos(a)*rad; c.z = Math.sin(a)*rad;
     c.h = Math.atan2(-c.x, -c.z);
     c.vx = c.vz = c.av = c.spin = 0; c.y = 0; c.vy = 0;
@@ -2944,7 +2947,10 @@ function stepCar(c, dt, inp) {
       c.teeterT = 0.001;
       /* a hard launch off the lip cannot be climbed back onto, and an AI only
          fights for it if it is not panicking this time (45% of the time) */
-      c.teeterHard = (c.vx*nx + c.vz*nz) > 7.6 || (c !== player && Math.random() < 0.24);
+      /* ROUND 21: for the first 2.4 s of a round nobody can be lost. The charge
+         into the middle means the opening is a scrum at the lip, and a round
+         won before you found the arrow keys is the least fun thing in the game. */
+      c.teeterHard = roundTime > 2.4 && ((c.vx*nx + c.vz*nz) > 7.6 || (c !== player && Math.random() < 0.24));
       if (c === player) c.rTeeter = (c.rTeeter||0) + 1;      /* ROUND 19 reward tracking */
       /* ROUND 20: no chatter pop-ups once the round is decided — they only
          landed on top of the winner's celebration. */
@@ -3300,7 +3306,10 @@ function aiInput(c, dt) {
          you had found the arrow keys. On easy and normal the player is simply
          not worth hunting until the round is properly under way; on hard they
          are fair game from the whistle. */
-      if (o === player && DIFF.aggro < 1.2 && roundTime < 3.6) s -= 3.2;
+      /* ROUND 21: the grace is now universal for the first 2.6 s (nobody can be
+         lost in that window either) and merely shorter on easy/normal after. */
+      if (o === player && roundTime < 2.6) s -= 5.0;
+      else if (o === player && DIFF.aggro < 1.2 && roundTime < 3.6) s -= 3.2;
       /* and on easy nobody ganks a player who is already hanging over the lip:
          being finished off by a pile while you are trying to climb back was the
          single most unfair moment in the game. */
@@ -3959,8 +3968,13 @@ function updateBombMarker(t) {
   const c = potato.c, k = clamp(potato.t / POT_FUSE, 0, 1);
   const fast = 6 + (1 - k) * 18;
   const pulse = 1 + Math.sin(t * fast) * (0.08 + (1 - k) * 0.16);
-  bomb.g.position.set(c.x, c.y + 3.1*c.scl + Math.sin(t*4.2)*0.13, c.z);
-  bomb.g.scale.setScalar(1.85 * pulse * (c.falling ? 0.6 : 1));
+  /* ROUND 21: at 1.85 scale the bomb sat exactly on the driver's head and hid
+     the googly eyes of the one car you must be able to read. It is smaller,
+     higher and offset away from the camera, and the floor ring under the
+     carrier does the "this is the one with the bomb" job instead. */
+  const cdir = Math.hypot(c.x, c.z) > 0.4 ? 1/(Math.hypot(c.x, c.z)) : 0;
+  bomb.g.position.set(c.x - c.x*cdir*0.9, c.y + 3.75*c.scl + Math.sin(t*4.2)*0.13, c.z - c.z*cdir*0.9);
+  bomb.g.scale.setScalar(1.25 * pulse * (c.falling ? 0.6 : 1));
   bomb.g.rotation.y += 0.035;
   bomb.spark.scale.setScalar(0.6 + Math.random()*0.8);
   const hue = lerp(0.0, 0.11, k);                      /* red -> amber as it burns down */
@@ -4151,7 +4165,9 @@ function startSurge() {
   surgeChipEl.innerHTML = '🌊 <b>SURF INCOMING</b> <span class="val">· get out of the lane</span>';
   surgeChipEl.classList.add('on');
   sfxBeep(false); sfxWhoosh(0.6);
-  toast('surf is rolling in — move sideways!', 1.6);
+  /* ROUND 21: the chip on the left already says SURF INCOMING · get out of the
+     lane, and the painted lane on the floor says where. A third copy as a
+     bottom toast landed under the climb-back bar and read as a contradiction. */
 }
 
 /* ============================== round flow ============================== */
@@ -4800,8 +4816,18 @@ const countEl = document.getElementById('count');
 let introN = -1;
 const INTRO_T = 2.15;
 const outEl = document.getElementById('outChip');
-let toastT = 0, toastOn = false, saveHinted = false;
+let toastT = 0, toastOn = false, saveHinted = false, edgeWarnOn = false;
+/* ROUND 21 — one message at a time, and never on top of the climb-back bar.
+   The bottom of the screen used to stack the red EDGE bar, a toast and a banner
+   in the same 90 px, so the most important line (hold a key or you drown) was
+   the one you could not read. Toasts raised while the edge bar is up are held
+   for a beat and played once you are back on the mat. */
+let heldToast = null, heldToastT = 0;
 function toast(txt, dur) {
+  if (edgeWarnOn && state === 'play') {
+    if (!heldToast || toastT < heldToastT) { heldToast = txt; heldToastT = dur || 1.2; }
+    return;
+  }
   toastEl.textContent = txt; toastEl.classList.add('on'); toastT = dur || 1.2; toastOn = true;
 }
 const comboEl = document.getElementById('comboChip');
@@ -4844,7 +4870,8 @@ function updateHud(dt) {
   streakRot = (streakRot + (dt||0)*(9 + sp2*2.4)) % 360;
   streakEl.style.opacity = sk.toFixed(3);
   streakEl.style.transform = 'rotate(' + streakRot.toFixed(1) + 'deg)';
-  edgeEl.classList.toggle('on', danger > 0.35);
+  edgeWarnOn = danger > 0.35;
+  edgeEl.classList.toggle('on', edgeWarnOn);
   /* the climb-back window is finite: show it draining so the struggle has a
      deadline instead of feeling arbitrary */
   if (player.teeterT > 0) edgeEl.style.setProperty('--k', clamp(1 - player.teeterT/TEETER_T, 0, 1).toFixed(2));
@@ -4858,6 +4885,9 @@ function updateHud(dt) {
     if (!saveHinted) { saveHinted = true; toast('press SPACE to save yourself!', 2.4); }
   }
   if (toastOn) { toastT -= dt || 0; if (toastT <= 0) { toastEl.classList.remove('on'); toastOn = false; } }
+  else if (heldToast && !edgeWarnOn && state === 'play') {
+    const t = heldToast, d = heldToastT; heldToast = null; toast(t, d);
+  }
   updateHudCards();
 }
 
@@ -4884,7 +4914,10 @@ function popText(x, y, z, txt, col, size) {
   /* the word is thrown sideways off the impact, never straight on top of it:
      a pop centred on the car hid both the bonk and the car doing it */
   const sx = (_pv.x*0.5+0.5)*innerWidth;
-  let px = clamp(sx + (sx < innerWidth*0.5 ? 1 : -1)*sz*1.7, 130, innerWidth-130);
+  /* ROUND 21: 1.7*size threw the word maybe 40 px off the car, which is still
+     dead centre on the toy and its bonk. It is now thrown a full car-width
+     sideways AND a little below, so the impact and the word are both readable. */
+  let px = clamp(sx + (sx < innerWidth*0.5 ? 1 : -1)*sz*3.1, 140, innerWidth-140);
   /* ROUND 15: the pop is clamped to the SAME rect the camera fits, so a word
      always sits on the toy that earned it instead of being thrown down to a
      fixed "clear of the HUD" line 100 px away from the impact. */
@@ -4892,7 +4925,7 @@ function popText(x, y, z, txt, col, size) {
   /* ROUND 19: pops used to clamp to SR[1]+34 and then float UPWARDS out of that
      box, so a KO over the far lip landed straight on the round-win cards. The
      clamp now leaves room for the whole rise. */
-  let py = clamp((-_pv.y*0.5+0.5)*innerHeight, SR[1]+78, SR[3]-24);
+  let py = clamp((-_pv.y*0.5+0.5)*innerHeight + sz*0.9, SR[1]+78, SR[3]-24);
   for (const o of livePops) {
     /* ROUND 20: the old 58px separation let a 46px BONK! sit right on top of a
        NUDGE! — the words are ~1.9x their font size tall once the ink stroke is
@@ -5432,6 +5465,7 @@ function updateClouds(dt) {
 const camTgt = new THREE.Vector3(), camPos = new THREE.Vector3(0, 30, 26), camLook = new THREE.Vector3();
 const _fitV = new THREE.Vector3();
 let camOrbit = 0.6, camMode = 0, camFollow = null, camFollowT = 0, camKick = 0, camPitch = 0.80;
+let camD = 22;                        /* ROUND 21: smoothed camera distance */
 const BASE_FOV = 41;
 /* ---------------------------------------------------------------------------
    FIT-EVERYTHING CAMERA. The old camera measured the lip ring only, at a fixed
@@ -5466,7 +5500,11 @@ const _fv2 = new THREE.Vector3(), _fr = new THREE.Vector3(), _fu = new THREE.Vec
 function safeRect() {
   const W = innerWidth, H = innerHeight;
   if (state === 'menu') return [W*0.35, 46, W-52, H-46];
-  const top = H < 560 ? 72 : 92, bot = H - (H < 560 ? 52 : 68);
+  /* ROUND 21: the bottom band is empty sea except when the edge warning or a
+     toast is actually on screen. Keeping 68 px reserved all the time shrank the
+     plate by ~8% for nothing, so the margin is now earned by the message. */
+  const busy = edgeWarnOn || toastOn;
+  const top = H < 560 ? 72 : 92, bot = H - (H < 560 ? (busy?52:20) : (busy?68:26));
   return [10, top, W-10, bot];
 }
 let frameDirX = 0;                 /* the camera's horizontal orbit direction */
@@ -5482,8 +5520,11 @@ function frameSolve(pts, pitch, fov, d0, rect, out) {
      centred, which is why the arena only ever filled ~76% of the width and
      left a dead band of platform wall + sea across the bottom of the frame.
      Now it has to be centred AND full before it is allowed to stop. */
-  for (let pass = 0; pass < 10; pass++) {
-    const last = pass === 9;
+  /* ROUND 21: ten passes was not enough. With a start-of-round charge the fit
+     box changes fast, the loop ran out of iterations mid-convergence and left
+     the plate at ~68% of the frame with a dead band of sea under it. */
+  for (let pass = 0; pass < 22; pass++) {
+    const last = pass === 21;
     camera.position.set(px + frameDirX*d, py + Math.sin(pitch) * d, pz + Math.cos(pitch) * d);
     camera.lookAt(px, py, pz);
     camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
@@ -5609,13 +5650,22 @@ function updateCamera(dt, raw) {
        the toys were 110 px tall. Filling the width makes them ~160 px and
        the floor the first thing you read. A tight fight then leans the pivot
        a little towards the pile-up so the camera still feels alive. ---- */
+    /* ROUND 21: is anybody hanging over the lip right now? Drives both the
+       fit ring and the lean below. */
+    let overLipFlag = false;
+    for (const c of cars) {
+      if (!c.alive || c.inSea) continue;
+      if ((c.teeterT > 0 || c.falling) && Math.hypot(c.x, c.z) > R - 2.4) { overLipFlag = true; break; }
+    }
     const spread = arenaSpread()*0.5;
     const tight = clamp(1 - spread/(R*1.45), 0, 1);
     const fl = Math.hypot(tx, tz);
     /* ROUND 20: 0.24 R of lean slid the whole plate off-centre and (with the
        smoothing lag) out of the safe rect during a fight. 0.09 R still feels
        alive without ever moving the lip off screen. */
-    const lean = tight*0.09*R;
+    /* ROUND 21: no lean at all while a car is over the lip — leaning there
+       slid the plate off-centre at the exact moment you are watching it. */
+    const lean = tight*0.09*R*(overLipFlag ? 0 : 1);
     if (fl > 0.001) { const m = Math.min(fl, lean)/fl; tx *= m; tz *= m; }
     /* ROUND 19: the wide camera used to multiply the SOLVED distance by 0.93–0.95
        to "lean in" on a falling or spectated car. But the solver fits the fit box
@@ -5648,9 +5698,25 @@ function updateCamera(dt, raw) {
          the tighter safe-rect margins instead. */
       /* ROUND 20: 0.99 R put the coping stones exactly on the frame edge, so a
          little smoothing lag cropped them. 1.06 R leaves a printed margin. */
-      const anchor = R*1.02;
-      for (let i = 0; i < 20; i++) {
-        const a = i/20*Math.PI*2;
+      /* ROUND 21: the ring used to be R*1.02, which is INSIDE the place a car
+         can legally hang (the teeter limit is R+1.12 and the body is 1.34 wide,
+         so a car over the lip reaches R+2.5). The solver happily fitted the
+         ring and threw your own car off the bottom of the frame — the single
+         worst moment to lose sight of yourself. The ring now covers the whole
+         teeter zone, so the lip and anything hanging over it is always shot. */
+      /* ...but a ring big enough for a hanging car all of the time would leave
+         the plate small and most of the frame empty sea. So the ring is
+         TIGHT while everybody is on the mat and only opens out while a car is
+         actually over the lip — and the distance below never eases back out,
+         so the push-back is instant and the return is a calm zoom-in. */
+      let overLip = false;
+      for (const c of cars) {
+        if (!c.alive || c.inSea) continue;
+        if ((c.teeterT > 0 || c.falling) && Math.hypot(c.x, c.z) > R - 2.4) { overLip = true; break; }
+      }
+      const anchor = overLip ? R + 2.3 : R*1.035;
+      for (let i = 0; i < 24; i++) {
+        const a = i/24*Math.PI*2;
         FIT_PTS.push(Math.cos(a)*anchor, 0.15, Math.sin(a)*anchor);
       }
       FIT_PTS.push(0, 0.6, 0);
@@ -5671,15 +5737,25 @@ function updateCamera(dt, raw) {
          smoothed after the solve, so a car sprinting at the lip needs slack */
       frameDirX = 0;
       const SRp = safeRect();
-      frameSolve(FIT_PTS, pitch, fovNow, dGuess, [SRp[0]+26, SRp[1]+14, SRp[2]-26, SRp[3]-14], _pivot);
+      frameSolve(FIT_PTS, pitch, fovNow, dGuess, [SRp[0]+12, SRp[1]+8, SRp[2]-12, SRp[3]-8], _pivot);
       tx = _pivot[0]; camY = _pivot[1]; tz = _pivot[2];
-      d = Math.max(_pivot[3] * dScale, 11.5);
+      /* ROUND 21: ZOOM OUT INSTANTLY, ZOOM IN GENTLY. The camera position is
+         smoothed every frame, so the moment a car went over the lip the frame
+         was still holding the old (too close) distance for ~150 ms — and your
+         own car was off the bottom edge for it. Pulling back is now free and
+         immediate; only the return trip is eased. */
+      const dSolved = Math.max(_pivot[3] * dScale, 11.5);
+      if (dSolved > camD) camD = dSolved; else camD = lerp(camD, dSolved, 1 - Math.exp(-5.5*raw));
+      d = camD;
     }
     camTgt.set(tx, camY, tz);
     camPos.set(tx, camTgt.y + Math.sin(pitch)*d, tz + Math.cos(pitch)*d);
   }
 
-  const snappy = (camFollow || state !== 'play') ? 14 : 12.5;
+  /* ROUND 21: 12.5/s left the camera ~80 ms behind a car sprinting at the lip.
+     22/s is still smooth (the look target does the easing) but the plate is
+     where the solver said it would be. */
+  const snappy = (camFollow || state !== 'play') ? 20 : 22;
   const a = 1 - Math.exp(-snappy*raw);
   camera.position.lerp(camPos, a);
   /* the look target decides the framing, so it catches up faster than the
@@ -5841,6 +5917,22 @@ function frame() {
       state = 'play'; stateT = 0;
       countEl.textContent = 'GO!'; countEl.className = 'show go'; void countEl.offsetWidth; countEl.className = 'show go pop';
       sfxBeep(true);
+      /* ROUND 21 — THE CHARGE. The old whistle left four toys coasting at a
+         standstill for two seconds while the player hunted for a rival, so the
+         first thing you saw was an empty floor. Now every car is flung at the
+         middle the instant the clock starts: contact inside a second, a bonk
+         inside two, and something to react to in the very first frames. */
+      for (const c of cars) {
+        if (!c.alive || c.falling) continue;
+        const dl = Math.hypot(c.x, c.z) || 1;
+        c.vx -= c.x/dl*5.4; c.vz -= c.z/dl*5.4;
+        c.boostT = Math.max(c.boostT, 0.5);
+        for (let q = 0; q < 7; q++) puffs.spawn({ x:c.x+rnd(-.7,.7), y:0.22, z:c.z+rnd(-.7,.7),
+          vx:rnd(-2.4,2.4), vy:rnd(.5,1.9), vz:rnd(-2.4,2.4), life:rnd(.3,.55), size:rnd(.3,.55),
+          r:1, g:.94, b:.86, grav:-3, drag:2.4 });
+        ringPulse(c.x, c.z, 0xffffff, 0.6, 2.6, 0.34, 0.06);
+      }
+      sfxWhoosh(1.0);
       setTimeout(() => { countEl.className = ''; }, 620);
       flash = Math.min(1, flash + 0.35);
       shake = Math.min(1, shake + 0.16);
@@ -5890,7 +5982,10 @@ function frame() {
     roundTime += raw;
     quiet += raw;
     if (mode === 'attack') { attackTick(raw); updatePowers(dt); }
-    else if (quiet > 9 && quiet < 9.1) toast('nobody is falling — go shove someone!', 2.2);
+    /* ROUND 21: never contradict yourself — telling a player who is hanging
+       over the lip "nobody is falling, go shove someone" is both wrong and
+       unreadable next to the red climb-back bar. */
+    else if (quiet > 9 && quiet < 9.1 && !edgeWarnOn && !out) toast('nobody is falling — go shove someone!', 2.2);
     /* out of the round? Enter fast-forwards the sinking floor instead of watching */
     if (out && !fastFwd && keys.Enter) {
       fastFwd = true; sinkRate = 7; sinkDelay = 0; sinking = true;
