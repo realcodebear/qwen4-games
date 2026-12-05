@@ -7,13 +7,13 @@ bucket cannons (water drops), beachball mortars (AoE), shade parasols (slow), **
 (continuous armour-piercing beam) and **crab traps** (ground snares) to stop them.
 Fixed self-framing orbit camera over a fully 3D island.
 
-- Hook (10 s): the burrows **rumble and spit sand the moment the beach loads**, a build countdown
-  runs, and you can call the wave early for bonus shells. INCOMING previews the next wave.
+- Hook (10 s): burrows rumble + spit sand the moment the beach loads, a build countdown runs, and you
+  can call the wave early for bonus shells. INCOMING previews the next wave.
 - Core loop: **12 beaches**, 3-6 waves each, shell economy, 3 tower upgrades, 1-3 stars by castle HP.
 - Debug hashes: `#all` unlock, `#lvlN`, `#win`, `#lose`, `#cast`, `#dbg`; `window.DBG`
-  (start, place, give, spawn, skip, win, lose, state, towers, foes, beam, proj, fitdbg, setel).
+  (start, place, give, spawn, skip, win, lose, state, towers, foes, beam, proj, fitdbg, sx, setel).
 
-## Rounds before marathon-sandcastle-R06
+## Rounds before marathon-sandcastle-R07
 - **R00** built the game (3 towers, 4 enemies, wall-blocking AI, predictive lobs, pooled
   particles/chunks/rings/floats, Web Audio sfx, menus, stars, burrow telegraphs, shake, hit-stop).
 - **R01** bugs + feel: camera rig, sticky build selection, tower select/upgrade/sell/pause/2x,
@@ -22,83 +22,71 @@ Fixed self-framing orbit camera over a fully 3D island.
   castle/palms/burrows, signboard HUD.
 - **R03** content: shellback + sandworm; sun ray beam + crab trap; beaches 9-12.
 - **R04** fun/depth: tower unlock curve, score + medals + GOLD badge, mission strip, ambience bed.
-- **R05** replaced the pancake island with one real terrain mesh, rewrote the sea depth ramp,
-  rebuilt the end screens and menu scrims, scaled enemies up 35 %, re-weighted the score,
-  retuned beach 1, added the INCOMING chip.
+- **R05** real terrain mesh, sea depth ramp rewrite, end screens + menu scrims, enemies +35 %,
+  score re-weight, beach 1 retune, INCOMING chip.
+- **R06** camera rewritten (ellipse fit, no enemy pumping, `setLift` view offset), sea shader
+  de-scratched, Sand Wall rebuilt as a sand-block rampart, sun-ray beam turned into a shader,
+  placement feedback strengthened, HUD decluttered, title screen rebuilt, looping win FX.
 
-## Round 6 (this round) — bugs, camera, framing, game feel
+## Round 7 (this round) — art direction: the island was a coin
 ### The 10 worst problems I saw in shot.mjs screenshots
-1. **No sky and no horizon anywhere.** At el=.80 the top of the frame is 23° below the horizontal,
-   so the sky dome was never visible: every frame was a flat disc floating in a blue void.
-2. **The camera was 2x too far away.** `fitDistance` fitted the *whole* island circle with a
-   6 % side margin, so the island used only ~45 % of the frame width and towers/crabs were tiny.
-3. **Enemies dragged the camera in and out.** Live enemies were added to the fit points, so the
-   camera pumped continuously during every wave — the single most janky thing in the game.
-4. **The sea had ugly white radial streaks.** The swell used polar noise (`fbm(vec2(ang*2.6, d*.10))`)
-   which produces long scratches radiating out of the island. It looked like scored glass.
-5. **The Sand Wall was a pale grey bread-loaf.** A rounded box plus three domes read as a baguette
-   (and after one attempt at sandbags, as a wooden bench with lumps under it). It never read as a wall.
-6. **The Sun Ray beam was an opaque white plank.** A flat additive cylinder at .5-.9 opacity with a
-   white core looked like plastic, not light.
-7. **Placement feedback was invisible.** The range ring was a 1 px hairline, the ghost was cloned and
-   tinted 100 % green so it read as a slime blob, and the keep-out ring was a barely-there cream line.
-8. **The bottom-centre of the screen was dead space owned by the HUD.** INCOMING + "Wave in Ns /
-   Call now" sat right where the near build ring is, so towers placed there were invisible.
-9. **The title screen showed nothing.** The castle sat exactly behind the title, the island was a
-   dull grey-olive disc, and the keys line was unreadable.
-10. **The win/lose card still hid the island**, and the win celebration was a single 1.5 s burst that
-    was always over before you looked at the screen.
+1. **The island was a perfect flat coin** — circular silhouette, zero relief. Read as a plate.
+2. **No horizon in play.** The frame only reaches d≈42, the sea haze started at d=34 and the
+   islets sat at r=100-140, i.e. permanently off screen. The scene floated in a tank.
+3. **The far sea looked like brushed metal / marble veins** — smooth diagonal swell smears plus
+   white fbm blobs smeared over the open water.
+4. **Flat, washed-out lighting**: everything in one pastel value range, faint shadows, no warm/cool
+   separation. Looked like a clay render.
+5. **The beach was barren**: 6 identical palms crammed on the far shore, plastic pink starfish,
+   no rocks, no grass, no wet-sand band, empty near half.
+6. **Shellback = chrome ball, sandworm = brown caterpillar, crab = plush blob.** Cheapest assets
+   in the game and the ones you look at most.
+7. **The end card cropped the island** at the bottom of the frame; the panel sat on empty water.
+8. **Burrows and the crab trap looked identical** (white-rimmed dark holes).
+9. **HUD**: small generic cards, unstyled shell/streak/music/speed cluster, no wave progress.
+10. **Tower silhouettes** were mush at play distance (bucket = paint bucket, sun lens = gold hoop,
+    mortar hidden behind the parasol).
 
-### What changed
-- **Camera rewritten.** Fit now uses an *ellipse* (sides at r=15.3, near shore 13.2, far shore 9.6)
-  with the near/far shore allowed to crop under the UI; **enemies are out of the fit entirely**;
-  elevation dropped .80 -> .645; focus drift cut from .45/3.6 to .30/2.2 and slowed; the level-start
-  intro punch reduced from 1.5x to 1.28x. The island now fills ~80 % of the frame width and the
-  camera no longer pulses during waves.
-- **New `setLift(px)` view offset.** The projection is nudged per state: +52 in play (the whole
-  island rides above the build bar), -16 in the menu and -72 on the end card (the island drops
-  under the panel). This is what finally stopped the near build ring hiding behind the HUD.
-- **Sea shader rewritten again.** Swell is now planar crests bent by *world-space* fbm (no more
-  radial scratches), the depth ramp is re-tuned for the new closer camera, sparkles were added to
-  the open water, the glitter path is wider, and the haze band moved to d=34..125 so the water
-  meets a bright horizon instead of running off to a flat fill.
-- **Distant islets.** Two rings of low hazy land (8 near islets at r≈100-140, 9 far humps at
-  r≈110-155) now sit in the band that is actually on screen, giving the ocean a horizon.
-- **Sand warm-up.** `envMapIntensity` .26 -> .06, hemisphere ground colour warmed, and a second
-  warm bounce light added from the far side. The grey-olive cast at low camera angles is gone.
-- **Sand Wall rebuilt as a stacked sand-block rampart**: packed footings, two chunky courses and
-  three merlons, shells pressed into the face, a drift of spilled sand. Readable at every angle.
-- **Sun Ray beam is now a shader.** Rim-lit tube (`pow(1-|N.V|,1.5)`) with travelling hot bands,
-  a separate white core, an additive focal sprite inside the lens, and a bigger impact flare.
-- **Placement feedback**: range ring is now a 3-layer thick/bright rim, the ghost is only tinted
-  55 % toward the signal colour (stored as `material.__base`) so you still recognise the tower,
-  the footprint disc pulses harder, keep-out opacity .32 -> .55.
-- **HUD decluttered**: INCOMING moved to the top-left under the mission chips, "Wave in Ns /
-  Call now" to the bottom-left. The bottom centre is now only the build bar.
-- **Title screen rebuilt**: content is top-aligned, the menu scrim is a vertical gradient with a
-  2 px blur, and the menu camera frames the castle in the lower two thirds. It finally shows the game.
-- **End screens**: the island now sits in the lower half with the castle visible behind the buttons,
-  and the win celebration **loops** while the panel is up instead of firing once.
-- **First-10-seconds hook**: every burrow shakes, bursts sand and emits a ring the instant a beach
-  loads, plus a small camera shake.
-- Fixed: the hint said "press 1-4" (there are 6 towers); `DBG.beam()` updated for the new shader.
+### What changed this round
+- **The island is no longer a circle.** `coastR(a)` = R0 + a normalised 4-sine wobble (±0.88) and
+  `terrainY` adds a belt of 14 deterministic dune blobs outside the build ring. The bays/headlands
+  are visible on every side now and the silhouette finally reads as an island.
+- **The sea shader shares the coastline** through a 256x1 `DataTexture` (`uCoast`/`uAmp`): depth
+  ramp, breakers, wash and a new permanent waterline "lace" of foam all follow the bumpy coast
+  instead of a perfect circle. `uR` is now `ISLAND_R+0.35` so foam hugs the actual waterline.
+- **Sea re-graded**: higher-frequency swell + a mid-distance chop term (the whitecap experiment
+  made marble veins and was removed), sparkles toned down, haze ramp moved to d=25..54 so the top
+  of the frame is a real bright horizon band.
+- **Fog is now islet-only** (47..98). It was set to 15..58 first, which fogged the *entire beach*
+  to pale blue — the camera is only 21-44 units from the island. This one cost a whole iteration.
+- **Islets moved into the visible band** (r=45..84, smaller, hazier, greener). At r=100-140 they
+  were never on screen; in the play camera they must live at r<60.
+- **Terrain vertex colours** now follow the coast, not absolute radius: sun-bleached dune crests,
+  scrub green in the hollows, a wider dark **wet-sand band** at the tide line, darker sub-shale
+  colours so the shallow shelf stops reading as more beach.
+- **Palms are placed from the coastline** (`coastR(a)-2.5`) so they always stand on the back beach
+  instead of floating on a dune or sinking into the surf, and there are 7 of them.
+- **End camera** pulled back to 43 with lift -40: the whole island now sits in the lower half
+  behind the card instead of being cropped by the bottom of the frame.
+- **Menu blur removed.** `#menu` had `backdrop-filter:blur(2px)`, which blurred the *entire* frame
+  behind the title — the first thing a player saw looked out of focus. The gradient scrim alone is
+  enough separation, and the intro copy was shortened so it no longer wraps mid-sentence.
 
-### Still weak (honest list for round 7)
-- **The island silhouette is still a smooth circle.** The dune ridge is an analytic ring; two or
-  three real noise blobs plus a wobbly shoreline radius would do more for the "island" read than
-  anything else left. Nobody has done it in three rounds.
-- **Draw calls are still high**: ~530 on beach 9 and ~590 on beach 12 with 9 enemies. The static
-  crab/gull/shellback sub-meshes are still separate; merging each enemy into one baked mesh is the
-  top perf task and is still undone.
-- **The parasol canopy is huge at the near camera** (canopy r=1.5 x BSCALE 1.3) and blocks a third
-  of the island when placed on the near shore. Needs a smaller canopy or a "see-through when it
-  occludes your selection" rule.
-- **No wave-intensity audio, no boss sting, no duck on pause** — the ambience is still one loop.
-- **Crab models are still basic** (sphere body, torus legs, googly eyes). They read fine now at the
-  closer camera but the shellback's armour and the worm's segments are the two that look cheapest.
-- **The mortar's tube reads as a dunce cap** and the sun lens as a gold hoop from some angles;
-  both need one more pass on silhouette.
-- **Balance of beaches 9-12 is still untested at real time** (headless runs at ~50 % clock).
-- **The trap still has no visible reload** and the worm has no sand telegraph other than particles.
-- **Menu/end camera lifts are hand-tuned magic numbers** (-96 / -72); they will break on very tall
-  or very short viewports because `setLift` is in pixels, not a fraction of height.
+### Still weak (honest list for round 8)
+- **Enemy models are untouched and are now the weakest thing in the game**: the shellback is a
+  chrome sphere, the sandworm a brown caterpillar, crabs plush blobs with googly eyes. This is the
+  single biggest remaining art win — merge each enemy into one baked mesh (also kills the ~590
+  draw calls) and give the shellback real armour plates and the worm segmented jaws.
+- **No props on the beach**: still no rocks, sea grass tufts, driftwood, tide pools or coral. The
+  dunes are bare. A second instanced decor pass (rocks + grass + shells on the dune belt) would
+  do more than anything else on the island.
+- **Lighting is still soft**: the sun is 2.15 with a .80 hemisphere and four fill lights, so the
+  scene sits in one value range. Needs a harder key, longer shadows and a cooler sky fill.
+- **HUD got no work this round** (problems 8, 9 and 10 above are all still open): build cards are
+  generic, there is no wave-progress readout, and the trap still looks like a burrow.
+- **The sea's whitecap/chop is tuned by eye at one camera distance**; on the menu/end camera the
+  open water is still a bit noisy.
+- **Dunes are smooth gaussian blobs** — they read as dough. A ridged/noise crest would be better.
+- Camera fit still uses hardcoded 15.3/13.2/9.6; with the new coast the widest headland can touch
+  the frame edge. Should be derived from `coastR`.
+- Balance of beaches 9-12 still untested at real time; no wave-intensity audio or boss sting.
