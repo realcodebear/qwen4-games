@@ -38,7 +38,7 @@ cross-currents, near-miss rocks (+25), log hops (+60 AIR), leaping salmon (-2 s)
 - DBG getters are test triggers l0..l22, gau, hot, gy1, gy2, air, trick, win, kill, retry;
   window.RAP exposes scene/info/fps; self-test #all&t=l0@0,g1@2200.
 
-## Rounds 1-23 condensed
+## Rounds 1-23 condensed (see git history for detail)
 1-4  Feel + art overhaul, then content: drift logs, kickers + star arcs, crates, whirlpool capsize,
      Gauntlet, gates refill the clock, x1-x5 multiplier, PERFECT gates, procedural music.
 5-11 Teach pops, touch pads, slow-mo death cam, crew rebuild, TIME TRIAL ghost, slipstream lanes,
@@ -52,78 +52,74 @@ cross-currents, near-miss rocks (+25), log hops (+60 AIR), leaping salmon (-2 s)
 21   Whitewater rebuilt as two dense instanced layers, full-speed entry, A/D from the menu.
 22   Fog to 40-48 m, dawn sky recoloured, whitewater given STRUCTURE per hazard, exposure fixes.
 23   SPOUTS (geysers), HOT SEAT mode, rivers 21-23, #levels.xl so 25 cards fit 720p.
+24   THE FOAM FIELD: a per-river canvas baked from the real hazard list (boil trains downstream of
+     every obstacle, baseline thalweg churn, eddies erased to glass), sampled by the water shader.
+     Thalweg stays deep, canyon palette cooled + a second mirrored skylight so neither wall goes
+     black, menu fold fixed, geyser SFX + scalded rim, ridge silhouettes toned to the sky.
+25   Whitewater was a field of 84 px streaks scaled to 18 m long = a motion blur; it is a BOIL of
+     round lumps and near-square instances now. Water noise de-stretched 6:1 -> 2.4:1. Every cliff
+     ledge was a dark maroon card; slabs share the bank emissive family. Gates got a 2.6 m apron +
+     chevrons + a distance-faded guide beam. Confetti z-index, touch tiles gated to `hover:hover`,
+     dead CHAIN chip hidden, HUD column tightened. 60 fps, zero console errors.
 
-## Round 24 — the water finally knows where the rocks are
-1. **THE WATER WAS A SMOOTH BLUE SHEET.** Root cause: noise can only make GENERIC texture, never
-   whitewater that belongs to a rock. Built the FOAM FIELD — a per-river canvas baked from the real
-   hazard list (boil trains downstream of every obstacle, baseline thalweg churn, eddies erased to
-   glass), sampled by the water shader and broken up with the flow noise. Plus whitecaps.
-2. **The thalweg never darkened** (ramp hit uShal by e=0.6): the deep water now stays deep through
-   the middle half, so the river has a readable dark line and the whitewater pops against it.
-3. **EVERY WALL WAS BRIGHT ORANGE CARDBOARD**, and fixing that **made the shade wall a black slab** —
-   palette cooled, ledges dropped below the bank, band jitter halved, and a second mirrored skylight
-   (bounce3) added so neither canyon wall can go black.
-4. **THE MENU HID ITS OWN INSTRUCTIONS** below the fold at 720p; card padding and roster margins
-   squeezed so "stars 0 / 69 — finish a river to unlock the next" is on screen.
-5. **THE GEYSERS WERE SILENT and PURE UPSIDE.** SFX.geyser is a three-layer procedural blast (rumble
-   + pressurised hiss + fallout collapse) with distance scaling; and skimming the scalded rim
-   mid-blast now throws you sideways (+5.2 lateral, boost cut to 55%, "SCALDED RIM"), so you have to
-   commit to the vent instead of drifting through it.
-6. Distant ridge silhouettes were near-black against the sky; they now take the sky tone.
+## Round 26 — bugs, controls, camera and game feel
+16 PNGs: menu, #all menu, four frames of the first 3 s of paddling, a gate approach, a max-boost
+frame, river 22, storm, gauntlet, a scripted capsize + mash recovery, Hot Seat, win panel, and a
+full `&t=` self-test (l0/g1/air/trick/gau/hot/flip/kill/win) at 60 fps. The 10 worst problems:
+1. **THE WAKE WAS A GIANT CYAN CHEVRON CARPET.** The wake quad was 4.6 x 9 m centred 6.4 m BEHIND
+   the raft while the lens sits 8.7 m back — two thirds of it was behind the camera or a metre from
+   the glass, so every frame had a huge pale additive wash over the bottom half of the river. It is
+   a 3.4 x 5.0 m collar at P.z-3.3: entirely in front of the lens, hugging the hull. Biggest single
+   visual change of the round.
+2. **THE GATE BANNERS READ "GA(triangle)TE 1".** The green "next gate" arrow was pinned to world
+   y = 5.6 — exactly the banner cloth — so a green triangle printed through the words on every gate
+   in every frame. It is a long-range cue only now (>42 m out), over the WATER gap at y = 1.5, and
+   fades itself out as you close in.
+3. **THE CALL-OUTS FOUGHT EACH OTHER.** bigPop overwrote itself (a capsize ate a geysers cue), an
+   ordinary gate fired BOTH the world float and the 52 px band with the same words, and a capsize
+   fired bigPop + floatText + the MASH counter together. There is now a real POPQ slot (max 3 deep,
+   stale entries dropped after 1.4 s), ordinary gates are quiet, capsize has one call-out.
+4. **FLOAT TEXT RAN OFF THE SCREEN.** "CAPSIZE!" and "GATE +150 +3s" clipped at the right edge: the
+   clamp used the UNSCALED width while the element draws at up to 1.35x. The margin covers the scale.
+5. **THE SPEED BLUR ATE THE BEST MOMENTS.** At full boost uSpeed hit 1.0 and the whole 3D frame went
+   soft (only the DOM stayed sharp). Capped at 0.5 and the tap spread halved.
+6. **THE BOOST TUBE READ AS BROKEN.** It drained at 0.75/s to zero, so the one reward meter was a
+   dead grey bar most of the time and the tier label flickered 5 -> 1 mid-frame. Slower bleed (0.58),
+   a live floor, a 7% minimum fill, and a bank graze costs 0.62 of the tube instead of 0.42.
+7. **THE TRICK METER LYED.** It appeared the instant the hull left the water at 0° with the bar
+   already FULL and glowing (frac<0.12 counted as "near a whole turn"). It now needs 0.45 m of air
+   plus real air time or a spin input, and 0° reads as empty.
+8. **THE LENS RAN INTO ROCKS.** The hull clears a boulder and the lens arrives 9 m later, straight
+   into it — a rock filled the frame while you were recovering from a hit. Rocks, the rockslide
+   boulder and strainer logs now LIFT the lens over their tops, scaled by how directly they block.
+9. **A SCRAPE TURNED THE FRAME INTO A WALL OF SAND.** Pinned to a bank the lens kept 86% of the
+   raft's own x, so half the screen was empty beach and none of the river you had to run was visible.
+   The channel centre takes over as you drift toward a wall.
+10. **THE HUD BOTTOM WAS TWO SQUASHED ROWS 20 px FROM THE FRAME EDGE**: a 9.5 px "BOOST / TIER"
+    header touching a 15 px tube, and a bare text hint over the water. One instrument plate now:
+    330 px tube, 18 px bar, 11 px labels on a soft scrim, hint on its own pill, shorter copy.
+    Also fixed: "NEW RECORD!" no longer fires on a first clear or a tie (it compares against the
+    previous best); Hot Seat's "RIVERS" button (which restarted river 1) is now "GAUNTLET"; the foam
+    baseline churn is roughly doubled with a 1.45 shader gain, because river 1 was a smooth blue
+    sheet — a lot of "rapids" with no rapids in it.
 
-## Round 25 — full-playthrough polish: the canyon stopped being cardboard
-25 PNGs: menu, #all menu, first seconds, gate pass, PERFECT gate, air, win, wipe-out, storm,
-storm with SLABS hidden (diagnostic), river 21, and a 6 s paddle run with the fps overlay.
-The 10 worst problems found, and what was done about each:
-1. **THE WHITWATER WAS A LONG-EXPOSURE MOTION BLUR.** texRapids drew 230 streaks up to 84 px long in
-   a 256 px tile and every instance was then scaled 2-4 m wide x up to 18 m LONG. Several hundred of
-   those down the channel = a radial hair field over the whole river. texRapids is now a BOIL: 70
-   soft round lumps + short 6-22 px ripples + speckle, and the instances are near-square (aspect
-   0.9-1.5 instead of 2.2-4.4). The single biggest visual change in the game.
-2. **The water's own noise was 6:1 stretched** (n1 ran 0.055 x 0.014 cycles/m = an 18 m x 71 m
-   feature) and was multiplied 1.10 over a 0.36 floor, i.e. near-black furrows beside near-white
-   crests. Frequencies are ~2.4:1 now, the gain is 0.68 over 0.54, so tonal range comes from the foam
-   masks and the reflection instead. A new isotropic three-layer CHURN FIELD (equal x/y frequency,
-   scrolled downstream) replaces the old 5.75:1 near-field streak pair.
-3. **EVERY CLIFF LEDGE WAS A DARK MAROON CARD.** bankMat carries emissive PAL.rock*0.46 @0.80; the
-   slabs carried PAL.band*0.105 @0.85 — four times less ambient floor — on an instance colour mixed
-   toward the near-black PAL.rock2. Slabs now share the bank's emissive family and bias to the pale
-   seam colour. Verified on dawn (was maroon) and storm (was black; diagnosed by hiding SLABS).
-4. **THE GATES WERE UNREADABLE TARGETS**: a 0.75 m deep additive bar seen edge-on from the chase cam.
-   The target apron is 2.6 m with two chevrons pointing at the centre line, and each buoy now carries
-   a soft cyan GUIDE BEAM that fades out between 35 m and 13 m — a long-range cue gone by the time
-   you are under the arch (a constant beam read as two white posts across the frame).
-5. **The win confetti rained OVER the result card** — "Time bonus 790" was unreadable. .screen is now
-   z-index 8, above #confetti.
-6. **Two 68 px grey touch tiles and a HOP tile sat in the frame on EVERY desktop shot.** They are
-   hidden by a (hover:hover) and (pointer:fine) media query; the boost tube centres and the hint
-   moves up. Touch devices are unchanged.
-7. **"CHAIN x1" was a dead widget** — a permanent chip with an EMPTY bar in the HUD column on every
-   frame of every run. Hidden until the chain is actually above x1.
-8. HUD column tightened (river / gates / goals at x1), the hint strip sits lower and still auto-fades
-   at 9 s, and the bottom band is now one clean row: hint, then the boost tube.
-9. Re-verified the whole flow: menu -> PADDLE -> strokes/air/hop -> PERFECT gate (+240, +3 s) -> win
-   panel -> wipe-out panel with the coaching tip -> restart. **ZERO console errors on all 25
-   captures, 60 fps with the #fps overlay on.**
-10. Kept everything: #all, #tt, ghosts, shed, music, every older hazard and river, the foam field.
-
-## Still weak — round 26 starts here
-- **The strata ledges now read slightly LIGHTER than the wall they hang on**, especially on storm:
-  they are still flat-shaded plates and the "bedded" solve pushes the centre riverward, so up close
-  a few look like paper plates pinned to the face. The real fix is close-range displacement detail
-  or a normal-mapped bank, not another colour tweak.
-- **The bare wall above ~13 m is still a smooth concrete sheet** (see the storm shot with SLABS
-  hidden): no gullies, no LOD, and the ridge trees are still blob lollipops.
-- **A pale cyan rectangle decal** (slipstream lane / gate apron family) still shows as a flat quad on
-  the water at mid distance on some rivers. Feather its edges or drop it under the water.
+## Still weak — round 27 starts here
+- **The banks are still a vast featureless plain.** On sunset/storm the apron between the water and
+  the canyon wall is a big flat sheet with a handful of rocks — the emptiest thing in the frame.
+  Not fixed, only framed better (fix 9). It needs real ground detail: gullies, scree fans, a wet-sand
+  band at the waterline, or a normal-mapped bank.
+- **The bare wall above ~13 m is still a smooth sheet** and the strata ledges still read as flat
+  paper plates pinned to the face. Close-range displacement or a normal map, not another colour tweak.
+- **The whitewater churn is now stronger but BLOBBY** — the doubled baseline reads as soft white
+  clouds rather than structure. Carry the round-25 boil shape into the baked field, or merge the
+  instanced layers with the foam map (the two churn systems still only roughly agree).
 - **Nobody has autopilot-played 23 rivers.** Par times, the 60% gate goal, the shed thresholds and
-  the HOT_T numbers are still arithmetic, not play. This is the single biggest unknown left.
-- **The foam field is STATIC** and is not shared with the whitewater instanced layers, so the shader
-  churn and the decal churn are two systems that only roughly agree. Merging them is next.
-- **Call-out clutter.** bigPop still overwrites itself if two loud events land in the same frame;
-  it does not share the float row layout, and one gate fires "PERFECT!" and "PERFECT +240" together.
+  HOT_T are still arithmetic, not play. Still the single biggest unknown.
+- **Call-outs are better but not designed**: the POPQ slot sits at 27% and the MASH counter at 39%
+  with no shared baseline, so a busy stretch still stacks three things vertically.
 - **No progression beyond paint.** Shed is 7 colours. No medal ranks, no streak bonus, no unlockable
-  raft TYPE, no daily/seeded run — every replay hook is "beat your best time".
-- Hot Seat still has no ghost/leaderboard and its river never loops.
+  raft TYPE, no daily/seeded run. Hot Seat has no ghost/leaderboard and its river never loops.
 - Dead code: MAT.cliff / MAT.rampEdge / GEO.lantern / MAT.wood2. Water shader is the biggest frame
-  cost; no god rays, foliage is still blob lollipops, no gamepad.
+  cost. No gamepad. The raft crew are two small blobs and the paddles are thin sticks — the raft
+  itself is now the least detailed thing in the frame.
+
