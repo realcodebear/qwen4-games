@@ -39,6 +39,10 @@ canvas{display:block}
   box-shadow:0 0 12px rgba(90,255,170,.28)}
 .mchip.obj.done .od{opacity:.85}
 .mchip.obj.bad{border-color:rgba(255,140,110,.6);color:#ffd9cf;opacity:.85}
+/* R18: a goal you are currently ON TRACK for but have not banked yet is amber,
+   not green — a green tick at t=0 read as a free reward already earned. */
+.mchip.obj.hold{border-color:rgba(255,214,120,.8);background:rgba(96,66,10,.42);color:#fff2cf}
+.mchip.obj.hold .od{opacity:.8}
 #foes{position:absolute;top:62px;left:50%;transform:translateX(-50%);font-size:13px;opacity:0;transition:opacity .3s}
 #foes.show{opacity:1}
 /* R14: boss bar — a king used to be only a fat crab with a tiny world-space bar */
@@ -412,7 +416,7 @@ button.small{font-size:17px;padding:11px 26px;margin:0 6px}
 <div id="floats"></div>
 <div class="overlay" id="menu">
   <h1>SANDCASTLE<br>DEFENSE</h1>
-  <p class="tagline">Eleven kinds of sea foe are marching on your castle. Build on the sand, hold the beach, and <b>clear the bonus goals on all 17 beaches</b>.</p>
+  <p class="tagline"><b id="nfoe">Fourteen</b> kinds of sea foe are marching on your castle. Build on the sand, hold the beach, and <b>clear the bonus goals on all <span id="nbeach">19</span> beaches</b>.</p>
   <div id="steps">
     <div><span>1</span>Pick a build card</div>
     <div><span>2</span>Click the sand to place it</div>
@@ -841,12 +845,13 @@ const seaMat = new THREE.ShaderMaterial({
       col+=vec3(0.030,0.060,0.066)*pow(max(0.0,s1),3.0)*swell*0.7;
       col+=vec3(0.018,0.040,0.048)*pow(max(0.0,s2),4.0)*swell*0.6;
       float c1=pow(max(0.0,s1),18.0), c2=pow(max(0.0,s2),22.0);
-      col+=vec3(0.15,0.23,0.25)*c1*swell*0.55;
-      col+=vec3(0.10,0.17,0.20)*c2*swell*0.45;
-      // whitecaps: a few tiny specks on the crests, offshore only. At the old
-      // 0.42 strength / 0.86 threshold they were huge soft white clouds.
-      float cap=smoothstep(0.955,1.0,s1*0.6+s2*0.4)*(fbm(vXZ*2.4+vec2(uT*0.4,-uT*0.3))-0.55);
-      col=mix(col,vec3(0.86,0.95,1.0),clamp(cap,0.0,1.0)*0.55*swell);
+      col+=vec3(0.10,0.16,0.18)*c1*swell*0.45;
+      col+=vec3(0.07,0.12,0.15)*c2*swell*0.35;
+      // R18: whitecaps. Even at the R17 numbers the crest specks smeared into long
+      // soft white arcs that read as fog lying on the water. They are now a sparse
+      // sparkle right on the crest line only, at a third of the strength.
+      float cap=smoothstep(0.985,1.0,s1*0.6+s2*0.4)*(fbm(vXZ*3.4+vec2(uT*0.4,-uT*0.3))-0.62);
+      col=mix(col,vec3(0.86,0.95,1.0),clamp(cap,0.0,1.0)*0.30*swell);
       // ---- surface texture: soft rolling chop so the sea is never flat paper
       float rip=fbm(vXZ*0.55+vec2(uT*0.14,-uT*0.10))-0.5;
       float fine=vn(vXZ*1.9-vec2(uT*0.30,uT*0.12))-0.5;
@@ -1637,13 +1642,23 @@ function layoutBuildSpots(){
   for(const [x,z] of spots){
     const g2=new THREE.Group();
     g2.position.set(x,terrainY(x,z)+.07,z);
-    const m=new THREE.Mesh(spotGeo,new THREE.MeshBasicMaterial({color:0x2fe6ff,
+    // R18: the pads used to be flat cyan discs — a debug overlay painted on the
+    // beach. Now they read as a packed-sand pad with a warm glowing rim and a
+    // slowly turning shell marker floating over it.
+    const m=new THREE.Mesh(spotGeo,new THREE.MeshBasicMaterial({color:0xffcf70,
       transparent:true, opacity:.7, depthWrite:false, side:THREE.DoubleSide}));
     m.rotation.x=-Math.PI/2; g2.add(m);
-    const glow=new THREE.Mesh(CIR(1.5,20),new THREE.MeshBasicMaterial({map:softTexture(),
-      color:0x9ff4ff, transparent:true, opacity:.42, depthWrite:false}));
+    const pad=new THREE.Mesh(CIR(1.28,22),new THREE.MeshBasicMaterial({color:0xf7e3b4,
+      transparent:true, opacity:.34, depthWrite:false}));
+    pad.rotation.x=-Math.PI/2; pad.position.y=.005; g2.add(pad);
+    const glow=new THREE.Mesh(CIR(1.9,20),new THREE.MeshBasicMaterial({map:softTexture(),
+      color:0xffe0a0, transparent:true, opacity:.42, depthWrite:false}));
     glow.rotation.x=-Math.PI/2; glow.position.y=-.01; g2.add(glow);
-    g2.userData={ring:m,glow,t:Math.random()*6.28};
+    // a little spiral shell floating over the pad so the eye finds it
+    const sh=new THREE.Mesh(TOR(.30,.11,6,14),new THREE.MeshBasicMaterial({color:0xfff4d8,
+      transparent:true, opacity:.85, depthWrite:false}));
+    sh.rotation.x=Math.PI/2.3; sh.position.y=.9; g2.add(sh);
+    g2.userData={ring:m,glow,pad,shell:sh,t:Math.random()*6.28};
     spotGroup.add(g2);
   }
 }
@@ -1653,10 +1668,12 @@ function updateBuildSpots(dt){
     const u=g2.userData;
     u.t+=dt*3.4;
     const p=.5+.5*Math.sin(u.t);
-    u.ring.material.opacity=.42+p*.5;
-    u.ring.scale.setScalar(.9+p*.2);
-    u.glow.material.opacity=.24+p*.3;
-    u.glow.scale.setScalar(.9+p*.14);
+    u.ring.material.opacity=.34+p*.46;
+    u.ring.scale.setScalar(.9+p*.16);
+    u.glow.material.opacity=.20+p*.26;
+    u.glow.scale.setScalar(.9+p*.12);
+    if(u.shell){ u.shell.position.y=.85+p*.22; u.shell.rotation.z=u.t*.6;
+      u.shell.material.opacity=.5+p*.45; }
   }
 }
 
@@ -1873,6 +1890,19 @@ const FOES={
   // SANDHOPPER: tiny, fast, arrives in floods. Punishes single-target guns and
   // rewards area damage.
   hopper:{hp:17,  spd:3.30, dmg:4,  reward:4,  r:.6, col:[0xffe27a,0xd8a53a,0xdcb571]},
+  // ---- R18: three new kinds, each one a NEW mechanic, not just more HP ----
+  // INKSQUID: stops at range and shoots a jet of ink into a tower. An inked gun
+  // is dead for 5s — the first foe that switches your guns OFF instead of hurting them.
+  squid: {hp:96,  spd:1.25, dmg:10, reward:22, r:1.0, ink:{range:7.0,rate:4.2,dur:5.0},
+          col:[0x5b3fa8,0x2a1a5e,0xdcb571]},
+  // LEECH: every bite it lands in your defences DRINKS shells out of your purse.
+  // Let one through and the whole economy collapses.
+  leech: {hp:64,  spd:2.35, dmg:8,  reward:20, r:.85, steal:14,
+          col:[0x3a2b52,0xff5fa2,0xdcb571]},
+  // WARDEN: a coral totem that raises a SHIELD bubble over the pack. Shielded
+  // foes eat damage before their HP does, so chip damage stops working.
+  warden:{hp:130, spd:0.95, dmg:9,  reward:26, r:1.05, ward:{range:6.4,rate:3.4,sh:34},
+          col:[0xff7f9e,0xffd6e0,0xdcb571]},
 };
 const LEVELS=[
   // R11 retune: a first run lost the castle inside 40 seconds (7 crabs at 1.2s on
@@ -1931,6 +1961,26 @@ const LEVELS=[
    hint:'A hive of broodmothers. Every one you kill bursts into hatchlings — kill them at the far end.',
    burrows:[0,.7,.98,1.68,2.38,3.08,3.78,4.48,5.18,5.88],
    waves:[[['hopper',24,.35],['crab',12,.7]],[['brood',4,1.5],['spitter',4,1.4]],[['jelly',9,.9],['brood',4,1.4],['medic',4,1.4]],[['shell',8,1.1],['worm',8,1.1],['brood',5,1.3]],[['king',3,3.0],['spitter',7,1.2],['hopper',26,.35]],[['brood',7,1.2],['shell',9,1.0],['jelly',11,.8],['medic',6,1.2]],[['king',5,2.6],['brood',6,1.2],['spitter',9,1.1],['worm',10,1.0],['gull',16,.5]]]},
+  // ---- R18: two new beaches built around the three new mechanics ----
+  {name:'Ink Tide', shells:330, build:14, tag:'INK', new:'ink squids jam your guns',
+   hint:'Inksquids stop at range and ink a TOWER dark: a jammed gun cannot fire for 5s. Spread your guns out and kill the squids first.',
+   burrows:[0,.72,1.44,2.16,2.88,3.6,4.32,5.04,5.76],
+   waves:[[['crab',14,.7],['hermit',10,.7]],
+          [['squid',2,1.6],['crab',12,.8],['hopper',16,.4]],
+          [['squid',3,1.5],['gull',12,.7],['shell',5,1.5]],
+          [['squid',4,1.3],['brood',3,1.6],['medic',4,1.5],['crab',14,.6]],
+          [['king',2,3.2],['squid',4,1.3],['spitter',6,1.2],['hopper',22,.35]],
+          [['squid',6,1.1],['shell',9,1.0],['worm',8,1.1],['jelly',10,.8]]]},
+  {name:'Leech Reef', shells:360, build:14, tag:'LEECH', new:'leeches + wardens',
+   hint:'Leeches DRINK your shells with every bite, and Wardens raise shield bubbles over the pack — shields eat damage before HP, so bring burst.',
+   burrows:[0,.63,1.26,1.89,2.52,3.15,3.78,4.41,5.04,5.67],
+   waves:[[['hermit',16,.6],['leech',3,1.5]],
+          [['leech',5,1.4],['warden',2,1.6],['crab',14,.7]],
+          [['warden',3,1.5],['shell',7,1.2],['gull',13,.7],['leech',4,1.4]],
+          [['leech',7,1.2],['squid',4,1.4],['brood',4,1.5],['medic',5,1.4]],
+          [['king',2,3.0],['warden',4,1.4],['worm',8,1.1],['jelly',10,.85]],
+          [['leech',9,1.0],['shell',10,.9],['spitter',8,1.1],['hopper',26,.35]],
+          [['king',4,2.6],['warden',5,1.2],['leech',8,1.0],['brood',6,1.2],['gull',16,.55],['worm',10,1.0]]]},
 ];
 
 // ============ ENDLESS TIDE (bonus mode, unlocked by clearing a beach) ======
@@ -1954,6 +2004,9 @@ function genWave(i){
   if(n>=7) pool.push('jelly');
   if(n>=8) pool.push('spitter');
   if(n>=10) pool.push('brood');
+  if(n>=11) pool.push('squid');
+  if(n>=12) pool.push('warden');
+  if(n>=13) pool.push('leech');
   let left=Math.round(8+Math.pow(1.19,i)*3), guard=0;
   const gap=Math.max(.3,1.1-i*.05);
   while(left>0 && guard++<14){
@@ -1980,6 +2033,7 @@ const AVAIL=[
  ORDER, ORDER, ORDER, ORDER,               // 9-12 (trap arrives with the worms)
  ORDER, ORDER, ORDER,                      // 13-15 (the late game)
  ORDER, ORDER,                             // 16-17 (R14: Acid Tide, Brood Bloom)
+ ORDER, ORDER,                             // 18-19 (R18: Ink Tide, Leech Reef)
 ];
 LEVELS.forEach((L,i)=>{ L.av=AVAIL[i]||ORDER; L.unlocks=ORDER.filter(t=>!L.av.includes(t)); });
 ENDLESS_CFG.av=ORDER;
@@ -2503,6 +2557,126 @@ function makeMedicMesh(){
   g.userData={mat:m,body,legs,eyes,claws:[],lantern,healRing:ring};
   return g;
 }
+// ---- R18: INKSQUID. A fat indigo mantle on two webbed fins, two long trailing
+// tentacles, huge pale eyes and a glowing ink sac on its back. It hovers just
+// above the sand so it never reads as "another crab".
+function makeSquidMesh(){
+  const g=new THREE.Group();
+  const skin=new THREE.MeshStandardMaterial({color:0x5b3fa8, roughness:.38,
+    emissive:0x2a1060, emissiveIntensity:.35});
+  const pale=new THREE.MeshStandardMaterial({color:0xb79cff, roughness:.45});
+  const body=new THREE.Mesh(SPH(.62,16,12),skin);
+  body.position.y=1.35; body.scale.set(1,1.45,1); body.castShadow=true; g.add(body);
+  const mantle=new THREE.Mesh(CON(.55,1.05,14),skin);
+  mantle.position.y=2.28; mantle.castShadow=true; g.add(mantle);
+  const fins=[];
+  for(const s of [-1,1]){
+    const f=new THREE.Mesh(SPH(.42,10,8),pale);
+    f.position.set(s*.44,2.34,0); f.scale.set(1.25,.28,.62); f.rotation.z=s*.35;
+    g.add(f); fins.push(f);
+  }
+  // ink sac: a dark bulb that swells before a shot
+  const sac=new THREE.Mesh(SPH(.30,12,10),new THREE.MeshStandardMaterial({color:0x1a0f33,
+    roughness:.2, emissive:0x7a3cff, emissiveIntensity:.9}));
+  sac.position.set(0,1.62,-.52); g.add(sac);
+  const head=new THREE.Mesh(SPH(.46,14,11),skin);
+  head.position.y=.92; head.scale.set(1.05,.9,1.05); g.add(head);
+  const eyes=[];
+  for(const s of [-1,1]){
+    const w=new THREE.Mesh(SPH(.20,10,8),new THREE.MeshStandardMaterial({color:0xfdf6ff,roughness:.3}));
+    w.position.set(s*.27,1.02,.36); g.add(w);
+    const p=new THREE.Mesh(SPH(.10,8,6),new THREE.MeshStandardMaterial({color:0x12081f,roughness:.3}));
+    p.position.set(s*.30,1.03,.52); g.add(p); eyes.push(w);
+  }
+  // short arms + two long trailing tentacles
+  const tents=[];
+  for(let i=0;i<6;i++){
+    const a=(i/6)*6.283;
+    const t=new THREE.Mesh(CYL(.055,.02,.62,5),pale);
+    t.position.set(Math.cos(a)*.3,.52,Math.sin(a)*.3);
+    t.rotation.z=Math.cos(a)*.5; t.rotation.x=Math.sin(a)*.5;
+    g.add(t); tents.push(t);
+  }
+  for(const s of [-1,1]){
+    const hold=new THREE.Group(); hold.position.set(s*.24,.62,-.1);
+    const t=new THREE.Mesh(CYL(.075,.015,1.5,6),skin);
+    t.position.y=-.72; hold.add(t);
+    const tip=new THREE.Mesh(SPH(.12,8,6),pale); tip.position.y=-1.45; hold.add(tip);
+    hold.rotation.x=-.5; g.add(hold); tents.push(hold);
+  }
+  g.userData={mat:skin,body,mantle,fins,tents,sac,eyes};
+  return g;
+}
+// ---- R18: LEECH. A wet, dark slug with a ringed sucking mouth and a hot pink
+// glow in its gut — the colours that show what it is eating: your shells.
+function makeLeechMesh(){
+  const g=new THREE.Group();
+  const skin=new THREE.MeshStandardMaterial({color:0x3a2b52, roughness:.22, metalness:.1});
+  const glow=new THREE.MeshStandardMaterial({color:0xff5fa2, roughness:.3,
+    emissive:0xff2f80, emissiveIntensity:.85});
+  const body=new THREE.Mesh(SPH(.55,14,11),skin);
+  body.position.y=.62; body.scale.set(1.05,.78,1.55); body.castShadow=true; g.add(body);
+  // wet sheen bands
+  for(let i=0;i<4;i++){
+    const r=new THREE.Mesh(TOR(.5-i*.03,.055,6,16),glow);
+    r.rotation.x=Math.PI/2; r.position.set(0,.62,-.15+i*.34); r.scale.set(1,.6,1);
+    g.add(r);
+  }
+  const gut=new THREE.Mesh(SPH(.26,10,8),glow);
+  gut.position.set(0,.86,-.1); gut.scale.set(1,.6,1.3); g.add(gut);
+  // sucker mouth
+  const mouth=new THREE.Mesh(TOR(.30,.11,7,18),
+    new THREE.MeshStandardMaterial({color:0x1a0f22, roughness:.35}));
+  mouth.rotation.x=Math.PI/2; mouth.position.set(0,.52,.82); g.add(mouth);
+  const throat=new THREE.Mesh(CIR(.28,14),new THREE.MeshStandardMaterial({color:0xff86bd,
+    roughness:.3, emissive:0xff2f80, emissiveIntensity:.6}));
+  throat.rotation.x=-Math.PI/2; throat.position.set(0,.53,.80); g.add(throat);
+  const eyes=[];
+  for(const s of [-1,1]){
+    const st=new THREE.Mesh(CYL(.035,.035,.34,5),skin);
+    st.position.set(s*.2,.86,.6); st.rotation.x=-.5; g.add(st);
+    const w=new THREE.Mesh(SPH(.10,8,6),glow);
+    w.position.set(s*.22,1.02,.72); g.add(w); eyes.push(w);
+  }
+  // a dorsal ridge so it reads as a creature from above
+  for(let i=0;i<5;i++){
+    const sp=new THREE.Mesh(CON(.09,.24-i*.02,4),skin);
+    sp.position.set(0,.98-i*.02,.5-i*.3); g.add(sp);
+  }
+  g.userData={mat:skin,body,mouth,throat,gut,eyes};
+  return g;
+}
+// ---- R18: WARDEN. A coral totem with a floating shell-orb: it never charges the
+// castle fast, it stands behind the pack and raises shields over it.
+function makeWardenMesh(){
+  const g=new THREE.Group();
+  const coral=new THREE.MeshStandardMaterial({color:0xff7f9e, roughness:.62});
+  const coral2=new THREE.MeshStandardMaterial({color:0xd94f78, roughness:.7});
+  const base=new THREE.Mesh(SPH(.62,12,9),coral2);
+  base.position.y=.26; base.scale.set(1.1,.5,1.1); base.castShadow=true; g.add(base);
+  const col=new THREE.Mesh(CYL(.30,.44,1.25,10),coral);
+  col.position.y=.92; col.castShadow=true; g.add(col);
+  for(let i=0;i<5;i++){
+    const a=i/5*6.283+.3;
+    const br=new THREE.Mesh(CON(.13,.62,6),coral);
+    br.position.set(Math.cos(a)*.34,1.05+Math.sin(i*2)*.2,Math.sin(a)*.34);
+    br.rotation.z=-Math.cos(a)*.7; br.rotation.x=Math.sin(a)*.7; g.add(br);
+  }
+  const arms=[];
+  for(const s of [-1,1]){
+    const a=new THREE.Mesh(CYL(.075,.05,.7,6),coral);
+    a.position.set(s*.42,1.35,0); a.rotation.z=s*1.0; g.add(a); arms.push(a);
+  }
+  // the ward-orb: a pale shell floating above the totem
+  const orb=new THREE.Mesh(SPH(.34,14,12),new THREE.MeshStandardMaterial({color:0xd8fbff,
+    roughness:.15, emissive:0x59e8ff, emissiveIntensity:1.1, transparent:true, opacity:.9}));
+  orb.position.y=2.05; g.add(orb);
+  const halo=new THREE.Mesh(RING(.5,.72,24),new THREE.MeshBasicMaterial({color:0x8ff0ff,
+    transparent:true, opacity:.35, side:THREE.DoubleSide, depthWrite:false}));
+  halo.rotation.x=-Math.PI/2; halo.position.y=2.05; g.add(halo);
+  g.userData={mat:coral,body:col,orb,halo,arms};
+  return g;
+}
 function makeGullMesh(){
   const g=new THREE.Group();
   const wm=new THREE.MeshStandardMaterial({color:0xf7fafc, roughness:.55});
@@ -2906,7 +3080,8 @@ function spawnEnemy(kind,bi,hpMul,at){
   const b=burrows.length?burrows[(bi!==undefined&&burrows[bi])?bi:((Math.random()*burrows.length)|0)]:null;
   if(!b&&!def.sea&&!at) return null;
   const mesh=def.fly?makeGullMesh():def.tunnel?makeWormMesh():def.float?makeJellyMesh()
-    :def.heal?makeMedicMesh():makeCrabMesh(kind);
+    :def.heal?makeMedicMesh():def.ink?makeSquidMesh():def.steal?makeLeechMesh()
+    :def.ward?makeWardenMesh():makeCrabMesh(kind);
   const ba=(b?Math.atan2(b.z,b.x):Math.random()*6.283)+(Math.random()-.5)*(def.sea?.7:.5);
   // sea-born foes wash ashore from the waterline instead of out of a burrow
   const br=def.sea?Math.max(BUILD_MAX+1,coastR(ba)-.5):BURROW_R+.4+Math.random()*1.2;
@@ -2921,6 +3096,13 @@ function spawnEnemy(kind,bi,hpMul,at){
   mesh.position.set(x, y0, z);
   mesh.rotation.y=Math.atan2(-x,-z);
   let shadow=null;
+  if(!def.fly&&!def.float){
+    // R18: every grounded foe gets a contact shadow too (was only flyers/floaters)
+    // so nothing looks pasted onto the sand.
+    shadow=new THREE.Mesh(CIR(.8,12),new THREE.MeshBasicMaterial({color:0x3a2a12,
+      transparent:true, opacity:.20, depthWrite:false}));
+    shadow.rotation.x=-Math.PI/2; shadow.position.set(x,.045,z); scene.add(shadow);
+  }
   if(def.fly||def.float){
     shadow=new THREE.Mesh(CIR(def.float?.85:.7,12),
       new THREE.MeshBasicMaterial({color:def.float?0x2a1a4a:0x112233, transparent:true, opacity:.24, depthWrite:false}));
@@ -2931,7 +3113,7 @@ function spawnEnemy(kind,bi,hpMul,at){
     spd:def.spd*(0.92+Math.random()*.18), atkT:.4, flash:0, dead:false, deadT:0,
     shadow, bar:null, mark:null, phase:Math.random()*6.28, wob:0, slow:0, pop:.35, scale:s,
     burrowed:def.tunnel?1.7:0, wake:0, snare:0, burn:0, healT:.6, pulse:0, hpMul:hpMul||1,
-    stun:0, critPop:0};
+    stun:0, critPop:0, sh:0, shMax:0, wardT:1.2};
   enemies.push(e);
   if(kind==='king'){
     // boss sting: the whole beach goes quiet for a beat
@@ -2992,9 +3174,11 @@ function startWave(i){
     flash(.34,.4); addShake(.25); sfx.horn(); }
 }
 const FOENM={crab:'crabs',hermit:'hermits',gull:'gulls',shell:'SHELLBACKS',worm:'WORMS',king:'KING CRAB',
-  jelly:'JELLIES',medic:'MEDICS',spitter:'SPITTERS',brood:'BROODMOTHERS',hopper:'SANDHOPPERS'};
+  jelly:'JELLIES',medic:'MEDICS',spitter:'SPITTERS',brood:'BROODMOTHERS',hopper:'SANDHOPPERS',
+  squid:'INKSQUIDS',leech:'LEECHES',warden:'WARDENS'};
 const FOECOL={crab:'#f0503c',hermit:'#ff9d3c',gull:'#eef4f8',shell:'#8fb6cf',worm:'#e8b877',king:'#ff3b28',
-  jelly:'#ff86e0',medic:'#7ef0cf',spitter:'#9bd94a',brood:'#b07cf0',hopper:'#ffe27a'};
+  jelly:'#ff86e0',medic:'#7ef0cf',spitter:'#9bd94a',brood:'#b07cf0',hopper:'#ffe27a',
+  squid:'#a184ff',leech:'#ff5fa2',warden:'#ff9db4'};
 function currentWave(i){ return endless?genWave(i):LEVELS[levelIdx].waves[i]; }
 function waveTally(i){
   const seen={};
@@ -3118,6 +3302,28 @@ function damageEnemy(e,dmg,src){
   if(e.def.armor) dmg*=1-e.def.armor*(ARMOR_RES[src]===undefined?.7:ARMOR_RES[src]);
   if(e.burrowed>0) dmg*=.3;
   if(src==='beam') e.burn=.3;
+  // R18 WARDEN SHIELD: absorbed damage does not touch HP at all — a shielded pack
+  // needs burst damage, so drip guns stop working on it.
+  if(e.sh>0){
+    const abs=Math.min(e.sh,dmg);
+    e.sh-=abs; dmg-=abs;
+    burst(e.x,airOf(e)?e.y+.4:1.2,e.z,{n:3,colors:[0x9fe8ff,0xffffff],spd:2.6,life:.28,size:2,upY:1});
+    tone(1750,.045,'sine',.03,-700);
+    if(abs>=dmg){
+      floatText('BLOCK',e.x,airOf(e)?e.y+1.5:1.9,e.z,'#9fe8ff',.75);
+      if(e.sh<=0){
+        burst(e.x,1.2,e.z,{n:12,colors:[0x9fe8ff,0xffffff,0xd8fbff],spd:3.6,life:.45,size:2.4,upY:1.6});
+        ring(e.x,e.z,e.def.r*2.4,.4,0x9fe8ff);
+        floatText('SHIELD DOWN',e.x,2.3,e.z,'#bff2ff',.8);
+        tone(300,.16,'sine',.04,900);
+      }
+      if(dmg<=0){
+        if(!e.bar) e.bar=barGet();
+        barSet(e.bar, e.hp/e.maxHp, 0x9fe8ff);
+        return;
+      }
+    }
+  }
   // CRAB CRACKER perk: a slice of every hit lands double, with its own feedback
   if(P.crit&&Math.random()<P.crit){ dmg*=2.2; e.critPop=.45;
     floatText(Math.round(dmg)+'!',e.x,airOf(e)?e.y+1.9:2.3,e.z,'#ffe28a',.85);
@@ -3232,6 +3438,7 @@ function updateEnemies(dt){
       if(e.shadow){ e.shadow.material.opacity*=.9; }
       if(e.deadT>.42){
         scene.remove(e.mesh); if(e.shadow) scene.remove(e.shadow);
+        if(e.bub){ scene.remove(e.bub); e.bub=null; }
         if(e.bar) barRelease(e.bar);
         enemies.splice(i,1);
       }
@@ -3306,10 +3513,44 @@ function updateEnemies(dt){
         ud.healRing.material.opacity=.18+e.pulse*.65;
       }
     }
+    // R18 WARDEN: a coral totem that raises a shield bubble over the pack instead
+    // of charging. Killing it first is worth more than any single kill.
+    if(e.def.ward){
+      e.wardT-=dt;
+      if(e.wardT<=0){
+        e.wardT=e.def.ward.rate;
+        let n=0;
+        for(const o of enemies){
+          if(o.dead||o===e) continue;
+          if(Math.hypot(o.x-e.x,o.z-e.z)>e.def.ward.range) continue;
+          const amt=Math.round(e.def.ward.sh*(1+ (endless?waveIdx*.06:levelIdx*.03)));
+          o.sh=Math.min(amt,o.sh+amt); o.shMax=Math.max(o.shMax,amt);
+          n++;
+          burst(o.x,1.4,o.z,{n:4,colors:[0x8ff0ff,0xffffff,0xd8fbff],spd:1.2,life:.7,size:2.2,grav:-1.2,drag:2.4});
+          if(o.bar) barSet(o.bar, o.hp/o.maxHp, 0x9fe8ff);
+        }
+        if(n){
+          e.pulse=1;
+          ring(e.x,e.z,e.def.ward.range,.8,0x8ff0ff);
+          floatText('WARDED',e.x,2.9,e.z,'#9fe8ff',.85);
+          tone(760,.14,'sine',.03,1500); tone(1140,.18,'sine',.022,1900);
+        }
+      }
+      e.pulse=Math.max(0,(e.pulse||0)-dt*1.6);
+      const ud2=e.mesh.userData;
+      if(ud2.orb){
+        ud2.orb.scale.setScalar(1+e.pulse*.75+Math.sin(tGlob*3+e.phase)*.06);
+        ud2.orb.material.emissiveIntensity=1.0+e.pulse*2.2;
+        ud2.orb.position.y=2.05+Math.sin(tGlob*2+e.phase)*.12;
+        ud2.halo.scale.setScalar(1+(1-e.pulse)*1.4);
+        ud2.halo.material.opacity=.18+e.pulse*.55;
+      }
+    }
     if(dazed){ /* washed back: no walking, no biting */ }
     else if(blockB){
       e.atkT-=dt;
       if(e.atkT<=0){ e.atkT=1.0; e.wob=1; damageBuilding(blockB,e.def.dmg);
+        if(e.def.steal) stealShells(e,Math.round(e.def.steal*.35));
         tone(320,.05,'square',.035,-120);
         const dx=blockB.pos.x-e.x, dz=blockB.pos.z-e.z, dl=Math.hypot(dx,dz)||1;
         e.x+=dx/dl*.05; e.z+=dz/dl*.05;
@@ -3317,12 +3558,30 @@ function updateEnemies(dt){
     } else if(distC<CASTLE_ATK){
       e.atkT-=dt;
       if(e.atkT<=0){ e.atkT=1.0; e.wob=1;
-        damageCastle(e.def.dmg, e.x*.9, e.z*.9); }
+        damageCastle(e.def.dmg, e.x*.9, e.z*.9);
+        if(e.def.steal) stealShells(e,e.def.steal); }
     } else {
       // R13 BOMBARDIER: it stops outside your guns and lobs acid at the nearest
       // tower. It only walks when nothing is in range, so a wall of guns gets shot
       // apart from a distance unless you send something in to close the gap.
       let halt=false;
+      // R18 INKSQUID: same stand-off shape as the spitter, but the payload switches
+      // the tower OFF instead of hurting it.
+      if(e.def.ink){
+        const R=e.def.ink.range; let tgt=null,bd=1e9;
+        for(const b of buildings){ if(b.dead||b.ink>0||b.type==='wall'||b.type==='trap') continue;
+          const d=Math.hypot(b.pos.x-e.x,b.pos.z-e.z); if(d<R&&d<bd){ bd=d; tgt=b; } }
+        if(tgt){
+          halt=true;
+          const ta=Math.atan2(tgt.pos.x-e.x,tgt.pos.z-e.z);
+          let da=ta-Math.atan2(Math.sin(e.mesh.rotation.y),Math.cos(e.mesh.rotation.y));
+          while(da>Math.PI)da-=6.283; while(da<-Math.PI)da+=6.283;
+          e.mesh.rotation.y+=da*Math.min(1,dt*6);
+          e.atkT-=dt;
+          if(e.mesh.userData.sac) e.mesh.userData.sac.scale.setScalar(1+Math.max(0,1-e.atkT*1.6)*.8);
+          if(e.atkT<=0){ e.atkT=e.def.ink.rate; e.wob=1; fireInk(e,tgt); }
+        }
+      }
       if(e.def.spit){
         const R=e.def.spit.range; let tgt=null,bd=1e9;
         for(const b of buildings){ if(b.dead) continue;
@@ -3402,6 +3661,32 @@ function updateEnemies(dt){
         u.segs[s].position.z=-s*.52;
         u.segs[s].scale.y=.9+w*.06;
       }
+    } else if(e.def.ink){
+      // squid: jet-propelled hover — the mantle squeezes, the tentacles stream back
+      e.mesh.rotation.y=Math.atan2(-e.x,-e.z);
+      e.y=.55+Math.sin(e.phase*1.8)*.22;
+      e.mesh.position.y=e.y;
+      const squeeze=1+Math.sin(e.phase*3.4)*.14;
+      u.body.scale.set(squeeze,1.45/squeeze,squeeze);
+      u.mantle.scale.set(squeeze,1,squeeze);
+      if(u.fins) for(let f=0;f<u.fins.length;f++) u.fins[f].rotation.z=(f?1:-1)*(.35+Math.sin(e.phase*3.4)*.3);
+      if(u.tents) for(let t=0;t<u.tents.length;t++)
+        u.tents[t].rotation.x=Math.sin(e.phase*2.2+t*.9)*.35-.35;
+      if(Math.random()<dt*5) burst(e.x,e.y+.3,e.z,{n:1,colors:[0x7a5fd0,0x2a1a5e],spd:.4,life:.6,size:2,grav:-.7,drag:2.4});
+    } else if(e.def.steal){
+      // leech: it slithers — the body ripples side to side and the mouth opens wide
+      e.mesh.rotation.y=Math.atan2(-e.x,-e.z)+Math.sin(e.phase*3)*.22;
+      e.mesh.position.y=bob*.5;
+      const rip=Math.sin(e.phase*4);
+      u.body.scale.set(1.05+rip*.10,.78-rip*.06,1.55+rip*.08);
+      u.body.rotation.z=rip*.14;
+      if(u.mouth) u.mouth.scale.setScalar(1+Math.sin(e.phase*4+1)*.22);
+      if(u.gut) u.gut.material.emissiveIntensity=.7+Math.abs(Math.sin(e.phase*2.6))*.9;
+      if(Math.random()<dt*7) burst(e.x,.35,e.z,{n:1,colors:[0x4a3a66,0xff5fa2],spd:.5,life:.5,size:2,grav:1.5,drag:3});
+    } else if(e.def.ward){
+      e.mesh.rotation.y+=dt*.9;
+      e.mesh.position.y=bob*.35;
+      if(u.arms) for(let a=0;a<u.arms.length;a++) u.arms[a].rotation.z=(a?1:-1)*(1.0+Math.sin(e.phase*2+a)*.2);
     } else {
       e.mesh.position.y=bob;
       e.mesh.rotation.y=Math.atan2(-e.x,-e.z);
@@ -3423,6 +3708,27 @@ function updateEnemies(dt){
       if(icy&&Math.random()<dt*9) burst(e.x,.55,e.z,{n:1,colors:[0xbdf2ff,0xffffff],spd:.6,life:.5,size:2,grav:1,drag:3});
       if(hot&&Math.random()<dt*14) burst(e.x,1.0,e.z,{n:1,colors:[0xffb03c,0x6b4a25],spd:.9,life:.6,size:2.4,grav:-1.4,drag:2.6});
     }
+    // R18: grounded contact shadow follows the foe and hides while it is underground
+    if(e.shadow&&!e.def.fly&&!e.def.float){
+      e.shadow.position.set(e.x,.045,e.z);
+      const under=e.burrowed>0;
+      e.shadow.material.opacity=under?0:.20;
+      e.shadow.scale.setScalar(e.scale*(e.def.r*1.1));
+    }
+    // R18 WARDEN SHIELD BUBBLE: a translucent shell of water around a shielded foe
+    if(e.sh>0){
+      if(!e.bub){
+        e.bub=new THREE.Mesh(SPH(1,14,12),new THREE.MeshBasicMaterial({color:0x9fe8ff,
+          transparent:true, opacity:.22, depthWrite:false, side:THREE.DoubleSide}));
+        e.bub.renderOrder=4; scene.add(e.bub);
+      }
+      const f=clamp(e.sh/Math.max(1,e.shMax),.15,1);
+      const br=e.def.r*e.scale*1.55;
+      e.bub.visible=true;
+      e.bub.position.set(e.x,(e.def.fly||e.def.float)?e.y+.4:1.0*e.scale,e.z);
+      e.bub.scale.setScalar(br*(1+Math.sin(tGlob*4+e.phase)*.03));
+      e.bub.material.opacity=.13+f*.20;
+    } else if(e.bub){ e.bub.visible=false; }
     // hp bar + occlusion marker
     if(e.bar){
       e.bar.g.position.set(e.x, (e.def.fly||e.def.float)?e.y+1.5:1.9*e.scale, e.z);
@@ -3532,7 +3838,26 @@ function updateBuildings(dt){
         }
       }
     }
-    if(b.type==='sun'){
+    // R18 INK JAM: an inked gun cannot fire at all. The tower sags, ink drips off
+    // it and a countdown ring shows how long is left.
+    if(b.ink>0){
+      const was=b.ink;
+      b.ink=Math.max(0,b.ink-dt);
+      b.group.rotation.z=Math.sin(tGlob*7)*.05*Math.min(1,b.ink);
+      b.group.position.y=(b.group.userData.baseY||0)-Math.min(.16,b.ink*.04);
+      if(Math.random()<dt*16) burst(b.pos.x+(Math.random()-.5)*.7,.6+Math.random()*.9,
+        b.pos.z+(Math.random()-.5)*.7,{n:1,colors:[0x2a1445,0x6a2fd0],spd:.3,life:.6,size:2.4,grav:3.2,drag:2.2});
+      if(b.type==='sun'){ const ud=b.group.userData;
+        ud.beam.visible=ud.beamCore.visible=false; ud.spot.material.opacity*=.7; }
+      if(was>0&&b.ink<=0){
+        b.group.rotation.z=0; b.group.position.y=b.group.userData.baseY||0;
+        burst(b.pos.x,1.2,b.pos.z,{n:10,colors:[0xc8a4ff,0xffffff],spd:2.6,life:.5,size:2.4,upY:1.6});
+        floatText('CLEAR',b.pos.x,2.2,b.pos.z,'#c8a4ff',.85);
+        tone(600,.14,'sine',.04,1200);
+      }
+    }
+    if(b.ink>0){ /* jammed: no fire this frame */ }
+    else if(b.type==='sun'){
       const S=tStats(b), ud=b.group.userData;
       let tgt=null,best=-1;
       for(const e of enemies){
@@ -3579,7 +3904,7 @@ function updateBuildings(dt){
         ud.glass.material.emissiveIntensity=.3+b.heat*.6;
       }
     }
-    if(b.type==='bucket'||b.type==='ball'){
+    else if(b.type==='bucket'||b.type==='ball'){
       b.cd-=dt;
       const S=tStats(b);
       // target: enemy closest to the castle (most progress)
@@ -3723,6 +4048,7 @@ function updateProjectiles(dt){
     }
   }
   updateGoos(dt);
+  updateInk(dt);
 }
 // ---- R13: BOMBARDIER acid ---- a tiny pooled lob that hurts TOWERS, so the
 // defence has something to lose. Pooled: no allocation after the first few.
@@ -3763,6 +4089,68 @@ function updateGoos(dt){
   }
 }
 function clearGoos(){ for(const g of gooPool){ g.on=false; g.mesh.visible=false; } }
+// ---- R18: INK ---- a pooled jet that lands on a tower and JAMS it for a few
+// seconds. Nothing in the game could switch a gun off before this, so an inked
+// defence reads as a real new threat instead of a bigger number.
+const INK_MAT=new THREE.MeshStandardMaterial({color:0x2a1445, roughness:.25,
+  emissive:0x6a2fd0, emissiveIntensity:.75});
+const inkPool=[];
+function inkBlobMesh(){
+  const m=new THREE.Mesh(SPH(.3,10,8),INK_MAT);
+  m.renderOrder=3; scene.add(m); return m;
+}
+function fireInk(e,b){
+  let g=inkPool.find(o=>!o.on);
+  if(!g){ g={on:false,mesh:null}; g.mesh=inkBlobMesh(); inkPool.push(g); }
+  g.on=true; g.t=0; g.b=b; g.x0=e.x; g.z0=e.z; g.y0=1.7;
+  g.mesh.visible=true; g.mesh.position.set(e.x,1.7,e.z);
+  burst(e.x,1.7,e.z,{n:8,colors:[0x2a1445,0x6a2fd0,0x12081f],spd:2.8,life:.4,size:2.6,upY:1.4});
+  tone(260,.16,'sawtooth',.05,-180); sfx.squeak();
+  if(e.mesh.userData.sac) e.mesh.userData.sac.scale.setScalar(1);
+  floatText('INK!',e.x,2.6,e.z,'#c8a4ff',.85);
+}
+function clearInk(){ for(const g of inkPool){ g.on=false; g.mesh.visible=false; } }
+function updateInk(dt){
+  for(const g of inkPool){
+    if(!g.on) continue;
+    if(!g.b||g.b.dead){ g.on=false; g.mesh.visible=false; continue; }
+    g.t+=dt/.75; const f=Math.min(1,g.t);
+    g.mesh.position.x=lerp(g.x0,g.b.pos.x,f);
+    g.mesh.position.z=lerp(g.z0,g.b.pos.z,f);
+    g.mesh.position.y=g.y0+(1.2-g.y0)*f+Math.sin(f*Math.PI)*3.2;
+    g.mesh.rotation.z+=dt*7;
+    if(Math.random()<dt*45) burst(g.mesh.position.x,g.mesh.position.y,g.mesh.position.z,
+      {n:1,colors:[0x2a1445,0x6a2fd0],spd:.5,life:.4,size:2.2,grav:1.6,drag:3});
+    if(f>=1){
+      g.on=false; g.mesh.visible=false;
+      inkTower(g.b);
+    }
+  }
+}
+function inkTower(b){
+  if(b.dead) return;
+  b.ink=b.type==='para'?b.ink:b.ink; // keep any leftover
+  b.ink=(b.ink||0)+ (FOES.squid?FOES.squid.ink.dur:5);
+  b.ink=Math.min(b.ink,9);
+  burst(b.pos.x,1.2,b.pos.z,{n:18,colors:[0x2a1445,0x6a2fd0,0x12081f],spd:4,life:.7,size:3,upY:2.2});
+  ring(b.pos.x,b.pos.z,2.4,.5,0x6a2fd0);
+  decal(b.pos.x,b.pos.z,1.3,6,0x2a1445);
+  floatText('JAMMED',b.pos.x,2.4,b.pos.z,'#c8a4ff',1.0);
+  addShake(.12); noiseHit(.1,.1,420); tone(120,.3,'sawtooth',.06,60);
+}
+// R18 LEECH: every bite drinks shells out of the purse, so letting one through
+// hurts your whole run and not just the castle.
+function stealShells(e,amount){
+  const take=Math.min(Math.floor(shells),amount);
+  if(take<=0){ floatText('EMPTY',e.x,2.0,e.z,'#cfd8dc',.75); return; }
+  shells-=take; updateHUD();
+  burst(e.x,1.4,e.z,{n:12,colors:[0xff5fa2,0xffd94e,0xffffff],spd:3.4,life:.5,size:2.6,upY:2});
+  floatText('-'+take+' SHELLS',e.x,2.4,e.z,'#ff7ab0',1.05);
+  ring(e.x,e.z,2.0,.4,0xff5fa2);
+  tone(520,.2,'sawtooth',.05,180); sfx.hurt();
+  addShake(.1);
+  if(take>=10) toast('LEECH DRANK <b>'+take+'</b> SHELLS');
+}
 function splashAway(p){
   burst(p.mesh.position.x,p.mesh.position.y,p.mesh.position.z,{n:4,colors:WATERC,spd:2,life:.3,size:1.8});
   scene.remove(p.mesh); projectiles.splice(i_del(p),1);
@@ -3797,7 +4185,7 @@ function placeSelected(){
     charges:T.charges||0,
     hp:Math.round(T.hp*(P.towerHp||1)),maxHp:Math.round(T.hp*(P.towerHp||1)),lvl:1,invested:cst,cd:.35,flash:0,recoil:0,dead:false,deadT:0,pop:1,bar:null,
     phase:Math.random()*6.28};
-  g.userData.bid=buildings.length; bidMap.set(g.uuid,b);
+  g.userData.bid=buildings.length; g.userData.baseY=g.position.y; bidMap.set(g.uuid,b);
   buildings.push(b);
   burst(x,.35,z,{n:16,colors:SANDC,spd:3.8,life:.6,size:3,upY:2.6});
   burst(x,.2,z,{n:8,colors:[0xd9b578],spd:2.2,life:.9,size:4,grav:1.5,drag:3.5});
@@ -3918,8 +4306,12 @@ function updateHUD(){
     const shown=[OBJ[0],OBJ[1],OBJ[3]];
     for(const o of shown){
       const done=o.ok(), lost=o.dead();
+      // banked (progress goals, or the run is over) -> green; merely on track -> amber
+      const prog=(o.id==='early'||o.id==='streak');
+      const banked=done&&(prog||gameOver);
       const extra=o.id==='early'?' &middot; '+earlyCalls+'/3 called':(o.id==='gold'?' &middot; '+pct+'%':'');
-      mh+='<div class="mchip obj '+(done?'done':(lost?'bad':''))+'">'+(done?'&#10003; ':'')+o.n+
+      mh+='<div class="mchip obj '+(banked?'done':(lost?'bad':(done?'hold':'')))+'">'+
+          (banked?'&#10003; ':(done&&!prog?'&#9670; ':''))+o.n+
           '<span class="od">'+o.d+extra+'</span></div>';
     }
   }
@@ -3992,7 +4384,10 @@ function buildLevelGrid(){
   { const mp=$('menuprog');
     if(mp) mp.innerHTML = save.runs
       ? '&#9733; '+tot+' / '+(LEVELS.length*3)+' beach stars &nbsp;&middot;&nbsp; '+allScore.toLocaleString()+' pts &nbsp;&middot;&nbsp; next beach '+(Math.min(LEVELS.length,save.stars.filter(s=>s>0).length+1))
-      : '17 beaches &nbsp;&middot;&nbsp; 11 foe kinds &nbsp;&middot;&nbsp; 6 towers &nbsp;&middot;&nbsp; 5 bonus goals each'; }
+      : LEVELS.length+' beaches &nbsp;&middot;&nbsp; '+Object.keys(FOES).length+' foe kinds &nbsp;&middot;&nbsp; 6 towers &nbsp;&middot;&nbsp; 5 bonus goals each'; }
+  { const nf=$('nfoe'), nb=$('nbeach');
+    if(nf) nf.textContent=['','','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen','Twenty'][Object.keys(FOES).length]||Object.keys(FOES).length;
+    if(nb) nb.textContent=LEVELS.length; }
   LEVELS.forEach((lv,i)=>{
     const d=document.createElement('div');
     const un=unlocked(i);
@@ -4022,7 +4417,8 @@ function showGame(){ ['menu','levels','pause','end','draft'].forEach(o=>$(o).cla
 
 // ============ LEVEL FLOW ============
 function clearEntities(){
-  for(const e of enemies){ scene.remove(e.mesh); if(e.shadow) scene.remove(e.shadow); if(e.bar) barRelease(e.bar); if(e.mark){e.mark.on=false;e.mark.s.visible=false;} }
+  for(const e of enemies){ scene.remove(e.mesh); if(e.shadow) scene.remove(e.shadow); if(e.bub) scene.remove(e.bub); if(e.bar) barRelease(e.bar); if(e.mark){e.mark.on=false;e.mark.s.visible=false;} }
+  clearInk(); clearGoos();
   for(const b of buildings){ scene.remove(b.group); if(b.bar) barRelease(b.bar); bidMap.delete(b.group.uuid); }
   for(const p of projectiles){ scene.remove(p.mesh); if(p.shadow) scene.remove(p.shadow); if(p.mark) killMarker(p.mark); }
   enemies=[]; buildings=[]; projectiles=[];
@@ -4292,9 +4688,11 @@ function updateMenuCamera(dt){
   // R17: at d=29 the island was cropped by the bottom of the frame and the castle
   // sat behind the PLAY button. Pulled back and lifted less, the whole beach reads
   // as a poster image under the type instead of a sliver.
-  setViewOff(-24,-152);
+  // R18: at d=34 the near shore was still cut off by the bottom edge — the poster
+  // had no beach on it. Pulled back and lifted so the whole island fits.
+  setViewOff(-20,-116);
   const a=-0.45+Math.sin(tGlob*.075)*0.26;
-  const d=34, el=.50;
+  const d=42, el=.50;
   camera.position.set(Math.sin(a)*Math.cos(el)*d, Math.sin(el)*d+2.4, Math.cos(a)*Math.cos(el)*d);
   camera.lookAt(0,1.6,0);
 }
@@ -4476,7 +4874,7 @@ function loop(now){
         updateWaves(gdt);
         updateEnemies(gdt);
         updateBuildings(gdt);
-        updateProjectiles(gdt);
+        updateProjectiles(gdt); updateInk(gdt);
       } else {
         endDelay-=gdt;
         updateEnemies(gdt); updateProjectiles(gdt); updateBuildings(gdt);
