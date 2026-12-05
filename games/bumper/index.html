@@ -123,6 +123,15 @@
     display:none;animation:hazpop .3s cubic-bezier(.2,1.7,.4,1)}
   #surgeChip.on{display:block;animation:surgePulse .5s ease-in-out infinite alternate}
   @keyframes surgePulse{from{transform:rotate(1.8deg) scale(1)}to{transform:rotate(1.8deg) scale(1.05)}}
+  /* ROUND 23: the HOT SEAT goal sticker, one rung further down the left column */
+  #seatChip{position:absolute;left:16px;top:318px;padding:5px 12px 6px;transform:rotate(-1.4deg);
+    background:linear-gradient(180deg,#ffe0ee,#ff9cc4);border:3.5px solid #2b2118;border-radius:12px;
+    box-shadow:0 4px 0 #b22a63;font-size:10px;font-weight:900;letter-spacing:1.2px;text-transform:uppercase;
+    display:none;animation:hazpop .3s cubic-bezier(.2,1.7,.4,1)}
+  #seatChip.on{display:block;animation:hazpop .3s cubic-bezier(.2,1.7,.4,1),seatThrob .7s ease-in-out .3s infinite alternate}
+  @keyframes seatThrob{from{transform:rotate(-1.4deg) scale(1)}to{transform:rotate(-1.4deg) scale(1.045)}}
+  #seatChip b{color:#a8175a;font-size:13px}
+  #seatChip .val{color:#7c1140}
   #surgeChip b{color:#0f5f80;font-size:13px}
   #surgeChip .val{color:#134e66;font-weight:800;letter-spacing:.6px}
 
@@ -473,8 +482,8 @@
   .pbtn.pri{background:#ffc72e;box-shadow:0 4px 0 #b98806}
 
   /* ---------- cup select ---------- */
-  #modeRow{display:flex;gap:8px;justify-content:center;margin-top:14px}
-  .mode{flex:1;max-width:190px;cursor:pointer;text-align:left;padding:6px 11px 7px;border-radius:12px;
+  #modeRow{display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+  .mode{flex:1;min-width:126px;max-width:190px;cursor:pointer;text-align:left;padding:6px 11px 7px;border-radius:12px;
     background:linear-gradient(180deg,#fffdf6,#ffeecd);border:3.5px solid #2b2118;box-shadow:0 4px 0 rgba(43,33,24,.35);
     transition:transform .1s}
   .mode:hover{transform:translateY(-2px)}
@@ -531,6 +540,7 @@
   <div id="bountyChip">👑 bounty <b>—</b></div>
   <div id="potChip">💣 hot potato</div>
   <div id="surgeChip">🌊 surf incoming</div>
+  <div id="seatChip">🪑 hot seat</div>
   <div id="starBox" class="panel"><span class="ic">★</span><b id="starTxt">0</b> / <span id="starTot">12</span></div>
   <div id="hazBox" class="panel">
     <div class="hzt">on the floor</div>
@@ -541,6 +551,8 @@
     <div class="haz" id="hazPad">launch pads</div>
     <div class="haz" id="hazFan">gust fans</div>
     <div class="haz" id="hazCrack">weak planks</div>
+    <div class="haz" id="hazGull">🐦 seagull — dodge the dive</div>
+    <div class="haz" id="hazCrab">🦀 pinch — ram him hard</div>
   </div>
   <div id="topBar"></div>
   <div id="botBar">
@@ -584,6 +596,7 @@
     <div id="modeRow">
       <div class="mode sel" data-m="brawl"><b>brawl</b><span>best of 5 · last car rolling</span></div>
       <div class="mode" data-m="attack"><b>score attack</b><span>60 s · knockouts · 3 lives</span></div>
+      <div class="mode" data-m="hotseat"><b>hot seat</b><span>hold the hopping cushion 10 s</span></div>
     </div>
     <div id="cupLabel" style="margin-top:10px;font-size:9.5px;font-weight:900;letter-spacing:2px;text-transform:uppercase;opacity:.65">pick a cup</div>
     <div id="cups"></div>
@@ -646,7 +659,11 @@ const CUPS = [
   { name:'GALE DOCK', sub:'5 toys · fans · planks · surf', radii:[9.8,9.2,8.7,8.2,7.8], haz:[3,4,5,5,6], ai:1.3, sinkAt:21, nCars:5, potFrom:1, surgeFrom:1, starHint:'five cars, one floor' },
   /* 7th cup (round 18): the storm cup — five toys, surf from the whistle and
      the bomb every round. The loudest, meanest floor in the playset. */
-  { name:'TSUNAMI TOYBOX', sub:'5 toys · surf + bomb nonstop', radii:[9.6,9.0,8.5,8.0,7.5], haz:[3,4,5,6,6], ai:1.46, sinkAt:20, nCars:5, potFrom:1, surgeFrom:1, starHint:'surf and bomb, all five rounds' }
+  { name:'TSUNAMI TOYBOX', sub:'5 toys · surf + bomb nonstop', radii:[9.6,9.0,8.5,8.0,7.5], haz:[3,4,5,6,6], ai:1.46, sinkAt:20, nCars:5, potFrom:1, surgeFrom:1, starHint:'surf and bomb, all five rounds' },
+  /* 8th cup (round 23): the beach fights back. Round 1 puts a SEAGULL over the
+     plate, round 2 puts PINCH the crab on the mat, and round 3 runs both plus
+     everything else. Two living things that pick on you, not just furniture. */
+  { name:'SEAGULL SHORE', sub:'gulls · pinch the crab · 5 toys', radii:[9.8,9.2,8.6,8.1,7.6], haz:[4,5,7,8,8], ai:1.36, sinkAt:21, nCars:5, potFrom:2, surgeFrom:2, starHint:'a gull from round 1, the crab from round 2' }
 ];
 let cupIdx = 0;
 let ROUND_R = CUPS[0].radii.slice();
@@ -2642,6 +2659,318 @@ function updateCracks(dt, r) {
   }
 }
 
+/* ================== ROUND 23 — NEW ENEMIES: SEAGULL + CRAB ==================
+   Everything before this round was furniture: a bar spins, a fan blows, oil is
+   slippery, and none of it ever looked back at you. Two things on this floor
+   DO look at you.
+
+   SEAGULL — a toy gull circles above the plate. It picks a victim, hovers over
+   them for a beat (shadow tightens, "SQUAWK!"), then drop-kicks them out of the
+   sky. You cannot block it, only read it and move.
+   CRAB — PINCH, a fat toy crab that scuttles across the mat pinching anything
+   that gets close. Hit it hard and it flips over and gives up for a moment.  */
+
+/* ---------- SEAGULL ---------- */
+/* ROUND 23 tuning: at 8.4 units up a gull is a white smear far from its own
+   shadow and the top-down camera reads it as a scrap of paper. 5.6 keeps it
+   clearly airborne but close enough to the floor that the shadow sells it, and
+   the whole bird is scaled up 25% so it reads at a glance. */
+const GULL_Y = 5.6, GULL_DIVE = 25, GULL_AIM = 1.25;
+const gulls = [];
+function buildGull() {
+  const g = new THREE.Group();
+  const white = plastic(0xfffaf0, .34), grey = plastic(0xc9d4e0, .38), orange = plastic(0xffa62e, .28);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 18, 12), white);
+  body.scale.set(1, .92, 1.55); body.castShadow = true; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.33, 16, 12), white);
+  head.position.set(0, 0.34, 0.62); head.castShadow = true; g.add(head);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.72, 10), orange);
+  beak.rotation.x = Math.PI/2; beak.position.set(0, 0.3, 1.1); g.add(beak);
+  /* a dark cap over the head: white-on-pale-mat was the hardest silhouette in
+     the game to read from above */
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.345, 16, 10, 0, 6.2832, 0, 1.25), plastic(0x59636f, .4));
+  cap.position.copy(head.position); cap.castShadow = true; g.add(cap);
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), plastic(0x2b2118, .4));
+    eye.position.set(sx*0.17, 0.42, 0.85); g.add(eye);
+  }
+  const tail = new THREE.Mesh(new RoundedBoxGeometry(0.5, 0.08, 0.5, 2, 0.03), grey);
+  tail.position.set(0, 0.06, -0.78); tail.rotation.x = -0.25; g.add(tail);
+  const wings = [];
+  for (const sx of [-1, 1]) {
+    const arm = new THREE.Group(); arm.position.set(sx*0.34, 0.18, 0.05); g.add(arm);
+    const w = new THREE.Mesh(new RoundedBoxGeometry(1.5, 0.09, 0.62, 2, 0.04), white);
+    w.position.set(sx*0.78, 0, -0.04); w.castShadow = true; arm.add(w);
+    const tip = new THREE.Mesh(new RoundedBoxGeometry(0.44, 0.08, 0.5, 2, 0.03), grey);
+    tip.position.set(sx*1.6, 0, -0.08); arm.add(tip);
+    wings.push(arm);
+  }
+  /* the floor tell: a soft dark blob that tightens while it aims */
+  const shd = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ map: shadeTex, transparent: true, depthWrite: false, opacity: 0.4 }));
+  shd.rotation.x = -Math.PI/2; shd.renderOrder = 1; hazGroup.add(shd);
+  g.scale.setScalar(1.3);
+  return { g, wings, shd };
+}
+function buildGulls(r, n) {
+  killGulls();
+  for (let i = 0; i < n; i++) {
+    const parts = buildGull();
+    hazGroup.add(parts.g);
+    gulls.push(Object.assign(parts, { x: 0, y: GULL_Y, z: 0, vx: 0, vy: 0, vz: 0,
+      a: rnd(0, 6.28), orbit: r*0.7, st: 'circle', t: rnd(1.4, 3.4), tgt: null,
+      flap: rnd(0, 6.28), dx: 0, dz: 1, cd: 0 }));
+  }
+}
+function killGulls() {
+  for (const g of gulls) { hazGroup.remove(g.g); hazGroup.remove(g.shd); }
+  gulls.length = 0;
+}
+function gullHit(g, c) {
+  /* the kick: mostly outward from the middle so it shoves you toward the lip
+     rather than teleporting you across the plate */
+  const dc = Math.hypot(c.x, c.z) || 1, nx = c.x/dc, nz = c.z/dc;
+  const pw = (c.pow.big > 0 ? 0.55 : 1) * (c.shield > 0 ? 0.6 : 1);
+  c.vx += nx*11.5*pw + g.dx*4.5*pw; c.vz += nz*11.5*pw + g.dz*4.5*pw;
+  c.vy = Math.max(c.vy, 4.6); c.y = Math.max(c.y, 0.1);
+  c.spin += rnd(-3.2, 3.2); c.sq = 0.62; c.sqv = 0; c.hitFlash = Math.max(c.hitFlash, 0.9);
+  c.lastHit = null;
+  starBurst(c.x, 1.6, c.z, 7);
+  for (let i = 0; i < 14; i++) puffs.spawn({ x: c.x + rnd(-1, 1), y: rnd(.3, 1.5), z: c.z + rnd(-1, 1),
+    vx: rnd(-4, 4), vy: rnd(1.5, 5), vz: rnd(-4, 4), life: rnd(.5, 1.0), size: rnd(.3, .6),
+    r: 1, g: .99, b: .95, grav: -2.2, drag: 1.5 });
+  ringPulse(c.x, c.z, 0xffffff, 0.7, 3.4, 0.4, 0.06);
+  popText(c.x, 2.6, c.z, pick(['SQUAWK!', 'PECK!', 'GULL ATTACK!']), '#fff6e6', 38);
+  sfxWhoosh(1.1); sfxBonk(0.9);
+  shake = Math.min(1.2, shake + 0.3); hitStop = Math.max(hitStop, 0.03);
+  if (c === player) { crowdCheer(0.5); toast('a seagull kicked you!', 1.4); }
+}
+function updateGulls(dt, r) {
+  for (const g of gulls) {
+    g.cd = Math.max(0, g.cd - dt);
+    if (g.st === 'circle') {
+      g.a += dt*0.85;
+      const tx = Math.cos(g.a)*g.orbit, tz = Math.sin(g.a)*g.orbit;
+      g.x = lerp(g.x || tx, tx, 1 - Math.exp(-3*dt));
+      g.z = lerp(g.z || tz, tz, 1 - Math.exp(-3*dt));
+      g.y = lerp(g.y, GULL_Y, 1 - Math.exp(-2.4*dt));
+      g.flap += dt*7.5;
+      g.t -= dt;
+      g.shd.material.opacity = 0.26; g.shd.scale.setScalar(2.6);
+      if (g.t <= 0 && state === 'play') {
+        const alive = cars.filter(c => c.alive && !c.falling && c.y < 1.2);
+        if (alive.length) {
+          /* the player is picked slightly more often: a threat you can feel */
+          let tgt = null;
+          for (const c of alive) if (!tgt || (c === player ? 0.55 : 1) < (tgt === player ? 0.55 : 1)) tgt = c;
+          g.tgt = tgt; g.st = 'aim'; g.t = GULL_AIM;
+          sfxWhoosh(0.5);
+          if (tgt === player) toast('SEAGULL targeting you!', 1.2);
+        } else g.t = 2;
+      }
+    } else if (g.st === 'aim') {
+      const t = g.tgt;
+      if (!t || !t.alive || t.falling) { g.st = 'circle'; g.t = rnd(2, 4); g.tgt = null; }
+      else {
+        g.x = lerp(g.x, t.x, 1 - Math.exp(-5*dt));
+        g.z = lerp(g.z, t.z, 1 - Math.exp(-5*dt));
+        g.y = lerp(g.y, 5.4, 1 - Math.exp(-4*dt));
+        g.flap += dt*15;
+        const k = 1 - g.t/GULL_AIM;
+        g.shd.position.set(g.x, 0.06, g.z);
+        g.shd.scale.setScalar(lerp(2.6, 1.5, k));
+        g.shd.material.opacity = 0.2 + k*0.4 + 0.12*Math.sin(time*22);
+        if (Math.random() < dt*3) ringPulse(t.x, t.z, 0xffffff, 1.6, 0.6, 0.4, 0.06);
+        if (g.t <= 0) {
+          const dx = t.x - g.x, dz = t.z - g.z, d = Math.hypot(dx, dz) || 1;
+          g.dx = dx/d; g.dz = dz/d; g.st = 'dive'; g.t = 1.6;
+          sfxWhoosh(1.0);
+        }
+      }
+    } else if (g.st === 'dive') {
+      const sp = GULL_DIVE;
+      g.x += g.dx*sp*dt; g.z += g.dz*sp*dt;
+      g.y = lerp(g.y, 0.95, 1 - Math.exp(-7*dt));
+      g.flap += dt*3;
+      g.shd.position.set(g.x, 0.06, g.z);
+      g.shd.scale.setScalar(1.2); g.shd.material.opacity = 0.34;
+      if (Math.random() < dt*22) puffs.spawn({ x: g.x, y: g.y, z: g.z, vx: rnd(-1, 1), vy: rnd(-.5, .5),
+        vz: rnd(-1, 1), life: .3, size: .3, r: 1, g: 1, b: 1, grav: -1, drag: 2 });
+      let hit = false;
+      for (const c of cars) {
+        if (!c.alive || c.falling || c.y > 1.8) continue;
+        if (Math.hypot(c.x - g.x, c.z - g.z) < c.rad + 0.95) { gullHit(g, c); hit = true; break; }
+      }
+      if (ballOn && Math.hypot(ballX - g.x, ballZ - g.z) < BALL_R + 0.9) {
+        bvx += g.dx*11; bvz += g.dz*11; bvy = Math.max(bvy, 6); hit = true;
+      }
+      g.t -= dt;
+      if (hit || g.y <= 1.05 || g.t <= 0) { g.st = 'away'; g.t = 1.5; g.vy = 9; }
+    } else {                                            /* away: climb out */
+      g.y += (g.vy = lerp(g.vy, 7, 1 - Math.exp(-2*dt)))*dt;
+      g.x += g.dx*7*dt; g.z += g.dz*7*dt;
+      g.flap += dt*11;
+      g.shd.material.opacity = Math.max(0, g.shd.material.opacity - dt*1.4);
+      if (g.y > GULL_Y - 0.4 || Math.hypot(g.x, g.z) > r*1.1) {
+        g.a = Math.atan2(g.z, g.x); g.orbit = clamp(r*0.7, 3, r); g.st = 'circle';
+        g.t = rnd(2.2, 4.4); g.tgt = null;
+      }
+    }
+    g.g.position.set(g.x, g.y, g.z);
+    /* face the way it is going */
+    const fx = g.st === 'circle' ? -Math.sin(g.a) : g.dx, fz = g.st === 'circle' ? Math.cos(g.a) : g.dz;
+    g.g.rotation.set(g.st === 'dive' ? 0.5 : 0, Math.atan2(fx, fz), 0);
+    const fl = Math.sin(g.flap)* (g.st === 'dive' ? 0.18 : 0.62);
+    g.wings[0].rotation.z = -fl; g.wings[1].rotation.z = fl;
+  }
+}
+
+/* ---------- PINCH THE CRAB ---------- */
+const crabs = [];
+function buildCrab() {
+  const g = new THREE.Group();
+  const shellM = plastic(0xff5a3d, .22), cream = plastic(0xfff1dc, .34), dark = plastic(0x2b2118, .45);
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.95, 22, 14), shellM);
+  shell.scale.set(1.24, 0.6, 1.02); shell.position.y = 0.72; shell.castShadow = shell.receiveShadow = true;
+  g.add(shell);
+  /* an inked rim under the shell: from the high camera the crab was a red
+     lozenge, and the dark line is what gives it an edge to read */
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.06, 0.13, 8, 26), plastic(0x8f2412, .45));
+  rim.rotation.x = Math.PI/2; rim.position.y = 0.5; rim.scale.set(1.24, 1.02, 1); g.add(rim);
+  /* shell markings so it reads as a crab and not a tomato */
+  for (const sx of [-1, 1]) {
+    const spot = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), plastic(0xffe0b0, .4));
+    spot.position.set(sx*0.5, 1.2, -0.1); spot.scale.y = 0.5; g.add(spot);
+  }
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.11, 8, 24), cream);
+  band.rotation.x = Math.PI/2; band.position.y = 0.66; band.scale.set(1.2, 1, 1); g.add(band);
+  for (const sx of [-1, 1]) {
+    /* eye stalks */
+    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.5, 8), shellM);
+    stalk.position.set(sx*0.3, 1.2, 0.5); stalk.rotation.x = -0.3; g.add(stalk);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), cream);
+    eye.position.set(sx*0.3, 1.45, 0.6); eye.castShadow = true; g.add(eye);
+    const pup = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), dark);
+    pup.position.set(sx*0.3, 1.45, 0.75); g.add(pup);
+    /* claws: a fat two-part pincer */
+    const arm = new THREE.Group(); arm.position.set(sx*1.25, 0.66, 0.62); g.add(arm);
+    const claw = new THREE.Mesh(new THREE.SphereGeometry(0.52, 16, 12), shellM);
+    claw.scale.set(0.9, 0.74, 1.2); claw.position.set(sx*0.3, 0, 0.3); claw.castShadow = true; arm.add(claw);
+    const jaw = new THREE.Mesh(new RoundedBoxGeometry(0.3, 0.16, 0.62, 2, 0.06), cream);
+    jaw.position.set(sx*0.28, 0.16, 0.62); arm.add(jaw);
+    const jaw2 = jaw.clone(); jaw2.position.y = -0.14; arm.add(jaw2);
+    g.userData['jaw' + (sx > 0 ? 'R' : 'L')] = jaw;
+    g.userData['jaw' + (sx > 0 ? 'R' : 'L') + '2'] = jaw2;
+    /* four little legs */
+    for (let k = 0; k < 3; k++) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.05, 0.78, 6), shellM);
+      leg.position.set(sx*1.0, 0.32, -0.34 + k*0.42);
+      leg.rotation.z = sx*0.85; g.add(leg);
+    }
+  }
+  const shd = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ map: shadeTex, transparent: true, depthWrite: false, opacity: 0.4 }));
+  shd.rotation.x = -Math.PI/2; hazGroup.add(shd);
+  return { g, shd };
+}
+function buildCrabs(r, n) {
+  killCrabs();
+  for (let i = 0; i < n; i++) {
+    const p = buildCrab(); hazGroup.add(p.g);
+    crabs.push(Object.assign(p, { x: rnd(-1, 1)*r*0.4, z: rnd(-1, 1)*r*0.4, h: rnd(0, 6.28),
+      tx: 0, tz: 0, st: 'walk', t: rnd(1, 3), cd: 0, flip: 0, spd: 2.5, ph: rnd(0, 6.28) }));
+  }
+  for (const c of crabs) crabTo(c, 0, 0);
+}
+function killCrabs() { for (const c of crabs) { hazGroup.remove(c.g); hazGroup.remove(c.shd); } crabs.length = 0; }
+function crabTo(c, x, z) {
+  /* pick a new wandering target inside the plate */
+  for (let k = 0; k < 8; k++) {
+    const a = rnd(0, 6.28), rr = rnd(0, Math.max(1.5, ROUND_R*0.62));
+    const nx = Math.cos(a)*rr, nz = Math.sin(a)*rr;
+    if (Math.hypot(nx - c.x, nz - c.z) > 2.5) { c.tx = nx; c.tz = nz; return; }
+  }
+  c.tx = rnd(-2, 2); c.tz = rnd(-2, 2);
+}
+function updateCrabs(dt, r) {
+  for (const c of crabs) {
+    c.cd = Math.max(0, c.cd - dt);
+    c.ph += dt*9;
+    const vis = Math.hypot(c.x, c.z) < r + 0.6;
+    c.g.visible = vis; c.shd.visible = vis;
+    if (!vis) continue;
+    if (c.st === 'stun') {
+      c.t -= dt;
+      c.flip = lerp(c.flip, 1, 1 - Math.exp(-8*dt));
+      if (c.t <= 0) { c.st = 'walk'; c.flip = 0; crabTo(c, c.x, c.z); }
+    } else {
+      c.flip = lerp(c.flip, 0, 1 - Math.exp(-6*dt));
+      const dx = c.tx - c.x, dz = c.tz - c.z, d = Math.hypot(dx, dz);
+      if (d < 0.6) { c.t -= dt; if (c.t <= 0) { crabTo(c); c.t = rnd(1.4, 3.2); } }
+      else {
+        const want = Math.atan2(dx, dz);
+        let da = want - c.h; while (da > Math.PI) da -= 6.2832; while (da < -Math.PI) da += 6.2832;
+        c.h += clamp(da, -3*dt, 3*dt);
+        const sp = c.spd*(1 + 0.35*Math.sin(c.ph*0.5));
+        c.x += Math.sin(c.h)*sp*dt; c.z += Math.cos(c.h)*sp*dt;
+      }
+      /* pinch anything close */
+      for (const car of cars) {
+        if (!car.alive || car.falling || car.y > 1.4 || car.cdCrab > 0) continue;
+        const ddx = car.x - c.x, ddz = car.z - c.z, dd = Math.hypot(ddx, ddz) || 0.001;
+        if (dd > 2.15 + car.rad*0.35) continue;
+        const nx = ddx/dd, nz = ddz/dd;
+        const pw = (car.pow.big > 0 ? 0.6 : 1) * (car.shield > 0 ? 0.65 : 1);
+        car.vx += nx*10.5*pw; car.vz += nz*10.5*pw;
+        car.spin += (Math.random() < 0.5 ? -1 : 1)*2.6;
+        car.sq = 0.7; car.sqv = 0; car.hitFlash = Math.max(car.hitFlash, 0.8);
+        car.cdCrab = 1.1; c.cd = 0.7; c.stunMe = 0;
+        sparkBurst(c.x + nx*1.2, 0.7, c.z + nz*1.2, 14, 1.1);
+        ringPulse(c.x, c.z, 0xff5a3d, 0.8, 3.4, 0.42, 0.06);
+        popText(car.x, 2.4, car.z, pick(['PINCH!', 'SNAP!', 'OUCH!']), '#ff8a5c', 38);
+        sfxBoing(0.7); sfxThud();
+        shake = Math.min(1.1, shake + (car === player ? 0.26 : 0.12));
+        if (car === player) toast('the crab pinched you!', 1.3);
+      }
+    }
+    /* a hard ram flips it over — a real answer to the crab */
+    if (c.st === 'walk') {
+      for (const car of cars) {
+        if (!car.alive || car.falling) continue;
+        const ddx = c.x - car.x, ddz = c.z - car.z, dd = Math.hypot(ddx, ddz) || 0.001;
+        if (dd > 2.0 + car.rad*0.3) continue;
+        const sp = Math.hypot(car.vx, car.vz);
+        const nx = ddx/dd, nz = ddz/dd;
+        car.x = c.x - nx*(2.0 + car.rad*0.3); car.z = c.z - nz*(2.0 + car.rad*0.3);
+        if (sp > 8.5 || car.pow.big > 0 || car.boostT > 0.25) {
+          c.st = 'stun'; c.t = 2.6;
+          c.x += nx*1.4; c.z += nz*1.4;
+          starBurst(c.x, 1.4, c.z, 6); sparkBurst(c.x, 0.8, c.z, 12, 1.2);
+          popText(c.x, 2.2, c.z, 'FLIPPED!', '#8ef0b6', 36);
+          sfxBoing(1.1); sfxThud();
+          shake = Math.min(1.1, shake + 0.2);
+          if (car === player) { award(car, 60, 'CRAB FLIP', '#8ef0b6'); crowdCheer(0.6); }
+        } else {
+          car.vx -= nx*4.5; car.vz -= nz*4.5; car.sq = 0.82;
+        }
+      }
+    }
+    /* keep it on the plate */
+    const dc = Math.hypot(c.x, c.z);
+    if (dc > r - 1.1) { const k = (r - 1.1)/dc; c.x *= k; c.z *= k; crabTo(c, 0, 0); }
+    const bob = Math.abs(Math.sin(c.ph))*0.13;
+    c.g.position.set(c.x, bob - c.flip*0.35, c.z);
+    c.g.rotation.set(c.flip*2.6, c.h, Math.sin(c.ph)*0.06);
+    c.shd.position.set(c.x, 0.05, c.z); c.shd.scale.setScalar(3.0 - c.flip*0.6);
+    /* claws snap open and shut */
+    const snap = c.cd > 0 ? 1 : 0.5 + 0.5*Math.sin(c.ph*1.4);
+    for (const sfx of ['jawL', 'jawR']) {
+      const j = c.g.userData[sfx], j2 = c.g.userData[sfx + '2'];
+      if (j) { j.position.z = 0.62 + snap*0.12; j2.position.z = 0.62 + snap*0.12; }
+    }
+  }
+}
+
 /* ============================== power-up crates ============================== */
 function letterTex(ch, hex, bad) {
   const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -2825,7 +3154,7 @@ function resetCars(roundR) {
     c.vx = c.vz = c.av = c.spin = 0; c.y = 0; c.vy = 0;
     c.alive = true; c.falling = false; c.inSea = false;
     c.mass = 1; c.rad = CAR_R; c.scl = 1; c.onGround = true;
-    c.boostCd = 0; c.boostT = 0; c.hopT = 0; c.shield = 0; c.airT = 0; c.teeterT = 0;
+    c.boostCd = 0; c.boostT = 0; c.hopT = 0; c.shield = 0; c.airT = 0; c.teeterT = 0; c.cdCrab = 0;
     for (const k of POW_KEYS) c.pow[k] = 0;
     c.sq = 1; c.sqv = 0; c.tiltX = c.tiltZ = c.tiltVX = c.tiltVZ = 0;
     c.m.root.visible = true;
@@ -2948,6 +3277,7 @@ function stepCar(c, dt, inp) {
   }
 
   /* ---- power-up timers ---- */
+  c.cdCrab = Math.max(0, (c.cdCrab || 0) - dt);
   for (const k of POW_KEYS) if (c.pow[k] > 0) c.pow[k] = Math.max(0, c.pow[k]-dt);
   if (c.pow.shl <= 0) c.shield = 0;
   const wantScl = c.pow.big > 0 ? 1.45 : 1;
@@ -4279,6 +4609,177 @@ function startSurge() {
      bottom toast landed under the climb-back bar and read as a contradiction. */
 }
 
+/* ================== ROUND 23 — NEW MODE: HOT SEAT ==================
+   A different way to win a round. A candy barber-chair cushion lands on the
+   mat and hops around it. Park on it and you score; hold it for 10 seconds and
+   you take the round WITHOUT having to knock anybody out. It is a completely
+   different read on the same four cars: bullies have to come and get you, the
+   cowards can win by simply not falling, and every hop drags the fight across
+   the whole plate. */
+const SEAT_GOAL = 10, SEAT_R = 2.7, SEAT_MOVE = 6.5;
+const seatRingTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'), cx = 128;
+  g.clearRect(0, 0, 256, 256);
+  /* concentric printed rings + a dashed target ring, in ink so it reads on the
+     pale playmat */
+  g.strokeStyle = 'rgba(214,60,120,.55)'; g.lineWidth = 16;
+  g.beginPath(); g.arc(cx, cx, 112, 0, 6.2832); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 7;
+  g.setLineDash([22, 16]); g.beginPath(); g.arc(cx, cx, 112, 0, 6.2832); g.stroke();
+  g.setLineDash([]);
+  g.strokeStyle = 'rgba(214,60,120,.32)'; g.lineWidth = 9;
+  g.beginPath(); g.arc(cx, cx, 74, 0, 6.2832); g.stroke();
+  g.fillStyle = 'rgba(214,60,120,.5)';
+  for (let i = 0; i < 8; i++) {
+    const a = i/8*6.2832;
+    g.beginPath(); g.arc(cx + Math.cos(a)*93, cx + Math.sin(a)*93, 7, 0, 6.2832); g.fill();
+  }
+  g.save(); g.translate(cx, cx); g.fillStyle = 'rgba(150,26,74,.72)';
+  g.font = '900 30px system-ui, sans-serif'; g.textAlign = 'center';
+  g.fillText('HOT', 0, -8); g.fillText('SEAT', 0, 24); g.restore();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+const seatMesh = new THREE.Group();
+{
+  const cushion = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 2.05, 0.62, 28), plastic(0xff4d8d, .28));
+  cushion.position.y = 0.31; cushion.castShadow = cushion.receiveShadow = true; seatMesh.add(cushion);
+  const top = new THREE.Mesh(new THREE.SphereGeometry(1.72, 26, 14, 0, 6.2832, 0, 1.1), plastic(0xff86b0, .24));
+  top.position.y = 0.42; top.scale.y = 0.42; top.castShadow = true; seatMesh.add(top);
+  const piping = new THREE.Mesh(new THREE.TorusGeometry(1.95, 0.16, 10, 30), plastic(0xfff1dc, .3));
+  piping.rotation.x = Math.PI/2; piping.position.y = 0.36; seatMesh.add(piping);
+  const button = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10), plastic(0xffc72e, .22));
+  button.position.y = 1.02; button.castShadow = true; seatMesh.add(button);
+  for (let i = 0; i < 6; i++) {
+    const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), plastic(0xfff1dc, .3));
+    const a = i/6*6.2832; tuft.position.set(Math.cos(a)*0.9, 0.92, Math.sin(a)*0.9); seatMesh.add(tuft);
+  }
+  const ring = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ map: seatRingTex, transparent: true, opacity: 0, depthWrite: false }));
+  ring.rotation.x = -Math.PI/2; ring.position.y = 0.045; ring.scale.setScalar(SEAT_R*2.6);
+  ring.renderOrder = 2; seatMesh.add(ring);
+  seatMesh.userData.ring = ring;
+}
+seatMesh.visible = false; scene.add(seatMesh);
+const seatChipEl = document.getElementById('seatChip');
+let seat = null;
+function seatOn() { return mode === 'hotseat'; }
+function killSeat() {
+  seat = null; seatMesh.visible = false;
+  seatMesh.userData.ring.material.opacity = 0;
+  if (seatChipEl) seatChipEl.classList.remove('on');
+}
+function startSeat(r) {
+  const a = rnd(0, 6.28), rr = rnd(0, r*0.4);
+  seat = { x: Math.cos(a)*rr, z: Math.sin(a)*rr, y: 7, tx: 0, tz: 0, st: 'drop', t: 1.1,
+    moveT: SEAT_MOVE, hold: 0, holder: null, empty: 0, tick: 0, warn: false, ph: 0 };
+  seat.tx = seat.x; seat.tz = seat.z;
+  seatMesh.visible = true;
+  seatChipEl.classList.add('on');
+}
+function seatHop(r) {
+  for (let k = 0; k < 8; k++) {
+    const a = rnd(0, 6.28), rr = rnd(0.6, r*0.58);
+    const nx = Math.cos(a)*rr, nz = Math.sin(a)*rr;
+    if (Math.hypot(nx - seat.x, nz - seat.z) > 3.4) { seat.tx = nx; seat.tz = nz; break; }
+  }
+  seat.st = 'hop'; seat.t = 0.75; seat.hold = 0; seat.holder = null; seat.empty = 0;
+  banner('THE SEAT MOVED!', 'everyone scrambles', 1.3);
+  sfxWhoosh(0.9);
+}
+function updateSeat(dt, r) {
+  if (!seatOn()) return;
+  if (!seat) { startSeat(r); }
+  const s = seat;
+  s.ph += dt;
+  /* --- movement --- */
+  if (s.st === 'drop') {
+    s.y = lerp(s.y, 0, 1 - Math.exp(-6*dt)); s.t -= dt;
+    if (s.t <= 0) {
+      s.y = 0; s.st = 'sit'; s.moveT = SEAT_MOVE;
+      ringPulse(s.x, s.z, 0xff4d8d, 1, 6, 0.5, 0.06); sfxThud();
+      for (let i = 0; i < 16; i++) puffs.spawn({ x: s.x + rnd(-2, 2), y: 0.2, z: s.z + rnd(-2, 2),
+        vx: rnd(-4, 4), vy: rnd(.6, 2.4), vz: rnd(-4, 4), life: rnd(.35, .6), size: rnd(.4, .8),
+        r: 1, g: .9, b: .95, grav: -3, drag: 2.2 });
+      shake = Math.min(1, shake + 0.2);
+    }
+  } else if (s.st === 'sit') {
+    s.y = lerp(s.y, 0, 1 - Math.exp(-8*dt));
+    s.moveT -= dt;
+    if (s.moveT <= 1.2 && !s.warn) {
+      s.warn = true; sfxBeep(false);
+      ringPulse(s.x, s.z, 0xffc72e, 1.4, 4.2, 0.5, 0.06);
+      if (state === 'play') toast('the seat is about to hop!', 1.1);
+    }
+    if (s.moveT <= 0) { seatHop(r); s.warn = false; }
+  } else {                                              /* hop */
+    const k = 1 - clamp(s.t/0.75, 0, 1);
+    s.x = lerp(s.x, s.tx, 1 - Math.exp(-5*dt));
+    s.z = lerp(s.z, s.tz, 1 - Math.exp(-5*dt));
+    s.y = Math.sin(k*Math.PI)*3.4;
+    if (s.t <= 0) {
+      s.x = s.tx; s.z = s.tz; s.y = 0; s.st = 'sit'; s.moveT = SEAT_MOVE; s.warn = false;
+      ringPulse(s.x, s.z, 0xff4d8d, 1, 5.4, 0.45, 0.06); sfxThud();
+      confetti.burst(s.x, 1.4, s.z, 22, 0.8);
+      shake = Math.min(1, shake + 0.18);
+    }
+  }
+  /* --- who is sitting on it --- */
+  let inside = null;
+  for (const c of cars) {
+    if (!c.alive || c.falling || c.y > 1.6) continue;
+    if (Math.hypot(c.x - s.x, c.z - s.z) < SEAT_R + c.rad*0.3) { inside = c; break; }
+  }
+  if (inside) {
+    if (s.holder && s.holder !== inside) { s.hold = 0; }
+    s.holder = inside; s.empty = 0;
+    s.hold += dt;
+    s.tick += dt;
+    if (s.tick >= 0.5) {
+      s.tick -= 0.5;
+      inside.score += 12;
+      if (inside === player) {
+        bumpScore();
+        if (Math.random() < 0.5) popText(inside.x, 2.4, inside.z, '+12', '#ff86b0', 26);
+      }
+    }
+    if (Math.random() < dt*26) {
+      const a = rnd(0, 6.28), rr = rnd(0.4, SEAT_R);
+      puffs.spawn({ x: s.x + Math.cos(a)*rr, y: rnd(.3, 1.4), z: s.z + Math.sin(a)*rr,
+        vx: rnd(-1, 1), vy: rnd(1.2, 3), vz: rnd(-1, 1), life: rnd(.4, .7), size: rnd(.24, .5),
+        r: 1, g: .78, b: .88, grav: -1.6, drag: 1.4 });
+    }
+    if (s.hold >= SEAT_GOAL) {
+      popText(inside.x, 3.4, inside.z, 'SEAT HELD!', '#ffd23f', 48);
+      confetti.burst(inside.x, 2.6, inside.z, 54, 1.2); crowdCheer(1.3);
+      sfxCheer(1.2); flash = Math.min(1, flash + 0.6);
+      endRound(inside, null);
+      return;
+    }
+    /* the countdown is loud for the last three seconds */
+    if (s.holder === player && s.hold > SEAT_GOAL - 3 && Math.random() < dt*4) sfxBeep(false);
+  } else if (s.holder) {
+    s.empty += dt;
+    s.hold = Math.max(0, s.hold - dt*1.6);
+    if (s.empty > 2.6) { s.holder = null; s.hold = 0; }
+  } else { s.hold = 0; }
+  /* --- paint + chip --- */
+  const ring = seatMesh.userData.ring;
+  ring.material.opacity = lerp(ring.material.opacity, s.holder ? 1.0 : 0.72 + 0.2*Math.sin(s.ph*4), 0.15);
+  ring.rotation.z += dt*(s.holder ? 1.4 : 0.5);
+  seatMesh.position.set(s.x, s.y, s.z);
+  const squish = s.st === 'hop' ? 1 + Math.sin(s.ph*18)*0.05 : (s.holder ? 0.94 + 0.03*Math.sin(s.ph*9) : 1);
+  seatMesh.scale.set(1/Math.sqrt(squish), squish, 1/Math.sqrt(squish));
+  if (state === 'play') {
+    const left = Math.max(0, SEAT_GOAL - s.hold).toFixed(1);
+    seatChipEl.innerHTML = s.holder === player
+      ? '🪑 <b>YOU HOLD THE SEAT</b> <span class="val">· ' + left + 's to win the round</span>'
+      : s.holder
+        ? '🪑 <b>' + s.holder.name.toUpperCase() + ' HAS THE SEAT</b> <span class="val">· knock him off!</span>'
+        : '🪑 <b>SEAT IS FREE</b> <span class="val">· park on it · ' + left + 's holds it</span>';
+  }
+}
+
 /* ============================== round flow ============================== */
 const bannerEl = document.getElementById('banner');
 const bannerT = document.getElementById('bannerT'), bannerS = document.getElementById('bannerS');
@@ -4300,14 +4801,20 @@ function setupHazards(n, rFixed, hzFixed) {
   } else { bar.visible = false; barArm = null; barAngle = null; barSpin = 0; }
   for (const p of posts) hazGroup.remove(p.m);
   posts.length = 0;
-  killPads(); killBall(); killFans(); clearCracks();
+  killPads(); killBall(); killFans(); clearCracks(); killGulls(); killCrabs();
   /* tier 6 is the busiest floor in the game. It used to run bar + 3 posts +
      ball + oil + 2 fans + 2 planks on a 7.8 disc, which read as a junk
      drawer: every new hazard now retires an old one and the counts drop. */
-  if (hz >= 1) buildPosts(r, hz >= 6 ? 2 : 3);
+  /* ROUND 23: tiers 7 and 8 are the "the beach fights back" floors — a seagull
+     that hunts you from the sky (7) and PINCH the crab scuttling about (8).
+     Both are living things, so they get the floor to themselves: the planks and
+     the second fan step aside rather than piling on more furniture. */
+  if (hz >= 1) buildPosts(r, hz >= 6 ? 2 : hz >= 8 ? 1 : 3);
   if (hz >= 4 && hz < 6) { buildPads(r, 2); setupBall(r); }
-  if (hz >= 5) buildFans(r, hz >= 6 ? 1 : 2);
-  if (hz >= 6) { setupBall(r); buildCracks(r, 2); }
+  if (hz >= 5 && hz < 7) buildFans(r, hz >= 6 ? 1 : 2);
+  if (hz >= 6 && hz < 7) { setupBall(r); buildCracks(r, 2); }
+  if (hz >= 7) { setupBall(r); buildGulls(r, hz >= 8 ? 2 : 1); }
+  if (hz >= 8) buildCrabs(r, 1);
   if (hz >= 3) {
     oil.userData.on = true;
     /* the slick sits in the outer ring so it never lands on the spinning bar */
@@ -4322,11 +4829,13 @@ function setupHazards(n, rFixed, hzFixed) {
   document.getElementById('hazPad').classList.toggle('on', hz >= 4);
   document.getElementById('hazFan').classList.toggle('on', hz >= 5);
   document.getElementById('hazCrack').classList.toggle('on', hz >= 6);
+  document.getElementById('hazGull').classList.toggle('on', hz >= 7);
+  document.getElementById('hazCrab').classList.toggle('on', hz >= 8);
   document.getElementById('hazBox').classList.toggle('on', hz >= 1);
 }
 
 function beginRound(n) {
-  hideReceipt();
+  hideReceipt(); killSeat();
   round = n; roundWinner = null; state = 'intro'; stateT = 0; introN = -1;
   roundTime = 0; sinking = false; out = false; sinkRate = 0.62; sinkDelay = 0; quiet = 0; fastFwd = false;
   slowMo = 0; hitStop = 0; camFollow = null; camFollowT = 0; centreT = -1; centreShown = -1; sudden = false;
@@ -4347,9 +4856,12 @@ function beginRound(n) {
   const subs = ['shove them into the sea!', 'the floor is crumbling...', 'watch the spinning bar!',
                 'bumper posts + oil slick!', 'last one rolling wins it!'];
   const hz = CUPS[cupIdx].haz[Math.min(n-1, CUPS[cupIdx].haz.length-1)];
-  banner('ROUND ' + n, hz >= 3 ? 'everything on the floor!' : subs[Math.min(n-1, subs.length-1)], 1.8);
+  const seatMode = mode === 'hotseat';
+  banner('ROUND ' + n, seatMode ? 'hold the hopping seat for 10 s!'
+    : hz >= 7 ? 'the gulls are hunting!'
+    : hz >= 3 ? 'everything on the floor!' : subs[Math.min(n-1, subs.length-1)], 1.8);
   document.getElementById('roundNo').innerHTML = 'ROUND ' + n + ' <span>/ 5</span>';
-  document.getElementById('roundSub').textContent = 'first to 3 round wins';
+  document.getElementById('roundSub').textContent = seatMode ? 'hold the seat · 10 s takes the round' : 'first to 3 round wins';
   document.getElementById('pips').style.display = '';
   document.getElementById('cupName').textContent = CUPS[cupIdx].name.toLowerCase() + ' cup';
   updateRoundPips();
@@ -4556,7 +5068,7 @@ function beginAttack() {
   SINK_AT = 1e9; SINK_MIN = 9.2;
   clearPowers(); powTimer = 3;
   dropBounty(); bountyT = 4;
-  dropPotato(); potTimer = 99; killSurge(); surgeWait = 99;
+  dropPotato(); potTimer = 99; killSurge(); surgeWait = 99; killSeat();
   for (const c of cars) c.revengeOf = null;
   resetCars(9.2);
   setupHazards(3, 9.2, 3);
@@ -4678,6 +5190,15 @@ function buildCups() {
     const i = +el.dataset.i;
     if (!cupUnlocked(i)) { toast('win ' + CUPS[i-1].name + ' first', 1.4); sfxLose(); return; }
     cupIdx = i; save.cup = i; writeSave(); sfxBeep(false); buildCups(); refreshStars();
+    /* ROUND 23: picking a cup used to change nothing you could see except the
+       yellow highlight — the button still offered to start the OLD cup and the
+       attract floor kept the old car count. It now re-states itself. */
+    btn.textContent = mode === 'attack' ? 'start score attack'
+      : mode === 'hotseat' ? 'start hot seat · ' + CUPS[i].name.toLowerCase()
+      : 'start ' + CUPS[i].name.toLowerCase() + ' cup';
+    setCars(CUPS[i]); resetCars(arena.r);
+    clearPowers(); dropBounty(); bountyT = 6; setupHazards(1);
+    toast(CUPS[i].name + ' · ' + CUPS[i].sub, 1.8);
   }));
   refreshStars();
 }
@@ -4799,9 +5320,14 @@ const modeEls = [...document.querySelectorAll('.mode')];
 function setMode(m) {
   mode = m;
   modeEls.forEach(el => el.classList.toggle('sel', el.dataset.m === m));
-  btn.textContent = m === 'attack' ? 'start score attack' : 'start ' + CUPS[cupIdx].name.toLowerCase() + ' cup';
-  document.getElementById('sub').textContent = m === 'attack'
+  btn.textContent = m === 'attack' ? 'start score attack'
+    : m === 'hotseat' ? 'start hot seat · ' + CUPS[cupIdx].name.toLowerCase()
+    : 'start ' + CUPS[cupIdx].name.toLowerCase() + ' cup';
+  document.getElementById('sub').textContent =
+    m === 'attack'
     ? 'SCORE ATTACK — 60 seconds on one floor, three lives. Knock every toy car into the sea and beat your best score.'
+    : m === 'hotseat'
+    ? 'HOT SEAT — a candy cushion lands on the mat and hops about. Sit on it and hold it for 10 seconds to take the round without a single knockout.'
     : 'Shove the other three toy cars into the sea — last car rolling wins the round!';
   sfxBeep(false);
 }
@@ -4815,7 +5341,9 @@ function startMatch(fromCup) {
   ROUND_R = CUPS[cupIdx].radii.slice();
   setCars(CUPS[cupIdx]);
   for (const c of cars) { c.wins = 0; c.kos = 0; c.lastHit = null; c.score = 0; c.combo = 0; c.comboT = 0; }
-  mode = 'brawl'; lastWasAttack = false;
+  /* ROUND 23: this used to hard-reset the mode to brawl, which silently threw
+     away the HOT SEAT selection a player had just made. */
+  mode = wantMode === 'hotseat' ? 'hotseat' : 'brawl'; lastWasAttack = false;
   lostRounds = 0; starsThisMatch = 0; sdUsed = false; sudden = false;
   celebT = 0; screenEl.classList.remove('won', 'lost');
   bumpScore();
@@ -4852,6 +5380,8 @@ btn3.addEventListener('click', () => { startMatch(); });
 function showMenu() {
   state = 'menu'; stateT = 0; hideReceipt();
   mode = 'brawl'; lastWasAttack = false;
+  killSeat();
+  modeEls.forEach(el => el.classList.toggle('sel', el.dataset.m === 'brawl'));
   document.getElementById('roundNo').innerHTML = 'ROUND 1 <span>/ 5</span>';
   document.getElementById('roundSub').textContent = 'first to 3 round wins';
   ROUND_R = CUPS[cupIdx].radii.slice();
@@ -6100,6 +6630,8 @@ function frame() {
     collideCars(dt); collidePosts(dt); magnetForces(dt);
     updateBall(dt, arena.r); updatePads(dt, arena.r);
     updateFans(dt, arena.r); updateCracks(dt, arena.r);
+    updateGulls(dt, arena.r); updateCrabs(dt, arena.r);
+    if (mode === 'hotseat') updateSeat(dt, arena.r); else killSeat();
     if (drive && !attract) updateSurge(dt, arena.r); else killSurge();
     if (attract) {
       /* nobody really dies in the attract loop */
