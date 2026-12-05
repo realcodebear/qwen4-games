@@ -51,7 +51,7 @@ canvas{display:block}
 #sub{position:absolute;top:140px;left:50%;transform:translateX(-50%);color:#fff;font-size:15px;font-weight:bold;
   background:rgba(9,74,102,.42);padding:5px 14px;border-radius:16px;backdrop-filter:blur(2px);
   text-shadow:0 2px 5px rgba(0,40,60,.7);opacity:0;transition:opacity .3s;white-space:nowrap;text-align:center}
-#incoming{position:absolute;bottom:184px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:2px;
+#incoming{position:absolute;top:128px;left:16px;display:none;align-items:center;gap:2px;
  background:rgba(8,66,94,.62);border:1.5px solid rgba(255,255,255,.4);border-radius:15px;padding:5px 13px;color:#eafcff;
  font-size:12.5px;font-weight:bold;letter-spacing:.4px;backdrop-filter:blur(3px);white-space:nowrap;box-shadow:0 4px 12px rgba(0,40,60,.3)}
 #incoming.show{display:flex}
@@ -63,7 +63,7 @@ canvas{display:block}
   text-shadow:0 2px 6px rgba(0,50,80,.8);opacity:0;transition:opacity .3s;white-space:nowrap;animation:bob 1.4s ease-in-out infinite}
 #hint.show{opacity:1}
 @keyframes bob{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-5px)}}
-#waveinfo{position:absolute;bottom:140px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:10px;pointer-events:auto;
+#waveinfo{position:absolute;bottom:16px;left:16px;display:none;align-items:center;gap:10px;pointer-events:auto;
  background:linear-gradient(#fffaee,#ffefd2);border:2px solid rgba(197,142,66,.4);border-radius:22px;padding:6px 8px 6px 16px;
  box-shadow:0 3px 0 rgba(150,96,32,.3),0 8px 16px rgba(0,50,80,.25)}
 #waveinfo.show{display:flex}
@@ -113,7 +113,11 @@ canvas{display:block}
 .float{position:fixed;z-index:7;font-weight:bold;font-size:19px;pointer-events:none;text-shadow:0 2px 0 rgba(0,60,90,.45),0 3px 8px rgba(0,40,60,.5);transform:translate(-50%,-50%)}
 .overlay{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(180deg,rgba(8,70,104,.10) 0%,rgba(8,70,104,.20) 42%,rgba(3,44,70,.44) 100%)}
 .overlay.hidden{display:none}
-#menu{background:radial-gradient(ellipse 62% 52% at 50% 44%,rgba(4,46,72,.62) 0%,rgba(4,46,72,.34) 62%,rgba(3,40,64,.30) 100%)}
+#menu{justify-content:flex-start;padding-top:34px;
+  background:linear-gradient(180deg,rgba(4,42,70,.74) 0%,rgba(4,40,66,.58) 34%,rgba(3,34,58,.16) 52%,rgba(2,28,50,.34) 100%);
+  backdrop-filter:blur(2px) saturate(1.1)}
+#menu h1{font-size:58px;margin-bottom:12px}
+#menu h1,#menu .how,#menu .keys,#menu button{text-shadow:0 4px 0 rgba(0,30,50,.45),0 12px 26px rgba(0,20,40,.7)}
 #levels{background:radial-gradient(ellipse 70% 60% at 50% 46%,rgba(4,46,72,.55) 0%,rgba(3,40,64,.42) 100%)}
 #pause{background:rgba(4,44,70,.58);backdrop-filter:blur(2px)}
 .overlay h1{font-size:68px;line-height:.95;color:#ffe28a;text-align:center;text-shadow:0 5px 0 #e06a2b,0 14px 26px rgba(0,40,60,.55);letter-spacing:2px;margin-bottom:20px}
@@ -266,13 +270,30 @@ renderer.toneMappingExposure = 1.0;
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(46, innerWidth/innerHeight, .1, 500);
+// The build bar + wave chips own the bottom ~150 px of the screen, so the whole
+// projection is nudged up: the near shoreline and the front build ring stay above
+// the UI instead of hiding behind it.
+const VIEW_LIFT = 52;
+let curLift = VIEW_LIFT;
+function setLift(px){
+  if(Math.abs(px-curLift)<.5) return;
+  curLift=px;
+  camera.setViewOffset(innerWidth, innerHeight, 0, px, innerWidth, innerHeight);
+  camera.updateProjectionMatrix();
+}
+function applyViewOffset(){
+  camera.aspect = innerWidth/innerHeight;
+  camera.setViewOffset(innerWidth, innerHeight, 0, curLift, innerWidth, innerHeight);
+  camera.updateProjectionMatrix();
+}
+applyViewOffset();
 addEventListener('resize', ()=>{
-  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+  applyViewOffset();
   renderer.setSize(innerWidth,innerHeight);
 });
 
 // lights
-const hemi = new THREE.HemisphereLight(0xbfeaff, 0xffdca8, .85); scene.add(hemi);
+const hemi = new THREE.HemisphereLight(0xa6e0ff, 0xffcd82, .80); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0cf, 2.15);
 sun.position.set(-26, 26, 15);
 sun.castShadow = true;
@@ -285,7 +306,8 @@ sun.shadow.normalBias = 0.022;
 sun.shadow.radius = 2.2;
 scene.add(sun);
 const rim = new THREE.DirectionalLight(0x9fe4ff, .5); rim.position.set(18,7,-20); scene.add(rim);
-const bounce = new THREE.DirectionalLight(0xffd9a0, .32); bounce.position.set(6,-4,10); scene.add(bounce);
+const bounce = new THREE.DirectionalLight(0xffc178, .62); bounce.position.set(6,-3,12); scene.add(bounce);
+const bounce2 = new THREE.DirectionalLight(0xffd9a0, .34); bounce2.position.set(-16,3,-12); scene.add(bounce2);
 // soft sky/sand environment so every standard material picks up a little colour
 {
   const c=mkCanvas(256,128), g=c.getContext('2d');
@@ -497,20 +519,23 @@ const seaMat = new THREE.ShaderMaterial({
     float fbm(vec2 p){ return vn(p)*0.55 + vn(p*2.13+7.1)*0.30 + vn(p*4.7-3.3)*0.15; }
     void main(){
       float d=length(vXZ); float sh=d-uR; float ang=atan(vXZ.y,vXZ.x);
-      // water colour by depth: pale lagoon, turquoise, deep blue, horizon haze
-      vec3 sho=vec3(0.30,0.86,0.82);
-      vec3 mid=vec3(0.030,0.46,0.62);
-      vec3 deep=vec3(0.006,0.175,0.40);
-      vec3 farsea=vec3(0.004,0.085,0.26);
-      vec3 col=mix(sho,mid,smoothstep(0.4,3.2,sh));
-      col=mix(col,deep,smoothstep(3.0,11.0,sh));
-      col=mix(col,farsea,smoothstep(11.0,26.0,sh));
-      // long swell lines rolling toward the beach (broken arcs, not rings)
-      float wob=(fbm(vec2(ang*2.6, d*0.10-uT*0.16))-0.5)*3.4;
-      float sw=sin((sh+wob)*0.95 - uT*1.25);
-      col+=vec3(0.05,0.10,0.11)*pow(max(0.0,sw),9.0)*smoothstep(-0.5,5.0,sh)*smoothstep(20.0,7.0,sh);
-      float sw2=sin((sh*0.5+wob*0.7) - uT*0.55);
-      col+=vec3(0.03,0.06,0.07)*pow(max(0.0,sw2),6.0)*smoothstep(2.0,14.0,sh)*smoothstep(24.0,10.0,sh);
+      // water colour by depth: pale lagoon, turquoise, deep blue, then open ocean
+      vec3 sho=vec3(0.34,0.90,0.84);
+      vec3 mid=vec3(0.035,0.50,0.68);
+      vec3 deep=vec3(0.010,0.215,0.455);
+      vec3 farsea=vec3(0.035,0.245,0.470);
+      vec3 col=mix(sho,mid,smoothstep(0.2,3.0,sh));
+      col=mix(col,deep,smoothstep(2.5,9.5,sh));
+      col=mix(col,farsea,smoothstep(9.0,26.0,sh));
+      // swell: planar crests bent by WORLD-space noise. Polar noise was what made
+      // the old sea look like scratches radiating out of the island.
+      float wn=fbm(vXZ*0.17+vec2(uT*0.035,-uT*0.055));
+      float phase=(vXZ.y*0.62+vXZ.x*0.24)+wn*7.0-uT*0.95;
+      float crest=sin(phase);
+      float crest2=sin(phase*0.47+2.1);
+      float swellMask=smoothstep(0.4,4.5,sh)*smoothstep(34.0,12.0,sh);
+      col+=vec3(0.055,0.095,0.105)*pow(max(0.0,crest),7.0)*swellMask;
+      col+=vec3(0.030,0.055,0.065)*pow(max(0.0,crest2),5.0)*smoothstep(1.5,8.0,sh)*smoothstep(40.0,14.0,sh);
       // fine chop so the surface never reads as flat paper
       float rip=fbm(vXZ*1.15+vec2(uT*0.42,-uT*0.30))-0.5;
       float rip2=vn(vXZ*3.1 -vec2(uT*0.75, uT*0.22))-0.5;
@@ -538,16 +563,19 @@ const seaMat = new THREE.ShaderMaterial({
       float sheet=(1.0-smoothstep(0.0,1.7,abs(sh-wash*1.05-0.15)))*0.20;
       col=mix(col,vec3(0.80,0.96,0.99),sheet);
       // sun glitter path
-      float lobe=pow(max(0.0,cos(ang-2.61)),10.0);
-      float g=pow(vn(vXZ*6.5+vec2(uT*0.8,0.0)),20.0)*smoothstep(26.0,1.0,sh)*lobe*4.0;
-      col+=vec3(1.0,0.94,0.78)*g*0.30;
-      // foam texture, then haze to the horizon
+      float lobe=pow(max(0.0,cos(ang-2.61)),8.0);
+      float g=pow(vn(vXZ*6.5+vec2(uT*0.8,0.0)),16.0)*smoothstep(40.0,1.0,sh)*lobe*4.0;
+      col+=vec3(1.0,0.94,0.78)*g*0.45;
+      // scattered sparkles on the open water so the far sea is not a flat fill
+      float sp=pow(vn(vXZ*9.0+vec2(uT*1.4,-uT*0.9)),30.0);
+      col+=vec3(0.9,0.97,1.0)*sp*smoothstep(4.0,20.0,sh)*smoothstep(60.0,20.0,d)*2.2;
+      // foam texture, then atmospheric haze so the water meets the sky
       float ftex=fbm(vXZ*2.4+vec2(uT*0.6,-uT*0.4));
       foam=clamp(foam*(0.72+0.55*ftex),0.0,1.0);
       col=mix(col,vec3(0.95,0.99,1.0),foam);
-      col=mix(col,uHor,smoothstep(58.0,185.0,d));
+      col=mix(col,uHor,smoothstep(34.0,125.0,d));
       float alpha=mix(0.70,1.0,smoothstep(-0.5,4.5,sh));
-      alpha=mix(alpha,1.0,smoothstep(40.0,140.0,d));
+      alpha=mix(alpha,1.0,smoothstep(38.0,115.0,d));
       gl_FragColor=vec4(col,alpha);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -556,13 +584,25 @@ const seaMat = new THREE.ShaderMaterial({
 const seaGeo=new THREE.CircleGeometry(210,110); seaGeo.rotateX(-Math.PI/2);
 const sea = new THREE.Mesh(seaGeo, seaMat);
 sea.position.y = -.55; sea.renderOrder = 1; scene.add(sea);
-// distant humps for depth
+// distant islets: a pale hazy land ring so the open water reads as an ocean with a
+// horizon instead of a flat blue fill. Two rings — near islets and far humps.
 {
-  const hm=new THREE.MeshStandardMaterial({color:0x7fc9a8, roughness:1});
-  for(let i=0;i<5;i++){
-    const a=-2.4+i*.55+Math.random()*.2, r=105+Math.random()*40;
-    const h=new THREE.Mesh(new THREE.SphereGeometry(9+Math.random()*10,10,7),hm);
-    h.position.set(Math.cos(a)*r,-4+Math.random()*2,Math.sin(a)*r); h.scale.y=.45; scene.add(h);
+  const near=new THREE.MeshStandardMaterial({color:0x8fd6b4, roughness:1, envMapIntensity:.2});
+  const far=new THREE.MeshStandardMaterial({color:0xa8d8e6, roughness:1, envMapIntensity:.1});
+  const G=new THREE.SphereGeometry(1,12,8);
+  const put=(a,r,sy,sx,mat,y)=>{
+    const h=new THREE.Mesh(G,mat);
+    h.position.set(Math.cos(a)*r,y,Math.sin(a)*r);
+    h.scale.set(sx,sy,sx*.8);
+    scene.add(h);
+  };
+  // near islets sit in the band that is actually on screen at the top of the frame
+  const islets=[[-2.62,104,2.6,6],[-2.18,124,2.0,4.5],[-1.76,98,2.2,4],[-1.02,132,2.8,6],
+                [-0.50,112,1.8,3.6],[0.30,120,2.2,5],[2.70,116,2.0,4.5],[2.20,138,2.6,6]];
+  for(const [a,r,sy,sx] of islets) put(a,r,sy,sx,near,-2.2+Math.random()*.6);
+  for(let i=0;i<9;i++){
+    const a=-3.0+i*.62+Math.random()*.2, r=110+Math.random()*45;
+    put(a,r,4+Math.random()*4,12+Math.random()*10,far,-4+Math.random()*2);
   }
 }
 // ---------- ISLAND TERRAIN ----------
@@ -585,7 +625,7 @@ function terrainY(x,z){
 const sandMap = tex(sandTexture(),30,30), sandBmp = tex(sandBump(),30,30);
 sandBmp.colorSpace = THREE.NoColorSpace;
 const sandMat = new THREE.MeshStandardMaterial({map:sandMap, bumpMap:sandBmp, bumpScale:.5,
-  roughness:.95, metalness:0, vertexColors:true, envMapIntensity:.26});
+  roughness:.95, metalness:0, vertexColors:true, envMapIntensity:.06});
 const TERR_OUT=23, TERR_RINGS=76, TERR_SEG=132;
 {
   const pos=[],uv=[],col=[],idx=[];
@@ -1114,12 +1154,16 @@ function updateBars(){
 // range indicator (ghost + selection)
 function makeRangeRing(){
   const g=new THREE.Group(); g.visible=false;
-  const disc=new THREE.Mesh(new THREE.CircleGeometry(1,40),
-    new THREE.MeshBasicMaterial({color:0x7dff9e, transparent:true, opacity:.1, depthWrite:false}));
+  const disc=new THREE.Mesh(new THREE.CircleGeometry(1,48),
+    new THREE.MeshBasicMaterial({color:0x7dff9e, transparent:true, opacity:.15, depthWrite:false}));
   disc.rotation.x=-Math.PI/2; g.add(disc);
-  const edge=new THREE.Mesh(new THREE.RingGeometry(.965,1,48),
-    new THREE.MeshBasicMaterial({color:0x7dff9e, transparent:true, opacity:.7, depthWrite:false, side:THREE.DoubleSide}));
-  edge.rotation.x=-Math.PI/2; edge.position.y=.01; g.add(edge);
+  // a thicker, brighter rim: a 1px hairline ring was invisible on bright sand
+  const edge=new THREE.Mesh(new THREE.RingGeometry(.955,1,64),
+    new THREE.MeshBasicMaterial({color:0x7dff9e, transparent:true, opacity:.95, depthWrite:false, side:THREE.DoubleSide}));
+  edge.rotation.x=-Math.PI/2; edge.position.y=.012; g.add(edge);
+  const edge2=new THREE.Mesh(new THREE.RingGeometry(.90,1,64),
+    new THREE.MeshBasicMaterial({color:0x7dff9e, transparent:true, opacity:.28, depthWrite:false, side:THREE.DoubleSide}));
+  edge2.rotation.x=-Math.PI/2; edge2.position.y=.011; g.add(edge2);
   g.renderOrder=3; scene.add(g);
   return {g,disc,edge};
 }
@@ -1503,25 +1547,34 @@ const PARA_MAT=new THREE.MeshStandardMaterial({map:stripeTex(), roughness:.6, si
 function makeBuilding(type){
   const g=new THREE.Group();
   if(type==='wall'){
-    const wm=new THREE.MeshStandardMaterial({color:0xd9a86a, roughness:.92});
-    const b=new THREE.Mesh(new RoundedBoxGeometry(2.5,.95,1.0,2,.2), wm);
-    b.position.y=.5; b.castShadow=b.receiveShadow=true; g.add(b);
-    // mounded top: three flattened domes read as packed sand, not a brick
-    for(let i=-1;i<=1;i++){
-      const d=new THREE.Mesh(moundGeo,new THREE.MeshStandardMaterial({color:0xe8c489, roughness:.9}));
-      d.scale.set(.86,.4,.7); d.position.set(i*.66,.9,0); d.castShadow=true; g.add(d);
-    }
+    // A barricade of stacked sandbags: chunky rounded bags in two offset courses,
+    // tied with cord, with a drift of spilled sand and two shells stuck in the top.
+    // A stacked sand-block rampart: three chunky courses with visible seams and a
+    // crenellated top. Rounded sandbags read as a wooden bench at gameplay zoom.
+    const WBASE=new THREE.MeshStandardMaterial({color:0xb98544, roughness:.98, envMapIntensity:.05});
+    const W1=new THREE.MeshStandardMaterial({color:0xd79f52, roughness:.95, envMapIntensity:.05});
+    const W2=new THREE.MeshStandardMaterial({color:0xe7b56a, roughness:.95, envMapIntensity:.05});
+    const W3=new THREE.MeshStandardMaterial({color:0xf2cd8b, roughness:.93, envMapIntensity:.05});
+    const blk=(w,h,d,mat,x,y,z,rz)=>{
+      const m=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,2,.09),mat);
+      m.position.set(x,y,z); m.rotation.z=rz||0;
+      m.castShadow=m.receiveShadow=true; g.add(m); return m; };
+    blk(3.0,.30,1.20,WBASE,0,.15,0);                    // packed footings
+    blk(1.00,.66,1.06,W1,-1.02,.62,0,-.02);             // course 1
+    blk(1.00,.66,1.06,W1,   0,.62,0, .01);
+    blk(1.00,.66,1.06,W1, 1.02,.62,0, .02);
+    blk(.94,.56,.94,W2,-.52,1.22,0,-.03);               // course 2
+    blk(.94,.56,.94,W2, .52,1.22,0, .03);
+    for(const x of [-1.02,0,1.02]) blk(.40,.34,.80,W3,x,1.66,0);  // merlons
+    // a couple of shells pressed into the face so it is not a plain block wall
     for(const s of [-1,1]){
-      const end=new THREE.Mesh(moundGeo,new THREE.MeshStandardMaterial({color:0xe8c489, roughness:.9}));
-      end.scale.set(.42,.44,.5); end.position.set(s*1.24,.62,0); end.castShadow=true; g.add(end);
+      const sh=new THREE.Mesh(new THREE.SphereGeometry(.19,9,7,0,6.283,0,1.75),
+        new THREE.MeshStandardMaterial({color:0xfff2e0, roughness:.45, envMapIntensity:.4}));
+      sh.position.set(s*.72,.55,.56); sh.rotation.set(1.35,s*.4,0); g.add(sh);
     }
-    for(let i=-1;i<=1;i+=2){
-      const sh=new THREE.Mesh(new THREE.SphereGeometry(.17,7,5,0,6.283,0,1.7),
-        new THREE.MeshStandardMaterial({color:0xffe8d2, roughness:.5}));
-      sh.position.set(i*.6,.34,.5); sh.rotation.x=Math.PI/2; g.add(sh);
-    }
-    const base=new THREE.Mesh(new RoundedBoxGeometry(2.75,.22,1.25,2,.1), SAND_DK);
-    base.position.y=.09; base.receiveShadow=true; g.add(base);
+    // drift of spilled sand at the foot
+    const drift=new THREE.Mesh(moundGeo,new THREE.MeshStandardMaterial({color:0xdcae67, roughness:1, envMapIntensity:.05}));
+    drift.scale.set(1.9,.22,1.05); drift.position.y=.03; drift.receiveShadow=true; g.add(drift);
   } else if(type==='bucket'){
     const mound=new THREE.Mesh(moundGeo,SAND_BLD);
     mound.scale.set(1.25,.42,1.25); mound.position.y=.12; mound.receiveShadow=true; g.add(mound);
@@ -1592,9 +1645,13 @@ function makeBuilding(type){
     const ring=new THREE.Mesh(new THREE.TorusGeometry(.86,.15,10,28),brass);
     ring.castShadow=true; head.add(ring);
     const glass=new THREE.Mesh(new THREE.SphereGeometry(.82,20,14),
-      new THREE.MeshPhysicalMaterial({color:0xffe9a0, roughness:.05, metalness:0, transparent:true,
-        opacity:.55, transmission:.5, ior:1.4, emissive:0xffc63a, emissiveIntensity:.5}));
-    glass.scale.set(1,1,.3); head.add(glass);
+      new THREE.MeshStandardMaterial({color:0xffe28a, roughness:.08, metalness:.1, transparent:true,
+        opacity:.82, emissive:0xffb020, emissiveIntensity:.7, envMapIntensity:1.4, side:THREE.DoubleSide}));
+    glass.scale.set(1,1,.26); head.add(glass);
+    // hot focal point inside the lens so it reads as a magnifier, not a hoop
+    const focus=new THREE.Sprite(new THREE.SpriteMaterial({map:softTexture(), color:0xfff6cf,
+      transparent:true, opacity:.9, depthWrite:false, blending:THREE.AdditiveBlending}));
+    focus.scale.setScalar(1.0); focus.position.z=.12; head.add(focus);
     const glint=new THREE.Sprite(new THREE.SpriteMaterial({map:softTexture(), color:0xfffce8,
       transparent:true, opacity:.75, depthWrite:false, blending:THREE.AdditiveBlending}));
     glint.position.set(-.3,.3,.3); glint.scale.setScalar(.7); head.add(glint);
@@ -1603,12 +1660,30 @@ function makeBuilding(type){
     const lensGlow=new THREE.Mesh(new THREE.SphereGeometry(.9,14,10),
       new THREE.MeshBasicMaterial({color:0xffe08a, transparent:true, opacity:.14, depthWrite:false}));
     head.add(lensGlow);
-    const beam=new THREE.Mesh(new THREE.CylinderGeometry(.2,.3,1,12,1,true),
-      new THREE.MeshBasicMaterial({color:0xfff0b0, transparent:true, opacity:0, depthWrite:false,
-        blending:THREE.AdditiveBlending, side:THREE.DoubleSide}));
+    // beam: a soft rim-lit tube with travelling hot bands. A flat additive cylinder
+    // read as an opaque white plank; this fades at the silhouette and pulses.
+    const mkBeamMat=()=>new THREE.ShaderMaterial({
+      uniforms:{uO:{value:0},uT:{value:0},uCore:{value:0}},
+      transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide,
+      vertexShader:`varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+        void main(){ vUv=uv; vec4 mv=modelViewMatrix*vec4(position,1.0);
+          vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz);
+          gl_Position=projectionMatrix*mv; }`,
+      fragmentShader:`uniform float uO; uniform float uT; uniform float uCore;
+        varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+        void main(){
+          float rim=1.0-abs(dot(normalize(vN),normalize(vV)));
+          float body=pow(rim,1.5);
+          float along=smoothstep(0.0,0.10,vUv.y)*smoothstep(1.0,0.72,vUv.y);
+          float bands=0.72+0.28*sin(vUv.y*30.0-uT*16.0);
+          vec3 col=mix(vec3(1.0,0.86,0.42),vec3(1.0,1.0,0.94),body*uCore+0.25);
+          float a=uO*along*bands*(0.22+1.05*body);
+          gl_FragColor=vec4(col*a*1.6,a);
+        }`});
+    const beam=new THREE.Mesh(new THREE.CylinderGeometry(.14,.30,1,14,4,true), mkBeamMat());
     beam.geometry.translate(0,.5,0); beam.rotation.x=Math.PI/2; beam.visible=false;
-    const beamCore=new THREE.Mesh(new THREE.CylinderGeometry(.07,.09,1,8),
-      new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0, depthWrite:false}));
+    const beamCore=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,1,8,4,true), mkBeamMat());
+    beamCore.material.uniforms.uCore.value=1;
     beamCore.geometry.translate(0,.5,0); beamCore.rotation.x=Math.PI/2; beamCore.visible=false;
     beam.renderOrder=4; beamCore.renderOrder=5;
     g.add(beam); g.add(beamCore);
@@ -1616,7 +1691,7 @@ function makeBuilding(type){
       transparent:true, opacity:0, depthWrite:false, blending:THREE.AdditiveBlending}));
     spot.scale.setScalar(1.6); spot.renderOrder=4;
     scene.add(spot);
-    g.userData={head,beam,beamCore,spot,glass};
+    g.userData={head,beam,beamCore,spot,glass,focus};
   } else if(type==='trap'){
     // crab trap: a shallow sand pit ringed with shells and a baited centre
     const pit=new THREE.Mesh(new THREE.CylinderGeometry(1.05,.85,.34,20,1,true),
@@ -1681,9 +1756,11 @@ for(const t of ['wall','bucket','ball','para','sun','trap']){
   const gh=makeBuilding(t);
   gh.scale.setScalar(BSCALE);
   gh.traverse(o=>{ if(o.isMesh){ o.castShadow=false; o.receiveShadow=false;
-    o.material=o.material.clone(); o.material.transparent=true; o.material.opacity=.62; }});
+    o.material=o.material.clone(); o.material.transparent=true; o.material.opacity=.62;
+    if(o.material.color) o.material.__base=o.material.color.clone(); }});
   gh.visible=false; scene.add(gh); ghosts[t]=gh;
 }
+const _gc=new THREE.Color();
 const ghostRing=makeRangeRing();
 const selRing=makeRangeRing();
 // footprint marker under the ghost + keep-out ring around the castle
@@ -1712,7 +1789,7 @@ function updateGhost(dt){
   for(const t in ghosts) ghosts[t].visible=false;
   const show = selected && mouseOnGround && state==='play' && !paused;
   const ko = keepout.material;
-  ko.opacity = lerp(ko.opacity, show?.32:0, Math.min(1,dt*8));
+  ko.opacity = lerp(ko.opacity, show?.55:0, Math.min(1,dt*8));
   if(!show){ ghostRing.g.visible=false; foot.visible=false; return; }
   const gh=ghosts[selected];
   const ok=placementValid(groundPt.x,groundPt.z)&&shells>=TYPES[selected].cost;
@@ -1720,11 +1797,18 @@ function updateGhost(dt){
   const bob=.14+Math.sin(tGlob*6)*.07;
   gh.position.set(groundPt.x, bob, groundPt.z);
   gh.rotation.y=Math.atan2(-groundPt.x,-groundPt.z);
-  const col = ok?0x8effa8:0xff5a5a;
-  gh.traverse(o=>{ if(o.isMesh){ o.material.color.setHex(col); o.material.opacity=ok?.5:.42; } });
+  const col = ok?0x5cff8e:0xff4444;
+  // tint the ghost only 55% toward the signal colour: a fully green clone of the
+  // tower read as a slime blob instead of "this is the Bucket Cannon"
+  _gc.setHex(col);
+  gh.traverse(o=>{ if(o.isMesh&&o.material.__base){
+    o.material.color.copy(o.material.__base).lerp(_gc,.55);
+    o.material.opacity=ok?.78:.60; } });
   foot.visible=true; foot.position.set(groundPt.x,.035,groundPt.z);
-  foot.scale.setScalar(1+Math.sin(tGlob*7)*.04);
+  foot.scale.setScalar(1+Math.sin(tGlob*7)*.05);
   foot.children.forEach(c=>c.material.color.setHex(col));
+  foot.children[0].material.opacity=ok?.34:.30;
+  foot.children[1].material.opacity=ok?1:.95;
   const rr=TYPES[selected].range||0;
   setRange(ghostRing, groundPt.x, groundPt.z, rr?rr:0, col);
 }
@@ -2207,11 +2291,13 @@ function updateBuildings(dt){
           m.lookAt(tp); m.rotateX(Math.PI/2);
           m.scale.set(1,d/Math.max(.01,b.group.scale.y),1);
         }
-        ud.beam.material.opacity=.16+b.heat*.22+Math.sin(tGlob*22)*.05;
-        ud.beamCore.material.opacity=.5+b.heat*.4;
+        ud.beam.material.uniforms.uO.value=.55+b.heat*.45;
+        ud.beam.material.uniforms.uT.value=tGlob;
+        ud.beamCore.material.uniforms.uO.value=.9+b.heat*.5;
+        ud.beamCore.material.uniforms.uT.value=tGlob;
         ud.beam.scale.x=ud.beam.scale.z=w;
         ud.spot.position.copy(tp); ud.spot.material.opacity=.55+b.heat*.35;
-        ud.spot.scale.setScalar(1.2+Math.sin(tGlob*26)*.22);
+        ud.spot.scale.setScalar(1.5+Math.sin(tGlob*26)*.3);
         ud.glass.material.emissiveIntensity=.35+b.heat*1.1;
         damageEnemy(tgt,S.dps*dt,'beam');
         b.cd-=dt;
@@ -2219,8 +2305,11 @@ function updateBuildings(dt){
           burst(tp.x,tp.y,tp.z,{n:2,colors:[0xfff3c4,0xffb03c],spd:1.8,life:.35,size:2,grav:2,drag:3}); }
       } else {
         b.heat=Math.max(0,(b.heat||0)-dt*2);
-        ud.beam.visible=ud.beamCore.visible=ud.beam.material.opacity>.01;
-        ud.beam.material.opacity*=.85; ud.beamCore.material.opacity*=.8;
+        const o=ud.beam.material.uniforms.uO.value;
+        ud.beam.visible=ud.beamCore.visible=o>.02;
+        ud.beam.material.uniforms.uO.value=o*.85;
+        ud.beam.material.uniforms.uT.value=tGlob;
+        ud.beamCore.material.uniforms.uO.value*=.8;
         ud.spot.material.opacity*=.8;
         ud.glass.material.emissiveIntensity=.3+b.heat*.6;
       }
@@ -2583,11 +2672,18 @@ function startLevel(i){
   $('lvname').textContent=(i+1)+'. '+lv.name;
   $('btnspeed').textContent='1x'; $('btnspeed').classList.remove('on');
   updateHUD(); showGame();
-  camRig.intro=1; camRig.dist=52; camRig.el=.80; camRig.focus.set(0,1.2,0);
-  camRig.focus.set(0,1.2,0);
+  camRig.intro=1; camRig.dist=30; camRig.el=.645; camRig.focus.set(0,1.2,0); setLift(VIEW_LIFT);
   showMsg(lv.name.toUpperCase());
   showSub('Build now &mdash; wave 1 in '+lv.build+'s'+(lv.hint?'<br>'+lv.hint:''));
   sfx.wave();
+  // the hook: every burrow rumbles and spits sand the instant the beach loads, so
+  // the first second already says "something is coming out of those holes"
+  for(const b of burrows){
+    b.shake=.9+Math.random()*.5;
+    burst(b.x,.3,b.z,{n:14,colors:SANDC,spd:3.2,life:.7,size:3,upY:2.8});
+    ring(b.x,b.z,2.4,.6,0xffd9a0);
+  }
+  addShake(.35);
 }
 function winLevel(){ if(gameOver) return; gameOver=true; endDelay=1.5; phase='done'; sfx.win(); }
 function loseLevel(){
@@ -2643,7 +2739,7 @@ function showEnd(won){
 }
 
 // ============ CAMERA RIG ============
-const camRig={dist:44, el:.80, az:0, focus:new THREE.Vector3(0,1.2,0), intro:0};
+const camRig={dist:44, el:.645, az:0, focus:new THREE.Vector3(0,1.2,0), intro:0};
 const fitPts=[]; for(let i=0;i<48;i++) fitPts.push(new THREE.Vector3());
 const _cp=new THREE.Vector3();
 function camPos(dist,el,target,out){
@@ -2654,14 +2750,14 @@ function camPos(dist,el,target,out){
 }
 function fitDistance(){
   let lo=12, hi=90;
-  for(let it=0;it<11;it++){
+  for(let it=0;it<14;it++){
     const mid=(lo+hi)*.5;
     camPos(mid,camRig.el,camRig.focus,_cp);
     camera.position.copy(_cp); camera.lookAt(camRig.focus); camera.updateMatrixWorld();
     let ok=true;
     for(let i=0;i<fitN;i++){
       _v.copy(fitPts[i]).project(camera);
-      if(_v.z>1||Math.abs(_v.x)>.96||_v.y>.74||_v.y<-.54){ ok=false; break; }
+      if(_v.z>1||Math.abs(_v.x)>.985||_v.y>.62||_v.y<-.86){ ok=false; break; }
     }
     if(ok) hi=mid; else lo=mid;
   }
@@ -2670,29 +2766,30 @@ function fitDistance(){
 let fitN=0;
 function updateCamera(dt){
   fitN=0;
-  for(let i=0;i<8;i++){ const a=i/8*6.283; fitPts[fitN++].set(Math.cos(a)*5.1,0,Math.sin(a)*5.1); }
-  fitPts[fitN++].set(camRig.focus.x,camRig.focus.y+5.2,camRig.focus.z);
-  // the whole island stays in frame, but the near shore may just kiss the build bar
-  for(let i=0;i<20;i++){
-    const a=i/20*6.283, r=lerp(14.1,10.6,(Math.sin(a)+1)*.5);
-    fitPts[fitN++].set(Math.cos(a)*r,.15,Math.sin(a)*r);
+  // only the island rim and the castle tower are fitted: enemies no longer drag the
+  // camera in and out (that zoom pulse during a wave was the main source of judder)
+  // Fit an ELLIPSE, not the whole island: the left/right shorelines must stay in
+  // frame, but the far shore may crop under the top HUD and the near shore under
+  // the build bar. Fitting the full circle is what pushed the camera so far back
+  // that the island floated tiny in a sea of nothing.
+  for(let i=0;i<36;i++){
+    const a=i/36*6.283, sa=Math.sin(a);
+    const rz = sa>0 ? 13.2 : 9.6;
+    fitPts[fitN++].set(Math.cos(a)*15.3,.1,sa*rz);
   }
-  for(const e of enemies){
-    if(e.dead||fitN>=fitPts.length-2) continue;
-    fitPts[fitN++].set(e.x,(e.def.fly?e.y+1.2:1.7),e.z);
-  }
-  // focus drifts toward the action
+  fitPts[fitN++].set(camRig.focus.x,camRig.focus.y+5.6,camRig.focus.z);
+  // focus drifts gently toward the action (kept small so the island never slides)
   let n=0,sx=0,sz=0;
   for(const e of enemies){ if(e.dead) continue; n++; sx+=e.x; sz+=e.z; }
   let fx=0,fz=0;
-  if(n){ sx/=n; sz/=n; const l=Math.hypot(sx,sz); const k=Math.min(1,l/8)*.45; fx=sx*k; fz=sz*k; }
-  const fl=Math.hypot(fx,fz); if(fl>3.6){ fx*=3.6/fl; fz*=3.6/fl; }
-  const kf=1-Math.exp(-dt*1.8);
+  if(n){ sx/=n; sz/=n; const l=Math.hypot(sx,sz); const k=Math.min(1,l/8)*.30; fx=sx*k; fz=sz*k; }
+  const fl=Math.hypot(fx,fz); if(fl>2.2){ fx*=2.2/fl; fz*=2.2/fl; }
+  const kf=1-Math.exp(-dt*1.1);
   camRig.focus.x=lerp(camRig.focus.x,fx,kf);
   camRig.focus.z=lerp(camRig.focus.z,fz,kf);
   const want=fitDistance();
-  if(camRig.intro>0) camRig.intro=Math.max(0,camRig.intro-dt*.65);
-  const tgt=want*(1+camRig.intro*camRig.intro*.5)*(1-zoomPunch*.012);
+  if(camRig.intro>0) camRig.intro=Math.max(0,camRig.intro-dt*.85);
+  const tgt=want*(1+camRig.intro*camRig.intro*.28)*(1-zoomPunch*.010);
   camRig.dist=lerp(camRig.dist,tgt,1-Math.exp(-dt*3.2));
   zoomPunch=Math.max(0,zoomPunch-dt*7);
   const el=camRig.el+camRig.intro*.22;
@@ -2708,22 +2805,27 @@ function updateCamera(dt){
 // on the end card the island drops to the lower third so the panel never hides it
 function updateEndCamera(dt){
   const k=1-Math.exp(-dt*1.9);
-  camRig.az+=dt*.055;
-  camRig.el=lerp(camRig.el,.70,k);
-  camRig.dist=lerp(camRig.dist,34,k);
+  setLift(-72);
+  camRig.az+=dt*.05;
+  camRig.el=lerp(camRig.el,.58,k);
+  camRig.dist=lerp(camRig.dist,35,k);
   camRig.focus.x=lerp(camRig.focus.x,0,k); camRig.focus.z=lerp(camRig.focus.z,0,k);
-  camRig.focus.y=lerp(camRig.focus.y,3.4,k);
+  // look well above the island so it settles into the bottom third behind the card
+  camRig.focus.y=lerp(camRig.focus.y,6.0,k);
   camPos(camRig.dist,camRig.el,camRig.focus,camera.position);
   camera.lookAt(camRig.focus);
   if(shake>0){ const s=shake*shake*.6;
     camera.position.x+=(Math.random()-.5)*s; camera.position.y+=(Math.random()-.5)*s*.8;
     camera.position.z+=(Math.random()-.5)*s; }
 }
+// Menu: a slow, low orbit that keeps the castle clear of the title block — the
+// camera swings so the island sits low-left and the type owns the upper middle.
 function updateMenuCamera(dt){
-  const a=tGlob*.06;
-  const d=31, el=.78;
-  camera.position.set(Math.sin(a)*Math.cos(el)*d, Math.sin(el)*d+2, Math.cos(a)*Math.cos(el)*d);
-  camera.lookAt(0,1.5,0);
+  setLift(-96);
+  const a=-0.45+Math.sin(tGlob*.075)*0.26;
+  const d=34, el=.60;
+  camera.position.set(Math.sin(a)*Math.cos(el)*d, Math.sin(el)*d+2.4, Math.cos(a)*Math.cos(el)*d);
+  camera.lookAt(0,2.0,0);
 }
 
 // ============ INPUT ============
@@ -2811,7 +2913,7 @@ window.DBG={ start:startLevel, give:n=>{shells+=n;updateHUD();}, win:winLevel, l
   foes:()=>enemies.map(e=>[+e.x.toFixed(1),+e.z.toFixed(1),e.hp,e.dead]),
   proj:()=>projectiles.length,
   beam:()=>buildings.filter(b=>b.type==='sun').map(b=>({vis:b.group.userData.beam.visible,
-    o:+b.group.userData.beam.material.opacity.toFixed(2),heat:+(b.heat||0).toFixed(2),
+    o:+b.group.userData.beam.material.uniforms.uO.value.toFixed(2),heat:+(b.heat||0).toFixed(2),
     ch:b.type==='trap'?b.charges:undefined})),
   fitdbg:()=>{ const o=[]; for(let i=0;i<fitN;i++){ _v.copy(fitPts[i]).project(camera);
       o.push([+fitPts[i].x.toFixed(1),+fitPts[i].y.toFixed(1),+fitPts[i].z.toFixed(1),+_v.x.toFixed(2),+_v.y.toFixed(2)]); }
@@ -2823,7 +2925,7 @@ const DBGMODE=location.hash.includes('dbg');
 let dbgF=0,dbgT=performance.now();
 
 // ============ MAIN LOOP ============
-let last=performance.now(), tGlob=0, castleShake=0, fpsAvg=60, loopPrev=last;
+let last=performance.now(), tGlob=0, castleShake=0, fpsAvg=60, loopPrev=last, endFxT=0;
 function loop(now){
   requestAnimationFrame(loop);
   let dt=Math.min(.05,(now-last)/1000); last=now;
@@ -2877,14 +2979,25 @@ function loop(now){
     hEl.classList.toggle('show',showHint);
     if(showHint){
       const txt=selected?('Click the sand to build your '+TYPES[selected].name)
-                         :'Pick a build card below (or press 1-4), then click the sand';
+                         :'Pick a build card below (or press 1-6), then click the sand';
       if(hEl.textContent!==txt) hEl.textContent=txt;
     }
     updateCamera(dt);
     if(shake>0) shake=Math.max(0,shake-dt*2.1);
   } else {
     tGlob+=dt;
-    if(state==='end') updateEndCamera(dt);
+    if(state==='end'){
+      updateEndCamera(dt);
+      // keep the celebration going while the panel is up (a win should feel loud)
+      if(castleHP>0){ endFxT-=dt;
+        if(endFxT<=0){ endFxT=.55;
+          chunks((Math.random()-.5)*13,10+Math.random()*4,(Math.random()-.5)*10,6,
+            [0xff5a5a,0xffd94e,0x5fd4f0,0x7dff9e,0xffffff],4.2);
+          burst((Math.random()-.5)*10,8+Math.random()*3,(Math.random()-.5)*8,
+            {n:8,colors:[0xffe28a,0xffffff,0xffd94e],spd:3.2,life:1.3,size:2.6,grav:2,upY:0,drag:1.2});
+          sfx.pop();
+        } }
+    }
     else { camRig.az=0; updateMenuCamera(dt); }
     if(shake>0) shake=Math.max(0,shake-dt*2.1);
   }
