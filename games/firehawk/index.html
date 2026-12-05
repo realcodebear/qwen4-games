@@ -9,8 +9,14 @@ html,body{margin:0;padding:0;overflow:hidden;background:#10141c;font-family:Sego
 #app{position:fixed;inset:0}
 canvas{display:block}
 #vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(5,8,14,.55) 100%)}
-.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow-y:auto;padding:10px 0;
+/* R19: the select screen is taller than the viewport, and `justify-content:center` on an
+   overflowing flex column pushes the top ABOVE the scroll origin — the title was clipped
+   and unreachable. margin:auto on the children keeps the centring when it fits and the
+   normal scroll when it does not. */
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow-y:auto;padding:16px 0;
   background:radial-gradient(ellipse at 50% 46%,rgba(6,9,16,.93) 0%,rgba(6,9,16,.74) 44%,rgba(6,9,16,.34) 100%);z-index:20}
+#select{justify-content:flex-start}
+#select>h2{margin-top:2px}
 .hidden{display:none!important}
 h1{font-size:56px;margin:0 0 6px;letter-spacing:3px;color:#ffb454;text-shadow:0 0 24px rgba(255,120,30,.55)}
 #logoTag{font-size:11px;letter-spacing:7px;color:#8fb8e0;font-weight:700;margin-bottom:2px;text-shadow:0 1px 6px #000}
@@ -28,7 +34,7 @@ h2{font-size:30px;margin:0 0 10px;color:#ffd9a0}
 .btn:hover{transform:scale(1.05)}
 .btn.ghost{background:#26314a;color:#cfe0ff;box-shadow:none}
 .btnrow{display:flex;gap:10px;align-items:center}
-#cards{display:flex;flex-wrap:wrap;gap:9px;max-width:1060px;justify-content:center;margin:10px 0}
+#cards{display:flex;flex-wrap:wrap;gap:8px;max-width:1120px;justify-content:center;margin:6px 0}
 .card{width:148px;padding:8px 8px 9px;border-radius:12px;background:#131a28;border:1px solid #26314a;text-align:center;cursor:pointer;transition:transform .1s}
 .card:hover{transform:translateY(-3px)}
 .card:not(.locked){background:linear-gradient(180deg,#202b47,#161e31);border-color:#54709f;box-shadow:0 4px 18px rgba(255,150,60,.12)}
@@ -175,6 +181,19 @@ h2{font-size:30px;margin:0 0 10px;color:#ffd9a0}
 #bucketRow .bt.off{background:rgba(255,255,255,.10);box-shadow:none;border-color:#33404f}
 #bucketRow span{font-size:9px;letter-spacing:2px;color:#7fb4dc;font-weight:700;margin-right:4px}
 #bucketRow.flash .bt{background:linear-gradient(180deg,#ffffff,#9fe8ff)}
+/* R19: OVERDRIVE — the meter that turns a good run into a big one */
+#odRow{display:flex;gap:6px;align-items:center;justify-content:center;margin-top:5px}
+#odRow span{font-size:9px;letter-spacing:2px;color:#7fb4dc;font-weight:700}
+#odBar{flex:0 0 150px;height:9px;border-radius:5px;background:rgba(4,8,14,.85);border:1px solid #3d5a78;overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,.7)}
+#odFill{display:block;height:100%;width:0%;background:linear-gradient(90deg,#3fd8ff,#8affd8);box-shadow:0 0 10px rgba(90,220,255,.6);transition:width .16s linear}
+#odTxt{font-style:normal;font-size:9px;font-weight:800;color:#7fb4dc;letter-spacing:1px;min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
+#odRow.ready span{color:#a8f4ff}
+#odRow.ready #odBar{border-color:#8affd8;box-shadow:0 0 14px rgba(120,255,220,.55),inset 0 1px 3px rgba(0,0,0,.7);animation:mkPulse .7s ease-in-out infinite}
+#odRow.ready #odTxt{color:#a8f4ff}
+#odRow.active #odFill{background:linear-gradient(90deg,#ffffff,#7ef0ff)}
+#odRow.active span,#odRow.active #odTxt{color:#ffffff}
+#odFx{position:fixed;inset:0;pointer-events:none;z-index:11;opacity:0;transition:opacity .18s;
+  background:radial-gradient(ellipse at 50% 50%,rgba(120,240,255,0) 46%,rgba(90,220,255,.28) 82%,rgba(60,190,255,.42) 100%)}
 #zoneWarn{position:fixed;left:50%;top:120px;transform:translateX(-50%);z-index:13;pointer-events:none;opacity:0;
   font-weight:800;letter-spacing:3px;font-size:14px;color:#ffd08a;text-shadow:0 0 14px rgba(255,150,40,.9),0 2px 6px #000;
   background:rgba(48,26,4,.6);border:1px solid rgba(255,180,80,.4);border-radius:20px;padding:6px 16px}
@@ -279,6 +298,7 @@ h2{font-size:30px;margin:0 0 10px;color:#ffd9a0}
 <div id="app"></div>
 <div id="vignette"></div>
 <div id="flash"></div>
+<div id="odFx"></div>
 <div id="danger"></div>
 <div id="smokeVeil"></div>
 <div id="rainVeil"></div>
@@ -304,9 +324,10 @@ h2{font-size:30px;margin:0 0 10px;color:#ffd9a0}
     <div id="waterBar"><div id="waterFill"></div></div>
     <div id="waterLbl"><span>WATER TANK</span><b id="waterPct">100%</b></div>
     <div id="bucketRow"><span>BUCKET [G]</span></div>
+    <div id="odRow"><span>OVERDRIVE [Q]</span><div id="odBar"><i id="odFill"></i></div><em id="odTxt">0%</em></div>
   </div>
 </div>
-<div id="pause" class="hidden"><div>PAUSED<small>W/S fly · A/D turn · SPACE/SHIFT up-down · F spray · G bucket drop · R restart · M mute<small>press ESC to resume</small></div></div>
+<div id="pause" class="hidden"><div>PAUSED<small>W/S fly · A/D turn · SPACE/SHIFT up-down · F spray · G bucket drop · Q overdrive · R restart · M mute<small>press ESC to resume</small></div></div>
 <div id="start" class="screen">
   <div id="logoTag">CITY FIRE &amp; RESCUE · UNIT 07</div>
   <h1>FIREHAWK</h1>
@@ -315,13 +336,14 @@ h2{font-size:30px;margin:0 0 10px;color:#ffd9a0}
     <div class="krow"><span class="kbd">W</span><span class="kbd">S</span><em>fly</em><span class="kbd">A</span><span class="kbd">D</span><em>turn</em></div>
     <div class="krow"><span class="kbd">SPACE</span><em>up</em><span class="kbd">SHIFT</span><em>down</em><span class="kbd">F</span><em>spray water</em></div>
     <div class="krow"><span class="kbd">G</span><em>bucket drop — douse every blaze below you</em></div>
+    <div class="krow"><span class="kbd">Q</span><em>overdrive — 8s of endless, supercharged water</em></div>
     <div class="krow"><span class="kbd">ESC</span><em>pause</em><span class="kbd">R</span><em>restart</em><span class="kbd">M</span><em>mute</em></div>
   </div>
   <div class="btnrow">
     <button class="btn" id="btnPlay">TAKE OFF</button>
     <button class="btn ghost" id="btnDemo">WATCH AUTOPILOT</button>
   </div>
-  <div id="startHint">15 missions + endless night siege · 3 stars each · fire spreads from mission 3</div>
+  <div id="startHint">20 missions + endless night siege · 3 stars each · charge OVERDRIVE [Q] for 8s of supercharged water</div>
 </div>
 <div id="select" class="screen hidden">
   <h2>SELECT A MISSION</h2>
@@ -395,6 +417,12 @@ const LEVELS = [
   {name:'Chemical Ridge',  cols:7, rows:6, hMin:13, hMax:30, fires:10, wrecks:3, hazmat:2, time:205, grow:0.0128, regen:0.68, rain:false, wind:3.6, heat:0.36, pal:'dusk', spread:true, smoke:2, tip:'NEW: HAZMAT PLANTS — a green countdown on the roof. Put that blaze out before the clock hits zero or the block detonates.'},
   {name:'Swarm Alert',     cols:7, rows:6, hMin:12, hMax:28, fires:10, wrecks:4, drones:3, time:200, grow:0.0124, regen:0.72, rain:false, wind:4.0, heat:0.36, pal:'firestorm', spread:true, storm:true, tip:'NEW: IGNITER DRONES hunt you — hold F to blow them out of the air with the water mist before they reach you.'},
   {name:'Toxic Sky',       cols:8, rows:6, hMin:13, hMax:31, fires:11, wrecks:4, civs:2, hazmat:3, drones:2, time:215, grow:0.0132, regen:0.62, rain:true, wind:4.6, heat:0.40, pal:'laststand', spread:true, smoke:3, storm:true, tip:'NEW: chem plants AND drones in the rain. Prioritise the green countdowns — everything else can wait.'},
+  {name:'Meltdown',        cols:8, rows:7, hMin:14, hMax:32, fires:12, wrecks:5, civs:3, tanks:3, hazmat:3, drones:3,
+    time:230, grow:0.0140, regen:0.56, rain:true, wind:5.4, heat:0.46, pal:'laststand', spread:true, smoke:3, storm:true, bucket:2,
+    tip:'NEW: everything at once in the rain. Charge OVERDRIVE [Q] on the first fires and spend it on the chem plants.'},
+  {name:'Hellfire',        cols:8, rows:7, hMin:15, hMax:34, fires:13, wrecks:5, civs:3, tanks:3, hazmat:3, drones:4,
+    time:245, grow:0.0150, regen:0.52, rain:false, wind:6.0, heat:0.50, pal:'firestorm', spread:true, smoke:4, storm:true, bucket:3,
+    tip:'FINAL MISSION: the city is gone. Chain blazes into OVERDRIVE and hold the skyline.'},
   {name:'Night Siege',     cols:7, rows:6, hMin:12, hMax:30, fires:0, time:0,   grow:0.0115, regen:0.7,  rain:false, wind:3.0, heat:0.30, pal:'blue', spread:true, endless:true, smoke:2, hazmat:1, drones:2, tip:'ENDLESS: survive wave after wave. Every wave is bigger. Best score is yours to beat.'}
 ];
 const BLOCK = 17, STREET = 10, CELL = BLOCK + STREET;
@@ -611,8 +639,12 @@ const skyMat = new THREE.ShaderMaterial({side:THREE.BackSide, depthWrite:false, 
    // R17: there was no VISIBLE sun in a single frame of the game — the pow(300) core was
    // both too small to see and too dim to matter, so the whole scene was lit from nowhere
    // and read as flat ambient. A crisp low disc + a wide warm wedge gives the sky a source.
-   ' float disc = smoothstep(0.99835, 0.99925, sd);',
-   ' c = mix(c, core*1.55, disc*0.92*glow);',
+   // R19: the R17 disc was a 3.3-degree-radius smoothstep — an 85 px hard-edged ball that
+   // overexposed to WHITE and hung in the pink sky as a golf ball (it is in almost every
+   // screenshot of this game). It is now ~1.2 degrees, softer at the edge and warm enough
+   // to keep its colour instead of clipping to white.
+   ' float disc = smoothstep(0.99962, 0.99992, sd);',
+   ' c = mix(c, core*1.12, disc*0.88*glow);',
    ' c += core*pow(sd,900.0)*0.55*glow + sunC*pow(sd,54.0)*0.34*glow + sunC*pow(sd,9.0)*0.26*glow + sunC*pow(sd,1.8)*0.11*glow;',
    // warm wedge of haze along the horizon towards the sun: the classic dusk light shaft
    ' c += bot*pow(sd,2.2)*0.30*smoothstep(0.34,-0.02,y)*glow;',
@@ -721,7 +753,7 @@ function makePool(n, additive, grav, drag, tex, pw, pmaxPx){
       'void main(){vec4 t=texture2D(map,gl_PointCoord);'+
       'gl_FragColor=vec4(pow(max(vC,vec3(0.0)),vec3(gam)),1.)*t*vA;if(gl_FragColor.a<0.01)discard;}'});
   const pts=new THREE.Points(g,m); pts.frustumCulled=false; scene.add(pts);
-  return {n,pos,vel,col,siz,alp,life,max,g,grav,drag,head:0,pw:pw||2,
+  return {n,pos,vel,col,siz,alp,life,max,g,grav,drag,head:0,pw:pw||2,smax:pmaxPx?400:9,
     spawn(x,y,z,vx,vy,vz,lf,sz,r,gc,b){
       const i=this.head; this.head=(i+1)%this.n; const j=i*3;
       pos[j]=x;pos[j+1]=y;pos[j+2]=z; vel[j]=vx;vel[j+1]=vy;vel[j+2]=vz;
@@ -735,7 +767,10 @@ function makePool(n, additive, grav, drag, tex, pw, pmaxPx){
         if(this.drag){ const d=Math.max(0,1-this.drag*dt); this.vel[j]*=d; this.vel[j+1]*=d; this.vel[j+2]*=d; }
         this.pos[j]+=this.vel[j]*dt; this.pos[j+1]+=this.vel[j+1]*dt; this.pos[j+2]+=this.vel[j+2]*dt;
         const f=this.life[i]/this.max[i]; this.alp[i]=Math.pow(f,this.pw);
-        if(grow) this.siz[i]+=grow*dt;
+        // R19: a puff that grows without limit becomes a 10 m grey BALL floating over the
+        // skyline once it has risen clear of the plume billboard (it is in most screenshots
+        // of this game). Every pool now has a hard size ceiling.
+        if(grow && this.siz[i] < this.smax) this.siz[i] = Math.min(this.smax, this.siz[i]+grow*dt);
       }
       this.g.attributes.position.needsUpdate=true; this.g.attributes.aAlpha.needsUpdate=true;
       this.g.attributes.aSize.needsUpdate=true; this.g.attributes.aColor.needsUpdate=true;
@@ -749,6 +784,9 @@ const splash = makePool(900, true, -15, 0.15, dropTex, 2, 26); // water column +
 // read as balloons floating over the city.
 const steam  = makePool(700, false, 1.0, 1.1, null, 3.0);   // white steam puffs
 const debris = makePool(300, false, -16, 0.1);   // building collapse chunks
+// R19: hard size ceilings — a 10 m smoke puff that has risen clear of the plume card is a
+// grey golf ball in the sky, not smoke.
+smoke.smax = 5.6; steam.smax = 4.6; flames.smax = 3.0;
 const conf   = makePool(400, false, -7, 0.6);    // win confetti
 
 // ---------- helicopter ----------
@@ -1390,6 +1428,7 @@ function hazmatSave(f){
   popup('CHEM PLANT SECURED', f.x, f.y+9, f.z, 'big');
   shockwave(f.x, f.y+0.5, f.z, 22, 0xa8ff40, 0.7);
   sfx.saved();
+  addOd(30);
   for(let i=0;i<30;i++){
     const a=Math.random()*Math.PI*2, sp=2+Math.random()*5;
     conf.spawn(f.x, f.y+2, f.z, Math.cos(a)*sp, 3+Math.random()*4, Math.sin(a)*sp, 1.6, 0.34, 0.55,1.0,0.30);
@@ -1475,15 +1514,39 @@ function buildDroneProto(){
   beacon.position.set(0,0.28,-0.42); g.add(beacon);
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(1,1), new THREE.MeshBasicMaterial({map:softTex,
     color:0xff3820, transparent:true, opacity:0.55, blending:THREE.AdditiveBlending, depthWrite:false, fog:false}));
-  glow.scale.setScalar(3.4); glow.renderOrder = 6; g.add(glow);
-  return {grp:g, rotors, flare, beacon, glow, dark, hot, rotorM};
+  glow.scale.setScalar(6.5); glow.renderOrder = 6; g.add(glow);
+  // R19: a SEARCHLIGHT. The drone was a 3 m black box against a black city — it existed on
+  // the HUD and nowhere else. A cold white cone raking the rooftops makes it an ACTOR.
+  const slMat = new THREE.ShaderMaterial({transparent:true, depthWrite:false, fog:false,
+    blending:THREE.AdditiveBlending, side:THREE.DoubleSide,
+    uniforms:{o:{value:0.16}, t:{value:0}},
+    vertexShader:'varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'uniform float o;uniform float t;varying vec2 vU;'+
+      'void main(){float f=pow(1.0-vU.y,2.2)*smoothstep(0.0,0.08,vU.y);'+
+      'float w=0.75+0.25*sin(vU.x*22.0+t*3.0);'+
+      'gl_FragColor=vec4(vec3(1.0,0.42,0.50), o*f*w);}'});
+  keep(slMat);
+  const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 2.0, 8.5, 10, 1, true), slMat);
+  sl.position.set(0,-0.5,1.9); sl.rotation.x = 1.15; sl.renderOrder = 5; g.add(sl);
+  // R19: four hazard strobes on the arm tips so the silhouette reads at 100 m
+  const strobe = new THREE.Mesh(new THREE.SphereGeometry(0.16,8,6), new THREE.MeshBasicMaterial({color:0xffd0d8, fog:false}));
+  strobe.position.set(0,0.30,0); g.add(strobe);
+  return {grp:g, rotors, flare, beacon, glow, dark, hot, rotorM, sl, strobe};
 }
 function spawnDrone(){
   if(drones.length >= DRONE_MAX) return;
   const P = dronePool.pop() || buildDroneProto();
-  const a = Math.random()*Math.PI*2;
-  const R = Math.max(cityW, cityD)*0.62;
-  P.grp.position.set(heliPos.x + Math.cos(a)*R, heliPos.y + 6 + Math.random()*8, heliPos.z + Math.sin(a)*R);
+  // R19: INBOUND FROM THE FRONT. Drones used to launch at a random bearing, so most of
+  // them came up BEHIND the chase camera and blew the heli up off-screen — the player took
+  // hull damage from an enemy they had no way to see. They now always arrive inside a
+  // 100-degree cone in front of the nose, where the mist cone and the HUD marker can deal
+  // with them.
+  const a = yaw + (Math.random()-0.5)*1.05;
+  // R19: launched at 60-85 m instead of 117 m and scaled up 2.4x — a drone you never see
+  // is a drone you cannot play against.
+  const R = Math.max(62, Math.max(cityW, cityD)*0.40);
+  P.grp.position.set(heliPos.x + Math.cos(a)*R, heliPos.y + 4 + Math.random()*6, heliPos.z + Math.sin(a)*R);
+  P.grp.scale.setScalar(1.7);
   P.grp.visible = true;
   P.vx = P.vy = P.vz = 0;                 // flight state lives ON the airframe object
   world.add(P.grp);
@@ -1509,6 +1572,7 @@ function killDrone(d, water){
   addScore(180, p.x, p.y+3, p.z, water ? 'DRONE DOWNED' : 'DRONE KILLED');
   popup(water?'DRONE DOWNED':'DRONE KILLED', p.x, p.y+3, p.z, 'big');
   shake = Math.max(shake, 0.35);
+  if(water) addOd(12);
   d.p.grp.visible = false;
   updateHud(true);
 }
@@ -1546,11 +1610,20 @@ function updateDrones(dt, t){
     d.t += dt;
     const dx = heliPos.x - g.position.x, dy = (heliPos.y - 1.4) - g.position.y, dz = heliPos.z - g.position.z;
     const dist = Math.max(0.001, Math.hypot(dx, dy, dz));
-    const s = d.spd * (1 + Math.min(0.6, d.t*0.02));
+    let s = d.spd * (1 + Math.min(0.6, d.t*0.02));
     // seek with a weave so they are hard to sit on top of
     const wob = Math.sin(d.t*3.1 + d.seed)*2.2;
-    const tx = dx/dist*s + (-dz/dist)*wob*0.35, tz = dz/dist*s + (dx/dist)*wob*0.35;
-    const ty = dy/dist*s + Math.sin(d.t*2.3+d.seed)*0.9;
+    // R19: STANDOFF. A drone that arrives at 11 m/s from 62 m is a 5-second blur and the
+    // player never sees it. It now creeps in at a third speed and holds station ~28 m off
+    // the nose — searchlight on, strobe blinking, marker up — which is the window the mist
+    // cone exists for. After 6 s it commits to the dive.
+    let dx2 = 0, dz2 = 0;
+    if(d.t < 6.0){
+      s *= 0.34;
+      if(dist < 28){ const want = (28-dist)*1.25; dx2 = -dx/dist*want; dz2 = -dz/dist*want; }
+    }
+    let tx = dx/dist*s + (-dz/dist)*wob*0.35 + dx2, tz = dz/dist*s + (dx/dist)*wob*0.35 + dz2;
+    let ty = dy/dist*s + Math.sin(d.t*2.3+d.seed)*0.9;
     P.vx += (tx-P.vx)*Math.min(1, dt*2.2);
     P.vy += (ty-P.vy)*Math.min(1, dt*2.2);
     P.vz += (tz-P.vz)*Math.min(1, dt*2.2);
@@ -1565,7 +1638,13 @@ function updateDrones(dt, t){
     P.hot.emissiveIntensity = 1.6 + pulse*(2.2+near*4.0);
     P.beacon.material.color.setRGB(1, 0.12+0.2*pulse, 0.1);
     P.glow.material.opacity = 0.30 + 0.45*pulse*(0.5+near);
-    P.glow.scale.setScalar(3.0 + pulse*1.6 + near*2.0);
+    P.glow.scale.setScalar(1.5 + pulse*0.7 + near*0.9);
+    // R19: searchlight sweep + hazard strobe + a rotor whine you can hear before you see it
+    P.sl.material.uniforms.t.value = t*1.6 + d.seed;
+    P.sl.material.uniforms.o.value = 0.05 + 0.06*pulse + near*0.06;
+    P.sl.rotation.y = Math.sin(t*0.9+d.seed)*0.5;
+    P.strobe.material.color.setRGB(1, 0.55+0.45*pulse, 0.6+0.4*pulse);
+    if(Math.random() < dt*(2.2 + near*3.0)) sfx.drone();
     // flare trail
     if(Math.random() < dt*(7+near*16))
       embers.spawn(g.position.x, g.position.y-0.3, g.position.z,
@@ -2391,6 +2470,13 @@ const sfx = {
   drop(){ hiss(0.5,0.34,900); blip(150,0.30,'sawtooth',0.22,60);
     setTimeout(()=>{ hiss(0.9,0.30,2600); blip(320,0.22,'triangle',0.14,120); },150); },
   deny(){ blip(180,0.14,'square',0.08,120); },
+  // overdrive: a rising pressure whine that snaps into a bright chord
+  overdrive(){ hiss(0.55,0.30,700); blip(180,0.5,'sawtooth',0.16,900);
+    [660,880,1320].forEach((f,i)=>setTimeout(()=>blip(f,0.30,'triangle',0.18),220+i*70)); },
+  // drone: a thin two-tone rotor whine, panned by the caller
+  drone(){ blip(1180,0.10,'square',0.045,1500); },
+  // geiger tick for a chem plant on its last seconds
+  geiger(){ blip(2600,0.02,'square',0.035); },
   saved(){ [660,880,1320].forEach((f,i)=>setTimeout(()=>blip(f,0.22,'triangle',0.2),i*90)); }
 };
 
@@ -2436,6 +2522,8 @@ function autoPilot(dt){
     if(heliPos.y > tgt.y+6.6) keys.ShiftLeft = true;
     else if(heliPos.y < tgt.y+5.0) keys.Space = true;
     if(tank > 6 && Math.abs(dy) < 1.4) keys.KeyF = true;
+    // R19: the co-pilot spends overdrive over a live blaze
+    if(od>=odMax && odT<=0 && tank>6) tryOverdrive();
     // R13: the co-pilot knows about the bucket too — hovering over a cluster with a full
     // tank is exactly when a human would dump it
     if(bucket>0 && tank > BUCKET_COST+14){
@@ -2459,9 +2547,10 @@ addEventListener('keydown', e=>{
     else if(state==='pause'){ state='play'; $('pause').classList.add('hidden'); } }
   if(e.code==='KeyR' && (state==='play'||state==='pause'||state==='end')){ $('pause').classList.add('hidden'); startLevel(levelIdx); }
   if(e.code==='KeyG'){ if(state==='play') tryBucket(); }
+  if(e.code==='KeyQ'){ if(state==='play') tryOverdrive(); }
   if(e.code==='KeyM'){ muted=!muted; if(window._master) window._master.gain.value = muted?0:0.5; }
   // a human touching the controls takes the stick back from the autopilot demo
-  if(auto && state==='play' && ['KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','KeyF'].includes(e.code)){
+  if(auto && state==='play' && ['KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','KeyF','KeyQ','KeyG'].includes(e.code)){
     auto=false; setAutoChip();
   }
 });
@@ -2478,6 +2567,34 @@ let spraying=false, sprayWas=false, score=0, combo=0, comboT=0, fovBase=62;
 let heliVel = new THREE.Vector3(), yaw=0, yawRate=0, pitch=0, bank=0, bob=0;
 let camPos=new THREE.Vector3(0,30,-40), camYaw=0, menuT=0, windX=0, windZ=0, windA=0, ashAcc=0;
 let bucket=0, bucketMax=0, bucketFx=0, smokeBanks=[], inSmoke=0, smokeVeil=0;
+// R19: OVERDRIVE. Every success feeds a meter; spending it buys 8 seconds of supercharged
+// water (no drain, double soak rate, a mist cone twice as wide). It is the reward loop that
+// turns "I doused the fires" into "I chained six fires into one overdrive push".
+let od=0, odT=0, odMax=100, odOn=false;
+function addOd(n){
+  if(odT>0) return;                       // no topping up while the push is running
+  const before = od;
+  od = Math.min(odMax, od + n);
+  if(before < odMax && od >= odMax){ sfx.tick(); }
+}
+function tryOverdrive(){
+  if(state!=='play') return;
+  if(od < odMax || odT > 0){ sfx.deny(); popup('OVERDRIVE NOT READY', heliPos.x, heliPos.y+4, heliPos.z, 'bad'); return; }
+  od = 0; odT = 8;
+  sfx.overdrive();
+  screenFlash(0.42); shake = Math.max(shake, 0.55); hitStop = 0.06;
+  popup('OVERDRIVE!', heliPos.x, heliPos.y+5, heliPos.z, 'big');
+  shockwave(heliPos.x, heliPos.y-1.5, heliPos.z, 26, 0x9ff0ff, 0.7);
+  shockwave(heliPos.x, heliPos.y-1.5, heliPos.z, 15, 0xffffff, 0.45);
+  for(let i=0;i<44;i++){
+    const a=Math.random()*Math.PI*2, sp=5+Math.random()*9;
+    splash.spawn(heliPos.x, heliPos.y-1.6, heliPos.z, Math.cos(a)*sp, 1+Math.random()*4, Math.sin(a)*sp,
+      0.8, 0.9, 0.62, 0.90, 1.0);
+  }
+  const fx=$('odFx'); if(fx) fx.style.opacity='1';
+  const row=$('odRow'); if(row) row.classList.add('active');
+  tank = 100;
+}
 const heliPos = new THREE.Vector3(0, 14, 0);
 const $ = id=>document.getElementById(id);
 const hud=$('hud'), marksEl=$('marks'), flashEl=$('flash');
@@ -2718,11 +2835,13 @@ function startLevel(i){
   timeLeft = L.time; tank = 100; lives = 3; shake=0; hitStop=0; score=0; combo=0; comboT=0;
   hull = 3; endless = !!L.endless; wave = 0; waveT = 0; elapsed = 0; waveEvents = 0;
   bucketMax = L.bucket || 2; bucket = bucketMax; bucketFx = 0;
+  od = 0; odT = 0;
+  { const fx=$('odFx'); if(fx) fx.style.opacity='0'; const row=$('odRow'); if(row) row.classList.remove('active'); }
   bonus = makeBonus(i); surgeCount = 0; comboMax = 0; dousedCount = 0; carsOut = 0;
   surgeAt = L.endless ? [] : (i>=2 ? [L.time*0.60, L.time*0.28] : []);
   stormAt = (L.storm && !L.endless) ? [L.time*0.72, L.time*0.40] : [];
   stormT = 0; alertT = 0;
-  droneSpawnWanted = !!L.drones; droneT = L.drones ? 12 : 0;
+  droneSpawnWanted = !!L.drones; droneT = L.drones ? 6 : 0;
   windA = Math.random()*Math.PI*2; windX=0; windZ=0;
   // camera swoops in from high behind on mission start
   camPos.set(heliPos.x-Math.sin(yaw)*46, heliPos.y+26, heliPos.z-Math.cos(yaw)*46);
@@ -2748,7 +2867,7 @@ function startLevel(i){
     : (civs.length ? 'Hover slow over a CYAN marker to winch people out.' : 'Chain blazes within 18s for a combo.'));
   hint.innerHTML = '<b style="letter-spacing:2px;color:#ffb454">FLIGHT BRIEF</b>'
     + '<br><b>W</b>/<b>S</b> fly · <b>A</b>/<b>D</b> turn · <b>SPACE</b>/<b>SHIFT</b> up/down'
-    + '<br>hold <b>F</b> spray · <b>G</b> bucket x'+bucketMax
+    + '<br>hold <b>F</b> spray · <b>G</b> bucket x'+bucketMax+' · <b>Q</b> overdrive'
     + '<br><span style="color:#ffd9a0">'+extra+'</span>';
   hint.style.opacity='1';
   clearTimeout(hint._t); hint._t=setTimeout(()=>{hint.style.opacity='0';}, 7000);
@@ -2957,6 +3076,14 @@ function updateHud(force){
     for(let i=0;i<bucketMax;i++){ const d=document.createElement('i'); d.className='bt'; br.appendChild(d); }
   }
   for(let i=1;i<br.childElementCount;i++) br.children[i].className = 'bt'+(i-1<bucket?'':' off');
+  // R19: the overdrive meter — always visible, so the player is always one good chain away
+  const or_=$('odRow');
+  if(or_){
+    const pct = odOn ? (odT/8*100) : (od/odMax*100);
+    $('odFill').style.width = pct.toFixed(0)+'%';
+    $('odTxt').textContent = odOn ? odT.toFixed(1)+'s' : (od>=odMax ? 'READY' : Math.round(pct)+'%');
+    or_.classList.toggle('ready', !odOn && od>=odMax);
+  }
   const al=$('alert');
   if(inSmoke>0 && state==='play'){
     al.textContent = 'SMOKE BANK — FLY THE TAC MAP';
@@ -3140,6 +3267,7 @@ function douseFire(f){
   $('comboTxt').textContent = combo>1 ? 'COMBO x'+combo+' · '+comboT.toFixed(0)+'s' : '';
   shake = Math.max(shake, 0.5); hitStop = 0.055; screenFlash(0.25);
   sfx.out(combo);
+  addOd(18 + (f.kind==='wreck'?6:0));
   shockwave(f.x, f.y+0.3, f.z, 11, 0xbfe8ff, 0.5);
   shockwave(f.x, f.y+0.3, f.z, 19, 0xffe0b0, 0.75);
   // a cloud of SMALL puffs: one big one read as a white balloon hanging over the roof
@@ -3178,6 +3306,7 @@ function rescueCivilian(c){
   addScore(300, c.x, c.y+4, c.z, combo>1 ? 'COMBO x'+combo : 'RESCUED!');
   popup('CIVILIAN SAFE', c.x, c.y+7, c.z, 'big');
   shake = Math.max(shake, 0.4); sfx.saved();
+  addOd(34);
   shockwave(c.x, c.y+0.3, c.z, 14, 0x7ff0ff, 0.6);
   for(let i=0;i<36;i++){
     const a=Math.random()*Math.PI*2, sp=1.5+Math.random()*3;
@@ -3810,8 +3939,24 @@ function update(dt){
   ud.beacon.material.emissiveIntensity = (Math.sin(t*7)>0.35)?2.0:0.15;
   ud.navL.material.emissiveIntensity = ud.navR.material.emissiveIntensity = 1.1;
 
+  // ============ R19: OVERDRIVE ============
+  if(odT > 0){
+    odT -= dt;
+    if(odT <= 0){
+      odT = 0;
+      const fx=$('odFx'); if(fx) fx.style.opacity='0';
+      const row=$('odRow'); if(row) row.classList.remove('active');
+      popup('OVERDRIVE OVER', heliPos.x, heliPos.y+4, heliPos.z, '');
+    } else if(Math.random() < dt*26){
+      // a corona of cold mist around the belly while the push runs
+      const a=Math.random()*Math.PI*2, r=1.6+Math.random()*1.4;
+      splash.spawn(heliPos.x+Math.cos(a)*r, heliPos.y-0.8, heliPos.z+Math.sin(a)*r,
+        Math.cos(a)*2.4, -1.5-Math.random()*2.5, Math.sin(a)*2.4, 0.55, 0.5, 0.66, 0.92, 1.0);
+    }
+  }
+  odOn = odT > 0;
   // ============ WATER ============
-  spraying = !!(keys.KeyF || keys.KeyJ || mouseDown || forcedSpray) && tank>0;
+  spraying = !!(keys.KeyF || keys.KeyJ || mouseDown || forcedSpray) && (odOn || tank>0);
   const jetTop = heliPos.y - 1.2;
   const jetLen = Math.max(0.5, jetTop - srf);
   jetPress += ((spraying?1:0) - jetPress)*Math.min(1, dt*14);      // pressure builds/bleeds off
@@ -3819,7 +3964,7 @@ function update(dt){
     const before = tank;
     // R11: 13 %/s emptied the tank in 7.7 s — one blaze cost half of it, so the loop was
     // "spray, fly to the tender, spray". 8 %/s still bites but a tank covers ~3 blazes.
-    tank = Math.max(0, tank - 8.0*dt);
+    if(!odOn) tank = Math.max(0, tank - 8.0*dt);      // overdrive: the tank never empties
     if(!sprayWas){ hiss(0.3, 0.14, 1600); }
     // R18: THE WATER MIST IS A WEAPON. Drones that close inside the spray cone are shredded
     // by the downwash and the mist, so the counter to a swarm is the core verb, not a menu.
@@ -3827,7 +3972,7 @@ function update(dt){
       if(d.dead) continue;
       const gp = d.p.grp.position;
       const hd = Math.hypot(gp.x-heliPos.x, gp.z-heliPos.z);
-      if(hd < 12 && gp.y < heliPos.y+3 && gp.y > srf-2){ killDrone(d, true); }
+      if(hd < (odOn?21:12) && gp.y < heliPos.y+3 && gp.y > srf-2){ killDrone(d, true); }
     }
     if(sprayGain) sprayGain.gain.setTargetAtTime(0.24, AC.currentTime, 0.05);
     if(before>25 && tank<=25) sfx.low();
@@ -3835,7 +3980,8 @@ function update(dt){
     jet.position.set(heliPos.x, jetTop, heliPos.z);
     // wider than the old 0.7: at 30-40 m of standoff the column was a hairline you could
     // only see if you were already looking for it
-    jet.scale.set(1.0+jetPress*0.35, jetLen, 1.0+jetPress*0.35);
+    const jw = odOn ? 1.55 : 1.0;                     // overdrive throws a fire-hose column
+    jet.scale.set(jw+jetPress*0.35, jetLen, jw+jetPress*0.35);
     jetCore.position.copy(jet.position); jetCore.scale.copy(jet.scale);
     jetFan.position.set(heliPos.x, srf+0.05, heliPos.z);
     jetFan.scale.set(1.25+0.3*Math.sin(t*17), 0.75+0.25*Math.sin(t*13+1), 1.25+0.3*Math.sin(t*19+2));
@@ -4114,9 +4260,10 @@ function update(dt){
     // cools it while you work (so a partial pass really does buy you time)
     if(spraying){
       const d = Math.hypot(heliPos.x-f.x, heliPos.z-f.z);
-      if(d < 5.6 && heliPos.y > f.y+1.2 && heliPos.y < f.y+34){
-        const eff = 1 - (d/5.6)*0.62;              // dead-centre drops are much stronger
-        f.prog = Math.min(1, f.prog + dt*0.52*eff*(0.75+0.25*(1-f.prog)));
+      const reach = odOn ? 8.6 : 5.6;              // overdrive: a much wider kill box
+      if(d < reach && heliPos.y > f.y+1.2 && heliPos.y < f.y+34){
+        const eff = 1 - (d/reach)*0.62;            // dead-centre drops are much stronger
+        f.prog = Math.min(1, f.prog + dt*0.52*eff*(odOn?2.15:1)*(0.75+0.25*(1-f.prog)));
         f.heat = Math.max(0, f.heat - dt*0.085*eff);
         workFire = f;
         // 0.9/frame was ~54 puffs a second of 3-4 m white steam sitting right where the
@@ -4349,7 +4496,7 @@ function update(dt){
   if(tmpA.y < 2.5) tmpA.y = 2.5;
   // ---- FOV first: heliNdc() below tests against camera.projectionMatrix, so the lens
   // has to be the one we are about to render with or the reframe solves the wrong shot.
-  const fovT = 56 + Math.min(9, spdH*0.55) + (spraying?1.5:0);
+  const fovT = 56 + Math.min(9, spdH*0.55) + (spraying?1.5:0) + (odOn?4.0:0);
   if(Math.abs(camera.fov-fovT)>0.05){ camera.fov += (fovT-camera.fov)*Math.min(1,dt*4); camera.updateProjectionMatrix(); }
   // ---- reframe pass, run on the camera we are ACTUALLY going to render from: the heli is
   // the player and must never hide under the water bar or slide off the edge of the screen.

@@ -4,106 +4,108 @@
 Hover a rescue helicopter over a burning dusk city and soak every rooftop fire before the
 clock runs out or three buildings come down.
 Loop: see a blaze (flame + smoke column + numbered HUD marker) -> fly it -> hover and soak it
--> manage the tank and your bucket charges -> chain blazes for a combo -> beat the bonuses.
+-> manage the tank and bucket charges -> chain blazes for a combo -> beat the bonuses.
 
 ## Structure
-**19 missions + ENDLESS (Night Siege)** + a WATCH AUTOPILOT demo. Level-select cards with
-stars, best score, S/A/B/C rank, mechanic chips, 3 stars + localStorage, `#all` unlocks.
-`#lvlN` jumps straight into mission N (added R18 — also the testing hook).
+**20 missions + ENDLESS (Night Siege)** + a WATCH AUTOPILOT demo. Level-select cards with
+stars, best score, S/A/B/C rank, mechanic chips, 3 stars + localStorage, `#all` unlocks,
+`#lvlN` jumps straight into mission N.
 **4 unlockable HELI LIVERIES** bought with campaign stars (12 / 27 / 40).
-ESC pause, R restart, M mute, **G bucket drop** (or right mouse), F spray, SPACE/SHIFT up/down.
+ESC pause, R restart, M mute, **G bucket drop** (or right mouse), F spray, SPACE/SHIFT up/down,
+**Q OVERDRIVE**.
 
-## Rounds 1-17 (summary)
-**R1** flight model, chase cam, fires, water jet, HUD. **R2** dusk art direction, real textures,
-instanced traffic. **R3** minimap, burning cars, winch rescues, gas cylinders, fire spread.
-**R4** jet rebuilt, results screen, bonus objectives, FIRE SURGES. **R5** balance + water
-economy, autopilot harness. **R6-R7** blaze billboards, lighting/fog pass, PLUME card.
-**R8** building COLLAPSE, WATER TENDER, EMBER STORMS, mission cards. **R9-R10** polish, balance
-rebuilt (the game had been UNWINNABLE), colour grade, results card. **R11** jet as droplets,
-fires resized, soak bar / minimap contrast fixed. **R12** street skirt, real facades, ambient
-cut, lit smoke, sun dropped for raking shadows. **R13** HELI-TACK BUCKET DROP, SMOKE BANKS,
-missions 14-15, CLEAN SWEEP bonus, camera pulled back. **R14** sun-core bloom fix, night
-ground, rescue beacon, smoke columns, HUD decluttered, 4 LIVERIES, route numbers, difficulty.
-**R15** THE WASH FIX (deeper fog palette, real S-curve grade, hotter key / colder ambient),
-water jet widened, bucket drop rebuilt as particles, RAIN rewritten as LineSegments streaks,
-soot smoke, mechanic chips in-mission, locked cards dimmed, sky gradient fixed.
-**R16** THE COUNTER-LIGHT (cold blue fill vs warm key), water impact read (`wetPatch`), fires
-+25%, FLOOD sheets under a bucket drop, camera lead/lerp/NDC box retuned, input juice.
-**R17** THE FORM FIX: key became the dominant light and the fills became RIM lights only, a
-real sun disc + cirrus in the sky, **the tower itself now catches fire** (additive window-grid
-shell + soot shell fitted to the burning building), smoke column at every range, mid-frame
-lift, camera 25.5 m back, drifting ash motes, one HUD "tactical glass" language, title screen
-reframed with the heli placed in camera space.
+## Rounds 1-18 (summary)
+**R1-R4** flight model, chase cam, fires, water jet, HUD; dusk art direction + real textures;
+minimap, burning cars, winch rescues, gas cylinders, fire spread; jet rebuilt, results screen,
+bonus objectives, FIRE SURGES.
+**R5-R8** balance + water economy, autopilot harness, blaze billboards, lighting/fog pass,
+PLUME card, building COLLAPSE, WATER TENDER, EMBER STORMS, mission cards.
+**R9-R12** polish + the balance rebuild (the game had been UNWINNABLE), colour grade, jet as
+droplets, street skirt, real facades, lit smoke, sun dropped for raking shadows.
+**R13-R15** HELI-TACK BUCKET DROP, SMOKE BANKS, missions 14-15, CLEAN SWEEP, sun-core bloom
+fix, 4 LIVERIES, THE WASH FIX (fog palette, S-curve grade), water jet widened, bucket drop
+rebuilt as particles, RAIN as LineSegments, mechanic chips in-mission.
+**R16-R17** THE COUNTER-LIGHT (cold fill vs warm key), water impact read (`wetPatch`), camera
+retuned; then THE FORM FIX — key light dominant, real sun disc + cirrus, **the tower itself
+catches fire** (additive window-grid shell + soot shell), camera 25.5 m back, drifting ash,
+one "tactical glass" HUD language.
+**R18** NEW CONTENT: **HAZMAT PLANTS** (own countdown, +14 s from a bucket drop, detonation
+costs hull + 2 new blazes), **IGNITER DRONES** (first moving enemy; F mist shreds them),
+missions 16-18, endless plants both from wave 5/7, green/pink HUD vocabulary, `#lvlN` hash.
 
-## Round 18 (this round) — focus: NEW CONTENT
+## Round 19 (this round) — focus: FUN AND DEPTH (juice, a new verb, real threat readability)
 
-### The 10 problems I set out to fix (state of the game at the start of the round)
-1. **No new threat in 16 missions.** Every mission was the same verb: fly to fire, hold F.
-   Nothing in the game ever came *at* you or imposed a rule of its own.
-2. **No second clock.** The mission timer is the only pressure; you can ignore half the map
-   and still usually win. There was nothing that re-ordered your route mid-mission.
-3. **The mission list stopped at 15** and the difficulty curve flattened out after mission 12.
-4. **The endless mode never escalated into anything new** — waves 20 and wave 5 were the same
-   fires with more of them.
-5. **The bucket drop had no target other than fires**, so on a map with no clusters it was dead
-   weight (mission 15 is the only place it matters).
-6. **The autopilot ignored every new mechanic** — it flew the same nearest-fire loop since R5.
-7. **No way to test or replay a single mission** without unlocking the campaign first.
-8. **The mission cards did not advertise the new mechanics** (chem / drones would have been
-   invisible on the select screen).
-9. **The HUD had no vocabulary for a threat that is not a fire** (all markers are orange).
-10. **Nothing moved in the sky.** The air had ash and smoke but no actor.
+### The 10 problems I saw when I started (all from my own screenshots, not guesses)
+1. **Drones are invisible.** Verified: at 12 s and at 16 s in mission 17 the HUD said
+   `DRONE x1` and the AIRFRAME had already lost a pip — the enemy had come up behind the
+   chase camera, hit us off-screen and been recycled. The player is damaged by something
+   they cannot see. This was the single worst problem in the game.
+2. **The mission-select title was clipped and unreachable.** `justify-content:center` on an
+   overflowing flex column pushes content above the scroll origin, so "SELECT A MISSION" and
+   the star total were cut off with no way to scroll to them.
+3. **A grey golf ball hangs in the sky in almost every frame.** Two causes found: the R17 sun
+   disc was a 3.3-degree-radius smoothstep that overexposed to white, and smoke puffs grew
+   without a size ceiling, so an old puff that rose clear of the plume card became a 10 m
+   opaque ball over the skyline.
+4. **No reward loop beyond stars.** The core verb (hold F) had no build-up and no payoff
+   moment; a good run and an average run felt identical.
+5. **Two more missions were missing** and the curve stopped at 18; the start screen still
+   claimed "15 missions".
+6. **The overdrive-less HUD had no room for a new verb** — the bottom bar needed a second row.
+7. **The drone had no audio identity** (it reused the spread swoop) and no searchlight, so it
+   was a black 3 m box against a black city.
+8. **The autopilot ignored the new verb**, so the demo could not show it.
+9. **The keys card / pause text / flight brief** all needed the new control.
+10. **The chem plant is still a small prop** (carry-over, still not fixed — see below).
 
-### What I added (all old content untouched and re-verified)
-- **HAZMAT PLANTS — a new objective with its own countdown.** A green chemical store bolted to
-  a burning roof (`addHazmat`): a lit tank with hazard bands, a pulsing green roof halo and a
-  soft green light column so it is findable across the map. It runs its OWN timer (62-76 s).
-  Extinguishing the blaze under it SECURES the plant (+300, blue "secured" repaint, confetti);
-  letting it run out detonates the block — `chemExplode` is a bigger blast than a gas cylinder,
-  costs 2 hull points up close, shoves the heli, burns the tower and starts TWO new blazes.
-  A bucket drop over it buys **+14 s**, which gives the triage button a second job.
-- **IGNITER DRONES — the first enemy that moves.** Pooled quadcopter airframes (dark body,
-  four spinning additive rotors, a red flare charge, a blinking beacon and an ember trail)
-  launch from the edge of the map and HUNT the helicopter, weaving as they close. Contact
-  costs a hull point, shoves the heli and starts a new street fire underneath. The counter is
-  the core verb: **holding F shreds anything inside the 12 m mist cone**, and a bucket drop
-  clears the whole cluster. Proximity beeps, a red HUD diamond and a red triangle on the tac
-  map track them.
-- **3 NEW MISSIONS** (16 Chemical Ridge / 17 Swarm Alert / 18 Toxic Sky) that introduce those
-  two mechanics separately and then together, with the difficulty curve continued; the endless
-  Night Siege now plants chem plants from wave 5 and drones from wave 7.
-- **Every read-out updated for the new threats:** live `☣ CHEM 62s x2` and `DRONE x1` chips in
-  the objective strip (the chem chip turns amber and pulses under 20 s), green/amber hazard
-  markers with a countdown tag, pink drone markers that take priority over ordinary blazes,
-  green countdown rings on the tac map, red drone triangles that point at you, and
-  HAZMAT/DRONES chips on the mission cards.
-- **The objective strip was capped at 6 chips** (bonuses give way first, and the static
-  HAZMAT chip was dropped in favour of the live countdown) so mission 18 does not push a
-  nine-row panel over the tac map.
-- **`#lvlN` jump hash** (test + replay aid) and the autopilot now prioritises a chem plant on
-  its last seconds and uses the bucket over clusters as before.
+### What I changed
+- **OVERDRIVE — a new mechanic and the round's main addition.** Every success feeds a meter
+  (fire +18, car fire +24, rescue +34, chem secured +30, drone downed +12). At 100% press **Q**
+  for 8 seconds: the tank stops draining, soak rate x2.15, the mist/soak radius grows from
+  5.6 m to 8.6 m, the drone kill cone from 12 m to 21 m, the jet throws 55% wider, FOV kicks
+  +4, a cyan vignette fades in, a cold-mist corona runs off the belly, and it opens with a
+  shockwave, screen flash, hit-stop and a rising pressure chord. The meter is a permanent HUD
+  row (READY pulses; while active it drains and counts down in seconds), it is on the keys
+  card, the pause card, the flight brief and the title hint, and the autopilot spends it over
+  a live blaze so the demo shows it.
+- **DRONES BECAME REAL ENEMIES.** They now spawn 6 s after launch (was 12) inside a **60-degree
+  cone in front of the nose** instead of a random bearing, at 62-85 m instead of 117 m, scaled
+  1.7x, with a **sweeping searchlight cone**, a hazard strobe, a bigger ember glow and a thin
+  rotor whine. Most importantly they **creep in at a third speed and hold station ~28 m off
+  the nose for 6 s** before committing to the dive — that is the window the water mist exists
+  for, and it is long enough to actually see and shoot the thing.
+- **THE GOLF BALL IS GONE.** The sun disc is now ~1.2 degrees, softer and warm instead of
+  clipped white; every particle pool has a hard size ceiling (smoke 5.6 m, steam 4.6 m,
+  flames 3.0 m) so a risen puff can no longer become a ball. The title screen is now the clean
+  frame it never was.
+- **Select screen fixed** (`#select` is top-aligned and scrolls from the top; cards tightened)
+  so the title, the star total and the livery bar are all reachable.
+- **2 NEW MISSIONS**: 19 *Meltdown* (12 fires, 5 cars, 3 rescues, 3 gas, 3 chem, 3 drones,
+  rain, storm, bucket x2 — everything at once, and the tip teaches spending overdrive on the
+  chem plants) and 20 *Hellfire* (13 fires, 4 drones, 4 smoke banks, the hardest curve point).
+  Everything downstream (card, hash, NEXT MISSION button, star total) is derived from
+  `LEVELS.length`, so it all updated itself.
 
 ### Verified
-Menu, mission 1 (autopilot, combo x4, no regressions), mission 16 (autopilot secured both chem
-plants, chip cleared, score 2595), mission 17 (drone spawned, hunted, detonated for a hull
-point and a new car fire; marker + tac-map triangle visible), **zero console errors** on every
-run.
+Title, select, mission 1 on autopilot (score 1380, combo x4, overdrive charged to 72%),
+mission 16, mission 17 (drone now visible in frame with its marker at 47-61 m and holding
+station), **zero console errors on every run**. I also caught and fixed two bugs I introduced
+mid-round (`odOn` read from `updateHud` before it existed, and a `const` reassigned in the
+drone standoff code).
 
 ### Still weak (start the next round here)
-- **I never saw a drone model with my own eyes at close range.** It spawns 117 m out and takes
-  ~14 s to arrive, and in every screenshot it was behind a tower or already gone. It needs a
-  closer/earlier spawn, a bigger silhouette and maybe a searchlight, or players will not
-  believe it exists. The NaN bug I introduced (velocity written to the wrong object) cost most
-  of this round — the drone *worked* long before it was *visible*.
-- **The chem plant is still hard to spot in the world.** The marker and the tac ring work, but
-  the tank itself is a 2.7 m prop; at 80 m it is lost against roof clutter. Needs a bigger
-  silhouette, a rooftop fence and a warning stripe decal.
-- **No audio identity for the new content** — the drone uses the spread swoop and the chem
-  alarm reuses the building alarm. A rotor whine that pans and a Geiger tick would sell both.
-- **The win condition ignores the chem plant** (you can win with one still ticking if the fires
-  are out) — defensible, but untested by a human.
-- Missions 2-19 have still never been flown by a human; only the autopilot has cleared maps.
-- **The water jet is still the weakest asset** (R17 carry-over): thin column, no impact card.
-- Near rooftops are still big flat planes; the burn shell can still look like a solid orange
-  box on short towers.
+- **The drone is still hard to SEE at range.** It spawns in front and holds station, but at
+  47 m it sat at the very left edge of the frame with only its HUD marker over it. It needs
+  a dedicated off-screen/edge ARROW that points at it, and probably a brighter body
+  (the airframe is still dark metal on a dark city). I never got a screenshot with the drone
+  clearly filling a useful part of the frame.
+- **Overdrive is untested by a human and unbalanced.** I never saw it fire in a screenshot —
+  the autopilot charges it but I could not force a trigger. 8 s at 2.15x soak may trivialise
+  the late missions; it probably wants a shorter push or a score multiplier instead.
+- **The chem plant is STILL a 2.7 m prop** (R18 carry-over, third round in a row).
+- **Missions 2-20 have never been flown by a human**; only the autopilot clears maps.
+- **The water jet is still the weakest asset** (R17 carry-over): at distance it is a white
+  column, not a cascade.
 - No music, no heat shimmer, liveries are colour swaps only, the lose screen hides the city.
+- Rooftops are still big flat planes; the burn shell can still look like an orange box on a
+  short tower.
