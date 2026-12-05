@@ -63,7 +63,9 @@ canvas{display:block}
 @keyframes mashp{to{transform:translateX(-50%) scale(1.12)}}
 /* round 13 — the air-trick read-out: live spin angle + a bar that fills toward the next whole
    turn, so a player can see when the raft will square up for a clean landing. */
-#spin{position:absolute;left:50%;top:47%;transform:translateX(-50%);display:none;flex-direction:column;
+/* round 14 — the trick read-out sat dead centre, directly on top of the raft and the crew, hiding
+   the very water you have to read while spinning. It now lives low, between the paddle pads. */
+#spin{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);display:none;flex-direction:column;
   align-items:center;gap:5px;font-weight:900;letter-spacing:1.5px;
   text-shadow:0 3px 0 rgba(0,0,0,.5),0 4px 18px rgba(0,0,0,.7)}
 #spindeg{font-size:40px;color:#ffe27a;line-height:1}
@@ -84,6 +86,14 @@ canvas{display:block}
   border:1px solid rgba(160,235,255,.28);box-shadow:0 6px 16px rgba(0,18,28,.45),inset 0 1px 0 rgba(255,255,255,.12)}
 #hopbtn:active{transform:scale(.94);color:#fff}
 #hopbtn.hit{background:linear-gradient(180deg,rgba(142,240,255,.5),rgba(60,180,220,.4));color:#fff}
+/* round 14 — proximity warning for the rockslide: a red band that grows up from behind the camera
+   with the live gap in metres. Without it the hazard was silent and invisible from the chase view. */
+#rearwarn{position:absolute;left:0;right:0;bottom:0;height:34%;opacity:0;pointer-events:none;
+  transition:opacity .1s;
+  background:linear-gradient(0deg,rgba(255,42,42,.55),rgba(255,70,50,.16) 45%,rgba(255,80,60,0));
+  display:flex;align-items:flex-end;justify-content:center;padding-bottom:14px}
+#rearwarn span{font-size:19px;font-weight:900;letter-spacing:3px;color:#fff;
+  text-shadow:0 0 14px rgba(255,40,40,.95),0 2px 5px rgba(0,0,0,.8);animation:pulse .3s infinite alternate}
 #bankwarn{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);font-size:17px;font-weight:900;
   letter-spacing:2px;color:#ffd15c;border-color:#ffd15c;opacity:0;transition:opacity .18s;
   text-shadow:0 2px 8px rgba(0,0,0,.8);animation:pulse .4s infinite alternate}
@@ -231,6 +241,7 @@ kbd{background:rgba(255,255,255,.16);border-radius:6px;padding:1px 7px;font-fami
   <div id="spin"><span id="spindeg">0&deg;</span><span id="spinbar"><i id="spinfill"></i></span><small>ALTERNATE A / D</small></div>
   <div id="prog"><div id="progf"></div><span id="progtxt">0 m</span><div id="progdot"></div></div>
   <div class="chip" id="bankwarn">&#9888; BANK!</div>
+  <div id="rearwarn"><span>ROCKSLIDE</span></div>
   <div id="bigpop"></div>
   <div id="strokeUI">
     <div class="pad" id="padL">&#9664;<small>A</small></div>
@@ -1254,7 +1265,7 @@ const occl=[];
 function addFade(obj,mats,z){ occl.push({o:obj,m:mats,z}); }
 let finishZ=400;
 
-function ribbon(zFrom,zTo,step,profile,colorFn,attrFn){
+function ribbon(zFrom,zTo,step,profile,colorFn,attrFn,yoff){
   const cols=profile.length;
   const pos=[],col=[],uv=[],idx=[],att=attrFn?[]:null;
   let rows=0;
@@ -1262,7 +1273,11 @@ function ribbon(zFrom,zTo,step,profile,colorFn,attrFn){
     const cx=riverX(z);
     for(let c=0;c<cols;c++){
       const t=profile[c];
-      pos.push(cx+t.d,t.y,z); uv.push((cx+t.d)/12,z/12);
+      // round 14 — the banks used to be a perfectly smooth ruled surface: only their VERTEX
+      // COLOURS were noise-displaced, never their geometry. That is why the canyon read as a
+      // smooth sand dune and every rock bolted onto it floated in mid-air. The geometry now uses
+      // the same displacement the colours, the decor and the cliff furniture all solve for.
+      pos.push(cx+t.d,yoff?yoff(t,z):t.y,z); uv.push((cx+t.d)/12,z/12);
       const cc=colorFn?colorFn(t,z):[1,1,1]; col.push(cc[0],cc[1],cc[2]);
       if(att) att.push(attrFn(t,z));
     }
@@ -1484,17 +1499,19 @@ function buildWorld(L){
     const j=(0.88+mot*0.20)*(0.9+Math.sin(ad*0.9+z*0.02)*0.1)*ao*(0.94+0.12*Math.sin(t.y*7.1+z*0.9));
     return [c.r*j,c.g*j,c.b*j];
   };
+  // the shore band (y<3.2) gets a damped noise and a hard floor: the old amplitude could
+  // push the waterline 3 m under the river and the water plane showed through the bank.
+  const bankYo=(t,z)=>{
+    const ad=Math.abs(t.d), inw=ad-HW;
+    const amp=Math.min(1.9,0.22+Math.max(0,inw)*0.24)*(inw>4?1:0.22);
+    return (t.y<3.2)?Math.max(0.14,t.y+nse(z,ad)*amp*0.22):t.y+nse(z,ad)*amp; };
   for(const pr of [profL,profR]){
     const bg=ribbon(zStart,zEnd,3,pr,(t,z)=>{
       const s=Math.sign(t.d), ad=Math.abs(t.d), inw=ad-HW;
       // the cliff line wanders along the river instead of running as a straight ruled wall
       const cw=(inw>5.0&&inw<10.0)?(Math.sin(z*0.052+ (s>0?1.3:0))*0.85+Math.sin(z*0.019+2.1)*1.5+Math.sin(z*0.14)*0.3):0;
-      const amp=Math.min(1.9,0.22+Math.max(0,inw)*0.24)*(inw>4?1:0.22);
-      // the shore band (y<3.2) gets a damped noise and a hard floor: the old amplitude could
-      // push the waterline 3 m under the river and the water plane showed through the bank.
-      const yo=(t.y<3.2)?Math.max(0.14,t.y+nse(z,ad)*amp*0.22):t.y+nse(z,ad)*amp;
-      return cfn({d:t.d+(s>0?cw:-cw),y:yo},z);
-    }); bg.__lvl=1;
+      return cfn({d:t.d+(s>0?cw:-cw),y:bankYo(t,z)},z);
+    },null,bankYo); bg.__lvl=1;
     const bm=new THREE.Mesh(bg,bankMat); bm.receiveShadow=true; bm.castShadow=true; world.add(bm);
   }
 
@@ -1518,12 +1535,13 @@ function buildWorld(L){
     // boxes onto a guessed offset, which made them hover in front of the wall like broken planks.
     // Now every ledge is placed by solving the ACTUAL displaced profile for a target height, so it
     // is bedded INTO the rock, tilted flush with the local slope, and reads as a strata band.
-    const cwAt=(zz,s,ad0)=>{ const inw=ad0-HW;
-      return (inw>5.0&&inw<10.0)?(Math.sin(zz*0.052+(s>0?1.3:0))*0.85+Math.sin(zz*0.019+2.1)*1.5+Math.sin(zz*0.14)*0.3):0; };
     const ampAt=ad0=>{ const inw=ad0-HW; return Math.min(1.9,0.22+Math.max(0,inw)*0.24)*(inw>4?1:0.22); };
+    // round 14 — this used to add the wandering "cliff line" offset (cw, up to +-2.4 m) to the
+    // solved surface, but the bank GEOMETRY never applies cw. Every slab was therefore shoved up
+    // to 2.4 m off the face and hung in the air. The wall is solved against the real geometry now.
     const profAt=(zz,s)=>{ const out=[];
       for(let i=0;i<profL.length;i++){ const ad0=Math.abs(profL[i].d);
-        out.push([ad0+cwAt(zz,s,ad0), profL[i].y+nse(zz,ad0)*ampAt(ad0)]); }
+        out.push([ad0, profL[i].y+nse(zz,ad0)*ampAt(ad0)]); }
       return out; };
     // where does height yT actually sit on this side of the wall?
     const surfAt=(P,yT)=>{ for(let i=0;i<P.length-1;i++){ const a=P[i],b=P[i+1];
@@ -1537,7 +1555,10 @@ function buildWorld(L){
         const n=0.72+0.5*Math.abs(nse(v.x*2.7+v.y*1.3,v.z*2.1));p.setXYZ(i,v.x*n,v.y*n,v.z*n);}
       g.computeVertexNormals();g.__lvl=1;return g;})();
     const nL=Math.ceil((zEnd-zStart)/2.3)*2+4;
-    const slabs=new THREE.InstancedMesh(slabG,new THREE.MeshStandardMaterial({map:TEX.rock,roughness:0.95,metalness:0.02,flatShading:true}),nL*4);
+    // round 14 — the slabs used TEX.rock (~0.55 grey) times a darkened instance colour, i.e. less
+    // than half the albedo of the bank beside them, so on every level they read as black blobs.
+    // They now share the bank's bright palette and are pushed deeper into the face.
+    const slabs=new THREE.InstancedMesh(slabG,new THREE.MeshStandardMaterial({map:TEX.rock,color:0xfff4e6,roughness:0.95,metalness:0.02,flatShading:true}),nL*4);
     const spireG=new THREE.ConeGeometry(1,1,6); spireG.translate(0,0.5,0); spireG.__lvl=1;
     const spires=new THREE.InstancedMesh(spireG,new THREE.MeshStandardMaterial({map:TEX.rock,roughness:0.9,flatShading:true}),nL);
     slabs.castShadow=slabs.receiveShadow=spires.castShadow=true;
@@ -1560,10 +1581,13 @@ function buildWorld(L){
           th+=(Math.random()-0.5)*0.22;
           eu2.set((Math.random()-0.5)*0.5,Math.atan(riverD(z))+(Math.random()-0.5)*0.2,th);
           q2.setFromEuler(eu2);
-          const bed=off-dp*0.72+0.15+Math.random()*0.25;         // ~85% buried, only a lip shows
+          // the rock mass is at |d| GREATER than the solved surface, so a bedded slab sits OUTSIDE
+          // the surface line — the old "-dp*0.72" put every chunk out in front of the cliff,
+          // floating in the air (the single most reported art bug for three rounds).
+          const bed=off+dp*0.55-0.2+Math.random()*0.2;           // buried, only a lip shows
           m4l.compose(v2.set(riverX(z)+s*bed,yT,z+(Math.random()-0.5)*1.8),q2,s2.set(dp,h,w));
           if(iS<slabs.count){ slabs.setMatrixAt(iS,m4l);
-            cc2.copy(cB).lerp(cA,0.35+Math.random()*0.5).multiplyScalar(0.62+Math.random()*0.26);
+            cc2.copy(cA).lerp(cB,0.25+Math.random()*0.55).multiplyScalar(1.15+Math.random()*0.45);
             slabs.setColorAt(iS,cc2); iS++; }
         }
         if(Math.random()<0.045&&iP<spires.count){         // a crag breaking the skyline
@@ -1578,6 +1602,7 @@ function buildWorld(L){
     }
     slabs.count=iS; spires.count=iP;
     slabs.instanceMatrix.needsUpdate=spires.instanceMatrix.needsUpdate=true;
+    slabs.name='SLABS'; spires.name='SPIRES';
     world.add(slabs,spires);
   }
   const nRows=Math.ceil((zEnd-zStart)/4.6)+2, nT=nRows*2;
@@ -2133,10 +2158,17 @@ const progEl=document.getElementById('prog'), progF=document.getElementById('pro
   boostF=document.getElementById('boostf'), vigEl=document.getElementById('vig'), garrowEl=document.getElementById('garrow'),
   bankEl=document.getElementById('bankwarn'), bigEl=document.getElementById('bigpop'), progTxt=document.getElementById('progtxt'),
   hintEl=document.getElementById('hint'), spinEl=document.getElementById('spin'),
-  spinDeg=document.getElementById('spindeg'), spinFill=document.getElementById('spinfill');
+  spinDeg=document.getElementById('spindeg'), spinFill=document.getElementById('spinfill'),
+  RW=document.getElementById('rearwarn');
 // big centred call-out: gates, perfect, big air, capsize — the moments that should feel loud
 function bigPop(txt,col){
   bigEl.textContent=txt; bigEl.style.color=col||'#8ef5a5';
+  // round 14 — the 52 px call-out ran off BOTH screen edges on long strings ("PADDLE A / D IN
+  // THE AIR TO SPIN!" was unreadable). The size now scales to the string, and the element is
+  // width-clamped so nothing can ever be cropped.
+  const n=txt.length;
+  bigEl.style.fontSize=(n>26?24:n>20?30:n>15?38:52)+'px';
+  bigEl.style.maxWidth='86vw'; bigEl.style.lineHeight='1.06';
   bigEl.classList.remove('pop'); void bigEl.offsetWidth; bigEl.classList.add('pop');
 }
 
@@ -2670,6 +2702,10 @@ function update(dt){
     sl.zp+=(LVCFG.flow*0.9+4.6*boostPh+P.spd*0.10)*d;
     sl.x+=(riverX(sl.zp)-sl.x)*Math.min(1,d*3.0);
     sl.spin+=d*(3.2+boostPh*3);
+    // round 14 — at a 6 m gap the boulder sat exactly between the 9 m-back chase lens and the
+    // raft and filled a third of the frame with grey. Once it is inside 12 m it is unsurvivable
+    // anyway, so the mesh drops out and the churn, the rumble and the red band carry the threat.
+    sl.grp.visible=gap>12;
     sl.grp.position.set(sl.x,sl.rad*0.55+Math.sin(G.t*4)*0.06,sl.zp);
     sl.grp.rotation.set(sl.spin*0.6,sl.spin*0.35,Math.sin(G.t*3)*0.08);
     // churn, dust and a bow wave
@@ -2679,6 +2715,15 @@ function update(dt){
       (Math.random()-0.5)*1.6,0.5,-2.2,0.5+Math.random()*0.4,0.76,0.68,0.58,0.85,1.4); }
     const near=Math.max(0,1-Math.max(0,gap)/22);
     if(near>0.15&&!G.demo&&G.state==='play') G.shake=Math.max(G.shake,near*0.30);
+    // round 14 — the rockslide was SILENT and there was no warning once the first call-out had
+    // gone: you only found out from the first hit. It now rumbles, and a red band grows up the
+    // bottom of the screen the closer it gets, so you can feel it behind you and swerve.
+    if(near>0.05&&sl.active&&!G.demo&&G.state==='play'){
+      RW.style.opacity=(near*near*0.95).toFixed(3);
+      RW.firstChild.textContent='ROCKSLIDE  '+Math.max(0,Math.round(gap))+' m';
+      if(Math.random()<0.30) noise(0.34,90+60*near,44,0.07+0.22*near,'lowpass');
+      if(Math.random()<0.10) tone(58,40,0.30,0.10+0.12*near,'sawtooth');
+    }
     // contact
     const dx=sl.x-P.x, dzz=sl.zp-P.z;
     if(dx*dx+dzz*dzz<(sl.rad+1.5)*(sl.rad+1.5)&&P.y<sl.rad*0.9&&!sl.done){
@@ -2692,6 +2737,7 @@ function update(dt){
         SFX.boost(); G.kick=0.6; } }
     if(sl.t>16){ sl.active=false; sl.grp.visible=false; sl.done=true; }
   }
+  if(!obstacles.slides.some(v=>v.active)) RW.style.opacity='0';
   for(const g of obstacles.gates){
     if(!g.passed&&P.z>g.z){ if(G.demo){g.passed=true;continue;} if(Math.abs(P.x-g.x)<3.3)passGate(g); else missGate(g); }
   }
@@ -3091,8 +3137,11 @@ const DBG0=window.DBG={
   l1:()=>startLevel(1,false),l2:()=>startLevel(2,false),l4:()=>startLevel(4,false)};
  for(const k in T) Object.defineProperty(window.DBG,k,{get(){T[k]();return 1},configurable:true});}
 /* ---- URL self-test: #all&t=l0@1500,g1@2500,flip@900[&fps] runs a scripted playthrough. ---- */
-window.RAP={G,P,obstacles,DBG:window.DBG,startLevel,win,lose,hurt,addScore,bumpRun,
-  fps:()=>window.__fps||0, info:()=>({state:G.state,z:Math.round(P.z),hull:G.hull,score:G.score,gates:G.gates,mult:G.mult,fps:window.__fps|0})};
+window.RAP={G,P,obstacles,DBG:window.DBG,scene:()=>scene,startLevel,win,lose,hurt,addScore,bumpRun,
+  fps:()=>window.__fps||0, info:()=>({state:G.state,z:Math.round(P.z),hull:G.hull,score:G.score,gates:G.gates,mult:G.mult,fps:window.__fps|0}),
+  hideSlabs:()=>scene.traverse(o=>{if(o.name==='SLABS')o.visible=false;}),
+  hideSpires:()=>scene.traverse(o=>{if(o.name==='SPIRES')o.visible=false;}),
+  names:()=>{const r=[];scene.traverse(o=>{if(o.name)r.push(o.name)});return r.join(',');}};
 {
   const h=location.hash||'';
   if(/&fps|(^|&)fps/.test(h)){
