@@ -1947,7 +1947,7 @@ function updateFans(dt, r) {
         const along = dx*ca + dz*sa, lat = Math.abs(-dx*sa + dz*ca);
         if (along < 0.1 || along > FAN_LEN || lat > FAN_W + c.rad*0.5) continue;
         const fall = (1 - along/FAN_LEN*0.55) * (1 - lat/(FAN_W + c.rad*0.5)*0.5);
-        const k2 = 30*fall*k*(c.pow.big > 0 ? 0.55 : 1) * (c.shield > 0 ? 0.7 : 1);
+        const k2 = 17*fall*k*(c.pow.big > 0 ? 0.55 : 1) * (c.shield > 0 ? 0.7 : 1);
         c.vx += ca*k2*dt; c.vz += sa*k2*dt;
         if (c === player && Math.random() < dt*3) { shake = Math.min(1, shake + 0.05); }
         if (Math.random() < dt*7) {
@@ -2461,7 +2461,7 @@ function stepCar(c, dt, inp) {
       c.teeterT = 0.001;
       /* a hard launch off the lip cannot be climbed back onto, and an AI only
          fights for it if it is not panicking this time (45% of the time) */
-      c.teeterHard = (c.vx*nx + c.vz*nz) > 5.2 || (c !== player && Math.random() < 0.45);
+      c.teeterHard = (c.vx*nx + c.vz*nz) > 7.6 || (c !== player && Math.random() < 0.24);
       if (c !== player && (state === 'play' || state === 'roundEnd')) popText(c.x, 2.7, c.z, 'WHOAH!', '#ff8a4d', 32);
       sfxHonk(0.5); sparkBurst(c.x - nx*0.8, 0.4, c.z - nz*0.8, 8, 0.7);
       if (c === player && state === 'play') {
@@ -2518,7 +2518,7 @@ function stepCar(c, dt, inp) {
     c.teeterT = 0;
   }
 }
-const TEETER_T = 1.15;
+const TEETER_T = 1.95;
 let edgeHinted = false, teeterHinted = false;
 
 /* ============================== collisions ============================== */
@@ -2708,9 +2708,9 @@ function aiInput(c, dt) {
   ai.t -= dt; ai.panic -= dt;
   const dc = Math.hypot(c.x, c.z) || 0.001;
   /* everyone gets impatient if nobody is falling: this is what kills stalemates */
-  const rush = clamp((quiet - 7) / 8, 0, 1);
+  const rush = clamp((quiet - 14) / 10, 0, 1);
   /* and nobody is a maniac in the first seconds of a round — let the player find their feet */
-  const ramp = clamp(roundTime/4.5, 0.3, 1) * (0.75 + D*0.25);
+  const ramp = clamp(roundTime/7.5, 0.22, 1) * (0.7 + D*0.3);
 
   /* WARM-UP: for the first three seconds nobody hunts anybody. Without this the
      three AIs converge on the player at the whistle and a round is over before
@@ -2823,15 +2823,20 @@ function aiInput(c, dt) {
   /* --- stay off the edge: predictive, so it brakes BEFORE the lip --- */
   const cspd = Math.hypot(c.vx, c.vz);
   const outward = (c.vx*c.x + c.vz*c.z)/(dc||1);          /* + = heading out */
-  const stopD = cspd*cspd/24 + clamp(outward, -4, 8)*0.45;
-  const margin = clamp(1.7 + stopD, 1.7, R*0.55) + (cowardHides ? 1.2 : 0);
+  /* ROUND 9: this margin used to be 1.7 units and the blend window 1.4 — the
+     AIs would happily cruise to 0.85 R, get nudged, and sail over the lip, so
+     a round was over in six seconds with the player doing nothing. The safety
+     ring is now wide, the pull-in starts early and blends hard, and a car that
+     is already heading out gets a much bigger bubble. */
+  const stopD = cspd*cspd/16 + clamp(outward, -4, 8)*0.85 + (outward > 0.6 ? 2.2 : 0);
+  const margin = clamp(3.0 + stopD, 3.0, R*0.66) + (cowardHides ? 1.2 : 0);
   const safe = R - margin;
   if (dc > safe) {
-    const w = clamp((dc-safe)/1.4, 0, 1);
+    const w = clamp((dc-safe)/2.8, 0, 1);
     const cl = dc;
-    dirx = lerp(dirx, -c.x/cl, w); dirz = lerp(dirz, -c.z/cl, w);
+    dirx = lerp(dirx, -c.x/cl, 0.35 + w*0.65); dirz = lerp(dirz, -c.z/cl, 0.35 + w*0.65);
     L = Math.hypot(dirx, dirz) || 1; dirx /= L; dirz /= L;
-    if (dc > R - 1.5) { dirx = -c.x/cl; dirz = -c.z/cl; }
+    if (dc > R - 2.6) { dirx = -c.x/cl; dirz = -c.z/cl; }
   }
   /* --- dodge the spinning bar --- */
   if (barArm && barAngle !== null) {
@@ -2902,12 +2907,12 @@ function aiInput(c, dt) {
   /* brake hard instead of skidding off the lip */
   const dc2 = Math.hypot(c.x, c.z) || 0.001;
   const out2 = (c.vx*c.x + c.vz*c.z)/dc2;
-  if (dc2 > R - 3.4) {
-    if (out2 > 0.2) thr = -1;
-    else thr = Math.min(thr, 0.35);
-    if (dc2 > R - 1.6) thr = -1;
-  } else if (out2 > 2.2 && dc2 > R - 5.5) {
-    thr = Math.min(thr, 0.4);                              /* ease off before the lip */
+  if (dc2 > R - 4.6) {
+    if (out2 > 0.1) thr = -1;
+    else thr = Math.min(thr, 0.30);
+    if (dc2 > R - 2.0) thr = -1;
+  } else if (out2 > 1.4 && dc2 > R - 6.5) {
+    thr = Math.min(thr, 0.35);                              /* ease off before the lip */
   }
 
   /* --- boost decisions --- */
@@ -4054,7 +4059,7 @@ function updateClouds(dt) {
    and the frame leans hard towards whatever is happening. */
 const camTgt = new THREE.Vector3(), camPos = new THREE.Vector3(0, 30, 26), camLook = new THREE.Vector3();
 const _fitV = new THREE.Vector3();
-let camOrbit = 0.6, camMode = 0, camFollow = null, camFollowT = 0, camKick = 0, camPitch = 0.655;
+let camOrbit = 0.6, camMode = 0, camFollow = null, camFollowT = 0, camKick = 0, camPitch = 0.735;
 const BASE_FOV = 41;
 /* ---------------------------------------------------------------------------
    FIT-EVERYTHING CAMERA. The old camera measured the lip ring only, at a fixed
@@ -4068,6 +4073,50 @@ const BASE_FOV = 41;
    --------------------------------------------------------------------------- */
 const FIT_PTS = [];
 const CAM_GOALX = 0.985, CAM_GOALY = 0.935;
+/* ---------------------------------------------------------------------------
+   BOX-FITTING CAMERA. The old solver fitted a RADIUS: it demanded that every
+   point of the lip ring sit inside the frame at the same time, and because a
+   3/4 view turns the disc into a very tall ellipse in NDC, the NEAR lip always
+   bound. The answer was a camera ~3.2x the arena radius away, i.e. the toys
+   were 50 px tall in a 720 px window and the frame was mostly empty sea.
+   The fix is to treat framing as "centre the box, then fit the box": measure
+   the projected BOUNDING BOX of the points that matter, push the distance so
+   the box fills the screen, and slide the pivot along the camera's own right /
+   up axes so the box is centred. Nothing is wasted, the arena is huge in
+   frame, and the framing stops changing every time a car drifts.
+   --------------------------------------------------------------------------- */
+const _fv2 = new THREE.Vector3(), _fr = new THREE.Vector3(), _fu = new THREE.Vector3();
+function frameSolve(pts, pitch, fov, d0, gx, gy, out, by) {
+  const tanH = Math.tan(fov * Math.PI / 360), asp = Math.max(0.6, camera.aspect);
+  let d = d0, px = out[0], py = out[1], pz = out[2], settled = false;
+  for (let pass = 0; pass < 6; pass++) {
+    const last = pass === 5;
+    camera.position.set(px, py + Math.sin(pitch) * d, pz + Math.cos(pitch) * d);
+    camera.lookAt(px, py, pz);
+    camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (let i = 0; i < pts.length; i += 3) {
+      _fv2.set(pts[i], pts[i + 1], pts[i + 2]).project(camera);
+      if (_fv2.x < x0) x0 = _fv2.x; if (_fv2.x > x1) x1 = _fv2.x;
+      if (_fv2.y < y0) y0 = _fv2.y; if (_fv2.y > y1) y1 = _fv2.y;
+    }
+    const cx = (x0 + x1) * 0.5, cy = (y0 + y1) * 0.5;
+    if (!last) d *= clamp(Math.max((x1 - x0) / 2 / gx, (y1 - y0) / 2 / gy), 0.72, 1.38);
+    /* slide the pivot so the box lands in the middle of the frame */
+    _fr.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    _fu.set(0, 1, 0).applyQuaternion(camera.quaternion);
+    const s = d * tanH;
+    const ty = cy - (by || 0);
+    px += _fr.x * (cx * s * asp) + _fu.x * (ty * s);
+    py += _fr.y * (cx * s * asp) + _fu.y * (ty * s);
+    pz += _fr.z * (cx * s * asp) + _fu.z * (ty * s);
+    if (last) break;
+    if (Math.abs(cx) < 0.004 && Math.abs(ty) < 0.004) { settled = true; break; }
+  }
+  out[0] = px; out[1] = py; out[2] = pz; out[3] = d;
+  return out;
+}
+const _pivot = [0, 0.55, 0, 20];
 function fitMeasure(pts, tx, ty, tz, d, pitch, fov) {
   camera.position.set(tx, ty + Math.sin(pitch)*d, tz + Math.cos(pitch)*d);
   camera.lookAt(tx, ty, tz);
@@ -4126,7 +4175,10 @@ function updateCamera(dt, raw) {
       FIT_PTS.push(Math.cos(a)*(R+1.2), 0.2, Math.sin(a)*(R+1.2));
     }
     FIT_PTS.push(0, 1.2, 0);
-    d = fitSolve(FIT_PTS, 0, 1.2, 0, dg, pitch, BASE_FOV + 2) * 1.13;
+    /* the menu sheet covers the left third: frame into the right two-thirds */
+    _pivot[0] = 0; _pivot[1] = 1.2; _pivot[2] = 0; _pivot[3] = dg;
+    frameSolve(FIT_PTS, pitch, BASE_FOV + 2, dg, 0.58, 0.86, _pivot, 0);
+    d = _pivot[3] * 1.02;
     camTgt.set(0, 1.2, 0);
     camPos.set(Math.sin(camOrbit)*d*Math.cos(pitch), camTgt.y + Math.sin(pitch)*d, Math.cos(camOrbit)*d*Math.cos(pitch));
   } else {
@@ -4155,7 +4207,7 @@ function updateCamera(dt, raw) {
        enough to keep the lip and every toy inside the frame. */
     const lim = R*(spectate ? 0.5 : 0.34);
     tx = clamp(tx, -lim, lim); tz = clamp(tz, -lim, lim);
-    let camY = 0.55, dScale = spectate ? 0.80 : 1;
+    let camY = 0.55, dScale = spectate ? 0.94 : 1;
     if (camFollow && camFollow.alive) {
       /* A car just went over the lip. This used to dive the camera after it,
          which threw the whole arena off the top of the frame and left the
@@ -4180,17 +4232,26 @@ function updateCamera(dt, raw) {
       d = Math.max(14, R*1.15) * (camFollow ? 0.9 : 1);
     } else {
       FIT_PTS.length = 0;
-      const hang = R + 1.3;                            /* where a teeter sits */
-      for (let i = 0; i < 20; i++) {
-        const a = i/20*Math.PI*2;
+      /* never frame less than a 7-unit disc: with one car left on a half-sunk
+         floor the solver used to punch right through the toy's windscreen */
+      const hang = Math.max(R + 1.15, 7.0);           /* where a teeter sits */
+      for (let i = 0; i < 24; i++) {
+        const a = i/24*Math.PI*2;
         FIT_PTS.push(Math.cos(a)*hang, 0.2, Math.sin(a)*hang);
       }
       for (const c of cars) {
         if (!c.alive || c.inSea) continue;
         if (c.falling && c.y < -3) continue;
-        FIT_PTS.push(c.x, clamp(c.y, 0, 2.2) + 1.5, c.z);
+        FIT_PTS.push(c.x, clamp(c.y, 0, 2.2) + 1.7, c.z);
       }
-      d = fitSolve(FIT_PTS, tx, camY, tz, dGuess, pitch, fovNow) * dScale;
+      /* keep the pivot near the middle so the framing stays calm, and let the
+         solver slide it to centre the box */
+      const lim2 = R * 0.30;
+      _pivot[0] = clamp(tx, -lim2, lim2); _pivot[1] = camY; _pivot[2] = clamp(tz, -lim2, lim2);
+      _pivot[3] = dGuess;
+      frameSolve(FIT_PTS, pitch, fovNow, dGuess, spectate ? 0.80 : 0.94, spectate ? 0.80 : 0.88, _pivot, -0.05);
+      tx = _pivot[0]; camY = _pivot[1]; tz = _pivot[2];
+      d = Math.max(_pivot[3] * dScale, 13.5);
     }
     camTgt.set(tx, camY, tz);
     camPos.set(tx, camTgt.y + Math.sin(pitch)*d, tz + Math.cos(pitch)*d);
@@ -4422,7 +4483,8 @@ window.__st = {
   get wins() { return cars.map(c => c.wins).join('/'); },
   get cup() { return CUPS[cupIdx].name; }, get stars() { return totalStars(); },
   get cars() { return cars.map(c => [rnd1(c.x), rnd1(c.z), c.alive ? 1 : 0]); },
-  get cam() { return [rnd1(camera.position.x), rnd1(camera.position.y), rnd1(camera.position.z), camera.fov]; }
+  get cam() { return [rnd1(camera.position.x), rnd1(camera.position.y), rnd1(camera.position.z), camera.fov]; },
+  get dbgD() { window.__dbgD = 1; return 1; }
 };
 window.__game = { cars, arena, camera, scene, beginRound, startMatch, showMenu, CUPS, THREE, seaMat,
   ar(){ return seaMat.uniforms.ar.value; },
