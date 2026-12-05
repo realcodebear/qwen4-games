@@ -24,82 +24,83 @@ RELOADS, S/A/B/C ranks, 3 hearts, 1-3 stars per floor, best scores saved. `#all`
   double points); blunt dome cowl, slanted eye slits, torn hem.
 - **R25 FULL-PLAYTHROUGH POLISH**: the searchlight rebuilt as a SPIRIT LANTERN, the bottom HUD
   untangled, floor-12 objective un-clipped, CSS tick boxes, the danger vignette as a red RIM.
-- **R26 BUGS / CONTROLS / CAMERA**: the per-frame eye update was erasing the slits (every wisp had
-  round owl headlights for 24 rounds); the view-model's "golden banana" arm rebuilt as a dark coat;
-  the storm banner replaced with a real plate; floating eyes gated on the body; floor 1 grace.
-- **R27 ART: LIGHT, MATERIALS, GROUNDING**: `renderer.shadowMap` on for the first time; every flat
-  orange triangle flame replaced with an additive gradient flame shader; the arched leaded window;
-  coffered plaster ceiling; walnut wainscot; oil portraits; baked contact shadows under props.
-- **R28 CONTENT**: the SALT CIRCLE (`R`, holds wisps for 14 s, x2 inside), THE HOUND (hide shut
-  until it lunges — a TIMING puzzle), FLOOR 13 THE CATACOMBS, "THE BONE TIDE" x2.4 curse,
-  CULL/SALT bounties, the SALT row in the HUD, hounds in the Vigil from wave 16.
+- **R26 BUGS / CONTROLS / CAMERA**: the per-frame eye update was erasing the slits; the view-model's
+  "golden banana" arm rebuilt as a dark coat; the storm banner replaced with a real plate; floating
+  eyes gated on the body; floor 1 grace.
+- **R27 ART: LIGHT, MATERIALS, GROUNDING**: shadow maps on for the first time; every flat triangle
+  flame replaced with an additive gradient flame shader; the arched leaded window; coffered plaster
+  ceiling; walnut wainscot; oil portraits; baked contact shadows under props.
+- **R28 CONTENT**: the SALT CIRCLE (`R`), THE HOUND (hide shut until it lunges), FLOOR 13 THE
+  CATACOMBS, "THE BONE TIDE" x2.4, CULL/SALT bounties, the SALT row in the HUD.
+- **R29 THE PRESSURE LADDER**: four stages climbed by progress AND the clock (x1.2 / x1.35 / x1.6),
+  a three-pip PRESSURE meter on the floor plaque, the pressure row on the win card, salt burns a
+  hound's hide away, bounties refund a grain, the first screen cut to three numbered lines.
 
-## Round 29 — FUN AND DEPTH: THE PRESSURE LADDER (this round)
-Focus: the difficulty curve, the goals, the rewards and the reasons to replay.
+## Round 30 — FULL-PLAYTHROUGH POLISH (this round)
+Focus: start screen to win/lose to restart, a real climb through the house, and the wisps finally
+looking like the thing they are.
 
-### The ten things that were wrong, and what I did
-1. **EVERY FLOOR HAD EXACTLY ONE TEMPO.** 28 rounds of "difficulty = wisp COUNT" meant one
-   escalation event (THE HOUSE WAKES at 50%) and then the same hunt to the end. Replaced with
-   **THE PRESSURE LADDER**: four stages climbed by *both* progress and the clock —
-   `0 A QUIET HOUSE` · `1 THE HOUSE STIRS` (25% caught or 34 s, wisps 8% faster, **x1.2**) ·
-   `2 THE HOUSE WAKES` (55% or 62 s, everything aggros, **x1.35**) · `3 THE HOUSE RAGES`
-   (last wisp or 105 s, 30% faster, fog closes in, **x1.6**). Each stage is a real banner, a red
-   pulse, a boom, enraged eyes on every remaining wisp, and it rewrites the objective line.
-   `wakeTheHouse()` is now `setPressure(2)` — one system, one banner, one multiplier.
-2. **THE LADDER WAS INVISIBLE.** A three-pip **PRESSURE** meter now sits on the floor plaque under
-   the curse: pips fill, the label prints the stage and its multiplier, so the player can always
-   see what the house is worth right now.
-3. **THERE WAS NO REASON TO RUSH OR TO WAIT — NOW THERE IS BOTH.** Because every stage pays more,
-   the last wisp of a floor is worth 60% more than the first, and the win card prints
-   **PRESSURE REACHED · THE HOUSE NEVER STIRRED / THE HOUSE RAGES x1.6**. That single row is the
-   new "one more try": clean it fast for a tidy card, or let it build for the score.
-4. **THE WISP WAS STILL A BLACK PLASTIC EGG WITH A YELLOW VISOR** — the #1 art complaint for three
-   rounds, and this round I stopped shading it and changed the *materials*: robe value .58 → .98,
-   the shadow side keeps 80% of its own hue instead of 58%, alpha floor .58 → .34 (you see the room
-   *through* it), rim strengthened and no longer dimmed up close, cowl interior .22 → .46 (it was a
-   black slot), face cavity shrunk 52%→40% and its black dropped to .80.
-5. **THE BROW WAS A 30 cm SOLID BLACK SLAB** across the face — at 3 m it was a black rectangle with
-   two slits in it, i.e. a bandit mask on a balloon. Half the size, half the value.
-6. **THE CLOSEST WISP WAS INVISIBLE.** The point-blank dissolve faded to *nothing* by 3.05 m, so the
-   wisp that was about to hit you vanished and the one at 2.5 m was a 500 px grey egg. It now fades
-   to 26% mist instead of a hole — legible at arm's length, never a wall across the lens.
-7. **THE HOUND'S WHOLE ENCOUNTER WAS SILENT.** Its timing tell was graphics-only, so a player with
-   the sound low never learned it. `sGrowl()` on the crouch, `sSnarl()` on the lunge.
-8. **THE SALT WAS PURE DEFENCE.** It stopped a hound but you still could not shoot it. Salt now
-   **BURNS THE HIDE AWAY**: a hound standing in a live ring is defenceless from any angle
-   ("THE HIDE IS BURNED AWAY"), and the hide grows back the moment it steps out.
-9. **THREE THROWS WAS THE WHOLE BUDGET ON A 16-WISP FLOOR**, decided in the first twenty seconds.
-   **Every bounty now refunds a grain of salt** — clearing the objective list keeps you hunting.
-10. **THE FIRST SCREEN WAS A 200-WORD PARAGRAPH** and floor 13's HUD was a wall of six bordered
-    grey crates. The how-to is three numbered lines plus a key strip; the orders are plain ticked
-    lines now (only a COMPLETED order still gets the gold plate); the hound's shield hoop was
-    1.05 scale at .30 opacity — the brightest object on the floor and it hid the creature — now
-    .74 at .17, and the charge scorch was a 3 m blazing hoop, now a scorch mark.
+### The ten worst things in the build, and what I did
+1. **ONE CLICK CLEARED THE FLOOR.** The flash was a shotgun: every wisp inside a ~20° cone out to
+   26 m died in one click, and two of them at once scored a double. Measured: floor 1 fell to TWO
+   clicks with no aiming at all. The beam is now **ONE primary target** — the candidate nearest the
+   barrel — and a second wisp only shares the flash if it is within 8° of the same line (splitter
+   shards, a chained pair standing shoulder to shoulder). Anything else skipped says
+   `ONE TARGET — LINE THEM UP`. This is the single biggest change to how the game plays.
+2. **THE WISP WAS STILL A GLOWING BALLOON.** Five rounds of notes. The robe was drawn at 98% of its
+   own colour with a .30-.92 fold range, i.e. brighter than every surface in a candlelit hall, so at
+   8-20 m it averaged into one pale blue egg with goggles. The cloth is now at **58% of its colour**
+   with a **.12-.98 fold range** and a stronger, tighter rim; the additive vapour shell dropped from
+   .22 to .12. Wisps now read as hooded FIGURES with sleeves and a cool edge — see the storm shot,
+   where three of them are legible silhouettes in a lit room.
+3. **FLOOR 13 WAS THE FOYER IN A GREENER TINT.** `buildLevel` was one generator with a colour swatch
+   on it. Added **`dressFloor()` + `dressLight()`**: seven furniture sets keyed to the floor —
+   mansion (candelabra stands + a grandfather clock), nursery (cribs, rocking horses, dead ferns),
+   chapel (pews + a lectern), ballroom (a ring of chairs + a mirror disc), study (card tables),
+   **asylum (iron bed frames in rows + green cage lamps)**, **catacombs (bone niches in the walls,
+   skulls, bone piles, a femur scatter, three tallow stands)**. Every floor also gets its own AIR
+   colour. All 13 floors build clean at 60 fps.
+4. **THE ORDERS LIST HAD NO PRIORITY** — six equal grey lines, unread past three. The plaque shows
+   the **two orders still worth chasing** (live mechanic bounties first, then the clock, then the
+   chain) and folds the rest into `+4 MORE ORDERS · [P] LIST`. The pause card still prints all of
+   them.
+5. **THE OFF-SCREEN CHIPS STACKED.** Two wisps on the same bearing printed "15 m" through "11 m".
+   Chips within 16° now **merge** into one marker with the nearest distance and an `x2` count.
+6. **THE PRESSURE LADDER WAS ABSOLUTE** (the R29 carry-over): stage 3 fired on the first catch of a
+   4-wisp floor and needed 105 s on a 16-wisp one. It is now a fraction of the floor's own wisp
+   count AND its par, so every floor climbs the same four beats at the same pace.
+7. **THE WHOLE FLOOR WAS ONE AIR COLOUR** — every room was the theme key plus a purple ambient, so
+   the stair climb felt identical. Each floor now has a second accent light of its own colour
+   (kept weak and local after the first pass washed floor 5 green).
+8. **THE FLOOR-1 SPAWN WAS A WALL OF TEXT AND A DEAD END.** Trimmed the menu to what a player reads
+   before a run and made the reload row show what is actually unlocked at the current star count.
+9. **THE RESTART LOOP WAS UNTESTED.** Verified end to end this round: menu → HUNT → play → storm →
+   win card → NEXT FLOOR → floor 2 in `play`; lose card → TRY AGAIN → floor 1 with 3 hearts; the
+   floor grid → BACK; all 13 floors spawned back to back with zero console errors and 60 fps.
+10. **THE CANDELABRA I ADDED WERE THE BRIGHTEST THINGS IN FRAME** (caught on the first re-shoot):
+    full-size flames at eye height + bloom. Scaled to .42, lowered, four per floor instead of six.
 
 ### Verified this round
-Zero console errors on: the menu, the floor grid, floor 1 / 3 / 5 / 13 spawns, the PRESSURE meter
-at stage 1 (floor 5, "THE HOUSE STIRS · wisps 8% faster · every catch pays x1.2" in the objective
-line), the storm plate, a hound at 6 m with its shield and scorch tamed, the win card with the new
-PRESSURE row, and the lose card. 60 fps throughout.
+Zero console errors and a steady 60 fps on: the menu, the floor grid, all 13 floors spawned in a
+loop, floor 1 / 5 / 10 / 12 / 13 play, the storm plate, a win card + NEXT FLOOR, a lose card +
+TRY AGAIN, and the pause card. Screenshots reviewed as a harsh reviewer, twice per fix.
 
 ## Still weak (start the next round here)
-- **THE PRESSURE LADDER IS NOT TUNED.** Stage 3 needs "one wisp left or 105 s", so on a 4-wisp
-  floor it fires almost immediately and on a 16-wisp floor rarely. It should scale with
-  `LEVELS[i].ghosts` and `par`, and the *last* wisp should be flagged on the HUD as the x1.6 one.
-- **THE WISP IS STILL A PALE BLOB AT 8-20 m.** Close range is fixed; at hunting distance the robe
-  still averages into one light shape. It needs the silhouette back — a darker core behind a cool
-  rim, and the sleeve/shoulder read is lost entirely beyond ~10 m.
-- **NO PER-FLOOR SET DRESSING.** `buildLevel` is still ONE shared generator: floor 13 is the foyer
-  in a greener tint. Catacomb niches and skulls, asylum beds, nursery cribs, cellar barrels —
-  still the biggest missing FEATURE in the game.
-- **THE FAR ROOM IS STILL BLACK.** Floor 5's left third and floor 13's corners are pure void; only
-  the torch beam and the sconces carry anything. A cheap ambient occlusion / floor-value ramp would
-  do more for the look than another species.
-- **THE LANTERN VIEW-MODEL IS A SHAPE AT THE CORNER** — a lamp on a stick with no arm, and it
-  occludes the bottom-right quadrant. It has never been re-modelled since R16.
-- **THE OFF-SCREEN CHIPS STACK.** Two wisps at the same bearing print "15 m" over "11 m" on top of
-  each other; they need to merge into one chip with the nearest distance.
-- **THE BOUNTY LIST HAS NO PRIORITY.** Six equal lines is still six lines. Only two should be
-  live; the rest should collapse into a "+4 MORE" that expands on the pause card.
+- **THE LANTERN VIEW-MODEL HAS NEVER BEEN RE-MODELLED** (R16). It is a lamp on a stick with a black
+  stub for an arm and it eats the bottom-right quadrant. Biggest remaining art debt.
+- **THE NEAR FIELD IS STILL A BLACK BAND.** The bounce light exists but the bottom quarter of every
+  frame is void. Needs a floor-value ramp or a stronger, wider warm pool at the boots.
+- **THE DRESSING IS PLACEMENT, NOT ARCHITECTURE.** The catacomb niches are boxes on the wallpaper —
+  floors 12-13 still have the mansion's papered walls and coffered ceiling. A stone/brick wall skin
+  for the last four floors is the next big look win.
+- **THE DRESSING IS NOT PLAYTESTED FOR SIGHTLINES.** Cribs, beds and pews add collision boxes that
+  can wall off a wisp or block LOS on a small floor; nobody has run a full 13-floor hunt with them.
+- **THE SCORE ECONOMY IS STILL OPAQUE.** A catch is worth `pts x combo x curse x pressure`, and the
+  player cannot see any of it before the pop-up. A live "this one is worth 300" on the locked target
+  would make the ladder legible.
+- **THE LAST WISP IS NOT FLAGGED.** R29 asked for it; stage 3 says "THE HOUSE RAGES" but nothing on
+  the HUD tells you the wisp in front of you is the x1.6 one.
 - **THE SEANCE TABLE, VEIL and SCREECH are still unverified visually in play**, and the procedural
-  score (`musicTick`) has never been heard in a review.
+  score has never been heard in a review.
+- **THE START SCREEN IS STILL TALL** (three paragraphs + six species chips + a bestiary + four
+  reloads). It fits 720 px but nothing above it can be removed without a redesign.
