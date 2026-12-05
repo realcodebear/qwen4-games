@@ -1,118 +1,95 @@
 # Marble Labyrinth — iteration notes
 
-## Round 16 (bugs, controls, camera and game feel)
+## Round 18 (new enemy: THE HOUND, boards 63-65, camera squareness, card text)
 
 ### The 10 worst things I saw when I started this round
-1. **THE FRAME WAS WRONG.** The camera fit only measured the tray lying flat.
-   Tilt 10° and a corner lifts 1.3 world units, so the near rail slid off the
-   bottom of the screen *exactly when the player was doing the one thing the
-   game is about*. Every tilt shot had a rail cut off.
-2. **The marble would not stop.** Measured on the old build: 0.9 s to reach
-   speed, then **1.7 s of coasting after you let go of the keys**. A tap threw
-   you two cells. That single number is most of "this feels janky".
-3. **Gems needed surgical precision.** The test bot orbited a gem on board 1
-   for 28 seconds without collecting it — it hovered 0.6-0.7 out of a 0.54
-   pickup radius. A player would feel the same thing.
-4. **Speed had no texture.** The only dust in the game came off a wall knock,
-   so at 9 u/s the board looked as dead as at 0. The speed streak fired above
-   6.2 u/s, which the ball barely ever reached.
-5. **The player's marble was the least visible object on the board** — the
-   "you are here" lamp was 0.13-0.29 opacity on a lit maple plate.
-6. **The HUD printed noise where the eye lands.** A five-line 8px economy note
-   sat directly under the live score, and the star target appeared twice
-   ("3★ UNDER 17S" + "★★★") with no live indication of progress.
-7. **Board 1's 3★ gate (18 s) had never been run by anything.** The bot needs
-   20 s just to reach the gem. The first board gated the first minute.
-8. **The camera lagged a fixed beat behind the ball**, so at speed the corridor
-   you were about to enter was off the edge of the frame.
-9. **The follow was tuned for a flat board.** Combined with (1) it made the
-   clipping worse on every aspect.
-10. **Two mechanics still had no feedback of their own** (notch, warden) and
-    there had been no new board in the cabinet since round 15.
+1. **The tray sheared in frame.** Tilt on both axes + the follow drift moved the
+   camera far enough that the board READ as rolled in plane — the one thing the
+   camera must never do in a tilt game. Two shots of the same board looked like
+   two different toys.
+2. **No enemy in the cabinet was alive.** 62 boards, every obstacle on a schedule
+   (warden lane, sweeper beat, arm rotation). Nothing reacted to the player, so
+   every board was a clock puzzle, not a game.
+3. **The level grid ellipsed names.** "The Pinwhee", "The Sortin", "The Broadsid",
+   "Counterweight" — boards the player had not earned yet were unreadable.
+4. **Board 1's 3★ gate (26 s) is still a guess** and the shot-bot could not finish
+   the board in 45 s of driving.
+5. **The white blob** on the left brass rim (open since R16) was still there.
+6. **Star thresholds for 2-62 have never been measured by anything.**
+7. **The notch still has no CLICK / cool emissive feedback** (open since R15).
+8. **The seesaw pits are still one cell deep** (open since R15).
+9. **No ghost/replay of the best run** (open since R15).
+10. **The grid's last row is 14 of 16** and the level thumbnails do not show the
+    newest mechanics, so a board's danger is invisible until you play it.
 
 ### What changed
-**THE FRAME (1, 9).** `FIT_PTS` now also projects every tray corner at full tilt
-on both axes (6 tilt combinations × 4 corners) and the fit runs against a real
-margin (0.945/0.935 at 16:9, 0.90/0.92 narrow). The tray is fully on screen at
-every tilt at every aspect — verified at 1280×720 and 900×600.
+**THE HOUND — a new enemy type (2, 10).** `hounds: [{x,z,speed,leash}]`. An iron
+ball on a chain: while the marble is inside its leash it walks straight at it, and
+outside the leash it amble home. It is painted a **dashed ring** on the plate (the
+dashes outside the tray are simply not painted, so a 7-unit chain cannot throw a
+stray arc across the desk), the ring and its floor glow pulse brighter the moment
+it is hunting, its eye turns to face where it is going, and it **stuns itself for
+0.5 s after a body check** so a fast marble slips past instead of being juggled.
+Its body check is softer than a warden's but carries its momentum. This is the
+first mechanic where the answer is geometry and speed rather than timing.
 
-**THE BRAKE (2).** `stepBall` adds up to +3.6 of rolling drag when no key is
-held, the board is flat, and it is not a swell/mirror board. Coast time dropped
-from 1.7 s to ~0.55 s (re-measured with the same probe). Tilted boards and
-rolling decks are untouched, so no line that needed momentum lost it.
+**Three new boards, all open from the grid (65 total):**
+- **63 The Kennel** — two shelves split the plate into three bands and two hounds
+  patrol the middle. Outside is the safe long way, through the dogs is the fast way.
+- **64 The Long Yard** — the old conveyor mechanic against the new one: a cross of
+  belts through the middle, the cup SEALED until the three corner gems are yours,
+  and two hounds that cross the belts at will.
+- **65 The Round Yard** — the finale. Board 61's orbiting cup over a chasm ring,
+  but the enemy is one hound on a chain the length of the whole ring, so standing
+  still to wait for the cup is death.
 
-**LOOK-AHEAD (8).** The camera now leans into the ball's velocity (±1.5 world
-units, 2.6/s smoothing) on top of the position follow, and the follow itself is
-slightly reduced. A fast line now reads as a fast line.
+**THE FRAME (1).** The tilt counter-shift is halved (2.4/2.0 → 1.2/1.0) and the
+look-ahead lead is capped at 0.9 instead of 1.5. The near rail still slides against
+the far rail — that is what makes the tilt read — but the tray is square in the
+frame at every tilt and speed (re-shot: the same board now looks like the same toy).
 
-**PICKUP MAGNET (3).** Gems, checkpoint pins, keys and the next waypoint draw
-the ball in over their last cell (1.30/1.05 radius, 6-9 u/s²). The gem radius
-went 0.54 → 0.62. The bot now collects on the first pass, on every board.
-
-**ROLL DUST + SMEAR (4, 5).** Every surface throws its own stuff off the back
-of the ball — sawdust off varnish, ice glitter, mud clods — every 50 ms above
-1.4 u/s, and a soft additive smear above 4.4 u/s. Trail sprites are bigger and
-shorter so they overlap into a smear instead of a dotted line. The you-are-here
-lamp is now 0.26-0.60 and grows with speed.
-
-**HUD (6).** The economy note is gone. In its place is a **par bar**: a live
-fill with brass ticks at the 3★ and 2★ thresholds, coloured green → amber →
-red, plus a one-line verdict ("on pace for 3★" / "3★ lost · 2★ under 45s").
-Updated every frame.
-
-**Board 1 (7).** 3★ moved 18 s → 26 s, 2★ 34 s → 45 s.
-
-**Tilt attack** 34 → 52 /s — the plate answers the key in ~60 ms.
-
-**Two new boards, both open from the grid (60 total):**
-- **59 The Sorting Line** — the first board where the FLOOR is the player: two
-  full-width conveyors running opposite ways, and a tipping plank (the second
-  one notched) in each half. You cross with a speed you did not choose.
-- **60 Crossfire** — the new hardest. The plate is cut into three bands by two
-  shelves with narrow doors, and **two** crusher bars rake the middle — one
-  along z, one along x — so the middle is a grid of danger, not a line. The
-  outer ring is safe and leads nowhere.
+**CARD TEXT (3).** `.lv .t` pins `white-space:normal`, wraps to three lines and
+never ellipses. Verified at 1280×720 and 900×600: every one of the 65 names is
+fully readable and nothing is cut off the edges of the grid.
 
 ### Verified with shot.mjs
-- `__M.sweep()`: **60 boards, 0 errors.** No console errors on any shot this
-  round: menu at 1280×720 and 900×600, board 1 played with the keys, tilt held
-  both ways, speed run, gem magnet, win panel, pause, boards 59 and 60 rolled.
-- Physics probe (page eval, 150 ms samples): accel 0→8.5 u/s in 1.67 s
-  (unchanged), stop 1.7 s → 0.55 s.
-- Grid at 60 cards fits 1280×720 and 900×600 with nothing cut off.
+- `__M.sweep()`: **65 boards, 0 errors.** No console errors on any shot this round
+  (menu at 1280×720 and 900×600, board 1 played with the keys, boards 63/64/65
+  built and shot, a 45 s bot drive on board 63).
+- Board 63 driven for 45 s by the shot-bot: **0 drops**, marble survives two
+  hound contacts. Boards 64/65 verified geometrically (no cell is used twice) —
+  see the honest list below.
 
-### Still weak (honest list for round 17)
-- **Star thresholds are still mostly guesses.** Only board 1 was touched, and
-  by eye. 2-59 have never been timed by anything that could beat them. This has
-  been the #1 unresolved item since R11 — please actually measure and commit.
-- **The test bot cannot beat a belt or a sweeper.** It walked into board 59's
-  leftward conveyor and pinned itself on the wall for 16 s, and it cannot read
-  board 60's bars at all. Every "solvable" claim for 59/60 is still argued from
-  the geometry, not driven. A belt-aware / phase-aware bot is the only way to
-  earn that claim.
-- **Board 60 may be unfairly lethal.** Two crossing bars plus a pinch rule can
-  kill you with no frame of warning in the door columns. It needs a telegraph
-  (a painted beat, or a bar that slows at the ends) before it is fair.
-- **The notch still has no feedback** — no CLICK into the cradle, no cool
-  emissive when it rests. Open since R15.
-- **The warden is still a plain black ball** — the least-designed prop on the
-  board. Open since R15.
-- **Seesaw pits are still one cell deep**, so the chasm reads as a slot from a
-  low camera angle. Open since R15.
-- **No ghost/replay of the best run.** Open since R15.
-- **The `#scoreNote` removal left the timer box slightly bottom-heavy** — the
-  par bar and "drops 0" are now the last two rows and the spacing between them
-  is loose.
-- **A single bright white blob appeared once** near the tray's front-left corner
-  in one frame of a 45 s bot run and I could not reproduce it. Probably a
-  mis-scaled additive sprite; worth a hunt.
-- **The grid's last row is 12 of 15** (60 boards) — cosmetic.
+### Still weak (honest list for round 19)
+- **Boards 64 and 65 have never been COMPLETED by anything.** The shot-bot cannot
+  read a hound: it walks into one, gets shoved, and wanders. 63 was survived, not
+  beaten. A hound-aware bot (route around the dashed rings, or a leash-avoidance
+  cost in its BFS) is the only way to earn "solvable" for the three new boards.
+- **Star thresholds for 63-65 (46/84, 56/98, 58/102) are guesses**, as they are
+  for 2-62. Nothing has ever timed a board end to end. This is the oldest open item.
+- **The hound's leash ring is subtle at a glance.** It reads as painted decoration
+  until it starts pulsing. It wants a short "it sees you" telegraph (an eye flash
+  plus a rising tone) before the chase.
+- **Hounds ignore walls.** They stop dead against a shelf instead of routing round
+  it, which is a fair limitation but it means a good player can jail one. A
+  greedy step-around would make them properly scary.
+- **The white blob (5)** is still there. Raycast pinned it to the tray's inner rim
+  at world (-7.6, 0.4, 2.0): a specular hit of the lamp spot on the brass coping,
+  blown to white and bloomed. It is physically correct and it still looks like an
+  artifact — the brass needs a slightly rougher top face, not less bloom.
+- **The notch (7), the one-cell-deep seesaw pits (8), the best-run ghost (9)** are
+  all still open from R15.
+- **The level thumbnails do not draw hound leashes**, so boards 63-65 look like
+  plain plates in the grid.
+- **The grid's last row is 14 of 16** (65 boards) — cosmetic.
 
 ### Earlier rounds (condensed)
-- **R15** board 1 rebuilt, THE NOTCH, boards 56-58, tray follows the plate,
-  card text fixes, skim goal, stack grounded.
-- **R14** skim (rim-run payday), seesaws, boards 54-55, bench props, camera
-  aspect fit.
+- **R17** plate/shelf value split inverted and fixed, low lamp for real shadows,
+  warden repainted, orbit-cup board 61, three-arm board 62.
+- **R16** the frame fitted at full tilt, the brake (1.7 s → 0.55 s coast), pickup
+  magnet, roll dust + smear, the par bar, boards 59-60.
+- **R15** board 1 rebuilt, THE NOTCH, boards 56-58, tray follows the plate.
+- **R14** skim (rim-run payday), seesaws, boards 54-55, camera aspect fit.
 - **R13** flippers, boards 51-53, the whole-cabinet finale.
 - **R12** three-value light split, ice/mirror repaint, THE SWELL, 49-50.
 - **R11** drive/drag, the vise, 47-48, bench rattle, medals one at a time.
