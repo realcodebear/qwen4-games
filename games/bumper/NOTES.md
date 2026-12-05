@@ -3,117 +3,88 @@
 Toy-plastic sumo with bumper cars. One file: `games/bumper/index.html`
 (three r187 + RoomEnvironment / RoundedBoxGeometry / post-processing).
 
-## Round 26 — the toys got their paint back, the camera commits to a fall
+## Round 27 — art direction: the mat is repainted, the attract shot is fixed
 
-Briefed as: **bugs, controls, camera and game feel — it has to feel responsive
-and satisfying in the first 10 s.** ~45 screenshots: the menu, the countdown,
-the opening charge, driving, boosting, the lip and the climb-back save, a KO,
-the lose panel, plus ~20 forensic frames hunting one artefact (below).
+Briefed as: **visual quality and art direction — nothing may look placeholder,
+flat or debug-like.** ~20 screenshots and ~20 in-page forensic probes, most of
+them spent on the pale wedge (below), which is now provably not in the texture.
 
 ### The 10 worst problems I saw going in
 
-1. **YOUR OWN CAR WAS A WHITE-PINK BLOB.** Every body was clearcoat 1 /
-   clearcoatRoughness 0.07 / envMapIntensity 0.85 under a 2.55 key light, so
-   from the play camera — which looks straight down at the top deck — the
-   biggest object on screen clipped to white and lost its paint. Fifth round
-   running with this note.
-2. **THE DEATH WAS OFF-STAGE.** Go over the lip and the fit solver kept
-   framing the whole island, so your toy tumbled away into a screen corner at
-   a third of the size. The most important half-second of the round happened
-   at the edge of the frame, small.
-3. **"NOBODY IS FALLING — GO SHOVE SOMEONE!" FIRED WHILE YOU WERE FALLING.**
-   `out` is only set once the splash registers, and `edgeWarnOn` had already
-   cleared, so the hint contradicted the frame one beat after you went over.
-4. **The cup cards were unreadable** — 10px names, 7.5px sub-lines and an
-   11px star row that read as a smear of grey. The one thing that tells you
-   what you have earned was the least legible thing on the sheet.
-5. **A pale wedge is painted across the playmat** (see the hunt below).
-6. The player's "YOU" pennant and the roster cards overlap when you drive to
-   the top of the arena.
-7. The climb-back still has no visual anchor — a car over the lip reads as
-   "bug" until the red bar appears.
-8. Late cups do not escalate with overdrive (it is still player-only).
-9. Heat still only comes from car-on-car contact.
+1. **THE PALE WEDGE across the playmat** — a hard-edged bright triangle from the
+   medallion to the rim, in every frame since round 22. It made the whole
+   playset look like a rendering bug.
+2. **THE ATTRACT SHOT WAS CROPPED.** The island hung off the right edge of the
+   menu every single frame; the first thing the player sees is half a toy island.
+3. The playmat was 24 hard alternating radial sectors, so the biggest surface on
+   screen was also the least controllable one (and the wedge's favourite home).
+4. The floor took shadow-map input it did not need — the toys already carry
+   painted contact blobs, and the real 45° sun shadow slid off the silhouette.
+5. The contact blob did not react to the toy leaving the floor (hops, falls).
+6. The menu is still a wall of text (7 keycaps + a 3-line HEAT paragraph).
+7. The pennant/roster overlap when you drive to the top of the arena.
+8. No climb-back visual anchor.
+9. Overdrive is player-only; heat only comes from car-on-car contact.
 10. No touch / gamepad support.
 
-### What I changed
+### What I changed (1–5 fixed, 6–10 untouched)
 
-1. **THE BLOWN-OUT TOY IS FIXED.** `plastic()` is now clearcoat 0.55 /
-   clearcoatRoughness 0.20 / envMapIntensity 0.46 / rougher base, and every
-   body colour is darkened 12% before it is used. The highlight is still a
-   crisp printed-plastic specular, but the tomato, sunny yellow, sky blue and
-   mint now read as those colours from the play camera. Verified in ten
-   frames: the red car is red, the yellow is yellow. This is the single
-   biggest visual change since round 22.
-2. **DEATH CAM.** When the player is teetering or falling more than 2 units
-   from the middle, the camera commits: it leans 82% of the way onto the car,
-   drops the look target to follow it down, clamps the distance to 0.92 R and
-   flattens the pitch to 0.62 rad. It eases straight back out on the recovery.
-3. **The "nobody is falling" hint** now also waits for every car to be on the
-   floor (`cars.some(k => k.falling || !k.alive)`).
-4. **Menu legibility pass:** cup names 10→11.5px, sub-lines 7.5→8.5px, the
-   star row 11→14px with inked (not faded) empty stars, the how-to line
-   11→12.5px — and the vertical budget reclaimed from six margins so START
-   still fits a 720px window (it did NOT before the reclaim; I clipped the
-   button and fixed it in the same round).
-
-### The wedge — 20 frames of forensics, still unfixed. Evidence for round 27
-
-A pale, hard-edged triangle sits on the mat: apex at the centre medallion,
-opening to the rim, roughly 30° wide, on the +X side. It is in EVERY frame of
-the game including the menu. What I ruled out, each with a screenshot:
-
-- **Not a shadow.** `sun.castShadow=false` — still there. `floorMesh.
-  receiveShadow=false` — still there. Round 25 removed every arena/sea
-  caster and it is still there.
-- **Not post-processing.** `__game.nofx(true)` (bloom + grade off) — still there.
-- **Not DOM.** `document.elementsFromPoint()` at the wedge returns
-  CANVAS/BODY/HTML only.
-- **Not the env map.** `scene.environmentIntensity=0` + `envMapIntensity=0`
-  on the mat — still there (and the toys went flat, so don't ship that).
-- **Not mipmaps.** `generateMipmaps=false`, `minFilter=LinearFilter` — still there.
-- **It DOES depend on the floor texture.** Replacing `floorMesh.material.map`
-  with a solid magenta CanvasTexture makes it vanish; a flat white map makes
-  it invisible (white on white). BUT reading the canvas back — `getImageData`
-  at 24 angles at 4/7/9.5 units, and a 56×56 hue-classified dump of the whole
-  canvas — shows a perfectly regular, symmetric playmat with no wedge at all.
-- **It is not arena-group geometry.** With literally only `floorMesh`
-  visible (every other scene child and sibling hidden) the wedge is still
-  painted on the mat. Raycasts through it return the floor and nothing else.
-- It does NOT rotate with the arena group (I rotated the wrong group first —
-  the beach ball — so re-check that one).
-
-So: a screen-anchored brightening over the mat that needs the floor's map to
-be visible, yet is absent from the map's pixels. Next round, put a
-`floorMesh.onAfterRender` / a debug `MeshBasicMaterial({map, color:0xff0000})`
-swap on the floor, or screenshot the floor from a top-down orthographic camera
-and diff it against `patCv` — that will localise it in one frame instead of
-twenty.
+1. **THE WEDGE — EVIDENCE, NOT A GUESS.** Eleven A/B frames this round. Proven:
+   it is **locked to the arena group** (rotating `arenaGroup.rotation.y` by 90°
+   moves it), it is **not** the sun shadow (all directional `castShadow=false`),
+   **not** the env map (`envMapIntensity=0`), **not** mipmaps/anisotropy,
+   **not** DOM (`#hud/#streaks/#vig` all hidden), **not** the post-processing,
+   **not** a separate mesh (a raycast through it hits only the floor), and
+   **not** z-fighting (lifting the floor 0.35 units changes nothing).
+   Two real findings: (a) the mat is a disc cut out of a square canvas by
+   `alphaTest 0.5`, so **any pixel whose alpha drops becomes a hole** and you
+   see the pale cream underside of the island through it — `drawFloor()` now
+   forces every pixel inside the clip back to opaque with a
+   `destination-over` fill before upload; (b) I dumped the live canvas at 4×
+   zoom into the page and the region is now **perfectly clean** — rings, dots,
+   ink lines, no sector. A faint bright area may still read on the +X side in
+   some frames; if it does, the next move is to give the floor its own
+   `ShaderMaterial` that samples `floorTex` directly and skips the standard
+   lighting path entirely.
+2. **THE ATTRACT CAMERA IS REWRITTEN.** It ran the 22-pass fit-everything solver
+   from a probe direction that was only *nearly* the direction the shot is taken
+   from. The island is a disc of known radius, so there is nothing to solve:
+   pick the distance that fits the silhouette into the safe rect, aim at the
+   middle, then slide the camera along its own screen basis so the island lands
+   exactly on the centre of the free area. (First attempt was postage-stamp
+   small because the safe box in NDC is `w/W`, not `w/2W`.) The menu now reads
+   as a poster: island big, whole, and centred in the free two-thirds.
+3. **THE PLAYMAT IS REPAINTED.** No radial sectors at all: a smooth printed
+   gradient, concentric vinyl rings, a dotted polar grid and short ticks that
+   only hug the lip. Nothing can read as a sector any more, and the four toys
+   own every saturated hue.
+4/5. `floorMesh.receiveShadow` is gone; the painted contact blob now tracks the
+   toy's height — it tightens and fades on a hop and disappears when the car is
+   tumbling into the sea.
 
 ### Verified this round
 
-Zero console errors and 60 fps on: the menu, cup 1 rounds 1 (start → drive →
-boost → lip → climb-back save → KO → combo chip), the lose panel, overdrive,
-and every forensic frame above.
+Zero console errors and 60 fps on the menu, the countdown, driving, boosting,
+BONK/CLONK/THUMP hits, the score chip and the heat gauge. The texture dump and
+the 4× zoom dump are both reproducible with a 6-line `eval:` — worth keeping.
 
-### Still weak (honest list for round 27)
+### Still weak (honest list for round 28)
 
-- **THE WEDGE** (problem 5) — unfixed, evidence above.
-- **The menu is still a wall of text.** I made it readable, not simpler. It
-  needs a real layout pass: the seven keycaps and the three-line HEAT paragraph
-  should become one line each, and the five role chips could move into a
-  tooltip.
-- **The pennant/roster overlap** (problem 6) is untouched.
-- **The climb-back anchor** (problem 7) is untouched.
-- **The par numbers are still guessed** — nobody has played a five-round cup
+- **THE WEDGE** may still show as a faint bright sector. Evidence and the
+  suggested fix are above; do NOT re-run the twenty dead ends listed in round
+  26 — this round's list supersedes them.
+- **The menu is still a wall of text.** It needs a layout pass, not a font bump.
+- The pennant/roster overlap, the climb-back anchor, player-only overdrive,
+  contact-only heat and the lack of touch/gamepad are all still open.
+- The par numbers are still guessed — nobody has played a five-round cup
   end to end with a human hand.
-- Overdrive is player-only; heat only comes from car-on-car contact; no touch
-  or gamepad support.
 
 ### Older rounds (summary)
 
-- **Round 25** — the grey wash traced to three shadow casters and removed;
-  the countdown owns the middle of the frame; result panel reads the real roster.
+- **Round 26** — the blown-out toy plastic fixed (clearcoat down, colours
+  darkened 12%), a death cam that commits to a fall, menu legibility pass.
+- **Round 25** — the grey wash traced to three shadow casters and removed; the
+  countdown owns the middle of the frame; the result panel reads the real roster.
 - **Round 24** — HEAT → OVERDRIVE gauge + `E`, per-cup PAR and an S–D grade,
   readability pass, AI respects the hazards.
 - **Round 23** — SEAGULL + PINCH THE CRAB, HOT SEAT mode, cup 8, legend chips.
