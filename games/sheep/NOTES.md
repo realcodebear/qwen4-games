@@ -1,7 +1,7 @@
 # Sheepdog Round-Up - round notes
 
 ## Old rounds (summarised)
-- **R1/R2**: voxel meadow, 12 flocking sheep, pen + gate + race walls, bark /
+- **R1/R2**: voxel meadow, flocking sheep, pen + gate + race walls, bark /
   scatter, stamina, chase camera, Web Audio. ACES + bloom, sky dome, clouds,
   distant farm, glass HUD + minimap, hearts / BAA / dust on penning.
 - **R3 - R7**: 13 levels with a curve, rams, crows, wolves, lambs, prize sheep,
@@ -22,89 +22,97 @@
 - **R25**: the dog rebuilt on collie proportions with a real gait; the canopy
   occlusion test made 3D; the chain bar became a countdown; a fence-pin
   watchdog. Round 1 went from 0 penned in 50 s to a 27 s win on the autopilot.
+- **R26** (focus: bugs / controls / camera / feel): sprint is a 6 s tool again,
+  the dog went black-and-white with a cream dorsal stripe and now TRACKS the
+  nearest loose ewe, the chase rig became a character rig (9.5 m / 7.5 m / 50 deg),
+  an unconditional 11 m leash stopped the one-ewe-that-ate-the-round, the dog
+  can no longer bulldoze a chased ewe, the bark reacts on the frame it is
+  pressed, the sward greens were lifted so white wool stops camouflaging, the
+  level-select hazard chips stopped breaking words, sheep no longer park on the
+  dog's nose.
 
-## Round 26 (this round) - focus: BUGS, CONTROLS, CAMERA, GAME FEEL
-Shot log: title, level select, brief, first seconds, jog, sprint, bark, an
-80 s `herd:` autopilot drive (twice, before and after the flock fix), a forced
-win, a forced fail, dusk level 13, and a free-cam close-up of the dog.
-**Zero console errors in every pass.**
+## Round 27 (this round) - focus: VISUAL QUALITY / ART DIRECTION
+Shot log: title, level select, brief, first seconds, jog, sprint + bark, a
+free-cam close-up of the dog (twice - one landed inside a tree), a forced fail,
+level 22 (night) before and after the coat fix, and a 22-level load loop.
+**Zero console errors in every pass** (one GLSL syntax error - the word `struct`
+- was caught and fixed immediately).
 
-### The 10 worst problems found this round
-1. **Sprint was unusable.** Measured: 100 -> 2.3 stamina in 2.3 s, then a lock-out
-   until 40. The bar is the loudest thing on the HUD and it was a lie.
-2. **The dog was the lowest-contrast object in the game.** 0x5d5f70 ink on
-   0x2a6130 grass at a 28-degree look-down: a mid-grey slab with all its cream
-   underneath it. From the only camera that ever matters it was a blob.
-3. **The chase rig was a survey rig.** 11.3 m back / 9.3 m up / 56-degree lens put
-   the dog at 12% of frame height with the middle of the screen empty grass.
-4. **A single stray ewe ate the round.** Measured twice: at t=40 s the round-up
-   had penned 0 of 6 while one ewe circled the paddock at 40 m radius. The old
-   stray pull needed `s.quiet > 3`, and quiet is reset every time a sheep is
-   scared - the sheep you are working was the one sheep allowed to leave.
-5. **The dog bulldozed sheep.** The leash fix in this round exposed it: a speed
-   cap made a chased ewe a brick that the dog's own body pushed 60 m across the
-   field (the positional separation was uncapped).
-6. **The bark did not land.** A 0.4-alpha additive ring 5 m wide on sunlit grass,
-   and nothing in the flock changed on the next frame.
-7. **The sward read as camouflage.** Dark-green blotches under white wool killed
-   the flock's contrast and swallowed the dog.
-8. **Level-select hazard chips broke words** ("STO/RM", "THIEV/ES") on every card
-   with three hazards - open since R15.
-9. **The dog's head never looked at anything** and sat on a fixed -23 degree neck
-   pitch, so the animal had no attention and no facing cue.
-10. **Sheep parked on the dog's nose.** 1.55 m of separation is the visual
-    half-length of the animal; at the gateway two ewes stood inside its shoulders.
+### The 10 worst things I saw this round
+1. **The light was a noon lamp.** Every sun was 45-60 degrees up, so every shadow
+   was a small dark puddle under the object casting it. Trees, fences, the mill
+   and the dog threw nothing across the field: the meadow was lit from directly
+   above and read as flat artwork, not a place.
+2. **The ground was one value everywhere.** ~76 m of evenly lit green with noise
+   on it. No structure at the scale the chase camera actually sees, so the bottom
+   half of every frame is empty paint.
+3. **No aerial perspective.** Fog started at 105 m - past the far fence, past the
+   tree line, past everything that matters - so the paddock, the trees and the
+   hills were three flat cut-out bands stacked on the horizon.
+4. **The dog had no head-to-body break.** From the only camera that matters the
+   animal is a black barrel with a small knob on the end: the cream ruff sat
+   under the shoulder line where the camera cannot see it.
+5. **The tail still read as a separate object** (open since R24): the plume left
+   the hip at 46 degrees and went straight, so from behind it projected as a
+   white plank lying across the rump.
+6. **The bark gauge was from another game.** The only cold object in a warm
+   brown/gold HUD - a pale blue slab - and it stayed pale blue while recharging.
+7. **The minimap was the least legible instrument on the HUD**: a near-black
+   green disc with 7%-alpha grid lines, in the one corner players look at.
+8. **Night turned the player into a grey ghost.** The R26 ink coat got a COOL
+   emissive lift plus a 0x8e9cc4 fill at 0.46, so on level 22 the dog rendered as
+   a pale blue slab - the exact opposite of the black-and-white fix.
+9. **The scene had no warm/cool temperature range**: everything sat in the same
+   yellow-green, so nothing separated from anything else.
+10. **Level-select cards are still 21 grey locked tiles** and read as a disabled
+    form rather than a reward map (carried, not fixed this round).
 
 ### What changed
-- **SPRINT IS A TOOL AGAIN (1).** 16/s out (six seconds of tilt), 22/s back, a
-  0.35 s rest and a lock-out at 6 instead of 14. The bar now empties when you
-  spend it and refills while you jog a corner.
-- **THE DOG IS BLACK AND WHITE (2, 9).** Ink 0x2b2d3a / soot 0x191b25 so the
-  silhouette cuts the sward; the marking moved to where the camera is - a cream
-  dorsal stripe from withers to croup, a cream rump cap, cream socks. The tail
-  plume is cream with ONE small coat tip instead of a red slab. The neck pitch is
-  -0.17 instead of -0.40 (the head was aimed at the sky), and the head now TRACKS
-  the nearest loose sheep, clamped to +-0.6 rad and eased - the dog watches the
-  job. Idle ear twitch added.
-- **THE RIG IS A CHARACTER RIG (3).** 9.5 m back / 7.5 m up / 50-degree lens, the
-  anchor lead cut from 5.9 to 4.6 m, and a bark punches the lens in for a fifth of
-  a second. The dog is roughly twice the size on screen it was.
-- **THE FLOCK IS ONE ANIMAL (4, 5).** An unconditional leash: past 11 m from the
-  flock centre a sheep STEERS home (its flee heading is blended toward the flock
-  over 0.75 of the error) and gets a mild 0.4 speed trim - not a stop. The dog's
-  positional separation is capped at 4.2 m/s of step, so a sprinting dog shoulders
-  a sheep along instead of pushing it like a shopping trolley. Measured after:
-  2 penned by t=30 s and 4 by t=90 s on the same autopilot that managed 0 and 4,
-  and no sheep ever left the flock again.
-- **THE BARK LANDS (6).** Shake 0.55, a third wave out to 9.5 m, a lens punch, and
-  an instant reaction: every head within 15 m gets a fear spike, a squash, a wool
-  tuft and (sometimes) a ring on the frame the button goes down.
-- **THE SWARD IS A SWARD (7).** GRASS_DARK 0x3f8a3c / MID 0x5da844 / LIGHT
-  0x93ce55 and the per-corner HSL swing halved. White wool now sits on green
-  instead of disappearing into it.
-- **THE CARDS SAY WHAT THEY MEAN (8).** One short hazard name per line
-  (fox / creek / bales / bull / storm / magpie / wolf / lambs / rams / crows /
-  mud), three lines max plus "+2 more", `white-space:nowrap` so no word ever
-  breaks. Fixed 32 px tag box, so every tile is the same height.
-- **THE DOG IS SOLID (10).** 1.95 m of separation with a tangential component, so
-  a pressed sheep slides past the shoulder instead of standing on its nose.
+- **THE SUN IS AN AFTERNOON SUN NOW (1, 9).** Noon 54/66/30 -> 66/46/38, morning
+  -> -72/38/46, golden -> 70/24/50: 30-35 degrees of elevation instead of 55-60.
+  Sun intensity up (3.05 -> 3.30) and the sky bounce down (0.60 -> 0.50) so the
+  long shadows are shade, not black holes. The shadow box went 34 -> 48 m so the
+  longer shadows are not clipped, the bias was retuned for the lower angle and a
+  1.5 px soft radius was added. Trees, fence rails and the dog now lay shadows
+  ACROSS the paddock - this is the single biggest change of the round.
+- **THE GROUND HAS STRUCTURE (2).** Two low-frequency mown bands at different
+  angles, wobbled by fbm so they never read as a barcode, are added in the ground
+  fragment shader: +/-7% value plus a warm straw shift in the short grass. The
+  field is now sunlit crowns and shaded lanes at the exact scale the camera sees.
+- **AIR (3).** Fog pulled from 105/360 to 62/285 (noon), 66/300 (morning),
+  58/275 (golden) and the fog colours lightened towards the horizon, so the far
+  half of the field, the tree line and the hills sit in real atmosphere.
+- **THE DOG HAS A NECK (4).** The cream ruff is wider (0.58 -> 0.70), taller and
+  sits ABOVE the shoulder line with nine puffs instead of seven, so from the
+  chase camera there is a cream band between the head and the barrel.
+- **THE TAIL IS ONE CURVE (5).** The plume now leaves the hip lying ALONG the
+  topline (0.24 rad) with a thicker ink root, then climbs at 0.86 - the root is
+  hidden by the rump cap and the brush reads as a single scimitar.
+- **THE HUD IS ONE PALETTE (6, 7).** The bark gauge is meadow leaf-green and goes
+  slate while it recharges; the minimap disc is a lit pasture (sunlit centre to
+  shaded rim) with a brighter survey grid.
+- **NIGHT IS NIGHT AGAIN (8).** The ink and soot coats get a small WARM lift
+  instead of a cool one, and the night fill / hemi were cut (0.46 -> 0.34 / 0.70
+  -> 0.62). The dog is a dark animal with cream marks at dusk and midnight.
 
-### Still weak (honest list for round 27)
-- **The round still takes too long to start.** Round 1 is 6 head / 104 s and the
-  first 20 s are the dog finding the flock. The flock should start closer to the
-  working half of the paddock and the first pen should be worth a bigger pop.
-- **The endgame is still the weak minute.** With 2-3 head left the bot spent 40 s
-  circling them 15 m from the gate. THE CALL and the rally exist but they fire
-  late; the last two should start walking in from ~25 m, not ~9 m.
-- **Dusk / night levels wash the dog out.** The black coat loses its contrast in
-  the dark and reads light grey. The coat needs a tod-aware lift (or a rim light).
-- **Threats hit before the player can act.** On level 13 a wolf took a sheep and a
-  crow attacked inside the first five seconds. Hazards need a grace period.
-- **No aerial haze.** The paddock, tree line and hills are still three flat bands;
-  fog starts at 105 m, which is past everything that matters.
-- **The windmill is still clipped** by the top of the frame and still pale.
-- **The straw apron still spills** outside the pen with a hard polygon edge, and
-  the fail camera can end up inside a wolf.
-- **The flock still heaps at the gateway.** No lane / queue behaviour.
+### Still weak (honest list for round 28)
+- **The materials are all flat Lambert.** Every face of the dog, the sheep and
+  the props is one flat colour; there is no specular, no gradient across a body,
+  no rim. A cheap vertex-gradient or a hemi-driven top-light term on the
+  characters would do more than anything else left on the render side.
+- **Grass tufts still read as litter close up.** At 2-3 m the blades are visible
+  as pale green shards on the sward. They need to be shorter and closer in value
+  to the ground, or faded out by camera distance.
+- **The mid-frame is still empty.** The chase rig is good but there is nothing in
+  the lower third of the frame but grass: no trodden lanes, no flowers near the
+  working area, no foreground props.
+- **The fleece is still a gold box** with a glow ring; it should be an actual
+  fleece (clumped wool, hanging skirt, sparkle).
+- **The windmill is still clipped** by the top of the frame on some levels.
+- **The straw apron still spills** outside the pen with a hard polygon edge.
+- **Level select**: 21 grey locked tiles dominate; the cards should show a
+  silhouette / teaser for locked rounds instead of a disabled grey box.
+- **The endgame and hazard grace periods from R26 are untouched** - the last two
+  sheep still take 40 s and threats still fire early on level 13.
+- **No flock queue behaviour** at the gateway.
 - **Bonus goals are still not tuned per level.**
-- **The dog's tail still reads as a separate object** from dead behind at speed.
