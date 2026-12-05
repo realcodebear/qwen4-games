@@ -495,12 +495,18 @@ const LEVELS=[
     wanted riders and a score gate all fired inside half a minute and there was no time
     to learn anything. The opening five runs are now 45-80 s each — still a short, sharp
     "one more try", but long enough to hold an idea. */
- {name:'First Ride',   dist:820,  speed:18.5, loot:8,  band:1, wind:0,   halfW:2.85, mix:['flat','flat','crate'],        night:0, tip:'A/D to step, SPACE to jump the rails, F to punch a bandit.'},
- {name:'Water Tanks',  dist:1000, speed:19.0, loot:9,  band:1, wind:0,   halfW:2.85, mix:['flat','tank','crate','flat'], night:0, tip:'Jump the tanks or run the wide lane.'},
- {name:'Low Pipes',    dist:1250, speed:19.5, loot:11, band:0, wind:0,   halfW:2.75, mix:['flat','tank','pipe','break'], night:0, tip:'Hold SHIFT under the low pipes. Mind the gaps.'},
- {name:'Bandit Cars',  dist:1450, speed:20.5, loot:12, band:3, wind:0,   halfW:2.75, mix:['flat','tank','pipe','crate','band'], night:0, tip:'F to punch, or land on a bandit to stomp.'},
- {name:'Gust Gulch',   dist:1600, speed:21.5, loot:13, band:3, wind:0.55,halfW:2.5, mix:['flat','tank','pipe','break','band','crate'], night:0, tip:'Gusts shove you sideways — lean into them.'},
- {name:'Coal Dump',    dist:1260, speed:22.5, loot:12, band:4, wind:0.5, halfW:2.6, mix:['flat','coal','tank','pipe','crate','break','band'], night:0, tip:'NEW: coal heaps must be JUMPED. Oil slicks steal your footing.'},
+ {name:'First Ride',   dist:820,  pal:0, speed:18.5, loot:8,  band:1, wind:0,   halfW:2.85, mix:['flat','flat','crate'],        night:0, tip:'A/D to step, SPACE to jump the rails, F to punch a bandit.'},
+ {name:'Water Tanks',  dist:1000, pal:1, speed:19.0, loot:9,  band:1, wind:0,   halfW:2.85, mix:['flat','tank','crate','flat'], night:0, tip:'Jump the tanks or run the wide lane.'},
+ {name:'Low Pipes',    dist:1250, pal:2, speed:19.5, loot:11, band:0, wind:0,   halfW:2.75, mix:['flat','tank','pipe','break'], night:0, tip:'Hold SHIFT under the low pipes. Mind the gaps.'},
+ /* ROUND 22 — ART DIRECTION. The palette was `i % PALS.length`, which put four straight
+    amber runs (pal 0-3) back to back: the whole first act of the campaign was one orange
+    colour with no hue separation at all. The first six runs now walk dawn gold -> noon ->
+    hot ochre -> JADE GORGE (a cool green morning, the deliberate contrast beat) -> dust
+    storm teal -> late amber, so the campaign reads as a journey and every run has its own
+    colour. Later runs keep the night palettes. */
+ {name:'Bandit Cars',  dist:1450, pal:8, speed:20.5, loot:12, band:3, wind:0,   halfW:2.75, mix:['flat','tank','pipe','crate','band'], night:0, tip:'F to punch, or land on a bandit to stomp.'},
+ {name:'Gust Gulch',   dist:1600, pal:4, speed:21.5, loot:13, band:3, wind:0.55,halfW:2.5, mix:['flat','tank','pipe','break','band','crate'], night:0, tip:'Gusts shove you sideways — lean into them.'},
+ {name:'Coal Dump',    dist:1260, pal:3, speed:22.5, loot:12, band:4, wind:0.5, halfW:2.6, mix:['flat','coal','tank','pipe','crate','break','band'], night:0, tip:'NEW: coal heaps must be JUMPED. Oil slicks steal your footing.'},
  {name:'Lantern Night',dist:1380, speed:23.5, loot:13, band:4, wind:0.6, halfW:2.5, mix:['flat','tank','pipe','break','band','oil','coal'], night:1, tip:'NEW: rolling drums. Punch one to blow it apart.'},
  {name:'Boxcar Line',  dist:1500, speed:24.5, loot:14, band:5, wind:0.7, halfW:2.4, mix:['flat','box','tank','pipe','break','band','crate','drum'], night:1, tip:'NEW: dark boxcars — slide through the door, loot inside.'},
  {name:'Trestle Ridge',dist:1580, speed:24.0, loot:15, band:5, wind:0.85,halfW:2.35, mix:['flat','trestle','tank','pipe','break','band','coal','crate'], night:1, tip:'NEW: trestle bridges are only ties and air. Keep moving.'},
@@ -786,6 +792,89 @@ function rockTex(){
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;return t;
 }
 const ROCKTEX=rockTex();
+/* ================= ROUND 22 — TRIPLANAR ROCK DETAIL (the near field had no texture AT ALL)
+   Every rock mass in the gorge — buttresses, rim spires, the near terraces, the bridges,
+   the abutments — is an InstancedMesh sharing ONE UV set. A 13 m tile stretched over a 40 m
+   slab paints a handful of enormous squiggles, so round 15 gave up and dropped the map
+   entirely ("flat shading plus per-instance value does the work instead"). That is exactly
+   what twenty rounds of screenshots showed: two or three huge FLAT COLOURED TRIANGLES
+   filling the left and right thirds of the frame at 12 m from the lens, with zero detail —
+   the single most placeholder-looking thing in the game.
+
+   The fix is to stop using UVs. The detail is sampled in WORLD SPACE inside the fragment
+   shader: three decorrelated noise channels, blended by the true geometric face normal
+   (from dFdx/dFdy, so it works on flat-shaded and instanced geometry alike), plus world-Y
+   strata bands and a contact-darkening term near the deck. Every face of every slab now
+   gets real sandstone at a fixed 4-5 m scale, whatever its size or instance. */
+function rockDetailTex(){
+  const N=256,c=document.createElement('canvas');c.width=c.height=N;
+  const x=c.getContext('2d'),img=x.createImageData(N,N),D=img.data;
+  const hsh=(i,j,s)=>{const v=Math.sin(i*127.1+j*311.7+s*74.7)*43758.5453;return v-Math.floor(v);};
+  /* tileable value noise: the lattice wraps at `f`, so the texture repeats seamlessly */
+  const vnz=(u,v,f,s)=>{
+    const t=u*f,tt=v*f,i=Math.floor(t),j=Math.floor(tt),fu=t-i,fv=tt-j;
+    const w=a=>((a%f)+f)%f;
+    const a=hsh(w(i),w(j),s),b=hsh(w(i+1),w(j),s),e=hsh(w(i),w(j+1),s),d=hsh(w(i+1),w(j+1),s);
+    const su=fu*fu*(3-2*fu),sv=fv*fv*(3-2*fv);
+    return a*(1-su)*(1-sv)+b*su*(1-sv)+e*(1-su)*sv+d*su*sv;
+  };
+  const fb=(u,v,f,s)=>vnz(u,v,f,s)*0.58+vnz(u,v,f*2,s+3)*0.27+vnz(u,v,f*4,s+7)*0.15;
+  for(let py=0;py<N;py++)for(let px=0;px<N;px++){
+    const u=px/N,v=py/N,o=(py*N+px)*4;
+    // three independent channels so the three triplanar projections never match up
+    D[o]=fb(u,v,5,1)*255;D[o+1]=fb(u+0.13,v+0.29,7,2)*255;D[o+2]=fb(u+0.41,v+0.07,11,3)*255;
+    D[o+3]=255;
+  }
+  x.putImageData(img,0,0);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.anisotropy=8;
+  return t;
+}
+const RTET=rockDetailTex();
+/* Patch a material so its diffuse is modulated by world-space rock detail.
+   tile = metres per texture tile; strata = strata band strength. */
+function rockTri(mat,tile,strata){
+  tile=tile||0.22;strata=(strata===undefined)?1:strata;
+  mat.onBeforeCompile=sh=>{
+    sh.uniforms.uRT={value:RTET};sh.uniforms.uTl={value:tile};sh.uniforms.uSt={value:strata};
+    sh.vertexShader='varying vec3 vWP22;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n'+
+      'vec4 _w22=vec4(transformed,1.0);\n'+
+      '#ifdef USE_INSTANCING\n _w22=instanceMatrix*_w22;\n#endif\n'+
+      'vWP22=(modelMatrix*_w22).xyz;\n');
+    sh.fragmentShader=
+      'uniform sampler2D uRT;uniform float uTl;uniform float uSt;varying vec3 vWP22;\n'+sh.fragmentShader
+      .replace('#include <map_fragment>','#include <map_fragment>\n'+
+      // true face normal from screen-space derivatives: correct on instanced + flat-shaded
+      'vec3 _nw=normalize(cross(dFdx(vWP22),dFdy(vWP22)));\n'+
+      'vec3 _bw=pow(abs(_nw),vec3(3.0));_bw/=(_bw.x+_bw.y+_bw.z+1e-4);\n'+
+      'vec3 _p=vWP22*uTl;\n'+
+      'float _n=texture2D(uRT,_p.yz).r*_bw.x+texture2D(uRT,_p.xz+vec2(0.31,0.17)).g*_bw.y'+
+      '+texture2D(uRT,_p.xy+vec2(0.57,0.43)).b*_bw.z;\n'+
+      /* sandstone beds. ROUND 22b: the noise warp was _n*9.0, i.e. up to 9 radians of phase
+         shift over a few metres, which scrambled the beds into random blotches — the
+         "camouflage" read. The warp is now small enough that the beds stay BEDS, and their
+         contrast is up, so the cliffs read as layered rock at every distance. */
+      /* Two bed frequencies instead of one. A single 4 m period is a stripe pattern — the
+         "wallpaper" read the older rounds spent five rounds deleting — so a slow 11 m bed
+         modulates a fast one and the whole face breaks into irregular courses. */
+      'float _w=vWP22.y*1.35+_n*2.2+sin(vWP22.z*0.05)*1.4;\n'+
+      'float _s=(sin(_w)*0.62+sin(_w*0.37+1.7)*0.38)*0.5+0.5;\n'+
+      'float _band=smoothstep(0.26,0.86,_s)*uSt;\n'+
+      // mottling + bed lines + a contact darkening where the rock meets the deck
+      /* ROUND 22b: the first pass of this used a 0.74-1.20 range, which at 4 m tiles turned
+         every cliff into mould/camouflage blotches. Sandstone grain is LOW contrast; the
+         BEDS carry the read, so the mottle is halved and the strata pushed up. */
+      'float _k=mix(0.89,1.10,_n)*mix(0.84,1.12,_band);\n'+
+      '_k*=mix(0.74,1.0,smoothstep(-14.0,1.5,vWP22.y));\n'+
+      'diffuseColor.rgb*=clamp(_k,0.0,1.6);\n')
+      // the beds catch a little more light than the recesses (roughnessmap comes AFTER map)
+      .replace('#include <roughnessmap_fragment>',
+      '#include <roughnessmap_fragment>\n roughnessFactor=clamp(roughnessFactor*mix(1.0,0.86,_band),0.0,1.0);\n');
+  };
+  mat.customProgramCacheKey=()=>'rockTri'+tile+'_'+strata;
+  return mat;
+}
 /* canyon-wall texture: seamless multi-scale rock — wavy beds, fractures, pitted face.
    No vertical gradient (vertex colours carry that) so the tile can repeat cleanly in v. */
 function wallTex(){
@@ -1112,7 +1201,12 @@ function buildSky(pal){
     const seg=220,pos=[],idx=[];
     for(let i=0;i<=seg;i++){
       const a=i/seg*6.283185;
-      const n=fbm(i*0.09+ring*17)*1.0+fbm(i*0.31+ring*5)*0.42;
+      /* ROUND 22 — THE SKY HAD A HARD VERTICAL SEAM. The ridge profile was fbm(i*...) over
+         the segment INDEX, so the last vertex did not match the first and a straight edge
+         ran up the middle of the sky in every shot. The profile is now driven by cos/sin of
+         the angle, which is periodic by construction. */
+      const n=fbm(Math.cos(a)*2.3+ring*17)*1.0+fbm(Math.sin(a)*3.1+ring*5)*0.42
+        +fbm(Math.cos(a)*5.7+Math.sin(a)*4.3+ring*3)*0.20;
       const top=Math.max(2,Math.round(n*3.2)/3.2*H*0.9+H*0.22);
       const x=Math.cos(a)*R,z=Math.sin(a)*R;
       pos.push(x,-30,z, x,top,z);
@@ -1166,10 +1260,15 @@ function applyPal(pal){
      no other light in the picture, and cutting the fills as hard as the day runs turned
      every night level into a black frame with a HUD on it. */
   rim.intensity=pal.rimInt*(night?0.86:0.52);rim.color.set(pal.rimCol);
-  fill.intensity=night?0.92:0.52;fill.color.set(pal.hemiSky);
-  fill2.intensity=night?0.66:0.36;fill2.color.set(pal.rimCol);
+  /* ROUND 22 — THE SHADED HALF OF THE GORGE WAS A BLACK HOLE. Cutting the bounces to a
+     whisper in R17 fixed the flat look but overshot: the -x cliff and every rock ledge on
+     that side rendered at roughly 0.08 luminance, so half the frame was a featureless black
+     mass with a hard straight top edge — worse than flat, because it drew the eye. The sky
+     bounce is lifted back to a level where the shaded rock keeps its grain and its hue. */
+  fill.intensity=night?1.05:0.95;fill.color.set(pal.hemiSky);
+  fill2.intensity=night?0.72:0.52;fill2.color.set(pal.rimCol);
   pLamp.intensity=night?3.4:0;pLamp.distance=night?24:0;
-  scene.environmentIntensity=night?0.16:0.32;
+  scene.environmentIntensity=night?0.20:0.36;
   sunSprite.material.color.set(pal.sun);
   sunSprite.scale.setScalar(night?26:34);
   sunHalo.material.color.set(pal.hor);
@@ -1405,7 +1504,11 @@ const M={
   // ROUND 6: a *painted* deck-edge stripe. Flat, matte, always legible, never blooms.
   /* ROUND 12: the curb stripe was near-white, so two blazing white lines ran the whole
      length of the consist and pulled the eye off the action. It is a painted ochre now. */
-  trim:new THREE.MeshStandardMaterial({color:0xd0a86a,roughness:0.95,metalness:0.0}),
+  /* ROUND 22: the curb stripe was 0xd0a86a, i.e. near-cream, so two highlighter lines ran
+     the whole length of the consist and every car end flashed a pale band across the deck —
+     the loudest thing in frame was the paint, not the hazards. Rusty ochre now: still the
+     brightest painted thing on the wagon, but it sits inside the deck's value range. */
+  trim:new THREE.MeshStandardMaterial({color:0x9c6330,roughness:0.95,metalness:0.0}),
   crate:new THREE.MeshStandardMaterial({color:0xc88a3e,roughness:0.95}),
   crate2:new THREE.MeshStandardMaterial({color:0x8e5f22,roughness:0.95}),
   // the handrail: a polished rail caught the sun at a grazing angle and burned a white
@@ -1463,7 +1566,7 @@ const M={
   steam:new THREE.MeshBasicMaterial({color:0xfff4e2,transparent:true,opacity:0.5,
     blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}),
   noz:new THREE.MeshStandardMaterial({color:0x6d5a48,roughness:0.55,metalness:0.65}),
-  rock:new THREE.MeshStandardMaterial({color:0xd6a878,map:ROCKTEX,roughness:1.0}),
+  rock:rockTri(new THREE.MeshStandardMaterial({color:0xd6a878,map:ROCKTEX,roughness:1.0}),0.26,0.8),
   cactus:new THREE.MeshStandardMaterial({color:0x4e7d40,roughness:0.9}),
   /* ---- ROUND 8 content materials: the BULL (a heavyweight brawler), the swinging
      wrecking crate and its chain, and the grenade the dynamite thrower lobs at you. */
@@ -1702,15 +1805,21 @@ const Z0=-300,Z1=3050,WALLX=31;   // ROUND 11: 27 -> 31, a slice more sky over t
     g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
     g.setIndex(idx);g.computeVertexNormals();
     const wt=WALLTEX.clone();wt.needsUpdate=true;wt.wrapS=wt.wrapT=THREE.RepeatWrapping;wt.repeat.set(1,1);
-    const mm=new THREE.MeshStandardMaterial({color:0xffffff,map:wt,roughness:1,metalness:0,
-      bumpMap:wt,bumpScale:1.5,vertexColors:true,side:THREE.DoubleSide});
+    /* ROUND 22: the wall keeps its UV tile but also gets the world-space triplanar pass at a
+       coarser scale, so the bedded strata run continuously across the whole 3 350 m face
+       instead of restarting at every tile seam. */
+    const mm=rockTri(new THREE.MeshStandardMaterial({color:0xffffff,map:wt,roughness:1,metalness:0,
+      /* ROUND 22: bump 1.5 -> 0.7. At a grazing angle the deep bump turned the vertical
+         fractures in the tile into carved timber boarding — the "wood grain cliff" that has
+         survived twenty-one rounds. The world-space strata now do the surface work. */
+      bumpMap:wt,bumpScale:0.7,vertexColors:true,side:THREE.DoubleSide}),0.075,1.0);
     const w=new THREE.Mesh(g,mm);w.frustumCulled=false;w.receiveShadow=false;scene.add(w);
     // ROUND 7: two distinct rock colours instead of one muddy tint mirrored on both sides
     TINT.push({m:mm,c:(n,p)=>lit?(p.wallLit||(n?0xb8aecb:0xe6c69a)):(p.wallShade||(n?0x6f7894:0x9aa6b8))});
   }
   // ---- canyon floor, gravel banks and the river far below
   const ft=ROCKTEX.clone();ft.needsUpdate=true;ft.wrapS=ft.wrapT=THREE.RepeatWrapping;ft.repeat.set(14,120);
-  const floorM=new THREE.MeshStandardMaterial({color:0xb98156,map:ft,roughness:1});
+  const floorM=rockTri(new THREE.MeshStandardMaterial({color:0xb98156,map:ft,roughness:1}),0.16,1.1);
   const fl=new THREE.Mesh(new THREE.PlaneGeometry(200,Z1-Z0,1,1),floorM);
   fl.rotation.x=-Math.PI/2;fl.position.set(0,FLOOR,(Z0+Z1)/2);fl.receiveShadow=true;scene.add(fl);
   TINT.push({m:floorM,c:(n,p)=>p.water});
@@ -1756,7 +1865,7 @@ const Z0=-300,Z1=3050,WALLX=31;   // ROUND 11: 27 -> 31, a slice more sky over t
     g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
     g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
     g.setIndex(idx);g.computeVertexNormals();
-    const tm=new THREE.MeshStandardMaterial({color:0xa8754e,map:ROCKTEX,roughness:1,side:THREE.DoubleSide});
+    const tm=rockTri(new THREE.MeshStandardMaterial({color:0xa8754e,map:ROCKTEX,roughness:1,side:THREE.DoubleSide}),0.24,1.0);
     const tl=new THREE.Mesh(g,tm);tl.frustumCulled=false;scene.add(tl);
     TINT.push({m:tm,c:(n,p)=>p.wallTint?new THREE.Color(p.wallTint).multiplyScalar(0.78).getHex():(n?0x4e4656:0x8a8090)});
   }
@@ -1870,14 +1979,19 @@ const Z0=-300,Z1=3050,WALLX=31;   // ROUND 11: 27 -> 31, a slice more sky over t
         the sky is jagged and there is something to look at past the walls;
      3. natural rock bridges spanning the gorge every ~330 m — a hard horizon event that
         frames the vanishing point instead of leaving it empty. */
-/* No texture map on these: an instanced mesh shares one UV set, so the 13 m rock tile
-   stretched over a 40 m slab painted a handful of enormous squiggly "cracks" that read as
-   scratches. Flat shading plus per-instance value does the work instead. */
-M.grock=new THREE.MeshStandardMaterial({color:0xcfa377,roughness:1.0,
-  emissive:0x000000,flatShading:true});
+/* ROUND 22: the map is gone from the UVs, but NOT from the shader — these get the
+   world-space triplanar rock detail instead (see rockTri), so a 40 m slab finally has
+   sandstone grain on it instead of three flat coloured triangles. Flat shading stays:
+   it is what makes the slabs read as broken rock rather than clay. */
+M.grock=rockTri(new THREE.MeshStandardMaterial({color:0xcfa377,roughness:1.0,
+  emissive:0x000000,flatShading:true}),0.20,1.0);
 TINT.push({m:M.grock,c:(n,p)=>new THREE.Color(p.rock).multiplyScalar(n?0.72:0.98).getHex()});
 M.far=new THREE.MeshStandardMaterial({color:0xb98d67,roughness:1.0,flatShading:true});
-TINT.push({m:M.far,c:(n,p)=>new THREE.Color(p.haze).lerp(new THREE.Color(p.rock),0.42).getHex()});
+/* ROUND 22: the mid-distance buttes were hazed to the SAME value as the sky, so the whole
+   vanishing point went one empty pale shape. They are pulled down in value and toward the
+   rock hue, which puts a silhouette back between the deck and the horizon. */
+TINT.push({m:M.far,c:(n,p)=>new THREE.Color(p.haze).lerp(new THREE.Color(p.rock),0.62)
+  .multiplyScalar(n?0.62:0.84).getHex()});
 function noiseGeo(seg,amt,squash){
   const g=new THREE.IcosahedronGeometry(1,seg);
   const p=g.attributes.position;
@@ -1969,8 +2083,14 @@ function butteGeo(){
      parallax means the frame never feels like it is MOVING. These are angular rubble
      terraces at x = 9-17 m — close enough to slide past the camera, far enough out of the
      lane that they never hide the deck or the next obstacle. One instanced draw call. */
+  /* ROUND 22 — THESE WERE THE TWO SLAB OF FLAT COLOUR IN EVERY SHOT. At x = 10.5-18 m with
+     tops up to y = +5 they stood 5 m ABOVE the deck 12 m from the lens, so they filled the
+     left and right thirds of the frame with untextured flat-shaded triangles and hid half
+     the canyon. They are now a proper ledge line: pushed out to 13-23 m, tops held BELOW
+     deck level so the lane and the horizon stay open, denser and shallower, which is what
+     actually sells speed (parallax from the silhouette, not from mass in your face). */
   {
-    const NT=170,im2=new THREE.InstancedMesh(slabGeo(),M.grock,NT*2);
+    const NT=230,im2=new THREE.InstancedMesh(slabGeo(),M.grock,NT*2);
     im2.frustumCulled=false;im2.castShadow=false;im2.receiveShadow=true;
     let n2=0;const C2=new THREE.Color();
     for(const s of [-1,1]){
@@ -1979,13 +2099,14 @@ function butteGeo(){
         const wz=Z0+30+(Z1-Z0-60)*(i+rnd(0,0.85))/NT;
         // NOTE: the deck is at y=0 and the canyon floor is at FLOOR=-40, so these have to
         // be placed AROUND DECK HEIGHT or they are 35 m below the lens and never seen.
-        const h=rnd(5,16),wd=rnd(3.4,8),dp=rnd(8,20);
-        const px=s*rnd(10.5,18);
-        D.position.set(px,rnd(-11,5)+h*0.5,wz);
+        const h=rnd(5,13),wd=rnd(3.0,7),dp=rnd(7,17);
+        const px=s*rnd(13,23);
+        const top=rnd(-13,-1.5);
+        D.position.set(px,top-h*0.5,wz);
         D.rotation.set(rnd(-0.07,0.07),rnd(-0.5,0.5),rnd(-0.05,0.05));
         D.scale.set(wd,h,dp);
         D.updateMatrix();im2.setMatrixAt(n2,D.matrix);
-        const v=rnd(0.74,1.16)*(lit?1.04:0.86),cool=rnd(0.9,1.12);
+        const v=rnd(0.72,1.14)*(lit?1.04:0.84),cool=rnd(0.88,1.14);
         im2.setColorAt(n2,C2.setRGB(v,v*0.9,v*0.8*cool));n2++;
       }
     }
@@ -2007,16 +2128,31 @@ function butteGeo(){
   }
   ifo.instanceMatrix.needsUpdate=true;if(ifo.instanceColor)ifo.instanceColor.needsUpdate=true;
   scene.add(ifo);
-  // ---- 4. natural rock bridges: a hard event at the vanishing point every ~330 m
-  const bridge=noiseGeo(2,0.26,1);
-  const NBR=11,ib=new THREE.InstancedMesh(bridge,M.grock,NBR);
+  /* ---- 4. natural rock bridges: a hard event at the vanishing point every ~330 m.
+     ROUND 22 — the bridge was a squashed icosahedron, i.e. a smooth beige PIPE glued across
+     the sky, which read as plastic plumbing. It is an angular jittered slab now, with a
+     scatter of broken rock lumps hanging under the span so the underside is not a curve. */
+  const NBR=11,ib=new THREE.InstancedMesh(slabGeo(),M.grock,NBR*5);
   ib.frustumCulled=false;
+  let bi=0;
   for(let i=0;i<NBR;i++){
     const wz=Z0+180+i*(Z1-Z0-260)/NBR;
-    D.position.set(rnd(-3,3),rnd(21,29),wz);
+    /* ROUND 22: at y = 21-29 a 70 m span is a CEILING — passing under one filled the top
+       fifth of the frame with dark mud and killed the sky. Lifted clear of the eyeline and
+       thinned, so it frames the vanishing point instead of roofing over it. */
+    const span=rnd(64,80),th=rnd(3,4.6),dep=rnd(4.5,7),by=rnd(27,34);
+    D.position.set(rnd(-3,3),by,wz);
     D.rotation.set(0,rnd(-0.12,0.12),rnd(-0.06,0.06));
-    D.scale.set(rnd(64,80),rnd(4,7),rnd(5,9));D.updateMatrix();ib.setMatrixAt(i,D.matrix);
-    const v=rnd(0.84,1.05);ib.setColorAt(i,col.setRGB(v,v*0.96,v*0.9));
+    D.scale.set(span,th,dep);D.updateMatrix();ib.setMatrixAt(bi,D.matrix);
+    const v=rnd(0.84,1.05);ib.setColorAt(bi,col.setRGB(v,v*0.96,v*0.9));bi++;
+    // the broken underside: four lumps under the span, so it reads as eroded rock
+    for(let k=0;k<4;k++){
+      D.position.set(rnd(-0.42,0.42)*span,by-th*rnd(0.3,0.62),wz+rnd(-1.6,1.6));
+      D.rotation.set(rnd(0,3),rnd(0,3),rnd(0,3));
+      const ls=rnd(3,7.5);D.scale.set(ls,ls*rnd(0.5,0.9),ls*rnd(0.7,1.2));
+      D.updateMatrix();ib.setMatrixAt(bi,D.matrix);
+      const v2=rnd(0.72,0.98);ib.setColorAt(bi,col.setRGB(v2,v2*0.95,v2*0.88));bi++;
+    }
   }
   ib.instanceMatrix.needsUpdate=true;if(ib.instanceColor)ib.instanceColor.needsUpdate=true;
   scene.add(ib);
@@ -2031,7 +2167,7 @@ function butteGeo(){
          330 m a dark slab eleven metres thick punched into the middle distance right at
          the lens and ate a quarter of the picture. They are pushed back into the cliff
          face, narrowed and lifted out of the eyeline. */
-      D.position.set(s*rnd(27,31),rnd(9,17),wz+rnd(-2,2));
+      D.position.set(s*rnd(27,31),rnd(13,21),wz+rnd(-2,2));
       D.rotation.set(0,rnd(0,6.3),0);
       D.scale.set(rnd(9,13),rnd(20,30),rnd(9,14));D.updateMatrix();ab.setMatrixAt(m4,D.matrix);
       const v=rnd(0.58,0.88);ab.setColorAt(m4,col.setRGB(v,v*0.94,v*0.88));m4++;
@@ -5265,7 +5401,9 @@ function update(dt){
         burst(SPARK,it.x,it.y,wz,24,{s0:2,s1:7,u0:1,u1:6,r:0.1,z0:0.1,z1:0.26,l0:0.5,l1:1,g:8,d:0.5,cols:[C1,C3,C2]});
       }else{
         S.loot++;S.got=S.loot;S.combo++;S.comboT=4.2;adrAdd(0.07);
-        addScore(120*comboMult(),it.x,it.y+0.6,wz,'+'+(120*comboMult()));
+        /* ROUND 22: an unlabelled "+120" pill in the corner told the player nothing about
+           what he had just done — every other pickup names itself. */
+        addScore(120*comboMult(),it.x,it.y+0.6,wz,'LOOT +'+(120*comboMult()),'#ffd9a0');
         sfx('lootC');
         burst(SPARK,it.x,it.y,wz,14,{s0:1.5,s1:5,u0:0.5,u1:4,r:0.1,z0:0.1,z1:0.24,l0:0.4,l1:0.8,g:7,d:0.5,cols:[C1,C3]});
         if(S.loot===L.loot){showHint('Loot quota met — now reach the gate!');popText(P.x,2.6,P.z+3,'QUOTA MET!','#7ce38b');}

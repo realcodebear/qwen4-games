@@ -17,6 +17,9 @@ Cars stream 230 m ahead and cull behind; each car owns `obs`, `items`, `bands`, 
 (`groundAt(z,x)`) and `pal`. Pooled Points particles + rings, pooled bullets/bombs/
 grenades, Web Audio sfx + wind bed + clacks + music, chase camera, composer, `PALS[]`.
 World Z0=-300..Z1=3050. `DBG.auto(on,lvl)` is a bot player; shot.mjs `auto:<ms>,<lvl>,<every>`.
+**Rock shading**: `rockTri(mat,tile,strata)` patches any MeshStandardMaterial with a
+world-space triplanar noise + strata pass (see below). Used by `M.grock`, `M.rock`, the
+canyon walls, the scree ribbons and the canyon floor.
 
 ## OLD ROUNDS (compressed)
 - R1-R5: camera, NaN vx, squash/stretch; canyon/river/sky/art pass; car kinds, SHARPESHOOTER,
@@ -35,74 +38,89 @@ World Z0=-300..Z1=3050. `DBG.auto(on,lvl)` is a bot player; shot.mjs `auto:<ms>,
 - R19: camera push-back for 45 m of readable deck; car ENDS legible; crimson cape; loot outline.
 - R20: run rail rebuilt as brass instrumentation with true stage flags; banner ribbon; level
   select scrolls; results panel scrim; menu next-run hook; crate bands; abutments pushed back.
+- R21: K.O. payout bug fixed (score actually moved); camera deck-centred; mercy zone tuned;
+  HUD chips cut from 11 to 8; feed repeat merging; pause/results scrims; scree ribbon rebuilt.
 
-## ROUND 21 — BUGS, CONTROLS, CAMERA, FEEL
+## ROUND 22 — VISUAL QUALITY AND ART DIRECTION
 
 ### The 10 problems I saw, and what I did about each
-1. **A K.O. PAID NOTHING — THE CORE VERB WAS BROKEN.** `takedown()` computed the payout
-   (`200/480/620 × combo`) and then threw it away: only `popText('BONK! +200')` ran. The
-   screen literally said +200 while the score chip stayed at 0 for twenty rounds. Now every
-   takedown (bandit, bull, ironclad plate, wanted) pays through `addScore`, so adrenaline
-   doubling applies too. Shot-provable: score 0 → 380 after one punch.
-2. **EVERY STEP THREW THE GORGE PAST THE FRAME.** The lens tracked the rider 94 % laterally
-   and aimed 97 % with him, so at x = -2 the near cliff ate 40 % of the picture and the deck
-   shrank to the right edge. The rider only ever moves inside a 4.7 m lane: the camera now
-   keeps the DECK centred (0.45 follow, 0.62 aim, with real lag) and the rider swims inside
-   the frame. Strafe now reads as weight instead of a sliding puzzle camera.
-3. **THE FIRST 15 SECONDS WERE A FREE PASS.** Run 1 opened with 300 m of scrape zone. The
-   mercy zone is 215 m (~10 s) on run 1 and shrinks faster everywhere else; loot is already
-   on cars 1-3 and a bandit steps out of car 3, so there is something to grab and something
-   to punch in the first three seconds.
-4. **THE HUD WAS ELEVEN CHIPS AND HALF OF THEM SAID NOTHING.** "K.O. 0" sat in the corner
-   for a minute; FLAWLESS was an eighth chip far from the +2500 it promises. K.O. now
-   appears only after the first K.O., FLAWLESS moved onto the score console, WARM-UP is
-   "SAFE 293 m" (what it actually means). Row A = hearts / loot / (K.O.) / (bounty),
-   row B = ADR / (DYNO) / (SAFE).
-5. **THE FEED PRINTED THE SAME PILL FOUR TIMES.** An adrenaline burst stacked "SMASH +140"
-   three deep in the corner. Repeats of the newest line now merge into "x3" and the feed is
-   capped at three live lines.
-6. **BEING HIT IN THE MERCY ZONE PAID YOU +40 AND SHOUTED "SCRAPE!"** A penalty that handed
-   out points, spammed every 1.1 s. It now costs the combo and says
-   "SCRAPED — no heart lost (warm-up)" once every 2.2 s.
-7. **THE PAUSE SCREEN WAS GOLD TYPE ON A CREAM SKY.** No plate at all. It carries a scrim,
-   a brass button card and an "ESC / P RESUME · R RESTART" line now; the results panel got
-   the same key hint.
-8. **THE RESULT PANEL ERASED THE WORLD.** Its scrim was heavy enough that the canyon you had
-   just ridden off disappeared behind black. Roughly halved.
-9. **THE NEAR WALLS WERE FLAT MASSES AND THE NEAR SCREE WAS A SMOOTH PAINTED RAMP.** The
-   scree ribbon ran `u = t*50` over 3350 m — one 20 m tile smeared across 67 m — and was a
-   single quad per slice, so its silhouette was a straight line. It is now a 3-step broken
-   ribbon at a ~13 m tile with per-slice jitter and terrace lips, and there is a new
-   instanced layer of 340 angular rubble terraces at x = 10-18 m around DECK height (the
-   first attempt was placed at `FLOOR`, i.e. 35 m under the lens, and invisible — noted for
-   the next round: everything near-wall has to be placed against y = 0, not the canyon
-   floor). One extra draw call; 58-60 fps held.
-10. **THE OIL SLICK READ AS A CYAN PUDDLE — A RENDERING BUG.** `oilsheen` was metalness 0.9
-    / roughness 0.06 with no environment, so it mirrored the sky. It is a dull wet film now.
+1. **THE ENTIRE NEAR FIELD WAS FLAT SHADED, UNTEXTURED COLOURED TRIANGLES.** Every rock mass
+   in the gorge (buttresses, rim spires, near terraces, bridges, abutments) is an InstancedMesh
+   sharing one UV set; R15 gave up on the map ("flat shading plus per-instance value does the
+   work instead") and that is literally what twenty-one rounds of screenshots showed: two or
+   three huge flat triangles filling the left and right thirds at 12 m from the lens. There is
+   now a **world-space triplanar rock pass** (`rockTri`, ~70 lines): the detail is sampled in
+   the fragment shader from world position, blended by the TRUE geometric face normal taken
+   from `dFdx/dFdy` (so it is correct on flat-shaded AND instanced geometry), three decorrelated
+   noise channels from a procedurally generated tileable noise texture, plus world-Y sandstone
+   beds and a contact-darkening term. Every face of every slab now has sandstone grain at a
+   fixed scale. This is the biggest single change in the round.
+2. **THE WHOLE FIRST ACT WAS ONE ORANGE COLOUR.** The palette was `i % PALS.length`, so runs
+   1-6 were dawn gold, noon, hot ochre and THREE MORE AMBER runs back to back. The first six
+   runs now walk dawn -> noon -> ochre -> **JADE GORGE** (a cool green morning, the deliberate
+   contrast beat) -> dust-storm teal -> late amber. Level 4 in particular is now a cool/warm
+   split picture instead of orange on orange.
+3. **THE NEAR TERRACES WERE A SLAB OF FLAT COLOUR IN YOUR FACE.** At x = 10.5-18 m with tops up
+   to y = +5 they stood 5 m ABOVE the deck 12 m from the lens and ate both thirds of the frame.
+   They are now x = 13-23 m with tops held at y = -13..-1.5, denser (230) and shallower: the
+   lane and the horizon stay open and the speed reads from silhouette parallax instead of mass.
+4. **THE SHADED HALF OF THE GORGE WAS A BLACK HOLE.** R17's "cut the bounces to a whisper"
+   overshot badly: the -x cliff and every ledge on that side rendered near 0.08 luminance — a
+   featureless black mass with a hard straight top edge, which draws the eye worse than flat.
+   Sky bounce 0.52 -> 0.95 (day) / 0.92 -> 1.05 (night), warm bounce 0.36 -> 0.52, environment
+   0.32 -> 0.36, and the shader's contact term floor 0.62 -> 0.74. The shaded rock keeps its
+   grain and its hue again.
+5. **THE ROCK BRIDGES WERE SMOOTH BEIGE PIPES GLUED ACROSS THE SKY.** A squashed icosahedron
+   reads as plastic plumbing at the vanishing point. They are angular jittered slabs now with
+   four broken rock lumps hanging under each span, lifted from y = 21-29 to 27-34 and thinned —
+   at the old height a 70 m span was a CEILING that roofed over the top fifth of the frame and
+   killed the sky.
+6. **THE SKY HAD A HARD VERTICAL SEAM** straight up the middle, in every shot: the far ridge
+   rings were profiled by `fbm(i*0.09)` over the segment INDEX, so the last vertex never matched
+   the first. The profile is now driven by cos/sin of the angle, which is periodic by
+   construction.
+7. **THE MID-DISTANCE HAZED OUT TO ONE EMPTY PALE SHAPE.** The far buttes were tinted to the
+   same value as the sky, so the vanishing point had no silhouette at all. They are pulled down
+   in value and toward the rock hue (`haze lerp rock 0.42 -> 0.62`, x0.84 day / x0.62 night).
+8. **THE CLIFF STILL READ AS TIMBER BOARDING.** Not the tile this time — the BUMP. `bumpScale`
+   1.5 at a grazing angle turned the tile's vertical fractures into carved planks. 1.5 -> 0.7,
+   with the world-space strata doing the surface work instead.
+9. **TWO HIGHLIGHTER LINES AND A PALE BAND RAN THE WHOLE CONSIST.** The curb stripe was
+   0xd0a86a (near cream), so the loudest thing in every frame was the paint, not the hazards,
+   and every car end flashed a bright band across the deck. It is rusty ochre 0x9c6330 now.
+10. **THE FEED PRINTED AN UNLABELLED "+120".** Every other pickup names itself; the loot bag
+    paid a bare number in the corner. It is "LOOT +120" now.
+
+### Iteration inside the round (found by looking at my own shots)
+- First triplanar pass used a 0.74-1.20 mottle range at 4 m tiles: every cliff turned into
+  **camouflage / mould blotches**. Mottle cut to 0.89-1.10 and the BEDS pushed up instead.
+- Second pass used one 4 m bed period with a 9-radian noise warp: the cliffs turned into
+  **bacon stripes**. Warp cut to 2.2 rad and a second slow 11 m bed frequency added on top, so
+  the courses are irregular rather than a stripe pattern.
+- `roughnessFactor` is not in scope at `<map_fragment>` — the bed/roughness link had to move to
+  `<roughnessmap_fragment>` or the whole rock shader failed to compile (four shader errors).
 
 ### Verified with shot.mjs (zero console errors on every shot)
-Menu, first 10 s of play with W/A/D/SPACE, a punch (score now moves), adrenaline burst,
-wanted rider, a 45 s bot run of run 1 (dies at 535/820 m, 58-60 fps, 16 050 points — the
-K.O. fix alone is worth ~8 000), the pause screen and the lose panel.
+Menu; first 10 s of run 1 with W/A/D; a 26 s bot run of run 1 (dies at 432/820 m, **59-60 fps
+held throughout**, 9 480 points); level 4 on the new jade palette; the lose panel.
 
-### Still weak (round 22 starts here)
-- **THE RIDER IS STILL GETTING SHUNTED INTO SOMETHING EVERY 40 M IN THE OPENING.** Every
-  play-through shot showed a warm-up scrape by 45 m even when he was dead centre with nothing
-  in the lane. Something is calling `hurt()` that should not — a gust, a curb test or a
-  car-end. Find the caller and fix the cause; the throttle in R21 only hides the spam.
-- **THE BOT STILL DOES NOT FINISH RUN 1** (535/820 m). Nobody has watched a full run either.
-  The ironclad and cattle car are still unplayed by a real player. This is the biggest hole.
-- **STILL NO NEW VERB.** No mid-run decision beyond "dodge left or right". A boon draft at
-  each STAGE break (+1 heart / double dyn / x2 loot value / faster adrenaline) is still the
-  obvious missing system, and medals are still only shown, never spent.
-- **THE CLIFF TEXTURE STILL READS AS WOOD IN THE LAST 20 M.** The near-right cliff face is a
-  dark brown streaky mass that looks like timber boarding, not sandstone. The terraces help
-  but the WALLTEX vertical columns are still the wrong read at close range.
-- **PROPS PASS WITHIN A METRE OF THE LENS.** A crate at the deck edge can fill the bottom-
-  right corner at the moment you jump it; the crane-over-tall-scenery pass does not cover
-  near-edge props.
-- **A BRIGHT BLOOMED BLOB ON THE DECK** (gold bar + halo + beam) still blows out to a pale
-  rectangle at 15-25 m and pulls the eye off the hazards.
+### Still weak (round 23 starts here)
+- **THE BOT STILL DOES NOT FINISH RUN 1** (432/820 m this round, 535 last). Nobody has watched
+  a full run and the ironclad / cattle car are still unplayed by anything but `DBG.mk`. This is
+  still the biggest hole in the game and it is a GAMEPLAY hole, not an art hole.
+- **THE STRATA ARE STILL A TOUCH TOO GRAPHIC.** Two bed frequencies fixed the bacon stripes but
+  on the shaded cliff the courses are still regular enough to read as painted bands at 40 m.
+  The next step is a per-instance / per-region phase offset so no two stretches of cliff share
+  a bed pattern, and possibly breaking the bed line with a second noise on Z.
+- **THE RIDER IS STILL A RED BLOB FROM BEHIND.** The crimson shawl does its job (he is readable
+  on every palette) but at 20 m he is a hat, a red band and a cream sack. He needs a real
+  silhouette: narrower shoulders, a visible leg cycle, and the shawl broken up.
+- **THE LOOT BAG IS A GLOSSY ORANGE SPHERE** with a black outline. R19 darkened it and it is
+  still the most blown-out object on the deck at 15-25 m.
+- **THE PLAYER CLIPS THROUGH CRATE STACKS AT THE CURB.** A STACK car's crates sit in the lane
+  edge and the rider walks into them during warm-up instead of being pushed out.
+- **NO NEW VERB.** A boon draft at each STAGE break (+1 heart / double dyn / x2 loot value /
+  faster adrenaline) is still the obvious missing system; medals are still only shown, never
+  spent.
 - **THE FEED AND THE WORLD POP-UPS ARE STILL TWO SYSTEMS** saying the same thing, and the
-  "GO!" banner still lands over the sunlit vanishing point.
-- **THE MID-DISTANCE STILL HAZES OUT** on the amber palettes (pal 3 / pal 9) — unchecked.
+  "GO!" banner still lands over the vanishing point.
