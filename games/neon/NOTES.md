@@ -1,124 +1,109 @@
 # Neon Drift - iteration notes
 
-## Round 21 - focus: bugs, controls, camera, game feel (first 10 seconds)
+## Round 22 - focus: art direction (lighting, colour, materials, HUD)
 
 ### Older rounds, condensed
 * **R5-R9** - hero car rebuild, engine trails, sector palettes, combo, shield /
   overdrive / magnet pickups, near-miss chains, the lane threat strip, touch.
-* **R10-R12** - car proportions, art direction, two-tone deck, tail light bar,
-  wet asphalt.
-* **R13-R14** - the sweeper, tractor beam, interceptor, nitro pads, checkpoints,
-  reactive music, tamer bloom.
-* **R15-R16** - hazard chevron bug, wreck camera, car readability, filled first 10 s.
-* **R17** - the sun, the ridge + two city bands, hover pods, HUD plates.
-* **R18** - seeker mines, plasma sentries + lances, three new sectors, the
-  featured-threat system, speedometer fix, threat-strip range bars.
-* **R19** - the heat economy, live objective chips, boost VFX rebuilt as
-  screen-space spokes, the car's back light, hazards de-bloomed, HUD layout.
-* **R20** - objectives actually tick (`objT -= dt`), hazard density guaranteed
-  every 62 m, heat made earn-able, camera moved in, HUD decluttered, `#auto`
-  /`#gates`/`#boost`/`#heat` review flags.
+* **R10-R14** - car proportions, two-tone deck, tail light bar, wet asphalt,
+  the sweeper, tractor beam, interceptor, nitro pads, checkpoints, reactive
+  music, tamer bloom.
+* **R15-R17** - hazard chevron bug, wreck camera, the sun, ridge + two city
+  bands, hover pods, HUD plates.
+* **R18** - seeker mines, plasma sentries + lances, three sectors, the
+  featured-threat system, threat-strip range bars.
+* **R19-R20** - the heat economy, live objective chips, boost VFX as screen
+  spokes, hazards de-bloomed, objectives actually tick, hazard density every
+  62 m, `#auto`/`#gates`/`#boost`/`#heat` review flags.
+* **R21** - the camera snaps on launch, the hull got a value, the speed curve
+  became monotonic, the lens commits to a lane change, the gate warn stripe
+  stopped flooding the frame, pops moved off the sun, the threat strip grew,
+  the menu hero car came back, `window.DBG` finally exists.
 
-### The 10 worst problems found this round (all from screenshots, not guesses)
+### The 10 worst problems found this round (from screenshots, not guesses)
 
-1. **THE FIRST FRAME OF A RUN WAS CROPPED.** The chase lens cranes +2.25 m in the
-   menu and damps back at 10/s, so for ~0.3 s after LAUNCH the camera sat 2 m too
-   high and the hero car was sliced in half by the bottom edge. That was literally
-   the first thing every player saw.
-2. **THE CAR WAS STILL A HOLE IN THE ROAD.** Every livery hull colour was darker
-   than the tarmac (VIOLET `0x1b1c48`), so the tail and rear deck - the only
-   surfaces the chase camera ever sees - rendered near-black. Six rounds of notes.
-3. **THE SPEEDOMETER WAS A LIE ABOUT THE FEEL.** Sector 1 cruised at 139 km/h and
-   the 1.3 s launch nitro threw you to 249 and then took it straight back away:
-   the opening ten seconds were a *deceleration*. Measured with the new probe:
-   249 -> 178 -> 144 -> 139 -> 141 km/h.
-4. **THE LENS DID NOT COMMIT TO A LANE CHANGE.** It tracked the car at 94 % and
-   lagged at 17/s, so a dash still read as the car sliding sideways under a
-   static camera - the one control you press forty times a minute.
-5. **THE GATE WARN STRIPE FLOODED THE FRAME.** A 22 m orange stripe parked 11.6 m
-   in front of every barrier ran straight under the car, so passing a gate
-   painted the bottom third of the screen orange. It looked like the road you
-   were driving on was on fire.
-6. **POPS PRINTED THEMSELVES OVER THE SUN.** Three teach banners fired in the same
-   second as the launch nitro and stacked into unreadable soup at the vanishing
-   point ("SWERVE - OR JUMP IT" / "DODGE SIDEWAYS" / "OBJECTIVE ORB RUN").
-7. **THE LANE THREAT STRIP WAS 8 PX TEXT AND 11 PX SLOTS** - 190 px of a 1280 px
-   frame spent on the only thing that tells you WHERE to steer, smaller than the
-   noise around it, with no indication of which lane you are in.
-8. **THE BOTTOM THIRD OF THE FRAME WAS DEAD TARMAC.** Everything below the car is
-   road the camera has not reached yet, and it was one flat violet value with no
-   motion in it. Nothing in it moved, so the frame read as empty.
-9. **THE MENU HERO CAR WAS NEVER ON SCREEN** (open since R7): craned 2.25 m and
-   pulled back 5.4 m parked it under the bottom edge of the sector panel.
-10. **THE REVIEW TOOLS THE NOTES CLAIMED DID NOT EXIST.** `window.DBG` was never
-    defined, so shot.mjs `auto:` died with "Cannot read properties of undefined"
-    and nothing could be measured without a human.
+1. **THE FRAME WAS A PURPLE WASH.** Every surface sat between 0.25 and 0.55.
+   There was no black anywhere in the game, so no neon had anything to sit
+   against - the whole image read as a flat mid-value violet photo.
+2. **PARTICLES WERE LENS BOKEH.** Points were capped at 42 px with a soft
+   radial sprite; bloom turned every burst into giant out-of-focus discs
+   drifting across the sky. The crash in particular looked like a dirty lens.
+3. **THE CAR THREW NO LIGHT ONTO THE ROAD** (open since R12). The underglow and
+   tail pools were horizontal quads 7 cm above the tarmac, which at a grazing
+   chase angle projects to a sub-pixel sliver. The headlight plane was at
+   0.045 opacity. The car floated on nothing.
+4. **THE HULL WAS THE BRIGHTEST SURFACE IN THE FRAME.** `0x9aa6f2` pale
+   grey-blue, so the car was a light slab with two light bars on it - the
+   bath tub, 22 rounds in.
+5. **THE CANOPY WAS A DOME ON A SLAB.** One smooth curve from nose to tail,
+   no step up, so the silhouette had no top edge.
+6. **THE LANE THREAT STRIP WAS FIVE GREY INPUT FIELDS.** R21 made it bigger but
+   it was still five anonymous dark rectangles - the most-used HUD element
+   looked like a debug bar.
+7. **THE SECTOR PANEL WAS AN OPAQUE FLAT SLAB** that hid the entire hero image:
+   no sun, no skyline, no car behind the menu.
+8. **THE SPEED SPOKES RAN OVER THE SKY AND THE SKYLINE** as thin scratches,
+   reading as a rendering artefact rather than speed.
+9. **THE CITY WINDOWS ARE STILL CONFETTI** (open since R21) - now better
+   contrasted but still multicoloured squares competing with gameplay objects.
+10. **THE OFF-ROAD IS STILL A VOID** (open since R17) and the road still
+    reflects nothing but a shader fake.
 
 ### What changed
 
-**THE LENS SNAPS ON LAUNCH (1).** New `snapCam()` puts the camera at the driving
-pose, the right distance and the right FOV the instant LAUNCH or Sectors is hit.
-Verified frame-by-frame: the car is whole in the first captured frame.
+**THE BLACK POINT IS BACK (1).** The grade pass now subtracts a shadow-targeted
+violet lift, applies a contrast pivot around 0.30, a stronger S-curve and more
+saturation, and the vignette went 0.34 -> 0.52 starting further in. This one
+edit changed the whole image more than any mesh change in three rounds: the
+sky is black, the tarmac is dark, and the trim / sun / lane lines are the
+brightest things on screen.
 
-**THE CAR HAS A VALUE (2).** Livery hulls are two stops lighter (VIOLET
-`0x30359a`), the hull emissive is a real colour at 0.62 instead of a shadow, and
-the rear deck - the largest surface on screen - now carries two chevron blades
-plus a spine stripe as livery. The car reads as a painted machine, not a silhouette.
+**PARTICLES ARE SPARKS NOW (2).** Point cap 42 -> 18 px, tighter falloff, the
+sprite alpha is gamma'd so the core stays hard, and anything inside 7 m of the
+lens fades out. Bursts read as debris, not bokeh.
 
-**THE SPEED CURVE IS MONOTONIC AND FAST (3).** Cruise floor 28 -> 35 m/s
-(+25 %), launch nitro trimmed 30 -> 22 so it is a punch instead of a spike you
-fall out of, boost +38. Sector 1 now opens at 180 km/h and climbs to 205; boost
-hits 330. Beat spacing is scaled by ground speed (`clamp(speed/33,1,1.34)`) so the
-reaction window did not shrink - the test autopilot still clears all 900 m.
+**THE CAR IS GROUNDED (3).** Underglow 2.7x4.6 -> 3.6x7.2 and lifted to
+0.40 below the body, a new hot `underCore`, a longer `tailPool`, headlight
+0.045 -> 0.19, exhaust flames +40 %, and the car's point light now doubles in
+boost. There is a real pool of light under and behind the car and it responds
+to the throttle.
 
-**THE LENS DRIVES WITH YOU (4).** Lane tracking 0.94 -> 0.975, follow rate
-17 -> 23/s, camera kick 0.55 -> 0.95, shake on a dash 0.14 -> 0.20.
+**THE CAR IS PAINT, NOT CLAY (4, 5).** Hull `0x9aa6f2` -> deep indigo `0x3c46b4`
+with a harder clearcoat; the deck plate went near-black so the bodywork is now
+three values (dark deck / indigo haunches / hot trim). The canopy is a narrow
+tower with a near-vertical screen instead of a dome. Wing raised and narrowed
+so it reads as a wing.
 
-**HAZARDS ARE READABLE WITHOUT SETTING THE ROAD ON FIRE (5).** The approach
-stripe is 22 m -> 13 m, parked closer to the barrier, at 0.30 -> 0.17 alpha.
+**THE THREAT STRIP IS A MAP OF THE ROAD (6).** Each slot is a perspective
+trapezoid with a scrolling centre dash, and the hazard fills the lane as a
+coloured cap. It now reads as five lanes seen from above.
 
-**THE HUD STOPPED SHOUTING OVER THE WORLD (6, 7).** Pops moved to the right-hand
-gutter *below* the skyline with 48 px slot spacing and a solid plate; teaches are
-suppressed for the first 70 m of a run; the threat strip is ~45 % bigger with a
-lit slot (not a 6 px caret) marking the lane you are in; the live objective
-column is 13 px on a brighter plate with white numbers.
-
-**THE DEAD TARMAC MOVES NOW (8).** A fine 2 m ruling that only exists inside
-26 m whooshes past the lens, and the existing 4 m / 16 m rulings are hotter.
-
-**THE MENU HAS A HERO CAR AGAIN (9).** Lens crane 2.25 -> 0.55 m, pull-back
-5.4 -> 2.3 m, lateral slide -1.7 -> -5.0 m: the car now sits clear in the
-right-hand gutter beside LAUNCH.
-
-**THE GAME IS MEASURABLE AGAIN (10).** `window.DBG.st()` returns mode, distance,
-km/h, boost, nitro, lane, heat, score, orbs and the distance to the nearest
-hazard; `window.DBG.auto(on)` drives the autopilot. Problems 3 and 10 were found
-with it.
+**THE MENU IS GLASS (7).** The panel is translucent with a double neon frame,
+an inner scanline texture, a magenta outer glow and a 2 px backdrop blur, so
+the sun, the skyline and the hero car stay visible behind it.
 
 ### Verified
-Zero console errors on: the menu (locked and `#all`), the first frame of a run,
-launch, lane changes, jump, boost, pause, mute, a full autopilot run of sector 1
-to a 3-star win, a crash and the death panel, retry, and `#gates`.
+Zero console errors on the menu, launch, lane change, jump, boost, a full
+autopilot run of sector 1 to a 2-star win (6006, 21 orbs), the win panel and
+`#all`.
 
 ### Still weak - start here next round
 
-* **THE CAR STILL READS AS A BATHTUB.** Much better lit, but the silhouette from
-  the chase camera is a wide trapezoid with a wing on it. It needs a narrower
-  tail, visible rear wheel/hover pods and a canopy that steps UP rather than
-  sitting as a hump.
-* **THE BOOST IS STILL MOSTLY A SCREEN EFFECT.** FOV + warp + streaks all work,
-  but the CAR itself barely changes - no engine flare, no body compression, no
-  light throw on the road behind it.
-* **HAZARD READABILITY BEYOND 200 M IS STILL WEAK** (open since R20): the city
-  towers and the sun sit right behind the vanishing point.
-* **THE OFF-ROAD IS STILL A VOID** (open since R17) and **THE ROAD STILL REFLECTS
-  NOTHING** - the "wet asphalt" is a shader fake that only shows up near the
-  horizon.
-* **THE CITY WINDOWS ARE STILL CONFETTI** - large multicoloured squares that
-  compete with the gameplay objects.
+* **THE CAR STILL READS AS A BOX WITH A WING.** Much better - dark, grounded,
+  lit - but the rear is still a wide flat panel and the four hover pods read as
+  separate blue blocks stuck to the sides. It needs a real rear haunch shape
+  (the pods merged into the bodywork with a lit wheel-arch slot) and the deck
+  needs to fall away toward the tail.
+* **THE CITY WINDOWS ARE STILL CONFETTI** (9) - untouched this round.
+* **THE OFF-ROAD IS STILL A VOID** (10) - untouched. The ground grid below the
+  road is now almost invisible against the new black point, which made the
+  sides of the frame emptier than before. THIS IS THE BIGGEST REMAINING WIN.
+* **SPEED SPOKES OVER THE SKY** (8) - not fixed. Mask them to the lower two
+  thirds and to the frame edges only.
+* **THE SUN IS STILL CLIP ART** - the stripe gaps are hard-edged and the disc
+  sits behind the skyline with no atmospheric separation.
 * **CHECKPOINTS STILL HAVE NO STAKES** (open since R14).
-* **The +25 % speed has not been played by hand.** The autopilot clears sector 1
-  fine, but a human dodging at 180-205 km/h with a 1.3 s reaction window may find
-  sector 1 harsh. Worth a hands-on pass before shipping.
-* **Zero Hour (7.2 km) and Time Attack have still never been played end to end.**
-* **Touch controls were not re-tested** after this round's camera and HUD changes.
+* The +25 % speed from R21 still has not been played by hand; the autopilot
+  clears sector 1 at 185-205 km/h.
+* Zero Hour, Time Attack and Endless have never been played end to end.
+* Touch controls were not re-tested after R21-R22.
