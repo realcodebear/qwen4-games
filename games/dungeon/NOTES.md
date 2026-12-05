@@ -18,101 +18,109 @@ relic altar, score + best-per-depth, stars, localStorage.
   orbit) — the single best change to the fights.
 - **R7-R8** killed every placeholder look; BULWARK (frontal block, flank for 2.5x), SPLITTER,
   BONEWRIGHT, THE GRINDER, UNLIT DEPTHS, depths 13-16.
-- **R9-R10** WAVES (every depth is several companies), score + best-per-depth, economy, chain
-  payouts; camera 52->44 deg, hero rebuilt against a silhouette test, 3-wave roster on every depth.
-- **R11-R12** lens 8.85 m + a **screen-space solver** that keeps the knight in a fixed box; the
+- **R9-R10** lens 8.85 m + a **screen-space solver** that keeps the knight in a fixed box; the
   lighting rig was inverted (fire is the key), the floor darkened and wetted, the slash became a
   narrow streak, pillars fade on line of sight.
+- **R11-R12** WAVES (every depth is several companies), score + best-per-depth, economy, chain
+  payouts; camera 52->44 deg, hero rebuilt against a silhouette test, 3-wave roster on every depth.
 - **R13** SPITTER (acid pools), MIMIC, BURROWER, **ELITES** with FRENZIED / WARDEN / VOLATILE
   affixes, depths 17-20, pincer waves, boss-count fix.
 - **R14** combat-curve retune (fodder ~2.5x hp, gentler depth ramp), roster nearly doubled at the
   front, **BOUNTIES** (two side goals per depth, ticked live, tallied on the panel), chain counter
   moved from the floor to a left-rail HUD widget, **off-screen threat pips**, boss-health and
   boss-escort rebalance.
+- **R15** killed the additive white blob system (flash capped at 1.7 m, shockwave rim only,
+  particle alpha 0.62->0.34), spawn tells shrank, sword shortened to a hand-and-a-half, floating
+  text punched and clamped, banner moved to 23%, sticky select footer + DESCEND button, keyboard
+  path into every panel, death beat drains the colour out of the crypt.
 
-## Round 15 — FULL PLAYTHROUGH POLISH
-Brief: menu -> win/lose -> restart, zero console errors, steady 60 fps, every rough edge. I shot
-the whole flow (menu, select, depth 1 win, depth 2 win, depth 5 boss, death, panels) and looked at
-every PNG. The game was still being eaten by the same three things every round since R11: white
-blobs, bad framing, and unreadable feedback.
+## Round 16 — THE FIRST TEN SECONDS: BUGS, CONTROLS, CAMERA, GAME FEEL
+Brief: the game has to feel responsive and satisfying the moment it starts. I shot the menu, the
+select screen, the opening two seconds of depth 1, slashes, dashes, a bot run of depth 1, depth 9,
+the pause card, the death beat and the win panel, and looked at every PNG.
 
 ### The 10 worst problems I saw
-1. **THE WHITE BLOB IS NOT DEAD.** R14 capped `flash()` at 2.8 m radius, then *expanded the ring to
-   1.55x that*, so a "capped" impact was an 8.7 m additive white disc with bloom on it. Two slimes
-   dying side by side whited out half the fight. This has been the #1 visual bug in every shot of
-   every round.
-2. **THE SPAWN TELEGRAPHS WERE DEBUG DECALS.** Four overlapping 3 m bright-red *rune circles* with
-   tick marks painted across the floor at the start of every depth. The crypt looked like a level
-   editor, and the foes inside them were invisible.
-3. **ADDITIVE SPARKS SATURATED TO WHITE.** 14-46 additive points spawned on the same pixel at
-   0.62 alpha each — any kill or blast was a featureless white flame, independent of the floor
-   flash. This was the second half of problem 1 and nobody had looked at the particle shader.
-4. **THE BOTTOM FIFTH OF EVERY FRAME WAS BARE FLOOR.** The knight was pinned at NDC -0.235, dead
-   centre, so the fight sat above the middle and the foreground was dead stone. Worst composition
-   complaint since R11.
-5. **THE SIDE WALL WAS A SLAB DOWN THE LEFT THIRD.** The aim point could be clamped 1.9 m off a
-   side wall while the lens rides directly over the aim point, so fighting in a corner put a flat
-   pale wall across a quarter of the frame.
-6. **THE SWORD WAS LONGER THAN THE KNIGHT.** A 1.05-unit blade on a shoulder at 1.06, raised, threw
-   a metre of steel past the top of his helm. He read as a figure carrying a flagpole.
-7. **THE FLOATING FEEDBACK WAS UNREADABLE AND MIS-ANCHORED.** "5x" was a 20 px word anchored by its
-   top-LEFT corner, so it floated down-and-right of the kill it described and slid off the frame
-   near an edge. It was the only signal that a hit had landed.
-8. **THE DEPTH BANNER WROTE STRAIGHT THROUGH THE HUD.** At `top:15%` the 40 px title landed on the
-   objective bar and the bounty chips.
-9. **THE SELECT SCREEN HAD NO VISIBLE WAY IN.** 21 cards + header pushed the button row below the
-   720 px fold, so the only entry point was knowing to click a card. The header also said
-   "depth 1 unlocked" even under `#all`.
-10. **THE DEATH BEAT AND THE PANELS WERE SLOPPY.** The slow-mo push-in ran in full colour (it read
-    as a stutter), the boss health bar stayed pinned *over* the "YOU FELL" panel, the boon cards
-    looked like paragraphs with no affordance and were mouse-only, and there was no keyboard path
-    into a depth at all.
+1. **THE OPENING WAS A PILE-ON.** The first company landed 5.2-8.0 m out with no approach beat and
+   hop-speed slimes were **within 1.5 m of the knight 1.9 s later** — before the depth banner had
+   finished, before the objective bar had been read. Every round since R11 has listed this as
+   "still weak" and nobody had touched it.
+2. **THE CURSOR WAS INVISIBLE.** The aim point was a 1.15 m pale-blue ring at 0.26-0.55 opacity
+   lying flat on brown stone. In *every* screenshot of *every* round you could not find where the
+   mouse was pointing — in a game whose whole control scheme is the mouse.
+3. **EVERY SWING COST YOU YOUR CURSOR.** The reticle and the reach wedge were hidden for the entire
+   0.25 s attack cooldown, i.e. through the whole of every combo.
+4. **A SWING HAD ONE OUTCOME.** Hit or whiff, the only difference was a sound at mix volume. There
+   was no hit marker, no whiff puff, nothing that told you the blade had missed.
+5. **THE BOTTOM OF EVERY FRAME WAS STILL DEAD STONE** — the fifth consecutive round to list it. The
+   lens sits 7.9 m behind the knight; the ground between camera and subject is empty by definition,
+   and it is worse whenever he backs into a wall and the solver cannot follow him.
+6. **THE KNIGHT WAS SMALL AND LOW.** 8.55 m of lens at NDC -0.255 made him a ~130 px figure with a
+   quarter of the frame as empty floor under his feet.
+7. **THE AIM WAS A COIN FLIP.** The slash cone is 132 degrees wide but you still have to *point* at
+   the thing first, and at this camera angle "is that slime under the cursor or 40 cm left of it"
+   decides whether you connect. Half the early misses were the cursor right and the blade a hand
+   wide off.
+8. **SPAWN TELLS WERE STILL RUNE CIRCLES.** R15 shrank them from 3 m to 1.9 m but left the same
+   hard red tick-marked disc — the level-editor look it was meant to remove.
+9. **THE SLASH WAKE WAS A GREY SMEAR.** A 2.55 m additive annulus at 0.26 reads as a dirty patch on
+   the lens, not as a blade cutting air, and the spark column at its origin bloomed white.
+10. **THE FRAME WAS THREE STACKED HUD STRIPS** (depth / wave / bounties) with 10 px bounty chips,
+    plus a control legend and a hint line stacked in the same bottom 90 px as the dead floor.
 
 ### What I changed
-- **THE BLOB SYSTEM IS GONE.** `flash()` is capped at 1.7 m radius, the shockwave rim grows to only
-  1.15x (max ~3.9 m of floor), peak opacity 0.42 -> 0.30, and `shockTex` is now a thin bright rim on
-  a mostly EMPTY disc (0.95-alpha band at 0.68R -> 0.55 at 0.80R, nothing inside 0.62R). The
-  particle fragment alpha dropped 0.62 -> 0.34 and the point-size clamp 54 -> 36 px, so stacked
-  sparks read as sparks. Verified on depth 1, 2, 5 and 6: no frame has a white patch over the fight.
-- **SPAWN TELLS ARE EMBERS.** 3.0 m -> 1.9 m, dimmer red, plus a small dust puff so the spot reads
-  as "something is clawing up through here" instead of a rune circle.
-- **FRAMING.** Base lens 9.15 -> 8.55 m and the knight to NDC -0.255 with a wider solver box, so he
-  is bigger and the dead foreground is a sliver; the aim point now keeps 4.2 m of air off each side
-  wall (was 1.9), which kills the wall slab. The tighter frame is safe because R14's off-screen
-  pips already cover what it drops.
-- **SWORD** shortened to a hand-and-a-half (blade 1.05 -> 0.78, tip 1.22 -> 0.92): the point clears
-  the helm by a hand's width.
-- **FLOATING TEXT** is centred on the target, clamped inside the frame, 20 -> 27 px (36 px for a
-  chain), fully outlined, and it PUNCHES (scale .5 -> 1.1) instead of drifting.
-- **BANNER** moved to 23% — a title card below the HUD, above the fight.
-- **SELECT SCREEN**: sticky footer, tighter cards, and a **DESCEND · DEPTH N** primary button so the
-  menu is one click from the fight. Header names the frontier and says "every depth unlocked" under
-  `#all`. ENTER works from here too.
-- **RESULT PANELS**: boon cards are numbered and take **1 / 2 / 3**; **R** restarts from win or
-  lose; the boss bar no longer floats over the death panel; the death beat drains the colour out of
-  the crypt (`filter:saturate(.18) brightness(.62)` on the canvas, 0.95 s -> 1.25 s) so the loss
-  lands.
-- **WAYPIP** clamped to 120 px from each edge so the PORTAL label can no longer be cut in half.
+- **THE APPROACH BEAT (problem 1).** The opening company now lands **7.4-10.2 m** out, rises over
+  1.45 s instead of 0.9, and each opener carries `e.calm = 2.2`: for the first two seconds it walks
+  in at **46% speed**, holds a **6.4 m** personal ring and is pushed back out of it. First contact
+  now lands around 2.6 s and you watch it arrive. Verified: at 2.4 s the nearest slime is 6.6 m
+  out, at 3.8 s 4.0 m — instead of 1.5 m at 1.9 s.
+- **THE CURSOR IS A RETICLE (2, 3).** New canvas texture: bright core, four cardinal ticks, thin
+  ring, cold steel-blue — and it **snaps to amber and swells the instant a foe is inside the slash
+  arc**, which is the "swing now" signal the game never had. It is drawn **always**; only the reach
+  wedge still breathes with the cooldown.
+- **HIT MARKERS + WHIFFS (4).** A hard X stamps at the cursor for 160 ms when the blade connects;
+  a dim grey X plus a puff of cut air plus a new low `sfx.whiff()` when it does not. Pooled, 8
+  instances, no per-frame allocation.
+- **AIM ASSIST (7).** A swing snaps 85% of the way onto the nearest foe inside a 34-degree cone of
+  the cursor and inside reach. Pointing at something now means hitting it.
+- **THE DEAD FOREGROUND IS GONE (5).** There is now a **broken crypt parapet locked to the lens** —
+  a canvas-silhouetted stone skyline on a plane parented to the camera at z=-1.62, unlit,
+  depthTest off, occupying the bottom ~12% of the frame. It gives the shot a foreground plane,
+  hides the bottom crop, and works whether the knight is mid-room or jammed in a corner. (The first
+  attempt was 4x too tall and covered 40% of the frame; resized to a 0.34 m plane at y=-0.545.)
+- **THE KNIGHT IS BIGGER AND HIGHER (6).** Lens 8.55 -> **7.85 m**, knight NDC -0.255 -> **-0.185**.
+  He is ~12% larger and the arena fills more of the frame.
+- **SPAWN TELLS ARE EMBERS (8).** `groundMark()` takes a texture; both spawn tells now use the soft
+  radial glow instead of the rune disc, warmer and larger. Only real threat telegraphs are hard
+  rings now.
+- **THE FIRST SECOND IS ONE ENEMY, NOT FOUR.** The opening arc sends two foes first and two more
+  0.35-0.75 s later.
 
 ### Verified headlessly
-menu -> select -> DESCEND -> depth 1 win in 18.1 s; depth 2 win in 25.6 s (4 hits, bounty tally on
-the panel); depth 5 boss depth; depth 6 fight with pips and bounties; forced death (drained beat ->
-panel); forced win panel with three numbered boons. **Zero console errors on every route, 60 fps
-throughout** (57-58 on the first frame after a level load only).
+menu -> select -> DESCEND -> depth 1 (bot, 60 fps, 3 waves, win panel with three numbered boons);
+depth 3 pause/resume/R; depth 9 (wraiths, hazards, elites) 60 fps; forced death (drained beat ->
+panel); forced win. **Zero console errors on every route.** One self-inflicted bug found and fixed
+during the round: an edit dropped `const graceK` and threw `graceK is not defined` every frame —
+caught on the first re-shoot.
 
-## What is still weak (honest, for round 16)
-- **THE FOREGROUND IS STILL DEAD STONE.** -0.255 helped but the bottom ~15% is still bare floor in
-  a room-centred frame. The honest fix is architectural: a near parapet, a floor-level fog band or
-  a foreground arch that the lens always shoots through. Nobody has done it in five rounds.
+## What is still weak (honest, for round 17)
+- **THE HERO IS STILL A STACK OF BOXES AND READS BADLY FROM BEHIND.** The play camera is over his
+  shoulder, so what you actually look at for the whole game is two grey pauldron slabs, a gold disc
+  and a dark cape. The menu shot (he faces the lens) is far better than the play shot. Nobody has
+  rebuilt the back of him in six rounds.
 - **THE FAR WALL IS STILL FLAT** (unchanged since R12): mid-value brick, no relief, no cornice.
-- **RING DISCIPLINE FAILS AT SPAWN.** Four slimes can land on the knight in the opening second and
-  he is simply not drawn — the opening arc places them 5.2-8.0 m out but they close before the
-  player can react. The opening company needs a 1.5 s "approach" beat or a wider minimum radius.
-- **THE HERO IS STILL A STACK OF BOXES** and the pauldrons read as two grey slabs from behind.
+- **THE PARAPET IS A FLAT SILHOUETTE.** It works but it is a smooth dark band with a jagged top
+  edge — no parallax, no lighting response, and it will read as a paste-on if the camera ever
+  pitches hard. It should be real geometry with the torch rig on it.
+- **CORNER FRAMING IS STILL BAD.** `camTarget.x` is clamped 4.2 m off each side wall (R15) to kill
+  the wall slab, so a knight in a corner is pushed off-centre with a pale wall in shot and the
+  pips do all the work. The two problems are the same problem and nobody has solved both.
 - **BOUNTIES ARE STILL NOT A REWARD LOOP** (unchanged since R14): plunder is spent at the altar,
   there is no streak, no unlock tied to them, and the pick is deterministic per depth.
 - **NO DIFFICULTY OPTIONS, NO TOUCH OR GAMEPAD** (unchanged since R11). A player who loses at
   depth 3 still has only "retry" or "quit".
-- **THE AIM CURSOR IS A BIG PALE RING** on the floor that can sit on top of the control legend.
+- **THE SLASH WAKE IS STILL A SMEAR** (problem 9 was listed but only the spawn tells got fixed):
+  the crescent is still a 2.55 m additive annulus at 0.26 with a blooming white column at its
+  origin. It should be a short bright edge streak that follows the blade.
 - **HEALTH NUMBERS ARE STILL UNTUNED BY HAND** — the bot never misses; a human will feel the knight
   (9 hp) and bulwark (16 hp) as sponges at depth 14.
+- **THE HUD IS STILL THREE STRIPS** and the bounty chips are 10 px. Problem 10 was not addressed.

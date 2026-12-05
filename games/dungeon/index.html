@@ -580,6 +580,8 @@ const g=a.createGain();env(g,t,0.01,dur,peak);s.connect(flt);out(g);s.start(t);s
 const sfx={
  // every foe family and every action has its own voice now — a crypt you can hear
  swing(){noise(0.13,0.25,2600,500);},
+ // R16: a whiff needs its own dull voice so a miss is audible as well as visible
+ whiff(){noise(0.09,0.09,900,220,'lowpass');},
  hit(combo){const k=1+Math.min(6,combo||0)*0.06;tone('square',300*k,90,0.09,0.22);noise(0.06,0.2,1400,400);},
  clang(){tone('square',760,240,0.12,0.18);noise(0.09,0.22,3200,900);tone('sine',1500,900,0.16,0.08);},
  squish(){tone('sine',260,70,0.20,0.24);noise(0.16,0.18,700,180,'lowpass');},
@@ -875,11 +877,16 @@ function flash(x,z,r,color,dur){let o=null;for(const q of flashes){if(q.t<=0){o=
  r=Math.min(r,1.7);
  o.m.scale.setScalar(r*2);o.m.material.color.setHex(color);o.m.position.set(x,0.06,z);
  o.t=o.dur=dur||0.28;o.r=r;o.m.visible=true;}
-function groundMark(x,z,r,color,dur,follow){let o=null;for(const q of marks){if(q.t<=0&&!q.owned){o=q;break;}}if(!o)return null;
+function groundMark(x,z,r,color,dur,follow,tex){let o=null;for(const q of marks){if(q.t<=0&&!q.owned){o=q;break;}}if(!o)return null;
  // R5: the mark mesh is a shared 1x1 plane, so EVERY call has to set its own scale. Before this,
  // a mark inherited the scale of whatever enemy telegraph used the slot last and a giant rune
  // circle stayed stuck in the middle of the room for the rest of the depth.
  o.m.scale.setScalar(r);
+ /* R16: a spawn tell was still the SAME rune disc the enemy wind-up telegraphs use — a hard red
+    ring with tick marks painted on the stone, which is exactly the "level editor" look R15 tried
+    to remove. Spawn tells are a soft ember bloom on the floor now; only real threats get a ring. */
+ const want=tex||runeTex;
+ if(o.m.material.map!==want){o.m.material.map=want;o.m.material.needsUpdate=true;}
  o.m.material.color.setHex(color);o.m.material.opacity=0;o.m.position.set(x,0.035,z);
  o.t=dur;o.dur=dur;o.r=r;o.follow=follow||null;o.owned=false;o.m.visible=true;return o;}
 
@@ -1493,11 +1500,75 @@ const aimWedge=(function(){
  const m=new THREE.Mesh(new THREE.PlaneGeometry(3.5,3.5),
   new THREE.MeshBasicMaterial({map:arcTex,color:0xffe0a8,transparent:true,opacity:0.0,depthWrite:false,blending:THREE.AdditiveBlending}));
  m.rotation.order='YXZ';m.rotation.x=-Math.PI/2;m.position.y=0.05;m.visible=false;scene.add(m);return m;})();
-// the cursor: a small cold ring on the floor, not a white blob
+/* R16: THE CURSOR WAS INVISIBLE. The aim point was a 1.15 m pale ring at 0.26-0.55 opacity lying
+   flat on a brown floor — in every screenshot of the last five rounds you could not find where the
+   mouse was pointing, in a game whose entire control scheme IS the mouse. It is a hard-edged
+   reticle now: a bright core, four cardinal ticks and a thin ring, cold steel-blue, that snaps to
+   amber the instant a slash would connect. */
+const crossTex=cvTex(128,(g,S)=>{const R=S/2;g.clearRect(0,0,S,S);
+ g.strokeStyle='rgba(255,255,255,1)';g.lineWidth=S*0.045;g.lineCap='round';
+ g.beginPath();g.arc(R,R,R*0.56,0,6.3);g.stroke();
+ g.lineWidth=S*0.055;
+ for(let i=0;i<4;i++){const a=i*Math.PI/2;
+  g.beginPath();g.moveTo(R+Math.cos(a)*R*0.70,R+Math.sin(a)*R*0.70);
+  g.lineTo(R+Math.cos(a)*R*0.95,R+Math.sin(a)*R*0.95);g.stroke();}
+ g.fillStyle='rgba(255,255,255,1)';g.beginPath();g.arc(R,R,S*0.055,0,6.3);g.fill();
+ const gl=g.createRadialGradient(R,R,0,R,R,R*0.5);
+ gl.addColorStop(0,'rgba(255,255,255,0.30)');gl.addColorStop(1,'rgba(255,255,255,0)');
+ g.fillStyle=gl;g.fillRect(0,0,S,S);});
 const aimDot=(function(){
- const m=new THREE.Mesh(new THREE.PlaneGeometry(1.15,1.15),
-  new THREE.MeshBasicMaterial({map:ringTex,color:0x9fd8ff,transparent:true,opacity:0.3,depthWrite:false,blending:THREE.AdditiveBlending}));
- m.rotation.x=-Math.PI/2;m.position.y=0.04;scene.add(m);return m;})();
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(1.30,1.30),
+  new THREE.MeshBasicMaterial({map:crossTex,color:0xbfe6ff,transparent:true,opacity:0.62,depthWrite:false,blending:THREE.AdditiveBlending}));
+ m.rotation.x=-Math.PI/2;m.position.y=0.045;scene.add(m);return m;})();
+/* R16: HIT MARKER. A hard X stamped at the cursor the instant the blade connects, and a dim grey
+   X when it does not. Pooled, 120 ms, no per-frame allocation. */
+const hmarkTex=cvTex(128,(g,S)=>{const R=S/2;g.clearRect(0,0,S,S);
+ g.strokeStyle='rgba(255,255,255,1)';g.lineWidth=S*0.11;g.lineCap='round';
+ const a=S*0.20,b=S*0.40;
+ g.beginPath();g.moveTo(R-a,R-a);g.lineTo(R-a*0.35,R-a*0.35);g.stroke();
+ g.beginPath();g.moveTo(R+a,R-a);g.lineTo(R+a*0.35,R+a*0.35);g.stroke();
+ g.beginPath();g.moveTo(R-a,R+a);g.lineTo(R-a*0.35,R+a*0.35);g.stroke();
+ g.beginPath();g.moveTo(R+a,R+a);g.lineTo(R+a*0.35,R+a*0.35);g.stroke();});
+const hmarks=[];
+for(let i=0;i<8;i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),
+ new THREE.MeshBasicMaterial({map:hmarkTex,color:0xffffff,transparent:true,opacity:0,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending}));
+ m.rotation.x=-Math.PI/2;m.position.y=0.09;m.visible=false;m.renderOrder=6;scene.add(m);hmarks.push({m,t:0});}
+function hitMark(x,z,hit){let o=null;for(const q of hmarks){if(q.t<=0){o=q;break;}}if(!o)o=hmarks[0];
+ o.m.position.set(x,0.09,z);o.m.material.color.setHex(hit?0xfff0b0:0x6a6a78);
+ o.m.scale.setScalar(hit?1.5:1.1);o.t=hit?0.16:0.11;o.m.visible=true;}
+function updateHitMarks(dt){for(const q of hmarks){if(q.t<=0)continue;
+ q.t-=dt;const k=Math.max(0,q.t)/0.16;
+ q.m.material.opacity=k*0.95;q.m.scale.setScalar((1.5-k*0.35)*(1+(1-k)*0.25));
+ if(q.t<=0)q.m.visible=false;}}
+
+/* R16: THE DEAD FOREGROUND, FIXED AT LAST. Five rounds of notes said the bottom of every frame was
+   bare stone with nothing in it, because the lens sits 7.9 m behind the knight and the ground
+   between camera and subject is empty by definition — no amount of moving him up the frame fixes
+   it, and it gets worse whenever he backs into a wall and the solver cannot follow. So something
+   is now IN that ground: a broken crypt parapet locked to the lens, just inside the near plane,
+   dark and unlit, with a jagged worn top edge. It gives the frame a foreground plane, it hides the
+   bottom crop, and it makes the room read as a real place you are leaning over. */
+const fgTex=cvTex(512,(g,S)=>{const W=S,H=S*0.5;g.clearRect(0,0,S,H);
+ // an irregular worn skyline of stone, filling only the lower third of the canvas so the plane
+ // itself can sit low in the frame with real transparency above it
+ const base=H*0.46;
+ g.beginPath();g.moveTo(0,H);g.lineTo(0,base+H*0.02);
+ const pts=[0.05,0.10,0.13,0.26,0.22,0.14,0.31,0.34,0.40,0.20,0.49,0.44,0.58,0.12,0.67,0.30,0.76,0.18,0.85,0.36,0.94,0.08,1.0,0.22];
+ for(let i=0;i<pts.length;i+=2)g.lineTo(pts[i]*W,base-H*pts[i+1]);
+ g.lineTo(W,H);g.closePath();
+ const gr=g.createLinearGradient(0,base-H*0.35,0,H);
+ gr.addColorStop(0,'rgba(20,15,19,1)');gr.addColorStop(0.4,'rgba(10,8,12,1)');gr.addColorStop(1,'rgba(4,3,6,1)');
+ g.fillStyle=gr;g.fill();
+ // a cold rim along the worn edge so it reads as stone and not as a black bar
+ g.strokeStyle='rgba(140,132,152,0.22)';g.lineWidth=2.5;g.stroke();});
+const foreProps=(function(){
+ const grp=new THREE.Group();
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(3.0,0.34),
+  new THREE.MeshBasicMaterial({map:fgTex,transparent:true,depthWrite:false,depthTest:false,fog:false,toneMapped:false}));
+ m.renderOrder=99;grp.add(m);
+ grp.position.set(0,-0.545,-1.62);
+ camera.add(grp);scene.add(camera);return grp;})();
+
 // dash afterimages
 // R10: the dash afterimages were fat additive cyan capsules that grew as they faded, so a few
 // seconds of dashing left six pale blue smears floating over the floor — they read as dirt on the
@@ -1994,7 +2065,7 @@ function spawnEnemy(t,x,z,hpMul,spdMul,delay,elite){
  ents.push(e);
  // R6: the spawn circle used to burn for the whole wave delay (3+ seconds) and read as an
  // active hazard. It now flashes where the foe will land and fades before it arrives.
- groundMark(x,z,def.r*5,0xff6a3c,delay>0?Math.min(2.0,delay+0.3):0.9);
+ groundMark(x,z,def.r*6,0xff6a3c,delay>0?Math.min(2.0,delay+0.3):0.9,null,glowTex);
  if(def.boss){bossE=e;$('bossName').textContent=t==='golem'?'THE STONE GOLEM':t==='colossus'?'THE BONE COLOSSUS':'THE SLIME KING';
   $('bossName').dataset.nm='';$('bossName').dataset.ph='';}
  return e;}
@@ -2525,9 +2596,14 @@ function spawnWaveFoes(list,delayBase,opening){
  for(const t of list){
   let x=0,z=0,tries=0;
   if(opening){
-   const spread=Math.min(1.05,0.34+n*0.3);
+   /* R16: THE FIRST TEN SECONDS. The opening arc used to drop the company 5.2-8.0 m out with no
+      approach beat, and hop-speed slimes were ON the knight 1.9 s later — before the depth banner
+      had finished, before the player had read the objective, and with three of them stacked inside
+      his own hitbox. The arc is wider now, they rise slower, and they HOLD at a readable radius
+      instead of beelining, so the first contact lands around 2.6 s and you can see it coming. */
+   const spread=Math.min(1.15,0.30+n*0.30);
    const a=face+rnd(-spread,spread);   // face is the direction he is looking: place them AHEAD
-   const r=rnd(5.2,8.0);
+   const r=rnd(7.4,10.2);
    x=clamp(P3.pos.x+Math.sin(a)*r,-hx+2,hx-2);z=clamp(P3.pos.z+Math.cos(a)*r,-hz+2,hz-2);
    tries=1;
    while(tries++<40&&pillars.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+1.3)){
@@ -2551,9 +2627,11 @@ function spawnWaveFoes(list,delayBase,opening){
   /* R15: the spawn tell was a 3 m bright-red RUNE CIRCLE — four of them overlapped at the start of
      every depth and the floor looked like a debug overlay. It is a small, dim ember ring now, and
      it throws a puff of dust so the spot reads as "something is clawing up through here". */
-  groundMark(x,z,1.9,0xff4a2a,0.85);
-  burst(puffs,x,0.25,z,7,{r:0.34,g:0.24,b:0.18,sp0:0.5,sp1:2.4,sz0:2.2,sz1:4.4,l0:0.35,l1:0.7,grav:3});
-  const wv=n<Math.ceil(list.length/2)?0:rnd(0.3,0.9);
+  groundMark(x,z,opening?2.6:2.2,0xff7a34,opening?1.15:0.8,null,glowTex);
+  burst(puffs,x,0.25,z,opening?10:7,{r:0.34,g:0.24,b:0.18,sp0:0.5,sp1:2.4,sz0:2.2,sz1:4.4,l0:0.35,l1:0.7,grav:3});
+  if(opening)for(let i=0;i<4;i++)sparks.spawn(x+rnd(-0.4,0.4),0.1,z+rnd(-0.4,0.4),rnd(-0.3,0.3),rnd(1.2,2.6),rnd(-0.3,0.3),
+   1.5,0.5,0.14,rnd(0.9,1.8),rnd(0.7,1.3),-0.4);
+  const wv=opening?(n<2?0:rnd(0.35,0.75)):(n<Math.ceil(list.length/2)?0:rnd(0.3,0.9));
   /* R13: ELITES. From depth 7 the crypt sends crowned foes — more health, triple plunder, and one
      affix each. They are announced, because a WARDEN you did not expect is a WARDEN that kills you. */
   let el=null;
@@ -2564,7 +2642,11 @@ function spawnWaveFoes(list,delayBase,opening){
    after(0.5,()=>{if(mode!=='play')return;
     banner('AN ELITE WALKS',1300);sfx.elite();
     hint('ELITES PAY TRIPLE — READ THE CROWN: rage / ward / boom',2800);});}
-  spawnEnemy(t,x,z,LV.hpMul,LV.spdMul,(delayBase||0)+wv+(opening?0.30:0.45),el);
+  const e=spawnEnemy(t,x,z,LV.hpMul,LV.spdMul,(delayBase||0)+wv+(opening?0.55:0.45),el);
+  /* R16: the approach beat. The opening company keeps a wider personal ring for its first two
+     seconds and walks in at half speed, so the first contact is a thing you WATCH rather than a
+     thing that happens to you while you read the banner. */
+  if(opening){e.calm=2.2;e.holdR=Math.max(e.holdR,6.4);}
   n++;}
  return n;
 }
@@ -3133,7 +3215,22 @@ function tryAttack(){
  if(mode!=='play'||P3.atkCd>0||P3.dashT>0)return;
  P3.atkCd=0.25;P3.swing=0;P3.swingDir*=-1;sfx.swing();
  const a=aimWorld();
- P3.yaw=Math.atan2(a.x-P3.pos.x,a.z-P3.pos.z);
+ let yaw=Math.atan2(a.x-P3.pos.x,a.z-P3.pos.z);
+ /* R16: AIM ASSIST. The raw slash cone is 132 degrees wide but the knight has to be pointed at the
+   thing first, and at this camera angle "is that slime under the cursor or 40 cm left of it" is a
+   coin flip — half the misses in the first ten seconds were the cursor being right and the blade
+   being a hand's width off. A swing now snaps onto the nearest foe inside a 34 degree cone of the
+   cursor and inside reach, so pointing AT something means hitting it. */
+ {let best=null,bs=1e9;
+  for(const e of ents){if(e.dead||e.spawnT>0||e.state==='buried'||e.disguised)continue;
+   const dx=e.pos.x-P3.pos.x,dz=e.pos.z-P3.pos.z,d=Math.hypot(dx,dz);
+   if(d>2.9*MOD.reach+e.contactR)continue;
+   let off=Math.atan2(dx,dz)-yaw;
+   while(off>Math.PI)off-=Math.PI*2;while(off<-Math.PI)off+=Math.PI*2;
+   const ao=Math.abs(off);if(ao>0.60)continue;
+   const sc=ao+d*0.06;if(sc<bs){bs=sc;best=off;}}
+  if(best!==null)yaw+=best*0.85;}
+ P3.yaw=yaw;
  swingTrail(P3.pos.x,P3.pos.z,P3.yaw,P3.swingDir);
  /* R11: the swing had no voice — a 0.20 s crescent at 0.40 opacity read as nothing at all, so a
     slash and a whiff looked identical. The blade now throws a visible wake of dust and sparks out
@@ -3186,6 +3283,16 @@ function tryAttack(){
   if(RUN.exec&&!e.def.boss&&e.hp<=e.maxhp*0.25)dmg+=3;
   hurtEnt(e,dmg*(e.t==='bulwark'&&e.state==='stun'?2.5:1),dx/d,dz/d);hitAny=true;if(e.def.boss)hitBoss=true;
  }
+ /* R16: A SWING USED TO HAVE ONE OUTCOME. Hit or whiff, the only difference was a sound nobody
+    parses at volume, so you could not tell whether you had missed or the slime had eaten it. The
+    cursor now stamps a hard hit-marker when the blade connects and a dull grey puff of cut air
+    when it does not — the same signal every action game gives you, for free. */
+ const ap=aimWorld();
+ if(hitAny)hitMark(ap.x,ap.z,true);
+ else{hitMark(ap.x,ap.z,false);
+  burst(puffs,P3.pos.x+Math.sin(P3.yaw)*2.2,0.5,P3.pos.z+Math.cos(P3.yaw)*2.2,4,
+   {r:0.30,g:0.28,b:0.26,sp0:0.3,sp1:1.6,sz0:1.2,sz1:2.4,l0:0.12,l1:0.24,grav:1.2});
+  sfx.whiff&&sfx.whiff();}
  if(hitAny){hitstop=hitBoss?0.06:0.095;shake=Math.max(shake,0.34);sfx.hit(LV.combo);fovKick=Math.max(fovKick,0.4);}
 }
 function hurtEnt(e,dmg,nx,nz){
@@ -3476,7 +3583,13 @@ function updateEnt(e,dt){
  const ux=px/pd,uz=pz/pd;
  e.atkCd-=dt*(e.phase2?1.5:1);
  // grace: for the first moments of a depth the horde shuffles instead of rushing you
+ /* R16: the approach beat. `calm` is set on the opening company only: it walks in at half speed
+    for the first two seconds of the depth and holds a wider personal ring, so the opening is a
+    readable advance instead of a pile-on before the banner clears. */
  const graceK=LV.grace>0?0.3:1;
+ let calmK=1;
+ if(e.calm>0){e.calm-=dt;calmK=0.46;
+  if(Math.random()<dt*3)burst(puffs,e.pos.x,0.16,e.pos.z,1,{r:0.28,g:0.24,b:0.2,sp0:0.2,sp1:1,sz0:1.6,sz1:3,l0:0.2,l1:0.4,grav:1});}
  if(LV.grace>0)e.atkCd=Math.max(e.atkCd,0.6);
  const t=e.t;
  let mvx=0,mvz=0;
@@ -3841,7 +3954,9 @@ function updateEnt(e,dt){
    if(Math.random()<dt*0.15)e.orbit=-e.orbit;
   }
  }else if(e.pressing>0)e.pressing-=dt;
- mvx*=graceK;mvz*=graceK;
+ mvx*=graceK*calmK;mvz*=graceK*calmK;
+ // R16: a calm foe will not close inside its ring — it walks the last metre slowly
+ if(e.calm>0&&pd<e.holdR){e.pos.x-=ux*2.6*dt;e.pos.z-=uz*2.6*dt;}
  // gentle separation so hoppers don't ride the player's head
  if(t==='slime'||t==='slimeking'){if(pd<e.contactR+1.3){e.pos.x-=ux*3.2*dt;e.pos.z-=uz*3.2*dt;}}
  // R6: nothing parks itself inside the knight — a soft keep-out push for every non-lunging foe
@@ -3967,7 +4082,11 @@ const camFocus={x:0,z:0,e:0,q:0};
 /* R15: at -0.235 the knight sat dead centre and the bottom fifth of every frame was bare floor —
    the single most common complaint about the composition since R11. He is a third lower now, so the
    floor below him is a sliver of foreground and the arena above him is what fills the frame. */
-const HERO_NDC_Y=-0.255,HERO_NDC_Y_LO=-0.44,HERO_NDC_Y_HI=-0.04,HERO_NDC_X=0.26;
+/* R16: at -0.255 the knight was pinned a fifth of the way up from the bottom edge and the whole
+   lower quarter of every frame was bare stone with the control legend sitting on it. He sits a
+   little higher now and the lens is a metre closer, so he is ~12% bigger and the arena fills more
+   of the frame; the bottom band is a deliberate foreground haze instead of dead floor. */
+const HERO_NDC_Y=-0.185,HERO_NDC_Y_LO=-0.44,HERO_NDC_Y_HI=-0.04,HERO_NDC_X=0.26;
 const CAM_FOV=47;
 const _fcam=new THREE.PerspectiveCamera(CAM_FOV,16/9,0.1,200),_fp=new THREE.Vector3();
 function _heroNDC(tx,tz){
@@ -4056,7 +4175,7 @@ function updateCam(dt){
     snap. A busy room also gets a little more room — 12 foes in a 22 m crypt should fit. */
  /* R15: the lens comes IN another half-metre. The knight was a third of the frame height and the
     foes were confetti; the off-screen pips mean a tighter frame no longer hides the ambush. */
- const dist=(8.55-camFocus.q*0.45)+Math.max(0,(room.hx-11))*0.72+Math.max(0,(room.hz-8))*1.05+camFocus.e-camPush;
+ const dist=(7.85-camFocus.q*0.45)+Math.max(0,(room.hx-11))*0.72+Math.max(0,(room.hz-8))*1.05+camFocus.e-camPush;
  camDist=dist;
  camTarget.set(P3.pos.x+lx*0.5+camFocus.x,0,P3.pos.z+lz*0.5+camFocus.z-0.9);
  /* R15: the lens rides directly over the aim point, so clamping it 1.9 m off the side wall put the
@@ -4093,6 +4212,7 @@ function updateCam(dt){
  const wantFov=CAM_FOV+(fovKick>0?fovKick*5:0)-(fovKick<0?-fovKick*4:0);
  camera.fov+=(wantFov-camera.fov)*Math.min(1,dt*12);camera.updateProjectionMatrix();
  camera.lookAt(lookAt.x,0.9,lookAt.z);
+ updateHitMarks(dt);
  updateOccluders(dt);
  // R6: the torch light sat AT head height and turned the helm crest into a burning candle.
  // It is now a pool of light thrown ahead of the knight, not a spotlight on his skull.
@@ -4195,9 +4315,11 @@ function loop(){
    swordArm.rotation.x=-s*1.1+0.35;}
   else swordArm.rotation.z+=(-0.5-swordArm.rotation.z)*dt*8;
   // aim indicator: a wedge that only lights up when the slash would actually connect
-  const showAim=P3.atkCd<=0.02;
-  aimWedge.visible=showAim;aimDot.visible=showAim;
-  if(showAim){
+  /* R16: the reticle used to disappear for the whole 0.25 s attack cooldown, so every swing cost
+     you your cursor. It is always drawn now; only the wedge breathes with the cooldown. */
+  aimDot.visible=true;
+  aimWedge.visible=P3.atkCd<=0.02;
+  {const showAim=P3.atkCd<=0.02;
    let inReach=false;
    for(const e of ents){if(e.dead||e.spawnT>0)continue;
     const dx=e.pos.x-P3.pos.x,dz=e.pos.z-P3.pos.z,d=Math.hypot(dx,dz)||1;
@@ -4209,9 +4331,16 @@ function loop(){
    // R11: the reach arc is always faintly drawn — a slash whose range you cannot see is a slash
    // you cannot plan. It brightens when the swing would actually connect.
    aimWedge.material.opacity=(inReach?0.20+0.05*Math.sin(nowT*0.012):0.075);
-   aimDot.position.set(a.x,0.04,a.z);
-   aimDot.material.opacity=inReach?0.55:0.26;
-   aimDot.rotation.z+=dt*0.8;
+   aimDot.position.set(a.x,0.045,a.z);
+   /* R16: the reticle turns amber and swells the moment a foe is inside the arc — that is the
+      signal that says "swing now", and it used to be a 0.26-to-0.55 opacity flicker. */
+   const k=inReach?1:0;
+   aimDot.userData.k=(aimDot.userData.k||0)+(k-(aimDot.userData.k||0))*Math.min(1,dt*16);
+   const kk=aimDot.userData.k;
+   aimDot.material.color.setRGB(0.75+0.25*kk,0.90-0.10*kk,1.0-0.62*kk);
+   aimDot.material.opacity=(0.52+0.28*kk)*(P3.atkCd>0?0.55:1);
+   aimDot.scale.setScalar(1+0.16*kk+0.10*(P3.atkCd>0?P3.atkCd/0.25:0));
+   aimDot.rotation.z+=dt*(0.5+1.6*kk);
   }
   runTimers(dt);
   updateHazards(dt);
