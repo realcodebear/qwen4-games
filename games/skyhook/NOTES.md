@@ -18,91 +18,99 @@ for a x2 score, beat par for 3 stars. WASD move, SPACE jump, Q/E turn camera, P 
   arrow, mine telegraph, 3 named challenges per sky.
 - **R10**: far-isle "mesa" rewrite, glow tune-down, rope/player readability, HUD declutter,
   a real pause card, score retune.
+- **R11**: the hooked-camera rewrite (framing guarantee), the crumble NaN (black cones), the
+  far-isle size fix, the sky-rescue reel-in, the establishing shot, the clock retune, HUD
+  layout, the bracket reticle, the honest PERFECT rule.
 
-## R11 — BUGS, CONTROLS, CAMERA, GAME FEEL. The 10 worst things I saw (shot.mjs, 24 shots)
-1. **THE HOOKED CAMERA WAS BROKEN — the single worst thing in the game.** While hooked the
-   camera lerped toward a point *behind the anchor*, which regularly parked it 2 m from the
-   torus (a 500 px yellow donut filling the right half of the frame) or under the swing with
-   the rope leaving the top of the frame and **the ring you were hanging from nowhere on
-   screen**. The core mechanic was unreadable in half of all swings.
-2. **CRUMBLE ISLES RENDERED AS BLACK CONES.** Real bug, present since R5: `c = mix3(RUST_A,
-   RUST_B, u) * (0.85 + n*0.3)` multiplies an ARRAY by a number → **NaN vertex colours** →
-   unlit black. Every sky from 5 up had two or three black holes floating over the course and
-   eleven rounds of notes had all blamed haze, saturation or the far-isle system.
-3. **THE FAR ISLES + MID SPIRES WERE FLAT, UNLIT COLOUR CUT-OUTS.** `MeshBasicMaterial`, one
-   baked tint, no shading at all, and at `scale = D*0.050…0.112` they spanned **12 degrees**
-   (R10's note claimed 3–7° — it was wrong). They were the largest objects in every frame.
-4. **FALLING WAS A 3–5 SECOND DEAD WAIT.** Below the course every ring is out of `MAXLEN`, so
-   there is nothing to press, and the camera stares at empty sky until `y < killY` (26 m down).
-5. **The level-start camera looked straight DOWN onto the launch isle**: a flat green plate, a
-   35 px figure on it, and no idea what the course even was. No establishing shot at all.
-6. **The reticle was a solid 56 px gold ring, concentric with the gold RING and its glow**, so
-   aiming at a ring turned it into one white donut and you could no longer see the hole you
-   had to fly through — the one thing you judge the swing by.
-7. **The HUD centre column (timer + 2 bars + "TO BEACON") sat exactly where the next ring is.**
-8. **Ring distance labels stacked on top of each other** (the clash box was 80×30 px, so two
-   labels 36 px apart both printed) and sat on the reticle.
-9. **"RELEASE NOW!" measured the CAMERA heading**, which chases your own velocity, so it lit up
-   most of the time and meant nothing.
-10. **Sky 1 got a 71 s clock with a -5 s fall penalty and a checkpoint rewind you triggered by
-    falling 4 m under an island you had just left.** A first-timer lost before learning the
-    swing. Plus the gate pass flash was +0.5 additive opacity *on the player*, whiting out the
-    frame at the moment you cross it.
+## R12 — VISUAL QUALITY AND ART DIRECTION. The 10 worst things I saw (shot.mjs, 14 shots)
+1. **THE FRAME WAS ONE MUDDY MAUVE WASH.** Every sky rendered as the same brown-violet: the
+   sky ramp went horizon→mid→zenith in three near-equal steps, so nothing was DARK, and the
+   grade's smoothstep S-curve centred at 0.5 *lifted* the blacks. No tonal separation anywhere.
+2. **THE ISLANDS WERE PLASTIC BARRELS.** 12 height rows blurred every strata band over a whole
+   row and a 13 % jitter on 16 sides left a smooth cone with a violet gradient — literally the
+   shape and colour of a plastic bucket with a green lid.
+3. **THE PLAYER WAS A GREY SMOKE BALL.** Two additive sprites (2.4 m warm halo + 1.7 m cyan
+   core) sat ON TOP of the suit, so the brightest thing in the frame was a blob that hid the
+   character it was meant to highlight. Eleven rounds of notes said "needs an outline"; nobody
+   had done it.
+4. **THE HORIZON WAS FILLED WITH LAVENDER PAPER TRIANGLES.** The far isles AND the mid sea
+   stacks took their colour straight from `CPAL.ra`, which every sky sets to a saturated
+   violet/cyan, then mixed 40–96 % toward a *light violet* `farHaze()`. Neutral grey rock +
+   neutral-grey distant rock = still reads as blue by contrast, so it needed both fixes.
+5. **THE LOWER HALF OF EVERY FRAME WAS EMPTY.** The cloud sea was one fbm term with a flat
+   darkening ramp — a smoke gradient with no structure, no lit tops, no depth.
+6. **THE LAUNCH ISLE WAS A FLAT LIME PLATE** filling the bottom 40 % of the start frame: grass
+   multiplied by 0.70 then lit by a 3.6 key clipped to yellow-white, cap AO only in the last
+   58 % of the radius, and five 14-blade grass clumps on a 5.4 m isle.
+7. **THE RELEASE PROMPT WAS RAW TEXT** floating over the cloud sea — unreadable half the time
+   and it looked exactly like debug output.
+8. **`rimRing` WAS AN OPAQUE CREAM BUBBLE** around the character (0.17-thick ring, 0.55 opacity,
+   1.45× scale) precisely when you needed to see the swing.
+9. **THE HUD WAS A DEBUG OVERLAY.** Five sizes of the same grey slab, mismatched radii, a 27 px
+   timer, tiny unlabelled 5 px bars. Nothing said "designed".
+10. **THE MENU CARDS WERE ONE FLAT PURPLE SLAB** with a 1 px border, over a menu backdrop that
+    was the same mauve wash as the game.
 
-## R11 — what I changed
-- **CAMERA REWRITE.** The "camera behind the anchor" lerp is gone. The camera keeps a stable
-  third-person base (9.4 back / 3.5 up / 2.3 side, was 11.6/4.9/3.0 — the figure is now ~70 px
-  instead of 35 px) and a **framing guarantee** runs every frame: project the player and the
-  anchor into the camera basis and push the camera back along its own view axis until both sit
-  inside a 0.78 safe box, with a hard 6 m minimum distance from the ring. While hooked the yaw
-  eases toward the **down-course bearing** (`courseBearing()` = nearest ring ahead, else the
-  beacon) instead of the swing velocity, so the arc reads as one clean motion.
-- **CRUMBLE NaN FIXED** (`cpalMul(mix3(...), k)`). The black cones are rusty rock now.
-- **SCENERY REWRITE, for real.** Far isles: `scale = D*0.019…0.043` (4–8° wide), pushed to
-  y ≤ -120, and a **faceted normal-based shade baked into the vertex colours** so they are lit
-  rock instead of a silhouette. Mid spires: 11 → 6, pushed to 105–225 m lateral and 64–104 m
-  below the course, green cap replaced with an inset ROCK cap + boulders, same facet shading.
-  New `farHaze()` mixes toward a **lifted** haze — hazing toward the dark fog colour is what
-  turned distant rock into black holes on AURORA RIFT / CYRN VOID.
-- **SKY RESCUE.** Falling more than 6 m under the local course with no ring in range reels you
-  back in 0.32 s with a "RESCUING…" prompt. The dead wait is gone.
-- **RESCUE REWIND.** A short fall lands you on the nearest island you can still see for **-2/-3 s**;
-  only losing the course entirely rewinds to the checkpoint for -6 s.
-- **ESTABLISHING SHOT.** Every level (and SKY RUN) now opens on a 1.5 s wide pull-back that
-  shows the isle chain against the sunset, then eases into the play camera. The clock does not
-  run during it.
-- **CLOCK RETUNE.** `par * 3.5 + 22` for skies 1–4, `*3.0+22` for 5–8, `*2.6+22` after. Sky 1 is
-  1:52 instead of 1:10.
-- **HUD LAYOUT.** The bars and "TO BEACON" moved into the LEFT column under the level chip; the
-  centre of the sky is now one small timer chip. Ring labels moved BELOW the ring, clash box
-  130×54 px, reticle is a no-go zone, and only the two HUD corners suppress them.
-- **RETICLE** is four corner brackets with a clear hole; the ring's swirl/glow sprites are now
-  *inside* the torus (2.05 / 2.5 vs the old 2.7 / 3.4) so you can see through it.
-- **PERFECT RULE** measures velocity against the down-course unit vector shared with the prompt,
-  so the prompt can never lie.
-- **Gate pass flash** cut from +0.50 to +0.16 glow opacity and the burst/shock moved off the
-  player. Wisp and mine materials lit (they were 0x2e1a3c / 0x2a2230 — black holes).
-- Launch isle 7.5 m → 5.4 m radius so its flat top is not the bottom 45 % of the start frame.
-- Added `window.DBG.pick(x,y)` (screen-space raycast with vertex-colour readout) — that is how
-  the crumble NaN was found.
+## R12 — what I changed
+- **SKY SHADER REWRITE.** Steep ramp (a zenith that genuinely goes near-black via an extra
+  `*=mix(1,0.60,…)` darkening), a narrow hot horizon wedge, a **warm sun column** painted over
+  the horizon, and a **layered cloud sea** built from three fbm octaves at different scales
+  with a sun-facing lit top and cold shadow, a bright haze rim under the horizon line and a
+  cold sink below. Plus high cirrus streaks. This is the single biggest change of the round —
+  the frame finally has one dark anchor and one hot anchor.
+- **LIGHTING CONTRAST.** hemi 0.52→0.36, ambient 0.16→0.085, fill 0.62→0.40, rim 0.55→0.34,
+  backlight 1.15→0.82. Five lights all above 0.5 was why every surface was the same clay tone.
+- **GRADE PASS REWRITE.** Real film curve: shadows crushed DOWN and cooled, highlights warmed,
+  a gamma toe, tinted (not black) deep end, a stronger S-curve (0.80), an amber bloom-lift on
+  bright pixels, vignette 0.62→0.92.
+- **PLAYER INK OUTLINE.** Both halo sprites deleted. Every body mesh now gets a BackSide
+  near-black sibling at 1.16× scale (shared geometry, `renderOrder:-1`, excluded from skin
+  tinting). A real silhouette on every background, and it cannot wash anything out.
+- **ROCK REWRITE.** `applyPal` now treats the sky's rock hex as a HUE HINT: desaturated 68 %,
+  pulled to a stone value, biased warm (`_stone()`). Strata step 1.16/0.82 → 1.34/0.64. Body
+  12 → 22 height rows, jitter 13 % → 20 % plus a second higher-frequency wobble.
+- **FAR SCENERY, NEUTRAL STONE.** `makeFarIsle` and the mid sea stacks now build from a
+  near-neutral `FR/FB` (68 % toward their own luma) instead of the raw palette violet. Facet
+  light term 0.80+0.42 → 0.52+0.86 with a *0.62 darkening so they read as silhouettes, haze
+  mix cut to `dep*0.42`, and `farHaze()` itself desaturated 60 % with a warm dust bias.
+  Far isles also get a per-isle vertical stretch and width, so the skyline is buttes/spires/
+  shelves instead of fifteen copies of one mesa.
+- **GRASS.** g1/g2 multiplied 0.70/0.62 → 0.50/0.44; cap AO ramps from 0.16 of the radius and
+  reaches 0.92 at the rim; 5 → 9 denser tuft clumps plus a 14-piece scatter of pale seed-heads.
+- **HUD/MENU SKIN.** One glass plate for everything: dark gradient, warm hairline brighter on
+  the top edge, a 2 px amber accent bar on the left, 10 px radius. Bigger timer with an amber
+  underline. Menu `.box` gains an amber top rule, an inner floor glow and a 3-layer title
+  shadow; the menu backdrop is darker so the scene behind reads.
+- **CRUMBLE ISLES WERE SELF-LIT ORANGE CONES.** `MAT.crumble` had `emissive:0x64200a` at
+  **0.85** on top of the vertex colour, so they glowed louder than the gold rings. Emissive is
+  0.32 now and RUST_A/B went from 0xc07038/0x5e2a18 to weathered 0x8a4e2c/0x40200f.
+- **PROMPT IS A CHIP**, and the hot state is a filled amber pill. Ring distance tags are quiet
+  9 px ticks now instead of chunky gold diamonds on the ring. `rimRing` is a hairline
+  (1.06–1.11, 0.42 opacity).
 
 ## Verified with shot.mjs (zero console errors in every run)
-Start card · sky select (`#all`, all 12) · establishing shot · hooked swing with the anchor in
-frame · gate thread · win panel (3 stars, NEXT loads sky 2) · lose · PAUSED card · SKY RUN
-endless · autopilot beats sky 1 in 15 s · skies 5 / 10 / 12.
+Start card · level select · establishing shot · play camera · hooked swing with the anchor and
+the reticle in frame · AURORA RIFT (sky 12) · win panel · lose · SKY RUN endless.
 
-## Still weak (honest — R12 starts here)
-- **The player is still the least readable thing in a busy frame.** Bigger and better lit, but
-  with no outline pass. A backface/silhouette outline is still the right fix and nobody has done it.
-- **Sky 1 is still a 15-second sprint for anyone who knows what they are doing.** The course
-  length is fine for a beginner and trivial for a good one; there is no difficulty *within* a sky.
-- **Difficulty is still "more traps of the same kind".** No sky changes the RULES (one ring only,
-  no glide, a moving beacon, a headwind the whole way). That is the biggest content gap left.
-- **The void frames are still dark and empty.** When you are off the course the bottom two
-  thirds of the frame is a flat blue-brown wash; the cloud sea is still 46 flat sprites.
+## Still weak (honest — R13 starts here)
+- **THE LAUNCH ISLE STILL OWNS THE BOTTOM 40 % OF THE START FRAME.** The cap AO and the seed
+  scatter helped but the real fix is the CAMERA: at level start it looks down onto the isle.
+  A lower, more forward start camera (or dropping the launch isle to r≈4.2) is next.
+- **A BIG SOFT GREY DISC still draws behind the player in the air** (visible bottom-left in
+  shots/skyhook-14-02-swing.png). It is a prediction/shock ring drawn far too large and grey.
+  Find it and fix it — it is the last obviously wrong thing in a swing frame.
+- **THE CLOUD SEA IS BROWNY.** The structure is right now but the lit tops take the sky's own
+  horizon colour, so on warm skies it reads as smoke rather than cloud. It needs a cooler,
+  whiter lit top and a touch more contrast between band and gap.
+- **FAR ISLES STILL READ COOL NEXT TO A WARM SKY.** The vertex colours are provably neutral
+  (DBG.pick reports 0.24/0.24/0.24) but simultaneous contrast makes them look blue-grey. A
+  real fix is a per-sky warm/cool bias matched to the sky's own sun colour, not a global haze.
+- **Difficulty is still "more traps of the same kind".** No sky changes the RULES (one ring
+  only, no glide, a moving beacon, a headwind the whole way). Biggest content gap left.
+- **The player is readable but still small** (~55 px) and the outline is uniform — no rim light
+  from the sun side, so it reads as a sticker rather than a lit character.
 - **No touch controls**; aim assist is mouse-only.
-- **Endless SKY RUN has no unlock ladder** — the ranks are printed but nothing is saved per rank.
-- **The autopilot is still a weak test proxy**: it 3-stars sky 1 without ever missing, so it
-  proves the levels are beatable and nothing about whether they are fun.
-- **Sound is thin.** There are ~20 one-shot tones but no swing whoosh tied to speed, no music
-  duck on the win panel, and the wind bed never changes character between skies.
+- **Endless SKY RUN has no unlock ladder** — the ranks print but nothing is saved per rank.
+- **Sound is thin**: ~20 one-shot tones, no swing whoosh tied to speed, no music duck on the
+  win panel, and the wind bed never changes character between skies.
+- **The autopilot is still a weak test proxy**: it 3-stars sky 1 without ever missing.
