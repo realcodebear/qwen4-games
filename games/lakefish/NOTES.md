@@ -19,75 +19,80 @@ surges and RUNS, tap out weed snags, shoo the heron. Land it → combo, records,
 
 ## Round 5 (compressed) — camera snap on hook, difficulty pass, lure choices
 See git history; the file carried those forward.
+- **R6 bugs/feel:** the duel became a real duel (8-13 m lane, slow reel, surges peel line back),
+  anchored over-the-shoulder camera with a hard cut on every state change, the line runs to the
+  FISH, click-while-waiting is a TWITCH instead of losing the cast, a biter always arrives, a
+  SHADOW meter, 3 lines per trip, HUD rebuilt, endless ramp fixed.
 
-## Round 6 — BUGS, CONTROLS, CAMERA, GAME FEEL (this round)
-### The 10 worst problems, harshly, from 25 screenshots
-1. **The duel lasted 1.5 seconds.** `d0` was 4.5-8 m and the reel ran 4.8-8 m/s, so a bluegill was
-   in the net before the first surge could even telegraph. There was no game, only a click.
-2. **The fight camera threw the angler out of frame.** It stood at a hardcoded (3.9, 3.35, 52.4)
-   and looked at a point 16 % toward the pier; the rod entered from the corner and the fish was a
-   dark pixel 10-20 m away. The "over-the-angler" comment in the code was a lie.
-3. **The hooked fish was invisible.** The water shader is ~90 % opaque and the fish sat at the
-   surface line, so it was drawn under the surface and read as a smudge. You could not tell what
-   you were fighting for the whole duel.
-4. **The line ran to the BOBBER, not the fish.** During the fight the bobber sat beside the fish
-   and the line ended 1 m away from the thing you are reeling in — the whole rig looked detached.
-5. **A stray click while waiting threw your line away.** `pointerDown` in `wait` called `reelIn()`.
-   Panic-click one frame after a missed strike and you lose the cast with no warning.
-6. **The wait was dead time.** The biter could be 40 m away and swim in for 10 s; the shadow was
-   ~0.22 opacity and invisible; nothing on screen told you anything was happening.
-7. **Popups landed on top of the HUD.** "NEW LAKE RECORD" rendered through the LINES row at the
-   top of the screen; the control legend at the bottom was unreadable and sat under the power bar.
-8. **The catch card was a ghost.** 94 % transparent over a bright sky, top-right, gone in 2.6 s —
-   the payoff of a 30-second trip was the least readable thing on screen.
-9. **There was almost nothing to fail.** Only the clock could beat you; a snapped line cost time
-   and nothing else, so mistakes had no weight for the first 12 trips.
-10. **The endless ramp never fired.** `stage = floor(G.timeLeft/45)` but the endless level has
-    `time:0` and never decrements, so "THE NIGHT DEEPENS" was dead code since R3.
+## Round 7 — ART DIRECTION: lighting, water, scenery, HUD (this round)
+### The 10 worst problems, harshly, from ~20 screenshots
+1. **The water was grey plastic.** One flat desaturated blue sheet with a smeared white cloud
+   reflection in the foreground and no depth at all. It carried 70 % of the frame and looked like
+   a debug material.
+2. **The far hills were a flat-topped beige mesa.** `pow(|sin|,0.62)` flattened every peak into a
+   plateau; three pale ridges stacked into one wall that ate the top third of the sky.
+3. **The shoreline was a placeholder.** A flat green ring, a thin sand strip and dark cone trees
+   with no light on them. Nothing to look at, no focal point, no sense of place.
+4. **The lighting was flat and the scene was dark.** Exposure 0.80, a high sun, no rim on the
+   angler: he was a silhouette blob and the whole "golden hour" pitch was a lie.
+5. **The hooked fish was a nose-on green ball.** It always faced the pier, so all you ever saw was
+   a sphere; and the additive glow sprite was brighter than the fish, so the duel was a white blob.
+6. **The bottom of the HUD was four separate strips** (name, REEL, LINE, power bar, tip line)
+   stacked over the pier — cluttered, unreadable and it looked like a debug overlay.
+7. **The title screen was a blurry wall of sand.** The menu camera orbited over the beach.
+8. **The pier was an empty brown slab** filling the lower-left third with nothing on it.
+9. **The camera sat too high and too far back** in wait/fight, so the deck dominated and the
+   bobber/fish were small.
+10. **Nothing reacted to light.** No camera glare, no mist, no fires, no night anchors — every
+    palette was the same lighting with a different sky.
 
 ### What I changed
-- **The duel is a duel now.** Lane 8-13 m + species size (`d0`), reel speed cut to
-  `1.45-size*0.20` m/s, tiredness up to ×2.9 late, holding through a surge peels 2.1-3.4 m/s back,
-  land at 2.4 m. A bluegill takes ~8 s, a sturgeon ~25 s, and every fight has an arc.
-- **Anchored duel camera.** Stands behind the angler's right shoulder ON THE PIER AXIS and looks at
-  a point 30 % back toward the dock: angler + bent rod + line + fish are always in one frame, it
-  pushes in as the fish comes, and **every state change is now a hard cut** (pos, look and fov),
-  so the first frame of a hookset is framed correctly instead of sliding.
-- **The fish is legible.** It rides high at the surface, carries a pooled light sprite under it,
-  glows in its own hue, and the line now runs to the FISH. The bobber is hidden once hooked.
-- **Click while waiting = TWITCH**, not reel-in: a jerk of the lure with a pluck, ripples and a
-  burst that pulls the biter in faster (and can spook it). Only **R** retrieves.
-- **A biter always arrives.** If nothing suitable is within 24 m the lake spawns one 15-21 m out,
-  so the shadow is always closing within a few seconds; the approach shadow is now bold, grows as
-  it closes and throws spray.
-- **SHADOW meter** under the LINES row: SHADOW ON THE WAY → SOMETHING IS COMING → IT IS AT THE
-  LURE → STRIKE NOW!, so the wait has a goal you can watch fill.
-- **Fail states everywhere:** 3 lines on every trip, a snapped line or a heron taking your fish
-  costs one, running out ends the trip. HUD shows ♦♦♦ always.
-- **HUD rebuilt:** hint text in a pill, popups clamped to a safe band (never over the chips),
-  bigger tension/sub bars, the control legend only shows in the ready state, the card is opaque
-  with a NEW RECORD banner and stays 3.4 s, the HUD hides behind the win/lose panel.
-- **Casting reads:** reach 6-22 m (was 30 — the bobber was 8 px at full pull), the camera tilts up
-  and back while charging so the wound-back rod never leaves the frame, the arc apex is flatter,
-  the bobber is 30 % bigger.
-- **Heron camera + night lighting:** it now uses the wait anchor pulled back and widened instead of
-  aiming at the bobber/bird midpoint (which pushed the line off the bottom of the screen and
-  cropped the bird); its feathers get an emissive lift so it is not a black blob at night.
-- **Endless ramp fixed** with a real elapsed clock.
+- **Water shader rewritten.** Three-octave scrolling ripple normals that never fully fade with
+  distance, a radial depth model (teal over the sand shelf → deep blue-green → sandy bottom showing
+  through the shallows), sky-facing vs sun-facing shading, stronger subsurface glow, whitecaps in
+  heavy water, and a reflection that is (a) distorted by an extra ripple field so it shimmers
+  instead of smearing, (b) tinted, and (c) gated to the sun's azimuth so the sunset is a highlight
+  and not a purple stain across the whole lake.
+- **Palettes re-based.** Every palette now carries its own `deep`/`shal`/`hemiG`; day is a clear
+  mountain lake (0x0c3a54 / 0x2e9aa6) under a tighter, punchier sunset gradient.
+- **Lighting.** Sun dropped to a real golden-hour elevation (-66, 24, -88) so there is a visible
+  sun, a long glitter path and rim light; exposure 0.80 → 0.98; the camera-side fill nearly doubled
+  so the angler is no longer a black blob.
+- **Camera glare pass.** The grade shader now projects the sun to screen space and adds a warm
+  halo, an anamorphic streak and a ghost ring, faded by facing and screen distance.
+- **Scenery added.** A log cabin with a lit window, a jetty, a campfire (flickering light, flames,
+  rising embers), 150 instanced shrubs, 14 tall sentinel trees and 7 drifting mist banks. The
+  cabin and fire are the two warm anchors that make night trips.
+- **Pier dressed.** New 256 px plank texture (grain, knots, seams, nail heads, sRGB) plus a barrel,
+  a crate, a bucket of water, a coiled rope and a rod rack.
+- **Fight readability.** A PointLight rides with the hooked fish in its own hue, the glow sprite is
+  4× dimmer, the hooked fish is 1.24× bigger, and it now swings ±0.9-1.2 rad around "away from the
+  pier" so you see its whole silhouette instead of a nose.
+- **HUD console.** Name + power bar + REEL/LINE meters are now one framed panel that fades in; the
+  tip line is shorter; the shadow meter no longer collides with LINES.
+- **Hills rebuilt** as three low, sharply-peaked, per-depth-fogged ridges behind the tree line.
+- **Cameras pulled in** for wait/fight/ready, and the menu camera is now a slow drift along the
+  pier looking out at the sunset instead of an orbit over the beach.
+- **Atmosphere fog** retuned per palette so the far shore sinks into haze instead of reading as a
+  paper cutout.
 
-Verified: zero console errors; start → select → charge → cast → wait → strike → hookset → duel →
-land → card → win panel all shot and read; 75 s of the autoplay bot won trip 3 clean.
+Verified: zero console errors; title, day/night/dawn trips, cast, wait, strike, fight, catch card,
+win and lose panels all shot and read; a 30 s autoplay run landed fish and kept scoring.
 
 ## Still weak (start next round here)
-- **The fight is still visually monotonous** — the fish thrashes in place; there is no dive, no
-  head-shake, no moment where it bolts across the frame. The bar tells you more than the water does.
-- **No lure/bait loadout and no unlocks** beyond stars. The meta is still thin.
-- **The catch is a UI card, not a spectacle.** The leap is 1.4 s and then a panel; no netting
-  moment, no close-up, no photo.
-- **Star thresholds are badly tuned** — trip 3 was won at 1082 for 1 star out of [700,1150,1600].
-  Several late trips are probably unwinnable at 3 stars; nobody has traced them.
-- **The heron is still a paper bird** with no landing animation, and the weed snag prop is a
-  handful of planes that reads as a green smudge.
-- **The lake bed is a flat dark disc**; no god rays, no submerged logs, no shallows gradient.
+- **The far shore is still a repeating tree line.** The cabin and fire are one focal point; there
+  is no variation along the ring, no path, no dock lights, and the same cone silhouette repeats.
+- **The water still goes flat violet in the middle distance** at some camera angles — the sunset
+  azimuth gate helps but the reflection band is still broad and uniform past ~40 m.
+- **No underwater life.** The bed is still a flat dark disc; no god rays, no submerged logs, no
+  weed beds you can see through the surface, no shallows gradient on the bed itself.
+- **The catch is still a UI card.** The leap is 1.4 s and then a panel: no netting moment, no
+  close-up, no photo of the fish on the bank.
+- **The heron is a paper bird** with no landing animation, and the weed snag prop is a handful of
+  planes that reads as a green smudge.
 - **Audio has no music and no per-palette bed**; the ambient loop is one noise file for everything.
-- **The angler has no idle animation** beyond a bob, and the dock deck is 4 canvas stripes.
+- **The angler has no idle animation** beyond a bob and an arm pump; no cast recoil, no lean.
+- **Star thresholds are still untuned** and nobody has traced the late trips for 3-star feasibility.
+- **No lure/bait loadout or unlocks** beyond stars — the meta is thin.
+- **The mist sprites can drift across the whole sky** and occasionally read as pale blocks; they
+  should be clamped to the far shore band.
