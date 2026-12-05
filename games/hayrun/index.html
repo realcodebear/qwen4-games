@@ -50,11 +50,15 @@
   @keyframes cb{0%{transform:scale(1.5)}100%{transform:scale(1)}}
   /* ---- floating score text ---- */
   #floats{position:fixed;inset:0;pointer-events:none;z-index:9;overflow:hidden}
-  .ft{position:absolute;font-weight:800;font-size:17px;letter-spacing:.5px;color:#fff3c4;
-    text-shadow:0 3px 0 #8d4a1c,0 6px 14px rgba(0,0,0,.65);transform:translate(-50%,-50%);
+  /* R11: a hard dark outline so score pops read over bright grass, sky or night */
+  .ft{position:absolute;font-weight:800;font-size:18px;letter-spacing:.5px;color:#fff6cd;
+    text-shadow:-2px 0 0 #2a1806,2px 0 0 #2a1806,0 -2px 0 #2a1806,0 2px 0 #2a1806,
+      0 4px 0 #8d4a1c,0 8px 16px rgba(0,0,0,.8);
+    transform:translate(-50%,-50%);white-space:nowrap;
     animation:ftUp 1.15s forwards cubic-bezier(.2,.8,.3,1)}
-  .ft.bad{color:#ffb4a0;text-shadow:0 3px 0 #7d2312,0 6px 14px rgba(0,0,0,.6)}
-  .ft.big{font-size:25px}
+  .ft.bad{color:#ffc0ac;text-shadow:-2px 0 0 #2a0b04,2px 0 0 #2a0b04,0 -2px 0 #2a0b04,0 2px 0 #2a0b04,
+      0 4px 0 #7d2312,0 8px 16px rgba(0,0,0,.8)}
+  .ft.big{font-size:26px}
   @keyframes ftUp{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}
     18%{opacity:1;transform:translate(-50%,-55%) scale(1.12)}
     100%{opacity:0;transform:translate(-50%,-150%) scale(1)}}
@@ -89,13 +93,20 @@
   /* speed lines: a canvas of radial streaks, faded in with velocity */
   #speedfx{position:fixed;inset:-10%;pointer-events:none;z-index:3;opacity:0;
     background-repeat:repeat;background-size:100% 100%;mix-blend-mode:screen}
-  #prog{position:fixed;left:50%;transform:translateX(-50%);top:80px;width:min(452px,44vw);z-index:5;
-    pointer-events:none;padding:8px 14px 9px;border-radius:4px 4px 13px 13px;border-top-width:1px;
+  #prog{position:fixed;left:50%;transform:translateX(-50%);top:80px;width:min(500px,46vw);z-index:5;
+    pointer-events:none;padding:6px 13px 8px;border-radius:4px 4px 12px 12px;border-top-width:1px;
     border-top-color:#6d4f28}
-  #plabel{display:flex;justify-content:space-between;font-size:9px;font-weight:800;letter-spacing:1.8px;
-    color:#f0d69a;opacity:.92;margin-bottom:7px;text-shadow:0 2px 3px rgba(0,0,0,.7)}
+  #plabel{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:9px;font-weight:800;
+    letter-spacing:1.6px;color:#f0d69a;opacity:.92;margin-bottom:6px;text-shadow:0 2px 3px rgba(0,0,0,.7)}
   #ppct{color:#fff}
-  #ptrack{height:9px;border-radius:6px;background:rgba(0,0,0,.45);position:relative;
+  /* R11: the next checkpoint, with its distance, is the goal of every second of
+     the run - it belongs in the HUD, not 150 m down the lane */
+  #gnxt{color:#1d1406;letter-spacing:1.2px;background:linear-gradient(180deg,#ffd979,#e0a52c);
+    border-radius:8px;padding:2px 10px;box-shadow:0 2px 6px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.5);
+    opacity:1;transition:transform .12s}
+  #gnxt.near{background:linear-gradient(180deg,#fff2b0,#f0b93a);transform:scale(1.08)}
+  #gnxt.done{background:linear-gradient(180deg,#9ad46a,#4f8f2c);color:#0f2205}
+  #ptrack{height:11px;border-radius:6px;background:rgba(0,0,0,.45);position:relative;
     box-shadow:inset 0 1px 3px rgba(0,0,0,.6)}
   #pfill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:6px;
     background:linear-gradient(90deg,#c9922c,#f2dc93);box-shadow:0 0 8px rgba(242,220,147,.5)}
@@ -267,7 +278,7 @@
   <div id="quota"><div id="qbig">0/6</div><div id="qlbl">NEED 5</div></div>
 </div>
 <div id="prog" class="wood">
-  <div id="plabel"><span>FARM YARD</span><span id="ppct">0%</span><span>BARN &#9650;</span></div>
+  <div id="plabel"><span>FARM YARD</span><span id="gnxt">&#9656; GATE 40 m</span><span id="ppct">0%</span><span>BARN &#9650;</span></div>
   <div id="ptrack"><div class="pmark" id="m1"></div><div class="pmark" id="m2"></div>
     <div class="pmark gold" id="g0"></div><div class="pmark gold" id="g1"></div>
     <div class="pmark gold" id="g2"></div>
@@ -818,7 +829,8 @@ const SAMPLES = [];
     SAMPLES.push({ x: p.x, z: p.z, tx: tx / l, tz: tz / l, cum });
   }
 })();
-const ROAD_HALF = 5.2;
+const ROAD_HALF = 6.0;      // R11: was 5.2 - a 4.8 m wide trailer on a 10.4 m lane
+                            // meant every correction left the driveable surface
 /* find where the road crosses the river */
 let CROSS = 0;
 for (let i = 1; i < SAMPLES.length; i++) {
@@ -1754,7 +1766,10 @@ function makeHaystack(x, z, s) {
   line(-120, -566, -12, -556, 26);
   line(24, -624, 120, -640, 26);
   line(-196, -104, -110, -86, 24);
-  inst(boxGeo, lam(0xffffff), hedge, true);
+  /* R11: these landmark hedgerows were still plain axis-aligned boxGeo cubes -
+     170 hard-edged green bricks lying in the meadow, the single ugliest thing in
+     the world. They now use the same lumpy shrub blob as the field hedges. */
+  inst(bushGeo, lam(0xffffff, { vertexColors: true }), hedge, true);
   // striped crop land: ploughed and stubble patches that give the ground texture
   groundQuad(-120, -128, 96, 62, 10, 0x8f7a45, 0xb79a55, true);
   groundQuad(128, -206, 84, 70, 10, 0x6ea63f, 0x8cc356, true);
@@ -2496,7 +2511,10 @@ function placeGates(L) {
   for (let k = 0; k < GATE_N; k++) {
     const G = GATES[k];
     if (k >= n) { G.on = false; G.g.visible = false; continue; }
-    const f = 0.11 + (k + 0.5) / n * 0.80;
+    /* R11: gates used to start at 17% of the route - 150 m, fifteen seconds of
+       empty lane before anything happened. The first arch now sits 40 m in, so
+       the player has a target to chase within four seconds of the green light. */
+    const f = 0.05 + (n > 1 ? k * (0.83 / (n - 1)) : 0.4);
     const i = clamp(Math.round(f * (SAMPLES.length - 1)), 20, SAMPLES.length - 30);
     const s = SAMPLES[i];
     const off = (k === 0 ? 0 : rr(-1, 1) < 0 ? -1 : 1) * Math.min(ROAD_HALF - 1.4, 0.7 + k * 0.62);
@@ -3049,11 +3067,11 @@ function chime(n) {
 
 /* ------------------------------------------------------------------ state */
 const G = 9.8, MU_S = 0.78, MU_K = 0.95;   // static grip / sliding friction of a bale on wood
-const MAXV = 16.5, WHEELBASE = 2.9, ENGINE = 6.4;
+const MAXV = 16.5, WHEELBASE = 2.9, ENGINE = 8.0;   // R11: 6.4 felt like a dead battery
 const car = { x: 0, z: START.z, a: Math.PI, v: 0, steer: 0, y: 0, hop: 0, hopV: 0, acc: 0, vy: 0,
   lat: 0, slip: 0, hitCool: 0 };
 let theta = Math.PI, prevTheta = Math.PI, tOmega = 0, vehAcc = 0;
-let shake = 0, tStart = 0, elapsed = 0, offRoad = false, wrongWay = 0, roadProg = 0;
+let shake = 0, tStart = 0, elapsed = 0, offRoad = false, wrongWay = 0, roadProg = 0, offT = 0;
 let state = 'menu';                       // menu | play | deliver | over
 let lost = 0, unloadDone = 0, toUnload = 0, deliverT = 0;
 const slotTaken = SLOTS.map(() => true);
@@ -3206,7 +3224,10 @@ function updateBales(dt) {
       b.g.position.copy(b.p);
     } else if (b.st === 'ground') {
       b.rest += dt;
-      b.glow.material.opacity = 0.16 + 0.12 * Math.sin(b.rest * 4);
+      // a bright pulse so a dropped bale is findable in the grass, not just in
+      // the warning banner
+      b.glow.material.opacity = 0.42 + 0.28 * Math.sin(b.rest * 5);
+      b.glow.scale.setScalar(1.15 + 0.12 * Math.sin(b.rest * 5));
       const free = firstFreeSlot();
       if (free >= 0 && b.rest > 0.35 && state === 'play' &&
           Math.hypot(b.p.x - car.x, b.p.z - car.z) < 5.4 && Math.abs(car.v) < 9) {
@@ -3347,6 +3368,95 @@ function exhaust(dt) {
     dustT = offRoad ? 0.035 : 0.1;
   }
 }
+/* ---- skid marks: pooled instanced quads stuck to the ground ---- */
+const SKN = 200;
+const skidMat = new THREE.MeshBasicMaterial({ color: 0x3d2a17, transparent: true, opacity: 0.42,
+  depthWrite: false });
+const skidMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), skidMat, SKN);
+skidMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+skidMesh.frustumCulled = false;
+skidMesh.renderOrder = 3;
+scene.add(skidMesh);
+const skids = new Array(SKN).fill(null).map(() => ({ x: 0, y: 0, z: 0, ry: 0, w: 1, l: 1, t: 0, life: 0 }));
+const skDummy = new THREE.Object3D();
+let skIdx = 0;
+(function skInit() {
+  skDummy.position.set(0, -999, 0); skDummy.scale.setScalar(0.001); skDummy.updateMatrix();
+  for (let i = 0; i < SKN; i++) skidMesh.setMatrixAt(i, skDummy.matrix);
+  skidMesh.instanceMatrix.needsUpdate = true;
+})();
+function addSkid(x, y, z, ry, w, l) {
+  const s = skids[skIdx]; skIdx = (skIdx + 1) % SKN;
+  s.x = x; s.y = y; s.z = z; s.ry = ry; s.w = w; s.l = l; s.t = 0; s.life = rr(7, 10);
+}
+let skT = 0;
+function updateSkids(dt) {
+  skT -= dt;
+  const sp = Math.abs(car.v);
+  const slipping = sp > 2.2 && state === 'play' &&
+    ((car.drift || 0) > 0.25 || car.slip > 2.1 || (offRoad && sp > 3));
+  if (slipping && skT <= 0) {
+    skT = 0.028;
+    for (const side of [-1, 1]) {
+      tmpV.set(side * 1.55, 0.02, -1.35);
+      tractor.localToWorld(tmpV);
+      addSkid(tmpV.x, tmpV.y + 0.05, tmpV.z, car.a, 0.42 + (car.drift || 0) * 0.3, 1.5 + sp * 0.06);
+    }
+  }
+  let dirty = false;
+  for (let i = 0; i < SKN; i++) {
+    const s = skids[i];
+    if (s.life <= 0) continue;
+    s.t += dt;
+    if (s.t >= s.life) { s.life = 0; skDummy.position.set(0, -999, 0); skDummy.scale.setScalar(0.001); }
+    else {
+      const k = clamp((s.life - s.t) / 1.6, 0, 1);      // shrink out instead of popping
+      skDummy.position.set(s.x, s.y, s.z);
+      skDummy.rotation.set(0, s.ry, 0);
+      skDummy.scale.set(s.w * k, 1, s.l * k);
+    }
+    skDummy.updateMatrix();
+    skidMesh.setMatrixAt(i, skDummy.matrix);
+    dirty = true;
+  }
+  if (dirty) skidMesh.instanceMatrix.needsUpdate = true;
+}
+
+/* ---- drift / load-slide feedback: dust off the locked wheels, straw torn off
+   the top of the stack. Runs every frame while the rig is out of grip. ---- */
+let driftT = 0, straw2T = 0;
+function driftFx(dt) {
+  if (state !== 'play') return;
+  const d = car.drift || 0, sp = Math.abs(car.v);
+  if (d > 0.12 && sp > 3) {
+    driftT -= dt;
+    if (driftT <= 0) {
+      driftT = 0.035;
+      for (const side of [-1, 1]) {
+        tmpV.set(side * rr(1.3, 2.1), rr(0.2, 0.6), rr(-2.6, -1.0));
+        tractor.localToWorld(tmpV);
+        puff(tmpV.x, tmpV.y, tmpV.z, {
+          s0: 0.55, s1: rr(2.2, 3.4), vy: rr(1.2, 2.6), grav: 2.2,
+          vx: rr(-2.4, 2.4) - Math.sin(car.a) * sp * 0.35, vz: rr(-2.4, 2.4) - Math.cos(car.a) * sp * 0.35,
+          life: rr(0.7, 1.2), col: 0xb79a6d, op: 0.34 });
+      }
+    }
+  }
+  // straw torn off the load while the bales are sliding
+  if (slideCount > 0 && sp > 4) {
+    straw2T -= dt;
+    if (straw2T <= 0) {
+      straw2T = 0.06;
+      const b = bales[ri(0, bales.length - 1)];
+      if (b && b.st === 'load') {
+        slotWorld(b.lx, b.lz, b.slot.y + 0.6, tmpV);
+        puff(tmpV.x, tmpV.y, tmpV.z, { s0: 0.16, s1: 0.42, vy: rr(0.6, 1.6), grav: 7,
+          vx: rr(-2, 2), vz: rr(-2, 2), life: rr(0.5, 0.9), col: 0xe8c96a, op: 0.85 });
+      }
+    }
+  }
+}
+
 function burst(x, y, z, n, col, spd) {
   for (let i = 0; i < n; i++)
     puff(x + rr(-.4, .4), y + rr(0, .5), z + rr(-.4, .4), {
@@ -3436,10 +3546,12 @@ function updateCamera(dt) {
   // the camera stays square behind the tractor; the *look* point swings into the corner
   camYaw += wrapA(car.a - camYaw) * (1 - Math.exp(-9 * dt));
   const bend0 = Math.abs(clamp(wrapA(theta - car.a), -0.9, 0.9));
-  // R10: the old 24 m / 9.3 m boom made the rig a toy in a diorama. Closer and
-  // lower reads as driving, and the road texture rushing past gives real speed.
-  const wantBack = 20.0 + vr * 2.0 + bend0 * 4.2;
-  const up = 7.2 + vr * 0.6 + bend0 * 1.4;
+  /* R11 CAMERA. R10's 20 m boom put the trailer against the bottom edge and cut
+     off the load, so you could never see the trailer swing. Back off, rise, and
+     lift the aim point so the rig sits in the lower third and the lane ahead -
+     the thing you actually have to read - owns the frame. */
+  const wantBack = 22.5 + vr * 2.4 + bend0 * 2.4 + (car.drift || 0) * 1.0;
+  const up = 9.0 + vr * 0.9 + bend0 * 1.0;
   const ahead = surfaceAt(car.x + Math.sin(car.a) * 18, car.z + Math.cos(car.a) * 18);
   const lift = clamp((ahead - car.y) * 0.5, -1.4, 4.5);
   const pivotY = car.y + 2.0;                     // orbit around the top of the cab
@@ -3484,21 +3596,22 @@ function updateCamera(dt) {
   // aim into the corner, but keep the WHOLE rig (tractor + swung trailer) in frame
   const bend = clamp(wrapA(theta - car.a), -0.8, 0.8);
   const side = clamp(bend * 6.0, -3.4, 3.4);
-  // aim well down the road: with the old 10 m aim the load filled the frame and
-  // you could never read the next bend
-  const fwdX = car.x + Math.sin(car.a) * 21 + Math.cos(car.a) * side;
-  const fwdZ = car.z + Math.cos(car.a) * 21 - Math.sin(car.a) * side;
+  // aim well down the road and LOW, so the horizon sits high and the rig drops
+  // into the bottom third instead of eating the middle of the screen
+  const aimFwd = 27 + vr * 9;
+  const fwdX = car.x + Math.sin(car.a) * aimFwd + Math.cos(car.a) * side;
+  const fwdZ = car.z + Math.cos(car.a) * aimFwd - Math.sin(car.a) * side;
   // the middle of the rig: halfway to the back of the trailer
   const rearX = trailer.position.x - Math.sin(theta) * 5.0;
   const rearZ = trailer.position.z - Math.cos(theta) * 5.0;
   const midX = (car.x + rearX) * 0.5, midZ = (car.z + rearZ) * 0.5;
-  const k = 0.12 + clamp(Math.abs(bend), 0, 0.9) * 0.34;      // more centred when jackknifed
-  camAim.set(lerp(fwdX, midX, k), car.y + 2.4 + car.hop * 0.4, lerp(fwdZ, midZ, k));
+  const k = 0.10 + clamp(Math.abs(bend), 0, 0.9) * 0.30;      // more centred when jackknifed
+  camAim.set(lerp(fwdX, midX, k), car.y + 1.2 + car.hop * 0.4, lerp(fwdZ, midZ, k));
   camLook.lerp(camAim, 1 - Math.exp(-9 * dt));
   camera.lookAt(camLook);
   camRoll = lerp(camRoll, clamp(-car.lat * 0.011, -0.08, 0.08), 1 - Math.exp(-5 * dt));
   camera.rotateZ(camRoll);
-  camFov = lerp(camFov, 56 + vr * 11 + (car.slip > 1.5 ? 3 : 0), 1 - Math.exp(-4 * dt));
+  camFov = lerp(camFov, 54 + vr * 16 + (car.drift || 0) * 5 + (car.slip > 1.5 ? 2 : 0), 1 - Math.exp(-4 * dt));
   if (Math.abs(camera.fov - camFov) > 0.01) { camera.fov = camFov; camera.updateProjectionMatrix(); }
 }
 
@@ -3506,6 +3619,7 @@ function updateCamera(dt) {
 const elIcons = document.getElementById('icons');
 const elDist = document.getElementById('dist');
 const elGTxt = document.getElementById('gtxt');
+const elGNxt = document.getElementById('gnxt');
 const elKmh = document.getElementById('kmh');
 const elGear = document.getElementById('gear');
 const elWarn = document.getElementById('warn');
@@ -3550,8 +3664,10 @@ function floatText(txt, x, y, z, cls) {
   void d.offsetWidth;                                   // restart the animation
   d.className = 'ft ' + (cls || '');
   d.textContent = txt;
-  d.style.left = ((projV.x * 0.5 + 0.5) * innerWidth).toFixed(0) + 'px';
-  d.style.top = ((-projV.y * 0.5 + 0.5) * innerHeight).toFixed(0) + 'px';
+  /* clamp on screen: a gate 60 m ahead can project half off the top edge, and a
+     half-readable "+320 PERFECT LINE" hanging off the corner is worse than none */
+  d.style.left = clamp((projV.x * 0.5 + 0.5) * innerWidth, 130, innerWidth - 130).toFixed(0) + 'px';
+  d.style.top = clamp((-projV.y * 0.5 + 0.5) * innerHeight, 150, innerHeight - 150).toFixed(0) + 'px';
   d.style.display = 'block';
   clearTimeout(d._t);
   d._t = setTimeout(() => { d.style.display = 'none'; }, 1200);
@@ -3704,6 +3820,26 @@ function updateHUD(loaded) {
   elGTxt.innerHTML = 'GATES <b>' + gatesHit + '/' + gn + '</b>' +
     (gateStreak > 1 ? ' &nbsp;<span style="color:#ffe07a">x' + gateStreak + ' LINE</span>' : '');
   elGTxt.classList.toggle('hot', gateStreak >= 2);
+  /* next-checkpoint pill: distance, and a nudge towards the perfect line */
+  let nxt = null, nd = 1e9;
+  for (const G of GATES) {
+    if (!G.on || G.passed) continue;
+    const dd = (G.i - roadIdx) * SEG_LEN;
+    if (dd < nd) { nd = dd; nxt = G; }
+  }
+  if (nxt && nd < 400) {
+    const dOff = nxt.off;
+    elGNxt.style.display = '';
+    elGNxt.innerHTML = (Math.abs(dOff) > 0.9 ? (dOff > 0 ? '&#9656; ' : '&#9666; ') : '') +
+      'GATE ' + Math.max(0, Math.round(nd)) + ' m' +
+      (Math.abs(dOff) > 0.9 ? ' &middot; LINE ' + (dOff > 0 ? 'RIGHT' : 'LEFT') : '');
+    elGNxt.classList.toggle('near', nd < 60);
+    elGNxt.classList.toggle('done', false);
+  } else if (gn > 0 && gatesHit >= gn) {
+    elGNxt.style.display = '';
+    elGNxt.innerHTML = 'ALL GATES CLEARED';
+    elGNxt.classList.add('done'); elGNxt.classList.remove('near');
+  } else elGNxt.style.display = 'none';
   elKmh.textContent = Math.round(Math.abs(car.v) * 3.6);
   elGear.textContent = car.v < -0.4 ? 'R' : (keys.w ? 'D' : (keys.s ? 'B' : 'N'));
   elGrip.style.width = (clamp(loadForce / (MU_S * G), 0, 1) * 100).toFixed(0) + '%';
@@ -3726,6 +3862,10 @@ function updateHUD(loaded) {
     if (wrongWay > 0.8) msg = 'WRONG WAY - turn round';
     else if (dangerCount > 0) msg = 'BALES SLIDING!';
     else if (offRoad && Math.abs(car.v) > 3) msg = 'OFF ROAD - slow and rough';
+    /* R11: a dropped bale used to be invisible on the grass and the run quietly
+       became unwinnable. Say so, and remind the player they can pick it up. */
+    else if (loaded < LV.quota && bales.some(b => b.st === 'ground'))
+      msg = 'BALE ON THE ROAD - drive over it to reload';
     else if (slideCount > 0) msg = 'load is shifting';
   }
   setWarn(msg);
@@ -3967,7 +4107,7 @@ function reset(play) {
     if (LV.sheep) extra.push('sheep on the road - honk with H');
     if (LV.ramps) extra.push('jump kickers ahead');
     if (LV.traffic) extra.push('oncoming lorries - swerve and pass close');
-    extra.push('checkpoint gates pay +time - hit the gold patch for a perfect line');
+    extra.push('gates pay +time - drive between the gold pylons for a PERFECT LINE');
     if (extra.length) setTimeout(() => toast('NEW: ' + extra.join(' · '), 3000), 2700);
   }
   applyLevelLook(LV);
@@ -4211,33 +4351,45 @@ function frame(now) {
 
   const live = state === 'play';
   /* ---- driving */
-  const grip = offRoad ? 0.62 : 1;
+  const grip = offRoad ? 0.74 : 1;
   let acc = 0;
   const canDrive = live || state === 'deliver';
+  /* R11: the handbrake used to be an emergency stop (0 -> 0 km/h in 0.4 s),
+     which made the one fun button useless. Now it locks the tail only: you keep
+     most of your momentum, the yaw rate goes up and the load slides. */
+  const drifting = canDrive && keys.hand && Math.abs(car.v) > 3.2;
   if (canDrive) {
     if (keys.w) acc += ENGINE * grip * (1 - clamp(car.v / MAXV, 0, 1) * 0.8);
     if (keys.s) acc -= car.v > 0.4 ? 11.5 : 4.6;
-    if (keys.hand) acc -= Math.sign(car.v) * 9;
+    if (keys.hand) acc -= Math.sign(car.v) * (drifting ? 1.9 : 7);
   }
   if (state === 'deliver') acc = clamp(-car.v * 3.4, -13, 6);
   const prevV = car.v;
   car.v += acc * dt;
-  if (!keys.w && !keys.s) car.v -= car.v * 0.6 * dt;
-  car.v -= car.v * Math.abs(car.v) * (offRoad ? 0.06 : 0.009) * dt;
+  /* R11: a 0.6/s coast-down bled 7 m/s every second off-throttle, so the handbrake
+     read as an emergency stop and every lift off W felt like a dead engine. The
+     rig now rolls; only the road surface and the handbrake really slow you. */
+  if (!keys.w && !keys.s) car.v -= car.v * 0.26 * dt;
+  car.v -= car.v * Math.abs(car.v) * (offRoad ? 0.055 : 0.007) * dt;
   car.v = clamp(car.v, -7, MAXV);
   if (Math.abs(car.v) < 0.03 && !keys.w && !keys.s) car.v = 0;
   vehAcc = lerp(vehAcc, (car.v - prevV) / dt, 0.3);
 
   const steerIn = canDrive ? (keys.a ? 1 : 0) - (keys.d ? 1 : 0) : 0;
   const vr = clamp(Math.abs(car.v) / MAXV, 0, 1);
-  // ANALOG steering: the wheel winds in while the key is held and springs back
-  // when it is released, so short taps nudge and holds turn hard.
-  const steerMax = lerp(0.66, 0.3, vr);
-  if (steerIn) car.steer = lerp(car.steer, steerIn * steerMax, 1 - Math.exp(-6.5 * dt));
-  else car.steer = lerp(car.steer, 0, 1 - Math.exp(-11 * dt));
+  /* R11 STEERING RETUNE. The old curve (0.66 rad at rest, 1.25 rad/s yaw) put the
+     rig off a 10 m lane the instant you tapped A, and the camera boom could not
+     show the trailer swinging. Half the lock, faster return, and the yaw clamp
+     scales with grip so a handbrake slide is dramatic but still controllable. */
+  const steerMax = lerp(0.44, 0.205, vr) * (drifting ? 1.18 : 1);
+  const sRate = steerIn ? (Math.sign(steerIn) === Math.sign(car.steer) && car.steer ? 7 : 11) : 15;
+  if (steerIn) car.steer = lerp(car.steer, steerIn * steerMax, 1 - Math.exp(-sRate * dt));
+  else car.steer = lerp(car.steer, 0, 1 - Math.exp(-sRate * dt));
+  car.drift = lerp(car.drift || 0, drifting ? clamp(Math.abs(car.steer) * 2.4 + Math.abs(tOmega) * 0.5, 0, 1) : 0,
+    1 - Math.exp(-7 * dt));
   if (Math.abs(car.v) > 0.05) {
     let om = (car.v / WHEELBASE) * Math.tan(car.steer);
-    const omMax = lerp(1.25, 0.78, vr);
+    const omMax = lerp(1.0, 0.6, vr) * (drifting ? 1.45 : 1);
     car.a += clamp(om, -omMax, omMax) * dt;
   }
 
@@ -4254,7 +4406,21 @@ function frame(now) {
   // the last stretch is the barn yard: driving onto the apron to deliver must not
   // be shouted at as OFF ROAD
   const nearEnd = roadProg > 0.965 || roadProg < 0.012;
-  offRoad = !nearEnd && Math.abs(lat) > ROAD_HALF + 1.7;
+  const edge = ROAD_HALF + 1.7;
+  offRoad = !nearEnd && Math.abs(lat) > edge;
+  /* R11 VERGE ASSIST. Driving onto the grass used to be a one-way trip: the rig
+     bogged down in the hedge and you had to reverse out. Now the shoulder pulls
+     you gently back onto the lane, so a mistake costs seconds, not the run. */
+  if (offRoad && !nearEnd && live) {
+    offT += dt;
+    const over = Math.abs(lat) - edge;
+    if (over < 7) {
+      const pull = clamp(over * 0.9, 0, 3.4) * dt * clamp(1.4 - Math.abs(car.v) / MAXV, 0.35, 1);
+      const sg = lat > 0 ? 1 : -1;
+      car.x -= (-s.tz) * sg * pull;
+      car.z -= (s.tx) * sg * pull;
+    }
+  } else offT = 0;
   const along = Math.sin(car.a) * s.tx + Math.cos(car.a) * s.tz;
   wrongWay = (along < -0.25 && car.v > 2.5) ? wrongWay + dt : Math.max(0, wrongWay - dt * 2);
   const yTarget = surfaceAt(car.x, car.z);
@@ -4456,6 +4622,8 @@ function frame(now) {
   }
   exhaust(dt);
   strawT -= dt;
+  driftFx(dt);
+  updateSkids(rdt);
   updateParts(dt);
   shake *= Math.exp(-4.5 * rdt);
   if (car.hitCool > 0) car.hitCool -= dt;

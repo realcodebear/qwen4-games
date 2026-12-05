@@ -18,70 +18,85 @@ fail-card time, clocks loosened, start swoop, load feedback.
 wider tree palette, 3-depth horizon, unified HUD panel, soft night beam (no more headlight blob).
 **R8** content: 4 new contracts (12 total / 36 stars), sheep flocks, oncoming lorries, jump
 kickers with a real air state, ramp readability, bounce light + softer grade, 12-card menu.
+**R9** FUN: checkpoint gates with a perfect line + streak multiplier (the big one), trees rebuilt
+as low-poly canopies, canopy dissolve around the camera, S/A/B/C ranks, gates in the result card,
+night headlight readability, speed lines + tyre screech.
+**R10** camera pulled closer/lower, brighter night sun, softer grade, ramp + air polish.
 
-## Round 9 - focus: FUN AND DEPTH
+## Round 11 - focus: BUGS, CONTROLS, CAMERA AND GAME FEEL
 
-### The 10 worst problems found by playing it
-1. **850 m of empty road.** Between hazards there was literally nothing to do: no rhythm, no
-   reason to steer precisely, no feedback. This was the single biggest reason the game felt
-   like a tech demo after minute one.
-2. **Trees were stacks of axis-aligned cubes.** A hedgerow tree next to the road filled a third
-   of the frame with a black cardboard box (seen in the R8 mid-game shot).
-3. **The chase camera sat inside canopies**, so the worst view of the game was also the most common.
-4. **No skill test.** Driving fast only ever cost you bales; there was nothing to aim at and
-   nothing to master, so the drive had no depth.
-5. **Rewards were a single abstract number.** No rank, no per-run goals beyond the bale quota,
-   no reason to replay a contract you had already beaten.
-6. **Night was unreadable**: the headlight pool was a dim smudge, the road verge went black and
-   you could not see where the lane ended.
-7. **No tyre feedback**: no screech when the load slides, no visual sense of speed.
-8. **The result card never mentioned half of what you did** (gates, streaks, near misses).
-9. **Speed had no presentation** - 20 km/h and 55 km/h looked identical apart from the dial.
-10. **Gates/checkpoints did not exist**, so the clock was a flat countdown with no way to earn
-    time back - a failed run had no "I was 4 seconds short" hook.
+### The 10 worst problems, found by playing 17 screenshots
+1. **The handbrake was an emergency stop.** SPACE took you from 47 km/h to 0 in 0.4 s. The one
+   button meant for fun did nothing but ruin the run.
+2. **Steering threw you off the lane instantly.** 0.66 rad of lock at low speed = a 3.7 m turning
+   radius on a 10.4 m road with a 4.8 m wide trailer. Tap A for half a second and you were in the
+   hedge, and then the OFF ROAD penalty made it worse. The most common state in the first 20 s was
+   "OFF ROAD - slow and rough".
+3. **Coast-down drag was brutal** (`car.v -= v*0.6*dt` = -7 m/s per second off throttle). The rig
+   felt dead the moment you lifted off W, and it made #1 look even worse.
+4. **The camera cropped the rig.** 20 m boom at 7.2 m up with the aim point at head height put the
+   trailer hard against the bottom edge and cut the load off, so you could never see the trailer
+   swing - the thing the whole brief is about.
+5. **The first 15 seconds were empty.** The first checkpoint sat at 17% of the route: 150 m, about
+   fifteen seconds of nothing before there was any goal on screen.
+6. **170 green cubes lying in the meadow.** The landmark hedgerows were still `inst(boxGeo, ...)`
+   - plain axis-aligned bricks. R9 fixed the trees and left these, and up close they are the ugliest
+   thing in the world.
+7. **No drift feedback at all.** No skid marks, no dust from the locked wheels, no straw torn off
+   the load, no camera change. Sliding was invisible.
+8. **Score pops were unreadable** over bright grass (thin cream text, one soft shadow).
+9. **The next checkpoint was nowhere in the HUD.** You had to spot the arch yourself, and the
+   perfect-line offset was only discoverable by trial and error.
+10. **A dropped bale was a silent death sentence.** Recovery exists in the code but nothing told
+    the player, and the glow pulse was at 0.16 opacity in the grass. A run could become unwinnable
+    with no warning and no idea why.
 
 ### What changed
-- **CHECKPOINT GATES (new system, the big one).** Six lit wooden arches spread along the route,
-  each with an off-centre pair of glowing gold pylons marking a **perfect line**. Drive through
-  for `+120` and `+2.5 s`; hit the pylons dead centre for `+320 x streak` and `+5 s`. Consecutive
-  perfect gates build a **streak multiplier** (up to x2.25) shown in the HUD; missing a gate
-  resets it. The lateral offset of the target grows gate by gate, so the last gates are the real
-  test - that is the difficulty curve the campaign was missing. Juice: pulsing light bar, straw
-  spark burst off both posts, whoosh + chime, camera nudge, hit-stop on a perfect, floating
-  `+points +seconds PERFECT LINE`. HUD shows `GATES 1/6 x3 LINE`.
-- **Trees rebuilt as low-poly canopies.** Round and poplar trees are now clumps of flat-shaded
-  icosahedron blobs (dark underneath, bright on top) instead of four stacked cubes. Pines keep
-  their cones. This is the biggest single visual upgrade the game has had.
-- **Canopy dissolve.** Any foliage the chase camera is about to sit inside is scaled to zero
-  (throttled instance-matrix rewrite over the canopy + pine InstancedMeshes), so a hedgerow can
-  never fill the screen with a black box again.
-- **Ranks.** The result card now grades the run `S / A / B / C` next to the stars; 3 stars is
-  also reachable with an all-perfect gate run even if you drop bales.
-- **Result card reports gates**: `Checkpoint gates 4/6 (3 perfect, best x3)` plus a `Gate bonus`
-  row, so the new mechanic is visible in the rewards.
-- **Night readability**: headlight spotlights roughly doubled (intensity 95 -> 190, range 46 -> 58,
-  wider cone) and the road verge is darkened 40% instead of 60% at night, so the lane edges read.
-- **Juice**: edge-masked speed-line overlay that fades in above ~30 km/h; a looping resonant
-  tyre-screech layer whose gain follows load slip and the handbrake; gate chimes/whooshes.
-- **Start toast** now always names the gate mechanic, the start-screen one-liner and the first
-  tip are about gates; `__hr.gates()` debug hook added.
-- Verified: 60 fps in headless, zero console errors on every contract tested, win card, fail
-  card, night contract and a full autopilot run.
+- **Handbrake is now a drift.** Below 3.2 m/s it still brakes hard; above that it locks the tail
+  only (-1.9 m/s^2), multiplies the yaw clamp by 1.45, adds 18% more steering lock and a `car.drift`
+  value that the camera, the FOV and the audio all read.
+- **Steering retuned.** Lock is now `lerp(0.44, 0.205, speed)`, the yaw clamp `lerp(1.0, 0.6, speed)`,
+  and the wheel winds in faster when you reverse direction (11/s) and springs back at 15/s.
+- **Verge assist.** Off the lane, the rig is pulled gently back towards the centre line
+  (up to 3.4 m/s, weaker at speed) instead of bogging down in the hedge. A mistake now costs
+  seconds, not the run.
+- **Road widened** 5.2 -> 6.0 half width, so a 4.8 m trailer has real room to correct in.
+- **Physics retune**: ENGINE 6.4 -> 8.0, coast-down 0.6 -> 0.26, surface drag eased. 0-50 km/h in
+  about three seconds now, and the rig rolls.
+- **Camera re-framed**: 22.5 m boom, 9.0 m up, aim point 27-36 m ahead and 1.2 m high. The whole rig
+  sits in the lower third with the lane owning the frame; FOV 54 -> 70 with speed and drift.
+- **First gate at 40 m** (was 150 m). Gates are now spread `0.05 + k*0.83/(n-1)` so the last one
+  still lands at 88%.
+- **Skid marks**: a pooled 200-instance InstancedMesh of ground quads, laid down by the rear wheels
+  while drifting / sliding / off road, shrink-faded out over 1.6 s. No per-frame allocation.
+- **Drift FX**: dust plumes off the locked wheels and straw torn off the sliding stack.
+- **HUD**: new `#gnxt` pill in the progress bar - `> GATE 43 m - LINE LEFT`, scaling up inside
+  60 m, turning green on ALL GATES CLEARED. Progress bar thickened and the panel widened.
+- **Floating score text** got a hard 4-way dark outline, so it reads over grass, sky and night.
+- **Landmark hedgerows** now use the lumpy shrub blob (`bushGeo` + vertex colours) instead of boxes.
+- **Dropped bales** are announced (`BALE ON THE ROAD - drive over it to reload`) and the recovery
+  glow was raised from 0.16 to a pulsing 0.42-0.70 with a scale throb.
+- Toast/menu text no longer promises a "gold patch" that never renders; it names the pylons.
+- Verified: 60 fps in headless, zero console errors on contract 1 and 8, a full autopilot run to a
+  win card, the fail card, and the night contract.
 
 ### Still weak (start the next round here)
-- **Still one route.** The 12 contracts share the same 850 m; only the contents and the gates
-  differ. A second track (or a reverse run from the barn back to the yard) is still the biggest gap.
-- **The flat "perfect line" paint patch on the dirt never renders** - it is occluded by something
-  in the transparent pass (a flat plane at any height under ~1 m disappears; the vertical pylons
-  do render). The pylons carry the signal, but the painted target should be fixed or deleted.
-- **Night sky is still muddy**: a brown/tan wash over the top of the frame and daylight-bright
-  distant hills against a black foreground. Probably the grade pass split-tone plus the far hill
-  rings not being darkened. Night is playable but the least attractive contract set.
-- **No new mode.** Still one delivery per contract. A gauntlet / endless-delivery mode with
-  escalating hazards (and the gates re-armed each lap) would give the "one more try" hook.
+- **Still one route.** Twelve contracts share the same 866 m. A second track or a return leg is
+  still the single biggest gap, and now that the driving feels good it is the most obvious one.
+- **No new mode.** Still one delivery per contract. A gauntlet/endless lap with escalating hazards
+  and the gates re-armed each lap would give the "one more try" hook.
+- **The painted perfect-line patch DOES render now** (white chevrons on the dirt between the
+  pylons - visible after the road was widened), but it is low contrast against the dirt and easy
+  to miss at 60 m. Make it brighter / add a glow ring.
+- **The trailer is not pulled back by the verge assist** - the tractor gets nudged onto the lane and
+  the trailer can be left sitting in the grass on a jackknife.
+- **Night is still muddy**: black sky with lens-scratch rain streaks, a daylight-bright green tree
+  against a navy field, and a blown-out white box (a lit prop) near the road edge.
+- **The road now reads a little wide and empty** at 12 m - it needs more ruts, patches, puddles or
+  stones down the middle so the extra width is not dead space.
 - **Trucks are dumb**: they always swerve the same way and never meet each other.
-- **Air physics is per-ramp only** - bumps still just clamp `car.hop`.
-- **Sound has never been heard by a human**; the new screech and gate cues are untested by ear.
-- **Perf is only verified in headless** (~60 fps there): 10k grass instances, the composer and
-  the new per-frame canopy cull loop are unmeasured on real hardware.
-- **Sheep penalty is still flat** (-250, no recovery) and cattle still vanish in ~3 s.
+- **Air physics is per-ramp only**; bumps still just clamp `car.hop`.
+- **Sound has never been heard by a human**; the screech, gate cues and new drift cues are untested.
+- **Perf is only verified in headless** (~60 fps there); the skid-mesh rewrite, 10k grass
+  instances and the composer are unmeasured on real hardware.
+- **No touch/mouse controls**; keyboard only, so it is unplayable on a tablet.
