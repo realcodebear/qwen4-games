@@ -1,13 +1,16 @@
 # EMBER WINDS — side-on balloon gauntlet
 
 Hold SPACE (or mouse / finger) = burner, S = vent ballast, R = restart, M = mute, ESC/P = pause.
-**TWENTY** paper-cut canyons PLUS an endless mode, **THE DRIFT**. Fly the stone, ride the thermals,
-scoop embers, thread the golden gates, dodge windmills / fire vents / wisps / carrion crows / kiln
-fireballs / dust devils / cinder rain / THE BACKDRAFT / **THE ARC** / **THE CRUSH**, grab the caged
-lanterns, and light the beacon. **Every canyon carries THREE BOUNTIES**; 3 stars + a letter rank +
-a best score per canyon, 6 balloon skins, endless best-distance record.
+**TWENTY** paper-cut canyons PLUS an endless mode, **THE DRIFT**, which is now a genuine
+**stream of legs** — each canyon that ends streams a new one in behind a wall of dust.
+Fly the stone, ride the thermals, scoop embers, thread the golden gates, dodge windmills /
+fire vents / wisps / carrion crows / kiln fireballs / dust devils / cinder rain / THE BACKDRAFT /
+**THE ARC** / **THE CRUSH**, grab the caged lanterns, and light the beacon. **Every canyon
+carries THREE BOUNTIES**; 3 stars + a letter rank + a best score per canyon, 6 balloon skins,
+endless best-distance record.
 `#all` unlocks everything, `#lvN` jumps to a canyon, `#autoN` runs the dev autopilot.
 `window.__eb` exposes startLevel / P / course / scene / world / st / AUTO for testing.
+Useful test line: `node shot.mjs games/balloon/index.html 3 "eval:[window.__eb.startLevel(0,true)]" wait:1500 "eval:[window.__eb.P.x=window.__eb.course.len-4]" wait:1500`
 
 ## Old rounds, summarised
 - **R1-R6** — unplayable demo -> a real game (flight model, camera, menus, juice, HUD, skins),
@@ -41,81 +44,80 @@ a best score per canyon, 6 balloon skins, endless best-distance record.
   envelope stops clipping to white, the sky got a four-zone value story, the grade pass does the
   composition, DAWN/DUSK are warm rock again, the golden gate is a real 3D object, embers are
   crystals, and Kelly green became teal-mint.
+- **R18** — NEW CONTENT: THE ARC (a sweeping lightning wall on a rail), THE CRUSH (a monolith
+  that slams on a beat), six new course beats, three new canyons (#18 ARC WEAVE, #19 THE CRUSH,
+  #20 THE LAST LIGHT) and the BACKDRAFT rebuilt as a real 46-unit WALL with a flame crest.
 
-## Round 18 (this round) — NEW CONTENT: two new hazards + three new canyons
+## Round 19 (this round) — ENDLESS DRIFT + the night/colour cleanup
 
 ### The 10 worst problems I saw when I started (screenshotted first, judged harshly)
-1. **THE BACKDRAFT is a COLUMN, not a WALL.** Flagged in R13, R16 and R17 and still true: the
-   "wall" was a 17-unit plane textured with the vent gradient, which fades to nothing at its left
-   and right edges — so it rendered as a 4-unit orange stripe at the frame edge. A hazard that is
-   the whole level was the least visible thing in the game.
-2. **THE DRIFT is not endless** (1150 m, generated once) and has no bounties. R17's top complaint.
-3. **No campaign finale.** THE LAST ASCENT (#15) claimed to be the end and eleven more canyons
-   shipped after it. There is no crescendo level.
-4. **Every hazard is static or rotating.** Pillars hang, rocks bob, mills spin — nothing MOVES
-   through the corridor and nothing SLAMS. The dodge vocabulary is one verb deep.
-5. **The monolith/hazard palette has no cool colour.** The whole game is terracotta + gold; the
-   only blue is sky. A cold hazard would separate instantly.
-6. **The upper-middle of the frame is a large empty sky field** in the low-flying and night shots.
-7. **The trees are brown lollipops** and the pebbles are grey dots — untouched since R7.
-8. **The autopilot wins most canyons with 3 hearts** (it won #1 at 37.4 s, S rank, untouched), so
-   there is no difficulty data and no idea where the curve actually lands for a human.
-9. **Bounties are hand-authored, not level-aware**, and the ember bounty can print a stale count.
-10. **~140 lines of dead `if(false&&idx===N)` legacy layout code** are still in the file.
+1. **THE DRIFT is not endless** — flagged in R17, R18 and R19 briefs. 1150 m, generated once,
+   then the run ends. Three rounds of the same complaint.
+2. **A 20-unit bright blue CONE sat across the right of the frame** on #18. THE ARC's low
+   obsidian node was written into its InstancedMesh WITHOUT composing a matrix, so it inherited
+   the halo's transform. The most expensive-looking bug in the game was in the flagship hazard.
+3. **THE ARC's bolt was a thin white squiggle** beside a fat violet spine, with no tell before
+   the hot segment reached your altitude.
+4. **Night and dusk were lavender plastic.** The mid and far mesa albedo carried 22-24% cool
+   violet, and the near skirt layers were multiplied by `nightK = 2.3` — i.e. the background
+   rock got BRIGHTER after dark than in daylight, brighter than anything the player can touch.
+5. **The trees were brown lollipops** and the pebbles grey dots (R7 complaint, still true).
+6. **The top half of the frame was empty gradient** in every low-flying shot.
+7. **The drift's hazard pool reset every 190 m from the beginner end**, so the back half of a
+   long run repeated canyons 1-4's vocabulary; no arcs, no crushes, no escalation past 1150 m.
+8. **The drift had no bounties, no legs and no milestones** — pure distance, nothing paying out
+   except the ember combo.
+9. **The drift HUD lied about progress**: the bar showed `P.x % 190 / 190` and the label counted
+   local metres, so distance and the bar disagreed.
+10. **~140 lines of dead `if(false&&idx===N)` legacy layout code** still in the file (R18 #10).
 
 ### What changed
-- **NEW HAZARD — THE ARC (c.arcs).** A hot segment of living lightning strung between two floating
-  obsidian nodes, riding a dark spine up and down the whole corridor on a sine. It is a MOVING
-  wall, not a static one: you read the sweep and be above or below it. Built from a new procedural
-  `boltTexture()` (three nested jagged bolts: white core, cyan mid, violet bloom) on an instanced
-  additive plane, a violet bleed strip, a dark rail box and two cone nodes. Crackle sparks come off
-  it wherever it is on screen; a near miss pays heat and pops "ARC! +HEAT" exactly like a mill
-  blade. Cool violet-white — the only cold colour in the game, so it separates instantly.
-- **NEW HAZARD — THE CRUSH (c.crushes).** A dark monolith on a chain that docks as a stalactite
-  under the deck, telegraphs with a burning ring on the valley floor and dust, SLAMS to
-  ground+9 in 0.6 s (camera shake, hit-stop, a dust and ember burst on impact), holds, then is
-  winched back up. You dive under it. It is deliberately DARK with a hot amber striking edge, so
-  the danger line is the only thing the eye reads at speed. **It never fully retracts** — the first
-  pass had it hidden in the deck 79% of the time, which means the player never sees the obstacle.
-- **SIX NEW COURSE BEATS** — `arcw`, `arcgate` (an arc with a golden gate on the low road under
-  it), `arcfield` (two arcs, anti-phase, a weave), `crushb`, `crushmill` (a monolith under a
-  windmill: two rhythms at once), `crushrun` (a gauntlet of three slabs).
-- **THREE NEW CANYONS (now twenty).**
-  - **#18 THE ARC WEAVE** (night) — hand-authored opening: a slow wide arc at 78 m so the sweep is
-    readable before it ever matters, then a gate under one, then two out of phase. Then the beat
-    mixer takes over.
-  - **#19 THE CRUSH** (storm) — the same teaching shape with monoliths at 80 / 130 / 206 / 232 m,
-    a windmill in the middle and an AEGIS lantern after the gauntlet.
-  - **#20 THE LAST LIGHT** (dusk, 620 m) — the real finale: arcs, slabs, cinders, kilns, flocks,
-    devils and wisps, and `chaseFrom` at 60% so **the BACKDRAFT wakes up on the last leg**.
-- **THE BACKDRAFT IS A WALL NOW.** New `fireWallTexture()`: 150 seamless turbulent blobs (dark
-  marble, hot orange, white cores) plus soft rising streaks, tiled 2.2x2 on a **46-unit** plane,
-  with a 52-unit smoke backing. Added a **22-instance ragged CREST** of flickering flame tongues
-  along the leading edge and a **scorched ground bar**, plus embers rolling along the floor
-  AHEAD of the front as a telegraph. It now fills the left third of the frame instead of edging
-  in as a stripe. (A 150-unit "back" layer was tried and deleted — it put two hard vertical edges
-  across the middle of the frame.)
+- **THE DRIFT IS NOW ENDLESS.** `buildDriftCourse(legNo)` generates one 1150 m canyon per leg,
+  seeded from the leg number. Crossing the end calls `nextDriftLeg()`: the carried distance is
+  banked into `P.legOff`, a new course is built and the world streams in behind a dust flash,
+  hit-stop and shake, the toast names the family that joined (`LEG 3 · THE ARC`), and the wind
+  is faster. Scored distance is `driftTotal() = P.legOff + P.x` everywhere it matters (HUD,
+  win panel, `driftSave`). Escalation per leg: the pool index starts 3 families further along,
+  `k` difficulty starts +0.18 per leg, `chaseFrom` walks back to 240 m, and **legs 3+ contain
+  arcs and crushes** (new drift beats `arcw`, `arcgate`, `arcfield`, `crushb`, `crushmill`).
+  Sub-legs every 190 m now pay +120 and a chime ("THE WIND RISES"). The HUD bar shows progress
+  through the current leg and the label shows total metres + the leg number.
+- **THE ARC node bug fixed** (problem 2) and the hazard made to look as dangerous as it is:
+  the bolt core is wider and taller, and its halo BUILDS as the hot segment closes on the
+  balloon's altitude — the charge tell it never had.
+- **The night/dusk colour reset**: mid and far mesa albedo are far darker and barely cool at
+  night (`nightK` is now 0.62 at night and 0.80 at dusk instead of 2.3). The sky's saturated
+  magenta middle stop is desaturated toward the valley haze in proportion to how purple it is,
+  so dusk/dawn/amber keep a violet hint without the bubblegum wash.
+- **A second, higher cirrus band** (22 extra wide, thin additive wisps above the cloud deck) so
+  the upper half of the frame has something to travel over. (Cirrus painted INTO the sky texture
+  was tried first and deleted immediately — on a 16-px-wide canvas it rendered as hard
+  horizontal scanlines.)
+- **Vegetation and stones**: the canopy is pulled toward the theme's dry-grass green with
+  per-tree hue/value jitter, and the pebble field is four sizes of jittered, half-buried slab
+  with per-stone colour variation instead of 70 identical grey dots.
 
 ### Verified this round
-Start screen, level select (now "THE TWENTY CANYONS", STARS 0/60), MEADOW DAWN (regression,
-unchanged), #18 at three points, #19 at four points, #20, THE BACKDRAFT, and a full autopilot win
-of #1. **Zero console errors on every run.**
+Start screen, level select, MEADOW DAWN, NIGHTFALL (#7), #18 THE ARC WEAVE at three points,
+#19 THE CRUSH, and a full drift leg transition (leg 1 -> leg 2 with the toast, HUD and counter
+all correct). **Zero console errors on every run.**
 
 ### Still weak (start the next round here — be blunt)
-- **THE ARC's bolt is too small for how dangerous it is.** The lethal segment is `seg` tall but the
-  visual plane is only `seg*1.35` and the whole rig sits at z=+1, so at speed it reads as a thin
-  white squiggle next to a big violet spine. It wants a taller, brighter core and a visible
-  "charge" tell before the segment arrives at your altitude.
-- **THE CRUSH's monolith is a stretched box.** The box UVs smear the stone texture into wavy
-  bands, and the ink outline shows as two dark vertical bars flanking it. It needs the same
-  eroded, world-unit-UV geometry the pillars get (build one per crush, there are only 4-6).
-- **THE DRIFT is still not endless** and still has no bounties — R17's #1 complaint, untouched.
-- **No difficulty tuning.** The dev autopilot cannot dodge the new hazards, so `#autoN` now LOSES
-  #18/#19/#20 by design. Nobody has measured where the human curve lands.
-- **A bright blue-violet wedge appears in the night/dusk frames** (background hill layer, z=-28,
-  brighter than the sunlit rock in front of it). Pre-existing, still the ugliest background thing.
-- **The trees are still brown lollipops** and the pebbles grey dots.
-- **The upper-middle of the frame is still empty sky** in low flight.
-- **Bounties are still hand-authored, not level-aware.**
-- **No music variation**, and nothing musical for THE ARC or THE CRUSH.
-- **~140 lines of dead `if(false&&idx===N)` legacy layout code** are still in the file.
+- **THE CRUSH's monolith is still a stretched box** with smeared UVs and a two-bar ink outline
+  (R18's #2, untouched — it needs the eroded world-unit geometry the pillars get).
+- **The dead `if(false&&idx===N)` block is still in the file** (this round ran out of time; the
+  deletion is lines 1745-1885 of `buildCourse`, nothing reads them).
+- **No difficulty data.** The autopilot cannot dodge arcs or crushes, so `#autoN` loses #18-20
+  by design; nobody has measured where the human curve lands, and the drift leg ramp is a guess.
+- **The drift still has no bounties** — it pays distance, sub-leg chimes and ember combos, but
+  there is no "reach 2 km", "thread 10 gates in one leg" style objective and no star rating.
+- **The upper-middle of the frame is still fairly empty** in the warm canyons; the new cirrus
+  helps but only reads at dusk/night, where it is dim.
+- **Bounties are still hand-authored** — the third slot rotates by level index rather than by
+  what the canyon actually contains (an arc canyon should ask for something arc-shaped).
+- **No music variation**, and nothing musical for THE ARC or THE CRUSH; the leg transition has
+  a whoosh but no motif.
+- **The ground is a single texture over the whole corridor** — at 1150 m+ it repeats visibly in
+  the drift, which will read worse as the legs go on.
+- **The dust transition is a flat white flash.** It hides the world swap but it is not yet a
+  sand-wall you fly through; a scrolling dust sheet would sell it.

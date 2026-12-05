@@ -654,8 +654,16 @@ function skyTexture(theme){
   // rose break and a narrow amber line right on the horizon — plus a broad warm
   // bloom painted over the bottom so the light has a source instead of being a
   // uniform wash. This is what gives the frame a top-to-bottom value story.
-  const ST = [[0,T.sky[0]],[0.26,T.sky[0]],[0.44,mix(T.sky[0],T.sky[1],0.72)],[0.62,T.sky[1]],
-              [0.76,mix(T.sky[1],T.sky[2],0.62)],[0.88,T.sky[2]],[0.965,T.sky[3]],[1,mix(T.sky[3],'#fff4d8',0.5)]];
+  /* ROUND 19: the mid sky was the single biggest area on screen and in four of the
+     six themes it was a saturated magenta-violet (dusk #63306a, dawn #5a3560) — a
+     cold plastic band with nothing in it. It is desaturated toward the valley haze
+     in proportion to how purple it already is, so the warm canyons keep a violet
+     hint while the frame stops reading as bubblegum behind terracotta rock. */
+  const midC = C(T.sky[1]), _h = {h:0,s:0,l:0}; midC.getHSL(_h);
+  const midDust = midC.clone().lerp(C('#8a6266'), 0.42*clamp((_h.s-0.30)/0.60, 0, 1));
+  const midHex = '#'+midDust.getHexString();
+  const ST = [[0,T.sky[0]],[0.26,T.sky[0]],[0.44,mix(T.sky[0],midHex,0.72)],[0.62,midHex],
+              [0.76,mix(midHex,T.sky[2],0.62)],[0.88,T.sky[2]],[0.965,T.sky[3]],[1,mix(T.sky[3],'#fff4d8',0.5)]];
   for(const s of ST) g.addColorStop(s[0], s[1]);
   x.fillStyle=g; x.fillRect(0,0,16,H);
   // the warm bloom: strongest low and slightly left of centre, where the sun sits
@@ -1898,15 +1906,22 @@ function buildCourse(idx){
    One long course built from the WHOLE hazard vocabulary, generated in legs.
    Every leg adds a hazard family and the wind picks up, so the run gets harder
    the further you get. No beacon, no par: the goal is distance and score.     */
-const DRIFT_LEGS = ['dusk','amber','storm','warm','night','dawn'];
-function buildDriftCourse(){
+/* ROUND 19: the drift is now a STREAM OF LEGS, not one long course. Each leg is
+   generated when the previous one runs out, seeded from the leg number, and gets
+   harder: the hazard pool starts further along the ramp, the wind is faster, the
+   backdraft returns sooner and from leg 3 on, ARCS and CRUSHES join the mix.
+   Distance is legOffset + P.x, so the run really is endless.                    */
+const DRIFT_LEGS = ['the old vocabulary','amber columns','windmills and vents','carrion flocks',
+  'kilns and dust devils','THE BACKDRAFT','cinder rain','THE ARC','THE CRUSH','everything at once'];
+function buildDriftCourse(legNo){
+  legNo = legNo|0;
   const L = ENDLESS;
   const c = {idx:-1, len:L.len, speed:L.speed, ceiling:L.ceiling, par:0, need:0, theme:L.theme, amp:L.amp,
-    endless:true, seed:41.3, boxes:[], circles:[], zones:[], embers:[], storms:[], checkpoints:[], decor:[],
-    geysers:[], rotors:[], hoops:[], wisps:[], crows:[], kilns:[], shots:[], devils:[],
-    charms:[], rains:[], arcs:[], crushes:[], chase:false};
+    endless:true, seed:41.3 + legNo*17.13, legNo, boxes:[], circles:[], zones:[], embers:[], storms:[],
+    checkpoints:[], decor:[], geysers:[], rotors:[], hoops:[], wisps:[], crows:[], kilns:[], shots:[],
+    devils:[], charms:[], rains:[], arcs:[], crushes:[], chase:false};
   GC = c;
-  const R = rnd(777);
+  const R = rnd(777 + legNo*911);
   const box = (x,y,hw,hh)=>c.boxes.push({x,y,hw,hh});
   const gpillar = (x,hw,top)=>{ const g=groundY(x);
     if(c.ceiling-top < 6) top = c.ceiling-6; if(top-g < 4) return;
@@ -1935,6 +1950,12 @@ function buildDriftCourse(){
   const charm = (x,y,kind)=>c.charms.push({x,y:clamp(y,groundY(x)+6.5,c.ceiling-5.5),
     kind:kind||'aegis',taken:false,ph:R()*6.28});
   const rain = (x0,x1,rate)=>c.rains.push({x0,x1,rate:rate||0.32,acc:R()*0.3});
+  const arc = (x,seg,spd)=>{ const lo=groundY(x)+5.2, hi=c.ceiling-4.2;
+    c.arcs.push({x, y0:lo, y1:hi, seg:seg||(6.0+R()*2.0), spd:spd||(0.5+R()*0.35), ph:R()*6.28,
+      y:(lo+hi)*0.5, hot:1, warn:0}); };
+  const crush = (x,per,low)=>{ const g=groundY(x);
+    c.crushes.push({x, hw:2.1+R()*0.5, per:per||(3.4+R()*1.4), ph:R()*(per||3.4),
+      bot:c.ceiling, lowY:Math.max(g+6.8, low==null?g+9.0:low), u:0, slam:0, warn:0}); };
   const mid = c.ceiling*0.5;
   for(let i=0;i<c.len;i+=88) c.checkpoints.push(20+i);
   emb(22, mid); emb(36, mid+3);
@@ -1947,13 +1968,16 @@ function buildDriftCourse(){
     ['kiln','devilb','gust','spire'],
     ['kilngate','highflock','vent','twins','storm','mill'],
     ['cinders','kiln','devilb','mill','gate'],
-    ['cinderarch','kilngate','flock','vent','twins','mill']
+    ['cinderarch','kilngate','flock','vent','twins','mill'],
+    ['arcw','kilngate','cinderarch','devilb','mill'],
+    ['crushb','arcgate','kiln','storm','vent'],
+    ['arcfield','crushmill','cinders','kilngate','devilb','arcgate']
   ];
   const LEGLEN = 190;
   let leg = 0;
   for(let x=64; x<c.len-70; ){
-    const k = clamp((x-64)/(c.len-200), 0, 1);
-    leg = Math.min(POOL.length-1, Math.floor(x/LEGLEN));
+    const k = clamp((x-64)/(c.len-200) + legNo*0.18, 0, 1);
+    leg = Math.min(POOL.length-1, Math.floor(x/LEGLEN) + legNo*3);
     const pool = POOL[leg];
     const kind = pool[Math.floor(R()*pool.length)];
     const step = 24 - k*7;
@@ -1983,11 +2007,17 @@ function buildDriftCourse(){
     else if(kind==='cinders'){ rain(x-8,x+30,0.32); emb(x+12,groundY(x)+8); }
     else if(kind==='cinderarch'){ rain(x-8,x+28,0.34); const cy=c.ceiling-9.5;
       hang(x+12,2.4,cy+4.4); gpillar(x+12,2.4,cy-4.4); emb(x+12,cy); }
+    else if(kind==='arcw'){ arc(x, 6.2+k*1.4, 0.42+k*0.2); emb(x+7, mid+(R()-0.5)*10); }
+    else if(kind==='arcgate'){ arc(x, 6.4, 0.46+k*0.2); hoop(x, groundY(x)+7.5, 3.2); emb(x, groundY(x)+7.5); }
+    else if(kind==='arcfield'){ arc(x, 6.0, 0.5+k*0.2); arc(x+15, 6.0, -(0.5+k*0.2)); emb(x+7.5, mid); }
+    else if(kind==='crushb'){ crush(x, 3.2+R()*1.0-k*0.6); emb(x+11, groundY(x)+8.5); }
+    else if(kind==='crushmill'){ crush(x, 3.4+R()*0.8); rotor(x+15, 6.2, 1.05+k*0.4, 2);
+      hoop(x+15, groundY(x)+7, 3.1); emb(x+15, groundY(x)+7); }
     x += step*(0.85+R()*0.32);
   }
   // the drift gets a lantern every 300 m and the backdraft wakes at 620 m
   for(let x=170; x<c.len-90; x+=300) charm(x, mid+(R()-0.5)*8, R()<0.45?'mends':'aegis');
-  c.chaseFrom = 620;
+  c.chaseFrom = legNo===0 ? 620 : Math.max(240, 620 - legNo*120);
   c.embers.push({x:22,y:mid,taken:false,ph:R()*6.28});
   c.embers.sort((a,b)=>a.x-b.x);
   c.embers.forEach(e=>{ e.y = clamp(e.y, 7.5, c.ceiling-4.5); });
@@ -2156,18 +2186,28 @@ function buildWorld(idx, ext){
     // rig only; the rock stays a warm dust-ochre that merely cools in its crevices.
     const coolC = new THREE.Color(0x5f6486);       // slate, for the shadow faces
     const dustC = new THREE.Color(0x9a7458);       // warm valley haze
-    const midCol = stoneTint(T).multiplyScalar(course.theme==='night'?0.60:0.62)
-      .lerp(dustC, 0.26).lerp(coolC, 0.22).lerp(fogC, 0.08);
+    // ROUND 19: at night the cool accent in the MID albedo, multiplied by the blue
+    // fill rig, turned the whole back wall into bright lavender plastic — brighter
+    // than anything the player can touch. Night rock is now much darker and barely
+    // cool at all; the blue lives in the shadows, not in the paint.
+    const ISN = course.theme==='night', ISD = course.theme==='dusk';
+    const midCol = stoneTint(T).multiplyScalar(ISN?0.34:(ISD?0.52:0.62))
+      .lerp(dustC, ISN?0.16:0.26).lerp(coolC, ISN?0.09:0.22).lerp(fogC, ISN?0.05:0.08);
     // ROUND 17: the far range the deleted lavender plane used to fake. Real
     // silhouettes, very tall, washed almost entirely into the valley haze so the
     // canyon reads as closing behind the mid plateaus instead of ending in a slab.
-    const farCol = stoneTint(T).multiplyScalar(course.theme==='night'?0.62:0.62)
-      .lerp(fogC, 0.58).lerp(coolC, 0.24);
+    const farCol = stoneTint(T).multiplyScalar(ISN?0.40:0.62)
+      .lerp(fogC, ISN?0.46:0.58).lerp(coolC, ISN?0.10:0.24);
     mkMesas(30, -112, 0.42, 20, 52, 20, 44, farCol, idx*23+7);
     mkMesas(40, -62, 0.64, 15, 38, 11, 26, midCol, idx*29+3);
     // near layer: low dark shoulders that cross the bottom of the corridor and give
     // the balloon something to silhouette against without eating the sky
-    const nightK = course.theme==='night' ? 2.3 : 1;
+    // ROUND 19: this boost made the NEAR shoulder and skirt layers 2.3x BRIGHTER at
+    // night than in daylight. Because their albedo is cool-tinted, the result was a
+    // bright blue-violet wedge sitting behind the flight lane — brighter than the
+    // sunlit rock in front of it, the ugliest thing in the night frames. The near
+    // rock now only ever goes DARKER after dusk; the cool comes from the light rig.
+    const nightK = course.theme==='night' ? 0.62 : (course.theme==='dusk' ? 0.80 : 1);
     // round 11: the near shoulder layer used to stand at z=-24 with crests up to
     // y=19 — inside the flight lane and the same size on screen as the lethal
     // stone. Players could not tell background rock from deadly rock, which is
@@ -2269,7 +2309,10 @@ function buildWorld(idx, ext){
   // stick. Every tree is now a leaning trunk plus four overlapping lobes at different
   // heights and radii (a wind-shaped canopy), with per-instance colour variation so a
   // stand of them is not one flat mass of green.
-  const leafCol = new THREE.Color('#877743').lerp(new THREE.Color(T.hills[1]), 0.05).multiplyScalar(0.52);
+  // ROUND 19: the canopy was the same value as the rock it stood on, so every tree
+  // read as a brown lump. It is now pulled toward the theme's dry grass green and
+  // given per-tree hue/value jitter, so a stand has depth instead of one mass.
+  const leafCol = new THREE.Color('#8d8b47').lerp(new THREE.Color(T.grass), 0.34).multiplyScalar(0.66);
   const crownGeo = new THREE.IcosahedronGeometry(1.55, 1);
   const crownMat = new THREE.MeshStandardMaterial({color:0xffffff, roughness:1, flatShading:true});
   const trunkGeo = new THREE.CylinderGeometry(0.26, 0.66, 2.9, 6);
@@ -2293,7 +2336,8 @@ function buildWorld(idx, ext){
     const g = groundSurf(x, z), s = 0.72+R2()*0.78, lean = (R2()-0.5)*0.55;
     pv.set(x, g+1.45*s, z); sc.set(s,s*0.86,s); q.setFromAxisAngle(_ax, lean);
     m4.compose(pv,q,sc); trunks.setMatrixAt(i,m4);
-    _cc.copy(leafCol).multiplyScalar(0.78 + R2()*0.5);
+    _cc.copy(leafCol).multiplyScalar(0.78 + R2()*0.5)
+      .offsetHSL((R2()-0.5)*0.05, (R2()-0.5)*0.16, (R2()-0.30)*0.10);
     for(let j=0;j<LOBE;j++){
       const L = LOBES[j];
       pv.set(x + (L[0]+lean*1.4)*s, g + (3.05 + L[1])*s, z + L[2]*s);
@@ -2332,15 +2376,23 @@ function buildWorld(idx, ext){
     const rockMat = new THREE.MeshStandardMaterial({color:new THREE.Color(T.hills[1]).lerp(new THREE.Color('#c6bcae'),0.55),
       roughness:1, flatShading:true});
     const NR = 70;
+    // ROUND 19: one grey dodecahedron per pebble was a field of identical dots.
+    // They are now squashed slabs of four sizes with per-stone colour jitter, from
+    // pale chalk dust to dark desert varnish, and a few are half buried.
     const rocks = new THREE.InstancedMesh(rockGeo, rockMat, NR);
+    const _rc = new THREE.Color();
     for(let i=0;i<NR;i++){
       const x = -20 + R2()*(course.len+60), z = -40 + R2()*30;
-      const s = 0.22 + R2()*0.42;
-      pv.set(x, groundSurf(x, z) + s*0.4, z);
-      sc.set(s*1.3, s*0.8, s);
+      const big = R2()<0.16;
+      const s = (big ? 0.55+R2()*0.7 : 0.20 + R2()*0.34);
+      pv.set(x, groundSurf(x, z) + s*(big?0.24:0.4), z);
+      sc.set(s*(1.1+R2()*0.9), s*(0.55+R2()*0.5), s*(0.9+R2()*0.6));
       q.setFromAxisAngle(_ax, R2()*6.28);
       m4.compose(pv,q,sc); rocks.setMatrixAt(i,m4);
+      _rc.setRGB(1,1,1).multiplyScalar(0.62 + R2()*0.62).offsetHSL((R2()-0.5)*0.05, (R2()-0.5)*0.10, 0);
+      rocks.setColorAt(i, _rc);
     }
+    if(rocks.instanceColor) rocks.instanceColor.needsUpdate = true;
     rocks.instanceMatrix.needsUpdate = true; rocks.castShadow=true; rocks.receiveShadow=true;
     world.add(rocks);
   }
@@ -2469,10 +2521,15 @@ function buildWorld(idx, ext){
     // than white blobs stuck on the sky.
     const cl = new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),
       new THREE.MeshBasicMaterial({map:TEX.puff, color:new THREE.Color(T.hills[2]).lerp(new THREE.Color('#ffcf9a'),0.62),
-        transparent:true, opacity:0.26, depthWrite:false, fog:false, blending:THREE.AdditiveBlending}), 30);
-    for(let i=0;i<30;i++){
-      const w = 26+R2()*54, h = w*(0.18+R2()*0.16);
-      pv.set(-60 + R2()*(course.len+180), course.ceiling*0.62 + R2()*course.ceiling*0.55, -120 - R2()*90);
+        transparent:true, opacity:0.24, depthWrite:false, fog:false, blending:THREE.AdditiveBlending}), 52);
+    // ROUND 19: the top half of the frame was empty gradient. A second, higher and
+    // much wider band of cirrus sits above the cloud deck so there is something to
+    // travel over up there — thin, stretched, and lit from the sun side.
+    for(let i=0;i<52;i++){
+      const hi = i>=30;
+      const w = hi ? (70+R2()*120) : (26+R2()*54), h = w*(hi ? (0.055+R2()*0.05) : (0.18+R2()*0.16));
+      pv.set(-60 + R2()*(course.len+180),
+        course.ceiling*(hi ? (1.15+R2()*0.85) : (0.62+R2()*0.55)), -120 - R2()*90);
       sc.set(w,h,1); q.identity(); m4.compose(pv,q,sc); cl.setMatrixAt(i,m4);
     }
     cl.instanceMatrix.needsUpdate = true; cl.userData.sky = true; cl.renderOrder = -19; world.add(cl);
@@ -3354,6 +3411,43 @@ function toast(msg, col){
 function unlocked(i){ return ALL || i===0 || (save.stars[i-1]||0)>0; }
 
 let mode = 'canyon';           // 'canyon' | 'drift'
+/* ================= ROUND 19: THE DRIFT IS ENDLESS =================
+   Crossing the end of a drift course used to end the run. It is now a DOOR:
+   the whole canyon streams in behind a wall of dust, the wind picks up, a new
+   hazard family joins and the distance counter never resets. Distance the game
+   scores is (P.legOff + P.x) — everything else keeps working in local metres. */
+function driftTotal(){ return (P.legOff||0) + P.x; }
+function nextDriftLeg(){
+  const carried = driftTotal();
+  const legNo = (P.driftLeg|0) + 1;
+  const c = buildDriftCourse(legNo);
+  const keepHearts = P.hearts, keepScore = Math.round(P.score||0), keepEmb = P.emb;
+  P.legOff = carried; P.driftLeg = legNo;
+  course = c; GC = c;
+  buildWorld(levelIdx, c);
+  P.x = 10; P.y = clamp(groundY(10)+9.5, 8, c.ceiling-6); P.vy = 1.2; P.inv = 1.6; P.grace = 2.2;
+  P.hearts = keepHearts; P.score = keepScore; P.emb = keepEmb;
+  P.heat = Math.max(P.heat, 0.75); P.wallX = -60; P.shield = 0;
+  course.chaseSaid = false; course.rainSaid = false;
+  for(const h of course.hoops){ h.taken = false; h.done = false; }
+  for(const ch of course.charms){ ch.taken = false; if(ch.mesh) ch.mesh.grp.visible = true; }
+  if(course.cinders) for(const s of course.cinders) s.life = 0;
+  if(course.pools) for(const p of course.pools) p.life = 0;
+  if(course.wall) course.wall.grp.position.x = -60;
+  shieldMesh.visible = false;
+  pAdd.clear(); pSoft.clear();
+  for(const R of RINGS) R.m.visible = false;
+  for(const s of shards) s.life = 0;
+  camX = P.x + 14; camDist = 46; hitStop = 0;
+  // the door: a wall of dust rolls through, the world swaps behind it
+  addShake(0.9); flashScreen(0.85); hitStopNow(0.09);
+  elBdEdge.style.opacity = '0';
+  AU.tone(120, 0.7, 'sawtooth', 0.10, 60); AU.tone(320, 0.5, 'triangle', 0.07, 140);
+  const nm = DRIFT_LEGS[Math.min(DRIFT_LEGS.length-1, legNo + 1)];
+  toast('LEG ' + (legNo+1) + ' · ' + nm.toUpperCase(), '#ffd9a0');
+  setTimeout(()=>toast(Math.round(carried) + ' m AND COUNTING', '#8ff0d8'), 1300);
+  buildBarTicks(); syncHUD();
+}
 function startLevel(i, endless){
   mode = endless ? 'drift' : 'canyon';
   levelIdx = clamp(i,0,LEVELS.length-1);
@@ -3365,7 +3459,7 @@ function startLevel(i, endless){
   for(const h of course.hoops){ h.taken = false; h.done = false; }
   elGates.classList.toggle('hide', course.hoops.length===0);
   P.heat = 1; P.cold = false; P.lift = 0; P.auto = 0; P.grace = 5.0; P.pop = 0; P.popping = false; P.sq = 1; P.tilt = 0;
-  P.leg = 0; P.driftRec = null; P.lastHit = null;
+  P.leg = 0; P.driftRec = null; P.lastHit = null; P.legOff = 0; P.driftLeg = 0;
   /* ---- round 14 trackers that the bounties read ---- */
   P.nearMisses = 0; P.maxCombo = 0; P.hits = 0; P.minGap = null; P.charmsGot = 0; P.rainHits = 0;
   P.skim = 0; P.wallT = 0;
@@ -3480,10 +3574,10 @@ function syncHUD(){
   elTimer.textContent = time.toFixed(1)+'s';
   elTimer.classList.toggle('late', mode!=='drift' && time > LEVELS[levelIdx].par);
   if(mode==='drift'){
-    const leg = Math.min(6, Math.floor(P.x/190)+1);
-    elBarLbl.textContent = 'LEG ' + leg + ' · ' + Math.round(P.x) + ' m FLOWN · BEST ' + Math.round(driftBest()) + ' m';
+    elBarLbl.textContent = 'LEG ' + ((P.driftLeg|0)+1) + ' · ' + Math.round(driftTotal()) +
+      ' m FLOWN · BEST ' + Math.round(driftBest()) + ' m';
   } else elBarLbl.textContent = 'FLIGHT PATH · ' + Math.max(0, Math.round(course.len - P.x)) + ' m TO THE BEACON';
-  const pc = mode==='drift' ? (P.x%190)/190*100 : clamp(P.x/course.len*100,0,100);
+  const pc = mode==='drift' ? (P.x/course.len*100) : clamp(P.x/course.len*100,0,100);
   elBar.style.width = pc.toFixed(1)+'%';
   elBarMark.style.left = pc.toFixed(1)+'%';
   [...elBarWrap.querySelectorAll('.tick')].forEach(t=> t.classList.toggle('on', +t.dataset.x <= P.x));
@@ -3672,10 +3766,11 @@ function winLevel(){
   const s = starsFor(), L = LEVELS[levelIdx];
   if(mode==='drift'){
     // no canyon is written: the run is scored on distance alone
-    P.score = (P.score||0) + 1500 + Math.round(P.x*3) + P.hearts*220;
+    const dist = driftTotal();
+    P.score = (P.score||0) + 1500 + Math.round(dist*3) + P.hearts*220;
     P.rank = rankFor(P.score);
-    const rec = driftSave(P.x, P.score);
-    P.driftRec = rec; P.newHi = Math.round(P.x) >= (rec.best||0);
+    const rec = driftSave(dist, P.score);
+    P.driftRec = rec; P.newHi = Math.round(dist) >= (rec.best||0);
     AU.win(); flashScreen(0.6); addShake(1.0);
     toast('THE HORIZON', '#ffe0a0');
     const c2 = course.beacon, by2 = groundY(course.len) + c2.ring.position.y;
@@ -3727,7 +3822,7 @@ function winLevel(){
 function failLevel(){
   state='lost';
   slowT = 0.7;
-  if(mode==='drift'){ driftSave(P.x, P.score||0); P.driftRec = driftRec(); }
+  if(mode==='drift'){ driftSave(driftTotal(), P.score||0); P.driftRec = driftRec(); }
   AU.fail();
   setTimeout(()=>showEnd(false, 0), 500);
 }
@@ -3795,7 +3890,7 @@ function showEnd(won, s){
 /* ---- THE DRIFT result panel: distance, score, personal best ---- */
 function showDriftEnd(won, s){
   const rec = P.driftRec || driftRec();
-  const dist = Math.round(P.x);
+  const dist = Math.round(driftTotal());
   $('endtitle').textContent = won ? 'THE HORIZON' : 'THE DRIFT ENDS';
   $('endtitle').style.color = won ? '#ffe0a0' : '#ff9b8a';
   const st = $('endstars').children;
@@ -4141,14 +4236,17 @@ function update(dt){
     if(P.grace>0) P.grace -= dt;
     /* ---- THE DRIFT: the wind rises every leg, and distance pays ---- */
     if(mode==='drift'){
-      c.speed = ENDLESS.speed + Math.min(4.6, P.x/230);
+      const tot = driftTotal();
+      c.speed = ENDLESS.speed + Math.min(3.2, P.x/230) + Math.min(2.4, (P.driftLeg|0)*0.55);
       P.score = (P.score||0) + c.speed*dt*1.4;
-      const leg = Math.min(DRIFT_LEGS.length-1, Math.floor(P.x/190));
+      // a sub-leg chime every 190 m inside the canyon, so the run keeps paying out
+      const leg = Math.floor(P.x/190);
       if(leg !== (P.leg|0)){
         P.leg = leg;
         if(leg>0){
-          toast('LEG '+(leg+1)+' · '+DRIFT_LEGS[leg], '#ffd9a0');
+          toast(Math.round(tot) + ' m · THE WIND RISES', '#ffd9a0');
           AU.tone(520,0.5,'triangle',0.12,780); ring(P.x, P.y, '#ffd257', 1, 5.0, 0.5);
+          addScore(120);
         }
       }
     }
@@ -4404,8 +4502,9 @@ function update(dt){
       }
     }
     tickBounty();
-    // goal — reaching the beacon always wins (no dead ends); embers earn the extra stars
-    if(P.x >= c.len) winLevel();
+    // goal — reaching the beacon always wins (no dead ends); embers earn the extra stars.
+    // In THE DRIFT the end of a course is a DOOR, not a wall: a new canyon streams in.
+    if(P.x >= c.len){ if(mode==='drift') nextDriftLeg(); else winLevel(); }
   }
 
   /* ---- sound bed: wind answers the flight, the drone follows the danger ---- */
@@ -4677,13 +4776,22 @@ function hazardTick(dt, t, live){
       const fl = 0.82 + Math.sin(t*27 + a.ph)*0.13 + Math.sin(t*61 + a.ph*2)*0.06;
       const seg = a.seg * (0.86 + fl*0.16);
       _pv2.set(a.x + Math.sin(t*19+a.ph)*0.16, a.y, 1.0);
-      _sc.set(6.6*fl, seg*1.35, 1); _qq.identity(); _m4.compose(_pv2,_qq,_sc);
+      // ROUND 19: the bolt was a thin white squiggle next to a fat violet spine —
+      // the most dangerous thing in the game was the least readable. The core is
+      // wider and taller, and the halo BUILDS as the hot segment closes on the
+      // balloon's altitude, which is the charge tell the arc never had.
+      const near = live && !P.popping ? clamp(1 - Math.abs(P.y-a.y)/(seg*2.4), 0, 1) : 0;
+      _sc.set((7.4+near*2.6)*fl, seg*(1.55+near*0.35), 1); _qq.identity(); _m4.compose(_pv2,_qq,_sc);
       A.bolt.setMatrixAt(i, _m4);
-      _pv2.set(a.x, a.y, 0.5); _sc.set(seg*2.1, seg*2.3, 1); _m4.compose(_pv2,_qq,_sc);
+      _pv2.set(a.x, a.y, 0.5); _sc.set(seg*(1.5+near*0.9), seg*(1.7+near*1.1), 1); _m4.compose(_pv2,_qq,_sc);
       A.glow.setMatrixAt(i, _m4);
       // the two obsidian nodes cap the rail: one just under the low end, one just
       // over the high end. They float — the rail is magic, not masonry.
-      _pv2.set(a.x, a.y0 - 1.3, 0.9); _sc.set(1.15, 3.0, 1.15); A.py.setMatrixAt(i*2, _m4);
+      // ROUND 19 BUGFIX: the low node was written into the instanced mesh WITHOUT
+      // composing its matrix, so it inherited the halo's transform and rendered as
+      // a 20-unit bright blue cone across the right of the frame.
+      _pv2.set(a.x, a.y0 - 1.3, 0.9); _qq.identity(); _sc.set(1.15, 3.0, 1.15);
+      _m4.compose(_pv2,_qq,_sc); A.py.setMatrixAt(i*2, _m4);
       _pv2.set(a.x, a.y1 + 1.3, 0.9); _qq.setFromAxisAngle(_fwd, Math.PI);
       _sc.set(1.15, 3.0, 1.15); _m4.compose(_pv2,_qq,_sc); A.py.setMatrixAt(i*2+1, _m4);
       // crackle: sparks thrown off the bolt wherever it is on screen
