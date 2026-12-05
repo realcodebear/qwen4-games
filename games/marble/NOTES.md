@@ -1,117 +1,123 @@
 # Marble Labyrinth — iteration notes
 
-## Round 10 (full-playthrough polish + MIRROR GLASS)
+## Round 11 (game feel, the vise, and a bot that can finally win)
 
 ### The 10 worst things I could see at the start of the round
-1. **The bottom-left HUD was two floating dark rectangles.** The SPEED word was
-   painted *inside* the dial face on top of the needle, and the tilt dial was a
-   13px grey dot on a grey plate. Two unattached boxes, one of them unreadable.
-2. **The hint note repeated the board name** that was already the title of the
-   plate directly above it ("First Roll — tilt to roll — …").
-3. **The marble left no visible mark.** The only rolling VFX was an *additive*
-   glow, which on lit varnished wood is invisible — the plate looked dead while
-   you played and you could not read your own line.
-4. **The goal cup read as a flat brass plate.** A lathed collar seen from a 57°
-   camera has no depth cue; the one object the game is about had none.
-5. **No new mechanic since round 8's mortar.** Coils are a static field: nothing
-   to switch, no chain, and the BFS bot cannot use them, so 42-44 had never been
-   played start-to-finish by anything.
-6. **Board 45/46 did not exist** — the catalogue stopped at 44 and the last three
-   rounds had all been "one more coil board".
-7. **The score box starts at 2,058 on a fresh board** with nothing on screen that
-   says what it is or that it is draining.
-8. **Nothing on the desk ever moves or reacts** — a spare-board stack and a pencil
-   that read as debris and stay debris through a crash.
-9. **The mirrored/reversed state would have been invisible** if I had shipped the
-   mechanic without a HUD state: reversed controls you cannot see are just bugs.
-10. **`info()` returns `goal` twice** and the win panel happily prints
-    `time 0.00 · best 0.00` for an impossible run — small, but it is the panel
-    everybody sees.
+1. **The first ten seconds felt like pushing a piano.** Measured: after 300 ms of
+   held D the marble was at 1.2 u/s and needed ~2 s to reach useful speed. Every
+   board opened with two seconds of nothing happening.
+2. **The score box was still an unexplained number** (open since round 9). It sat
+   under the timer reading `SCORE 2,011` and ticked down with nothing on screen
+   saying what it was or what drains it.
+3. **The win panel dropped all three medals at once**, so the medal chase — the
+   reason to press Replay — had no moment.
+4. **The bench was frozen scenery.** A crash shook the camera and nothing else in
+   the room acknowledged it; the pencil, rule and board stack stayed debris.
+5. **No new mechanic since round 10's mirror**, and the catalogue stopped at 46.
+6. **The mirror pane was the loudest thing on the plate** — full-saturation
+   violet with a hard white horizon, fighting the cup for attention.
+7. **`shot.mjs`'s BFS bot could not win a single board** in any round (7 drops,
+   no cup, on board 1), so "every board is solvable" had never once been tested
+   by anything other than argument.
+8. **The bot floored the tilt at every waypoint**, so it sailed straight through
+   holes — the drops were the bot's fault as much as the game's.
+9. **With 48 boards a 1024 px window solved to a 56 px card** and the full-size
+   name rule (`overflow-wrap:anywhere`) broke every title mid-word
+   ("Quagmi/re", "Tursty/le").
+10. **`ez = cellX(mv.az)`** in the mover builder — harmless while every ram in
+    the game travelled horizontally, wrong the moment one ran vertically.
 
 ### What changed
-**NEW MECHANIC — mirror glass** (a zone type, `zones:[{type:"mirror"}]`). A sheet
-of violet looking-glass let into the plate: while the marble is on it (plus a
-0.55 s linger) **the board answers the tilt backwards** — press D and it tips
-left. Painted as real glass: a hard lit horizon down the middle, vertical
-smears, and doubled arrows so you can read the crossing before you commit. Grip
-is normal, so it is a place you *cross with speed*, not live in.
-It is fed by the existing zone system, so it stacks safely with every other
-piece, and the state is impossible to miss: a violet rim flash, a violet
-instrument console with a violet bubble, a pulsing **MIRROR** chip in the timer
-box, and a "MIRRORED — your hands are reversed" toast on entry.
+**NEW MECHANIC — the vise** (`vices:[{x,z,dir,open,close,w,h,speed,phase}]`). A
+ram wanders; a vise bites. Two iron jaws ride one brass screw down a lane and
+clamp shut *together*, on one shared clock (`sync`), until nothing fits through.
+Built on top of the mover system, so collision, the shove, shadows and the rail
+all come for free. A jaw that snaps shut clanks, throws dust, shakes the camera
+and rattles the bench. The trick in the design is the geometry: with a five-cell
+gap and 1.0-wide jaws, `close:0.8` leaves a 0.6 gap (a 0.78 marble cannot pass)
+and `open:1.9` leaves 3.2 — so the door is genuinely a door, on a timetable.
 
-**Two new boards, all open from the grid (46 boards, no locks).**
-- **45 The Looking Glass** — teaches the pane. Two shelves force one route: down
-  the right gap, straight through a 2-cell-deep pane, then back left along the
-  bottom. One hole sits *in* the glass; a bumper waits in the bottom lane; two
-  gems, one in each far corner.
-- **46 Hall of Mirrors** — harder by construction. Three strips joined only by a
-  one-cell gap in each shelf, and a pane running the full width of the middle
-  strip, so **every lap crosses the glass twice in both directions**. The cup is
-  sealed until all four corner gems are yours, which is four forced crossings.
+**Two new boards, both open from the grid (48 boards, no locks).**
+- **47 The Vise** — two shelves, one jawed door in each, both gems in the band
+  between them: wait, cross, collect, wait, cross.
+- **48 Pressed Glass** — the same two doors, faster and out of phase, and the
+  middle band is paved with mirror glass across the whole gap, so the room you
+  are locked in is also the room with your hands reversed. Four corner gems,
+  sealed cup.
 
-**HUD rebuilt.** `#tiltBox` + `#speedBox` are now one riveted brass console:
-a bigger spirit level whose bubble travels the whole graded well, the speed dial
-with its tick ring, and the digital readout in its own window BESIDE the dial so
-it can never sit on the needle. Every label is engraved on the plate.
-**Rolling dust.** A second, *non-additive* sprite pool of warm sawdust puffs,
-thrown off the contact patch backwards along the direction of travel (rate
-scales with speed) and off wall feet on every real knock — the plate now shows
-where you have been. **The cup** gained a polished torus rim and a dark inner
-sleeve, so it casts a shadow into its own throat and reads as a cup.
+**Physics re-tuned for response, not for speed.** Drive 38 → 57, rolling drag
+0.55 → 0.95, tilt ramp 26 → 34. The *top* speed on every surface is within 13%
+of what it was (wood 12.5 → 10.9; ice, mud, mirror and current drags all scaled
+with the drive so their terminal speeds are unchanged) but the marble now hits
+3.0 u/s in 300 ms instead of 1.2, and crosses the board in about the same time.
+Measured on board 1 with `keydown:KeyD`: v = 3.0 / 5.4 / 7.2 at 0.3 / 0.7 / 1.1 s.
+
+**The bench reacts.** `rattleDesk()` registers the pencil, the brass rule, the
+spare-board stack and the marble rack; a fall, a heavy wall knock, a cup or a
+vise bite sends a decaying ripple through all of them.
+
+**Score explained.** The row is `RUN SCORE` now with the whole economy printed
+under it: −16 per second · +220 a gem · −70 per drop · +450 no drops.
+
+**Medals land one at a time** on the win panel (0.42 s, +0.26 s each) with a
+click per medal, and the panel can no longer print `time 0.00 · best 0.00`.
+
+**Level grid** now switches to the small-type layout for any card under 84 px, so
+names wrap at spaces instead of mid-word. Re-shot at 1280x720 (4 rows, mech
+labels) and 1024x700 (3 rows of 16, nothing clipped).
 
 ### Verified with shot.mjs
-- `window.__M.sweep()` — **46 boards, 0 errors**.
-- Mirror measured, not assumed: on board 45 the marble is parked on the pane,
-  **KeyD held**, `info().tilt.z = +0.182` (unmirrored it is `-0.182`). The whole
-  mirrored HUD state screenshotted (violet console, chip, toast, board tipped
-  the wrong way).
-- Level grid re-fitted and screenshotted at **1280x720 and 1024x700 with 46
-  cards** — four rows, nothing clipped, no locks, medal pips visible.
-- Every screenshot round: no console errors, `fps 60` in `info()`.
+- `window.__M.sweep()` — **48 boards, 0 errors**; no console errors on any shot.
+- **Board 47 autopilot-won in 18.09 s, 0 drops** — the first board any bot has
+  ever finished in this game. That needed two `shot.mjs` fixes: the bot now
+  coasts instead of flooring the tilt when it is already arriving fast, and it
+  *waits* when wedged (a timed door needs patience, not shoving).
+- Win panel, pause panel, boards 1 / 4 / 45 / 47 / 48 and the grid at two window
+  sizes all screenshotted and looked at.
 
-### Still weak (honest list for round 11)
-- **The pane is a rectangle you can see the edge of.** It has no *entry* event on
-  the plate — a shimmer that runs along the horizon when you touch it would sell
-  it. And it never combines with a second idea (a pane that flips on a period, or
-  a pane over a pit).
-- **Boards 45/46 are argued solvable by hand, not by a bot.** The BFS bot does
-  not model zones, and it is weak enough that it could not finish board 1 in 45 s
-  either — nobody has autopilot-played a win in several rounds.
-- **The desk is still three props in the dark** and still never reacts to a crash.
-- **The score box is still unexplained** (item 7 above is untouched): it needs a
-  label that says what drains, or a small "-12/s" tell.
-- **The win panel still prints `time 0.00 · best 0.00`** for a synthetic win, and
-  the medals do not pop one by one.
-- **The mirror pane is the only cool colour on the board.** It is meant to stand
-  out, but at full saturation it is the loudest thing on boards 45/46 and it
-  fights the cup for attention.
-- **The instruments are fixed but the top-right box is not**: nine-round-old dark
-  plate, five chips that appear and disappear with no order.
+### Still weak (honest list for round 12)
+- **The pane is still bright.** I desaturated the glass and gave it a brass lip,
+  but the horizon line + glow still read as a white smear at full magnification.
+  It should be *darker* than the wood with a lit edge, not lighter.
+- **The vise jaws are mover blocks with a thin rod.** They read as machinery but
+  not as a vise: no rack teeth, no screw thread, no shadow of a closing jaw on
+  the plate. A jaw that casts a warning shadow before it bites would be fairer.
+- **Board 48 has never been played start to finish.** The bot cannot take gems,
+  and the cup is sealed, so it is argued-solvable only. A gem-seeking mode in the
+  bot would fix that for every sealed-cup board (33, 36, 38, 40, 41, 43-46, 48).
+- **The tray still does not move with the plate.** Only the playing surface tips;
+  the brass frame stays level, so at full tilt a dark wedge opens between the
+  plate and the near rail. I looked at parenting the tray to `boardGroup` and
+  rejected it: pivoting a 22-unit tray on the bench puts a corner 2 units under
+  the desk. It needs a proper rock-on-an-edge pivot, or it needs to stay as is.
+- **The top-right box is still nine rounds old**: chips appear and disappear in
+  no fixed order and nothing is labelled.
 - **Board 1 still opens in the far corner** and the first shelf gap is still not
-  announced.
-- **No audio identity for the pane** — entry uses `warn`, there is no sustained
-  shimmer while you are on the glass.
+  announced on the board itself.
+- **No audio identity for the pane** (entry uses `warn`; there is no sustained
+  shimmer while you are on the glass) and no distinct sound for a vise bite
+  beyond a clank.
+- **Star times were not re-measured after the physics change** — the faster ramp
+  probably made boards 1-20 a couple of seconds easier each.
+- **The desk still has three props in the dark** and no lamp you can see.
 
 ---
 
 ## Earlier rounds (condensed)
-- **R9** magnet coils (`coils`, pull/push, painted field diagrams, timed periods),
-  three medals per board (gold time / gem sweep / flawless) + pips on cards, live
-  draining score in the timer box, camera margins 0.90→0.955, boards 42-44.
+- **R10** mirror glass zone (reversed tilt on a violet pane, HUD state + toast),
+  brass instrument console, non-additive rolling dust, cup rim, boards 45-46.
+- **R9** magnet coils (`coils`, pull/push, field diagrams, periods), three medals
+  per board + pips on cards, live draining score, camera margins, boards 42-44.
 - **R8** mortars (a fixed parabola that owns the marble), boards 39-41, quieter
   overlays, camera follows the marble.
-- **R7** the goal became an inlaid rosette with a light shaft; hint panel folded
-  into the objective plate; toast moved off the board.
-- **R6** camera follow + counter-shift so the tilt reads; speed gauge shrunk to
-  the bottom-left cluster; level grid became a centred wrapping flex row solved
-  to fit the window.
-- **R5** ice/mud/pit textures repainted at real opacity; the steel rule became
-  brass; board names allowed to wrap.
-- **R4** pits, bridges, one-way gates, wardens, wreckers, conveyors; the first
-  sealed-cup boards.
+- **R7** the goal became an inlaid rosette with a light shaft; hint folded into
+  the objective plate; toast moved off the board.
+- **R6** camera follow + counter-shift so the tilt reads; speed gauge shrunk;
+  level grid became a centred wrapping flex row solved to fit the window.
+- **R5** ice/mud/pit textures repainted at real opacity; steel rule → brass;
+  board names allowed to wrap.
+- **R4** pits, bridges, one-way gates, wardens, wreckers, conveyors; sealed cups.
 - **R3** bumpers, spinners, movers, ice, mud, gems, combos, floating score, Web
   Audio roll/click/hum, skins.
 - **R1-2** the toy itself: varnished plate, brass tray, PMREM room environment,
-  hand-written tilt physics, holes and falls, level select, best times, medals of
-  star ranks.
+  hand-written tilt physics, holes and falls, level select, best times.
