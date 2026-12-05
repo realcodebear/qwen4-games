@@ -235,13 +235,26 @@
     box-shadow:0 8px 22px rgba(120,30,10,.5), inset 0 1px 0 rgba(255,255,255,.3);
     text-shadow:0 2px 3px rgba(0,0,0,.45)}
   #warn.on{opacity:1;transform:translateY(0) scale(1)}
+  /* ---- R26 LOAD-SHIFT warning: dead centre, above the horizon, never covers
+     the lane you are reading. Amber while the load moves, red at the edge. ---- */
+  #loadwarn{position:fixed;left:50%;top:132px;transform:translate(-50%,-8px) scale(.9);z-index:7;
+    display:flex;align-items:center;gap:12px;pointer-events:none;opacity:0;
+    font-size:17px;font-weight:800;letter-spacing:3px;padding:8px 22px;border-radius:12px;
+    background:linear-gradient(180deg,#e8a72c,#b4671a);border:2px solid #ffe6a8;color:#3a2205;
+    box-shadow:0 8px 22px rgba(80,40,0,.5), inset 0 1px 0 rgba(255,255,255,.5);
+    transition:opacity .12s,transform .12s,background .2s}
+  #loadwarn.on{opacity:1;transform:translate(-50%,0) scale(1);animation:lwpulse .42s infinite alternate}
+  #loadwarn.crit{background:linear-gradient(180deg,#e0512c,#a02413);border-color:#ffd0b8;color:#fff2e6}
+  #loadwarn .lw{font-size:15px;opacity:.25;transition:opacity .1s}
+  #loadwarn .lw.hot{opacity:1}
+  @keyframes lwpulse{from{box-shadow:0 8px 22px rgba(80,40,0,.5)}to{box-shadow:0 8px 30px rgba(255,190,60,.75)}}
   /* R17: the toast sat dead centre above the key chips - which is exactly where
      the trailer is.  It now lives in the empty left gutter, under the load panel,
      where it never touches the rig or the lane. */
   /* R22: the toast was the only sentence-case thing in an all-caps interface, so
      "perfect line!" read like a debug log. Uppercased and tracked out to match
      the contract bar, with a brass keyline so it sits with the oak panels. */
-  #toast{position:fixed;left:18px;bottom:56px;max-width:412px;font-size:12.5px;font-weight:800;opacity:.94;
+  #toast{position:fixed;left:18px;bottom:56px;max-width:412px;font-size:12.5px;font-weight:800;opacity:0;
     padding:9px 20px;border-radius:12px;letter-spacing:1.3px;text-transform:uppercase;
     background:rgba(30,21,10,.78);border:1.5px solid rgba(214,178,110,.42);
     box-shadow:0 6px 18px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,226,170,.16);
@@ -270,7 +283,8 @@
   #flash{position:fixed;inset:0;pointer-events:none;z-index:8;opacity:0;background:#ff6a3a;
     transition:opacity .2s}
   body.menu #hud,body.menu #prog,body.menu #rcol,body.menu #keys,body.menu #topc,
-  body.menu #back,body.menu #warn,body.menu #toast,body.menu #offvig{opacity:0}
+  body.menu #back,body.menu #warn,body.menu #toast,body.menu #offvig,body.menu #loadwarn{opacity:0}
+  body.result #loadwarn,body.count #loadwarn{opacity:0}
   body.result #offvig{opacity:0}
   /* R21: the dashboard stands down while the result card is up, so the card is
      the only bright thing on screen and nothing pokes out from under it. */
@@ -491,6 +505,10 @@
 <div id="offvig"></div>
 <div id="back"><span class="ar" id="backL">&#9664;&#9664;</span><span id="backT">BACK ON THE LANE</span><span class="ar" id="backR">&#9654;&#9654;</span></div>
 <div id="warn"><span id="warnT"></span></div>
+<!-- R26: the load used to slide off in one corner with no warning at all. This
+     is the centred, unmissable "the hay is moving" bar: it lights up while the
+     load is slipping and the two arrows point at the side it is going. -->
+<div id="loadwarn"><span class="lw" id="lwL">&#9664;</span><span id="lwT">LOAD SHIFTING</span><span class="lw" id="lwR">&#9654;</span></div>
 <div id="toast"></div>
 <div id="keys">
   <div class="chip"><b>W</b>throttle</div><div class="chip"><b>S</b>brake</div>
@@ -3724,6 +3742,7 @@ function placeGates(L) {
     G.i = i; G.frac = f; G.x = s.x; G.z = s.z; G.tx = s.tx; G.tz = s.tz;
     G.off = off; G.passed = false; G.done = 0;
     G.g.visible = true; G.bm.opacity = 1; G.penMat.opacity = 1; G.barMat.opacity = 1;
+    G.postT = 0; G.posts.visible = true;
     G.banner.visible = true; G.penMesh.visible = true; G.bar.visible = true;
     G.g.position.set(s.x, s.y, s.z);
     G.g.rotation.y = Math.atan2(s.tx, s.tz);
@@ -3736,7 +3755,8 @@ function placeGates(L) {
 }
 function resetGates() {
   gateStreak = 0; gateBest = 0; gatesHit = 0; gatesPerfect = 0; gateBonus = 0;
-  for (const G of GATES) { G.passed = false; G.done = 0; G.barMat.color.setHex(0xffb020);
+  for (const G of GATES) { G.passed = false; G.done = 0; G.postT = 0; G.posts.visible = true;
+    G.barMat.color.setHex(0xffb020);
     G.lampMat.color.setHex(0xffd070); G.patch.material.opacity = 0.85;
     G.bm.opacity = 1; G.penMat.opacity = 1; G.barMat.opacity = 1;
     G.banner.visible = true; G.penMesh.visible = true; G.bar.visible = true; }
@@ -3766,6 +3786,14 @@ function updateGates(dt) {
     }
     /* R25: the posts duck out of the way when the lens is on top of them */
     G.posts.visible = Math.hypot(G.x - camera.position.x, G.z - camera.position.z) > 11;
+    /* R26: an arch that lost its beam is worse than no arch at all - once the rig
+       is through, the two bare 6.9 m posts stand at the roadside and fill the
+       edges of the frame with dark slabs. The whole gate now dissolves behind
+       you over ~1.4 s, posts and all, so the lane you leave is clean. */
+    if (G.passed) {
+      G.postT = (G.postT || 0) + dt;
+      if (G.postT > 0.25) G.posts.visible = false;
+    } else G.postT = 0;
     /* R15: the chase camera sits ~22 m behind the rig, so the arch sweeps right
        across the lens on the way past and hides the whole load.  R12 faded it on
        the rig's own progress, which is 20 m too late - the plank was still solid
@@ -4585,10 +4613,24 @@ function dropBale(b, side) {
   flashWarn();
 }
 
-let slideCount = 0, dangerCount = 0, loadForce = 0, creakT = 0;
-function railHit(b, hard) {
+let slideCount = 0, dangerCount = 0, loadForce = 0, creakT = 0, railT = 0;
+/* R26: slide speed a bale needs to go OVER a stake instead of bouncing off it.
+   Tuned so a normal corner never spills and a crash, a ramp landing or a
+   handbrake at speed always does. */
+const SPILL_X = 2.1, SPILL_Z = 2.35;
+function railHit(b, hard, side) {
   b.lvz *= -0.28;
-  if (hard > 1.6) { thud(clamp(hard * 0.05, 0.05, 0.3), true); shake = Math.min(0.8, shake + hard * 0.02); }
+  if (hard > 1.1 && railT <= 0) {
+    railT = 0.16;
+    thud(clamp(hard * 0.05, 0.05, 0.26), true);
+    shake = Math.min(0.8, shake + hard * 0.016);
+    slotWorld(b.lx, b.lz, b.slot.y, tmpV);
+    for (let k = 0; k < 2; k++)
+      puff(tmpV.x + rr(-.5, .5), tmpV.y + rr(0, .5), tmpV.z + rr(-.5, .5), {
+        s0: 0.12, s1: rr(0.4, 0.8), vy: rr(0.4, 1.2), grav: 3.4,
+        vx: -side * rr(0.6, 2) + rr(-.4, .4), vz: rr(-.6, .6),
+        life: rr(0.3, 0.55), col: 0xf0d071, op: 0.8 });
+  }
 }
 function baleJolt(kx, kz) {
   for (const b of bales) if (b.st === 'load') {
@@ -4598,8 +4640,14 @@ function baleJolt(kx, kz) {
 }
 
 function updateBales(dt) {
+  railT = Math.max(0, railT - dt);
   const tSpeed = car.v * Math.cos(wrapA(car.a - theta));
-  const latA = -tSpeed * tOmega * massK;     // sideways push on the load
+  /* R26: the raw trailer yaw rate spikes for one or two frames on every bump and
+     every kerb strike, which is what made the load twitch and creak constantly.
+     The push on the load now uses a smoothed yaw rate, so it answers to the
+     corner you are actually taking. */
+  yawS = lerp(yawS, tOmega, 1 - Math.exp(-7 * dt));
+  const latA = -tSpeed * yawS * massK * 0.86;     // sideways push on the load
   const longA = -vehAcc * massK;             // fore/aft push
   const rf = clamp(Math.abs(car.v) / MAXV, 0, 1);
   // deterministic rumble: smooth field so it reads as bumps, not noise
@@ -4633,10 +4681,24 @@ function updateBales(dt) {
         }
       }
       b.lx += b.lvx * dt; b.lz += b.lvz * dt;
-      // rails: front bounces, sides and back let a bale slip off
-      if (b.lz > HZF) { b.lz = HZF; railHit(b, Math.abs(b.lvz)); }
-      if (b.lz < HZB) { dropBale(b, 'back'); continue; }
-      if (Math.abs(b.lx) > HX) { dropBale(b, 'side'); continue; }
+      /* ---- R26 RAILS. The deck had no sides: any corner taken at 40 km/h threw
+         the whole six-bale load into the next field in one go, because an outer
+         bale only had 0.28 m of deck before it was "off the edge". A real hay
+         trailer carries stakes, and a load that vanishes on the first bend is
+         not difficulty, it is a broken contract. The stakes now HOLD the load:
+         a bale bounces off them and only goes over the top when the slide is
+         genuinely violent (or the rig lands / hits something hard). ---- */
+      if (b.lz > HZF) { b.lz = HZF; railHit(b, Math.abs(b.lvz), 0); }
+      if (b.lz < HZB) {
+        if (Math.abs(b.lvz) > SPILL_Z) { dropBale(b, 'back'); continue; }
+        b.lz = HZB; b.lvz = Math.abs(b.lvz) * 0.24; railHit(b, Math.abs(b.lvz), 0);
+      }
+      if (Math.abs(b.lx) > HX) {
+        const sg = Math.sign(b.lx) || 1;
+        if (Math.abs(b.lvx) > SPILL_X) { dropBale(b, 'side'); continue; }
+        b.lx = sg * HX; b.lvx = -sg * Math.abs(b.lvx) * 0.3;
+        railHit(b, Math.abs(b.lvx), sg);
+      }
       // how close to the edge (for the HUD warning)
       const edge = HX - Math.abs(b.lx);
       const slip = clamp(Math.abs(b.lvx) / 0.7, 0, 1);
@@ -4744,8 +4806,19 @@ function updateBales(dt) {
     }
   }
   slideCount = sliding; dangerCount = danger;
+  /* ---- R26 the load tells you it is going. The grip bar in the corner was the
+     only cue and nobody reads a 7 px bar in the top-left at 40 km/h. ---- */
+  loadWarn = clamp((loadForce / (MU_S * G * (onIce ? 0.55 : 1)) - 0.42) / 0.5, 0, 1);
+  loadWarnSide = 0;
+  { let worst = 0;
+    for (const b of bales) if (b.st === 'load' && b.warn > worst) { worst = b.warn; loadWarnSide = Math.sign(b.lx); } }
+  if (loadWarn > 0.05) {
+    creakT -= dt;
+    if (creakT <= 0) { creakT = lerp(0.5, 0.13, loadWarn); blip(rr(150, 210), rr(90, 130), 0.16, 0.035 * loadWarn, 'triangle'); }
+  }
   return loaded;
 }
+let yawS = 0, loadWarn = 0, loadWarnSide = 0;
 /* R25: fill this contract's own slots first, so a bale that comes back (or a
    golden prize) always lands where the HUD has an icon for it. */
 function firstFreeSlot() {
@@ -5146,6 +5219,10 @@ function syncIconCount() {
   for (let i = 0; i < iconEls.length; i++) iconEls[i].style.display = i < LV.load ? '' : 'none';
 }
 const elGrip = document.getElementById('gripfill');
+const elLoadWarn = document.getElementById('loadwarn');
+const elLwT = document.getElementById('lwT');
+const elLwL = document.getElementById('lwL');
+const elLwR = document.getElementById('lwR');
 const elWarnT = document.getElementById('warnT');
 const elBack = document.getElementById('back');
 const elOffVig = document.getElementById('offvig');
@@ -5557,6 +5634,16 @@ function updateHUD(loaded) {
     else if (slideCount > 0) msg = 'load is shifting';
   }
   setWarn(msg);
+  /* R26: the centred load-shift bar. Lights at 42% of the load's grip budget and
+     goes red when a bale is at the stake. */
+  const lw = elLoadWarn;
+  if (state === 'play' && loadWarn > 0.06) {
+    lw.classList.add('on');
+    lw.classList.toggle('crit', loadWarn > 0.66);
+    elLwT.textContent = loadWarn > 0.66 ? 'BALES AT THE EDGE!' : 'LOAD SHIFTING';
+    elLwL.classList.toggle('hot', loadWarnSide < 0);
+    elLwR.classList.toggle('hot', loadWarnSide > 0);
+  } else lw.classList.remove('on');
 }
 
 /* ------------------------------------------------- contracts: menu and grid */
