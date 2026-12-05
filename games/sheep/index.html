@@ -184,6 +184,10 @@
     transition:opacity .25s ease}
   #hurt.on{opacity:1;transition:opacity .05s ease}
 
+  /* the live HUD fades out behind a result / menu card */
+  #hud{transition:opacity .22s ease}
+  body.card-up #hud{opacity:0;pointer-events:none}
+
   /* toasts used to stack under the minimap, where they covered the map label and
      the level chip. The left column under the round-up panel is always empty. */
   #toasts{position:absolute;left:18px;top:162px;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
@@ -221,7 +225,7 @@
   .lv .nm{font-size:9.5px;font-weight:800;letter-spacing:.2px;margin-top:2px;height:22px;
     display:flex;align-items:center;justify-content:center;line-height:1.12;opacity:.85}
   .lv .st{font-size:12px;letter-spacing:1px;margin-top:3px;color:#e0a53a}
-  .lv .st i{font-style:normal;opacity:.28}
+  .lv .st i{font-style:normal;color:transparent;-webkit-text-stroke:1px #b3a184}
   .lv .bt{font-size:9px;font-weight:800;color:#7a6647;margin-top:1px;font-variant-numeric:tabular-nums}
   .lv.lock{filter:grayscale(.85) brightness(.94);cursor:not-allowed;box-shadow:0 3px 0 #cbbca0}
   .lv.lock:hover{transform:none}
@@ -234,9 +238,16 @@
   .card button.alt{background:linear-gradient(180deg,#f6e7c8,#e2cda2);color:#5b4626;
     box-shadow:0 5px 0 #bfa375,0 10px 20px rgba(0,0,0,.16),inset 0 1px 0 #fff;font-size:14px;padding:11px 22px}
   .card button.alt:active{box-shadow:0 2px 0 #bfa375,0 6px 12px rgba(0,0,0,.16)}
-  .stars{font-size:34px;letter-spacing:6px;color:#e0a53a;margin:2px 0 4px;line-height:1}
-  .stars i{font-style:normal;opacity:.22;display:inline-block}
-  .stars i.on{opacity:1;animation:starpop .3s cubic-bezier(.2,1.7,.4,1) both}
+  /* R10: unearned stars were 22% opacity gold on cream, i.e. invisible - a 3-star
+     win read as a 1-star win. Earned stars are solid with a dark rim; empty ones
+     are a clear grey outline you can count. */
+  .stars{font-size:36px;letter-spacing:7px;color:#e0a53a;margin:2px 0 6px;line-height:1;
+    display:flex;gap:4px;justify-content:center}
+  .stars i{font-style:normal;display:inline-block;color:transparent;
+    -webkit-text-stroke:2px #bda887}
+  .stars i.on{color:#f0b429;-webkit-text-stroke:2px #8a5f16;
+    filter:drop-shadow(0 2px 3px rgba(150,100,20,.3));
+    animation:starpop .34s cubic-bezier(.2,1.7,.4,1) both}
   @keyframes starpop{from{transform:scale(0) rotate(-40deg)}to{transform:none}}
   .chips{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-top:10px}
   .chip{font-size:11.5px;font-weight:800;letter-spacing:.3px;padding:5px 11px;border-radius:11px;
@@ -503,7 +514,12 @@ function groundColor(x, z) {
   c.lerp(GRASS_DRY, smooth(clamp((n2 - 0.58) * 2.6, 0, 1)) * 0.78);
   c.lerp(GRASS_STR, smooth(clamp(terrainH(x, z) * 0.2 + 0.06, 0, 1)) * 0.42);   // sun-bleached high ground
   c.offsetHSL((macro - 0.5) * 0.045, (macro - 0.5) * 0.16, (macro - 0.5) * 0.10);
-  c.lerp(DIRT, smooth(clamp(1 - trailDist(x, z) / 3.6, 0, 1)) * 0.85);
+  /* R10: the trodden trail used to be a hard-edged beige ribbon whose border was
+     as coarse as the ground mesh (1.2 m per quad) - a saw-tooth tan wound in the
+     meadow. Noise the edge and fade it out over a wider band so it reads as a
+     worn path bleeding into the grass. */
+  const td = trailDist(x, z) + (fbm(x * 0.34 - 3, z * 0.34 + 9) - 0.5) * 3.4;
+  c.lerp(DIRT, smooth(clamp(1 - td / 4.6, 0, 1)) * 0.72);
   for (const m of mud) {                                        // wet dark bog
     const d = Math.hypot(x - m.x, z - m.z);
     if (d < m.r + 1.2) c.lerp(MUD, smooth(clamp(1 - d / (m.r + 0.4), 0, 1)) * 0.92);
@@ -862,7 +878,16 @@ function applyTod(key) {
   woolGlow(key);
   ambTod(key);
   hillTint(T);
+  /* Rain was one bright unlit colour in every time of day, so at night 760 of
+     them were white dashes scraped across a dark field. Dim and cool them with
+     the light level instead. */
+  NIGHT_K = key === 'night' ? 1 : key === 'dusk' ? 0.5 : 0;
+  if (typeof rain !== 'undefined' && rain.im) {
+    rain.im.material.color.setHex(NIGHT_K > 0.7 ? 0x5d7c96 : NIGHT_K > 0.2 ? 0x86a3ba : 0xa8c6de);
+    rain.im.material.opacity = 0.2 - NIGHT_K * 0.08;
+  }
 }
+let NIGHT_K = 0;
 
 /* ================================================================== *
  * Box building helpers
@@ -1164,27 +1189,118 @@ function buildGround() {
 /* straw floor + scattered straw in the pen, dirt apron in front of the gate */
 function buildPenFloor() {
   const hw = PEN.hw, hd = PEN.hd;
-  const floor = new THREE.Mesh(boxGeo(hw * 2 - 0.6, 0.3, hd * 2 - 0.6), mat(0xcfa562));
-  floor.position.set(PEN.cx, terrainH(PEN.cx, PEN.cz) + 0.06, PEN.cz);
-  floor.rotation.y = -PEN.a;
-  floor.receiveShadow = true; W(floor);
+  /* R10: a single hard box read as a beige slab dropped on the meadow. It is now
+     a soft, warm dirt patch (alpha-masked, hugging the ground) with a litter of
+     flat straw discs on top, so the edge dissolves into the grass. */
+  const floor = new THREE.Mesh(softPatchGeo(), new THREE.MeshLambertMaterial({
+    color: 0xc9a469, map: softPatchTex(), transparent: true, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.scale.set(hw * 2 + 2.2, hd * 2 + 2.2, 1);
+  floor.position.set(PEN.cx, terrainH(PEN.cx, PEN.cz) + 0.09, PEN.cz);
+  floor.renderOrder = 1;
+  W(floor);
+  // scattered straw, now flat discs lying ON the patch instead of floating bars
   const straw = [];
-  for (let i = 0; i < 460; i++) {
-    const lx = rnd(-hw + 0.8, hw - 0.8), lz = rnd(-hd + 0.8, hd - 0.8);
+  for (let i = 0; i < 520; i++) {
+    const lx = rnd(-hw + 0.6, hw - 0.6), lz = rnd(-hd + 0.6, hd - 0.6);
     const p = penWorld(lx, lz);
     straw.push({
-      x: p[0], y: terrainH(p[0], p[1]) + 0.22, z: p[1], sx: 0.34 + Math.random() * 0.4, sy: 0.06, sz: 0.09,
-      ry: Math.random() * TAU, color: pick([0xdcb87a, 0xcfa863, 0xe6c98d, 0xc39d5c]),
+      x: p[0], y: terrainH(p[0], p[1]) + 0.115, z: p[1],
+      sx: 0.4 + Math.random() * 0.5, sy: 1, sz: 0.1 + Math.random() * 0.08,
+      ry: Math.random() * TAU,
+      color: pick([0xdcb87a, 0xcfa863, 0xe6c98d, 0xc39d5c]),
     });
   }
-  makeInstanced(straw, false, true);
-  // trodden dirt apron just outside the gateway
-  const apron = [];
-  for (let i = 0; i < 70; i++) {
-    const p = penWorld(rnd(-hw - 8, -hw - 0.6), rnd(-3.4, 3.4));
-    apron.push({ x: p[0], y: terrainH(p[0], p[1]) + 0.06, z: p[1], sx: 1.4 + Math.random(), sy: 0.12, sz: 1.4 + Math.random(), ry: Math.random(), color: pick([0xc0a071, 0xc9ab7c, 0xb89a68]) });
+  makeInstanced(straw, false, true, discGeo(), true);
+  // trodden dirt apron outside the gateway: the same soft patch, wider and fainter
+  const ap = new THREE.Mesh(softPatchGeo(), new THREE.MeshLambertMaterial({
+    color: 0xbb9c6d, map: softPatchTex(), transparent: true, opacity: 0.9,
+    depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  }));
+  ap.rotation.x = -Math.PI / 2;
+  const apc = penWorld(-hw - 4.4, 0);
+  ap.position.set(apc[0], terrainH(apc[0], apc[1]) + 0.08, apc[1]);
+  ap.rotation.z = PEN.a;
+  ap.scale.set(13, 10, 1);
+  ap.renderOrder = 1;
+  W(ap);
+}
+/* ---- soft-edged ground decals (pen floor, gate apron, contact shadows) ---- */
+const _softTex = {};
+function softPatchTex() {
+  if (_softTex.p) return _softTex.p;
+  const S = 128, cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const g = cv.getContext('2d');
+  const img = g.createImageData(S, S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const dx = (x / S - 0.5) * 2, dy = (y / S - 0.5) * 2;
+    const d = Math.hypot(dx, dy);
+    // wobbly border: a noise-perturbed radius, so the edge is not a circle
+    const n = fbm(x * 0.055 + 4, y * 0.055 - 2);
+    const edge = 0.72 + (n - 0.5) * 0.5;
+    let a = smooth(clamp((edge - d) / 0.26, 0, 1));
+    a *= 0.82 + fbm(x * 0.22, y * 0.22) * 0.36;
+    const i = (y * S + x) * 4;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
+    img.data[i + 3] = Math.round(clamp(a, 0, 1) * 255);
   }
-  makeInstanced(apron, false, true);
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return (_softTex.p = t);
+}
+let _softGeo = null;
+function softPatchGeo() {
+  if (!_softGeo) { _softGeo = new THREE.PlaneGeometry(1, 1, 1, 1); _softGeo.__keep = true; }
+  return _softGeo;
+}
+let _discGeo = null;
+function discGeo() {
+  if (!_discGeo) { _discGeo = new THREE.CircleGeometry(0.5, 7); _discGeo.rotateX(-Math.PI / 2); _discGeo.__keep = true; }
+  return _discGeo;
+}
+/* a soft dark blob under an animal: cheap contact AO, stops everything floating */
+let _blobGeo = null;
+function blobGeo() {
+  if (!_blobGeo) { _blobGeo = new THREE.PlaneGeometry(1, 1, 1, 1); _blobGeo.rotateX(-Math.PI / 2); _blobGeo.__keep = true; }
+  return _blobGeo;
+}
+const blobMat = new THREE.MeshBasicMaterial({
+  color: 0x1d2a12, transparent: true, opacity: 0.3, depthWrite: false,
+  map: null, blending: THREE.NormalBlending,
+});
+function makeBlob(size) {
+  const m = new THREE.Mesh(blobGeo(), blobMat.clone());
+  m.material.map = softBlobTex();
+  m.scale.set(size, 1, size);
+  m.position.y = 0.045;
+  m.renderOrder = 2;
+  m.userData.blob = true;
+  return m;
+}
+/* a contact shadow under an animal, parented so it just follows */
+function addBlob(g, size) {
+  const b = makeBlob(size);
+  g.add(b);
+  return b;
+}
+const _blobTex = {};
+function softBlobTex() {
+  if (_blobTex.t) return _blobTex.t;
+  const S = 64, cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const g = cv.getContext('2d');
+  const rg = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  rg.addColorStop(0, 'rgba(255,255,255,.95)');
+  rg.addColorStop(0.55, 'rgba(255,255,255,.55)');
+  rg.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = rg; g.fillRect(0, 0, S, S);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return (_blobTex.t = t);
 }
 /* grass tufts and flowers, swaying in the wind (a small vertex-shader patch) */
 const windU = { value: 0 };
@@ -1235,26 +1351,29 @@ function buildMeadow(inside) {
     const pal = dry ? STRAW : TUFT;
     // keep the lift SMALL: bright green spikes on a darker green field read as
     // scattered litter at any density. Grass has to be a texture, not an object.
-    const lift = base.clone().lerp(new THREE.Color(pick(pal)), dry ? 0.5 : 0.4)
-      .offsetHSL(0, 0.07, 0.05);
-    /* Every blade leans the SAME way (the prevailing wind) with a little jitter.
-       Fanning them radially - the obvious way to build a tuft - makes a starburst
-       that at 20 m reads as a scattered green claw mark instead of grass. */
+    const lift = base.clone().lerp(new THREE.Color(pick(pal)), dry ? 0.42 : 0.3)
+      .offsetHSL(0, 0.05, 0.045);
+    /* R10: the sward is a CARPET, not a scatter of thorns. Short, wide, dense,
+       nearly the colour of the ground it grows from, so at chase-camera height
+       the field reads as one fuzzy meadow surface instead of 40 000 green claws.
+       Tall narrow blades (up to 1.05 m!) were the single worst thing on screen. */
     const wind = 0.7;                                   // +x lean, shared by the field
-    const n = 7 + ((Math.random() * 4) | 0);
-    const tall = 0.85 + lush * 0.8;
+    const n = 4 + ((Math.random() * 3) | 0);
+    const tall = 0.62 + lush * 0.5;
+    const spread = 0.2 + lush * 0.16;                   // the clump is a low mound
     for (let b = 0; b < n; b++) {
-      const a = (b / n) * TAU + Math.random() * 0.7;
-      const rr = 0.02 + Math.random() * 0.09;
+      const a = (b / n) * TAU + Math.random() * 0.9;
+      const rr = 0.03 + Math.random() * spread;
       const x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr;
-      const h = (0.34 + Math.random() * 0.3) * tall;
-      const tilt = 0.14 + Math.random() * 0.28;
-      const la = wind + (Math.random() - 0.5) * 0.9;
+      const h = (0.19 + Math.random() * 0.16) * tall;
+      const w = 0.2 + Math.random() * 0.12;
+      const tilt = 0.2 + Math.random() * 0.34;
+      const la = wind + (Math.random() - 0.5) * 1.0;
       tufts.push({
-        x, y: terrainH(x, z) - 0.04, z,
-        sx: 0.1 + Math.random() * 0.05, sy: h, sz: 0.1 + Math.random() * 0.05,
+        x, y: terrainH(x, z) - 0.03, z,
+        sx: w, sy: h, sz: w,
         rx: Math.cos(la) * tilt, ry: Math.random() * TAU, rz: -Math.sin(la) * tilt,
-        color: lift.clone().offsetHSL(0, 0, (Math.random() - 0.5) * 0.05).getHex(),
+        color: lift.clone().offsetHSL(0, 0, (Math.random() - 0.5) * 0.06).getHex(),
       });
     }
     // a few dry seed heads leaning out of the clump: silhouette break-up
@@ -1269,11 +1388,12 @@ function buildMeadow(inside) {
   };
   if (inside) {
     // Clumped cover in fbm "lush" drifts, with open sward between them.
-    for (let c = 0; c < 4600; c++) {
+    for (let c = 0; c < 15000; c++) {
       const cx = rnd(-FENCE + 0.5, FENCE - 0.5), cz = rnd(-FENCE + 0.5, FENCE - 0.5);
       const lush = fbm(cx * 0.09 + 11, cz * 0.09 - 5);
-      if (lush < 0.44 && Math.random() < 0.95) continue;
-      putTuft(cx, cz, smooth(clamp((lush - 0.44) * 2.4, 0, 1)));
+      // near-uniform coverage: the sward is the field, the lush drifts are only
+      // a little taller. Culling everything below 0.44 left bare green plastic.
+      putTuft(cx, cz, smooth(clamp((lush - 0.30) * 2.0, 0, 1)));
     }
     // flowers: 7 tight drifts of ONE colour each, small heads, taller stems so
     // they sit in the grass instead of on it
@@ -1608,7 +1728,9 @@ function buildPenArea() {
   bx(0.42, 0.42, GATEW + 1.4, WOOD, -hw, 4.05, 0, penG);
   // lantern hanging under the header beam
   const lan = new THREE.Group();
-  lan.position.set(-hw, 3.55, 0);
+  // R10: the lantern hung at z = 0 - dead centre of the PEN board - so the sign
+  // read as "P N" from every angle. Hang it off to one side of the gateway.
+  lan.position.set(-hw, 3.55, 2.15);
   bx(0.08, 0.5, 0.08, WOOD_DARK, 0, 0.3, 0, lan);
   const lanGlow = new THREE.Mesh(boxGeo(0.42, 0.5, 0.42),
     new THREE.MeshBasicMaterial({ color: 0xffd48a, toneMapped: true }));
@@ -1617,7 +1739,7 @@ function buildPenArea() {
   bx(0.5, 0.1, 0.5, WOOD_DARK, 0, 0.32, 0, lan);
   bx(0.46, 0.1, 0.46, WOOD_DARK, 0, -0.28, 0, lan);
   penG.add(lan);
-  lantern.position.copy(penWorld(-hw, 0));
+  lantern.position.copy(penWorld(-hw, 2.15));
   lantern.position.y = 3.6;
   const boardTex = textBoard('PEN', '#3f6b2b', '#f7e9c6');
   const bd = new THREE.Group();
@@ -2030,6 +2152,7 @@ function dashRingTex() { return cachedTex('dash', () => {
   return t;
 }); }
 const dog = buildDog();
+addBlob(dog, 2.9);
 /* the dog's state lives in D (declared with the game state below) */
 
 /* ================================================================== *
@@ -2316,7 +2439,9 @@ function buildFleece() {
     map: haloTex(), color: 0xffd35a, transparent: true, opacity: 0.55,
     depthWrite: false, blending: THREE.AdditiveBlending,
   }));
-  halo.scale.set(3.4, 3.4, 1);
+  // R10: the halo + ground ring were so large the pickup read as a lit hay bale
+  // with a target painted under it. Tighten both so the fleece itself reads.
+  halo.scale.set(2.4, 2.4, 1);
   g.add(halo);
   const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({
     color: new THREE.Color(0xffd35a).multiplyScalar(1.3), transparent: true, opacity: 0.5,
@@ -2324,7 +2449,7 @@ function buildFleece() {
   }));
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = -0.85;
-  ring.scale.setScalar(1.5);
+  ring.scale.setScalar(1.0);
   g.add(ring);
   g.userData = { halo, ring };
   return g;
@@ -2601,6 +2726,7 @@ function spawnEntities(cfg) {
     const scale = (kind === 'lamb' ? rnd(0.60, 0.68) : rnd(0.76, 0.96)) * ANIMAL_S;
     g.scale.setScalar(scale);
     scene.add(g);
+    addBlob(g, 3.5);
     sheep.push({
       g, kind, x: p[0], z: p[1], y: terrainH(p[0], p[1]), vx: 0, vz: 0, yaw: Math.random() * TAU,
       scare: 0, panic: 0, tired: 0, wanderT: Math.random() * 3, wx: 1, wz: 0, grazing: true,
@@ -2613,6 +2739,7 @@ function spawnEntities(cfg) {
     const g = buildRam();
     g.scale.setScalar(rnd(0.86, 0.98) * ANIMAL_S);
     scene.add(g);
+    addBlob(g, 3.6);
     rams.push({ g, x: p[0], z: p[1], y: terrainH(p[0], p[1]), vx: 0, vz: 0, yaw: Math.random() * TAU,
       state: 'walk', t: rnd(1, 3), wanderT: 0, wx: 1, wz: 0, phase: Math.random() * TAU, cd: 2, charge: 0 });
   }
@@ -2630,6 +2757,7 @@ function spawnEntities(cfg) {
     // between the chase camera and the dog and swallows the whole screen
     g.scale.setScalar(rnd(0.74, 0.82));
     scene.add(g);
+    addBlob(g, 5.2);
     bulls.push({ g, x: p[0], z: p[1], y: terrainH(p[0], p[1]), vx: 0, vz: 0, yaw: Math.random() * TAU,
       state: 'graze', t: rnd(1, 3), wanderT: 0, wx: 1, wz: 0, phase: Math.random() * TAU, cd: 3, charge: 0, cyaw: 0, head: 1 });
   }
@@ -2656,6 +2784,7 @@ function spawnEntities(cfg) {
     const g = buildWolf();
     g.scale.setScalar(0.86);
     scene.add(g);
+    addBlob(g, 3.4);
     wolves.push({ g, x: p[0], z: p[1], y: terrainH(p[0], p[1]), vx: 0, vz: 0, yaw: 0,
       state: 'hunt', t: 0, tgt: null, phase: Math.random() * TAU, cd: 3, yelp: 0 });
   }
@@ -2703,6 +2832,7 @@ const elFlash = document.getElementById('flash');
 const elHurt = document.getElementById('hurt');
 const elDots = document.getElementById('dots');
 const elWarn = document.getElementById('warn');
+const elMapLbl = document.getElementById('mapLbl');
 const elScore = document.getElementById('scoreVal');
 const elChain = document.getElementById('chainVal');
 const elFlockPill = document.getElementById('flockPill');
@@ -2835,10 +2965,14 @@ function showOverlay(html) {
   card.innerHTML = html;
   overlay.classList.remove('hide');
   document.body.classList.add('menu');
+  // R10: a live clock, a "GATE AHEAD" compass and a full stamina bar sat behind
+  // every result card, still counting. Park the gameplay HUD whenever a card is up.
+  document.body.classList.add('card-up');
 }
 function hideOverlay() {
   overlay.classList.add('hide');
   document.body.classList.remove('menu');
+  document.body.classList.remove('card-up');
 }
 function starRow(n, i) {
   let s = '<div class="stars">';
@@ -2917,7 +3051,7 @@ function hazardChips(c) {
   if (c.rams) chips.push('<div class="chip bad">' + c.rams + ' charging rams</div>');
   if (c.crows) chips.push('<div class="chip bad">' + c.crows + ' crow attacks</div>');
   if (c.wolves) chips.push('<div class="chip bad">' + c.wolves + ' wolf' + (c.wolves > 1 ? 's' : '') + ' - lose a sheep if caught</div>');
-  if (c.bulls) chips.push('<div class="chip bad">' + c.bulls + ' bull' + (c.bulls > 1 ? 's' : '') + ' &mdash; bark to swerve them</div>');
+  if (c.bulls) chips.push('<div class="chip bad">' + c.bulls + ' bull' + (c.bulls > 1 ? 's' : '') + ' &mdash; they charge the dog AND the flock</div>');
   if (c.storm) chips.push('<div class="chip bad">storm: wind pushes the flock, lightning</div>');
   if (c.fleece) chips.push('<div class="chip">golden fleece: +250 and +6s each</div>');
   if (c.mud && c.mud.length) chips.push('<div class="chip bad">mud: everything slows down</div>');
@@ -2945,6 +3079,9 @@ function startLevel(i) {
   levelIndex = i;
   screen = 'play'; running = true; over = false;
   hideOverlay();
+  // the minimap used to say "MEADOW" on all thirteen rounds
+  elMapLbl.textContent = LEVELS[i].name;
+  document.body.classList.remove('card-up');
   elHint.classList.remove('gone');
   clearTimeout(hintTimer);
   hintTimer = setTimeout(() => elHint.classList.add('gone'), 8000);
@@ -2952,7 +3089,10 @@ function startLevel(i) {
   /* every new mechanic gets one spoken rule before the clock starts, so the
      player is never learning a bull or a gale by losing a round to it */
   const cc = cfg;
-  if (cc.bulls) setTimeout(() => { if (running) toast('<b>BULLS</b> &mdash; bark while one charges to swerve it (+150)', 'good'); }, 1600);
+  if (cc.bulls) {
+    setTimeout(() => { if (running) toast('<b>BULLS</b> &mdash; watch the orange ring: a bull charges the DOG or the nearest sheep', 'good'); }, 1600);
+    setTimeout(() => { if (running) toast('<b>BARK</b> mid-charge to make it swerve (+150)', 'good'); }, 4200);
+  }
   if (cc.storm) setTimeout(() => { if (running) toast('<b>GALE</b> &mdash; the wind pushes the flock downwind', 'good'); }, 3000);
   if (cc.fleece) setTimeout(() => { if (running) toast('<b>GOLDEN FLEECE</b> &mdash; run through one for +250 and +6s', 'good'); }, 4400);
 }
@@ -3868,7 +4008,7 @@ function updateFleece(dt, t) {
     f.g.rotation.y += dt * 1.3;
     f.g.position.y = f.y + 1.5 + Math.sin(t * 2 + f.ph) * 0.22;
     const s = 1 + Math.sin(t * 3.4 + f.ph) * 0.06;
-    f.g.userData.ring.scale.setScalar(1.4 * s);
+    f.g.userData.ring.scale.setScalar(1.0 * s);
     f.g.userData.halo.material.opacity = 0.4 + Math.sin(t * 3 + f.ph) * 0.14;
     const d = Math.hypot(f.x - D.x, f.z - D.z);
     if (d < 6 && Math.random() < 0.12) {
@@ -3910,8 +4050,8 @@ const rain = (() => {
   const N = 760;
   // long, very thin and faint: a short fat bar reads as a scratch on the lens,
   // a long thin one reads as a falling drop
-  const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.022, 1.05, 0.022),
-    new THREE.MeshBasicMaterial({ color: 0xa8c6de, transparent: true, opacity: 0.2, depthWrite: false }), N);
+  const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.028, 0.82, 0.028),
+    new THREE.MeshBasicMaterial({ color: 0xa8c6de, transparent: true, opacity: 0.17, depthWrite: false }), N);
   im.frustumCulled = false;
   im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   im.visible = false;
@@ -4245,9 +4385,11 @@ function updateMarks() {
 }
 
 let last = performance.now();
+let fpsAvg = 60;
 function frame(now) {
   const raw = Math.min(0.05, (now - last) / 1000);
   last = now;
+  if (raw > 0) fpsAvg += (1 / raw - fpsAvg) * 0.05;
   let dt = raw;
   if (hitStop > 0) { hitStop -= raw; dt = raw * 0.12; }
   const t = now / 1000;
@@ -4350,7 +4492,7 @@ requestAnimationFrame(frame);
 
 /* debug hook (used by the screenshot harness) */
 window.__dbg = () => ({
-  running, over, screen, level: levelIndex, penned, lost, timeLeft,
+  running, over, screen, level: levelIndex, penned, lost, timeLeft, fps: Math.round(fpsAvg),
   target: aliveCount(), stamina: D.stamina, x: D.x, z: D.z, camYaw, gate: [GATEC.x, GATEC.z],
   sheep: sheep.map(s => [+s.x.toFixed(1), +s.z.toFixed(1), s.penned ? 1 : s.lost ? 2 : 0, +Math.hypot(s.vx, s.vz).toFixed(1)]),
   wolves: wolves.map(w => [+w.x.toFixed(1), +w.z.toFixed(1), w.state]),
