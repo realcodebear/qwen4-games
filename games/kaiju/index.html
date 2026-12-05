@@ -115,10 +115,12 @@ html,body{margin:0;padding:0;overflow:hidden;background:#0b1020;font-family:'Ari
 #hint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);color:#eaf1ff;font-size:13px;opacity:.9;
  text-shadow:0 2px 4px #000;background:rgba(10,14,34,.55);padding:5px 14px;border-radius:20px;transition:opacity .6s;
  border:1px solid rgba(160,200,255,.18);white-space:nowrap}
-.arw{position:fixed;z-index:11;width:0;height:0;pointer-events:none;filter:drop-shadow(0 0 6px rgba(255,60,60,.9))}
+.arw{position:fixed;z-index:11;width:0;height:0;pointer-events:none}
+.arwl{position:absolute;left:0;top:0;transform:translate(-50%,-50%);font-size:11px;font-weight:bold;letter-spacing:1px;
+ text-shadow:0 2px 5px #000,0 0 10px #000;white-space:nowrap}
 .pop{position:fixed;z-index:12;pointer-events:none;font-weight:bold;font-size:22px;color:#ffd94a;background:rgba(8,10,24,.5);padding:1px 9px;border-radius:10px;text-shadow:0 0 6px #000,0 0 6px #000,0 2px 0 #4a2400;transform:translate(-50%,-50%)}
 .pop.big{font-size:32px;color:#fff;text-shadow:0 2px 0 #b8541a,0 0 18px #ffb32e}
-#msg{position:fixed;top:26%;left:50%;transform:translate(-50%,-50%);z-index:12;font-size:48px;color:#ffd94a;font-weight:bold;text-shadow:0 4px 0 #b8541a,0 8px 30px #000;pointer-events:none;opacity:0;transition:opacity .3s;text-align:center}
+#msg{position:fixed;top:33%;left:50%;transform:translate(-50%,-50%);z-index:12;font-size:48px;color:#ffd94a;font-weight:bold;text-shadow:0 4px 0 #b8541a,0 8px 30px #000;pointer-events:none;opacity:0;transition:opacity .3s;text-align:center}
 #selScr h2{font-size:26px;margin-bottom:4px}
 #lvGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0;max-width:1000px;justify-content:center}
 .lv{width:236px;background:linear-gradient(rgba(20,28,56,.82),rgba(10,15,34,.86));border:2px solid rgba(160,200,255,.24);
@@ -793,14 +795,14 @@ function pointSystem(N,blending){
  geo.setAttribute('aColor',new THREE.BufferAttribute(col,3));
  const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:blending||THREE.NormalBlending,
   vertexShader:'attribute float aSize;attribute float aAlpha;attribute vec3 aColor;varying float vA;varying vec3 vC;void main(){vA=aAlpha;vC=aColor;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_PointSize=aSize*(240.0/-mv.z);gl_Position=projectionMatrix*mv;}',
-  fragmentShader:'varying float vA;varying vec3 vC;void main(){float d=length(gl_PointCoord-0.5);float a=smoothstep(0.5,0.1,d)*vA;if(a<0.02)discard;gl_FragColor=vec4(vC,a);}'});
+  fragmentShader:'varying float vA;varying vec3 vC;void main(){float d=length(gl_PointCoord-0.5)*2.0;if(d>1.0)discard;float a=(1.0-d*d);a*=a*vA;if(a<0.008)discard;gl_FragColor=vec4(vC,a);}'});
  const pts=new THREE.Points(geo,mat);pts.frustumCulled=false;scene.add(pts);
  const pool=[];for(let i=0;i<N;i++)pool.push({i,on:false,x:0,y:0,z:0,vx:0,vy:0,vz:0,life:0,tl:1,s0:1,grow:0,r:1,g:1,b:1,grav:0});
  return{geo,pool,pos,size,alpha,col,
   spawn(x,y,z,vx,vy,vz,life,s0,r,g,b,grav,grow){for(const p of pool){if(p.on)continue;p.on=true;p.x=x;p.y=y;p.z=z;p.vx=vx;p.vy=vy;p.vz=vz;p.life=p.tl=life;p.s0=s0;p.r=r;p.g=g;p.b=b;p.grav=grav||0;p.grow=grow||0;return p;}}};
 }
-const dustSys=pointSystem(900,THREE.NormalBlending);
-const sparkSys=pointSystem(340,THREE.AdditiveBlending);
+const dustSys=pointSystem(900,THREE.NormalBlending);dustSys.ka=0.5;
+const sparkSys=pointSystem(340,THREE.AdditiveBlending);sparkSys.ka=1.0;
 function updateSys(sys,dt){
  const{pool,pos,size,alpha,col}=sys;
  for(const p of pool){
@@ -810,13 +812,16 @@ function updateSys(sys,dt){
   if(p.y<0.2){p.y=0.2;p.vy*=-0.2;p.vx*=0.8;p.vz*=0.8;}
   const t=p.life/p.tl;
   pos[p.i*3]=p.x;pos[p.i*3+1]=p.y;pos[p.i*3+2]=p.z;
-  size[p.i]=p.s0*(1+p.grow*(1-t));alpha[p.i]=t*0.85;
+  size[p.i]=p.s0*(1+p.grow*(1-t));alpha[p.i]=t*t*(t>0.85?(1-t)/0.15:1)*sys.ka;
   col[p.i*3]=p.r;col[p.i*3+1]=p.g;col[p.i*3+2]=p.b;
  }
  sys.geo.attributes.position.needsUpdate=true;sys.geo.attributes.aSize.needsUpdate=true;
  sys.geo.attributes.aAlpha.needsUpdate=true;sys.geo.attributes.aColor.needsUpdate=true;
 }
-function dustBurst(x,y,z,n,spd,r,g,b){for(let i=0;i<n;i++){const a=rand(0,Math.PI*2),s=rand(0.3,1)*spd;dustSys.spawn(x+rand(-1,1),y,z+rand(-1,1),Math.cos(a)*s,rand(1,4),Math.sin(a)*s,rand(0.6,1.4),rand(3,7),r,g,b,4,1.5);}}
+function dustBurst(x,y,z,n,spd,r,g,b){for(let i=0;i<n;i++){const a=rand(0,Math.PI*2),s=rand(0.3,1)*spd;
+ const v=rand(0.78,1.18);   // per-particle value jitter so a cloud has depth instead of reading as one flat blob
+ dustSys.spawn(x+rand(-1.6,1.6),y+rand(0,1.5),z+rand(-1.6,1.6),Math.cos(a)*s,rand(0.6,3.4),Math.sin(a)*s,
+  rand(0.8,1.7),rand(2.4,5.4),r*v,g*v,b*v,2.4,1.5);}}
 
 // ---------- debris (instanced chunks) ----------
 const DEB_N=420;
@@ -828,19 +833,19 @@ for(let i=0;i<DEB_N;i++)debs.push({on:false,x:0,y:0,z:0,vx:0,vy:0,vz:0,rx:0,ry:0
 {const M=new THREE.Matrix4();M.compose(V3(0,-100,0),_dq,V3(0.01,0.01,0.01));for(let i=0;i<DEB_N;i++){debMesh.setMatrixAt(i,M);debMesh.setColorAt(i,new THREE.Color(0x888888));}}
 let debColDirty=false;
 const _dc=new THREE.Color();
-function debris(x,y,z,n,color,spd,up){const c=_dc.setHex(color);let placed=0;
+function debris(x,y,z,n,color,spd,up){let placed=0;
  for(let k=0;k<debs.length;k++){const d=debs[k];if(placed>=n)break;if(d.on)continue;placed++;
   d.on=true;d.x=x+rand(-2.5,2.5);d.y=y+rand(0,3);d.z=z+rand(-2.5,2.5);
-  const a=rand(0,Math.PI*2);d.vx=Math.cos(a)*rand(2,spd);d.vz=Math.sin(a)*rand(2,spd);d.vy=rand(6,up||16);
-  d.rx=rand(-5,5);d.ry=rand(-5,5);d.rz=rand(-5,5);d.s=rand(0.45,1.5);d.life=rand(1.6,3.2);
-  _dc.setHex(color).lerp(RUBBLE,rand(0.35,0.7)).offsetHSL(0,0,rand(-0.08,0.06));debMesh.setColorAt(k,_dc);debColDirty=true;}}
+  const a=rand(0,Math.PI*2);d.vx=Math.cos(a)*rand(2,spd);d.vz=Math.sin(a)*rand(2,spd);d.vy=rand(5,up||16);
+  d.rx=rand(-5,5);d.ry=rand(-5,5);d.rz=rand(-5,5);d.s=rand(0.5,1.35)*rand(0.75,1.25);d.life=rand(1.4,2.6);
+  _dc.setHex(color).lerp(RUBBLE,rand(0.5,0.8)).multiplyScalar(rand(0.42,0.62));debMesh.setColorAt(k,_dc);debColDirty=true;}}
 function updateDebris(dt){let any=false;
  debs.forEach((d,i)=>{if(!d.on)return;any=true;d.life-=dt;
   if(d.life<=0){d.on=false;_dm.compose(V3(0,-100,0),_dq,_ds.set(0.01,0.01,0.01));debMesh.setMatrixAt(i,_dm);return;}
-  d.vy-=30*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.z+=d.vz*dt;
-  if(d.y<d.s/2){d.y=d.s/2;d.vy*=-0.3;d.vx*=0.7;d.vz*=0.7;}
+  d.vy-=46*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.z+=d.vz*dt;
+  if(d.y<d.s/2){d.y=d.s/2;d.vy*=-0.22;d.vx*=0.55;d.vz*=0.55;d.rx*=0.6;d.rz*=0.6;}
   _de.set(d.rx,d.ry,d.rz);_dq.setFromEuler(_de);
-  const sc2=d.life<0.4?d.s*d.life/0.4:d.s;
+  const sc2=d.life<0.5?d.s*d.life/0.5:d.s;
   _dm.compose(V3(d.x,d.y,d.z),_dq,_ds.set(sc2,sc2,sc2));debMesh.setMatrixAt(i,_dm);});
  if(any||debColDirty){debMesh.instanceMatrix.needsUpdate=true;if(debColDirty){debMesh.instanceColor.needsUpdate=true;debColDirty=false;}}}
 
@@ -859,10 +864,12 @@ function popup(x,y,z,txt,col,big){
  const el=document.createElement('div');el.className='pop'+(big?' big':'');el.textContent=txt;
  if(col)el.style.color=col;
  document.body.appendChild(el);
- pops.push({el,x:x+rand(-1.5,1.5),y,z:z+rand(-1.5,1.5),t:big?1.5:1.1});}
+ const slot=pops.length%5;                       // spread simultaneous kills so they never stack
+ pops.push({el,x:x+rand(-1.5,1.5)+slot*1.6,y,z:z+rand(-1.5,1.5),t:big?1.5:1.1,slot});}
 const _pv=new THREE.Vector3();
 function updatePops(dt){for(let i=pops.length-1;i>=0;i--){const p=pops[i];p.t-=dt;if(p.t<=0){p.el.remove();pops.splice(i,1);continue;}_pv.set(p.x,p.y+ (1.1-p.t)*6,p.z).project(camera);if(_pv.z>1){p.el.style.opacity=0;continue;}p.el.style.opacity=Math.min(1,p.t*2);
- const sx=clamp((_pv.x*0.5+0.5)*innerWidth,96,innerWidth-96),sy=clamp((-_pv.y*0.5+0.5)*innerHeight,128,innerHeight-120);
+ // keep clear of the top chips, the vitals card and the minimap
+ const sx=clamp((_pv.x*0.5+0.5)*innerWidth,110,innerWidth-205),sy=clamp((-_pv.y*0.5+0.5)*innerHeight,152,innerHeight-220)-p.slot*16;
  p.el.style.left=sx+'px';p.el.style.top=sy+'px';}}
 
 // ---------- the kaiju ----------
@@ -921,21 +928,25 @@ function buildKaiju(skinIdx){
   const brow=put(RB(2.2,0.7,1.5,0.3),mSpike,s*2.1,2.3,3.1,head);brow.rotation.z=s*0.35;brow.rotation.x=-0.2;
   put(new THREE.ConeGeometry(0.5,1.6,6),mBody,s*1.9,2.6,-1.2,head).rotation.x=-0.5;   // ears/horns
  }
- // --- back plates ---
- for(let k=0;k<6;k++){const t=k/5;
-  const p=put(new THREE.ConeGeometry(1.5-t*0.85,3.0-t*1.5,6),mSpike,0,5.6+t*2.0,-3.2-t*1.2,torso);
-  p.rotation.x=-0.85+kj.plates.length*0.06;kj.plates.push(p);}
- // --- tail: nested segments so it can whip ---
+ // --- back plates: a spike ridge sitting ON the back surface, neck down to the tail ---
+ for(let k=0;k<8;k++){const t=k/7;
+  const p=put(new THREE.ConeGeometry(1.75-t*1.05,4.3-t*2.4,6),mSpike,0,7.9-t*5.2,-3.0-t*4.8,torso);
+  p.rotation.x=-1.4+t*0.55;kj.plates.push(p);}
+ // --- tail: nested segments so it can whip. Segments OVERLAP and each joint gets a ball
+ //     so the tail reads as one continuous limb instead of four floating green tubes. ---
  let parent=torso;
- const tLens=[3.0,2.6,2.2,1.8],tRads=[1.8,1.45,1.1,0.75];
+ const tLens=[3.2,2.9,2.5,2.1],tRads=[1.95,1.6,1.25,0.9];
  for(let k=0;k<4;k++){
   const g=new THREE.Group();
-  if(k===0)g.position.set(0,2.6,-4.4);else g.position.set(0,0.15,-tLens[k-1]);
-  g.rotation.x=0.16;
+  if(k===0)g.position.set(0,2.4,-3.9);else g.position.set(0,0.05,-tLens[k-1]*0.72);
+  g.rotation.x=0.14;
   parent.add(g);
-  const seg=put(new THREE.CylinderGeometry(tRads[k]*0.68,tRads[k],tLens[k],8),mBody,0,0,-tLens[k]/2,g);
+  // cone from the joint radius down to the next radius, drawn long enough to overlap the next segment
+  const seg=put(new THREE.CylinderGeometry((k<3?tRads[k+1]:tRads[3]*0.55)*0.92,tRads[k],tLens[k]*1.45,10),mBody,0,0,-tLens[k]*0.55,g);
   seg.rotation.x=Math.PI/2;
-  if(k<3){const sp=put(new THREE.ConeGeometry(tRads[k]*0.55,1.3,5),mSpike,0,tRads[k]*0.8,-tLens[k]*0.45,g);sp.rotation.x=-0.5;}
+  if(k<3){const j=put(new THREE.SphereGeometry(tRads[k]*0.97,12,10),mBody,0,0,0,g);j.scale.set(1,1,0.85);}
+  if(k<3){const sp=put(new THREE.ConeGeometry(tRads[k]*0.5,1.4,5),mSpike,0,tRads[k]*0.82,-tLens[k]*0.4,g);sp.rotation.x=-0.45;}
+  else{const tip=put(new THREE.ConeGeometry(tRads[3]*1.05,2.4,8),mBody,0,0,-1.1,g);tip.rotation.x=-Math.PI/2;}
   parent=g;kj.tail.push(g);
  }
  // --- legs ---
@@ -1047,21 +1058,30 @@ function updateMarks(dt){for(const m of marks){if(!m.on)continue;m.t-=dt;
  m.m.scale.setScalar(s);m.m.material.opacity=0.35+0.5*Math.abs(Math.sin(m.t*9));}}
 
 // ---------- persistent rubble (what a collapsed block leaves behind) ----------
-const RUB_N=220;
+const RUB_N=460;
 const rubMesh=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),
  new THREE.MeshStandardMaterial({roughness:1,flatShading:true}),RUB_N);
 rubMesh.castShadow=rubMesh.receiveShadow=true;rubMesh.frustumCulled=false;scene.add(rubMesh);
 let rubI=0;const _rm=new THREE.Matrix4(),_rq=new THREE.Quaternion(),_re=new THREE.Euler(),_rs=V3();
 function addRubble(x,z,w,d,col){
+ // a collapsed block leaves a mound that covers the whole footprint, not five lonely rocks
  const _c=new THREE.Color();
- for(let k=0;k<5;k++){
+ const put=(px,pz,sx,sy,sz,y,col2)=>{
   const i=rubI++%RUB_N;
-  const px=x+rand(-w*0.5,w*0.5),pz=z+rand(-d*0.5,d*0.5);
-  const s=rand(1.1,2.6);
-  _rq.setFromEuler(_re.set(rand(0,3),rand(0,3),rand(0,3)));
-  _rm.compose(_bP.set(px,s*0.35,pz),_rq,_rs.set(s*rand(0.9,1.5),s*rand(0.4,0.7),s*rand(0.9,1.5)));
-  rubMesh.setMatrixAt(i,_rm);
-  rubMesh.setColorAt(i,_c.setHex(col).lerp(RUBBLE,0.62).multiplyScalar(rand(0.62,0.86)));
+  _rq.setFromEuler(_re.set(rand(-0.35,0.35),rand(0,6.28),rand(-0.35,0.35)));
+  _rm.compose(_bP.set(px,y,pz),_rq,_rs.set(sx,sy,sz));
+  rubMesh.setMatrixAt(i,_rm);rubMesh.setColorAt(i,col2);
+ };
+ // flat site slab, tinted toward the old building so the scar reads as "this used to be there"
+ _c.setHex(col).lerp(RUBBLE,0.82).multiplyScalar(rand(0.4,0.52));
+ put(x,z,w*0.94,1.2,d*0.94,0.3,_c);
+ const N=8;
+ for(let k=0;k<N;k++){
+  const a=k/N*6.283+rand(-0.4,0.4),rr=rand(0.15,0.48);
+  const px=x+Math.cos(a)*w*rr,pz=z+Math.sin(a)*d*rr;
+  const s=rand(0.9,2.3);
+  _c.setHex(col).lerp(RUBBLE,rand(0.55,0.75)).multiplyScalar(rand(0.55,0.85));
+  put(px,pz,s*rand(1.0,1.5),s*rand(0.45,0.8),s*rand(1.0,1.5),s*0.34,_c);
  }
  rubMesh.instanceMatrix.needsUpdate=true;rubMesh.instanceColor.needsUpdate=true;
 }
@@ -1081,7 +1101,7 @@ function tryDash(){
  P.squash=1;P.crouch=1;
  sfx.jump();sfx.grind();addShake(0.45);hitStop(0.045);
  shockwave(P.x,P.z,9,0xfff0c0,3.4);
- dustBurst(P.x,1.5,P.z,26,15,0.84,0.78,0.68);
+ dustBurst(P.x,1.5,P.z,20,14,0.62,0.57,0.50);
  for(let i=0;i<10;i++)sparkSys.spawn(P.x+rand(-3,3),rand(0.5,4),P.z+rand(-3,3),
   -P.dashDir.x*rand(4,14),rand(1,5),-P.dashDir.z*rand(4,14),0.4,rand(2,4),1.4,1.2,0.9,6,0);
  popup(P.x,P.y+17,P.z,'RUSH!',null,false);
@@ -1136,22 +1156,24 @@ function fireBreath(dt){
  // aim: forward of the monster, slightly levelled at mid building height
  _bd.set(Math.sin(P.yaw),0,Math.cos(P.yaw));
  const len=130;
+ let hits=0,hitDist=999;
  beamGrp.visible=true;
- const wob=0.9+Math.sin(mt*40)*0.1;
- const r0=2.6*wob,r1=3.9*wob;
+ const wob=0.92+Math.sin(mt*40)*0.08;
+ const r0=1.5*wob,r1=2.15*wob;                 // a narrow lance, not a screen-filling wedge
  // place the beam between mouth and the far point
  const ex=mouth.x+_bd.x*len,ez=mouth.z+_bd.z*len,ey=mouth.y-3.2;    // nearly flat: reaches blocks AND low flyers
  beamGrp.position.set((mouth.x+ex)/2,(mouth.y+ey)/2,(mouth.z+ez)/2);
  beamGrp.lookAt(ex,ey,ez);
- beamCore.scale.set(r0*0.55,len,r0*0.55);
- beamGlow.scale.set(r1,len,r1);
- beamGlow.material.opacity=0.26+Math.sin(mt*33)*0.08;
- beamTip.position.set(0,0,len*0.5);beamTip.scale.setScalar(r1*1.5+Math.sin(mt*25)*0.5);
- muzzle.position.set(0,0,-len*0.5);muzzle.scale.setScalar(r1*0.75+Math.sin(mt*31)*0.5);
- beamLight.position.copy(mouth);beamLight.intensity=26+Math.sin(mt*30)*7;
+ beamCore.scale.set(r0*0.42,len,r0*0.42);            // hot narrow core
+ beamGlow.scale.set(r1,len,r1);                      // softer sheath around it
+ beamGlow.material.opacity=0.20+Math.sin(mt*33)*0.06;
+ const impLen=Math.min(len,hits?hitDist:86);
+ beamTip.position.set(0,0,-len*0.5+impLen);beamTip.scale.setScalar(r1*1.5+Math.sin(mt*25)*0.6);
+ muzzle.position.set(0,0,-len*0.5);muzzle.scale.setScalar(r0*0.95+Math.sin(mt*31)*0.4);
+ beamLight.position.set(mouth.x+_bd.x*impLen*0.55,mouth.y-2,mouth.z+_bd.z*impLen*0.55);
+ beamLight.intensity=22+Math.sin(mt*30)*6;
  BREATH.charge=Math.max(0,BREATH.charge-26*dt);
  // damage everything in the line
- let hits=0,hitDist=999;
  for(const b of BUILDINGS){
   if(!b.alive)continue;
   const dx=b.x-mouth.x,dz=b.z-mouth.z;
@@ -1206,7 +1228,7 @@ function toggleBreath(){
  if(BREATH.charge<12){showMsg('CHARGE TOO LOW',700);sfx.beep();return;}
  BREATH.on=true;P.jaw=1;showMsg('ATOMIC BREATH!',900);sfx.charge();flash(0.2,90);addShake(0.4);
  {let d=(camYaw+Math.PI)-P.yaw;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;
-  BREATH.side=(d>=0?1:-1)*1.42;}
+  BREATH.side=(d>=0?1:-1)*1.45;}
  shockwave(P.x,P.z,10,0x9ff0ff,3);
 }
 // ---------- roar ----------
@@ -1215,7 +1237,7 @@ function doRoar(){
  BREATH.roarCd=13;P.jaw=1.2;
  sfx.roar();addShake(0.7);hitStop(0.05);
  shockwave(P.x,P.z,34,0xffe6a0,1.5);shockwave(P.x,P.z,22,0xffffff,2.6);
- dustBurst(P.x,4,P.z,40,15,0.85,0.82,0.74);
+ dustBurst(P.x,4,P.z,30,14,0.64,0.59,0.52);
  sparkSys.spawn(P.x,P.y+12,P.z,0,0,0,0.5,10,1.6,1.5,1.1,0,1);
  for(let i=0;i<12;i++){const a=rand(0,6.28);
   sparkSys.spawn(P.x+Math.cos(a)*6,P.y+12,P.z+Math.sin(a)*6,Math.cos(a)*22,rand(4,12),Math.sin(a)*22,0.5,rand(2,4),1.5,1.4,1.0,6,0);}
@@ -1285,9 +1307,11 @@ function killSilo(s){
 let mech=null;
 function spawnMech(){
  const g=new THREE.Group();
- const hull=new THREE.MeshStandardMaterial({color:0x3f4a5c,roughness:0.4,metalness:0.6});
- const trim=new THREE.MeshStandardMaterial({color:0xc8342f,roughness:0.5,metalness:0.3});
- const dark=new THREE.MeshStandardMaterial({color:0x1a1f2b,roughness:0.6,metalness:0.4});
+ const hull=new THREE.MeshStandardMaterial({color:0x76839a,roughness:0.38,metalness:0.55,
+  emissive:new THREE.Color(0x1b2436),emissiveIntensity:1});
+ const trim=new THREE.MeshStandardMaterial({color:0xe04a38,roughness:0.45,metalness:0.3,
+  emissive:new THREE.Color(0x5a1008),emissiveIntensity:1});
+ const dark=new THREE.MeshStandardMaterial({color:0x39435a,roughness:0.55,metalness:0.4});
  const glowM=new THREE.MeshBasicMaterial({color:0xff5a3c});
  const body=new THREE.Mesh(RB(9,7,7,1.2),hull);body.position.y=15;body.castShadow=true;g.add(body);
  const chest=new THREE.Mesh(RB(6.4,3.4,2.2,0.7),trim);chest.position.set(0,15.5,3.6);g.add(chest);
@@ -1493,7 +1517,7 @@ function damagePlayer(d){
  const h=$('hurt');h.style.opacity=1;setTimeout(()=>h.style.opacity=0,170);
  const hb=$('hpBar');hb.classList.remove('hurt');void hb.offsetWidth;hb.classList.add('hurt');
  addShake(0.7);hitStop(0.06);flash(0.25,90);
- dustBurst(P.x,7,P.z,14,7,1,0.35,0.35);
+ dustBurst(P.x,7,P.z,12,7,0.72,0.26,0.26);
  sparkBurst(P.x,P.y+8,P.z,10,0xff5533);
  if(P.hp<=0){P.hp=0;P.dead=true;sfx.roar();setTimeout(()=>endLevel(false),900);showMsg('KAIJU DOWN!',1400);}
 }
@@ -1510,7 +1534,7 @@ function collapseBuilding(b){
  const val=addMoney(b.h*11,b.x,b.h*0.6+4,b.z);
  bumpCombo();
  debris(b.x,b.h*0.35,b.z,14,b.col,13,20);
- dustBurst(b.x,2,b.z,30,10,0.80,0.75,0.68);
+ dustBurst(b.x,2,b.z,24,10,0.66,0.61,0.55);
  sparkBurst(b.x,b.h*0.3,b.z,8,0xffcc77);
  shockwave(b.x,b.z,12,0xffdd88,2.2);
  addScorch(b.x,b.z,Math.max(b.w,b.d)/2+1);
@@ -1541,7 +1565,7 @@ function stompAction(){
  if(P.grounded){
   P.vy=25;P.grounded=false;P.airTime=0;P.slamming=false;P.holdT=0;P.crouch=1;
   sfx.jump();addShake(0.12);
-  dustBurst(P.x,0.6,P.z,16,7,0.80,0.74,0.66);
+  dustBurst(P.x,0.6,P.z,16,7,0.60,0.55,0.48);
   shockwave(P.x,P.z,5,0xffffff,3);
  }else if(!P.slamming){
   P.slamming=true;P.vy=-56;P.holdT=0;
@@ -1551,7 +1575,7 @@ function stompAction(){
 function stompImpact(){
  const R=24;
  shockwave(P.x,P.z,20,0xffcf60,1.5);shockwave(P.x,P.z,12,0xffffff,2.6);
- dustBurst(P.x,1,P.z,46,17,0.80,0.74,0.66);
+ dustBurst(P.x,1,P.z,46,17,0.60,0.55,0.48);
  sparkBurst(P.x,1.5,P.z,16,0xffd48a);
  addShake(1.05);hitStop(0.075);sfx.slam();flash(0.16,70);
  for(const b of BUILDINGS){if(!b.alive)continue;
@@ -1724,29 +1748,45 @@ function projectToScreen(x,y,z){
  return{sx:(_ap.x*0.5+0.5)*innerWidth,sy:(-_ap.y*0.5+0.5)*innerHeight,behind:_ap.z>1};
 }
 function updateArrows(){
+ // [x, z, colour, label] — incoming fire first, then the things the level actually wants you to kill
  const threats=[];
- for(const p of projectiles)if(p.type==='bomb')threats.push([p.m.position.x,p.m.position.z]);
- for(const m of missiles)threats.push([m.m.position.x,m.m.position.z]);
- for(let i=0;i<threats.length&&i<6;i++){
-  const s=projectToScreen(threats[i][0],2,threats[i][1]);
-  let a=arrowPool[i];
-  if(!a){a=document.createElement('div');a.className='arw';$('arrows').appendChild(a);arrowPool.push(a);}
-  const m=28;
+ for(const p of projectiles)if(p.type==='bomb')threats.push([p.m.position.x,p.m.position.z,'#ff4d4d','']);
+ for(const m of missiles)threats.push([m.m.position.x,m.m.position.z,'#ff8a3d','']);
+ if(S.mode==='play'&&!S.won){
+  if(mech&&!mech.dead)threats.push([mech.x,mech.z,'#ffd94a','MECH']);
+  let bestS=null,bd=1e9;
+  for(const s of silos){if(s.dead)continue;const d=(s.x-P.x)**2+(s.z-P.z)**2;if(d<bd){bd=d;bestS=s;}}
+  if(bestS)threats.push([bestS.x,bestS.z,'#9fe8ff','SILO']);
+ }
+ let used=0;
+ for(let i=0;i<threats.length&&i<8;i++){
+  const s=projectToScreen(threats[i][0],threats[i][3]==='MECH'?14:2,threats[i][1]);
   let x=s.sx,y=s.sy;
   if(s.behind){x=innerWidth-x;y=innerHeight-y;}
+  const m=42;
   const off=x<m||x>innerWidth-m||y<m||y>innerHeight-m;
-  if(!off&&!s.behind){a.style.display='none';continue;}
+  if(!off&&!s.behind)continue;                 // on screen already: no arrow needed
+  let a=arrowPool[used];
+  if(!a){a=document.createElement('div');a.className='arw';$('arrows').appendChild(a);arrowPool.push(a);
+   const lb=document.createElement('div');lb.className='arwl';a.appendChild(lb);a._lb=lb;}
+  used++;
   const cx=innerWidth/2,cy=innerHeight/2;
   const dx=x-cx,dy=y-cy;
   const sc=Math.min(Math.abs((cx-m)/dx||1e6),Math.abs((cy-m)/dy||1e6));
   a.style.display='block';
   a.style.left=(cx+dx*sc)+'px';a.style.top=(cy+dy*sc)+'px';
   const ang=Math.atan2(dy,dx);
-  a.style.borderLeft='11px solid transparent';a.style.borderRight='11px solid transparent';
-  a.style.borderBottom='20px solid #ff4d4d';
+  const col=threats[i][2];
+  a.style.borderLeft='10px solid transparent';a.style.borderRight='10px solid transparent';
+  a.style.borderBottom='19px solid '+col;
+  a.style.filter='drop-shadow(0 0 6px '+col+')';
   a.style.transform='translate(-50%,-50%) rotate('+(ang+Math.PI/2)+'rad)';
+  const lb=a._lb;const lab=threats[i][3];
+  if(lab){lb.style.display='block';lb.textContent=lab;lb.style.color=col;
+   lb.style.transform='translate(-50%,-50%) rotate('+(-(ang+Math.PI/2))+'rad)';}
+  else lb.style.display='none';
  }
- for(let i=threats.length;i<arrowPool.length;i++)arrowPool[i].style.display='none';
+ for(let i=used;i<arrowPool.length;i++)arrowPool[i].style.display='none';
 }
 function hideArrows(){for(const a of arrowPool)a.style.display='none';}
 
@@ -1762,7 +1802,7 @@ function clearEntities(){
  silos=[];
  if(mech){scene.remove(mech.g);mech=null;}
  $('bossWrap').classList.remove('on');
- endBreath();BREATH.roarCd=0;BREATH.charge=Math.max(BREATH.charge,20);updateRoarChip();
+ BREATH.charge=0;endBreath();BREATH.roarCd=0;updateRoarChip();
  clearRubble();
  tanks=[];helis=[];jets=[];projectiles=[];missiles=[];fires=[];cars=[];
  for(const r of rings)r.t=0;
@@ -2385,10 +2425,11 @@ function animateKaiju(dt,t,spd,moving){
 const _look=V3(),_want=V3();
 const camS={dist:36,fov:59,lift:0,orbit:0};
 const CAND=[0,0.42,-0.42,0.85,-0.85,1.35,-1.35,2.0,-2.0,2.8,-2.8,Math.PI];
-const BCAND=new Float64Array(6),BOFF=[0,0.38,-0.38,0.76,-0.76,1.2];
+const BCAND=new Float64Array(6),BOFF=[0,0.34,-0.34,0.72,-0.72,1.1];
 const nearB=[];
-const CAMH=15.5,CAMD=33;
-const camP={a:0,d:33,l:0,hits:0};let camPickT=0;
+const mechBox={x:0,z:0,w:15,d:15,h:25,sh:1,alive:true};
+const CAMH=12.5,CAMD=35;
+const camP={a:0,d:35,l:0,hits:0};let camPickT=0;
 // is the straight line a->b free of buildings? (sampled; buildings are axis-ish boxes)
 function ptInBox(px,py,pz,b,pad){
  const dx=px-b.x,dz=pz-b.z,hw=b.w/2+pad,hd=b.d/2+pad,hh=b.h*b.sh+pad;
@@ -2418,28 +2459,24 @@ function hideStarters(){
 function menuOrbit(dt,R,H){
  menuT-=dt;
  if(menuT>0)return menuA;
- menuT=0.35;
+ menuT=0.3;
  let best=-1e9,ba=menuA;
- for(let k=0;k<28;k++){
-  const a=k/28*Math.PI*2;
+ for(let k=0;k<40;k++){
+  const a=k/40*Math.PI*2;
   const hx=Math.sin(a),hz=Math.cos(a);
-  let hits=0;
-  for(let i=1;i<=12;i++){
-   const fr=i/12.4;
-   const px=P.x+hx*R*fr,pz=P.z+hz*R*fr,py=P.y+3+(H-3)*fr;
-   for(const b of BUILDINGS){
-    if(!b.alive||b.sh<0.35)continue;
-    const dx=px-b.x,dz=pz-b.z;
-    if(dx*dx+dz*dz>4200)continue;
-    if(Math.abs(dx)<b.w/2+3&&Math.abs(dz)<b.d/2+3&&py<b.h*b.sh){hits+=3;break;}
-   }
-  }
-  // a clear sight line to the monster beats everything; otherwise stay near the current angle
-  let s=-hits*140-Math.abs(((a-menuA+Math.PI*3)%(Math.PI*2))-Math.PI)*4;
+  const cx=P.x+hx*R,cz=P.z+hz*R,cy=P.y+H;
+  // grade the REAL segment the camera will look along — a tower in the way is fatal
+  const bad=segClear(BUILDINGS,P.x,P.y+10,P.z,cx,cy,cz)?0:1;
+  const bad2=segClear(BUILDINGS,P.x,P.y+2,P.z,cx,cy,cz)?0:1;
+  // also penalise parking the lens right up against a facade
+  let crow=0;
+  for(const b of BUILDINGS){if(!b.alive||b.sh<0.35)continue;
+   if(Math.abs(cx-b.x)<b.w/2+16&&Math.abs(cz-b.z)<b.d/2+16&&cy<b.h*b.sh+14)crow++;}
+  let s=-bad*4000-bad2*900-crow*700-Math.abs(((a-menuA+Math.PI*3)%(Math.PI*2))-Math.PI)*10;
   if(s>best){best=s;ba=a;}
  }
  let d=ba-menuA;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;
- menuA+=d*0.25;
+ menuA+=d*0.3;
  return menuA;
 }
 function setSun(){
@@ -2452,7 +2489,7 @@ function setSun(){
 function updateCamera(dt){
  if(S.mode!=='play'){
   // hero shot: slow orbit close on the monster, city as a bokeh backdrop
-  const R=44,H=S.mode==='end'?24:27;
+  const R=S.mode==='end'?66:60,H=S.mode==='end'?66:58;
   hideStarters();
   menuA=menuOrbit(dt,R,H);
   const a=menuA+mt*0.045;
@@ -2484,14 +2521,19 @@ function updateCamera(dt){
  // frame point: chest of the kaiju, nudged forward along the run direction
  let lx=P.x+f.x*5,lz=P.z+f.z*5,ly=P.y*0.6+11.5;
  let baseA=camYaw+Math.PI;
- if(BREATH.on){camYaw=P.yaw;camTargetYaw=P.yaw;baseA=P.yaw;
-  lx+=Math.sin(P.yaw)*8;lz+=Math.cos(P.yaw)*8;ly-=1.0;}
- const wantD=BREATH.on?50:CAMD+(P.grounded?0:5)+(P.slamming?4:0)+(S.won?14:0)+(P.dashT>0?4:0);
+ if(BREATH.on){camYaw=P.yaw;camTargetYaw=P.yaw;baseA=P.yaw+Math.PI;   // behind, then swung broadside by BREATH.side
+  lx+=Math.sin(P.yaw)*7;lz+=Math.cos(P.yaw)*7;ly-=1.0;}
+ const wantD=BREATH.on?74:CAMD+(P.grounded?0:5)+(P.slamming?4:0)+(S.won?14:0)+(P.dashT>0?4:0);
  nearB.length=0;
  for(const b of BUILDINGS){
   if(!b.alive||b.sh<0.35)continue;
   const dx=b.x-P.x,dz=b.z-P.z;
   if(dx*dx+dz*dz<(wantD+50)*(wantD+50))nearB.push(b);
+ }
+ // the war mech is an obstacle too — the camera must not end up inside the boss
+ if(mech&&!mech.dead){
+  const dx=mech.x-P.x,dz=mech.z-P.z;
+  if(dx*dx+dz*dz<(wantD+55)*(wantD+55)){mechBox.x=mech.x;mechBox.z=mech.z;nearB.push(mechBox);}
  }
  // ---- line-of-sight camera solver: the monster must never be hidden by a tower ----
  // the discrete choice is re-rolled only every 0.22 s so the camera cannot oscillate
@@ -2502,34 +2544,32 @@ function updateCamera(dt){
  if(BREATH.on){const sg=Math.sign(BREATH.side)||1;
   for(let i=0;i<6;i++)BCAND[i]=BREATH.side+sg*BOFF[i];
   offs=BCAND;nOff=6;}
- const DMS=[1,0.8,0.62],LFS=[0,10,22];
- let bestScore=-1e9,bestA=baseA,bestD=wantD,bestLift=0,bestHits=0;
+ const DMS=[1,0.86,0.72,0.58],LFS=[0,5,11];
+ let bestScore=-1e9,bestA=baseA,bestD=wantD,bestLift=0,bestHead=0;
+ // graded: the HEAD is what the eye reads; chest and legs only matter a little.
+ // craning to a top-down shot is the LAST resort - it destroys the street-level kaiju feel.
  const tryCam=(o,di,li,d,lift)=>{
   const a=baseA+o,hx=Math.sin(a),hz=Math.cos(a);
   const cx=lx+hx*d,cy=ly+CAMH+lift,cz=lz+hz*d;
-  // three sight lines: head, chest and feet — the whole monster must read
-  let hits=0;
-  if(!segClear(nearB,lx,ly,lz,cx,cy,cz))hits++;
-  if(!segClear(nearB,P.x,P.y+19,P.z,cx,cy,cz))hits++;
-  if(!segClear(nearB,P.x,P.y+5,P.z,cx,cy,cz))hits++;
-  const da=Math.abs(((a-camS.orbit+Math.PI*3)%(Math.PI*2))-Math.PI);
-  const pref=1/(1+da*1.6);
-  const sc=hits?1000-hits*1400-di*300-li*70+pref*400
-               :4000-di*240-li*80+pref*900-Math.abs(o)*120;
-  if(sc>bestScore){bestScore=sc;bestA=a;bestD=d;bestLift=lift;bestHits=hits;}
+  const headBad=segClear(nearB,lx,ly,lz,cx,cy,cz)?0:1;
+  const chestBad=segClear(nearB,P.x,P.y+13,P.z,cx,cy,cz)?0:1;
+  const feetBad=segClear(nearB,P.x,P.y+4,P.z,cx,cy,cz)?0:1;
+  const h=headBad*2.0+chestBad*0.55+feetBad*0.22;
+  const refA=BREATH.on?(baseA+BREATH.side):camS.orbit;   // during breath: hold the broadside angle
+  const da=Math.abs(((a-refA+Math.PI*3)%(Math.PI*2))-Math.PI);
+  const pref=1/(1+da*(BREATH.on?3.4:1.9));
+  const sc=-h*2600-di*300-li*110+pref*950-Math.abs(o)*140+(lift===0?260:0);
+  if(sc>bestScore){bestScore=sc;bestA=a;bestD=d;bestLift=lift;bestHead=headBad;}
  };
  for(let ci=0;ci<nOff;ci++)
-  for(let di=0;di<3;di++)
-   for(let li=0;li<3;li++)tryCam(offs[ci],di,li,wantD*DMS[di],LFS[li]);
- // still hidden? crane high and close — being on top of the monster beats being behind a wall
- if(bestHits){
+  for(let di=0;di<DMS.length;di++)
+   for(let li=0;li<LFS.length;li++)tryCam(offs[ci],di,li,wantD*DMS[di],LFS[li]);
+ // still walled in? pull the camera right in and lift a LITTLE - never a bird's-eye view
+ if(bestHead)
   for(let ci=0;ci<nOff;ci++)
-   for(const dm of[0.62,0.45])
-    for(const lf of[38,54])tryCam(offs[ci],3,3,Math.max(20,wantD*dm),lf);
- }
- if(bestHits>1){bestD=Math.min(bestD,26);bestLift=Math.max(bestLift,30);}
- if(BREATH.on)bestLift=Math.max(bestLift,8);
- camP.a=bestA;camP.d=bestD;camP.l=bestLift;camP.hits=bestHits;
+   for(const dm of[0.58,0.44,0.34])
+    for(const lf of[3,10,18,26])tryCam(offs[ci],3,3,Math.max(15,wantD*dm),lf);
+ camP.a=bestA;camP.d=bestD;camP.l=bestLift;camP.hits=bestHead;
  }
  const bestA=camP.a,bestD=camP.d,bestLift=camP.l;
  camS.orbit=lerpAngle(camS.orbit,bestA,Math.min(1,dt*4.5));
