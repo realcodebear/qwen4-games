@@ -6,21 +6,22 @@ weave across the cars, jump hurdles/tanks/torn decks, slide under pipes, dodge c
 steam vents and drums, time the swinging wrecks and the SPINNING WINDMILL, jump the gun-car
 burst, punch or stomp bandits, SWAT HAWKS out of the air, BOLT loose longhorns over the
 side, STOMP the ironclads, THREAD the gap in a WALL OF FLAME, dodge logs rolling SIDEWAYS,
-hunt the WANTED riders, DRAFT a boon at every stage break, spend ADRENALINE, hit the loot
-quota, beat the three score gates, reach the green gate.
-5 hearts on the opening runs (3 later), 3 stars, a rank letter, a time medal, a live PB,
-best score in localStorage, 5 rider outfits, 26 runs + endless LONG HAUL, level select,
-`#all` / `#lvlN` / `#win` / `#lose` / `#lvlN+kind` / `#adr` / `#draft` / `#dump`,
+DODGE a COPPERHEAD that strikes down the lane, hunt the WANTED riders, DRAFT a boon at every
+stage break, spend ADRENALINE, hit the loot quota, beat the three score gates, reach the
+green gate. 5 hearts on the opening runs (3 later), 3 stars, a rank letter, a time medal,
+a live PB, best score in localStorage, 5 rider outfits, 26 runs + endless LONG HAUL,
+level select, `#all` / `#lvlN` / `#win` / `#lose` / `#lvlN+kind` / `#adr` / `#draft` / `#dump`,
 `window.DBG` / `window.__dbg()`.
 
 ## Architecture
 Treadmill rig: train + cars static in world space, player runs +z, scenery scrolls back.
 Cars stream 230 m ahead and cull behind; each car owns `obs`, `items`, `bands`, `drums`,
-`vents`, `swings`, `guns`, `rot`, `mills`, `air`, **`fires`**, an optional `slick`, `ground`,
-`lip` (`groundAt(z,x)`) and `pal`. Pooled Points particles + rings, pooled bullets/bombs,
-Web Audio sfx + wind bed + clacks + music, chase camera, composer, `PALS[]`.
+`vents`, `swings`, `guns`, `rot`, `mills`, `air`, `fires`, **`snk`**, an optional `slick`,
+`ground`, `lip` (`groundAt(z,x)`) and `pal`. Pooled Points particles + rings, pooled
+bullets/bombs, Web Audio sfx + wind bed + clacks + music, chase camera, composer, `PALS[]`.
 World Z0=-300..Z1=3050. `DBG.auto(on,lvl)` is a bot player; shot.mjs `auto:<ms>,<lvl>,<every>`.
-`shot.mjs` also takes `eval:<js>` and `jsfile:<file>` — use them to reach new content.
+`shot.mjs` also takes `eval:<js>` — use it to teleport the rider to content the streamer has
+not reached yet (this is how every new thing got looked at this round).
 `rockTri(mat,tile,strata)` patches any MeshStandardMaterial with a world-space triplanar
 noise + strata + distance-detail pass. Screen-left is +x, i.e. the SHADED wall.
 **applyPal() OVERWRITES light colours/intensities every level load** — tuning a light's
@@ -45,77 +46,78 @@ constructor colour does nothing. Touch `applyPal` (or `TINT[]`).
 - R26: CAMERA REFRAME, lateral lock, DUST ECONOMY REBUILT, the DUST GAUGE, adrenaline throws
   the wall back 11 m, rock detail octaves at distance.
 - R27: COMPLEMENTARY SPLIT (buttresses/spires/terraces branch on `lit`), the bounce light is
-  actually cool (fixed in `applyPal`), the vanishing point got its value back, the HERO LIGHT,
-  the dust gauge as an instrument, haze instead of light sabres, verdigris crates, near-black
-  rim spires on the unsun side.
+  actually cool, the vanishing point got its value back, the HERO LIGHT, haze not sabres.
+- R28: THE BURNING TANKER (a flame wall with ONE gap), THE TIMBER CAR (logs roll sideways),
+  runs 25-26, the hero light made cool, the loot beacon fade measured from the rider.
 
-## ROUND 28 — NEW CONTENT: FIRE AND TIMBER
+## ROUND 29 — A FOE THAT ATTACKS, AND A METER THAT IS SPENT
 
-### The 10 worst problems (shot.mjs, 12 screens, harsh review)
-1. **THE GAME HAD NO NEW IDEA IN FIVE ROUNDS.** Twenty-four runs, and R23 was the last new
-   mechanic. Every screenshot of runs 20-24 was the same three shapes.
-2. **THE GOLD DOME ON THE RIDER'S HAT** — on the list since R23. It was the hero light,
-   not the loot halo: a warm 0xffeedd point light 2.5 m above his skull.
-3. **THE LOOT BEACON'S FADE WAS MEASURED FROM THE LENS** (third round on the list).
-4. **THE MENU SAID "24 RUNS" HARD-CODED** while the campaign had already grown.
-5. **THE FIRE IDEA NEEDED A SHAPE, NOT A BOX.** Every obstacle is a solid; nothing asks the
-   player to *find a hole*.
-6. **EVERY OBSTACLE IS STATIC IN X** (or sweeps in a plane) — nothing crosses your lane.
-7. **THE NEW RUNS WOULD HAVE LANDED ON THE EMBER-NIGHT PALETTE**, where an orange fire is
-   invisible.
-8. **AN EMISSIVE 1.8 COAL BAR CLIPPED THROUGH BLOOM** into a white slab across the deck.
-9. **THE LOGS WERE DARK BROWN ON A DARK DECK** — invisible at 20 m.
-10. **26 RUNS DID NOT FIT THE LEVEL SELECT** — RUN 26 sat half under the BACK button.
+### The 10 problems (shot.mjs, 20+ screens, harsh review)
+1. **THE FLAME WALL WAS STILL A PALE BAR.** Additive soft sprites at 0.19 opacity = a glow
+   with no shape, and additive over a bright sky is white. Four rounds on the list.
+2. **THE GAP IN THE WALL WAS INVISIBLE AT SPEED.** One small cyan mist quad marked it.
+3. **ADRENALINE WAS A TROPHY, NOT A RESOURCE.** It hit 1.00 in ~6 s and then sat there for
+   the rest of the run; the bot never spent it, so no screenshot ever showed the effect.
+4. **THE LATE RUNS HAD NO RUNNING ROOM.** The bot played runs 24/25 to 300 m and died in 10 s:
+   a 90 m warm-up on a 2600 m run at 27 m/s is three seconds of grace.
+5. **FIVE ROUNDS WITH NO NEW FOE.** R28 added obstacles; an obstacle is a thing you route
+   around, a foe decides to attack you.
+6. **PAL 11 (EMBER NIGHT) WAS AN ALL-RED SOUP** — three runs use it, and every screenshot of
+   them was one hue from sky to deck with the rider a dark blob.
+7. **THE GOLD DOME ON THE RIDER'S HAT** — fifth round on the list, still blamed on the light.
+8. **THE DRAFT CARDS CLIPPED THEIR OWN TEXT** ("burns 2x longer." cut off by the card edge).
+9. **THE HUD SAID "[C] READY" AT 50 % AND "[C]" WITH NO NUMBER**, so the meter had no unit.
+10. **THE MENU NEVER MENTIONED FIRE, TIMBER OR ANY FOE FROM R23 ONWARD.**
 
-### What I added (the content)
-1. **THE BURNING TANKER (`fire` car kind).** Two tanker halves torn off the wagon lean
-   against the curbs OUTSIDE the running lanes, still burning, oil running down the planks —
-   and across the deck is a **WALL OF FLAME with exactly ONE gap**: a water-soaked strip with
-   cold blue mist, chalked chevrons and two iron posts. Three answers, all paid for:
-   **THREAD** the gap (+260 x combo, a cyan burst, +0.16 adrenaline, hit-stop), **jump** it
-   (apex 2.6 m over a 1.5 m wall), or **ADRENALINE** straight through it — DOUSED, steam
-   cloud, +140. Tongues flicker on two sine phases, coals throw sparks and smoke every frame
-   from the pooled systems. Late runs get TWO walls per wagon.
-2. **THE TIMBER CAR (`timber` car kind).** A rack of 2-3 logs that breaks loose and rolls
-   **SIDEWAYS**, bouncing off the curbs at 1.5-2.6 m/s, throwing grit. The first obstacle in
-   the game that crosses your lane, so the verb is rhythm: wait for the far side, cross behind
-   it. Jump it, dodge it, or **punch it and SPLIT it** (+180, pine chips, no barrel boom).
-3. **RUN 25 · THE FIRE LINE** (2200 m, ASH-FALL palette so fire reads against grey) and
-   **RUN 26 · TIMBER RUN** (2340 m, jade gorge). Both in the ENDLESS mix too, so the LONG
-   HAUL inherits them.
-4. **THE BOT LEARNS BOTH** (`autoPilot`): it reads the gap and runs into it, and it jumps or
-   steps out of a log's sweep — so `#lvl25` / `#lvl26` are testable end to end.
-5. `runCount` on the menu is now `RUNS`, not the literal 24.
-
-### Fixes
-- **THE HERO LIGHT IS A COOL BACK RIM** — 0xcfe4ff, 1.9 m to the shaded side, 2.3 m up,
-  4.2 m behind, 0.6. The gold dome is gone and the rider finally has one cool note.
-- **THE LOOT BEACON'S FAKE IS MEASURED FROM THE RIDER** (`(wz-P.z-1)/10`), so nothing within
-  a metre of him glows at all. Four rounds late.
-- The coal line is a flat unlit `M.coal` (0xd8480e) instead of an emissive standard material:
-  it reads as fire without ever reaching the toner's ceiling.
-- Level-select cards are 12 px shorter; all 26 runs + BONUS MODE fit at 720p.
+### What I changed
+1. **THE COPPERHEAD (new foe, `snk` on every wagon).** Coiled on one side of the deck from
+   run 14 onward and in the LONG HAUL mix, so no new level card was needed. Three states on
+   its own clock: COILED (sway, waiting), REARED (0.42 s telegraph - neck up, brand glow
+   flare, a hiss) and STRIKE (the head snaps 2.5 m down the lane). Answers: jump the strike,
+   be in the other half of the deck, or **punch it and take it off the train** (+240 x combo,
+   it flips over the curb). King-copperhead scale (1.75x) with a black outline shell on the
+   head, dark olive with near-black bands, gold eyes and a red tongue so it reads at 40 m.
+   The bot learns it (steps out of its half, jumps a reared strike).
+2. **THE FLAME WALL IS DRAWN FIRE.** New `flameTex()`: a hard teardrop alpha with the colour
+   ramp baked in (white-yellow roots, orange body, deep red tip), NORMAL blending, so the
+   wall has a silhouette; a small additive core inside each tongue for bloom, and drawn
+   SMOKE plumes above (new `smokeTex()`) that drift slowly so the wall silhouettes the sky.
+   Tongues are 2x denser and 2.3 m tall - it now reads as a wall, not a smear.
+3. **THE GAP IS A GATE.** A 6 m chalked arrow runway leads into it, two iron posts carry a
+   crossbar OVER the opening with a cold blue lantern on it, and every additive on the strip
+   was cut to a third so it stops clipping to a white slab.
+4. **ADRENALINE IS AN ECONOMY.** Gains x0.58 (a full bar is ~11 s of clean riding), the burst
+   can be spent from 40 % and lasts 1.3-3.4 s scaled by charge, the gauge pulses and reads
+   "[C] SPEND IT" / "[C] 62 %", and the bot burns it on danger, on a full bar and after 4 s
+   of sitting on it. Telemetry after: the meter cycles instead of parking at 1.00.
+5. **THE CURVE SOFTENED AT THE BACK.** Late warm-ups grow back (140/160/190 m instead of a
+   flat 90) and a heart lost buys 2.9 s of mercy instead of 2.4. The bot now reaches 420-500 m
+   on runs 25/26 where it used to die at 300 m.
+6. **PAL 11 RE-BALANCED TO A COOL CHORD.** Warmth stays in the sun and horizon; sky, fog,
+   bounce and rim went indigo/violet, the rock went mauve. The ember runs are no longer
+   monochrome and the flame finally has something to burn against.
+7. **THE GOLD DOME IS THE ITEM HALO, NOT THE LIGHT.** A bag the rider is about to collect
+   projects exactly onto his hat; the halo is now fully off inside 7 m. Five rounds late.
+8. Draft cards have a min-height and centred flex - no clipped text.
+9. Menu lines added: the copperhead, the flame wall's gap and the sideways logs.
 
 ### Verified with shot.mjs (zero console errors on every shot)
-Menu; the level-select board (26 runs); 9 s and 26 s bot runs of RUN 1 and RUN 25; the fire
-wall from 10/26/30/34 m; `DBG.mk('timber')`; `#win`; `#lose`; the results panel.
+Menu; 26 s bot runs of RUN 1 and RUN 26 (adrenaline cycling, 60 fps, no errors); the flame
+wall from 13/26/48 m; `#lvl16` snake teleports COILED and REARED; `#draft`; `#win`; `#lose`;
+the results panel; `#lvl25` and `#lvl26` end to end.
 
-### Still weak — round 29 starts here (honest)
-- **THE FLAME WALL STILL READS AS A PALE BAR, NOT FIRE.** The tongues are additive sprites at
-  0.19 opacity and they survive bloom, but there is no silhouette, nolicker of colour from
-  yellow at the base to red at the tip, and the GAP is not obvious from 40 m — the only
-  thing that marks it is a small cyan mist quad. It needs a real flame shader or a canvas
-  texture with a hard alpha edge, and the gap needs a floor decal that reads at speed.
-- **THE TIMBER LOGS ARE STILL SMALL.** They read at 15 m, not at 40 m. They need to be fatter
-  (r 0.6+) or paired with a rack that frames them.
-- **NO NEW ENEMY.** Round 28 added obstacles only. The next obvious content is a foe — a
-  coiled COPPERHEAD that strikes down the lane, or a caged puma that leaps — reusing the
-  `crit` (critter) machinery rather than the bandit one.
-- **THE CLIFFS ARE STILL CRUMPLED PAPER** (since R27): flat facets, no silhouette relief,
-  no contact AO where the wall meets the deck. Geometry, not colour.
-- **THE PICTURE IS STILL WARM-DOMINANT**; the deck (the largest surface) is still warm wood.
-- **ADRENALINE STILL FILLS IN ~6 s** and the bot never spends it sensibly.
-- **LEVEL LENGTHS ARE STILL NOT MONOTONIC** (run 19 is 2900 m, run 20 is 2100 m).
-- **THE HAWK AND THE WINDMILL HAVE STILL NEVER BEEN SEEN ON CAMERA** in a real run.
+### Still weak - round 30 starts here (honest)
+- **THE SNAKE IS UNTESTED IN A REAL FULL RUN.** Verified by teleport and two bot runs, never
+  end to end; its damage box (|dx|<1.05) and reach (2.5 m) are guesswork and may be unfair on
+  a narrow deck. It also needs a tell you can see from 40 m - the coil is small on a busy deck.
+- **THE FLAME GAP STILL BLOOMS.** Lantern + mist + chevrons stack; better, not solved. The gap
+  wants a *dark* lane with cyan edges, not a bright one.
+- **A PIPE FILLS THE BOTTOM OF THE FRAME WHEN YOU PASS UNDER IT.** The camera is 6-9 m behind
+  the rider, so anything just cleared occludes a third of the screen. Fade anything within
+  ~4 m of the LENS.
+- **THE CLIFFS ARE STILL CRUMPLED PAPER** (since R27): flat facets, no contact AO. Geometry.
+- **LEVEL LENGTHS ARE STILL NOT MONOTONIC** and no run is shorter than 1900 m.
 - **THE HUD IS STILL EIGHT CHIPS IN TWO COLUMNS** with seven accent colours.
 - **THE MENU BACKGROUND IS STILL MUDDIER THAN THE GAMEPLAY.**
+- **NO NEW LEVEL.** The snake was folded into existing runs on purpose; run 27 wants to exist.
+- **THE BOT STILL NEVER USES DYNAMITE**, so that verb is unverified in an automated run.
