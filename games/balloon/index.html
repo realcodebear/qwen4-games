@@ -284,7 +284,7 @@
 <div id="start" class="screen">
   <div class="card" style="text-align:center">
     <h1>EMBER WINDS</h1>
-    <div class="sub">a paper-cut balloon gauntlet &mdash; seventeen canyons and one endless drift</div>
+    <div class="sub">a paper-cut balloon gauntlet &mdash; twenty canyons and one endless drift</div>
     <div class="keys">
       <div class="k"><kbd>SPACE</kbd><span>hold = burner &uarr;</span></div>
       <div class="k"><kbd>S</kbd><span>dump ballast &darr;</span></div>
@@ -505,7 +505,14 @@ const LEVELS = [
   {name:'CINDER RAIN',  len:500, speed:9.8, ceiling:28, par:59, emb:13, amp:2.1, theme:'storm',
     tip:'Burning cinders fall from the deck on the wind. Watch the falling line — never sit under it.'},
   {name:'THE BACKDRAFT',len:540, speed:10.2, ceiling:28, par:60, emb:14, amp:2.2, theme:'amber',
-    tip:'A wall of fire is behind you and it never stops. LOW FLIGHT FEEDS IT — CLIMB TO OPEN THE GAP.'}
+    tip:'A wall of fire is behind you and it never stops. LOW FLIGHT FEEDS IT — CLIMB TO OPEN THE GAP.'},
+  /* ---- ROUND 18 — three new canyons, two new hazards ---- */
+  {name:'THE ARC WEAVE', len:500, speed:9.9,  ceiling:28, par:60, emb:13, amp:2.1, theme:'night',
+    tip:'Living lightning sweeps the canyon on a rail. Read the sweep — be ABOVE or BELOW it.'},
+  {name:'THE CRUSH',     len:520, speed:10.0, ceiling:28, par:61, emb:14, amp:2.2, theme:'storm',
+    tip:'Monoliths slam out of the deck on a beat. A burning ring marks where they land.'},
+  {name:'THE LAST LIGHT',len:620, speed:10.4, ceiling:28, par:66, emb:16, amp:2.3, theme:'dusk',
+    tip:'The finale. Arcs, slabs, cinders, kilns and the BACKDRAFT — everything, to the end.'}
 ];
 // ENDLESS DRIFT — a separate mode: no beacon, no par, speed ramps the whole way.
 const ENDLESS = {name:'THE DRIFT', len:1150, speed:8.4, ceiling:27, amp:1.8, theme:'dusk',
@@ -1019,6 +1026,71 @@ function columnTexture(kind){
   t.repeat.set(1, Math.max(1, 0.5));
   return t;
 }
+/* ---- ROUND 18: THE BACKDRAFT WALL FACE. The old face used the vent gradient,
+   which fades to nothing at its left and right edges — so a 17-unit-wide "wall"
+   rendered as a 4-unit orange COLUMN. This texture fills the whole tile with
+   turbulent flame and marble of smoke, so the front face finally reads as a
+   WALL you can see across the canyon. ------------------------------------ */
+function fireWallTexture(){
+  const [c,x] = cvs(256,256);
+  x.fillStyle = '#000'; x.fillRect(0,0,256,256);
+  x.globalCompositeOperation = 'lighter';
+  const R7 = rnd(97);
+  // layered blobs: big dark-red marbling first, then hot cores
+  for(let i=0;i<150;i++){
+    const px = R7()*256, py = R7()*256, r = 12+R7()*46;
+    const heat = R7();
+    const g = x.createRadialGradient(px,py,0,px,py,r);
+    if(heat < 0.34){ g.addColorStop(0,'rgba(120,26,10,0.55)'); g.addColorStop(1,'rgba(120,26,10,0)'); }
+    else if(heat < 0.72){ g.addColorStop(0,'rgba(226,96,26,0.50)'); g.addColorStop(1,'rgba(226,96,26,0)'); }
+    else { g.addColorStop(0,'rgba(255,206,120,0.55)'); g.addColorStop(1,'rgba(255,206,120,0)'); }
+    x.fillStyle = g;
+    // drawn nine times so the tile wraps seamlessly in both directions
+    for(let ox=-1;ox<=1;ox++) for(let oy=-1;oy<=1;oy++){
+      x.save(); x.translate(ox*256, oy*256); x.beginPath(); x.arc(px,py,r,0,6.2832); x.fill(); x.restore();
+    }
+  }
+  // rising streaks so the wall has upward motion baked into the albedo
+  for(let i=0;i<40;i++){
+    const px = R7()*256, w = 5+R7()*16, h = 40+R7()*130, py = R7()*256;
+    const g = x.createLinearGradient(0,py,0,py+h);
+    g.addColorStop(0,'rgba(255,236,180,0.20)'); g.addColorStop(1,'rgba(255,120,40,0)');
+    x.fillStyle = g; x.fillRect(px, py-h, w, h);
+  }
+  x.globalCompositeOperation = 'source-over';
+  return tex(c);
+}
+/* ---- ROUND 18: THE ARC — a crackling electric wiper. Drawn as three nested
+   jagged bolts so the core is white, the mid is electric cyan and the outer is a
+   soft violet bloom. The whole thing is one canvas so it costs nothing. ---- */
+function boltTexture(){
+  const [c,x] = cvs(64,256);
+  x.clearRect(0,0,64,256);
+  const jag = (w, col, amp, n)=>{
+    x.strokeStyle = col; x.lineWidth = w; x.lineJoin = 'round'; x.lineCap = 'round';
+    x.beginPath();
+    let px = 32;
+    x.moveTo(px, 0);
+    for(let i=1;i<=n;i++){
+      const y = i*(256/n);
+      px = 32 + Math.sin(i*2.7)*amp + (i%2?amp*0.4:-amp*0.4);
+      x.lineTo(px, y);
+    }
+    x.stroke();
+  };
+  jag(30, 'rgba(150,120,255,0.30)', 7, 12);
+  jag(15, 'rgba(150,225,255,0.60)', 6, 14);
+  jag(6,  'rgba(240,252,255,0.98)', 5, 16);
+  // soft horizontal falloff so the edges are feathered, not a hard card
+  x.globalCompositeOperation = 'destination-in';
+  const hg = x.createLinearGradient(0,0,64,0);
+  hg.addColorStop(0,'rgba(0,0,0,0)'); hg.addColorStop(0.22,'rgba(0,0,0,0.55)');
+  hg.addColorStop(0.5,'rgba(0,0,0,1)'); hg.addColorStop(0.78,'rgba(0,0,0,0.55)');
+  hg.addColorStop(1,'rgba(0,0,0,0)');
+  x.fillStyle = hg; x.fillRect(0,0,64,256);
+  x.globalCompositeOperation = 'source-over';
+  return tex(c);
+}
 // a lumpy cloud puff: soft outside, but with a solid core and a lit top so the
 // ceiling reads as billowing paper rather than a smear of fog
 function cloudTexture(){
@@ -1348,7 +1420,7 @@ function buildCourse(idx){
   const c = {idx, len:L.len, speed:L.speed, ceiling:L.ceiling, par:L.par, need:L.emb, theme:L.theme, amp:L.amp,
     seed: 7.7 + idx*3.19, boxes:[], circles:[], zones:[], embers:[], storms:[], checkpoints:[], decor:[],
     geysers:[], rotors:[], hoops:[], wisps:[], crows:[], kilns:[], shots:[], devils:[],
-    charms:[], rains:[], chase:false};
+    charms:[], rains:[], arcs:[], crushes:[], chase:false};
   GC = c;
   const R = rnd(idx+11);
   const box = (x,y,hw,hh)=>c.boxes.push({x,y,hw,hh});
@@ -1414,6 +1486,24 @@ function buildCourse(idx){
   const charm = (x,y,kind)=>c.charms.push({x, y:clamp(y, groundY(x)+6.5, c.ceiling-5.5),
     kind:kind||'aegis', taken:false, ph:R()*6.28});
   const rain = (x0,x1,rate)=>c.rains.push({x0, x1, rate:rate||0.34, acc:R()*0.3});
+  /* ---- round 18 factories ----
+     arc   : THE ARC. A bolt of living lightning strung between two obsidian
+             pylons. Its hot segment sweeps the whole corridor up and down on a
+             rail, so it is a MOVING wall, not a static one: read the sweep and
+             be above or below it. It never stops.
+     crush : THE CRUSH. A monolith hanging in the deck that SLAMS to the floor
+             on a beat. A warning ring burns on the valley floor first.          */
+  const arc = (x, seg, spd)=>{
+    const lo = groundY(x) + 5.2, hi = c.ceiling - 4.2;
+    c.arcs.push({x, y0:lo, y1:hi, seg:seg||(6.0+R()*2.0), spd:spd||(0.5+R()*0.35),
+      ph:R()*6.28, y:(lo+hi)*0.5, hot:1, warn:0});
+  };
+  const crush = (x, per, low)=>{
+    const g = groundY(x);
+    const lowY = Math.max(g+6.8, low==null ? g + 9.0 : low);
+    c.crushes.push({x, hw:2.1+R()*0.5, per:per||(3.4+R()*1.4), ph:R()*(per||3.4),
+      bot:c.ceiling, lowY, u:0, slam:0, warn:0});
+  };
 
   for(let i=0;i<c.len;i+=95) c.checkpoints.push(20+i);
   if(c.checkpoints[0] > 20) c.checkpoints.unshift(20);
@@ -1517,6 +1607,45 @@ function buildCourse(idx){
       gpillar(x+16, 2.2+R()*0.8, groundY(x+16) + 9.5 + k*4.0 + R()*3);
       hoop(x+28, mid+(R()-0.5)*8, 3.2); emb(x+28, mid+(R()-0.5)*8);
     },
+    /* ---- round 18 beats ---- */
+    arcw(x,k){                                 // THE ARC: a sweeping bolt wall
+      arc(x, 6.2+k*2.6, 0.52+R()*0.3+k*0.42);
+      emb(x-7, groundY(x)+7.0);
+      emb(x+8, c.ceiling-6.5);
+      if(k>0.5) hoop(x+16, groundY(x)+7.5, 3.1);
+    },
+    arcgate(x,k){                              // an arc AND a gate under it: the
+      arc(x, 7.0+k*2.4, 0.55+R()*0.3+k*0.4);   // low road is the reward
+      hoop(x+3, groundY(x)+6.8, 3.2); emb(x+3, groundY(x)+6.8);
+      emb(x+18, c.ceiling-7.0);
+      if(R()<0.5) arc(x+22, 6.0+k*2.0, 0.6+R()*0.3);
+    },
+    arcfield(x,k){                             // two arcs, out of phase: a weave
+      arc(x-4, 5.6+k*2.2, 0.55+R()*0.3+k*0.4);
+      arc(x+16, 5.6+k*2.2, 0.55+R()*0.3+k*0.4);
+      c.arcs[c.arcs.length-1].ph += 3.14;
+      emb(x+8, groundY(x)+7.5); emb(x+24, c.ceiling-7.0);
+      if(k>0.45) charm(x+30, c.ceiling*0.6, R()<0.6?'aegis':'mends');
+    },
+    crushb(x,k){                               // THE CRUSH: time the monolith
+      crush(x, 3.6+R()*1.2-k*0.9);
+      emb(x+7, c.ceiling-7.0); emb(x+18, groundY(x)+7.0);
+      if(R()<0.5) gey(x+26, 3.6+R()*0.8);
+    },
+    crushmill(x,k){                            // a monolith under a windmill:
+      crush(x, 3.2+R()*1.0);                   // two rhythms at once
+      rotor(x+20, 5.6+R()*1.2, 0.95+R()*0.5+k*0.4, R()<0.4?3:2);
+      hoop(x+34, groundY(x)+7.0, 3.1); emb(x+34, groundY(x)+7.0);
+      emb(x+20, groundY(x)+11.0);
+    },
+    crushrun(x,k){                             // a gauntlet of three slabs
+      crush(x, 3.0+R()*0.8, groundY(x)+8.0);
+      crush(x+22, 3.0+R()*0.8, groundY(x)+8.0);
+      crush(x+44, 3.0+R()*0.8, groundY(x)+8.0);
+      c.crushes[c.crushes.length-1].ph += 1.5;
+      emb(x+11, groundY(x)+7.0); emb(x+33, groundY(x)+7.0);
+      charm(x+52, c.ceiling*0.6, 'mends');
+    },
     run(x,k){                                   // the backdraft is closing: fly the high road
       c.chase = true;
       const hy = c.ceiling - 6.5;
@@ -1544,14 +1673,36 @@ function buildCourse(idx){
     ['devilb','devilb','gust','arch','spire','gate','sink'],         // 13 DUST DEVILS
     ['flock','kiln','devilb','mill','vent','wisp','arch','gust','storm','gate'], // 14 THE LAST ASCENT
     ['cinders','cinderarch','lanterns','mend','arch','spire','shelf','gate','mill'], // 15 CINDER RAIN
-    ['run','cinders','run','kiln','devilb','mill','wisp','flock','gate','spire']  // 16 THE BACKDRAFT
+    ['run','cinders','run','kiln','devilb','mill','wisp','flock','gate','spire'], // 16 THE BACKDRAFT
+    /* ROUND 18 — three brand new canyons. THE ARC WEAVE teaches the sweeping
+       bolt, THE CRUSH teaches the slamming monolith, and THE LAST LIGHT is the
+       true finale: everything the game has, plus both new hazards, plus the
+       backdraft chasing you home.                                            */
+    ['arcw','arcw','arcgate','arch','spire','gate','lift','sink','mill'],          // 17 THE ARC WEAVE
+    ['crushb','crushb','crushmill','arch','shelf','gate','vent','twins'],          // 18 THE CRUSH
+    ['arcfield','crushrun','arcgate','crushmill','cinders','kiln','flock','devilb','wisp','run','gate'] // 19 THE LAST LIGHT
   ];
-  const STEP = [30, 23, 22, 20, 19, 13, 17, 16, 18, 21, 17, 17, 18, 16, 14, 16, 15];
+  const STEP = [30, 23, 22, 20, 19, 13, 17, 16, 18, 21, 17, 17, 18, 16, 14, 16, 15, 17, 19, 15];
 
   if(idx===0){                                   // MEADOW DAWN — pure altitude control
     emb(24, mid-3); emb(38, mid+2); emb(52, mid-1);
     gpillar(72,2.2,6.5); gpillar(112,2.2,7.5); gpillar(158,2.4,6.8); gpillar(206,2.4,7.4);
     for(let i=0;i<5;i++){ const t=(i+1)/6; emb(60+t*(c.len-140), mid + Math.sin(t*7.2)*6); }
+  } else if(idx===17){                           // THE ARC WEAVE — taught, then tested
+    // a slow, wide arc right in the opening so the sweep is READABLE before it
+    // ever matters, then a gate under it, then two out of phase.
+    arc(78, 5.4, 0.42);  emb(66, groundY(66)+7.0);  emb(90, c.ceiling-6.5);
+    arc(126, 6.4, 0.58); emb(114, groundY(114)+7.0); emb(138, c.ceiling-7.0);
+    hoop(150, groundY(150)+7.0, 3.2); emb(150, groundY(150)+7.0);
+    arc(188, 6.8, 0.66); arc(212, 6.8, 0.66); c.arcs[c.arcs.length-1].ph += 3.14;
+    emb(200, groundY(200)+7.5);
+  } else if(idx===18){                           // THE CRUSH — taught, then tested
+    crush(80, 4.4); emb(68, groundY(68)+7.0); emb(94, c.ceiling-7.0);
+    crush(130, 4.0); emb(118, groundY(118)+7.0); emb(144, c.ceiling-7.0);
+    rotor(170, 5.6, 1.0, 2); emb(170, groundY(170)+11.0);
+    crush(206, 3.4); crush(232, 3.4); c.crushes[c.crushes.length-1].ph += 1.7;
+    emb(219, groundY(219)+7.0);
+    charm(262, c.ceiling*0.6, 'aegis');
   } else if(idx===5){                            // THE NEEDLE — a winding tunnel, tight
     let x = 56, ph = R()*6.28;
     while(x < c.len-64){
@@ -1578,6 +1729,8 @@ function buildCourse(idx){
   hoop(c.len-46, clamp(mid + (R()-0.5)*8, groundY(c.len-46)+6.5, c.ceiling-6), 3.4);
   // THE BACKDRAFT always chases: the wall is the level, not a random beat
   if(idx===16){ c.chase = true; charm(c.len*0.42, mid+3, 'mends'); charm(c.len*0.74, mid-2, 'aegis'); }
+  // THE LAST LIGHT: clean for the first two thirds, then the backdraft wakes up
+  if(idx===19){ c.chaseFrom = c.len*0.60; charm(c.len*0.34, mid+2, 'mends'); charm(c.len*0.62, mid-2, 'aegis'); }
   // every canyon that rains also gets one aegis lantern in its first third
   if(c.rains.length && !c.charms.length) charm(c.len*0.30, mid, 'aegis');
 
@@ -1751,7 +1904,7 @@ function buildDriftCourse(){
   const c = {idx:-1, len:L.len, speed:L.speed, ceiling:L.ceiling, par:0, need:0, theme:L.theme, amp:L.amp,
     endless:true, seed:41.3, boxes:[], circles:[], zones:[], embers:[], storms:[], checkpoints:[], decor:[],
     geysers:[], rotors:[], hoops:[], wisps:[], crows:[], kilns:[], shots:[], devils:[],
-    charms:[], rains:[], chase:false};
+    charms:[], rains:[], arcs:[], crushes:[], chase:false};
   GC = c;
   const R = rnd(777);
   const box = (x,y,hw,hh)=>c.boxes.push({x,y,hw,hh});
@@ -2781,14 +2934,22 @@ function buildWorld(idx, ext){
     ft.repeat.set(1, 2); ft.needsUpdate = true; disposables.push(ft);
     const ft2 = TEX.fire.clone(); ft2.wrapS = ft2.wrapT = THREE.RepeatWrapping;
     ft2.repeat.set(1, 1.6); ft2.needsUpdate = true; disposables.push(ft2);
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(17, hgt),
-      new THREE.MeshBasicMaterial({map:ft, color:0xff8a3c, transparent:true, opacity:0.95,
+    // ROUND 18: the face is now a WIDE turbulent front, not a narrow gradient
+    // column. Three depth layers of the same tiling face, each wider and cooler,
+    // so the wall has thickness and spans the canyon.
+    const wft = fireWallTexture(); wft.wrapS = wft.wrapT = THREE.RepeatWrapping;
+    wft.repeat.set(2.2, 2.0); wft.needsUpdate = true; disposables.push(wft);
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(46, hgt),
+      new THREE.MeshBasicMaterial({map:wft, color:0xe06018, transparent:true, opacity:0.95,
         blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide}));
-    wall.position.y = hgt*0.5 - 4; wall.renderOrder = 4; g.add(wall);
-    const smoke = new THREE.Mesh(new THREE.PlaneGeometry(26, hgt*1.1),
+    wall.position.set(-6, hgt*0.5 - 4, 0.4); wall.renderOrder = 4; g.add(wall);
+    // (a second, wider "back" layer was tried in R18 and deleted: a 150-unit
+    // additive plane puts two hard vertical edges across the middle of the frame)
+    const back = null;
+    const smoke = new THREE.Mesh(new THREE.PlaneGeometry(52, hgt*1.1),
       new THREE.MeshBasicMaterial({map:TEX.cloud, color:0x3a2230, transparent:true, opacity:0.72,
         depthWrite:false, side:THREE.DoubleSide}));
-    smoke.position.set(-9, hgt*0.5 - 6, -1.5); smoke.renderOrder = 2; g.add(smoke);
+    smoke.position.set(-16, hgt*0.5 - 6, -1.5); smoke.renderOrder = 2; g.add(smoke);
     // a second, offset tongue of flame gives the wall depth instead of one flat sheet
     const tongue = new THREE.Mesh(new THREE.PlaneGeometry(9, hgt*0.92),
       new THREE.MeshBasicMaterial({map:ft2, color:0xffd08a, transparent:true, opacity:0.7,
@@ -2798,9 +2959,104 @@ function buildWorld(idx, ext){
       new THREE.MeshBasicMaterial({map:TEX.vent, color:0xfff0c0, transparent:true, opacity:0.85,
         blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide}));
     core.position.y = hgt*0.5 - 4; core.renderOrder = 5; g.add(core);
+    // ROUND 18: a ragged CREST of flame tongues along the leading edge, plus a
+    // scorched bar on the valley floor. Together they say "this is a front, and
+    // it is coming at the ground too", which a single flat sheet never did.
+    const CN = 22;
+    const crest = new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),
+      new THREE.MeshBasicMaterial({map:TEX.fire, color:0xffd898, transparent:true, opacity:1.0,
+        blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide}), CN);
+    crest.frustumCulled = false; crest.renderOrder = 5; g.add(crest);
+    const R8 = rnd(idx*29+5);
+    const crestSeed = [];
+    for(let i=0;i<CN;i++) crestSeed.push({y:R8(), dx:R8()*11-3, w:9+R8()*13, h:9+R8()*17, sp:0.7+R8()*1.5, ph:R8()*6.28});
+    const scorch = new THREE.Mesh(new THREE.PlaneGeometry(40, 9),
+      new THREE.MeshBasicMaterial({map:TEX.puff, color:0xff7a2c, transparent:true, opacity:0.6,
+        blending:THREE.AdditiveBlending, depthWrite:false}));
+    scorch.rotation.x = -Math.PI/2; scorch.position.set(-4, 1.2, 0); g.add(scorch);
     const lgt = new THREE.PointLight(0xff6a1c, 0, 90, 2); lgt.position.set(4, course.ceiling*0.5, 0); g.add(lgt);
     world.add(g);
-    course.wall = {grp:g, wall, smoke, core, lgt, tongue, t:ft};
+    course.wall = {grp:g, wall, smoke, core, lgt, tongue, t:ft, crest, crestSeed, back, scorch, CN};
+  }
+
+  /* =============== ROUND 18: THE ARC — a sweeping bolt on a rail ===============
+     Two obsidian pylons (one rooted, one hanging from the deck) mark the rail.
+     Between them a hot segment of living lightning slides up and down. The rail
+     itself is drawn as a faint violet strip so the player can read the whole
+     sweep before the bolt arrives.                                              */
+  if(course.arcs.length){
+    const bt = boltTexture(); disposables.push(bt);
+    const AN = course.arcs.length;
+    const bolt = new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),
+      new THREE.MeshBasicMaterial({map:bt, color:0xffffff, transparent:true, opacity:1,
+        blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide}), AN);
+    bolt.frustumCulled = false; bolt.renderOrder = 6; world.add(bolt);
+    const glow = new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),
+      new THREE.MeshBasicMaterial({map:TEX.puff, color:0xb9c6ff, transparent:true, opacity:0.62,
+        blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide}), AN);
+    glow.frustumCulled = false; glow.renderOrder = 5; world.add(glow);
+    // the rail: a dark obsidian spine the bolt rides, with a faint violet bleed
+    const rail = new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),
+      new THREE.MeshStandardMaterial({color:0x241d3c, roughness:0.6, metalness:0.3, flatShading:true,
+        emissive:0x4a3a9a, emissiveIntensity:0.55}), AN);
+    rail.frustumCulled = false; world.add(rail);
+    const bleed = new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),
+      new THREE.MeshBasicMaterial({map:TEX.puff, color:0x7a68e8, transparent:true, opacity:0.15,
+        blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide}), AN);
+    bleed.frustumCulled = false; world.add(bleed);
+    // the pylons: dark obsidian shards, rooted and hanging
+    const pg = new THREE.ConeGeometry(1, 1, 6, 1);
+    const pmat = new THREE.MeshStandardMaterial({color:0x2a2340, roughness:0.55, metalness:0.35,
+      flatShading:true, emissive:0x4a38a0, emissiveIntensity:0.5});
+    const py = new THREE.InstancedMesh(pg, pmat, AN*2);
+    py.frustumCulled = false; world.add(py);
+    course.arcMesh = {bolt, glow, rail, bleed, py, AN};
+    course.arcs.forEach((a,i)=>{
+      const len = a.y1 - a.y0 + a.seg + 3;
+      _pv2.set(a.x, (a.y0+a.y1)*0.5, -1.2); _sc.set(0.85, len, 1.6); _qq.identity(); _m4.compose(_pv2,_qq,_sc);
+      rail.setMatrixAt(i, _m4);
+      _pv2.set(a.x, (a.y0+a.y1)*0.5, -0.6); _sc.set(6.5, len, 1); _m4.compose(_pv2,_qq,_sc);
+      bleed.setMatrixAt(i, _m4);
+    });
+    rail.instanceMatrix.needsUpdate = true;
+    bleed.instanceMatrix.needsUpdate = true;
+  }
+
+  /* =============== ROUND 18: THE CRUSH — a monolith that slams =============== */
+  if(course.crushes.length){
+    const CN2 = course.crushes.length;
+    const bg = new THREE.BoxGeometry(1, 1, DEPTH, 3, 6, 2);
+    const stoneCol = stoneTint(T).multiplyScalar(course.theme==='night'?0.86:0.78).lerp(new THREE.Color('#f2cfa0'), 0.30);
+    // ROUND 18: the monolith is deliberately DARK and cold — it is a shadow, not
+    // a bright card, so the hot striking edge (an amber bar under it) is the only
+    // thing the eye reads at speed.
+    const slabCol = stoneTint(T).multiplyScalar(0.44);
+    const slab = new THREE.InstancedMesh(bg, new THREE.MeshStandardMaterial({map:TEX.stone, color:slabCol,
+      roughness:0.96, flatShading:true, emissive:slabCol.clone().multiplyScalar(0.30)}), CN2);
+    slab.frustumCulled = false; slab.castShadow = true; world.add(slab);
+    const edge = new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),
+      new THREE.MeshBasicMaterial({map:TEX.puff, color:0xffb04c, transparent:true, opacity:0.85,
+        blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide}), CN2);
+    edge.frustumCulled = false; edge.renderOrder = 4; world.add(edge);
+    const ol = new THREE.InstancedMesh(bg, outlineMaterial(0.06), CN2);
+    ol.frustumCulled = false; world.add(ol);
+    // the warning ring burned into the valley floor before every slam
+    const ring = new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),
+      new THREE.MeshBasicMaterial({map:TEX.haloRing, color:0xffb03c, transparent:true, opacity:0.0,
+        blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide}), CN2);
+    ring.frustumCulled = false; world.add(ring);
+    // the chain that holds it in the deck
+    const ch = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22,0.22,1,6),
+      new THREE.MeshStandardMaterial({color:0x4a3a44, roughness:0.8, metalness:0.4}), CN2);
+    ch.frustumCulled = false; world.add(ch);
+    course.crushMesh = {slab, ol, ring, ch, edge};
+    course.crushes.forEach((cr,i)=>{
+      const g = groundY(cr.x);
+      _pv2.set(cr.x, g+0.35, 0); _sc.set(cr.hw*3.4, 1, cr.hw*3.4); _qq.identity(); _m4.compose(_pv2,_qq,_sc);
+      ring.setMatrixAt(i, _m4);
+      cr.ringY = g;
+    });
+    ring.instanceMatrix.needsUpdate = true;
   }
 
   /* ---- embers ---- */
@@ -3728,7 +3984,8 @@ function updateStreaks(dt, c, on){
 
 const HIT_NAME = {STONE:'STONE', GROUND:'THE VALLEY FLOOR', CROWS:'THE CROWS', FIREBALL:'A KILN FIREBALL',
   BLADE:'A MILL BLADE', FIRE:'A FIRE GEYSER', WISP:'A WISP', DEVIL:'A DUST DEVIL', CEILING:'THE CLOUD DECK',
-  CINDER:'A FALLING CINDER', FIREPOOL:'THE BURNING FLOOR', BACKDRAFT:'THE BACKDRAFT'};
+  CINDER:'A FALLING CINDER', FIREPOOL:'THE BURNING FLOOR', BACKDRAFT:'THE BACKDRAFT',
+  ARC:'A SWEEPING ARC', CRUSH:'A FALLING MONOLITH'};
 function crash(cause){
   if(P.inv>0 || state!=='play' || P.popping) return;
   /* ---- ROUND 13: the aegis lantern eats the hit instead of a heart ---- */
@@ -4410,6 +4667,105 @@ function hazardTick(dt, t, live){
       }
     }
   }
+  /* ---- ROUND 18: THE ARC — a hot segment sweeping a rail ---- */
+  if(c.arcMesh){
+    const A = c.arcMesh;
+    for(let i=0;i<A.AN;i++){
+      const a = c.arcs[i];
+      const u = Math.sin(t*a.spd + a.ph);                     // -1..1 along the rail
+      a.y = (a.y0 + a.y1)*0.5 + u*(a.y1 - a.y0)*0.5;
+      const fl = 0.82 + Math.sin(t*27 + a.ph)*0.13 + Math.sin(t*61 + a.ph*2)*0.06;
+      const seg = a.seg * (0.86 + fl*0.16);
+      _pv2.set(a.x + Math.sin(t*19+a.ph)*0.16, a.y, 1.0);
+      _sc.set(6.6*fl, seg*1.35, 1); _qq.identity(); _m4.compose(_pv2,_qq,_sc);
+      A.bolt.setMatrixAt(i, _m4);
+      _pv2.set(a.x, a.y, 0.5); _sc.set(seg*2.1, seg*2.3, 1); _m4.compose(_pv2,_qq,_sc);
+      A.glow.setMatrixAt(i, _m4);
+      // the two obsidian nodes cap the rail: one just under the low end, one just
+      // over the high end. They float — the rail is magic, not masonry.
+      _pv2.set(a.x, a.y0 - 1.3, 0.9); _sc.set(1.15, 3.0, 1.15); A.py.setMatrixAt(i*2, _m4);
+      _pv2.set(a.x, a.y1 + 1.3, 0.9); _qq.setFromAxisAngle(_fwd, Math.PI);
+      _sc.set(1.15, 3.0, 1.15); _m4.compose(_pv2,_qq,_sc); A.py.setMatrixAt(i*2+1, _m4);
+      // crackle: sparks thrown off the bolt wherever it is on screen
+      if(Math.abs(a.x - camX) < 46 && Math.random() < 0.55)
+        burst(pAdd, a.x + (Math.random()-0.5)*2.0, a.y + (Math.random()-0.5)*seg, (Math.random()-0.5)*2, 1,
+          {cols:['#dff2ff','#a8b4ff','#ffffff'], spd:5.5, size:0.45, life:0.42, grav:0.4, drag:2.2, rad:0.5, depth:1.5});
+      if(live && !P.popping){
+        const dx = Math.abs(P.x - a.x);
+        if(dx < 1.9 && Math.abs(P.y - a.y) < seg*0.5 + 1.15){
+          burst(pAdd, P.x, P.y, 0, 34, {cols:['#dff2ff','#a8b4ff','#ffffff'], spd:12, size:0.6, life:0.6, drag:1.6, rad:1.5});
+          shardBurst(P.x, P.y, {a:'#dff2ff', b:'#a8b4ff', c:'#ffffff'});
+          crash('ARC');
+        } else if(dx < 5.5 && Math.abs(P.y - a.y) < seg*0.5 + 3.2){
+          // a near miss pays heat, exactly like a blade or a gate
+          P.nearArc = (P.nearArc||0) - dt;
+          if(P.nearArc <= 0){
+            P.nearArc = 0.45; if(P.auto<=0) P.heat = Math.min(1, P.heat+0.07);
+            AU.tone(1420, 0.07, 'square', 0.05, 2100);
+            floatText('ARC! +HEAT', P.x, P.y+2.6, '#cfe4ff'); addShake(0.09);
+          }
+        }
+      }
+    }
+    A.bolt.instanceMatrix.needsUpdate = true;
+    A.glow.instanceMatrix.needsUpdate = true;
+    A.py.instanceMatrix.needsUpdate = true;
+    A.rail.instanceMatrix.needsUpdate = true;
+    A.bleed.instanceMatrix.needsUpdate = true;
+  }
+
+  /* ---- ROUND 18: THE CRUSH — a monolith that slams on a beat ---- */
+  for(let ci=0; ci<c.crushes.length; ci++){
+    const cr = c.crushes[ci];
+    if(!c.crushMesh) break;
+    const u = ((t + cr.ph) % cr.per) / cr.per;
+    // 0..0.52 parked in the deck, 0.52..0.66 the SLAM, 0.66..0.86 held low,
+    // 0.86..1.0 winched back up. warn is the tell that plays before the slam.
+    let bot;
+    // ROUND 18: the monolith never fully hides. It docks as a stalactite just
+    // under the deck, so the obstacle is ALWAYS on screen and the player can read
+    // its rhythm — a hazard that appears 21% of the time is not a hazard.
+    const open = c.ceiling - 7.5;
+    if(u < 0.52){ bot = open; cr.warn = 0; cr.slam = 0; }
+    else if(u < 0.66){ const k = (u-0.52)/0.14; bot = open + (cr.lowY-open)*(k*k); cr.warn = 0; cr.slam = k>0.9?1:0; }
+    else if(u < 0.86){ bot = cr.lowY; cr.warn = 0; cr.slam = 0; }
+    else { const k = (u-0.86)/0.14; bot = cr.lowY + (open-cr.lowY)*k; cr.warn = 0; cr.slam = 0; }
+    if(u > 0.30 && u < 0.52) cr.warn = (u-0.30)/0.22;
+    cr.bot = bot;
+    const hh = Math.max(0.6, c.ceiling + 3 - bot);
+    const M = c.crushMesh;
+    _pv2.set(cr.x, bot + hh*0.5, 0); _sc.set(cr.hw*2, hh, 1); _qq.identity(); _m4.compose(_pv2,_qq,_sc);
+    M.slab.setMatrixAt(ci, _m4);
+    _sc.set(cr.hw*2 + 0.34, hh + 0.34, 1.1); _m4.compose(_pv2,_qq,_sc);
+    M.ol.setMatrixAt(ci, _m4);
+    _pv2.set(cr.x, cr.ringY + hh*0.5 + 1.0, -0.4); _sc.set(0.7, hh, 0.7);
+    M.ch.setMatrixAt(ci, _m4);
+    // the hot striking edge under the monolith
+    _pv2.set(cr.x, bot + 0.4, 1.4); _sc.set(cr.hw*3.4, 5.0, 1); _qq.identity(); _m4.compose(_pv2,_qq,_sc);
+    M.edge.setMatrixAt(ci, _m4);
+    M.ring.material.opacity = cr.warn*cr.warn*(0.45 + 0.45*Math.sin(t*16));
+    const nearC = Math.abs(cr.x - camX) < 46;
+    if(cr.warn > 0.15 && nearC && Math.random() < 0.4)
+      burst(pSoft, cr.x+(Math.random()-0.5)*5, cr.ringY+0.6, (Math.random()-0.5)*4, 1,
+        {cols:['#8a7264','#a08874'], spd:1.4, size:1.8, life:1.1, vy:2.2, drag:1.0, rad:1.2, depth:1.5});
+    if(cr.slam && !cr.did){
+      cr.did = true;
+      if(nearC){ AU.roar(); addShake(0.55); hitStopNow(0.05); }
+      burst(pSoft, cr.x, cr.lowY-1.5, 0, 26, {cols:['#a08874','#8a7264','#c0a48c'], spd:9, size:2.2, life:1.3,
+        grav:-1.5, drag:1.4, rad:3.4, depth:3});
+      burst(pAdd, cr.x, cr.lowY-1.0, 0, 14, {cols:['#ffd257','#ff9a4c'], spd:7, size:0.6, life:0.5, drag:1.8, rad:1.6, depth:2});
+    }
+    if(!cr.slam) cr.did = false;
+    if(live && !P.popping && Math.abs(P.x - cr.x) < cr.hw + 1.2 && P.y < bot - 0.5 && bot < c.ceiling - 2){
+      crash('CRUSH');
+    }
+  }
+  if(c.crushMesh){ c.crushMesh.slab.instanceMatrix.needsUpdate = true;
+    c.crushMesh.ol.instanceMatrix.needsUpdate = true;
+    c.crushMesh.ch.instanceMatrix.needsUpdate = true;
+    c.crushMesh.ring.instanceMatrix.needsUpdate = true;
+    c.crushMesh.edge.instanceMatrix.needsUpdate = true; }
+
   /* ---- fire geysers ---- */
   for(const g of c.geysers){
     const u = ((t + g.ph) % g.per) / g.per;
@@ -4807,6 +5163,23 @@ function backdraftTick(dt, t, live){
     w.tongue.scale.x = 0.85 + Math.sin(t*5.3)*0.12; }
   w.lgt.intensity = 40 + near*230;
   w.lgt.position.y = clamp(P.y, 4, c.ceiling);
+  // ROUND 18: the crest — a ragged line of flame tongues on the leading edge
+  if(w.crest){
+    for(let i=0;i<w.CN;i++){
+      const s = w.crestSeed[i];
+      const fl = 0.72 + Math.sin(t*s.sp*3.0 + s.ph)*0.22 + Math.sin(t*11 + s.ph*2)*0.08;
+      const hh = s.h*(0.7+near*0.6)*fl;
+      _pv2.set(s.dx + near*1.6, 1.0 + s.y*(c.ceiling+6), 2.0);
+      _sc.set(s.w*fl, hh, 1); _qq.identity(); _m4.compose(_pv2,_qq,_sc);
+      w.crest.setMatrixAt(i, _m4);
+    }
+    w.crest.instanceMatrix.needsUpdate = true;
+  }
+  // ROUND 18: embers rolling along the ground AHEAD of the front — the telegraph
+  if(Math.abs(P.wallX - camX) < 90 && Math.random() < 0.7){
+    burst(pAdd, P.wallX + 4 + Math.random()*13, groundY(P.wallX+9) + 0.4 + Math.random()*1.6, (Math.random()-0.5)*5, 1,
+      {cols:['#ffd257','#ff8a3c'], spd:5.5, size:0.55, life:0.9, vy:2.4, grav:1.2, drag:1.1, rad:0.6, depth:2});
+  }
   if(Math.abs(P.wallX - camX) < 70){
     const n = 1 + (near>0.5?2:0);
     for(let i=0;i<n;i++)
