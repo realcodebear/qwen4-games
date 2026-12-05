@@ -137,7 +137,7 @@
   /* ---------- banners ---------- */
   /* top:34% — at 24% the banner sat on top of the round-win cards in the top
      bar and hid the last car's face at exactly the moment you want to see it */
-  #banner{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%);z-index:7;pointer-events:none;
+  #banner{position:fixed;left:50%;top:39%;transform:translate(-50%,-50%);z-index:7;pointer-events:none;
     text-align:center;opacity:0;padding:0 34px}
   #banner.on{animation:bannerin 1.5s ease forwards}
   @keyframes bannerin{
@@ -244,11 +244,28 @@
   /* the near lip is where the player is when it matters most, so the EDGE!
      bar moved out of the bottom of the frame: it used to sit on top of the
      very car you were trying to save */
+  /* off-screen toy markers: a chevron pinned to the frame edge, pointing at
+     the car that has left the shot, so the new punch-in camera never loses
+     anybody (and never hides your own car behind the far lip) */
+  #marks{position:fixed;inset:0;z-index:5;pointer-events:none}
+  .mk{position:absolute;left:0;top:0;width:0;height:0;opacity:0;transition:opacity .13s}
+  .mk.on{opacity:1}
+  .mk i{position:absolute;left:-11px;top:-11px;width:22px;height:22px;border-radius:50%;
+    border:3px solid #2b2118;box-shadow:0 2px 0 rgba(43,33,24,.35);background:#fff;display:block}
+  .mk u{position:absolute;left:9px;top:-8px;width:0;height:0;display:block;
+    border:8px solid transparent;border-left-width:13px;border-left-color:#2b2118}
+  .mk em{position:absolute;left:11px;top:-5px;width:0;height:0;display:block;
+    border:5px solid transparent;border-left-width:9px;border-left-color:#fff}
   #edgeWarn{position:fixed;left:20px;top:44%;z-index:6;pointer-events:none;
     font-size:17px;font-weight:900;letter-spacing:2px;text-transform:uppercase;color:#fff;
     background:rgba(224,74,61,.92);border:3.5px solid #2b2118;border-radius:13px;padding:3px 16px 5px;
     box-shadow:0 4px 0 rgba(43,33,24,.4);opacity:0;transition:opacity .12s}
   #edgeWarn.on{opacity:1;animation:edgelp .42s ease-in-out infinite alternate}
+  /* how long you have left to fight your way back on */
+  #teeterBar{position:absolute;left:9px;right:9px;bottom:-9px;height:7px;border-radius:4px;
+    background:rgba(43,33,24,.55);overflow:hidden;display:block}
+  #teeterBar::after{content:'';display:block;height:100%;width:100%;border-radius:4px;
+    background:#ffe066;transform-origin:0 50%;transform:scaleX(var(--k,1))}
   @keyframes edgelp{from{transform:scale(1)}to{transform:scale(1.08)}}
   #outChip{position:fixed;left:50%;bottom:118px;transform:translate(-50%,0) scale(.9);z-index:6;pointer-events:none;
     font-size:14px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#fff;
@@ -257,6 +274,19 @@
   #outChip.on{opacity:1;transform:translate(-50%,0) scale(1)}
   #outChip b{color:#ff8a7a}
   #outChip i{font-style:normal;background:#ffc72e;color:#2b2118;border-radius:6px;padding:1px 7px;margin:0 2px}
+  /* round-start countdown: the toys are locked, the floor is dropping into
+     place and you get a proper 3 · 2 · 1 · GO! instead of driving blind into
+     a shrinking disc */
+  #count{position:fixed;left:50%;top:83%;transform:translate(-50%,-50%);z-index:7;pointer-events:none;
+    font-size:86px;font-weight:900;letter-spacing:2px;color:#fff;opacity:0;transition:opacity .14s;
+    text-shadow:0 7px 0 #2b2118, 0 0 40px rgba(255,255,255,.5);
+    -webkit-text-stroke:7px #2b2118;paint-order:stroke fill}
+  #count.show{opacity:1}
+  #count.go{color:#8ef0b6;font-size:78px}
+  #count.pop{animation:cntpop .4s cubic-bezier(.2,1.8,.4,1)}
+  @keyframes cntpop{0%{transform:translate(-50%,-50%) scale(.3)}
+    45%{transform:translate(-50%,-50%) scale(1.16)}
+    100%{transform:translate(-50%,-50%) scale(1)}}
   #toast{position:fixed;left:50%;top:122px;transform:translateX(-50%);z-index:6;pointer-events:none;
     font-size:15px;font-weight:900;letter-spacing:1.6px;text-transform:uppercase;color:#fff;
     background:rgba(43,33,24,.80);border-radius:12px;padding:6px 16px;
@@ -353,7 +383,9 @@
     <div class="pow panel" id="powNit"><span class="dot"></span>nitro<span class="tmr">0</span></div>
   </div>
 </div>
-<div id="edgeWarn">hold wasd — climb back!</div>
+<div id="marks"></div>
+<div id="count"></div>
+<div id="edgeWarn">hold a drive key — climb back!<i id="teeterBar"></i></div>
 <div id="outChip"><b>you're out!</b> watching the last car · <i>ENTER</i> to skip</div>
 <div id="toast"></div>
 <div id="pops"></div>
@@ -1538,15 +1570,36 @@ const bar = new THREE.Group(); bar.visible = false; hazGroup.add(bar);
   capT.position.y = 2.5; capT.castShadow = true; bar.add(capT);
 }
 let barArm = null, barLen = 8;
+/* The bar used to be a thin yellow stick with two red cubes on the end — the
+   least toy-like object on the floor and easy to miss at a glance. It is now a
+   fat candy-barber-pole batter: a chunky striped beam, two glossy ball mallets
+   and a painted danger arc on the floor under it so you can read its sweep. */
+const barTex = (() => {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 32;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffc72e'; g.fillRect(0, 0, 128, 32);
+  g.fillStyle = '#ff5a4d';
+  for (let i = -40; i < 168; i += 44) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 22, 0); g.lineTo(i + 22 - 44, 32); g.lineTo(i - 44, 32); g.fill(); }
+  g.fillStyle = 'rgba(43,33,24,.22)'; g.fillRect(0, 25, 128, 7);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+})();
 function buildBar(len) {
   if (barArm) bar.remove(barArm);
   barLen = len;
-  const g = new THREE.Group(); g.position.y = 0.55;
-  const arm = new THREE.Mesh(new RoundedBoxGeometry(len, 0.46, 0.52, 3, 0.22), plastic(0xffc72e));
+  const g = new THREE.Group(); g.position.y = 0.66;
+  const tex = barTex.clone(); tex.needsUpdate = true;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(Math.max(2, Math.round(len/2.6)), 1);
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, len, 18, 1),
+    new THREE.MeshPhysicalMaterial({ map: tex, roughness: .26, clearcoat: 1, clearcoatRoughness: .08 }));
+  arm.rotation.z = Math.PI/2;
   arm.castShadow = arm.receiveShadow = true; g.add(arm);
   for (const sx of [-1,1]) {
-    const tip = new THREE.Mesh(new RoundedBoxGeometry(0.7, 0.6, 0.66, 3, 0.26), plastic(0xff5a4d));
-    tip.position.x = sx*len*0.5; tip.castShadow = true; g.add(tip);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.54, 20, 14), plastic(0xff5a4d, .16));
+    tip.position.x = sx*len*0.5; tip.scale.set(1, 1, 1); tip.castShadow = true; g.add(tip);
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.09, 8, 18), plastic(0xfff6e6, .3));
+    collar.position.x = sx*(len*0.5 - 0.52); collar.rotation.y = Math.PI/2; g.add(collar);
   }
   bar.add(g); barArm = g;
 }
@@ -2380,6 +2433,20 @@ function playerInput(c) {
   return { thr, steer: st, boost:false, drift: !!(keys.ShiftLeft || keys.ShiftRight) };
 }
 
+/* ATTRACT-MODE PARADE. The menu used to hand the toys to the fight AI, which
+   meant four of them immediately piled into the middle of the floor and ground
+   against each other for the first ten seconds anybody looked at the game.
+   Now they drive a tidy little train at three radii and never touch. */
+function paradeInput(c) {
+  const rad = arena.r*(0.44 + 0.13*(c.i % 3));
+  const a = Math.atan2(c.z, c.x) + 0.62;
+  const tx = Math.cos(a)*rad, tz = Math.sin(a)*rad;
+  const want = Math.atan2(tx - c.x, tz - c.z);
+  const err = wrapAng(want - c.h);
+  const d = Math.hypot(tx - c.x, tz - c.z);
+  return { thr: d > 1.2 ? 0.62 : 0.1, steer: clamp(err*2.4, -1, 1), boost:false, drift:false };
+}
+
 /* ============================== physics ============================== */
 const wrapAng = a => { while (a > Math.PI) a -= Math.PI*2; while (a < -Math.PI) a += Math.PI*2; return a; };
 
@@ -2569,7 +2636,9 @@ function stepCar(c, dt, inp) {
         /* the red EDGE! bar at the bottom of the screen already says this, so
            the tutorial toast only fires once in the whole game and on the
            first, calmest cup — two copies of one sentence is noise */
-        if (!teeterHinted && cupIdx === 0) { teeterHinted = true; toast('tip: tap a drive key at the lip to climb back on', 2.6); }
+        /* the red EDGE! bar at the left already names the fix ("hold a drive
+           key — climb back!") with a draining deadline, so a second copy of
+           the same sentence as a toast was pure noise */
       }
     }
     c.teeterT += dt;
@@ -2617,7 +2686,7 @@ function stepCar(c, dt, inp) {
   }
 }
 const TEETER_T = 1.95;
-let edgeHinted = false, teeterHinted = false;
+let edgeHinted = false;
 
 /* ============================== collisions ============================== */
 let hitStop = 0, shake = 0;
@@ -2702,7 +2771,7 @@ function collideCars(dt) {
         popText(cx, 1.9, cz, pick(['BONK!','WHAM!','POW!','BONK!','CLONK!']), '#ffd23f', 42+power*8);
         if (aggr === player) { crowdCheer(0.5); award(aggr, Math.round(20*power), null, '#fff6e6'); }
       } else if (Math.random()<0.5 && state !== 'menu') {
-        popText(cx, 1.7, cz, pick(['thump','boink','nudge']), '#fff', 24);
+        popText(cx, 1.7, cz, pick(['THUMP!','BOINK!','NUDGE!','CLONK!']), '#fff6e6', 31);
       }
     }
   }
@@ -2737,7 +2806,7 @@ function collidePosts(dt) {
       u = clamp(u, -barLen*0.5, barLen*0.5);
       const px = dx2*u, pz = dz2*u;
       let ox = c.x-px, oz = c.z-pz;
-      let od = Math.hypot(ox,oz); const rr = c.rad + 0.42;
+      let od = Math.hypot(ox,oz); const rr = c.rad + 0.50;
       if (od < rr && od > 1e-4) {
         const nx = ox/od, nz = oz/od;
         c.x = px + nx*rr; c.z = pz + nz*rr;
@@ -3232,7 +3301,7 @@ function setupHazards(n, rFixed, hzFixed) {
 }
 
 function beginRound(n) {
-  round = n; roundWinner = null; state = 'intro'; stateT = 0;
+  round = n; roundWinner = null; state = 'intro'; stateT = 0; introN = -1;
   roundTime = 0; sinking = false; out = false; sinkRate = 0.62; sinkDelay = 0; quiet = 0; fastFwd = false;
   slowMo = 0; hitStop = 0; camFollow = null; camFollowT = 0; centreT = -1; centreShown = -1; sudden = false;
   ROUND_R = CUPS[cupIdx].radii.slice();
@@ -3335,7 +3404,7 @@ let sdUsed = false;
 function beginSuddenDeath() {
   sdUsed = true; sudden = true;
   round = MAX_ROUNDS + 1;
-  roundWinner = null; state = 'intro'; stateT = 0;
+  roundWinner = null; state = 'intro'; stateT = 0; introN = -1;
   roundTime = 0; sinking = false; out = false; sinkRate = 0.55; sinkDelay = 0; quiet = 0; fastFwd = false;
   slowMo = 0; hitStop = 0; camFollow = null; camFollowT = 0; centreT = -1;
   ROUND_R = [7.4, 5.0]; SINK_AT = 15; SINK_MIN = 3.4;
@@ -3462,8 +3531,8 @@ function faceHTML(hex, size) {
 const ROLE_TXT = { player:'that is you', bully:'hunts the leader', coward:'hides, then shoves',
   wild:'boosts at random', herder:'shoves you into hazards' };
 function buildRoster(el) {
-  el.innerHTML = cars.map(c => '<div class="r" style="' + (c.active ? '' : 'opacity:.42') + '">' + faceHTML(c.hex, 24) + '<span>' + c.name + '</span>' +
-    '<span style="opacity:.55;font-weight:600">' + ROLE_TXT[c.role] + (c.active ? '' : ' · 5-car cups') + '</span></div>').join('');
+  el.innerHTML = cars.map(c => '<div class="r" style="' + (c.active ? '' : 'opacity:.68') + '">' + faceHTML(c.hex, 24) + '<span>' + c.name + '</span>' +
+    '<span style="opacity:.72;font-weight:600">' + ROLE_TXT[c.role] + (c.active ? '' : ' · 5-car cups') + '</span></div>').join('');
 }
 buildRoster(document.getElementById('roster'));
 
@@ -3685,6 +3754,9 @@ const powEls = { big:document.getElementById('powBig'), mag:document.getElementB
 const vigEl = document.getElementById('vig'), edgeEl = document.getElementById('edgeWarn'), toastEl = document.getElementById('toast');
 const streakEl = document.getElementById('streaks');
 let streakRot = 0;
+const countEl = document.getElementById('count');
+let introN = -1;
+const INTRO_T = 2.85;
 const outEl = document.getElementById('outChip');
 let toastT = 0, toastOn = false, saveHinted = false;
 function toast(txt, dur) {
@@ -3716,6 +3788,9 @@ function updateHud(dt) {
   streakEl.style.opacity = sk.toFixed(3);
   streakEl.style.transform = 'rotate(' + streakRot.toFixed(1) + 'deg)';
   edgeEl.classList.toggle('on', danger > 0.35);
+  /* the climb-back window is finite: show it draining so the struggle has a
+     deadline instead of feeling arbitrary */
+  if (player.teeterT > 0) edgeEl.style.setProperty('--k', clamp(1 - player.teeterT/TEETER_T, 0, 1).toFixed(2));
   /* "you are out, the round is still running" — without this the round simply
      carried on with no idea why you were watching somebody else drive */
   outEl.classList.toggle('on', out && (state === 'play' || state === 'roundEnd'));
@@ -4166,7 +4241,7 @@ function updateClouds(dt) {
    and the frame leans hard towards whatever is happening. */
 const camTgt = new THREE.Vector3(), camPos = new THREE.Vector3(0, 30, 26), camLook = new THREE.Vector3();
 const _fitV = new THREE.Vector3();
-let camOrbit = 0.6, camMode = 0, camFollow = null, camFollowT = 0, camKick = 0, camPitch = 0.605;
+let camOrbit = 0.6, camMode = 0, camFollow = null, camFollowT = 0, camKick = 0, camPitch = 0.545;
 const BASE_FOV = 41;
 /* ---------------------------------------------------------------------------
    FIT-EVERYTHING CAMERA. The old camera measured the lip ring only, at a fixed
@@ -4296,15 +4371,8 @@ function updateCamera(dt, raw) {
   } else {
     /* follow a car that is falling into the sea */
     if (camFollowT > 0) { camFollowT -= raw; if (camFollowT <= 0) camFollow = null; }
-    let tx = cx, tz = cz;
-    if (camMode === 1) { tx = lerp(cx, player.x, 0.75); tz = lerp(cz, player.z, 0.75); }
-    else {
-      const k = 0.40 + clamp(0.5 - arenaSpread()/(R*4), 0, 0.20);
-      tx = lerp(0, tx, k*1.5); tz = lerp(0, tz, k*1.5);
-    }
     /* SPECTATING: once you are out there is nothing for you to do but watch,
-       so the camera commits to the car that is still alive and punches in on
-       it instead of hovering over the middle of an empty floor. */
+       so the camera commits to the car that is still alive. */
     let spectate = null;
     if (out && state !== 'menu') {
       let bw = -1e9;
@@ -4312,44 +4380,43 @@ function updateCamera(dt, raw) {
         const s = c.wins*10 - Math.hypot(c.x, c.z)/R*2 + (c.lastHit === player ? 6 : 0);
         if (s > bw) { bw = s; spectate = c; }
       }
-      if (spectate) { tx = spectate.x*0.55; tz = spectate.z*0.55; }
     }
-    /* Lean hard towards the action now that the fit solver measures the real
-       points every frame: the camera follows the fight and pulls back just
-       enough to keep the lip and every toy inside the frame. */
-    const lim = R*(spectate ? 0.5 : 0.34);
-    tx = clamp(tx, -lim, lim); tz = clamp(tz, -lim, lim);
-    let camY = 0.55, dScale = spectate ? 0.94 : 1;
-    if (camFollow && camFollow.alive) {
-      /* A car just went over the lip. This used to dive the camera after it,
-         which threw the whole arena off the top of the frame and left the
-         player staring at the side of the platform for two seconds. The fall
-         is now read with a small pan + a punch-in, never a tilt-down. */
-      tx = clamp(lerp(tx, camFollow.x*0.16, 0.55), -R*0.16, R*0.16);
-      tz = clamp(lerp(tz, camFollow.z*0.16, 0.55), -R*0.16, R*0.16);
-      pitch = 0.63; dScale = 0.90;
-      camY = 0.75;
+    /* ---- FOCUS: the point the camera commits to. Your own toy gets the most
+       weight, the others share the rest, and the middle of the floor pulls a
+       little so an empty arena never leaves the frame off-centre. ---- */
+    let fx = 0, fz = 0, ws = 0.5;
+    for (const c of cars) {
+      if (!c.alive || c.inSea) continue;
+      const w = (spectate && c === spectate) ? 3.2 : (c === player ? 1.7 : 0.75);
+      fx += c.x*w; fz += c.z*w; ws += w;
     }
-    /* Frame everything that matters, measured at the FOV we will really use. */
+    let tx = fx/ws, tz = fz/ws;
+    if (camFollow && camFollow.alive) { tx = lerp(tx, camFollow.x, 0.45); tz = lerp(tz, camFollow.z, 0.45); }
+    /* ---- ZOOM. The whole playable disc is always in the fit box, but the
+       frame is now allowed to use its full width: at a 16:9 aspect the old
+       0.745 vertical budget left a 34% dead band of sea down each side and
+       the toys were 110 px tall. Filling the width makes them ~160 px and
+       the floor the first thing you read. A tight fight then leans the pivot
+       a little towards the pile-up so the camera still feels alive. ---- */
+    const spread = arenaSpread()*0.5;
+    const tight = clamp(1 - spread/(R*1.45), 0, 1);
+    const fl = Math.hypot(tx, tz);
+    const lean = tight*0.17*R;
+    if (fl > 0.001) { const m = Math.min(fl, lean)/fl; tx *= m; tz *= m; }
+    let camY = 0.7, dScale = spectate ? 0.95 : 1;
+    if (camFollow) { pitch = 0.585; dScale = 0.93; camY = 0.9; }
+    dScale *= 1 - tight*0.05;
     const fovNow = BASE_FOV - camKick;
     const tanH = Math.tan(BASE_FOV*Math.PI/360);
-    const dGuess = Math.max(R*1.55, R/(tanH*Math.max(0.75, camera.aspect))*1.15);
+    const dGuess = Math.max(R*1.5, R/(tanH*Math.max(0.75, camera.aspect))*1.1);
     if (camMode === 1) {
-      /* CLOSE cam: centre on your own toy, ignore the arena fit. You asked for
-         it, and the target follows you so you can never be off screen. */
-      tx = player.x; tz = player.z;
-      /* look a little higher so the toys sit below the HUD cards, not behind
-         them (the YOU pennant used to disappear under the round badges) */
-      camY = 2.7;
-      d = Math.max(14, R*1.15) * (camFollow ? 0.9 : 1);
+      /* CLOSE cam: centre on your own toy, ignore the arena fit. */
+      tx = player.x; tz = player.z; camY = 2.4;
+      d = Math.max(13, R*1.05) * (camFollow ? 0.9 : 1);
     } else {
       FIT_PTS.length = 0;
-      /* never frame less than a 7-unit disc: with one car left on a half-sunk
-         floor the solver used to punch right through the toy's windscreen.
-         We now fit the PLAYABLE disc and let the circus lip + platform wall
-         run off the bottom and sides of the frame: that buys ~15% more floor
-         on screen and replaces the old dead band of sea with arena. */
-      const hang = Math.max(R + 0.6, 7.2);
+      /* the playable disc, always whole */
+      const hang = Math.max(R + 0.35, 6.2);
       for (let i = 0; i < 28; i++) {
         const a = i/28*Math.PI*2;
         FIT_PTS.push(Math.cos(a)*hang, 0.15, Math.sin(a)*hang);
@@ -4357,31 +4424,21 @@ function updateCamera(dt, raw) {
       for (const c of cars) {
         if (!c.alive || c.inSea) continue;
         if (c.falling && c.y < -3) continue;
-        /* both the roof and the wheels: a car teetering past the lip used to
-           have its wheels off the bottom of the frame, which is the one
-           moment you most need to see */
         FIT_PTS.push(c.x, 0.12, c.z);
-        FIT_PTS.push(c.x, clamp(c.y, 0, 2.2) + 1.7, c.z);
+        FIT_PTS.push(c.x, clamp(c.y, 0, 2.2) + 1.15, c.z);
       }
-      /* keep the pivot near the middle so the framing stays calm, and let the
-         solver slide it to centre the box */
-      const lim2 = R * 0.30;
-      _pivot[0] = clamp(tx, -lim2, lim2); _pivot[1] = camY; _pivot[2] = clamp(tz, -lim2, lim2);
-      _pivot[3] = dGuess;
-      /* The fit box is pushed DOWN so its top edge lands exactly under the
-         roster cards: the far lip and anything teetering there used to hide
-         behind the badges. 1 + bias - gy = the top edge as a fraction of the
-         half-frame, chosen so the top clears y=108 px. */
-      const bias = 0.10;
-      frameSolve(FIT_PTS, pitch, fovNow, dGuess, spectate ? 0.84 : 0.975, spectate ? 0.71 : 0.745, _pivot, -bias);
+      _pivot[0] = tx; _pivot[1] = camY; _pivot[2] = tz; _pivot[3] = dGuess;
+      /* the fit box is pushed DOWN so its top edge clears the roster cards */
+      const bias = 0.19;
+      frameSolve(FIT_PTS, pitch, fovNow, dGuess, 1.05, 0.885, _pivot, -bias);
       tx = _pivot[0]; camY = _pivot[1]; tz = _pivot[2];
-      d = Math.max(_pivot[3] * dScale, 13.5);
+      d = Math.max(_pivot[3] * dScale, 11.5);
     }
     camTgt.set(tx, camY, tz);
     camPos.set(tx, camTgt.y + Math.sin(pitch)*d, tz + Math.cos(pitch)*d);
   }
 
-  const snappy = (camFollow || state !== 'play') ? 7.5 : 5.2;
+  const snappy = (camFollow || state !== 'play') ? 8.5 : 6.4;
   const a = 1 - Math.exp(-snappy*raw);
   camera.position.lerp(camPos, a);
   /* the look target decides the framing, so it catches up faster than the
@@ -4402,6 +4459,8 @@ function updateCamera(dt, raw) {
   }
   camera.lookAt(camLook);
   if (shake > 0.001) camera.rotateZ(rnd(-1,1)*shake*shake*0.05);
+  camera.updateMatrixWorld(true);
+  updateMarks();
   /* the menu sheet sits on the left, so push the arena to the right of frame */
   const wantOff = state === 'menu' && innerWidth > 1100 ? -innerWidth*0.17 : 0;
   camViewOff = lerp(camViewOff, wantOff, 1 - Math.exp(-3.5*raw));
@@ -4412,6 +4471,46 @@ function updateCamera(dt, raw) {
 }
 let camViewOff = 0, viewOffOn = false;
 function followFall(c) { camFollow = c; camFollowT = 1.9; }
+
+/* ---- off-screen toy markers --------------------------------------------
+   The camera now commits to the fight, which means a toy can leave the shot.
+   Every car that is off screen gets a coloured chevron pinned to the frame
+   edge pointing back at it, so nothing is ever lost and your own car is never
+   a mystery behind the far lip. */
+const markEls = [];
+(function buildMarks() {
+  const host = document.getElementById('marks');
+  for (let i = 0; i < 5; i++) {
+    const d = document.createElement('div');
+    d.className = 'mk';
+    d.innerHTML = '<u></u><em></em><i></i>';
+    d.dot = d.lastChild;
+    host.appendChild(d); markEls.push(d);
+  }
+})();
+const _mkV = new THREE.Vector3();
+function updateMarks() {
+  const show = state === 'play' || state === 'intro' || state === 'roundEnd';
+  const W = innerWidth, H = innerHeight;
+  const x0 = 34, x1 = W - 34, y0 = 118, y1 = H - 96;
+  for (let i = 0; i < markEls.length; i++) {
+    const el = markEls[i], c = cars[i];
+    if (!show || !c || !c.active || !c.alive || c.inSea) { if (el.className !== 'mk') el.className = 'mk'; continue; }
+    _mkV.set(c.x, 0.7, c.z).project(camera);
+    const sx = (_mkV.x*0.5 + 0.5)*W, sy = (0.5 - _mkV.y*0.5)*H;
+    const behind = _mkV.z > 1;
+    const off = behind || sx < x0 || sx > x1 || sy < y0 || sy > y1;
+    if (!off) { if (el.className !== 'mk') el.className = 'mk'; continue; }
+    let dx = sx - W*0.5, dy = sy - H*0.5;
+    if (behind) { dx = -dx; dy = -dy; }
+    if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) dy = 1;
+    const px = clamp(sx, x0, x1), py = clamp(sy, y0, y1);
+    const ang = Math.atan2(dy, dx)*180/Math.PI;
+    el.style.transform = `translate(${px.toFixed(0)}px,${py.toFixed(0)}px) rotate(${ang.toFixed(0)}deg)`;
+    el.dot.style.background = '#' + c.hex.toString(16).padStart(6, '0');
+    el.className = 'mk on';
+  }
+}
 
 /* ============================== main loop ============================== */
 const clock = new THREE.Clock();
@@ -4452,10 +4551,22 @@ function frame() {
     const k = clamp(arena.t/arena.dur, 0, 1);
     arena.r = lerp(arena.from, arena.to, 1 - Math.pow(1-k, 2.4));
     updateArena(arena.r, raw);
-    if (k >= 1) {
+    /* 3 · 2 · 1 · GO! — the toys are frozen, the floor drops into place and
+       the player gets a beat to read the board before the whistle */
+    const left = INTRO_T - arena.t;
+    const n = Math.max(0, Math.ceil(left - 0.001));
+    if (n !== introN) {
+      introN = n;
+      if (n > 0) { countEl.textContent = n; countEl.className = 'show'; void countEl.offsetWidth; countEl.className = 'show pop'; sfxBeep(false); }
+    }
+    if (arena.t >= INTRO_T) {
       state = 'play'; stateT = 0;
+      countEl.textContent = 'GO!'; countEl.className = 'show go'; void countEl.offsetWidth; countEl.className = 'show go pop';
       sfxBeep(true);
-      popText(0, 3.4, 0, 'GO!', '#8ef0b6', 62);
+      setTimeout(() => { countEl.className = ''; }, 620);
+      flash = Math.min(1, flash + 0.35);
+      shake = Math.min(1, shake + 0.16);
+      ringPulse(0, 0, 0x8ef0b6, 1.2, arena.r*1.1, 0.55, 0.1);
     }
   } else {
     updateArena(arena.r, raw);
@@ -4467,7 +4578,11 @@ function frame() {
   for (const c of cars) {
     if (!c.alive) continue;
     let inp = { thr:0, steer:0 };
-    if (drive || attract) inp = (c.role === 'player' && drive) ? playerInput(c) : aiInput(c, dt);
+    /* NOTE: the AI must stay frozen during the countdown and the round result —
+       it used to be gated by `drive || attract`, and dropping that gate let the
+       whole field charge the middle while the clock was still running down */
+    if (drive) inp = (c.role === 'player') ? playerInput(c) : aiInput(c, dt);
+    else if (attract) inp = paradeInput(c);
     stepCar(c, dt, inp);
     updateCarVisual(c, dt);
   }
