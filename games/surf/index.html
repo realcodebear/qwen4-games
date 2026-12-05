@@ -113,7 +113,7 @@
   #trick.ready #trickDeg{color:#b6ffd8;text-shadow:0 4px 0 #06543a,0 0 30px rgba(120,255,200,.95)}
   #trick.ready #trickSub{color:#8affd0}
 
-  #banner{position:absolute;left:50%;top:18%;transform:translateX(-50%);text-align:center;opacity:0;
+  #banner{position:absolute;left:50%;top:27%;transform:translateX(-50%);text-align:center;opacity:0;
     transition:opacity .22s,transform .45s cubic-bezier(.2,1.8,.4,1)}
   #banner.on{opacity:1;transform:translateX(-50%) scale(1)}
   #banner .b1{font-size:11px;letter-spacing:.42em;color:#eafcff;font-weight:800;text-transform:uppercase;
@@ -169,8 +169,10 @@
   .cell .d{font-size:9px;letter-spacing:.06em;color:#7a6a52;margin-top:3px;font-weight:700}
   .cell .s{font-size:12px;letter-spacing:.1em;color:#ffab2e;margin-top:2px;text-shadow:0 1px 0 #fff}
   .cell .s.off{color:#b8ab96;text-shadow:none}
-  #gearRow{display:flex;gap:8px;justify-content:center;align-items:center;margin-bottom:14px;flex-wrap:wrap}
-  #gearRow .lbl{margin-right:2px}
+  #gearRow{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;justify-content:center;align-items:center;
+    margin-bottom:14px}
+  #gearRow .lbl{margin-right:0;white-space:nowrap;justify-self:end}
+  #gearCells{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-start}
   .gcell{cursor:pointer;padding:5px 11px 6px;border-radius:11px;font-size:10px;font-weight:800;letter-spacing:.1em;
     background:linear-gradient(180deg,#fffaf0,#f2e6cf);color:#0d5468;box-shadow:0 3px 9px rgba(6,44,64,.14),inset 0 0 0 2px #fff;
     text-transform:uppercase}
@@ -196,9 +198,13 @@
   #stars{font-size:34px;letter-spacing:.18em;margin:10px 0 2px;height:40px;line-height:40px;color:#ffb02e;
     text-shadow:0 3px 0 #fff3d6}
   #stars .e{color:#c9bda6;text-shadow:0 3px 0 #f3ece0}
-  #scoreRow{display:flex;gap:20px;justify-content:center;margin:8px 0 16px;flex-wrap:wrap}
-  .stat{font-size:12px;color:#0d5468;font-weight:700}
-  .stat b{display:block;font-size:22px;color:#0b4f63;font-variant-numeric:tabular-nums}
+  #scoreRow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 6px;margin:8px 0 16px}
+  .stat{font-size:10px;color:#0d5468;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+    background:rgba(255,255,255,.55);border-radius:10px;padding:7px 4px 8px;
+    box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.9),0 2px 6px rgba(6,60,80,.08)}
+  .stat b{display:block;font-size:21px;color:#0b4f63;font-variant-numeric:tabular-nums;letter-spacing:0}
+  .starPop{animation:starpop .5s cubic-bezier(.2,1.9,.4,1) backwards}
+  @keyframes starpop{0%{transform:scale(0) rotate(-40deg);opacity:0}100%{transform:scale(1) rotate(0);opacity:1}}
   #newRec{font-size:11px;letter-spacing:.24em;color:#e0721f;font-weight:800;margin-bottom:10px;display:none;text-transform:uppercase}
   .blink{animation:bl 1.4s steps(2,end) infinite}
   @keyframes bl{50%{opacity:.45}}
@@ -260,7 +266,7 @@
         <span class="kk"><b>R</b> restart</span>
       </div>
       <div id="grid"></div>
-      <div id="gearRow"><span class="lbl">Board</span></div>
+      <div id="gearRow"><span class="lbl">Board</span><div id="gearCells"></div></div>
       <div class="row"><button class="btn" id="playBtn">Ride</button></div>
       <div class="tiny">stars unlock beaches &amp; boards &middot; #all unlocks everything</div>
     </div>
@@ -375,6 +381,7 @@ const ENDLESS_I = LEVELS.findIndex(L => L.mode === 'endless');
 
 const SAVE_KEY = 'surfRushSave1';
 const ALL = location.hash.includes('all');
+const DBG = { noLip: location.hash.includes('nolip'), noSea: location.hash.includes('nosea') };
 let save = { stars: LEVELS.map(() => 0), best: LEVELS.map(() => 0), board: 0, suit: 0, lvl: 0 };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.stars) save = Object.assign(save, s); } catch (e) { }
 while (save.stars.length < LEVELS.length) save.stars.push(0);
@@ -465,9 +472,10 @@ const sky = new THREE.Mesh(
       void main(){
         vec3 d=normalize(vD);
         float h=clamp(d.y*1.25+0.06,-1.0,1.0);
-        vec3 c=mix(uHor,uMid,smoothstep(-0.02,0.26,h));
-        c=mix(c,uTop,smoothstep(0.06,0.62,h));
-        c=mix(c,uTop*0.86,smoothstep(0.55,1.0,h));
+        // the warm band is THIN: a white crest has to have saturated blue sky to sit against
+        vec3 c=mix(uHor,uMid,smoothstep(-0.03,0.075,h));
+        c=mix(c,uTop,smoothstep(0.015,0.26,h));
+        c=mix(c,uTop*0.80,smoothstep(0.20,0.75,h));
         float sd=max(dot(d,normalize(uSun)),0.0);
         c+=vec3(1.0,0.86,0.6)*pow(sd,1400.0)*6.0;         // disc
         c+=vec3(1.0,0.80,0.48)*pow(sd,40.0)*0.30;         // inner glow
@@ -558,6 +566,7 @@ const _birdD = new THREE.Object3D();
 const oceanUni = {
   uTime: { value: 0 }, uScroll: { value: 0 }, uWaveH: { value: 7 }, uCurl: { value: 1 }, uBase: { value: 0.0 },
   uWallFp: { value: 0.0 },
+  uFoamGlow: { value: 1.0 },
   uBar: { value: [new THREE.Vector4(0, 0, 1, 0), new THREE.Vector4(0, 0, 1, 0), new THREE.Vector4(0, 0, 1, 0),
   new THREE.Vector4(0, 0, 1, 0), new THREE.Vector4(0, 0, 1, 0), new THREE.Vector4(0, 0, 1, 0)] },
   uDeep: { value: new THREE.Color(0x053f63) }, uMid: { value: new THREE.Color(0x0eb3c4) },
@@ -606,7 +615,7 @@ const oceanMat = new THREE.ShaderMaterial({
     }`,
   fragmentShader: `
     uniform vec3 uDeep,uMid,uShallow,uSkyCol,uFogCol,uSun;
-    uniform float uFogNear,uFogFar,uTime,uScroll,uWallFp;
+    uniform float uFogNear,uFogFar,uTime,uScroll,uWallFp,uFoamGlow;
     varying float vFace,vBar,vDist; varying vec3 vW;
     float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
     float vnoise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);
@@ -647,17 +656,23 @@ const oceanMat = new THREE.ShaderMaterial({
       // ---- flow streaks: fixed in WAVE space, so they stream past the rider ----
       float streak = fbm(vec2(vW.x*0.55, zc*0.062 - uTime*0.22));
       float grain  = fbm(vec2(vW.x*1.9, zc*0.11) + vec2(uTime*0.2,-uTime*0.7));
-      float f1 = fbm(vec2(vW.x*0.42 + 1.7, zc*0.085));
-      float f2 = fbm(vec2(vW.x*1.10 + 9.2, zc*0.23));
+      float f1 = fbm(vec2(vW.x*0.42 + 1.7, zc*0.20));
+      float f2 = fbm(vec2(vW.x*1.10 + 9.2, zc*0.44));
+      // cross-line chop: short lumps running ACROSS the direction of travel. This is the
+      // texture that makes the mid-field read as moving water instead of motion-blur ribbons.
+      float cross = fbm(vec2(vW.x*0.9 + zc*0.55, zc*0.9 - vW.x*0.30 - uTime*1.9));
+      float cross2 = sin(vW.x*0.42 + zc*1.15 - uTime*3.1 + cross*5.0);
       float flow = smoothstep(0.40,0.74, f1*0.62 + f2*0.38);
       float onFace = smoothstep(0.004,0.06,vFace);
       // flowing lace lines down the face — the main speed cue
       float lace = flow * smoothstep(0.02,0.18,vFace);
       col = mix(col, vec3(0.78,0.96,0.99), lace*0.40);
       col = mix(col, col*0.66, (1.0-flow)*0.40*onFace);
-      // long striations of thick water running down the wall
-      float stri = smoothstep(0.44,0.70, fbm(vec2(vW.x*2.4+3.0, zc*0.075 - uTime*0.42)));
+      // short lumps of thick water running down the wall
+      float stri = smoothstep(0.44,0.70, fbm(vec2(vW.x*2.4+3.0, zc*0.30 - uTime*0.9)));
       col = mix(col, col*1.34 + vec3(0.03,0.12,0.13), stri*onFace*0.60*(0.35+0.65*det));
+      col *= 1.0 + cross2*0.085*(0.30+0.70*det);
+      col = mix(col, col*1.22 + vec3(0.02,0.07,0.08), smoothstep(0.58,0.95,cross)*0.34*det);
       // swell chop bands running down the line
       float band = sin(zc*0.55 + vW.x*0.22 + f1*4.0);
       col *= 1.0 + band*0.075*onFace*det;
@@ -674,6 +689,11 @@ const oceanMat = new THREE.ShaderMaterial({
       // a SOLID band of white water along the top of the wall — the single strongest
       // cue that this is a wave and not a pale ramp
       float crestBand = smoothstep(0.80, 0.985, vFace);
+      // the actual breaking EDGE: a narrow, noise-proof white line right at the lip
+      float lipEdge = smoothstep(0.955, 0.995, vFace);
+      // dark trough right at the bottom of the wall so the face has volume
+      float footDark = (1.0 - smoothstep(0.02, 0.26, vFace)) * onFace;
+      col = mix(col, uDeep*0.55, footDark*0.55);
       // patchy whitewater behind the lip, with open water showing through
       float churn = fbm(vec2(vW.x*0.62 + 4.0, zc*0.26));
       float backT = smoothstep(-14.2, -18.5, vW.x);
@@ -691,18 +711,29 @@ const oceanMat = new THREE.ShaderMaterial({
       foam = clamp(smoothstep(0.26,0.82,foam),0.0,1.0);
       foam = max(foam, crest*0.6*smoothstep(0.3,0.9,streak));
       foam = max(foam, smoothstep(0.955,1.0,vFace));
-      // the lip survives the streak noise: a continuous white edge down the whole line
-      foam = max(foam, crestBand*(0.62 + 0.38*churn));
+      // the lip survives the streak noise: a continuous white edge down the whole line,
+      // with the churn broken up so it is a mass of thrown water and not a painted stripe
+      float crestChurn = smoothstep(0.22, 0.80, churn*0.62 + grain*0.24 + fine*0.14);
+      foam = max(foam, crestBand*(0.42 + 0.72*crestChurn));
+      foam = max(foam, lipEdge);
+      // whitewater streaming back DOWN the face from the crest: the strongest "it broke" cue
+      float shed = smoothstep(0.55, 0.95, fbm(vec2(vW.x*1.6 - 5.0, zc*0.55 - uTime*1.6)))
+                 * smoothstep(0.52, 0.78, vFace) * (1.0 - smoothstep(0.86, 0.95, vFace));
+      foam = max(foam, shed*0.62*uFoamGlow);
       // thin translucent water just under the lip — darker jade so the white lip pops
       col = mix(col, uDeep*0.85 + vec3(0.0,0.09,0.07), crestBand*0.60);
+      // a HARD dark line immediately under the white lip: this is the edge that makes the
+      // crest read as a silhouette against the sky instead of a soft fade
+      float lipShadow = smoothstep(0.845,0.925,vFace)*(1.0-smoothstep(0.940,0.972,vFace));
+      col = mix(col, uDeep*0.42, lipShadow*0.80);
       // rolling whitewater bands on the back of the wave (also a speed cue)
       foam = max(foam, inside*smoothstep(0.34,0.66,churn)*0.7);
       // sets of lines breaking offshore — the open half of the frame is never empty
       float far = smoothstep(4.0, 20.0, vW.x - ${(TROUGH_X).toFixed(1)});
-      float s1 = sin(vW.x*0.115 + zc*0.038 - uTime*0.6 + streak*7.0);
-      float s2 = sin(vW.x*0.058 + zc*0.019 - uTime*0.40 + streak*4.0);
-      float wl = smoothstep(0.84,1.0,s1)*0.90 + smoothstep(0.90,1.0,s2)*0.60;
-      wl *= far*smoothstep(0.28,0.78,streak+grain*0.35)*(1.0-smoothstep(240.0,760.0,vDist));
+      float s1 = sin(vW.x*0.115 + zc*0.075 - uTime*0.6 + streak*7.0);
+      float s2 = sin(vW.x*0.058 + zc*0.036 - uTime*0.40 + streak*4.0);
+      float wl = smoothstep(0.90,1.0,s1)*0.85 + smoothstep(0.94,1.0,s2)*0.55;
+      wl *= far*smoothstep(0.46,0.86,streak+grain*0.35)*(1.0-smoothstep(200.0,620.0,vDist));
       foam = max(foam, wl*0.90);
       col += vec3(0.02,0.05,0.05)*wl;
       col *= 0.80 + 0.34*max(dot(N,L),0.0);
@@ -723,9 +754,12 @@ const oceanMat = new THREE.ShaderMaterial({
       float bub = fbm(vec2(vW.x*3.2, zc*0.85) + vec2(0.0,-uTime*0.3));
       float bub2 = fbm(vec2(vW.x*0.85, zc*0.22) - vec2(0.0,uTime*0.18));
       // foam is never flat white: deep blue-green in the hollows, bright on the crests
-      vec3 foamCol = mix(vec3(0.16,0.44,0.58), vec3(0.98,1.0,1.0),
-                         smoothstep(0.24,0.86, bub*0.55 + bub2*0.45));
-      col = mix(col, foamCol, clamp(foam,0.0,1.0)*0.95);
+      // foam is never flat white: deep blue-green in the hollows, bright on the crests.
+      // High contrast + a shading term, otherwise a white crest on a pale sky has no edge at all.
+      float churnHi = smoothstep(0.30,0.80, bub*0.46 + bub2*0.30 + fine*0.24);
+      vec3 foamCol = mix(vec3(0.05,0.26,0.40), vec3(0.94,0.99,1.0), churnHi);
+      foamCol *= (0.72 + 0.42*max(dot(N,L),0.0)) * mix(0.26, 1.0, uFoamGlow);
+      col = mix(col, foamCol, clamp(foam,0.0,1.0)*0.96);
       float fog = smoothstep(uFogNear,uFogFar,vDist);
       col = mix(col, uFogCol, fog);
       gl_FragColor = vec4(col,1.0);
@@ -735,8 +769,11 @@ const oceanMat = new THREE.ShaderMaterial({
 let ocean = null;
 // --- the swell: sets and lulls run down the line, so the wave is never the same twice ---
 const WAVE_P = 600;
-const waveEnv = z => 0.55 + 0.45 * (0.62 * (0.5 + 0.5 * Math.sin(z * 0.020944 + 0.9))
-  + 0.38 * (0.5 + 0.5 * Math.sin(z * 0.052360 + 2.4)));
+/* The swell is NOT a constant wall: it peels in sets. In a lull the wave drops to a third of
+   its height and the whole beach opens up over the lip; in a set it doubles and swallows you.
+   This is what stops the frame being one unbroken smear of water from end to end. */
+const waveEnv = z => 0.26 + 0.86 * (0.58 * (0.5 + 0.5 * Math.sin(z * 0.020944 + 0.9))
+  + 0.42 * (0.5 + 0.5 * Math.sin(z * 0.043633 + 2.4))) * (0.72 + 0.28 * Math.sin(z * 0.0091 + 0.3));
 let waveOff = 0;
 const waveHAt = z => G.lv.wave * waveEnv(z + waveOff) * (G.setMul || 1);
 const NZ = 900, NA = 74;
@@ -877,17 +914,20 @@ const lipMat = new THREE.ShaderMaterial({
       vec3 L = normalize(uSun);
       float lace = fbm(vec2(vW.x*2.6, vW.z*0.62 - uTime*1.9));
       float lace2 = fbm(vec2(vW.x*7.0, vW.z*1.7 - uTime*3.4));
-      // solid water at the root of the curl, breaking into spray at the tip
-      float a = 0.62 + 0.34*smoothstep(0.0,0.28,vU);
-      a *= 0.42 + 0.72*smoothstep(0.08,0.58,lace*0.7+lace2*0.3);
-      a *= 1.0 - smoothstep(0.52,1.0,vU)*0.78;
-      a *= 1.0 - smoothstep(120.0, 320.0, vDist);
-      a = clamp(a, 0.0, 0.97);
-      // fade the curl out right in front of the lens: otherwise the lip is a white sheet in your face
-      a *= smoothstep(3.0, 13.0, vDist);
-      // deep jade water in the body, churning white where it is thrown
-      vec3 col = mix(mix(uMid*0.62,uDeep,0.42), mix(uMid,uShallow,0.72), smoothstep(0.0,0.62,vU));
-      col = mix(col, vec3(0.97,1.0,1.0), smoothstep(0.40,0.92,lace2)*0.60 + smoothstep(0.50,1.0,vU)*0.45);
+      /* The curl has to read as THROWN WATER, not as a sheet of haze: a fairly opaque
+         white foam curtain at the root that breaks into spray at the tip. */
+      float lace3 = fbm(vec2(vW.x*4.4 - 2.0, vW.z*2.6 - uTime*4.6));
+      float a = 0.90;
+      a *= 0.55 + 0.62*smoothstep(0.10,0.66, lace*0.62 + lace2*0.22 + lace3*0.16);
+      a *= 1.0 - smoothstep(0.58,1.0,vU)*0.62;                 // the tip breaks up
+      a *= 1.0 - smoothstep(150.0, 340.0, vDist);
+      a = clamp(a, 0.0, 0.98);
+      // fade the curl out right in front of the lens: otherwise the lip is a sheet in your face
+      a *= smoothstep(2.5, 11.0, vDist);
+      // white foam body, jade only at the very root where the water is still thick
+      vec3 col = mix(mix(uMid*0.70,uDeep,0.30), vec3(1.0,1.0,1.0), smoothstep(0.02,0.34,vU));
+      col = mix(col, vec3(0.86,0.97,1.0), smoothstep(0.34,0.95,vU)*0.55 + smoothstep(0.45,0.95,lace2)*0.30);
+      col *= 0.86 + 0.24*smoothstep(0.30,0.85,lace3);
       // the underside of the curl is shaded and glassy
       float under = smoothstep(0.15,-0.55,N.y);
       col = mix(col, mix(uMid,uDeep,0.45)*0.72, under*0.62);
@@ -1380,7 +1420,8 @@ function updateTrail(px, py, pz, dirX, dirZ, width) {
 }
 
 /* ======================= 8. hazards & pickups ======================= */
-const hazMat = new THREE.MeshStandardMaterial({ color: 0x9c8f78, roughness: 0.9, flatShading: true, emissive: 0x2a1f14, emissiveIntensity: 0.6 });
+// wet slate, not sand-brown: a rock has to read as a hard hazard against turquoise water
+const hazMat = new THREE.MeshStandardMaterial({ color: 0x4d5a66, roughness: 0.72, flatShading: true, emissive: 0x101c26, emissiveIntensity: 0.5 });
 const foamRingMat = new THREE.MeshBasicMaterial({ color: 0xe8fbff, transparent: true, opacity: 0.8, depthWrite: false });
 const rockG = (() => { const g = new THREE.IcosahedronGeometry(1.5, 0); const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * (0.8 + (i % 3) * 0.2), p.getY(i) * 1.25, p.getZ(i) * (0.8 + (i % 2) * 0.3));
@@ -1464,9 +1505,9 @@ function buildPools() {
         const ring = new THREE.Mesh(ringG, foamRingMat); ring.rotation.x = -Math.PI / 2; ring.position.y = -0.2; g.add(ring);
         const halo = new THREE.Sprite(new THREE.SpriteMaterial({
           map: glowTexture('rgba(255,246,220,0.85)', 'rgba(255,150,80,0.35)'),
-          blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.75
+          blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.85
         }));
-        halo.scale.setScalar(7); g.add(halo);
+        halo.scale.setScalar(9); g.add(halo);
         m = g;
       } else if (k === 'surfer') { m = new THREE.Mesh(aiFigG[i % 3], aiMat); }
       else if (k === 'jelly') {
@@ -1598,12 +1639,14 @@ function applyLevelLook() {
   oceanUni.uDeep.value.setHex(L.sea[0]);
   oceanUni.uMid.value.setHex(L.sea[1]);
   oceanUni.uShallow.value.setHex(L.sea[2]);
-  oceanUni.uFogCol.value.setHex(L.sky[1]).lerp(new THREE.Color(L.fog), 0.4);
-  oceanUni.uFogNear.value = 300; oceanUni.uFogFar.value = 1500;
+  // fog is the main source of the pale wash: keep it far away and tint it with the water, not the sky
+  oceanUni.uFogCol.value.setHex(L.sea[1]).lerp(new THREE.Color(L.fog), 0.34).multiplyScalar(L.night ? 0.5 : 0.82);
+  oceanUni.uFogNear.value = 420; oceanUni.uFogFar.value = 2400;
   skyUni.uTop.value.setHex(L.sky[0]); skyUni.uMid.value.setHex(L.sky[1]); skyUni.uHor.value.setHex(L.sky[2]);
   oceanUni.uSkyCol.value.setHex(L.sky[1]);
   scene.fog = new THREE.Fog(L.fog, L.night ? 260 : 520, L.night ? 1400 : 2500);
   hemi.color.setHex(L.sky[1]); hemi.groundColor.setHex(L.sand);
+  oceanUni.uFoamGlow.value = L.night ? 0.45 : 1.0;
   if (L.night) {
     hemi.intensity = 0.42; sun.color.setHex(0xa8c8ff); sun.intensity = 1.15;
     fill.color.setHex(0x4f7fbf); fill.intensity = 0.34; rim.intensity = 0.5;
@@ -1791,7 +1834,7 @@ function wipeOut(reason) {
 function launch() {
   if (G.air || G.wipe > 0 || G.tube > 0) return;
   G.air = true; G.airT = 0;
-  G.vy = 7.6 + G.spd * 0.22 + Math.max(0, G.fp - 0.28) * 7.0;
+  G.vy = 9.4 + G.spd * 0.26 + Math.max(0, G.fp - 0.24) * 9.5;
   G.spin = G.flip = G.spinV = G.flipV = 0; G.grab = 0;
   const px = surferX();
   burst(px, G.y, 0, 30, 1.2, 0xffffff, 0.44, 0.85, 5.5);
@@ -2119,6 +2162,10 @@ function animateWorldObjs(t, dt) {
     for (const o of pools[k]) {
       if (!o.on) continue;
       const m = o.mesh;
+      // anything that has passed the rider is about to fly THROUGH the lens (the chase cam
+      // sits 7 m back): cull it just behind the rider instead of letting it fill the screen
+      if (o.z < -4.5) { m.visible = false; continue; }
+      m.visible = true;
       if (o.fp !== undefined) o.y = waveYAt(o.fp, o.z) + (o.lift || 0);
       m.position.set(o.x, o.y, o.z);
       if (k === 'shell') {
@@ -2128,8 +2175,8 @@ function animateWorldObjs(t, dt) {
         m.children[1].scale.setScalar((2.0 + Math.sin(t * 5 + o.ph) * 0.25) * clamp(0.4 + o.z * 0.045, 0.4, 1));
       } else if (k === 'rock') {
         const s = 1 + Math.sin(t * 4 + o.ph) * 0.12;
-        m.children[2].scale.setScalar(7 * s);
-        m.children[2].material.opacity = 0.45 + 0.3 * (1 - smooth(-o.z, -46, o.z));
+        m.children[2].scale.setScalar(9 * s);
+        m.children[2].material.opacity = 0.78 + 0.22 * (1 - smooth(-o.z, -46, o.z));
         m.children[1].scale.set(s, s, s);
       }
       else if (k === 'jelly') { m.position.y += Math.sin(t * 2.2 + o.ph) * 0.35; m.rotation.y += dt * 0.6; m.scale.y = 1 + Math.sin(t * 3 + o.ph) * 0.12; }
@@ -2158,33 +2205,42 @@ function updateCamera(dt, real) {
     return;
   }
   const px = surferX(), py = G.y;
-  // desired framing: chase cam down the line, wave wall on the right, open sea left
-  let dist = 7.6, h = 0.95, side = 4.5, ahead = 23.0, side2 = -1.1, fov = 62, up = 0.35, over = 0.0, maxDrop = 4.6;
+  /* LOW BOARD CAM: the lens sits just above the rider's helmet, only a few metres back.
+     Everything is rider-relative, never crest-relative, so the wall always towers over you
+     and the beach sits over the lip instead of being a thumbnail on the horizon. */
+  let dist = 7.2, h = 1.9, side = 3.4, ahead = 20.0, side2 = -3.6, fov = 72, up = 3.1, over = 0.0, maxDrop = 3.4;
   // aerial: swing wide and low, look back up at the rider against the sky so height reads
-  if (G.air) { dist = 8.8; h = -0.6; side = 2.8; ahead = 8.0; side2 = -1.6; fov = 68; up = 1.9; over = 0.0; maxDrop = 12; }
-  if (G.tube > 0) { dist = 4.8; h = 0.7; side = 0.9; ahead = 20.0; side2 = -1.0; fov = 56; up = 0.5; over = 0; maxDrop = 3; }
-  if (G.wipe > 0) { dist = 9.5; h = 2.4; side = 3.0; ahead = 5.0; side2 = -1.4; fov = 60; up = 2.4; over = 0; maxDrop = 8; }
+  // in the air the rig drops to the water and looks UP: the height and the rotation read
+  // against the sky instead of being a small doll on a big sheet of water
+  if (G.air) {
+    dist = 6.2 + Math.min(3.0, Math.max(0, G.y - waveY(G.fp)) * 0.34); h = -0.5; side = 2.2;
+    ahead = 6.0; side2 = -1.4; fov = 76; up = 1.2; over = 0.0; maxDrop = 16;
+  }
+  if (G.tube > 0) { dist = 4.4; h = 0.55; side = 0.8; ahead = 17.0; side2 = -3.0; fov = 58; up = 0.4; over = 0; maxDrop = 2.4; }
+  if (G.wipe > 0) { dist = 8.0; h = 2.0; side = 2.4; ahead = 4.0; side2 = -1.6; fov = 64; up = 1.9; over = 0; maxDrop = 6; }
   if (G.state === 'menu') {
     // slow cinematic drift so the beach, the wave and the rider all get seen
     const a = Math.sin(G.t * 0.13);
-    dist = 11.0 + a * 2.2; h = 4.2 + a * 0.9; side = 6.4 + a * 2.4;
-    ahead = 15.0; side2 = -7.5; fov = 62; up = 1.2;
+    dist = 9.6 + a * 1.6; h = 3.4 + a * 0.8; side = 5.0 + a * 1.4;
+    ahead = 14.0; side2 = -5.0; fov = 62; up = 1.6;
   }
   // swing the rig outboard to lead the carve — makes turning read
   const lead = clamp(G.fpV * 1.9, -1, 1);
-  if (G.state !== 'menu') { side += lead * 1.15; side2 -= lead * 1.5; }
-  fov += clamp((G.spd - G.lv.baseSpeed) * 1.05, -3, 8);
+  if (G.state !== 'menu') { side += lead * 0.9; side2 -= lead * 1.3; }
+  fov += clamp((G.spd - G.lv.baseSpeed) * 1.25, -4, 9);
   const k = 1 - Math.exp(-real * (G.tube > 0 ? 9 : 6.0));
-  const camFp0 = clamp(G.fp - 0.30, 0, 1);
   const crestY = waveY(1) - 0.3;
-  // ride a few metres above the rider: low enough that the crest towers on the right,
-  // high enough to see down the face and over the lip to the beach
-  let ty = G.tube > 0 ? py + h : G.air ? py + 1.5 : G.wipe > 0 ? py + 1.2 + h : py + 2.1 + (crestY - py) * 0.30;
-  ty = Math.min(ty, crestY + (G.air ? 7.0 : 3.4), py + maxDrop);   // never float absurdly above a monster set
+  // a metre and a half above the rider's boots: the crest is then 4-6 m ABOVE the lens
+  let ty = G.tube > 0 ? py + h : G.air ? waveY(G.fp) + 1.9 + Math.min(4.2, (py - waveY(G.fp)) * 0.42)
+    : G.wipe > 0 ? py + 0.9 + h : py + h + (crestY - py) * 0.055;
+  ty = Math.min(ty, crestY + (G.air ? 7.0 : 2.0), py + maxDrop);   // never float absurdly above a monster set
+  ty = Math.max(ty, waveY(clamp((px + side - LIP_X) / FACE_W, 0, 1)) + 1.15);
   // never let the camera end up inside the curl: keep it clear of the lip's forward throw
-  const tx = Math.max(px + side, LIP_X + 4.6), tz = -dist;
+  const tx = Math.max(px + side, LIP_X + 4.2), tz = -dist;
   camPos.x = lerp(camPos.x, tx, k); camPos.y = lerp(camPos.y, ty, k); camPos.z = lerp(camPos.z, tz, k);
-  const lx = px + side2, ly = py + up, lz = ahead;
+  // in the air the look target drops toward the water so the rider climbs through the frame
+  const airLift = G.air ? Math.min(3.6, Math.max(0, py - waveY(G.fp)) * 0.46) : 0;
+  const lx = px + side2, ly = py + up - airLift, lz = ahead;
   camLook.x = lerp(camLook.x, lx, k); camLook.y = lerp(camLook.y, ly, k); camLook.z = lerp(camLook.z, lz, k);
   // never dip into the wave face
   const camFp = clamp((camPos.x - LIP_X) / FACE_W, -0.2, 1.2);
@@ -2440,23 +2496,27 @@ function renderMenu() {
     c.ondblclick = () => { if (unlocked(i)) startRun(i); };
     elGrid.appendChild(c);
   });
-  elGear.innerHTML = '<span class="lbl">Board</span>';
+  const gearCells = $('gearCells');
+  gearCells.innerHTML = '';
+  elGear.querySelector('.lbl').textContent = 'Board';
   BOARD_SKINS.forEach((s, i) => {
     const ok = ALL || totalStars() >= s.need;
     const d = document.createElement('div');
     d.className = 'gcell' + (save.board === i ? ' on' : '') + (ok ? '' : ' lock');
     d.textContent = (ok ? '' : '🔒 ') + s.name + (ok ? '' : ' · ' + s.need + '★');
     d.onclick = () => { if (!ok) return; save.board = i; persist(); buildSurfer(); renderMenu(); };
-    elGear.appendChild(d);
+    gearCells.appendChild(d);
   });
-  elGear.insertAdjacentHTML('beforeend', '<span class="lbl" style="margin-left:10px">Kit</span>');
+  const kitRow = document.createElement('span'); kitRow.className = 'lbl'; kitRow.textContent = 'Kit';
+  elGear.appendChild(kitRow);
+  const kitCells = document.createElement('div'); kitCells.id = 'gearCells'; elGear.appendChild(kitCells);
   SUIT_SKINS.forEach((s, i) => {
     const ok = ALL || totalStars() >= s.need;
     const d = document.createElement('div');
     d.className = 'gcell' + (save.suit === i ? ' on' : '') + (ok ? '' : ' lock');
     d.textContent = (ok ? '' : '🔒 ') + s.name + (ok ? '' : ' · ' + s.need + '★');
     d.onclick = () => { if (!ok) return; save.suit = i; persist(); buildSurfer(); renderMenu(); };
-    elGear.appendChild(d);
+    kitCells.appendChild(d);
   });
 }
 
@@ -2500,7 +2560,14 @@ function endRun(win, reason) {
   elCause.textContent = en ? (stars < 3 ? stars + (stars === 1 ? ' star' : ' stars') + ' · 3 stars at ' + L.star3.toLocaleString() : 'top score on the board')
     : win ? (goalsMet ? 'every objective cleared' : 'you made the beach — goals missed') : reason;
   elStars.innerHTML = '';
-  for (let i = 0; i < 3; i++) { const s = document.createElement('span'); s.className = i < stars ? '' : 'e'; s.textContent = i < stars ? '★' : '☆'; elStars.appendChild(s); }
+  for (let i = 0; i < 3; i++) {
+    const s = document.createElement('span');
+    s.className = (i < stars ? '' : 'e') + (i < stars ? ' starPop' : '');
+    s.style.animationDelay = (0.18 + i * 0.22) + 's';
+    s.textContent = i < stars ? '★' : '☆';
+    elStars.appendChild(s);
+  }
+  if (win || en) { confettiBurst(); }
   elNewRec.style.display = rec && sc > 200 ? 'block' : 'none';
   if (rec && sc > 200) elNewRec.textContent = 'NEW BEST — beat ' + prevBest.toLocaleString();
   else if (!en && save.best[G.level] > 0) elNewRec.textContent = 'best on this beach: ' + save.best[G.level].toLocaleString();
@@ -2520,6 +2587,11 @@ function endRun(win, reason) {
   else if (!win) sfx.thud();
   setTimeout(() => elOver.classList.add('on'), win ? 700 : 400);
   elHud.classList.add('dim');
+  // nothing on screen should still be shouting at you once the run is over
+  warnKey = ''; elWarn.classList.remove('on', 'hi');
+  elHint.classList.remove('on'); hintT = 0;
+  showTrick(false);
+  elBanner.classList.remove('on'); bannerT = 0;
 }
 
 /* ======================= 17. pose & fx per frame ======================= */
@@ -2528,11 +2600,28 @@ const contactShadow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.4),
   new THREE.MeshBasicMaterial({ map: glowTexture('rgba(6,40,54,0.55)', 'rgba(6,40,54,0.22)'), transparent: true, depthWrite: false, color: 0x0b3a4a }));
 contactShadow.rotation.x = -Math.PI / 2;
 scene.add(contactShadow);
+/* confetti for a cleared beach: a burst right in front of the lens, tumbling slowly */
+const CONF_COLS = [0xffd166, 0xff6b6b, 0x4ecdc4, 0xffffff, 0xff9f1c, 0x8affc4, 0x7ec8ff];
+function confettiBurst() {
+  camera.getWorldDirection(_tmpV);
+  _tmpV.y = Math.max(_tmpV.y, 0.12); _tmpV.normalize();
+  const cx = camera.position.x + _tmpV.x * 8, cy = camera.position.y + _tmpV.y * 8 + 1.5, cz = camera.position.z + _tmpV.z * 8;
+  for (let i = 0; i < 150; i++) {
+    const a = Math.random() * TAU, r = Math.sqrt(Math.random());
+    spawn(cx + Math.cos(a) * r * 6, cy + Math.sin(a) * r * 3.6, cz + rnd(-2.5, 2.5),
+      rnd(-5, 5), rnd(1.5, 8), rnd(-3, 3), rnd(0.20, 0.46), rnd(1.6, 3.0),
+      CONF_COLS[i % CONF_COLS.length], 0.5, 0.965);
+  }
+}
 function lipSpray() {
-  const z = rnd(-6, 34);
-  const x = faceX(1) - rnd(0.2, 1.5);
-  spawn(x, waveY(1) - rnd(0, 0.7), z, rnd(-1.6, -0.2), rnd(0.4, 1.8), rnd(-0.6, 1.0),
-    rnd(0.14, 0.3), rnd(0.6, 1.1), 0xeafaff, 0.12, 0.95);
+  // a plume of spray blown off the crest: it is the only part of the lip that is ever
+  // clearly in frame, so it has to be thick enough to read from 10-60 m away
+  for (let i = 0; i < 4; i++) {
+    const z = rnd(-8, 46);
+    const x = faceX(1) - rnd(0.1, 2.2);
+    spawn(x, waveY(1) - rnd(0, 1.1), z, rnd(-2.4, -0.2), rnd(0.8, 3.2), rnd(-1.0, 1.6),
+      rnd(0.22, 0.55), rnd(0.7, 1.4), 0xf2fdff, 0.30, 0.95);
+  }
 }
 function poseSurfer(real, dt) {
   const px = surferX(), py = G.y;
@@ -2625,7 +2714,8 @@ function frame(now) {
   // the swell slides past the rider: sets and lulls come at you down the line
   waveOff = scrollAcc % WAVE_P;
   if (ocean) ocean.position.z = -waveOff;
-  if (lip) lip.position.z = -waveOff;
+  if (lip) { lip.position.z = -waveOff; lip.visible = !DBG.noLip; }
+  if (ocean) ocean.visible = !DBG.noSea;
   oceanUni.uScroll.value = oceanUni.uTime.value * 1.1;
   lipUni.uTime.value = oceanUni.uTime.value;
   // inside the tube the whole lip curls over your head
@@ -2684,6 +2774,9 @@ elHud.classList.add('hide');
 G.auto = true;
 resetRun();
 G.state = 'menu';
+if (ALL) selIdx = 0;
+// #auto : autoplay beach 1 — used for scoring balance tests and as an attract mode
+if (location.hash.includes('auto')) { startRun(0); G.auto = true; }
 frame(performance.now());
 
 window.__surf = {
