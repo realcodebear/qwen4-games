@@ -4,109 +4,91 @@
 40 m toy-scale monster in a sunny / dusk / night tilt-shift toy metropolis. WASD lumber, **SHIFT** RUSH,
 SPACE leap (hold = higher), SPACE again = SLAM, hold **F** = ATOMIC BREATH, **Q** = ROAR, **E** = FURY.
 Flatten X% of the city before the clock dies **and clear the level's BONUS GOALS**. 16 levels, 3 skies,
-a panicking civilian crowd, war blimps, off-map barrage zones, 4 skins, 3 difficulty settings,
-stars + best scores in localStorage, `#all` unlocks everything,
-`#lv7` boots straight into level 7.
+civilians to panic, war blimps, barrage zones, 4 skins, 3 difficulties, stars + best scores,
+`#all` unlocks everything, `#lv7` boots into level 7, **`#endless` boots ENDLESS RAMPAGE**.
 
-## Rounds 1-9 (kept, summarised)
-- **R1** camera solver, camera-relative WASD, variable jump, slam, monster rig, trample + topple + rubble,
-  leading enemy shots, HUD chips + minimap + threat arrows, pause.
-- **R2** art direction: per-instance facade UV patch, podiums, roof caps, AC units, contact shadows,
-  sky shader, asphalt + crosswalks, procedural hide, desaturated debris.
-- **R3** ATOMIC BREATH, ROAR, artillery silos with ballistic shells, MECHA-GORILLA boss, night sky,
-  camera-in-wall fix, persistent rubble, level select.
-- **R4** BONUS GOAL system, TRAMPLE RUSH dash, UnrealBloom, emissive night windows, killable gunships,
-  adaptive score + ambience + heartbeat, slow-mo, grid level select.
-- **R5** camera rewritten as a line-of-sight solver, HUD consolidated, local tactical minimap, stars +
-  end panels rebuilt, SOUND/BLOOM/SHAKE settings.
-- **R6** camera re-graded (weighted sight lines), beam cam broadside, dust rebuilt, destruction slabs,
-  objective arrows for MECH/SILO.
-- **R7** film grade pass (split tone, vignette, grain, per-sky), city BOWL, menu diorama, sphere-swept
-  tail, coloured minimap, `#endCard` result card, paved spawn plaza.
-- **R8** HUNTER DRONES, levels 12-13, mech phase-2 OVERDRIVE, per-building facade variation + shopfronts,
-  popup system rebuilt, score rebalance, compact level-select typescale.
-- **R9** RAMPAGE meter + KAIJU FURY, three-wave army rollout, difficulty setting, camera re-grade,
-  canyon escape tiers, audio motifs, drone minimap blips, popup clipping fixed.
-- **R10/R11** bug + game-feel round: camera re-framed to lead the run, `lensPart` (towers between lens and
-  monster sink out of the way, in play as well as on menus), neck + tapered tail, ATOMIC BREATH rebuilt
-  (fat beam, impact flare, embers, scorch, rumble), FURY given an identity (molten body, aura, scorch
-  rings, slow-mo), RUSH wake, SLAM crater + slabs, RAMPAGE BEACON + arrow, arrow keep-out zones.
+## Rounds 1-13 (kept, summarised)
+- **R1-R3** camera solver + camera-relative WASD, jump/slam, monster rig, trample/topple/rubble,
+  HUD chips + minimap + threat arrows, pause; art direction (facade UV patch, podiums, roof caps,
+  contact shadows, sky shader, asphalt, procedural hide, desaturated debris); ATOMIC BREATH, ROAR,
+  artillery silos with ballistic shells, MECHA-GORILLA boss, night sky, persistent rubble, level select.
+- **R4-R6** BONUS GOAL system, TRAMPLE RUSH dash, UnrealBloom, emissive night windows, killable gunships,
+  adaptive score + ambience + heartbeat, slow-mo, grid level select; camera rewritten as a line-of-sight
+  solver, HUD consolidated, local tactical minimap, stars + end panels; camera re-graded, beam cam
+  broadside, dust rebuilt, destruction slabs, objective arrows.
+- **R7-R9** film grade pass (split tone, vignette, grain), city BOWL, menu diorama, sphere-swept tail,
+  coloured minimap, result card, paved spawn plaza; HUNTER DRONES, levels 12-13, mech OVERDRIVE,
+  facade variation + shopfronts, popup system rebuilt; RAMPAGE meter + KAIJU FURY, three-wave army,
+  difficulty setting, audio motifs, drone blips.
+- **R10-R11** game-feel round: camera leads the run, `lensPart` (towers sink out of the way), neck +
+  tapered tail, ATOMIC BREATH rebuilt (fat beam, flare, embers, scorch), FURY identity, RUSH wake,
+  SLAM crater, RAMPAGE BEACON + arrow.
+- **R12** art direction pass: street-level chase framing, corridor widening, facade tiles, kaiju skull,
+  dorsal fins, night window emissives.
+- **R13** content round: 170-citizen civilian system with panic/bowl-over + the `panic` goal, WAR BLIMP
+  (cluster bombs, sky slam), OFF-MAP BARRAGE zones, cities 14-16, DBG autopilot + probes.
 
-## Round 12 (this round) — ART DIRECTION PASS
-Reviewed with 11 shot.mjs passes: start screen, level select, L1 walk (3 angles), L7 Neon Night (2 runs),
-plus menu diorama. Focus was purely visual: lighting, materials, colour, composition, effects, HUD.
-- **R12** ART DIRECTION PASS: camera re-graded to a street-level chase (CAMH 15.5 / CAMD 46, FOV 60, lift
-  scored down), `lensPart` corridor widened so the city parts instead of the camera climbing, feet weight
-  0.85 in the LOS score, aerial-perspective fog inside the city, facade tile rebuilt with piers/slab bands/
-  recessed glass, ground darkened so buildings sit on top of the frame, kaiju skull + jaw + brow rebuilt,
-  dorsal ridge turned into standing fins, tail thinned, night windows given an emissive inset.
-
-## Round 13 (this round) — NEW CONTENT: a living city
-Focus was real content, not polish: new population, new enemy, new mechanic, three new cities.
-Reviewed with shot.mjs: start, level select (16 cities), L1 walk, L14 Panic Boulevard (autopilot),
-L15 Blimp Hunt (barrage + blimp), L16 Blackout Finale (run to the result card).
-
+## Round 14 (this round) — REPLAYABILITY + READABILITY
 ### The 10 worst things I saw (before the fixes)
-1. **The streets were completely dead.** Four rounds of notes asked for civilians and there were none:
-   the only living things were 44 cars that respawned instantly. The city was a set, not a place.
-2. **Nothing in the sky was worth hunting.** Heli/drone/jet are 2-4 m specks; there was no big target
-   you could see from across the map and go after, so the air felt like nuisance noise.
-3. **Camping was a valid strategy.** Nothing forced the monster to move: you could stand in one corner,
-   let the army come to you and farm the same three blocks for the whole 90 s.
-4. **The level list plateaued after 12.** Levels 9-13 were permutations of the same six unit types; no
-   level introduced an idea that the previous ones did not have.
-5. **Every bonus goal was a kill count or a flatten count.** No goal was about the *city as a society*,
-   so the toy-metropolis fantasy never paid out.
-6. **Money and RAMPAGE only came from buildings and kills.** No crowd economy, no reward for playing
-   with the things you are supposed to be protecting/terrifying.
-7. **The only fail pressure was HP and the clock.** Mid-level there were no tension spikes at all.
-8. **New content had no read anywhere.** Anything added needs a level-select line, a goal label, a
-   popup and a test hook, otherwise the player (and I) cannot see it exist.
-9. **The blimp first draft was invisible** — pale grey envelope against a dusk sky, a 26 m fog-wedge
-   searchlight and four big fins; it read as a smudge, not an enemy.
-10. **No way to test any of it.** DBG had no probes for crowd/blimp/barrage and no autopilot, so every
-   check had to be driven by hand with key holds.
+1. **No way to keep playing.** 16 one-shot cities and nothing after: no score attack, no chase, no
+   "one more run". This was the single biggest hole in the game.
+2. **The start screen was a wall of 14 lines of text** over a bright diorama. Nobody reads it; the
+   controls were buried in prose and there was no one-line pitch.
+3. **A collapsed building left a BRIGHT coloured plate on the street.** The squashed body of the tower
+   (full footprint, saturated facade colour) turned the ruined half of the city into a picnic blanket —
+   the single worst-looking thing in the game.
+4. **The minimap was confetti** (every building in its own facade colour) so it communicated nothing.
+5. **The camera was too high and too far**: the kaiju was ~15% of the frame and the play space read as
+   a diorama rather than a 40 m monster in a street.
+6. **World-space objective labels were bare text** floating on top of towers ("RAMPAGE"), which looked
+   like a rendering bug.
+7. **Endless-mode HUD would have inherited the campaign chrome** ("FLATTEN WAVE 3", a traffic goal
+   ticking away in a mode with no goals).
+8. **The score had no ceiling and no meaning** — money piled up with no record of the best run.
+9. **No progression gate on the new mode**, so it would have been available on a fresh save with no
+   reason to care.
+10. **No test hooks for the new mode** — `DBG.st()` did not exist, so the shot.mjs autopilot could not
+    drive or observe anything.
 
 ### What changed
-- **CIVILIANS (new system).** 110 citizens (170 on crowd levels) as two InstancedMeshes (body capsule +
-  head sphere, per-instance shirt/skin colour) walking the sidewalks of every level, including all 13
-  old cities. They panic within 36 m of the kaiju (scream sfx, sprint down the avenue at 9.5 m/s, arms-up
-  lean, hop cycle), de-panic and calm down when you move 95 m away, and get **bowled over** by a fast
-  trample: tumble, dust, +$45 SCATTERED, +RAMPAGE, +chain. They also keep moving on the menu diorama.
-- **NEW BONUS GOAL `panic`** — SCATTER THE CIVILIANS INTO PANIC (n citizens), wired into the objective
-  list, level-select goals and result card; "THE CITY IS IN A PANIC!" milestone messages at 12/30/60.
-- **WAR BLIMP (new enemy).** 30 m zeppelin (dark gunmetal envelope, red bands, nose cone, four fins,
-  gondola with lit windows, two spinning props, bomb-bay glow, blinking beacon, street searchlight pool).
-  It crawls a slow circuit 30-50 m out at 24 m altitude and drops **CLUSTER BOMBS** that split into three
-  bomblets at 19 m. 430×hpMul HP; killed by ATOMIC BREATH (fat 13 m hit band) or ROAR, and it can be
-  **SKY SLAMMED** by leaping into the envelope (150 dmg, knock-back, popup, 5 self-damage). Death is a
-  spinning, smoking wreck that crashes into the city for a 26 m blast that topples buildings.
-- **OFF-MAP BARRAGE (new mechanic).** Levels with `barrage:N` paint a pulsing red zone on the street
-  every N seconds, sound a klaxon and a MOVE! banner for 3.4 s, then drop five arcing shells into it.
-  Pooled zone rings, pooled tracer shells with trails, scorch + craters on impact.
-- **THREE NEW CITIES (13 → 16):** 14 **Panic Boulevard** (crowd 1.6, panic + traffic goals),
-  15 **Blimp Hunt** (2 blimps, 2 drones, barrage 22 s, dusk), 16 **Blackout Finale** (mech + blimp +
-  3 drones + 2 silos + barrage 17 s + crowd, night, three goals). Waves, level select meta
-  (`×blimp`, `CROWD`, `BARRAGE`), NL, unlock chain and `#all` all extended; old levels untouched.
-- **Test hooks:** `DBG.auto(on)` autopilot (picks the nearest silo/blimp/tank/heli/mech/building,
-  dashes, breathes, leaps), `DBG.civ()`, `DBG.blimp()`, `DBG.blimpWarp()`, `DBG.barrageNow()`,
-  `DBG.heli2()`, `DBG.fps()`. Start screen copy rewritten to teach the crowd, blimp and barrage.
+- **ENDLESS RAMPAGE (new mode, the big one).** No clock, no flatten target — you die when the kaiju dies.
+  A wave director escalates forever: tanks → helis → jets → silos (w3) → drones (w4) → blimps (w5) →
+  mech (w7+), a barrage event every 3rd wave, a shorter fuse and faster tank fire every wave. Every wave
+  pays cash scaled by wave number, refills 45% atomic charge and patches the kaiju up, so a good run
+  survives longer by playing well. **THE CITY REBUILDS ITSELF**: at 50% flattened the rubble is swept,
+  scorch cleared and every tower *rises out of the ground* (new `b.rise` animation) for a $2600+ payout —
+  the level never runs out of toys to break. HUD becomes `ENDLESS WAVE n` + `NEXT WAVE` countdown.
+  Best score **and** best wave in localStorage; unlocked at 4 stars; tile at the head of the level select,
+  a button on the start screen, `#endless` URL boot, retry/R restart the run.
+- **Start screen rebuilt** as a poster: one-line pitch, a six-card key legend (WASD / SHIFT / SPACE / F /
+  Q / E), START RAMPAGE + ENDLESS RAMPAGE buttons, and a meta line (stars, cities cleared, endless best,
+  stars left to unlock endless).
+- **Rubble re-read as ruins**: collapsed bodies are now dark, shrunk to 62% of the footprint and mostly
+  buried under the rubble mound.
+- **Minimap rebuilt on one palette** — buildings are slate blue that brightens with height, dead blocks
+  are dim brown; threats keep their colours. It now reads as a city instead of confetti.
+- **Camera re-graded again** (CAMH 15.5→11.8, CAMD 46→39): the kaiju fills the frame and the street
+  reads at eye level.
+- **Objective arrow labels** got a pill background + border so they read as HUD, not stray text.
+- **Test hooks**: `DBG.st()` (string state for shot.mjs `auto:`), `DBG.endless()`, `DBG.rebuild()`,
+  `DBG.give(n)`, `DBG.end()`.
 
-Verified: start → select (16 cities) → L1 → L14 (autopilot, 20/45 civilians panicked, breath, $3k) →
-L15 (barrage zone + blimp visible, no errors) → L16 (full run to the result card, all 3 goals listed).
-**Zero console errors** in every pass.
+Verified with shot.mjs: start screen (fresh + with stars), level select with the endless tile,
+ENDLESS autopilot 30 s (waves 1-2 fire, $13k, hp heals, no errors), forced city rebuild, and a full
+level-1 run to the result card (2 stars, NEW BEST SCORE). **Zero console errors** in every pass.
 
-## Still weak (round 14 starts here)
-- **The crowd is visually dumb**: a capsule and a ball. No arms, no legs, no shadows variety, and they
-  run in a single file down the avenue. A 2-segment rig (torso + swinging legs) with 3-4 body types
-  would sell it, plus a "cower in a plaza" behaviour instead of only running.
-- **The blimp has one answer**: breath or a leap. There is no ground-based way to hurt it, so on a level
-  with no charge it is a stopwatch. Give it a weak point (engine pod) or let tank shells reach it.
-- **Barrage zones are a plain ring** — no hatched fill, no countdown number, no shadow of incoming
-  shells, and they can spawn under the camera where you cannot see them.
-- **No new MODE yet.** An ENDLESS RAMPAGE (escalating waves, score attack, best score in localStorage,
-  unlocked by stars) is still the biggest missing piece of content.
-- **Rooftops are still bare** and shopfronts are still flat boxes (R12 carry-over).
-- **Camera still climbs** on the densest levels; the discrete 12-angle search needs hysteresis.
-- **Palette is still candy-chaos** and the **minimap is still confetti** (R12 carry-over).
-- **No touch or gamepad support**; no combo that links goals together.
+## Still weak (round 15 starts here)
+- **The kaiju model is the weakest asset.** From the new low camera it reads as stacked green blocks:
+  no hands or feet shape, no neck taper, arms are paddles. A limb rebuild (tapered forearms, clawed
+  hands, a longer neck and a proper jaw) is the biggest remaining visual win.
+- **Endless has no mid-run variety yet**: waves escalate numerically but never change the *rules*
+  (no "blackout wave", no "double-score wave", no mutator). Mutators are the obvious next depth add.
+- **Endless pacing**: the first wave lands at 2.6 s and the interval is 27-29 s, so the middle of a run
+  is quiet. Needs a "last enemy" bonus timer instead of a flat countdown.
+- **Civilians are still capsules** (R13 carry-over) and are near-invisible at play distance.
+- **Barrage zones are still plain rings** — no hatch fill, no countdown number (R13 carry-over).
+- **Camera still climbs** to y≈31-38 when a tower blocks the lens; the 12-angle search needs hysteresis
+  and a preference for sliding around a block instead of over it.
+- **The vitals card is still four stacked bars** in the corner; a compact radial HUD would free the
+  bottom-left third of the screen.
+- **No touch or gamepad support**; no combo that links goals together; skins are colour swaps only.
