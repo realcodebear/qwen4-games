@@ -1,20 +1,20 @@
 # Hay Run - round notes
 
 ## Earlier rounds (summary)
-**R1-R3** start screen, analog steering wheel, stable suspension, solid colliders + spatial hash,
-chase camera, delivery + stars, engine audio, particles, milestone posts; ACES + bloom + grade,
-PMREM env, sky shader, patchwork ground, textured road, `groundH()`, wind-swayed grass, round
-bales, detailed tractor/trailer/barn, wood-and-brass HUD, painted dial.
+**R1-R3** start screen, analog steering, stable suspension, colliders + spatial hash, chase camera,
+delivery + stars, engine audio, particles, milestone posts; ACES + bloom + grade, PMREM env, sky
+shader, patchwork ground, textured road, `groundH()`, wind-swayed grass, round bales, detailed
+tractor/trailer/barn, wood-and-brass HUD, painted dial.
 **R4-R7** campaign: contracts (quota + clock + load), score/combo, stars + best in localStorage,
 level-select grid, golden prize bales, mud, logs, cattle + horn, clean-driving combo, hit-stop,
 floating score, rain/fog/night looks, river valley + bridge; camera re-framed twice.
 **R8-R9** 12 contracts / 36 stars, sheep flocks, oncoming lorries, jump kickers with a real air
 state, 12-card menu; checkpoint gates with a perfect line + streak multiplier, camera dissolve
 under canopies, S/A/B/C ranks, speed lines + skid marks.
-**R10-R12** camera pulled closer/lower; game feel (handbrake became a real drift, steering
-retuned, verge assist, road widened, skid marks, drift FX, gate HUD pill); art pass.
-**R13** windfall bales, bulls, farm barriers, 4 more contracts (16 / 48 stars), 8 gates, fixed a
-real `hide is not defined` crash, intro tips turned into a queue.
+**R10-R12** camera pulled closer/lower; game feel (handbrake drift, steering retuned, verge assist,
+road widened, skid marks, drift FX, gate HUD pill); art pass.
+**R13** windfall bales, bulls, farm barriers, 4 more contracts (16 / 48 stars), 8 gates, fixed a real
+`hide is not defined` crash, intro tips turned into a queue.
 **R15-R17** geometric gate fade, camera re-framed, BACK ON THE LANE chevron, WINCH, real pause,
 water shader fixed, 2048 px macro map, ground palette rebuilt, right edge became one instrument
 column, messages to the left gutter, timber gate arch, 3-2-1-GO countdown.
@@ -25,75 +25,81 @@ side-job panel beats; launch-on-W during the countdown, steering rack 20/26 rad/
 collision, floats carry a dark plate, canopy cull widened.
 **R22** art direction: sun is the key light again, contract 1 late afternoon, green desaturation,
 the lane became dirt, bales made into drums, toast uppercased.
-**R23** BLACK ICE surface hazard + LEVEL CROSSING with a freight train (4 new contracts, 22 / 66
-stars); placement hardened; fractional score removed.
+**R23** BLACK ICE + LEVEL CROSSING with a freight train (22 / 66 stars); placement hardened.
+**R24** the load went back to hay (axis across the trailer), a warm `MAT.hayLoad`, contract 1's sun
+raised, the checkpoint target became a glowing gateway with a light curtain, off-the-lane now costs
+the clock (vignette + `-1s`), the result card tells you the next star.
 
-## Round 24 - focus: fun and depth
+## Round 25 - focus: full playthrough polish
 
-### The 10 worst problems I saw (menu, first seconds, autopilot play, delivery, night contract)
-1. **The load still read as four fat tubes.** `baleGeo` had its cylinder axis along Z, i.e.
-   fore-and-aft on the trailer, so the chase camera looked straight down the barrel of every bale.
-   Three rounds of notes had asked for this and nobody had checked the geometry.
-2. **The carried bales were dark olive, not gold.** They sit inside a box of shadow-casting stakes
-   under a low sun; with `flatShading` Lambert and `receiveShadow` on, the hero object of the game
-   rendered as a crate of moss on contract 1 (and every low-sun contract).
-3. **The checkpoint pylons were the ugliest thing on screen.** Two 24 cm untextured yellow boxes
-   with a cube on top - the one thing the player is asked to hit exactly looked like cardboard.
-4. **Off the lane was still free** (R23 #6, third round running). Verge assist + a chevron were the
-   only cost; you could plough a field for 30 s and lose nothing.
-5. **Contract 1's sun was so low the trailer was in shadow for the whole run** - the first four
-   minutes of the game were spent looking at a dark rectangle.
-6. **The stars arrived as one silent chord** and a 2-star run was never told what the third star
-   needed. No "one more try" hook on the card.
-7. **The gate curtain had to fade out up close** - an additive plane at full opacity read as a
-   solid pale plank hanging over the lane when you arrived at the arch.
-8. **The halo rings were billboarded in local space**, so with the gate's yaw on the parent they
-   lay flat on the dirt instead of facing the camera.
-9. **Side jobs are still flat** (untouched from R23): flat +400, no both-jobs bonus, and
-   "STAY ON THE LANE" ticks OK at t=0 which makes the panel look broken.
-10. **Hay Rush still has no tiers, no frost and no crossings**, and the route is still the same
-    866 m lane for all 22 contracts (R23 #1 and #7, untouched - I ran out of round).
+### The 10 worst problems I saw (menu, first seconds, autopilot run, night ice contract, win, fail)
+1. **The START button was below the fold.** The menu panel is one scrolling block, so on the
+   standard 1280x720 the whole call to action - and the "press space" line - sat off the bottom of
+   the screen. The first thing a player sees is a menu that looks cut in half.
+2. **The load still did not read as hay.** From the chase camera the bales were flat yellow slabs
+   with dark grid lines: a Lambert cylinder under one distant sun has no shading of its own, and the
+   R24 emissive that saved it from the shadows flattened it further. Twenty-three rounds of notes
+   complained about the load; every round had fixed its colour and none had fixed its SHAPE.
+3. **The gate posts stayed after the arch dissolved**, so the chase camera drove straight through a
+   6.9 m timber post with a knee brace: a black slab across the middle of the screen with the rig
+   hidden behind it. It happened on the first bend of contract 1, every single run.
+4. **Roadside props had no camera cull at all.** Barriers, bulls, windfall bales and gates could put
+   their geometry between the lens and the tractor.
+5. **The side-job panel was green and ticked from frame one.** "STAY ON THE LANE - OK" and "NOT ONE
+   BALE OFF - OK" were already satisfied before the wheels turned, so the panel read as broken.
+6. **The same warning was printed twice.** Entering black ice fired a toast ("BLACK ICE - grip is
+   gone, ease off") directly above the persistent ice chip ("BLACK ICE - grip is gone").
+7. **The HUD bale icons were keyed to deck slots, not to the contract**, so the load row showed one
+   icon per slot instead of one per bale.
+8. **The fail camera can end up inside the checkpoint arch** - the run ended with the words
+   "ECK ... T" filling the frame behind the card.
+9. **The win card is a cream web modal** in an otherwise oak-and-brass game, and there is no
+   celebration in the world when the bales land.
+10. **One route.** 22 contracts and the rush still drive the same 866 m lane (R23 #7, R24, untouched).
 
 ### What changed (this round)
-- **THE LOAD IS HAY AGAIN.** `baleGeo` is now a 16-sided drum with its axis across the trailer
-  (`rotateZ`), BALE is 1.5 long x 1.4 diameter, the twine wraps are rings in the YZ plane at
-  x = +-0.45, and every bale carries a pressed straw seam along the top. The prize bale's wraps
-  follow. The load now reads as a stacked wall of bales instead of four pipes.
-- **A new `MAT.hayLoad`** for the CARRIED bales only: smooth shaded (so the drum reads round, not
-  faceted) with a warm emissive so it can never fall into the shadows of the stake sides, and
-  `receiveShadow = false` on them. Contract 1's sun was raised from el 0.27 / az -1.95 to
-  el 0.52 / az -1.35 so the load is raked from the side.
-- **THE CHECKPOINT TARGET IS A GLOWING GATEWAY.** The two flat pylons are now gold bales turning
-  on short timber posts, each with an additive halo, and an additive **light curtain**
-  (`gateCurtainTex()` - vertical light bars over a warm haze, faded at both ends) strung between
-  them. The curtain breathes, spins with the bales, and fades out within 16 m of the camera so it
-  never blocks the view on arrival.
-- **OFF THE LANE NOW COSTS THE CLOCK.** After a 1.6 s grace, every second off the lane takes a
-  second off the clock, kills the clean combo, throws dirt, ticks a `-1s` float, thuds and shakes
-  the camera. A breathing red-brown **vignette** (`#offvig`) covers the screen while you are out
-  there, and drops away the moment the wheels are back on the dirt.
-- **The result card celebrates and then tells you how to beat it.** Stars pop in one at a time with
-  their own rising chime, and a run that missed three stars gets a `NEXT STAR: ...` clause naming
-  the first two conditions it failed (full load / lose no bales / take 75% of the gates / arrive
-  with time to spare).
+- **THE MENU FITS.** `#sbox` is now a flex column: title on top, the contract grid + tips in a
+  scrollable `#sbody`, and the START row pinned to the bottom where nothing can push it off. Title,
+  cards, key chips and help text were all compacted so the whole menu, including the START button
+  and the "press space" line, fits 720 px with the tips closed - and the START button stays put with
+  HOW TO PLAY open.
+- **THE LOAD IS A PYRAMID OF ROUND BALES.** The deck now carries THREE bales across (BALE.sx 1.5 ->
+  1.42) with the top two nestled in the grooves, and `SLOTS` is ordered so the first 6, 7 or 8 slots
+  always stack neatly (three-across back rows first, then the nestled pair). Every bale geometry now
+  carries a **baked radial shade** (dark underside -> bright shoulder) as vertex colours, and
+  `MAT.hayLoad` / `MAT.hayRound` use `vertexColors` with the emissive dropped from 0x8a6522 to
+  0x4a3410. The drums read as round in every contract's light, day or night, with no extra light.
+- **THE CAMERA NO LONGER DRIVES THROUGH PROPS.** (a) Gate posts, braces and lamps moved into a
+  `G.posts` subgroup that hides itself within 11 m of the lens. (b) A group-level `camCull()` hides
+  any placed hazard or gate group within 7.5 m of the eye. (c) `inst()` grew a `cull` flag: the
+  milestone posts and the roadside fences are instanced, so their near instances are scaled to zero
+  by `instCull()` (every 0.12 s, matrices restored when the camera leaves).
+- **Side jobs start honest.** A keep-job now reads `HOLD` (unticked) for the first 5 s of a run and
+  only then flips to `OK`; it still breaks the moment you leave the lane or spill a bale.
+- **The duplicated ice warning is gone** (event keeps its sound, the chip keeps the words).
+- **The HUD bale row is per contract** (`syncIconCount()`), and `firstFreeSlot()` fills this
+  contract's own slots first so a recovered or golden bale always lands where an icon exists.
 
 ### Verified
-Menu, contract 1 from the green light through three checkpoints, contract 21 *Ice and Iron* at
-night on the in-page autopilot (load, gate curtains, ice, windfalls all correct), the delivery
-card, and the default (no `#all`) first-load path. **Zero console errors on every run.**
+Menu (default and `#all`, 1280x720 and 1280x820), contract 1 from the green light through the first
+bend and two gates on the in-page autopilot, contract 21 *Ice and Iron* at night with an 8-bale
+pyramid load, a timed-out fail, a delivered win with the card, HOW TO PLAY open, and the menu
+preview rig. **Zero console errors on every run; 60.0 fps on the heaviest contract.**
 
 ### Still weak (start the next round here)
-- **One route.** 22 contracts and the rush all drive the same 866 m lane. This is still the single
-  biggest gap in the game and it is now the top priority: either several waypoint sets with the
-  world rebuilt per contract, or a second, genuinely different mode.
+- **One route** - the single biggest gap, third round running. Either several waypoint sets with the
+  world rebuilt per contract, or a genuinely different second mode.
+- **The win card is still a cream modal** and the barn has no celebration of its own (no confetti in
+  the world, no lanterns lighting up). The fail card is good; the win card is not.
+- **The end camera can still land inside scenery** (problem 8): on a fail near a gate or a barn wall
+  the frozen frame is scenery. Give the end state its own clean framing shot.
 - **Hay Rush has no tiers**, never uses frost or crossings, and has no local top-score board.
-- **Side jobs are untuned** (problem 9 above): flat pay, no both-jobs bonus, and a keep-job that
-  starts satisfied.
-- **The ice sheet is still too subtle at speed** and there is no warning before you are on it
-  (carried from R23).
-- **The train has no shadow** and its headlight beam stays on in daylight (carried from R23).
-- **The crossing boom still leaves a 0.8 m gap** and the posts have no colliders (carried).
-- **The gate halos lie flat** (problem 8) - billboard them in world space.
-- **There is a stray flat brown quad on the lane** around the 45% mark on contract 1 (a gate patch
-  decal that is not being hidden once passed).
+- **The ice sheet still reads as a white puddle**, not as ice, and there is no warning before you
+  are on it (carried from R23).
+- **The train has no shadow** and its headlight stays on in daylight; the crossing boom still leaves
+  a 0.8 m gap and its posts have no colliders (carried).
+- **The checkpoint banner text is still dark-on-dark** at distance; the arch reads as a brown beam
+  rather than a celebration.
+- **The farm yard is a hard-edged orange rectangle** of dirt on the grass with no blend at the edge.
+- **Cattle and sheep are untextured white boxes** at close range.
 - **Sound has never been heard by a human.**
