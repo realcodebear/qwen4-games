@@ -8,13 +8,11 @@ several seconds -> manage the tank -> chain blazes for a combo -> beat your bonu
 
 ## Structure
 11 missions + an ENDLESS mode (level-select cards with stars, best score, 3 stars +
-localStorage, `#all` unlocks, the endless card is always open).
-Each mission adds one idea: taller towers -> combos -> fire spread + SURGES -> crosswind (4)
--> night (5) -> rain (6) -> pre-burning (7) -> everything (8) -> car fires (9) -> rescues (10)
--> gas cylinders (11) -> Night Siege endless.
+localStorage, `#all` unlocks, the endless card is always open) + a **WATCH AUTOPILOT** demo
+(button on the menu, or `#bot` in the URL; any key hands the stick back to the player).
 Start -> level select -> play -> win/lose panel with rank. ESC pause, R restart, M mute.
 
-## Rounds 1-3 (summary)
+## Rounds 1-4 (summary)
 - **R1** flight model + chase camera rewritten; fires rebuilt; rooftop collision; water jet +
   reticle; balance pass; street furniture; HUD at 10 Hz.
 - **R2** art direction: nested flame sheets, camera kept the horizon, cool dusk palette,
@@ -23,65 +21,70 @@ Start -> level select -> play -> win/lose panel with rank. ESC pause, R restart,
   albedo + emissive, real outskirts, silhouette variety, tactical minimap, and the CONTENT:
   burning cars, civilian winch rescues, exploding gas cylinders, fire spread, hull damage,
   3 new missions and ENDLESS Night Siege.
+- **R4** water jet rebuilt (normal-blended body + fresnel + foam + bending hose), flames
+  de-additived so they stop being white cones, dousing slowed to 2.5-6 s per blaze, results
+  screen with rank/stars/stat table, bonus objectives, marker de-stacking, FIRE SURGES.
 
-## Round 4 (this round) — focus: fun and depth
-### The 10 worst problems found by playing it (screenshots first)
-1. **The water jet — the core verb — was a pale white ghost cone.** Additive, no structure,
-   and the "edge" term was keyed off `uv.x` which on a cylinder is a *seam*, not a silhouette,
-   so half the tube was white and half was gone. Rebuilt from scratch: a normal-blended water
-   body with a fresnel rim (clear down the middle, bright where the sheet turns away),
-   scrolling foam, grain, a bright pressurised core, an impact mist fan, and a hose ARC that
-   bends with the helicopter's velocity in the vertex shader.
-2. **Every blaze rendered as a cream/white traffic cone.** The flame was ADDITIVE, so over a
-   dusk sky it saturated past 1.0 and ACES + bloom bleached it; DoubleSide drew the near and
-   far wall of the cone, doubling it again. Now the flame body uses NORMAL blending with a
-   saturated red->orange->yellow ramp, plus a dark smoke shell inside it for volume and a small
-   additive hot core for glow. It finally reads as fire at 20 m and at 100 m.
-3. **Dousing was a 1-second button press** (0.95/s). No hover tension at all. Now 0.52/s scaled
-   by accuracy (0.38..1.0) so a blaze takes 2.5-6 s of *dead-centre* hovering, the water also
-   COOLS the fire while you work (a partial pass buys real time), the tank drains faster, and a
-   new on-screen **SOPRING BLAZE** meter shows the progress where you are looking.
-4. **Fires were tiny next to the towers** and looked like props. Bigger flame geometry, a scorch
-   patch that grows with heat, a wider glow pool, more/larger flame particles.
-5. **No reason to replay a mission you had already beaten.** Added per-mission **BONUS
-   OBJECTIVES** (no losses, x3 combo, early finish, rescue all, all cars out) worth 600-900 each,
-   shown as HUD chips, awarded live with a popup, and listed with stars on the results screen.
-6. **The results screen was two lines of text.** Now: S/A/B/C rank badge, animated star row,
-   score with NEW BEST flag, a full stat table (fires, civilians, buildings, airframe, best
-   combo, time, surges, bonuses) and the bonus objective checklist.
-7. **Markers piled into an unreadable stack** on the screen edge in busy missions. Rewritten:
-   candidates are gathered, sorted by distance, capped, and de-stacked by nudging down until
-   they clear each other; off-screen clamping bounds tightened so they stay clear of the HUD.
-8. **The clock was a formality** — nothing happened mid-mission. Missions 3+ now get **FIRE
-   SURGES**: two timed events that ignite a fresh blaze with a siren, flash, shake and ember
-   burst, so the difficulty ramps inside a mission instead of only between missions.
-9. **Pop-ups landed on the minimap and on each other** ("FIRE OUT! +150" over the map). They
-   are now kept out of the HUD corners, de-stacked when several fire at once, and smaller.
-10. **The audio was static.** The rotor is now a real engine: pitch and filter open with
-    airspeed, an airflow bed fades in as you speed up, and a low pulsing **tension drone**
-    swells while a building is near collapse. The win now hits with a 0.4 s slow-motion beat,
-    a flash and an ALL CLEAR pop-up.
+## Round 5 (this round) — focus: full playthrough polish
+### How I tested it (new tooling)
+I could only fly it properly once the game had an **autopilot** (`autoPilot()` writes into the
+same `keys` object a human uses). It is now a real feature (menu button + `#bot`), and
+`window.__firehawk.st()` exposes position, fps, draw calls and the whole HUD state. Every
+screenshot below came from an actual autoplayed run, not a static pose.
 
-### Also changed
-- Camera aim leans towards the nearest objective out to 75 m (was 34 m), so the blaze you are
-  flying to is in frame while you close on it, not only once you are on top of it.
-- Streets were a black void at dusk: the road plane is brighter and self-lit.
-- Level-select cards show BEST score; "COMBO x1" no longer displays; `surges` tag on cards.
+### The 10 worst problems found by playing it
+1. **MISSION 1 WAS OVER IN 26 SECONDS.** The autopilot finished 3 fires with 118 s of a 140 s
+   clock still running. The whole campaign was a formality: 3-9 fires against 140-210 s.
+2. **The camera regularly threw the helicopter off screen** — bottom edge, half cut off, or
+   parked behind the water bar / the minimap. The reframe was computed on the camera *target*
+   while the render used the lagging camera, so the correction never landed.
+3. **Blazes were traffic cones.** ~3 m of orange on a 14 m roof, with a perfectly smooth cone
+   silhouette, so they read as props and you could not judge how bad a fire was.
+4. **The water tank was not a resource.** 10/s drain against 9/s regen = permanently full.
+   No tank decisions, no reason to burst.
+5. **Steam after a douse was a single white balloon** hanging over the roof (one 8 m particle).
+6. **While dousing you could not see the fire** — the heli sat between the camera and the blaze.
+7. **Every tower was the same cold navy slab.** The facade tints were all white and the fill
+   light was blue, so the skyline was one flat colour.
+8. **The sun was a hard white golf ball** (`pow(sd,30)` = a 6-degree disc with no halo).
+9. **Stars ignored the city.** You could burn two buildings down and still get 3 stars for
+   speed; the S rank was free.
+10. **HUD collisions**: the hint bar and the SOPRING meter were stacked on the same pixels
+    (bottom 78/74 px), and nothing told the player the autopilot had taken over.
 
-## Still weak (start the next round here)
-- **Difficulty is still not playtested end to end.** I verified a single blaze takes ~4 s and
-  that the tank lasts ~2 fires, but nobody has finished mission 8 or wave 6 of the siege.
-  With slower dousing + surges the later missions may now be unfair; the numbers need a real
-  pass, and the surge count may need to scale with mission index.
-- **The flame is still a cone.** The fresnel/normal-blend pass made it read as fire, but the
-  silhouette is smooth up close — it wants crossed billboard cards or a proper volumetric.
-- **The camera still loses the helicopter** when you spin hard (camYaw lag puts it behind the
-  camera for ~0.5 s) and it still clips setbacks/crowns at low altitude.
-- **Bonus objectives are only shown as short chips**; the player has to guess what "x3 COMBO"
-  means. A tooltip or a line on the level-select card would fix it.
-- **No street-level content yet**: cars are parked, civilians are only on roofs, and a burning
-  car fire is the only thing down in the canyons.
-- **Rain is still cosmetic + a tank nerf** (no visibility loss, no drag).
-- **No music**, only beds and stingers; the tension drone is the only dynamic element.
-- The **endless mode** was not played past wave 2; the wave ramp and the car/civ/tank unlocks
-  are still guesswork.
+### What I changed
+- **Balance pass over the whole campaign**: fires 3->5, 4->6, 5->7 ... 9->11 and the clocks cut
+  from 140-210 s to 110-190 s, with `grow` raised across the board so a neglected blaze really
+  does come down. Mission 1 now runs ~60-90 s for a human. Early-finish bonus 40%->26%.
+- **Stars now need the city as well as the clock**: 3 stars needs 30% of the clock AND no
+  buildings lost; losing one caps you at 2, losing two caps you at 1.
+- **Camera reframe rewritten** (`heliNdc()`): the shot is checked against the camera we actually
+  render from, and up to five passes walk the look point onto the helicopter and restore a 40 m
+  standoff until it is inside a safe box that keeps it clear of the top HUD and the bottom bars.
+  Working view also climbs (+4.5 m) and swings further round (+6.5 m) so the blaze under the
+  belly stays in shot.
+- **Fires**: 25% bigger geometry, scales raised (min size no longer collapses to a nub), and the
+  flame vertex shader now displaces the tube with two travelling waves so the outline licks and
+  folds instead of drawing a cone. The dark smoke shell was cut to 0.34 so it stops mottling.
+- **Water economy**: 13/s drain, 6.2/s refill (x mission regen). One tank is now about two
+  blazes; the pause between blazes is a decision.
+- **Steam** is 54 small fast puffs instead of one big one.
+- **Facades** get a per-building warm HSL tint, so towers vary from sand to brick to slate.
+- **Sun**: small bright core + wide halo instead of a hard disc.
+- **Autopilot** (feature + test harness), HUD chip "AUTOPILOT — press any key to take over",
+  hint bar moved off the SOPRING meter.
+
+### Still weak (start the next round here)
+- **Difficulty is still only measured with the autopilot**, which is a perfect pilot. A human on
+  mission 6-8 has never been played. The grow rates are a guess again.
+- **No music.** Still beds and stingers only; the tension drone is the only dynamic element.
+- **The flame is still a cone at close range** — the wobble helps a lot at 20-80 m, but from
+  10 m you can still see a tube. It wants crossed billboard cards.
+- **Street level is dead**: no moving traffic, civilians only on roofs, wrecks are static.
+- **Rain is still cosmetic + a tank nerf** (no visibility loss, no drag, no wet sheen).
+- **Pop-ups still land in the middle of the screen** in pairs and can sit on the objective.
+- **Endless mode** is only verified to wave 2; the wave ramp is guesswork.
+- **No camera occlusion handling** for setbacks/crowns at low altitude (it rises above roofs,
+  but a setback can still clip the lens).
+- The **start screen** is still three paragraphs of text over a dark orbit; it wants a live
+  attract shot of a real blaze instead.
