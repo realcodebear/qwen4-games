@@ -202,6 +202,21 @@
   #hint{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);font-size:15px;color:#e0d0ac;letter-spacing:1px;
         background:rgba(9,6,18,.74);border:1px solid rgba(138,111,200,.45);border-radius:20px;padding:6px 18px;opacity:0;transition:opacity .4s}
   /* a tight lens bloom right behind the viewfinder — the old 30% ellipse read as a dirty smear */
+  /* R16: "IT IS INSIDE YOUR GUARD". A wisp under 4 m used to be faded out of existence while the
+     lock bracket carried on drawing an EMPTY BOX around nothing in mid-air. Point-blank range now
+     has its own language: the frame edges go red, a breath sounds and a band tells you to SNAP. */
+  #guardedge{position:fixed;inset:0;pointer-events:none;z-index:9;opacity:0;transition:opacity .12s;
+    background:radial-gradient(ellipse at center, transparent 34%, rgba(190,20,30,.30) 72%, rgba(220,30,40,.62) 100%)}
+  #guard{position:absolute;left:50%;bottom:214px;transform:translateX(-50%);opacity:0;transition:opacity .12s;
+    font-size:15px;letter-spacing:5px;color:#ffd2c4;text-shadow:0 0 16px #c02020,0 2px 4px #000;
+    border:1px solid rgba(255,90,70,.6);border-radius:3px;padding:5px 20px;background:rgba(38,4,6,.6)}
+  #guard.on{animation:grd .34s ease-in-out infinite}
+  @keyframes grd{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.07)}}
+  #cross.hidden{opacity:0}
+  #beamhaze{position:fixed;inset:0;pointer-events:none;z-index:7;mix-blend-mode:screen;opacity:.5;
+        background:
+          radial-gradient(ellipse 30% 26% at 57% 46%, rgba(255,216,158,.15), rgba(255,196,126,.045) 46%, rgba(0,0,0,0) 76%),
+          radial-gradient(ellipse 9% 8% at 60% 44%, rgba(255,240,205,.20), rgba(0,0,0,0) 70%)}
   #haze{position:fixed;inset:0;pointer-events:none;z-index:8;mix-blend-mode:screen;
         background:radial-gradient(ellipse 15% 14% at 50% 50%, rgba(255,226,180,.11), rgba(255,214,160,.03) 55%, rgba(0,0,0,0) 100%)}
   #frame{position:fixed;inset:0;pointer-events:none;z-index:8;background:radial-gradient(ellipse 78% 72% at 50% 50%, rgba(0,0,0,0) 44%, rgba(4,2,10,.34) 84%, rgba(2,1,6,.66) 100%)}
@@ -306,11 +321,16 @@
 <body>
 <canvas id="c"></canvas>
 <div id="haze"></div>
+<!-- R16: the beam haze. A first-person light shaft CANNOT be drawn as cone geometry (a hollow
+     cone with its apex on the camera axis is invisible by definition — verified: 8x brightness
+     rendered nothing), so the shaft reads as haze in the lens instead, locked to the torch. -->
+<div id="beamhaze"></div>
 <div id="frame"></div>
 <div id="chill"></div>
 <!-- R13: a LEECH on your shoulder has to be unmistakable — a bile-green edge burn that pulses -->
 <div id="jamov"></div>
 <div id="vignette"></div>
+<div id="guardedge"></div>
 <div id="fades"></div>
 <div id="shutter"></div>
 
@@ -340,6 +360,7 @@
   <div id="arrows"></div>
   <canvas id="tether"></canvas>
   <div id="threat">INCOMING &mdash; THE HOUSE THREW SOMETHING</div>
+  <div id="guard">IT IS INSIDE YOUR GUARD &mdash; SNAP</div>
   <div id="thiefbar"></div>
   <div id="ring"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i><span>12 m</span></div>
   <div id="cross"><i class="b tl"></i><i class="b tr"></i><i class="b bl"></i><i class="b br"></i><i class="dot"></i></div>
@@ -355,7 +376,7 @@
   <h1>GHOSTHUNT</h1>
   <div class="sub">the mansion wisps are loose again</div>
   <div class="howto"><b>WASD</b> move &nbsp;&middot;&nbsp; <b>MOUSE</b> look &nbsp;&middot;&nbsp; <b>CLICK / SPACE</b> flash-snap &nbsp;&middot;&nbsp; <b>SHIFT</b> run &nbsp;&middot;&nbsp; <b>Q</b> spirit sense &nbsp;&middot;&nbsp; <b>P</b> pause<br>
-  Aim the viewfinder at a wisp and <b>SNAP</b>. Three <b>bounties</b> per floor are three <b>STARS</b>, and stars unlock <b>RELOADS</b>. Three touches ends the hunt.</div>
+  Aim the viewfinder at a wisp and <b>SNAP</b>. Clear the floor to earn <b>STARS</b> &mdash; the <b>BOUNTIES</b> on the HUD are how you earn an <b>S</b> rank &mdash; and stars unlock <b>RELOADS</b>. Three touches ends the hunt.</div>
   <div class="bestiary">
     <span><i style="background:#bdf2ff"></i><b>WISP</b> the standard catch</span>
     <span><i style="background:#ff4a5e"></i><b>SPRINTER</b> winds up, then dashes</span>
@@ -582,7 +603,8 @@ const ui = {menu: $('menu'), levels: $('levels'), win: $('win'), lose: $('lose')
   vignette: $('vignette'), chill: $('chill'), lvgrid: $('lvgrid'), winstars: $('winstars'), winstats: $('winstats'),
   losestats: $('losestats'), cross: $('cross'), ring: $('ring'), hitmark: $('hitmark'), arrows: $('arrows'),
   dmg: $('dmg'), hint: $('hint'), fname: $('fname'), senses: $('senses'), titlecard: $('titlecard'), fps: $('fps'),
-  strip: $('strip'), objline: $('objline')};
+  strip: $('strip'), objline: $('objline'), beamhaze: $('beamhaze'),
+  guard: $('guard'), guardedge: $('guardedge')};
 
 // ============================ audio ============================
 let AC = null, droneOn = false, master = null;
@@ -869,6 +891,10 @@ const beamMat = new THREE.ShaderMaterial({
 const beam = new THREE.Mesh(beamGeo, beamMat);
 beam.frustumCulled = false;
 beam.renderOrder = 2;
+beam.visible = false;   // R16: a hollow cone with its apex exactly on the camera axis can NEVER
+// be seen (every ray from the apex stays inside it and leaves through the open base), so this
+// mesh has been drawing nothing for fifteen rounds. The shaft is now the torch below plus the
+// lens haze in #beamhaze — a real source you can see instead of an impossible volume.
 camera.add(beam);
 
 // ============================ canvas textures ============================
@@ -1164,6 +1190,71 @@ const glowTex = canvasTex(128, 128, g => {
   g.fillStyle = r; g.fillRect(0, 0, 128, 128);
 });
 glowTex.__shared = true;
+
+// ============================ R16: THE TORCH ============================
+// The game is called a FLASHLIGHT hunt and there was no flashlight in the frame: no torch, no
+// source, no shaft, and the bottom right of every screenshot was empty floorboards. A hand-held
+// brass torch is bolted to the camera now — it bobs when you walk, kicks up on every snap, the
+// lens dims while the flash recharges and flares when it is ready. It is the single biggest
+// game-feel fix in the game, and it lands the bottom of the frame with something.
+const torch = new THREE.Group();
+const torchBase = new THREE.Vector3(.315, -.265, -.52);
+{
+  // R16 BUG FOUND: the torch sat 0.6 m from the camera inside the 235-candela flashlight spot,
+  // so every standard-lit surface on it rendered at ~650 units of irradiance and the whole thing
+  // blew out into a white tube. The view-model is therefore UNLIT: its shading is baked into a
+  // circumferential canvas gradient, which also means it can never be over-exposed by the room.
+  const shade = (lo, mid, hi) => canvasTex(64, 8, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, w, 0);
+    gr.addColorStop(0, lo); gr.addColorStop(.30, mid); gr.addColorStop(.52, hi);
+    gr.addColorStop(.74, mid); gr.addColorStop(1, lo);
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  });
+  const brass = new THREE.MeshBasicMaterial({map: shade('#120d05', '#33240f', '#7d5c28')});
+  const iron = new THREE.MeshBasicMaterial({map: shade('#0a0806', '#241c16', '#4a3c30')});
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(.030, .040, .215, 16), brass);
+  barrel.rotation.x = Math.PI / 2; barrel.position.z = .085;
+  torch.add(barrel);
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(.048, .115, .054), iron);
+  grip.position.set(0, -.075, .150); grip.rotation.x = -.24;
+  torch.add(grip);
+  for (let i = 0; i < 3; i++) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.037 - i * .002, .0058, 6, 16), iron);
+    ring.position.z = .025 + i * .058;
+    torch.add(ring);
+  }
+  // the bell: a short flared hood at the business end, plus a bright rim so it reads as a lamp
+  const bell = new THREE.Mesh(new THREE.CylinderGeometry(.064, .038, .078, 18, 1, true), brass);
+  bell.rotation.x = Math.PI / 2; bell.position.z = -.056;
+  torch.add(bell);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(.064, .0075, 6, 20), brass);
+  rim.position.z = -.093;
+  torch.add(rim);
+  // the lens: an emissive disc plus two additive glows so it reads as a lit lamp from any angle
+  // the lens is deliberately NOT pure white: a 90 px MeshBasic disc at 0xfff0cc went straight
+  // through the bloom pass and turned the bottom-right quadrant into a white hole
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(.040, 20),
+    new THREE.MeshBasicMaterial({color: 0xd8a860}));
+  lens.position.z = -.089;
+  torch.add(lens); torch.userData.lens = lens;
+  const flare = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex, color: 0xffd79a,
+    blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, opacity: .8}));
+  flare.scale.setScalar(.15); flare.position.z = -.100; flare.renderOrder = 998;
+  torch.add(flare); torch.userData.flare = flare;
+  const core = new THREE.Sprite(new THREE.SpriteMaterial({map: dotTex, color: 0xfff6e0,
+    blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, opacity: .95}));
+  core.scale.setScalar(.045); core.position.z = -.097; core.renderOrder = 999;
+  torch.add(core); torch.userData.core = core;
+  // NO extra light at the lens: a point light bolted to the view bounced off the collar rings
+  // and the bloom pass turned the whole bottom-right quadrant into a white hole. The lens glow
+  // is sprites only, and they are small.
+}
+torch.position.copy(torchBase);
+torch.scale.setScalar(.56);
+torch.rotation.set(.04, -.13, .07);
+torch.traverse(o => { o.frustumCulled = false; o.renderOrder = 900; });
+camera.add(torch);
+let torchKick = 0;
 // ============================ shared geometry / materials ============================
 const goldMat = new THREE.MeshStandardMaterial({color: 0x8a6a2a, metalness: .85, roughness: .34});
 const woodMat = new THREE.MeshStandardMaterial({color: 0x6b5540, map: woodTex(1, 1), roughness: .82});
@@ -1320,7 +1411,9 @@ const GHOST_FS = `
       float key = .40 + .60 * clamp(dot(n, normalize(vec3(-.34, .78, .52))), 0.0, 1.0);
       float occ = smoothstep(.30, .72, vY) * .20;
       vec3 c = cloth * key * 1.05 * (1.0 - occ);
-      c += uRim * (rim * .18 + pow(rim, 3.0) * .42);
+      // R16: with the halo sprite pulled down (it was the balloon), the RIM LIGHT is what carries
+      // the silhouette now, so it is more than twice as strong and the density floor is higher.
+      c += uRim * (rim * .34 + pow(rim, 3.0) * .85);
       c += uColor * .09;
       c += uCharge * vec3(.85, .14, .18);
       // density: the silhouette edge is cloth, the middle of the body is vapour
@@ -2404,7 +2497,7 @@ function makeGhost(kind, x, z, scaleMul, bonus, echo) {
 let state = 'menu', level = 0, elapsed = 0, score = 0, captured = 0, hearts = 3;
 let cd = 0, combo = 0, comboT = 0, invuln = 0, shake = 0, shakePh = 0, freeze = 0, winDelay = 0, loseDelay = 0, slowmo = 0;
 let stepPh = 0, stepN = 0, recoil = 0;
-let senses = maxSense, senseT = 0, senseRegen = 0, senseTick = 0, lockTarget = null, lockWas = false, hintT = 0, firstSnapDone = false, graceT = 0;
+let senses = maxSense, senseT = 0, senseRegen = 0, senseTick = 0, lockTarget = null, lockWas = false, hintT = 0, firstSnapDone = false, graceT = 0, guardWas = false;
 const SENSE_REGEN = 13;   // seconds per recovered eye — the hunt must never stall on a dead sense
 // modes: 'hunt' = the 8 floors, 'vigil' = endless night
 let mode = 'hunt', waveN = 0, waveT = 0, waveBanner = 0, vigilBest = save.vigil || 0, endless = false;
@@ -3039,7 +3132,8 @@ function snap() {
   sSnap(); shake = Math.max(shake, .28); freeze = Math.max(freeze, .045);
   // a real flashbulb kicks the camera up and blows a cone of light down the barrel; without it
   // the shot was a sound plus a white rectangle and the hand felt made of glass
-  recoil = 1;
+  recoil = 1; torchKick = 1;
+  ui.beamhaze.style.opacity = 1;
   fxLight.color.setHex(0xdff0ff);
   fxLight.position.set(player.x - Math.sin(player.yaw) * 1.1, EYE - .1, player.z - Math.cos(player.yaw) * 1.1);
   fxLightT = Math.max(fxLightT, .2);
@@ -3935,8 +4029,16 @@ function updateGhosts(dt, t) {
     // huge pale blue BALLOON filling the middle of the screen — the single ugliest thing in the
     // game at point-blank range. It now stays solid out to 7 m and dissolves completely by 4 m:
     // a wisp in your face is a scare you flash away, not a statue you stare at.
+    // R16: the floor of the fade was .03, i.e. a wisp that reached you simply STOPPED EXISTING —
+    // nothing in the frame said "it is on top of you". It now keeps a third of its density (a dark
+    // rim rushing the lens, since the fresnel makes the middle vapour anyway) and its EYES never
+    // fade at all, so at point-blank you get two burning eyes and a silhouette instead of a hole.
     const near = THREE.MathUtils.clamp((dist - 4.0) / 3.0, 0, 1);
     let vis = .03 + .97 * near * near;
+    // ...but a wisp that has actually CLOSED ON YOU has to be there. Without this floor a leech
+    // two metres from your face rendered at 3% opacity: an invisible emergency you cannot aim at.
+    const guardK = THREE.MathUtils.clamp((3.8 - dist) / 2.0, 0, 1);
+    if (guardK > 0) vis = Math.max(vis, .46 * guardK);
     // an echo never quite settles: it shivers where the real wisp is steady
     if (g.isEcho) vis *= .82 + .18 * Math.sin(t * 9.5 + g.echoT);
     const vo = vis * (g.stealth ? (.10 + .90 * g.lit) : 1);
@@ -3949,8 +4051,8 @@ function updateGhosts(dt, t) {
     if (fogM) fogM.opacity = (.18 + .07 * Math.sin(t * 1.7 + g.phase)) * vo * (g.rage ? 1.6 : 1);
     g.faceVoid.material.opacity = .97 * vo;
     g.throat.material.opacity = .98 * vo;
-    g.eyeMat.opacity = vo;
-    for (const e of g.eyeGlow) e.material.opacity = .62 * vo;
+    g.eyeMat.opacity = .45 + .55 * vo;
+    for (const e of g.eyeGlow) e.material.opacity = (.28 + .34 * vo);
     // the eyes go back to their species colour the moment Spirit Sense fades (nothing else
     // repaints them every frame, so a stale white would stick forever)
     if (senseT <= 0 && !g.isEcho && !g.chained) g.eyeMat.color.setHex(g.rage ? 0xff3a18 : g.spec.col.eye);
@@ -4030,7 +4132,12 @@ function updateGhosts(dt, t) {
     const hp = .72 + .28 * Math.sin(t * 2.4 + g.phase * 2);
     // the presence glow is the main "there is a wisp over there" cue at 15-25 m, so it grows
     // with distance instead of shrinking; an echo keeps almost none of it
-    g.haloMat.opacity = (.38 + .30 * vo) * hp * (g.stealth ? (.10 + .9 * g.lit) : 1) * (g.isEcho ? .22 : 1)
+    // R16: THIS was the blue balloon. The presence glow is a 1.5-2.8 m round additive sprite
+    // centred on the figure, and at .38-.68 opacity with bloom on top it was WIDER THAN THE WISP
+    // and brighter than its own cloth — so every wisp read as a glowing lamp with a hat on it,
+    // at every distance, for fifteen rounds. It is now a whisper that only carries the silhouette
+    // past 15 m; the rim light in GHOST_FS does the rest.
+    g.haloMat.opacity = (.11 + .13 * vo) * hp * (g.stealth ? (.10 + .9 * g.lit) : 1) * (g.isEcho ? .22 : 1)
       * THREE.MathUtils.clamp((dist - 2.0) / 3.0, 0, 1) * (g.rage ? 1.5 : 1);
     g.halo.scale.setScalar((1.5 + charge * .9 + THREE.MathUtils.clamp(dist / 16, 0, 1.3)) * (1 + .06 * Math.sin(t * 3.1 + g.phase)));
     // the through-wall aura must NOT become a white blindfold when a wisp is in your face.
@@ -4310,10 +4417,26 @@ function loop(now) {
     flash.intensity += (lampWant - flash.intensity) * Math.min(1, 5 * rdt);
     lantern.intensity = 6 + Math.sin(T * 3.3) * .6;
     bounce.intensity = 30 + Math.sin(T * 2.1) * 2;
+    // ---- R16: the torch in your hand. It walks with you, kicks on the snap, and its lens
+    //      goes dark while the flash recharges — the one piece of feedback you always have.
+    torchKick = Math.max(0, torchKick - rdt * 6.0);
+    const tk = torchKick * torchKick;
+    const tLit = cd <= 0 && !latched;
+    torch.position.set(torchBase.x + Math.sin(T * (running ? 11.4 : 8.6)) * .011 * Math.min(1, speed / PSPD) + sway * 1.6,
+      torchBase.y + bob * .5 - tk * .014, torchBase.z + tk * .085);
+    torch.rotation.set(.05 + tk * .34 + Math.sin(T * 8.6) * .014 * Math.min(1, speed / PSPD),
+      -.17 - sway * 1.1, .09 + tk * .09);
+    torch.userData.flare.material.opacity = (tLit ? .34 : .08) + tk * .26 + Math.sin(T * 6.4) * .03;
+    torch.userData.flare.scale.setScalar(.085 + tk * .06);
+    torch.userData.core.material.opacity = tLit ? .7 : .18;
+    torch.userData.core.scale.setScalar(.030 + tk * .032);
+    torch.userData.lens.material.color.setHex(tLit ? 0xc89a58 : 0x3c3024);
+    ui.beamhaze.style.opacity = (tLit ? .5 : .26) + tk * .9;
     // the pool slides a little ahead of you, the way a handheld lamp spills
     floorPool.position.set(player.x - Math.sin(player.yaw) * 2.6, .028, player.z - Math.cos(player.yaw) * 2.6);
     floorPool.material.color.setHex(theme.key).lerp(new THREE.Color(0xffffff), .45);
     floorPool.material.opacity = .115 + Math.sin(T * 2.7) * .015;
+    torch.visible = true;
 
     // ---- the house throws things at you. Floors 3+ and Vigil wave 3+; the Ballroom is twice
     //      as violent, and a curse can make it worse still.
@@ -4355,12 +4478,13 @@ function loop(now) {
     musicTick(rdt, Math.min(1, danger * .8 + (endless ? Math.min(.4, waveN * .04) : 0)));
 
     // ---- lock-on reticle
-    let best = null, bestD = 1e9;
+    let best = null, bestD = 1e9, nearD = 1e9;
     for (const g of ghosts) {
       if (!g.alive || g.state === 'captured') continue;
       if (latched && g !== latched) continue;
       ghostAim(g, aimV);
       const d3 = aimV.distanceTo(camPos);
+      if (d3 < nearD) nearD = d3;
       if (d3 > abRange) continue;
       aimV.sub(camPos).normalize();
       if (aimV.dot(lookDir) < (g.latched ? Math.cos(.55) : abCone)) continue;
@@ -4370,7 +4494,16 @@ function loop(now) {
       if (d3 < bestD) { bestD = d3; best = g; }
     }
     lockTarget = best;
-    if (best) {
+    // ---- R16: point-blank range gets its own language instead of an empty bracket. The near
+    // fade dissolves a wisp under ~4 m, so a bracket wrapped around NOTHING in mid-air; now the
+    // frame edges go red, the reticle turns red, a breath sounds and a band says SNAP.
+    const guard = nearD < 4.6 && !latched && winDelay <= 0 && loseDelay <= 0;
+    ui.guardedge.style.opacity = guard ? (.34 + .16 * Math.sin(T * 11)).toFixed(2) : 0;
+    ui.guard.style.opacity = guard ? 1 : 0;
+    if (guard && !guardWas) { tone(58, .5, 'sine', .12, 40); noiseHit(.28, .05, 420, 0, .7); }
+    guardWas = guard;
+    ui.cross.classList.toggle('hidden', !!best && bestD >= 4.2);
+    if (best && bestD >= 4.2) {
       ghostAim(best, aimV);
       const s = screenOf(aimV.x, aimV.y, aimV.z);
       ui.ring.style.display = 'block';
@@ -4419,6 +4552,7 @@ function loop(now) {
     if (winDelay > 0) { winDelay -= rdt; if (winDelay <= 0) { if (endless) nextWave(); else winLevel(); } }
     if (loseDelay > 0) { loseDelay -= rdt; if (loseDelay <= 0) loseLevel(); }
   } else if (state === 'menu' || state === 'levels') {
+    torch.visible = false;
     const a = T * .09;
     camera.position.set(Math.sin(a) * 11, 3.2 + Math.sin(T * .4) * .4, Math.cos(a) * 11);
     camera.lookAt(0, 1.5, 0);
@@ -4499,7 +4633,7 @@ function clearDeco() {
 show('menu');
 requestAnimationFrame(loop);
 
-window.__T = {grade, beam, flash, bloom, renderer, scene, dust, lantern};
+window.__T = {grade, beam, flash, bloom, renderer, scene, dust, lantern, torch};
 window.__start = (n, vigil) => startLevel(n, vigil);
 window.__spawn = kind => {
   const g = makeGhost(kind, player.x, player.z - 9);
