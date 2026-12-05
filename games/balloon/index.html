@@ -360,7 +360,7 @@
 <div id="start" class="screen">
   <div class="card" style="text-align:center">
     <h1>EMBER WINDS</h1>
-    <div class="sub">a paper-cut balloon gauntlet &mdash; twenty-three canyons and one endless drift</div>
+    <div class="sub">a paper-cut balloon gauntlet &mdash; twenty-six canyons and one endless drift</div>
     <div class="keys">
       <div class="k"><kbd>SPACE</kbd><span>hold = burner &uarr;</span></div>
       <div class="k"><kbd>S</kbd><span>dump ballast &darr;</span></div>
@@ -621,7 +621,21 @@ const LEVELS = [
   {name:'THE MAW',       len:540, speed:10.0, ceiling:28, par:63, emb:14, amp:2.2, theme:'night',
     tip:'The MAW pulls you in. Burn against it, skim its halo for the embers, never touch the core.'},
   {name:'THE HUNTED',    len:660, speed:10.5, ceiling:28, par:68, emb:16, amp:2.35, theme:'amber',
-    tip:'The last hunt. Hounds, maws, arcs, slabs and the BACKDRAFT — everything the canyon has.'}
+    tip:'The last hunt. Hounds, maws, arcs, slabs and the BACKDRAFT — everything the canyon has.'},
+  /* ---- ROUND 28 — three new canyons and two new ideas.
+     LANTERN SIPHONS : a cold jelly that LATCHES onto the envelope and drinks your
+       burner. You cannot shoot it, you cannot fly away from it in time — you have
+       to HOLD THE BURNER on it (or VENT to shake it loose) until it cooks. This is
+       the first offensive verb in the game: fire is a weapon as well as a lift.
+     THE SURGE       : the valley floor fills with a lake of fire that BREATHES on a
+       slow wave. The corridor is not fixed any more — the safe lane climbs and
+       falls while you fly it, so the same canyon is open one second and shut the next. */
+  {name:'SIPHON REEF',   len:560, speed:10.2, ceiling:28, par:64, emb:15, amp:2.2, theme:'night',
+    tip:'LANTERN SIPHONS latch on and drink your burner. HOLD SPACE on one to scorch it — or VENT to shake it off.'},
+  {name:'THE SURGE',     len:580, speed:10.3, ceiling:28, par:66, emb:15, amp:2.25, theme:'storm',
+    tip:'A lake of fire BREATHES through the low canyon. Ride above the flame line — it rises, it falls, it never stops.'},
+  {name:'THE RECKONING', len:720, speed:10.7, ceiling:28, par:72, emb:18, amp:2.4, theme:'amber',
+    tip:'The last canyon. The pack, the void, the siphons, the SURGE and the wall of fire — everything at once.'}
 ];
 // ENDLESS DRIFT — a separate mode: no beacon, no par, speed ramps the whole way.
 /* ROUND 24: a drift leg was 1150 m — two and a half minutes of one idea before the
@@ -1273,6 +1287,59 @@ function columnTexture(kind){
    rendered as a 4-unit orange COLUMN. This texture fills the whole tile with
    turbulent flame and marble of smoke, so the front face finally reads as a
    WALL you can see across the canyon. ------------------------------------ */
+/* ---- ROUND 28: THE SURGE. A lake of fire seen edge-on. The body tile is hot at
+   the TOP edge (the flame line) and fades down into dark mass, so the surface is
+   the object and the lake reads as weight rather than as a decal. The crest tile
+   is a row of tongues licking upward off that line. ---- */
+function surgeBodyTexture(){
+  const [c,x] = cvs(256,256);
+  x.clearRect(0,0,256,256);
+  const g = x.createLinearGradient(0,0,0,256);
+  g.addColorStop(0.00,'rgba(255,224,150,0.94)');
+  g.addColorStop(0.06,'rgba(250,150,48,0.92)');
+  g.addColorStop(0.22,'rgba(206,78,20,0.74)');
+  g.addColorStop(0.50,'rgba(122,24,10,0.52)');
+  g.addColorStop(0.80,'rgba(54,10,6,0.30)');
+  g.addColorStop(1.00,'rgba(30,6,4,0.0)');
+  x.fillStyle = g; x.fillRect(0,0,256,256);
+  // marbling: hot cells drifting through the mass
+  const R8 = rnd(511);
+  x.globalCompositeOperation = 'lighter';
+  for(let i=0;i<120;i++){
+    const px = R8()*256, py = R8()*256, r = 8+R8()*34;
+    const heat = R8();
+    const gg = x.createRadialGradient(px,py,0,px,py,r);
+    const a = clamp(1 - py/200, 0.08, 1);
+    if(heat < 0.4) gg.addColorStop(0,'rgba(255,190,90,'+(0.34*a).toFixed(3)+')');
+    else if(heat < 0.8) gg.addColorStop(0,'rgba(226,96,26,'+(0.30*a).toFixed(3)+')');
+    else gg.addColorStop(0,'rgba(255,240,190,'+(0.34*a).toFixed(3)+')');
+    gg.addColorStop(1,'rgba(226,96,26,0)');
+    x.fillStyle = gg;
+    for(let ox=-1;ox<=1;ox++){ x.save(); x.translate(ox*256,0); x.beginPath(); x.arc(px,py,r,0,6.2832); x.fill(); x.restore(); }
+  }
+  return tex(c);
+}
+function surgeCrestTexture(){
+  const [c,x] = cvs(256,64);
+  x.clearRect(0,0,256,64);
+  const R9 = rnd(83);
+  // tongues of flame rising off the line, drawn so the tile wraps in x
+  for(let i=0;i<70;i++){
+    const px = R9()*256, w = 5+R9()*13, h = 14+R9()*40;
+    const g = x.createLinearGradient(0,64,0,64-h);
+    g.addColorStop(0,'rgba(255,238,180,0.90)');
+    g.addColorStop(0.45,'rgba(255,140,44,0.55)');
+    g.addColorStop(1,'rgba(200,60,20,0)');
+    x.fillStyle = g;
+    x.beginPath();
+    x.moveTo(px-w, 64); x.lineTo(px+w, 64);
+    x.lineTo(px + w*0.25 + Math.sin(i)*3, 64-h); x.closePath(); x.fill();
+  }
+  const g2 = x.createLinearGradient(0,64,0,26);
+  g2.addColorStop(0,'rgba(255,250,225,0.95)'); g2.addColorStop(1,'rgba(255,170,60,0)');
+  x.fillStyle = g2; x.fillRect(0,26,256,38);
+  const t = tex(c); t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; return t;
+}
 function fireWallTexture(){
   const [c,x] = cvs(256,256);
   x.fillStyle = '#000'; x.fillRect(0,0,256,256);
@@ -1713,7 +1780,7 @@ function buildCourse(idx){
   const c = {idx, len:L.len, speed:L.speed, ceiling:L.ceiling, par:L.par, need:L.emb, theme:L.theme, amp:L.amp,
     seed: 7.7 + idx*3.19, boxes:[], circles:[], zones:[], embers:[], storms:[], checkpoints:[], decor:[],
     geysers:[], rotors:[], hoops:[], wisps:[], crows:[], kilns:[], shots:[], devils:[],
-    charms:[], rains:[], arcs:[], crushes:[], hounds:[], maws:[], chase:false};
+    charms:[], rains:[], arcs:[], crushes:[], hounds:[], maws:[], siphons:[], surges:[], chase:false};
   GC = c;
   const R = rnd(idx+11);
   const box = (x,y,hw,hh)=>c.boxes.push({x,y,hw,hh});
@@ -1814,6 +1881,29 @@ function buildCourse(idx){
     const rr = r||(2.4+R()*0.9);
     c.maws.push({x, y:clamp(y, g+8.0, c.ceiling-8.0), r:rr, reach:rr*4.6,
       pull:22+R()*8, spin:R()*6.28, ph:R()*6.28});
+  };
+  /* ---- ROUND 28 factories ----
+     siphon : a cold lantern-jelly. It is not lethal on contact — it LATCHES and
+              drinks the burner, which means you sink. The answer is offensive:
+              hold the burner on it (or vent) until it cooks, and it pays.
+     surge  : a stretch of canyon whose floor fills with a breathing lake of fire.
+              The safe lane is no longer a fixed thing; it rises and falls.        */
+  const siphon = (x,y,spd)=>{
+    const g = groundY(x);
+    const yy = clamp(y, g+7.5, c.ceiling-7.0);
+    c.siphons.push({x0:x, y0:yy, x:x, y:yy, st:0, t:0, hp:1, burn:0, spd:spd||(1.5+R()*1.1),
+      ph:R()*6.28, amp:3.0+R()*2.5, latch:0, dead:false, hum:0});
+  };
+  const surge = (x0,x1,per,amp,off)=>{
+    const mid = (x0+x1)*0.5;
+    // fairness: two lakes must never overlap — two breaths out of phase would
+    // stack into a step the player cannot read.
+    for(const s2 of c.surges) if(x0 < s2.x1+22 && x1 > s2.x0-22) return;
+    const g = groundY(mid);
+    const lo = g + 3.2, hi = Math.max(lo+3.0, c.ceiling - 8.5);
+    const a = Math.min(amp==null ? 7.5 : amp, hi-lo);
+    c.surges.push({x0, x1, lo, hi, amp:a, per:per||(8.0+R()*3.0), ph:(off==null? R()*20 : off),
+      y:lo, up:0, warn:0, said:false});
   };
 
   for(let i=0;i<c.len;i+=95) c.checkpoints.push(20+i);
@@ -2015,6 +2105,50 @@ function buildCourse(idx){
       emb(x+30, mid-4 - m.reach*0.5); emb(x+46, groundY(x+46)+8.0);
       if(R()<0.5) charm(x+56, mid+4, 'aegis');
     },
+    /* ---- ROUND 28 beats: THE SIPHON and THE SURGE ---- */
+    siphb(x,k){                                 // one siphon on the lane: learn to cook it
+      siphon(x+8, mid+(R()-0.5)*7, 1.4+k*0.9);
+      emb(x-8, groundY(x-8)+8.0); emb(x+20, mid+(R()-0.5)*9);
+      if(R()<0.5) hoop(x+34, clamp(mid, groundY(x)+6.5, c.ceiling-6), 3.2);
+    },
+    siphpair(x,k){                              // a high one and a low one: two fires to keep lit
+      siphon(x+6,  groundY(x)+11.0, 1.5+k*1.0);
+      siphon(x+28, c.ceiling-8.0,  1.6+k*1.0);
+      c.siphons[c.siphons.length-1].ph += 2.4;
+      emb(x+17, mid+(R()-0.5)*6);
+      if(R()<0.5) charm(x+40, mid, 'aegis');
+    },
+    siphmill(x,k){                              // a siphon under a windmill: burn, but mind the blades
+      siphon(x+8, mid+(R()-0.5)*5, 1.6+k*1.0);
+      rotor(x+26, 5.8+R()*1.2, 0.95+R()*0.5+k*0.4, R()<0.4?3:2);
+      hoop(x+40, groundY(x+40)+7.0, 3.1); emb(x+40, groundY(x+40)+7.0);
+      emb(x+18, groundY(x+18)+11.0);
+    },
+    siphreef(x,k){                              // a reef of three: the whole lane is eating
+      siphon(x+4,  mid+7,  1.7+k*1.1);
+      siphon(x+22, mid-6,  1.7+k*1.1);
+      siphon(x+40, mid+6,  1.8+k*1.1);
+      c.siphons[c.siphons.length-1].ph += 1.9;
+      emb(x+13, groundY(x+13)+8.0); emb(x+31, c.ceiling-7.5);
+      charm(x+52, mid, 'mends');
+    },
+    surgeb(x,k){                                // the lake rises under you: climb with it
+      surge(x-8, x+56, 8.5+R()*2.5, 7.0+k*2.5);
+      emb(x+10, c.ceiling-7.0); emb(x+28, c.ceiling-8.5);
+      if(R()<0.6) hoop(x+40, c.ceiling-8.0, 3.2);
+    },
+    surgegate(x,k){                             // a gate stranded above the flame line
+      surge(x-6, x+50, 9.0+R()*2.0, 6.4+k*2.6);
+      hoop(x+16, c.ceiling-8.5, 3.3); emb(x+16, c.ceiling-8.5);
+      emb(x+38, c.ceiling-9.5);
+      if(R()<0.5) charm(x+58, c.ceiling*0.7, R()<0.6?'aegis':'mends');
+    },
+    surgemill(x,k){                             // the lake AND the blades: nowhere to sit
+      surge(x-6, x+52, 8.0+R()*2.0, 6.8+k*2.4);
+      rotor(x+24, 5.6+R()*1.0, 1.0+R()*0.4+k*0.4, R()<0.4?3:2);
+      emb(x+24, c.ceiling-7.5); emb(x+44, c.ceiling-9.0);
+      if(k>0.5) siphon(x+34, c.ceiling-10.0, 1.7);
+    },
     run(x,k){                                   // the backdraft is closing: fly the high road
       c.chase = true;
       const hy = c.ceiling - 6.5;
@@ -2055,9 +2189,13 @@ function buildCourse(idx){
        once, over a longer canyon, with the backdraft hunting the last third.    */
     ['houndb','houndgate','arch','gate','spire','shelf','houndpair','sink','lift'],   // 20 HOUND RUN
     ['mawb','mawgate','mawspire','arch','gate','lift','twins','mawb','sink'],         // 21 THE MAW
-    ['huntmaw','houndpair','arcfield','crushmill','mawgate','houndrun','cinderarch','kiln','flock','wisp','run','gate'] // 22 THE HUNTED
+    ['huntmaw','houndpair','arcfield','crushmill','mawgate','houndrun','cinderarch','kiln','flock','wisp','run','gate'], // 22 THE HUNTED
+    /* ROUND 28 — the siphon canyons and the surge canyons, then the reckoning. */
+    ['siphb','siphb','siphpair','arch','gate','spire','shelf','siphmill','lift','sink'],   // 23 SIPHON REEF
+    ['surgeb','surgegate','arch','spire','gate','surgemill','shelf','twins','siphb'],      // 24 THE SURGE
+    ['huntmaw','siphreef','surgegate','crushmill','houndrun','mawspire','siphpair','surgeb','cinderarch','kiln','flock','wisp','run','gate'] // 25 THE RECKONING
   ];
-  const STEP = [30, 23, 22, 20, 19, 13, 17, 16, 18, 21, 17, 17, 18, 16, 14, 16, 15, 17, 19, 15, 18, 18, 16];
+  const STEP = [30, 23, 22, 20, 19, 13, 17, 16, 18, 21, 17, 17, 18, 16, 14, 16, 15, 17, 19, 15, 18, 18, 16, 17, 17, 15];
 
   if(idx===0){                                   // MEADOW DAWN — pure altitude control
     emb(24, mid-3); emb(38, mid+2); emb(52, mid-1);
@@ -2095,7 +2233,8 @@ function buildCourse(idx){
     for(let i=0;i<n;i++){
       const k = n<2 ? 1 : i/(n-1);
       // the opening beats are always gentle: a gate, then one lone floor rock
-      const kind = (i===0) ? 'gate' : (i===1) ? 'spire' : mix[(Math.floor(R()*mix.length)+i)%mix.length];
+      let kind = (i===0) ? 'gate' : (i===1) ? 'spire' : mix[(Math.floor(R()*mix.length)+i)%mix.length];
+      if(!beat[kind]) kind = 'gate';            // a typo in a MIX table must never throw
       beat[kind](x, k);
       x += step*(0.86+R()*0.30);
     }
@@ -2113,6 +2252,21 @@ function buildCourse(idx){
   if(idx===21){ maw(82, mid+3, 2.3); emb(82, mid+3 - 2.3*4.6*0.6); emb(82, mid+3 + 2.3*4.6*0.6); }
   // THE HUNTED: the real finale — the pack, the void, and the wall at the end
   if(idx===22){ c.chaseFrom = c.len*0.66; charm(c.len*0.30, mid+2, 'mends'); charm(c.len*0.56, mid-2, 'aegis'); }
+  /* ROUND 28 — the new canyons each open with ONE slow, generous specimen of their
+     own idea, well before the beat system starts, so the mechanic is readable
+     before it is ever dangerous. */
+  if(idx===23){                                  // SIPHON REEF — taught in the first 90 m
+    siphon(74, mid+4, 1.2); emb(62, groundY(62)+8.0); emb(96, mid+2);
+    charm(120, mid-2, 'aegis');
+  }
+  if(idx===24){                                  // THE SURGE — a slow, wide, obvious breath
+    surge(58, 170, 11.0, 6.0, 0.0);
+    emb(74, c.ceiling-8.0); emb(104, c.ceiling-9.0); emb(134, c.ceiling-8.0);
+    hoop(158, c.ceiling-8.5, 3.4); emb(158, c.ceiling-8.5);
+  }
+  // THE RECKONING: everything, and the wall hunting the last third
+  if(idx===25){ c.chaseFrom = c.len*0.62; charm(c.len*0.28, mid+2, 'mends'); charm(c.len*0.54, mid-2, 'aegis');
+    surge(c.len*0.36, c.len*0.36+96, 9.0, 7.0, 2.0); siphon(c.len*0.22, mid+3, 1.4); }
   // every canyon that rains also gets one aegis lantern in its first third
   if(c.rains.length && !c.charms.length) charm(c.len*0.30, mid, 'aegis');
 
@@ -2135,6 +2289,14 @@ function buildCourse(idx){
   // the goal is "gather most of what the canyon offered" — the count follows the layout
   c.need = clamp(Math.round(c.embers.length*0.72), 5, 16);
   c.embers = c.embers.slice(0, c.need);
+  /* ROUND 28 fairness: a lake that BREATHES must never swallow the reward. Every
+     collectible, gate and lantern inside a surge stretch is lifted above the
+     highest the flame line can reach, so the safe lane is always the reward lane. */
+  for(const sg of c.surges){
+    for(const e of c.embers) if(e.x > sg.x0-4 && e.x < sg.x1+4) e.y = Math.max(e.y, sg.hi - 2.0);
+    for(const h of c.hoops)  if(h.x > sg.x0-4 && h.x < sg.x1+4) h.y = Math.max(h.y, sg.hi - 1.6);
+    for(const ch of c.charms)if(ch.x > sg.x0-4 && ch.x < sg.x1+4) ch.y = Math.max(ch.y, sg.hi - 2.0);
+  }
   return c;
 }
 
@@ -2149,14 +2311,14 @@ function buildCourse(idx){
    Distance is legOffset + P.x, so the run really is endless.                    */
 const DRIFT_LEGS = ['the old vocabulary','amber columns','windmills and vents','carrion flocks',
   'kilns and dust devils','THE BACKDRAFT','cinder rain','THE ARC','THE CRUSH','cinder hounds',
-  'THE MAW','the hunted'];
+  'THE MAW','the siphon reef','THE SURGE','the reckoning'];
 function buildDriftCourse(legNo){
   legNo = legNo|0;
   const L = ENDLESS;
   const c = {idx:-1, len:L.len, speed:L.speed, ceiling:L.ceiling, par:0, need:0, theme:L.theme, amp:L.amp,
     endless:true, seed:41.3 + legNo*17.13, legNo, boxes:[], circles:[], zones:[], embers:[], storms:[],
     checkpoints:[], decor:[], geysers:[], rotors:[], hoops:[], wisps:[], crows:[], kilns:[], shots:[],
-    devils:[], charms:[], rains:[], arcs:[], crushes:[], hounds:[], maws:[], chase:false};
+    devils:[], charms:[], rains:[], arcs:[], crushes:[], hounds:[], maws:[], siphons:[], surges:[], chase:false};
   GC = c;
   const R = rnd(777 + legNo*911);
   const box = (x,y,hw,hh)=>c.boxes.push({x,y,hw,hh});
@@ -2200,6 +2362,14 @@ function buildDriftCourse(legNo){
   const maw = (x,y,r)=>{ const g=groundY(x); const rr=r||(2.4+R()*0.8);
     c.maws.push({x, y:clamp(y,g+8.0,c.ceiling-8.0), r:rr, reach:rr*4.6, pull:22+R()*8,
       spin:R()*6.28, ph:R()*6.28}); };
+  /* ROUND 28 — the siphons and the surge join the drift from the back legs on */
+  const siphon = (x,y,spd)=>{ const g=groundY(x); const yy=clamp(y,g+7.5,c.ceiling-7.0);
+    c.siphons.push({x0:x,y0:yy,x:x,y:yy,st:0,t:0,hp:1,burn:0,spd:spd||(1.5+R()*1.2),
+      ph:R()*6.28,amp:3.0+R()*2.5,latch:0,dead:false,hum:0}); };
+  const surge = (x0,x1,per,amp)=>{ const m=(x0+x1)*0.5, g=groundY(m);
+    const lo=g+3.2, hi=Math.max(lo+3.0, c.ceiling-8.5);
+    c.surges.push({x0,x1,lo,hi,amp:Math.min(amp==null?7.0:amp, hi-lo),per:per||(9.0+R()*3.0),
+      ph:R()*20, y:lo, up:0, warn:0, said:false}); };
   const mid = c.ceiling*0.5;
   for(let i=0;i<c.len;i+=88) c.checkpoints.push(20+i);
   emb(22, mid); emb(36, mid+3);
@@ -2227,8 +2397,11 @@ function buildDriftCourse(legNo){
     ['cinderarch','kilngate','flock','vent','twins','mill'],
     ['arcw','kilngate','cinderarch','devilb','mill','houndb'],
     ['crushb','arcgate','kiln','storm','vent','mawb','houndb'],
-    ['arcfield','crushmill','cinders','kilngate','devilb','arcgate','houndpair','maub'],
-    ['huntmaw','houndrun','mawspire','arcfield','crushmill','houndpair','maugate']
+    ['arcfield','crushmill','cinders','kilngate','devilb','arcgate','houndpair','mawb'],
+    ['huntmaw','houndrun','mawspire','arcfield','crushmill','houndpair','maugate','siphb'],
+    ['siphpair','surgeb','surgemill','siphreef','surgegate','crushmill','houndrun','mawspire'],
+    ['surgegate','siphreef','huntmaw','surgemill','surgeb','houndpair','maugate','arcfield'],
+    ['siphreef','surgeb','huntmaw','surgegate','crushmill','siphpair','maugate','arcfield']
   ];
   const LEGLEN = 190;
   let leg = 0;
@@ -2286,6 +2459,19 @@ function buildDriftCourse(legNo){
       emb(x+12, mid+6.0); }
     else if(kind==='huntmaw'){ hound(x+5, mid+7, 16.5+k*4.0); maw(x+26, mid-4, 2.5);
       emb(x+34, groundY(x+34)+8.0); }
+    else if(kind==='mawb'){ maw(x+10, mid+(R()-0.5)*7, 2.5+k*0.8); }
+    /* ROUND 28 — siphons and the breathing lake in the drift */
+    else if(kind==='siphb'){ siphon(x+8, mid+(R()-0.5)*8, 1.5+k*1.2); emb(x+20, mid+(R()-0.5)*9); }
+    else if(kind==='siphpair'){ siphon(x+6, groundY(x)+11.0, 1.6+k*1.0); siphon(x+26, c.ceiling-8.0, 1.7+k*1.0);
+      emb(x+16, mid+(R()-0.5)*6); }
+    else if(kind==='siphreef'){ siphon(x+5, mid+6, 1.8+k*1.1); siphon(x+22, mid-5, 1.8+k*1.1);
+      siphon(x+38, mid+6, 1.9+k*1.1); emb(x+14, groundY(x+14)+8.0); }
+    else if(kind==='surgemill'){ surge(x-6, x+48, 8.5+R()*2.0, 6.8+k*2.2);
+      rotor(x+22, 5.8, 1.0+k*0.4, 2); emb(x+22, c.ceiling-7.5); }
+    else if(kind==='surgeb'){ surge(x-6, x+46, 9.0+R()*2.0, 6.4+k*2.4);
+      emb(x+12, c.ceiling-8.0); emb(x+32, c.ceiling-9.0); }
+    else if(kind==='surgegate'){ surge(x-6, x+44, 9.0+R()*2.0, 6.2+k*2.4);
+      hoop(x+14, c.ceiling-8.5, 3.3); emb(x+14, c.ceiling-8.5); }
     x += step*(0.85+R()*0.32);
   }
   // the drift gets a lantern every 300 m and the backdraft wakes at 620 m
@@ -2295,6 +2481,10 @@ function buildDriftCourse(legNo){
   c.embers.sort((a,b)=>a.x-b.x);
   c.embers.forEach(e=>{ e.y = clamp(e.y, 7.5, c.ceiling-4.5); });
   c.need = clamp(Math.round(c.embers.length*0.55), 10, 999);   // a soft bonus target, not a gate
+  for(const sg of c.surges){                                   // ROUND 28: never bury the reward
+    for(const e of c.embers) if(e.x > sg.x0-4 && e.x < sg.x1+4) e.y = Math.max(e.y, sg.hi - 2.0);
+    for(const h of c.hoops)  if(h.x > sg.x0-4 && h.x < sg.x1+4) h.y = Math.max(h.y, sg.hi - 1.6);
+  }
   return c;
 }
 
@@ -3705,6 +3895,96 @@ function buildWorld(idx, ext){
     });
   }
 
+  /* =============== ROUND 28: THE LANTERN SIPHON ===============
+     A cold paper jelly with a lantern in its belly. Everything about it says
+     "this thing drinks": a pale cyan bell, six trailing ribbons, no teeth at all.
+     It is the only hazard in the game you FIGHT rather than dodge.            */
+  if(course.siphons.length){
+    course.siphons.forEach(sp=>{
+      const g = new THREE.Group(); g.position.set(sp.x, sp.y, 0); g.scale.setScalar(SP_S);
+      const bellGeo = new THREE.SphereGeometry(1.30, 16, 11, 0, 6.283, 0, Math.PI*0.60);
+      const bellMat = new THREE.MeshStandardMaterial({color:0x1b3f4a, roughness:0.72, metalness:0.1,
+        side:THREE.DoubleSide, flatShading:true, emissive:0x12808f, emissiveIntensity:0.70});
+      const bell = new THREE.Mesh(bellGeo, bellMat);
+      bell.scale.set(1, 0.90, 1); bell.castShadow = true; g.add(bell);
+      const bol = new THREE.Mesh(bellGeo, outlineMaterial(0.085));
+      bol.scale.set(1.05, 0.95, 1.05); g.add(bol);
+      // the lantern it is stealing light for
+      const coreMat = new THREE.MeshBasicMaterial({color:0xbdf6ff});
+      const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.50, 1), coreMat);
+      core.position.y = 0.22; g.add(core);
+      const coreGlow = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4),
+        new THREE.MeshBasicMaterial({map:TEX.puff, color:0x6fe8ff, transparent:true, opacity:0.30,
+          blending:THREE.AdditiveBlending, depthWrite:false}));
+      coreGlow.position.z = -1.2; coreGlow.renderOrder = 1; g.add(coreGlow);
+      // the ribs of the bell: a paper-cut cage
+      const ribMat = new THREE.MeshBasicMaterial({color:0x0d2830});
+      for(let i=0;i<3;i++){
+        const rb = new THREE.Mesh(new THREE.TorusGeometry(1.24 - i*0.10, 0.045, 5, 20), ribMat);
+        rb.rotation.x = Math.PI*0.5; rb.position.y = 0.16 - i*0.44; g.add(rb);
+      }
+      // six ribbons: thin tapered cones, animated in the tick
+      const teth = [];
+      const tethMat = new THREE.MeshStandardMaterial({color:0x123642, roughness:0.9, flatShading:true,
+        emissive:0x0a5560, emissiveIntensity:0.5, side:THREE.DoubleSide});
+      for(let i=0;i<6;i++){
+        const a = i/6*6.283;
+        const t = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.012, 2.5, 4, 1, true), tethMat);
+        t.position.set(Math.cos(a)*0.78, -1.25, Math.sin(a)*0.78);
+        teth.push(t); g.add(t);
+      }
+      // the mouth under the bell — the thing that latches on
+      const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.13, 6, 16),
+        new THREE.MeshStandardMaterial({color:0x08222a, roughness:1, emissive:0x39d8ff, emissiveIntensity:0.5}));
+      mouth.rotation.x = Math.PI*0.5; mouth.position.y = -0.66; g.add(mouth);
+      const lgt = new THREE.PointLight(0x5fe0ff, 14, 26, 2); g.add(lgt);
+      // the drain beam: drawn from the siphon to the envelope while it feeds
+      const beam = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({map:TEX.puff, color:0x8ff0ff, transparent:true, opacity:0,
+          blending:THREE.AdditiveBlending, depthWrite:false}));
+      beam.position.z = 0.5; beam.renderOrder = 6; world.add(beam);
+      world.add(g);
+      sp.mesh = {grp:g, bell, bol, core, coreMat, coreGlow, teth, mouth, lgt, beam};
+    });
+  }
+
+  /* =============== ROUND 28: THE SURGE ===============
+     A lake of fire that fills the low canyon on a slow breath. It is built as a
+     scrolling fire wall whose SURFACE is the thing that moves, a bright crest
+     line, a heat haze over it and one light that lifts the whole canyon.       */
+  if(course.surges.length){
+    course.surges.forEach(sg=>{
+      const g = new THREE.Group();
+      const w = sg.x1 - sg.x0 + 14;
+      const cx = (sg.x0 + sg.x1)*0.5;
+      const fwt = surgeBodyTexture(); fwt.wrapS = THREE.RepeatWrapping; fwt.wrapT = THREE.ClampToEdgeWrapping;
+      fwt.repeat.set(Math.max(2, Math.round(w/22)), 1);
+      const cwt = surgeCrestTexture(); cwt.wrapS = THREE.RepeatWrapping;
+      cwt.repeat.set(Math.max(3, Math.round(w/9)), 1);
+      // the dark under-body first: so the lake reads as MASS, not as a decal
+      const mass = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({color:0x1c0704, transparent:true, opacity:0.80, depthWrite:false}));
+      mass.position.z = -0.3; mass.renderOrder = 3; g.add(mass);
+      const body = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({map:fwt, transparent:true, opacity:0.96, depthWrite:false, fog:false}));
+      body.renderOrder = 4; g.add(body);
+      // the crest: a row of tongues licking up off the flame line
+      const crest = new THREE.Mesh(new THREE.PlaneGeometry(w, 3.4),
+        new THREE.MeshBasicMaterial({map:cwt, transparent:true, opacity:0.95,
+          blending:THREE.AdditiveBlending, depthWrite:false, fog:false}));
+      crest.position.z = 0.4; crest.renderOrder = 5; g.add(crest);
+      const line = null;
+      const haze = new THREE.Mesh(new THREE.PlaneGeometry(w, 7),
+        new THREE.MeshBasicMaterial({map:TEX.puff, color:0xff7a2c, transparent:true, opacity:0.22,
+          blending:THREE.AdditiveBlending, depthWrite:false, fog:false}));
+      haze.position.z = 1.2; haze.renderOrder = 7; g.add(haze);
+      const lgt = new THREE.PointLight(0xff6a1c, 0, 70, 2); g.add(lgt);
+      g.position.x = cx; g.position.y = 0; g.visible = false;
+      world.add(g);
+      sg.mesh = {grp:g, body, mass, crest, line, haze, lgt, w, cx, tex:fwt, ctex:cwt};
+    });
+  }
+
   /* ---- embers ---- */
   const eGeo = new THREE.OctahedronGeometry(0.72, 0);
   // ROUND 17: flat-shaded facets and a hotter core. The smooth-shaded octahedron
@@ -4310,11 +4590,18 @@ function startLevel(i, endless){
   /* ---- round 14 trackers that the bounties read ---- */
   P.nearMisses = 0; P.maxCombo = 0; P.hits = 0; P.minGap = null; P.charmsGot = 0; P.rainHits = 0;
   P.skim = 0; P.wallT = 0; P.houndsDodged = 0; P.mawT = 0;
+  /* ROUND 28 trackers */
+  P.siphonsBurned = 0; P.surgeHits = 0;
   resetBounty(course);
   BOUNTY_OF[levelIdx] = bounty.map(o=>o.short);
   /* ---- round 13 state ---- */
   P.shield = 0; P.wallX = -60;
-  course.chaseSaid = false; course.rainSaid = false;
+  course.chaseSaid = false; course.rainSaid = false; course.siphSaid = false;
+  /* ROUND 28 — every siphon is alive again and every lake is calm on a new leg */
+  for(const sp of (course.siphons||[])){ sp.st = 0; sp.hp = 1; sp.burn = 0; sp.latch = 0; sp.dead = false;
+    sp.t = 0; sp.x = sp.x0; sp.y = sp.y0;
+    if(sp.mesh){ sp.mesh.grp.visible = true; sp.mesh.grp.scale.setScalar(SP_S); sp.mesh.beam.material.opacity = 0; } }
+  for(const sg of (course.surges||[])){ sg.y = sg.lo; sg.said = false; if(sg.mesh) sg.mesh.grp.visible = false; }
   for(const ch of course.charms){ ch.taken = false; if(ch.mesh) ch.mesh.grp.visible = true; }
   if(course.cinders) for(const s of course.cinders) s.life = 0;
   if(course.pools) for(const p of course.pools) p.life = 0;
@@ -4352,6 +4639,12 @@ function startLevel(i, endless){
     setTimeout(()=>{ if(state==='play' && levelIdx===20) toast('WHEN A HOUND GLOWS — CLIMB OR DROP', '#ffb04c'); }, 2200);
   if(levelIdx === 21 && mode!=='drift')
     setTimeout(()=>{ if(state==='play' && levelIdx===21) toast('THE MAW PULLS — BURN TO FIGHT IT', '#c8a8ff'); }, 2200);
+  /* ROUND 28 — the two new ideas get the same teaching line the hound and the maw
+     got, because a drain you did not understand is indistinguishable from a bug. */
+  if(levelIdx === 23 && mode!=='drift')
+    setTimeout(()=>{ if(state==='play' && levelIdx===23) toast('A SIPHON LATCHES — HOLD SPACE ON IT TO COOK IT', '#8ff0ff'); }, 2200);
+  if(levelIdx === 24 && mode!=='drift')
+    setTimeout(()=>{ if(state==='play' && levelIdx===24) toast('THE FLOOR IS A BREATHING LAKE — RIDE ABOVE IT', '#ffb04c'); }, 2200);
   if(levelIdx === 0 && mode!=='drift')
     setTimeout(()=>{ if(state==='play' && levelIdx===0) toast('THREE BOUNTIES  ·  BANK THEM ALL FOR 3 STARS', '#8ff0d8'); }, 3600);
   // the control strip is a crutch: show it for the first seconds, then get out of
@@ -4491,28 +4784,39 @@ const OBJ = {
   rainfree: {lbl:'NEVER TOUCH A FIRE POOL', short:'CINDERLESS',hud:'CINDER-FREE',  bonus:640},
   // ROUND 23: canyons that carry HOUNDS ask you to slip past the pack unhit
   hunter:   {lbl:'SLIP PAST THREE HOUNDS',  short:'HOUND',     hud:'HOUNDS DODGED',bonus:700, goal:3},
+  /* ROUND 28: canyons with SIPHONS ask you to cook them instead of fleeing them,
+     and canyons with a SURGE ask you to never let the flame line touch you. */
+  scorch:   {lbl:'SCORCH THREE SIPHONS',    short:'SCORCH',    hud:'SIPHONS COOKED',bonus:720, goal:3},
+  surgefree:{lbl:'NEVER TOUCH THE FLAME LINE', short:'SURGE-FREE', hud:'FLAME-FREE', bonus:660},
 };
 let bounty = [];
 function bountyFor(i, c){
   const hasGates = c.hoops.length>0, hasCharm = c.charms.length>0, chase = !!(c.chase||c.chaseFrom);
   const out = ['embers'];
   const hasHounds = !!(c.hounds && c.hounds.length >= 3);
+  /* ROUND 28 — a canyon full of siphons asks you to cook them; a canyon with a
+     lake of fire in it asks you to never let the flame line touch the envelope. */
+  const hasSiphons = !!(c.siphons && c.siphons.length >= 3);
+  const hasSurge = !!(c.surges && c.surges.length);
   // the second bounty is about what this canyon actually contains. A backdraft canyon
   // ALWAYS asks for the firebreak — the wall is the point of the level.
   if(chase){ out.push('firebreak'); out.push(hasGates ? 'gates' : 'flawless'); }
   else if(hasHounds){ out.push('hunter'); out.push(hasGates ? 'gates' : 'flawless'); }
+  else if(hasSurge){ out.push('surgefree'); out.push(hasGates ? 'gates' : 'flawless'); }
   else {
     out.push(hasGates ? 'gates' : 'flawless');
     if(c.rains && c.rains.length) out.push('rainfree');
   }
+  if(hasSiphons && !out.includes('scorch')) out[out.length-1] = 'scorch';
   // the third rotates so no two neighbouring canyons ask for the same discipline
   const rot = [
-    ['skim','hunter','chain','flawless','lanterns'],
-    ['chain','hunter','flawless','skim','lanterns'],
-    ['flawless','hunter','lanterns','chain','skim']][i%3];
+    ['skim','hunter','scorch','chain','flawless','lanterns'],
+    ['chain','hunter','scorch','flawless','skim','lanterns'],
+    ['flawless','hunter','scorch','lanterns','chain','skim']][i%3];
   for(const k of rot){
     if(k==='lanterns' && !hasCharm) continue;
     if(k==='hunter' && !hasHounds) continue;
+    if(k==='scorch' && !hasSiphons) continue;
     if(out.includes(k)) continue;
     out.push(k); break;
   }
@@ -4545,13 +4849,14 @@ function resetBounty(c){
   }
   syncBounty();
 }
-const FAIL_ONLY = {flawless:1, firebreak:1, rainfree:1};
+const FAIL_ONLY = {flawless:1, firebreak:1, rainfree:1, surgefree:1};
 function bountyDone(o, c){
   switch(o.k){
     case 'embers':   return P.emb >= (o.goal || c.need);
     case 'gates':    return c.hoops.length>0 && (P.gates||0) >= c.hoops.length;
     case 'skim':     return (P.nearMisses||0) >= o.goal;
     case 'hunter':   return (P.houndsDodged||0) >= o.goal;
+    case 'scorch':   return (P.siphonsBurned||0) >= o.goal;
     case 'chain':    return (P.maxCombo||0) >= o.goal;
     case 'lanterns': return c.charms.length>0 && (P.charmsGot||0) >= c.charms.length;
     case 'pace':     return time <= LEVELS[levelIdx].par;
@@ -4563,6 +4868,7 @@ function bountyLost(o, c){
     case 'flawless': return (P.hits||0) > 0;
     case 'firebreak':return !!((c.chase||c.chaseFrom) && (P.wallT||0) > 4 && (P.minGap!=null) && P.minGap < o.goal);
     case 'rainfree': return (P.rainHits||0) > 0;
+    case 'surgefree':return (P.surgeHits||0) > 0;
     default:         return false;
   }
 }
@@ -4572,11 +4878,13 @@ function bountyText(o, c){
     case 'gates':    return (P.gates||0)+'/'+c.hoops.length;
     case 'skim':     return (P.nearMisses||0)+'/'+o.goal;
     case 'hunter':   return (P.houndsDodged||0)+'/'+o.goal;
+    case 'scorch':   return (P.siphonsBurned||0)+'/'+o.goal;
     case 'chain':    return 'x'+(P.maxCombo||0);
     case 'lanterns': return (P.charmsGot||0)+'/'+c.charms.length;
     case 'firebreak':return P.minGap!=null ? Math.max(0,Math.round(P.minGap))+'m' : '—';
     case 'pace':     return time.toFixed(0)+'/'+LEVELS[levelIdx].par;
     case 'flawless': return P.hits>0 ? 'LOST' : 'SAFE';
+    case 'surgefree':return P.surgeHits>0 ? 'LOST' : 'CLEAN';
     default:         return P.rainHits>0 ? 'LOST' : 'CLEAN';
   }
 }
@@ -4972,7 +5280,7 @@ function updateStreaks(dt, c, on){
 const HIT_NAME = {STONE:'STONE', GROUND:'THE VALLEY FLOOR', CROWS:'THE CROWS', FIREBALL:'A KILN FIREBALL',
   BLADE:'A MILL BLADE', FIRE:'A FIRE GEYSER', WISP:'A WISP', DEVIL:'A DUST DEVIL', CEILING:'THE CLOUD DECK',
   CINDER:'A FALLING CINDER', FIREPOOL:'THE BURNING FLOOR', BACKDRAFT:'THE BACKDRAFT',
-  ARC:'A SWEEPING ARC', CRUSH:'A FALLING MONOLITH'};
+  ARC:'A SWEEPING ARC', CRUSH:'A FALLING MONOLITH', 'A FIRE SURGE':'THE FIRE SURGE'};
 function crash(cause){
   if(P.inv>0 || state!=='play' || P.popping) return;
   /* ---- ROUND 13: the aegis lantern eats the hit instead of a heart ---- */
@@ -4998,6 +5306,7 @@ function crash(cause){
   }
   P.hearts--; P.hits = (P.hits||0) + 1;
   if(cause==='FIREPOOL') P.rainHits = (P.rainHits||0) + 1;
+  if(cause==='A FIRE SURGE') P.surgeHits = (P.surgeHits||0) + 1;
   P.lastHit = HIT_NAME[cause] || HIT_NAME.STONE;
   toast(P.lastHit + (P.hearts>0 ? '  ·  '+P.hearts+' LEFT' : ''), '#ff9b8a');
   AU.crash(); addShake(1.5); hitStopNow(0.13);
@@ -5494,6 +5803,7 @@ function update(dt){
   cinderTick(dt, t, playing && !P.popping);
   backdraftTick(dt, t, playing && !P.popping);
   hunterTick(dt, t, playing && !P.popping);
+  reefTick(dt, t, playing && !P.popping);
   // beacon pulse
   const bc = c.beacon;
   bc.ring.rotation.z += dt*0.5;
@@ -6361,6 +6671,196 @@ function hunterTick(dt, t, live){
   }
 }
 
+/* ================= ROUND 28: THE SIPHON AND THE SURGE =================
+   SIPHON — a cold lantern-jelly that LATCHES onto the envelope and drinks the
+     burner. It never kills you directly; it takes away the one thing that keeps
+     you alive. The counter-play is new to the game: FIRE AS A WEAPON. Hold the
+     burner on it (or VENT to shake it loose) and it cooks and pays.
+   SURGE  — a lake of fire that BREATHES through a stretch of the canyon. For the
+     first time the corridor is not fixed: the safe lane climbs and falls while
+     you fly it, so the level asks you to read a rhythm, not a shape.            */
+const SP_S = 1.5;          // ROUND 28: the siphon is built at 1:1 and flown at 1.5x —
+                           // a 2.6-unit jelly is a smudge against a dark canyon wall.
+function reefTick(dt, t, live){
+  const c = course; if(!c) return;
+  const burnerOn = P.lift > 0.05;
+  const venting = !!(keys.KeyS || keys.ArrowDown || (AUTO.on && AUTO.want===-1));
+  /* ---- SIPHONS ---- */
+  if(c.siphons.length && c.siphons[0].mesh){
+    for(const sp of c.siphons){
+      const m = sp.mesh;
+      if(sp.dead){ m.grp.visible = false; m.beam.material.opacity = 0; continue; }
+      const dx = P.x - sp.x, dy = P.y - sp.y;
+      const dist = Math.hypot(dx, dy);
+      if(sp.st === 0){                                          // ROAM — it drifts and watches
+        sp.y = sp.y0 + Math.sin(t*sp.spd*0.7 + sp.ph)*sp.amp;
+        sp.x = sp.x0 + Math.sin(t*0.42 + sp.ph)*3.2;
+        if(live && dist < 40){
+          // it homes on your altitude, slowly, and creeps toward you
+          sp.y0 += clamp(P.y - sp.y0, -1, 1) * dt * 1.5;
+          sp.y0 = clamp(sp.y0, groundY(sp.x0)+7.5, c.ceiling-7.0);
+          sp.x0 += clamp(P.x - sp.x0, -1, 1) * dt * sp.spd * 0.55;
+          sp.x0 = clamp(sp.x0, sp.x0 - dt*3.0, sp.x0 + dt*3.0);
+          sp.hum = (sp.hum||0) - dt;
+          if(sp.hum <= 0 && Math.abs(sp.x - camX) < 52){ sp.hum = 1.6 + Math.random()*1.4; AU.hum(); }
+        }
+        if(live && dist < 3.4 && !P.popping){
+          sp.st = 1; sp.t = 0; sp.latch = 0;
+          if(!c.siphSaid){ c.siphSaid = true; toast('A SIPHON IS DRINKING YOUR FIRE  ·  BURN IT', '#8ff0ff'); }
+          AU.tone(520, 0.34, 'sine', 0.10, 190); AU.noise(0.3, 0.14, 1600, 'bandpass');
+          addShake(0.2);
+          ring(sp.x, sp.y, '#8ff0ff', 0.4, 3.4, 0.4);
+        }
+      } else if(sp.st === 1){                                   // LATCHED — it is drinking
+        sp.t += dt; sp.latch += dt;
+        sp.x += (P.x - sp.x) * Math.min(1, dt*9.0);
+        sp.y += (P.y + 4.2 - sp.y) * Math.min(1, dt*9.0);
+        // the drink: heat out of the envelope, lift into nothing
+        P.heat = Math.max(0, P.heat - dt*0.52);
+        P.vy -= dt*5.2;
+        if(P.heat < 0.12) P.cold = true;
+        // the counter-play: hold the flame on it, or vent to shake it off
+        const cook = (burnerOn ? dt*0.92 : 0) + (venting ? dt*1.7 : 0);
+        sp.burn += cook;
+        if(cook > 0 && Math.random() < 0.9)
+          burst(pAdd, sp.x+(Math.random()-0.5)*1.6, sp.y-1.2, (Math.random()-0.5), 2,
+            {cols:['#bdf6ff','#8ff0ff','#ffffff'], spd:3.4, size:0.5, life:0.45, dir:Math.PI*0.5, spread:1.6, drag:1.6, rad:0.6});
+        if(burnerOn || venting){
+          m.lgt.color.setHex(0xffffff);
+          if(Math.random() < 0.5) addShake(0.05);
+        }
+        // the drain beam
+        const bx = (sp.x + P.x)*0.5, by = (sp.y + P.y)*0.5;
+        m.beam.position.set(bx, by, 0.5);
+        m.beam.scale.set(dist + 1.2, 0.9 + Math.sin(t*14)*0.16, 1);
+        m.beam.rotation.z = Math.atan2(P.y - sp.y, P.x - sp.x);
+        m.beam.material.opacity = 0.52 + Math.sin(t*18)*0.14;
+        m.beam.scale.y = 1.3 + Math.sin(t*14)*0.24;
+        // the cooking progress, told by the lantern swelling in its belly
+        m.coreGlow.scale.setScalar(1 + sp.burn*1.8);
+        m.lgt.intensity = 20 + sp.burn*120;
+        // it swells as it drinks
+        const sw = SP_S * (1 + Math.min(0.85, sp.latch*0.14));
+        m.grp.scale.setScalar(sw);
+        m.coreMat.color.setRGB(0.55 + Math.min(0.45, sp.burn), 0.96 - sp.burn*0.30, 1.0 - sp.burn*0.62);
+        if(sp.burn >= 1){                                       // ---- SCORCHED ----
+          sp.st = 3; sp.t = 0;
+          P.siphonsBurned = (P.siphonsBurned||0) + 1;
+          P.comboT = Math.max(P.comboT, 2.6);
+          const pay = 240 + Math.min(300, (P.combo||0)*36);
+          addScore(pay);
+          P.heat = Math.min(1, P.heat + 0.34);                  // it gives some of it back
+          P.vy += 3.0;
+          floatText('SCORCHED  +'+pay, P.x, P.y+3.0, '#8ff0ff');
+          ring(sp.x, sp.y, '#bdf6ff', 0.5, 5.4, 0.45);
+          ring(P.x, P.y, '#8ff0ff', 0.6, 4.2, 0.42);
+          burst(pAdd, sp.x, sp.y, 0, 40, {cols:['#bdf6ff','#8ff0ff','#ffffff','#4fd0ff'], spd:9, size:0.55, life:0.8, grav:-2, drag:1.4, rad:1.2});
+          burst(pSoft, sp.x, sp.y, 0, 8, {cols:['#123642','#0d2830'], spd:4, size:1.3, life:0.9, drag:1.4, rad:0.9});
+          AU.tone(1320, 0.16, 'triangle', 0.15, 1980); AU.tone(880, 0.30, 'sine', 0.09, 1320);
+          AU.noise(0.30, 0.16, 2400, 'bandpass');
+          hitStopNow(0.06); addShake(0.34); flashScreen(0.16); syncHUD();
+        } else if(sp.latch > 9.5){                              // fairness: it lets go
+          sp.st = 3; sp.t = 0;
+          toast('THE SIPHON LET GO', '#c8e8f0');
+        }
+      } else {                                                  // GONE — it recoils and vanishes
+        sp.t += dt;
+        sp.y += dt*7.0; sp.x -= dt*3.0;
+        const k = clamp(1 - sp.t/1.1, 0, 1);
+        m.grp.scale.setScalar(SP_S*k*1.2);
+        m.grp.rotation.z += dt*3.0;
+        m.beam.material.opacity = Math.max(0, m.beam.material.opacity - dt*2);
+        if(sp.t > 1.1){ sp.dead = true; m.grp.visible = false; }
+      }
+      /* ---- pose ---- */
+      const drink = sp.st === 1 ? 1 : 0;
+      m.bell.scale.set(1 + drink*0.10, 0.90 + Math.sin(t*2.2+sp.ph)*0.03, 1 + drink*0.10);
+      m.core.rotation.y += dt*(1.2 + drink*4);
+      m.core.scale.setScalar(1 + Math.sin(t*(5+drink*10)+sp.ph)*0.10 + drink*0.20);
+      m.coreGlow.material.opacity = 0.24 + drink*0.34 + Math.sin(t*3+sp.ph)*0.04;
+      m.lgt.intensity = 12 + drink*40 + Math.sin(t*4+sp.ph)*4;
+      m.mouth.material.emissiveIntensity = 0.4 + drink*1.4 + Math.sin(t*9)*0.12;
+      for(let i=0;i<m.teth.length;i++){
+        const th = m.teth[i], ph = sp.ph + i*1.05;
+        th.rotation.z = Math.sin(t*(2.0+drink*5.0) + ph)*0.30;
+        th.rotation.x = Math.cos(t*(1.7+drink*4.0) + ph)*0.26;
+        th.scale.y = 1 + drink*0.35 + Math.sin(t*3+ph)*0.08;
+      }
+      if(sp.st !== 1){ m.beam.material.opacity = Math.max(0, m.beam.material.opacity - dt*3); }
+      m.grp.visible = Math.abs(sp.x - camX) < 96;
+      // while it is latched it sits ON the envelope, in front of it, so the drain
+      // reads as "it is on my balloon" and not "it is behind my balloon"
+      m.grp.position.set(sp.x, sp.y, sp.st === 1 ? 2.6 : 0);
+      m.grp.rotation.z = Math.sin(t*1.3 + sp.ph)*0.09;
+      // cold mist trailing off it
+      if(m.grp.visible && Math.random() < 0.45)
+        burst(pSoft, sp.x+(Math.random()-0.5)*2.0, sp.y-1.6-Math.random(), (Math.random()-0.5)*1.2, 1,
+          {cols:['#123642','#1b4a58'], spd:1.2, size:0.9, life:0.9, drag:1.2, rad:0.6, depth:1});
+    }
+  }
+  /* ---- SURGES ---- */
+  if(c.surges.length && c.surges[0].mesh){
+    for(const sg of c.surges){
+      const m = sg.mesh;
+      const u = ((t + sg.ph) % sg.per) / sg.per;
+      const wave = 0.5 - 0.5*Math.cos(u*6.283);                  // 0 = empty, 1 = full
+      const prev = sg.y;
+      sg.y = sg.lo + sg.amp*wave;
+      const rising = sg.y > prev;
+      const onScreen = Math.abs(m.cx - camX) < 140;
+      sg.mesh.grp.visible = onScreen;
+      if(!onScreen) continue;
+      const bot = sg.lo - 15;
+      const h = Math.max(0.4, sg.y - bot);
+      m.body.position.set(0, bot + h*0.5, 0); m.body.scale.set(m.w, h, 1);
+      m.mass.position.set(0, bot + h*0.5, -0.4); m.mass.scale.set(m.w*0.99, h, 1);
+      m.crest.position.set(0, sg.y + 1.1, 0.4);
+      m.crest.scale.y = 0.55 + wave*0.40 + Math.sin(t*4.3)*0.05;
+      m.haze.position.set(0, sg.y + 2.8, 1.0);
+      m.ctex.offset.x = (m.ctex.offset.x - dt*0.06 + 1) % 1;
+      m.tex.offset.x = Math.sin(t*0.5)*0.03;
+      const flick = 0.92 + Math.sin(t*11)*0.05 + Math.sin(t*23)*0.03;
+      m.body.material.opacity = (0.86 + wave*0.14)*flick;
+      m.crest.material.opacity = (0.34 + wave*0.30)*flick;
+      m.haze.material.opacity = 0.05 + wave*0.11;
+      m.haze.scale.x = 1 + Math.sin(t*1.7)*0.03;
+      m.lgt.intensity = (8 + wave*62) * clamp(1 - Math.abs(P.x-m.cx)/160, 0, 1);
+      m.lgt.position.set(m.cx - P.x*0 , sg.y + 2.0, 3.0);
+      // sparks boiling off the surface, and smoke over the lake
+      if(Math.random() < 0.9){
+        const px = m.cx + (Math.random()-0.5)*m.w*0.9;
+        burst(pAdd, px, sg.y + Math.random()*1.2, (Math.random()-0.5)*3, 1,
+          {cols:['#ffd257','#ff8a3c','#fff0c0'], spd:4.5, size:0.55, life:0.85, vy:3.2, grav:1.6, drag:1.1, rad:0.6, depth:2});
+        if(Math.random() < 0.25)
+          burst(pSoft, px, sg.y + 1.6, (Math.random()-0.5)*4, 1,
+            {cols:['#3a1a10','#5a2c18'], spd:2.2, size:2.2, life:1.8, vy:3.4, drag:0.7, rad:1.6, depth:2});
+      }
+      if(live){
+        // the surface itself, plus the heat just above it, is lethal
+        if(P.x > sg.x0 - 2 && P.x < sg.x1 + 2){
+          if(P.y - 2.7 < sg.y){
+            burst(pAdd, P.x, P.y, 0, 26, {cols:['#ffd257','#ff6a2c','#fff0cc'], spd:9, size:0.7, life:0.6, drag:1.3, rad:1.4});
+            crash('A FIRE SURGE');
+          } else if(P.y - 4.4 < sg.y){
+            // brushing the crest: a near miss that pays, if you survive it
+            sg.warnT = (sg.warnT||0) - dt;
+            if(sg.warnT <= 0){
+              sg.warnT = 0.7;
+              P.nearMisses = (P.nearMisses||0) + 1;
+              P.comboT = Math.max(P.comboT, 1.9);
+              const pay = 40 + Math.min(16, P.combo)*9;
+              addScore(pay);
+              floatText('ON THE FLAME LINE  +'+pay, P.x, P.y+2.6, '#ffb04c');
+              AU.tone(760, 0.09, 'sine', 0.05, 1140);
+              if(!sg.said){ sg.said = true; toast('THE FLAME LINE IS BARELY BELOW YOU', '#ffb04c'); }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 function backdraftTick(dt, t, live){
   const c = course; if(!c || !c.wall) return;
   const active = c.chase || (c.chaseFrom && P.x > c.chaseFrom);
@@ -6649,7 +7149,7 @@ function renderLevels(){
   const total = totalStars();
   const cl = $('canlbl'); if(cl) cl.textContent = 'THE ' + ['ZERO','ONE','TWO','THREE','FOUR','FIVE','SIX','SEVEN','EIGHT','NINE','TEN',
     'ELEVEN','TWELVE','THIRTEEN','FOURTEEN','FIFTEEN','SIXTEEN','SEVENTEEN','EIGHTEEN','NINETEEN','TWENTY',
-    'TWENTY-ONE','TWENTY-TWO','TWENTY-THREE','TWENTY-FOUR','TWENTY-FIVE'][LEVELS.length] + ' CANYONS';
+    'TWENTY-ONE','TWENTY-TWO','TWENTY-THREE','TWENTY-FOUR','TWENTY-FIVE','TWENTY-SIX','TWENTY-SEVEN'][LEVELS.length] + ' CANYONS';
   $('lvtot').innerHTML ='<span>STARS <b>'+total+' / '+(LEVELS.length*3)+'</b></span>'+
     '<span>SKINS <b>'+SKINS.filter(s=>total>=s.need).length+' / '+SKINS.length+'</b></span>';
   LEVELS.forEach((L,i)=>{
@@ -6716,7 +7216,17 @@ $('bplay').onclick = ()=>{ AU.init(); AU.resume();
   if(save.stars[i] && i<LEVELS.length-1) i = (save.stars[i]<3)? i : Math.min(i+1, LEVELS.length-1);
   startLevel(i); };
 $('bdrift').onclick = ()=>{ AU.init(); AU.resume(); startLevel(0, true); };
-$('blevels').onclick = ()=>{ AU.init(); AU.resume(); renderLevels(); elStart.classList.add('hide'); elLevels.classList.remove('hide'); };
+$('blevels').onclick = ()=>{ AU.init(); AU.resume(); renderLevels(); elStart.classList.add('hide'); elLevels.classList.remove('hide');
+  /* ROUND 28: twenty-six cards in one column with no idea that there is more below
+     the fold. The panel now opens scrolled to the next canyon you have not flown,
+     with a soft fade at the bottom edge saying "there is more". */
+  requestAnimationFrame(()=>{
+    const card = elLevels.querySelector('.card'), cells = $('lvgrid').children;
+    let i = LEVELS.findIndex((_,k)=>unlocked(k) && !(save.stars[k]||0));
+    if(i < 0) i = LEVELS.length-1;
+    const cell = cells[i];
+    if(card && cell) card.scrollTop = Math.max(0, cell.offsetTop - card.offsetTop - 90);
+  }); };
 $('bback').onclick = toMenu;
 $('bretry').onclick = ()=>startLevel(levelIdx, mode==='drift');
 $('bnext').onclick = ()=>startLevel(Math.min(levelIdx+1, LEVELS.length-1));
