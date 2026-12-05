@@ -234,7 +234,27 @@
     background:linear-gradient(90deg,#ffb45c,#ffe08a);box-shadow:0 0 8px rgba(255,190,90,.7)}
   #chainBar u{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
     font-size:8px;line-height:13px;font-weight:900;letter-spacing:1.2px;text-decoration:none;
-    color:#fff4dc;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+    color:#1c1206;text-shadow:0 1px 0 rgba(255,240,200,.5)}
+  /* ---- R24: BONUS GOALS. Every round now carries three named side objectives
+     that are tracked LIVE in the HUD, each worth +400 and a badge on the win
+     card and on the level-select tile. This is the "one more try" hook: you know
+     what to chase, and you can see the third one tick over while you play. ---- */
+  #goals{margin-top:9px;padding-top:8px;border-top:1px solid rgba(255,214,140,.26);min-width:196px}
+  #goals .gh{font-size:9px;font-weight:900;letter-spacing:2px;color:var(--gold);opacity:.95;
+    text-transform:uppercase;margin-bottom:5px}
+  .goal{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:10.5px;font-weight:800;
+    letter-spacing:.3px;color:#f2ead6;opacity:.86;transition:opacity .25s,color .25s}
+  .goal b{margin-left:auto;font-variant-numeric:tabular-nums;font-size:10px;color:#cfe0c2;opacity:.9}
+  .goal s{width:12px;height:12px;flex:0 0 12px;border-radius:4px;text-decoration:none;
+    border:1px solid rgba(255,255,255,.42);background:rgba(0,0,0,.32);position:relative;
+    transition:background .3s,box-shadow .3s,transform .3s}
+  .goal s::after{content:"";position:absolute;left:3px;top:1px;width:4px;height:7px;
+    border:solid #16340f;border-width:0 2px 2px 0;transform:rotate(42deg) scale(0);transition:transform .25s}
+  .goal.done{opacity:1;color:#fff6d8}
+  .goal.done s{background:linear-gradient(180deg,#fff0b8,var(--gold-d));border-color:#fff6d8;
+    box-shadow:0 0 9px rgba(255,209,92,.8);transform:scale(1.1)}
+  .goal.done s::after{transform:rotate(42deg) scale(1)}
+  .goal.dead{opacity:.42;text-decoration:line-through}
 
   #clock.low{color:#ffdede;animation:tick .5s ease-in-out infinite}
   @keyframes tick{50%{transform:scale(1.09)}}
@@ -257,7 +277,9 @@
 
   /* toasts used to stack under the minimap, where they covered the map label and
      the level chip. The left column under the round-up panel is always empty. */
-  #toasts{position:absolute;left:18px;top:198px;max-width:44vw;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+  /* R24: the goal list made the objective panel ~60 px taller, so the toast
+     stack used to land on top of it. It now starts clear of the panel. */
+  #toasts{position:absolute;left:18px;top:258px;max-width:40vw;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
   .toast{font-size:13px;font-weight:900;letter-spacing:.6px;padding:6px 13px;border-radius:11px;
     color:#fff;border:1px solid var(--edge);background:var(--glass);
     box-shadow:0 6px 16px rgba(0,0,0,.3);animation:tin .3s cubic-bezier(.2,1.6,.4,1);white-space:normal;line-height:1.35}
@@ -350,6 +372,8 @@
   .chip{font-size:11.5px;font-weight:800;letter-spacing:.3px;padding:5px 11px;border-radius:11px;
     background:rgba(224,165,58,.16);border:1px solid #dfc391;color:#6b5122}
   .chip.bad{background:rgba(200,70,50,.14);border-color:#e0a091;color:#8a3524}
+  .chip.goal{background:rgba(70,130,60,.16);border-color:#a8c78c;color:#3d6323}
+  .chp .gb{color:#5f8a34;margin-left:4px}
   .totRow{margin-top:14px;font-size:12px;font-weight:800;letter-spacing:1px;color:#8a6c34;text-transform:uppercase}
 </style>
 <script type="importmap">{"imports":{"three":"../../vendor/three.module.js","three/addons/":"../../vendor/addons/"}}</script>
@@ -369,6 +393,7 @@
     <div id="dots"></div>
     <div id="scoreRow"><span id="scoreVal">0</span><span id="chainVal"></span></div>
     <div id="chainBar"><i></i><u>CHAIN WINDOW</u></div>
+    <div id="goals"></div>
   </div>
   <div id="timeWrap">
     <div id="timeCard" class="glass">
@@ -2017,7 +2042,10 @@ function buildPaddockTrees() {
     spots.push([x, z]);
   }
   let mg = 0;
-  while (midSpots.length < 11 && mg++ < 3000) {
+  /* R24: eleven mid-paddock props plus fourteen edge trees meant the working
+     ground was still a forest and the chase camera kept a canopy in the frame.
+     Six, and only the low kinds, keeps the middle readable. */
+  while (midSpots.length < 6 && mg++ < 3000) {
     const x = (Math.random() * 2 - 1) * (FENCE - 8), z = (Math.random() * 2 - 1) * (FENCE - 8);
     if (Math.max(Math.abs(x), Math.abs(z)) > FENCE - 15) continue;
     if (penDist(x, z) < 11 || trailDist(x, z) < 4 || mudAt(x, z) > 0 || nearCreek(x, z, 4.5)) continue;
@@ -2556,14 +2584,32 @@ function buildLandmarks() {
   scene.add(barn);
   const mill = new THREE.Group();
   mill.position.set(52, terrainH(52, -54), -54);
-  const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 3.2, 15, 10), mat(0xece2cd));
-  tower.position.y = 7.5; tower.castShadow = true; mill.add(tower);
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(2.6, 3.2, 10), mat(0x9c4436));
-  cap.position.y = 16.4; cap.castShadow = true; mill.add(cap);
+  /* R24: the tower was one featureless 0xece2cd cylinder - the brightest object
+     in half the frames and, clipped by the top of the screen, a pale pipe. It is
+     now shorter, warmer, and built out of a stone plinth, a tapered ocher body,
+     two dark hooping bands and a gallery rail, so it reads as a mill at a glance
+     and no longer out-shines the sky. */
+  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 4.0, 2.2, 10), mat(0x8b7c63));
+  plinth.position.y = 1.1; plinth.castShadow = true; plinth.receiveShadow = true; mill.add(plinth);
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 3.1, 11.6, 10), mat(0xd9c49a));
+  tower.position.y = 8.0; tower.castShadow = true; tower.receiveShadow = true; mill.add(tower);
+  for (const y of [4.6, 8.6, 12.0]) {
+    const r = lerp(3.1, 1.8, (y - 2.2) / 11.6) + 0.08;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(r, r + 0.06, 0.34, 10), mat(0x8a6a44));
+    band.position.y = y; mill.add(band);
+  }
+  const gallery = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 0.3, 10), mat(0x7d5a38));
+  gallery.position.y = 13.5; mill.add(gallery);
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * TAU;
+    bx(0.16, 0.9, 0.16, 0x7d5a38, Math.cos(a) * 2.3, 14.0, Math.sin(a) * 2.3, mill);
+  }
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(2.5, 3.0, 10), mat(0x9c4436));
+  cap.position.y = 15.6; cap.castShadow = true; mill.add(cap);
   const blades = new THREE.Group();
-  blades.position.set(0, 15.2, 2.4);
+  blades.position.set(0, 14.4, 2.6);
   for (let i = 0; i < 4; i++) {
-    const b = bx(0.5, 8.4, 0.24, 0xf4ecd8, 0, 4.2, 0, null);
+    const b = bx(0.5, 7.4, 0.24, 0xe8dcc0, 0, 3.7, 0, null);
     const arm = new THREE.Group(); arm.rotation.z = i * Math.PI / 2; arm.add(b); blades.add(arm);
   }
   mill.add(blades);
@@ -2765,8 +2811,11 @@ function buildDog() {
      turning the collie brown - the ink is lifted to a value that still reads
      black but keeps a lit top plane, and SOOT (which was used for the ears, jaw,
      paws and spine and is where the eye goes first) is lifted further. */
-  const INK = new THREE.MeshLambertMaterial({ color: 0x4c4d5c });
-  const SOOT = new THREE.MeshLambertMaterial({ color: 0x2b2c36 });
+  /* R24: at dusk and night 0x4c4d5c fell to the same value as the shaded sward
+     and the dog went back to being a hole in the picture. One more lift, still
+     well short of grey in daylight. */
+  const INK = new THREE.MeshLambertMaterial({ color: 0x5d5f70 });
+  const SOOT = new THREE.MeshLambertMaterial({ color: 0x363848 });
   const SNOUT = new THREE.MeshLambertMaterial({ color: 0xe8e1cf });
   const CREAM = new THREE.MeshLambertMaterial({ color: 0xfbf7ec });
   dogMats.cream = CREAM; dogMats.ink = INK; dogMats.soot = SOOT;
@@ -2851,17 +2900,27 @@ function buildDog() {
      seat over the spine with two flaps down the ribs. It is inside the silhouette
      (0.52 m on a 0.72 m barrel, so it never reads as a floating slab) and it is
      the first thing you see when you scan a heap of sheep for yourself. */
+  /* R24 THE SUITCASE IS GONE. Twenty-four rounds of notes have said "the dog
+     does not read", and for the last four the coat has ridden on a SADDLE: a
+     0.52 x 0.13 x 0.84 slab across the spine with two rib flaps and cream
+     piping. From the chase camera - always above and behind - that is a red
+     lunch box strapped to a black cow, and no amount of colour tuning fixed it
+     because the SHAPE was the problem, not the hue.
+     The coat colour now rides where an animal actually wears it, in three small
+     masses that follow the silhouette instead of sitting on top of it:
+       - the haunches (two rounded caps on the upper thighs),
+       - the tail (coloured root, cream tip),
+       - the ear flaps.
+     All three are inside the body outline, all three move when the dog runs,
+     and together they still give the player a coloured anchor to find
+     themselves by in a heap of white wool. */
   const sad = new THREE.Group(); torso.add(sad);
-  rbox(0.52, 0.13, 0.84, RED, 0, 1.545, -0.04, sad);            // seat over the spine
-  rbox(0.11, 0.36, 0.76, RED2, -0.30, 1.34, -0.04, sad);        // rib flap L
-  rbox(0.11, 0.36, 0.76, RED2, 0.30, 1.34, -0.04, sad);         // rib flap R
-  rbox(0.34, 0.11, 0.24, RED2, 0, 1.585, 0.44, sad);            // withers roll
-  rbox(0.26, 0.10, 0.16, RED, 0, 1.565, -0.52, sad);            // croup tab
-  // R22 cream piping down both sides of the seat: a bright thin line on a dark
-  // back is what makes the saddle read as equipment instead of a red box.
-  rbox(0.05, 0.06, 0.86, PIPING, -0.28, 1.60, -0.04, sad);
-  rbox(0.05, 0.06, 0.86, PIPING, 0.28, 1.60, -0.04, sad);
-  rbox(0.56, 0.06, 0.06, PIPING, 0, 1.60, -0.46, sad);
+  rbox(0.26, 0.30, 0.36, RED, -0.29, 1.16, -0.66, sad);         // haunch cap L
+  rbox(0.26, 0.30, 0.36, RED, 0.29, 1.16, -0.66, sad);          // haunch cap R
+  rbox(0.22, 0.16, 0.30, RED2, 0, 1.40, -0.86, sad);            // croup patch
+  // a thin coat-coloured yoke BEHIND the withers: the only thing on the spine,
+  // 0.10 m tall, so it reads as a shoulder marking and never as a seat
+  rbox(0.44, 0.10, 0.30, RED2, 0, 1.44, 0.20, sad);
   /* R12: the old bandana was three fat stacked slabs running down the back -
      a red seat. It is now a thin kerchief: a knot at the throat and two flat
      wings that flare out over the shoulders, so from behind you see a red V
@@ -2908,10 +2967,14 @@ function buildDog() {
   const eL = new THREE.Group(); eL.position.set(-0.24, 0.26, -0.04); head.add(eL);
   const eR = new THREE.Group(); eR.position.set(0.24, 0.26, -0.04); head.add(eR);
   // semi-pricked ears: short, WIDE and angled out. Tall thin pricks read as horns.
-  const el = rbox(0.22, 0.30, 0.22, SOOT, 0, 0.11, 0, eL); el.rotation.z = 0.42; el.rotation.x = -0.16;
-  const er = rbox(0.22, 0.30, 0.22, SOOT, 0, 0.11, 0, eR); er.rotation.z = -0.42; er.rotation.x = -0.16;
-  const el2 = rbox(0.11, 0.14, 0.11, CREAM, -0.04, 0.23, 0.03, eL); el2.rotation.z = 0.42;
-  const er2 = rbox(0.11, 0.14, 0.11, CREAM, 0.04, 0.23, 0.03, eR); er2.rotation.z = -0.42;
+  const el = rbox(0.24, 0.32, 0.24, SOOT, 0, 0.11, 0, eL); el.rotation.z = 0.42; el.rotation.x = -0.16;
+  const er = rbox(0.24, 0.32, 0.24, SOOT, 0, 0.11, 0, eR); er.rotation.z = -0.42; er.rotation.x = -0.16;
+  // R24: the ear flap is the coat colour - two coloured flags on the head read
+  // from the front AND from above, which is where the chase camera lives
+  const el3 = rbox(0.14, 0.20, 0.16, RED, -0.07, 0.16, -0.05, eL); el3.rotation.z = 0.42;
+  const er3 = rbox(0.14, 0.20, 0.16, RED, 0.07, 0.16, -0.05, eR); er3.rotation.z = -0.42;
+  const el2 = rbox(0.12, 0.14, 0.12, CREAM, -0.04, 0.25, 0.05, eL); el2.rotation.z = 0.42;
+  const er2 = rbox(0.12, 0.14, 0.12, CREAM, 0.04, 0.25, 0.05, eR); er2.rotation.z = -0.42;
   for (const sx of [-1, 1]) {
     bx(0.15, 0.17, 0.08, 0xffffff, sx * 0.22, 0.06, 0.30, head);
     bx(0.09, 0.10, 0.07, 0x0e0f14, sx * 0.23, 0.05, 0.34, head);
@@ -3064,7 +3127,12 @@ function buildSheep(kind, tint) {
   const g = new THREE.Group();
   const lamb = kind === 'lamb', prize = kind === 'prize';
   let base = prize ? 0xfff3d4 : drawWool();
-  const wool = new THREE.Color(base).offsetHSL((Math.random() - 0.5) * 0.02, 0, (Math.random() - 0.5) * 0.03);
+  /* R24: the wool jitter was +/-0.015 in lightness, which quantised to ONE step
+     - so every ewe on the field was the same white marshmallow and a heap of
+     thirteen read as one blob. The spread is now wide enough to cross two
+     quantise steps: cream, chalk white, warm fawn and a greyish dusk ewe. */
+  const wool = new THREE.Color(base).offsetHSL((Math.random() - 0.5) * 0.055,
+    (Math.random() - 0.5) * 0.07, (Math.random() - 0.5) * 0.085);
   const woolShade = wool.clone().offsetHSL(-0.012, 0.02, -0.06);
   const woolLit = wool.clone().offsetHSL(0.005, -0.01, 0.06);
   /* Quantise the per-sheep jitter: every restart used to mint three brand new
@@ -3926,7 +3994,8 @@ function spawnEntities(cfg) {
     // about half of the flock carries a coloured mark, so individuals read at range
     const marked = kind !== 'prize';
     const g = buildSheep(kind, marked);
-    const scale = (kind === 'lamb' ? rnd(0.58, 0.70) : rnd(0.70, 1.04)) * ANIMAL_S;
+    // R24: a wider size spread so the flock has a front rank and a back rank
+    const scale = (kind === 'lamb' ? rnd(0.56, 0.72) : rnd(0.66, 1.10)) * ANIMAL_S;
     g.scale.setScalar(scale);
     scene.add(g);
     addBlob(g, 3.5);
@@ -4056,7 +4125,90 @@ function chHtml(i, extra) {
   }).join('') + '</div>';
 }
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.stars) save = s; } catch (e) { /* first run */ }
+if (!save.gb) save.gb = [];          // R24: per-round bonus-goal mask
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* private mode */ } }
+
+/* ================================================================== *
+ * R24 BONUS GOALS - three named side objectives on every round, tracked
+ * LIVE in the HUD. This is the replay hook: the round-up itself is one number,
+ * the goals are three small promises you can see tick over while you play,
+ * each worth +400 and a badge on the win card and the level tile.
+ * ================================================================== */
+const GOAL_DEFS = {
+  /* "lose no sheep" can only be judged at the whistle - evaluated live it ticked
+     over on the first frame of every round. */
+  clean:  { n: 'Lose no sheep',             get: () => [0, 1], dead: () => lost > 0, end: true },
+  par:    { n: 'Beat the par time',         get: () => [0, 1], end: true },
+  swift:  { n: 'First 3 in 40s',            get: () => [firstThree > 0 && firstThree <= 40 ? 1 : 0, 1],
+            dead: () => firstThree > 40 },
+  half:   { n: 'Half penned with 40% left', get: () => [penned >= Math.ceil(totalHead / 2) ? 1 : 0, 1],
+            dead: () => timeLeft < cfg.time * 0.4 },
+  fleece: { n: 'Grab every fleece',         get: () => [fleecesTaken, fleeces.length] },
+  chain:  { n: 'Chain x4',                  get: () => [Math.min(maxChain, 4), 4] },
+  driven: { n: 'Drive off 3 pests',         get: () => [Math.min(drivenOff, 3), 3] },
+  score:  { n: 'Score 2500',                get: () => [Math.min(score, 2500), 2500] },
+  fast:   { n: 'Pen 6 in the first half',   get: () => [firstSix > 0 ? 1 : 0, 1],
+            dead: () => timeLeft < cfg.time * 0.5 },
+};
+let goals = [];            // [{k, n, done, dead}]
+let fleecesTaken = 0, drivenOff = 0, maxChain = 0, firstThree = 0, firstSix = 0;
+function buildGoals(c) {
+  const list = [];
+  const add = k => { if (GOAL_DEFS[k] && list.length < 3 && !list.includes(k)) list.push(k); };
+  // every round gets one "care" goal, then one that suits its own hazards
+  add(c.foxes || c.wolves || c.magpies ? 'clean' : (c.lambs ? 'clean' : 'swift'));
+  if (c.fleece) add('fleece');
+  if (c.crows || c.foxes || c.magpies || c.bulls) add('driven');
+  if (c.storm) add('half');
+  if (c.rams || c.bulls) add('score');
+  if (c.lambs) add('fast');
+  add('chain'); add('par'); add('half'); add('score'); add('swift'); add('fast');
+  return list;
+}
+function goalRowHtml(g, i) {
+  const d = GOAL_DEFS[g.k];
+  const [a, b] = d.get();
+  const txt = d.need && !d.need(b) ? '' : '';
+  return '<div class="goal' + (g.done ? ' done' : '') + (g.dead ? ' dead' : '') + '" id="goal' + i + '">'
+    + '<s></s><span>' + d.n + '</span><b>' + (b > 1 ? a + '/' + b : (a >= b ? '&#10003;' : '&mdash;')) + '</b></div>';
+}
+function renderGoals() {
+  const el = document.getElementById('goals');
+  if (!el) return;
+  el.innerHTML = '<div class="gh">Bonus goals</div>' + goals.map((g, i) => goalRowHtml(g, i)).join('');
+}
+function updateGoals(force) {
+  if (!goals.length) return;
+  const el = document.getElementById('goals');
+  for (let i = 0; i < goals.length; i++) {
+    const g = goals[i], d = GOAL_DEFS[g.k];
+    if (!g.done && !g.dead && !d.end) {
+      const [a, b] = d.get();
+      if (a >= b) {
+        g.done = true;
+        score += 400;
+        toast('<b>GOAL</b> ' + d.n + ' <b>+400</b>', 'good');
+        sfxChime(2); sfxStar(1);
+        flash();
+        popText('GOAL!', '#ffe08a', D.x, D.y + 3.6, D.z);
+        bits.spawn(D.x, D.y + 1.6, D.z, { n: 18, spread: 3.4, up: 4.2, size: 0.17,
+          color: [0xffe58a, 0xffc93c, 0xfff6d0], life: 1.1, grav: 6 });
+        updateScore();
+      }
+    }
+    if (d.dead && !g.dead && d.dead()) { g.dead = true; }
+    const node = el && el.children[i + 1];
+    if (node) {
+      const cls = 'goal' + (g.done ? ' done' : '') + (g.dead ? ' dead' : '');
+      if (node.className !== cls) node.className = cls;
+      const [a, b] = d.get();
+      const s = (b > 1 ? a + '/' + b : (a >= b ? '&#10003;' : '&mdash;'));
+      const bb = node.lastElementChild;
+      if (bb.innerHTML !== s) bb.innerHTML = s;
+    }
+  }
+}
+function goalMask() { let m = 0; goals.forEach((g, i) => { if (g.done) m |= 1 << i; }); return m; }
 const unlocked = i => ALL || i === 0 || (save.stars[i - 1] || 0) > 0;
 const totalStars = () => save.stars.reduce((a, b) => a + (b || 0), 0);
 /* ================================================================== *
@@ -4146,7 +4298,13 @@ function updateScore() {
     kids[i].className = !s ? '' : s.penned ? 'on' : s.lost ? 'lost' : '';
   }
 }
+let lastToast = '', lastToastT = -99;
 function toast(text, cls) {
+  /* R24: the endgame CALL re-fires on every bark, so the same banner was on
+     screen forever. An identical toast inside 4 s is dropped. */
+  const now = performance.now() / 1000;
+  if (text === lastToast && now - lastToastT < 4) return;
+  lastToast = text; lastToastT = now;
   const d = document.createElement('div');
   d.className = 'toast' + (cls ? ' ' + cls : '');
   d.innerHTML = text;
@@ -4232,6 +4390,10 @@ function buildWorldFor(c) {
   camYaw = D.yaw; camSnap = true;
   elapsed = 0; timeLeft = c.time; penned = 0; lost = 0; score = 0; stars = 0;
   totalHead = sheep.length;
+  /* R24 goals */
+  fleecesTaken = 0; drivenOff = 0; maxChain = 0; firstThree = 0; firstSix = 0;
+  goals = buildGoals(c).map(k => ({ k, done: false, dead: false }));
+  goalDone = 0;
   hitStop = 0; shake = 0; combo = 0; comboT = 0; creekToast = 0;
   // a fresh round must not inherit the last one's banners, toasts or timers
   elToasts.innerHTML = '';
@@ -4243,7 +4405,9 @@ function buildWorldFor(c) {
   for (const s of sheep) s.g.position.set(s.x, s.y, s.z);
   updateScore();
   buildDots();
+  renderGoals();
 }
+let goalDone = 0;
 function buildDots() {
   elDots.innerHTML = '';
   for (const s of sheep) elDots.appendChild(document.createElement('i'));
@@ -4299,6 +4463,7 @@ function showMenu() {
   document.getElementById('lvlBtn').onclick = () => { sfxClick(); showSelect(); };
 }
 function headCount(L) { return L.sheep + (L.prize || 0) + (L.lambs || 0); }
+function popcount(m) { let n = 0; while (m) { m &= m - 1; n++; } return n; }
 function firstUnfinished() {
   for (let i = 0; i < LEVELS.length; i++) if (unlocked(i) && !(save.stars[i] > 0)) return i;
   return LEVELS.length - 1;
@@ -4321,7 +4486,10 @@ function showSelect() {
       + '<div class="num">' + (i + 1) + '</div><div class="nm">' + L.name + '</div>'
       + '<div class="st">' + starsHtml + '</div>'
       + '<div class="bt">' + (save.best[i] ? save.best[i].toFixed(1) + 's' : headCount(L) + ' head') + '</div>'
-      + (ok && save.ch[i] ? '<div class="chp">' + [1, 2, 4].map(b => ((save.ch[i] & b) ? '<b>&#10003;</b>' : '&middot;')).join('') + '</div>' : '')
+      + (ok && (save.ch[i] || save.gb[i]) ? '<div class="chp">'
+        + [1, 2, 4].map(b => ((save.ch[i] & b) ? '<b>&#10003;</b>' : '&middot;')).join('')
+        + '<b class="gb">&#9679;' + popcount(save.gb[i] || 0) + '</b>'
+        + '</div>' : '')
       + (haz.length ? '<div class="tag">' + haz.slice(0, 4).join(' &middot; ') + '</div>' : '') + '</div>';
   }
   /* R19: the coat rack. Stars are the currency, the coats are the reward, and
@@ -4375,6 +4543,9 @@ function hazardChips(c, i) {
   if (c.storm) chips.push('<div class="chip bad">storm: wind pushes the flock, lightning</div>');
   if (c.fleece) chips.push('<div class="chip">golden fleece: +250 and +6s each</div>');
   if (c.mud && c.mud.length) chips.push('<div class="chip bad">mud: everything slows down</div>');
+  /* R24: the three bonus goals are stated on the brief, so a round has a plan
+     before the clock starts instead of three surprises. */
+  for (const k of buildGoals(c)) chips.push('<div class="chip goal">BONUS: ' + GOAL_DEFS[k].n + ' (+400)</div>');
   /* R18: the creek is the only hazard that is also a TOOL, so the chip says so. */
   if (c.creek) chips.push('<div class="chip">creek: a wall for the flock &mdash; cross only at the '
     + (c.creek.ford || []).length + ' ford' + ((c.creek.ford || []).length > 1 ? 's' : '') + '</div>');
@@ -4392,7 +4563,9 @@ function showBrief(i) {
     + '<p style="margin-top:14px">' + c.tips[0] + '</p>'
     + '<div class="statRow"><span>Best ' + (save.best[i] ? save.best[i].toFixed(1) + 's' : 'not set')
     + '</span><span>Score ' + (save.score[i] || 0) + '</span></div>'
-    + '<div class="lbl" style="margin-top:10px">Challenges</div>' + chHtml(i)
+    /* R24: the old "Challenges" row (lose no sheep / beat par / score 2600) is
+       now a subset of the three bonus goals, so it is gone from the brief - the
+       card was tall enough to push the Start button off the bottom. */
     + '<div class="row"><button id="goBtn">Start round-up</button>'
     + '<button class="alt" id="backBtn">Levels</button></div>');
   document.getElementById('goBtn').onclick = () => startLevel(i);
@@ -4437,6 +4610,15 @@ function winLevel() {
   const prevBest = save.best[levelIndex] || 0;
   stars = (used <= c.par && lost === 0) ? 3 : used <= c.time * 0.82 ? 2 : 1;
   score += Math.floor(timeLeft * 8) + (lost === 0 ? 200 : 0);
+  // R24: the end-of-round goals can only be judged at the whistle
+  for (const g of goals) {
+    if (g.done || g.dead) continue;
+    const ok = g.k === 'par' ? used <= c.par : g.k === 'clean' ? lost === 0 : false;
+    if (ok) { g.done = true; score += 400; }
+  }
+  goalDone = goals.filter(g => g.done).length;
+  const gm = goalMask();
+  if (gm & ~(save.gb[levelIndex] || 0)) { save.gb[levelIndex] = (save.gb[levelIndex] || 0) | gm; }
   // save.best now holds the fastest completion TIME (lower is better)
   const newBest = !prevBest || used < prevBest;
   if (!(save.stars[levelIndex] >= stars)) save.stars[levelIndex] = stars;
@@ -4476,11 +4658,15 @@ function winLevel() {
     + '<div class="big">' + used.toFixed(1) + 's</div>'
     + '<div class="statRow"><span>Par ' + c.par + 's</span><span>Best '
     + save.best[levelIndex].toFixed(1) + 's</span><span>Score <b>' + score + '</b></span></div>'
+    + '<div class="statRow">' + goals.map(g => '<span style="opacity:' + (g.done ? 1 : 0.6)
+      + ';color:' + (g.done ? '#3f7326' : '#7d6742') + ';font-weight:' + (g.done ? 800 : 600)
+      + ';padding:3px 9px;border-radius:9px;background:rgba(180,140,60,.10)">'
+      + (g.done ? '&#10003; ' : '&#9675; ') + GOAL_DEFS[g.k].n + '</span>').join('') + '</div>'
+    + '<p style="margin:2px 0 0;color:#8a5a12;font-weight:900">BONUS GOALS ' + goalDone + ' / ' + goals.length + '</p>'
     + '<p>' + penned + ' sheep in the pen' + (lost ? ', ' + lost + ' lost to the wolf' : ', not one lost')
     + (newBest ? '. <b>New best time!</b>' : '') + '</p>'
     + (chNew ? '<p style="color:#4d7a2e;font-weight:800;margin:2px 0 0">New challenge' + (chNew & 4 ? '' : 's') + ' cleared!</p>' : '')
     + coatLine
-    + chHtml(levelIndex)
     + '<div class="row">'
     + (next ? '<button id="nextBtn">Next round</button>' : '<button id="nextBtn">Play again</button>')
     + '<button class="alt" id="againBtn">Retry</button>'
@@ -4590,10 +4776,14 @@ function bark() {
      the bark looked like a debug overlay. It is now TWO thin waves that race out
      and are gone in a third of a second, plus the dust collar that sells it. */
   for (let i = 0; i < 2; i++) {
+    /* R24: the shockwave grew to 11 m, which painted a pale gold dinner plate
+       across the bottom third of every bark. The wave is now the size of the
+       dog's own startle - it still reads as a pulse, it just stops being a
+       decal on the meadow. */
     const rr = ring(D.x, terrainH(D.x, D.z) + 0.14 + i * 0.03, D.z,
-      i ? 0xffb23a : 0xfff0b0, 0.30 + i * 0.16, 11 - i * 4.5);
+      i ? 0xffb23a : 0xfff0b0, 0.24 + i * 0.12, 5.6 - i * 2.4);
     rr.material.blending = THREE.AdditiveBlending;
-    rr.userData.op0 = 0.52 - i * 0.14;   // R22: a soft wave of light, not a ribbon
+    rr.userData.op0 = 0.40 - i * 0.12;   // R22: a soft wave of light, not a ribbon
   }
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * TAU + Math.random();
@@ -4636,7 +4826,7 @@ function bark() {
          sheep, so three of them stacked into one unreadable smear of ice-blue
          cubes over the flock. It is now a warm gold call - the same colour as the
          rally beacon - with ONE shout, on the sheep nearest the dog. */
-      ring(s.x, s.y + 0.2, s.z, 0xffd76a, 0.7, 6);
+      ring(s.x, s.y + 0.2, s.z, 0xffd76a, 0.55, 3.6);
       bits.spawn(s.x, s.y + 1.4, s.z, { n: 4, spread: 1.8, up: 2.2, size: 0.13, color: [0xffe9a8, 0xffcf4d], life: 0.7, grav: 6 });
       dust.spawn(s.x, s.y, s.z, 4, 2.4);
       const d = Math.hypot(s.x - D.x, s.z - D.z);
@@ -4649,7 +4839,7 @@ function bark() {
       /* R22: this was a 22 m hard-edged gold annulus - a painted circle across the
          whole bottom of the frame. It is now a small soft halo at the dog's feet
          plus a real effect: a fan of gold dust thrown out towards the flock. */
-      const cr = ring(D.x, terrainH(D.x, D.z) + 0.2, D.z, 0xffcf4d, 0.55, 7);
+      const cr = ring(D.x, terrainH(D.x, D.z) + 0.2, D.z, 0xffcf4d, 0.45, 4.4);
       cr.material.blending = THREE.AdditiveBlending;
       cr.material.__op0 = 0.55;
       for (let i = 0; i < 14; i++) {
@@ -4668,6 +4858,16 @@ function bark() {
       s.scare = Math.min(1, s.scare + 0.8); s.panic = 1.5;
       const k = 6.2 * (1 - d / reach + 0.35) / (d || 0.001);
       s.vx += dx * k; s.vz += dz * k;
+      /* R24 JUICE. A bark that moved the flock was still nearly silent on
+         screen: one thin ring and a "WOOF!" and nothing to show for it. Every
+         sheep the bark actually caught now kicks up a puff of grass and dirt,
+         throws a tuft of its own wool, and gets a startled pop - so you can SEE
+         which head answered and which one ignored you. */
+      dust.spawn(s.x, s.y, s.z, 5, 3.0);
+      bits.spawn(s.x, s.y + 1.3, s.z, { n: 5, spread: 1.5, up: 2.6, size: 0.12,
+        color: [0xfffdf3, 0xf2ead6], life: 0.65, grav: 7 });
+      if (d < reach * 0.62) popText('!', '#fff0c0', s.x, s.y + 3.2, s.z);
+      s.squash = 1;
     }
   }
   for (const r of rams) {
@@ -4679,6 +4879,7 @@ function bark() {
     const d = Math.hypot(c.x - D.x, c.z - D.z);
     if (d < 9) {
       c.state = 'flee'; c.t = 6;
+      driveOff();
       toast('<b>+100</b> crow driven off', 'good');
       score += 100;
       bits.spawn(c.x, c.y, c.z, { n: 8, spread: 3, up: 2, size: 0.14, color: [0x1a1a22, 0x2c2c38], life: 1.1, grav: 2 });
@@ -4713,6 +4914,7 @@ function bark() {
       bits.spawn(b.x, b.y + 1.6, b.z, { n: 12, spread: 4, up: 2.6, size: 0.18, color: [0xe9dcbe, 0xd9cba6, 0x8d5f31], life: 0.9, grav: 6 });
       ring(b.x, b.y + 0.1, b.z, 0xffe6a8, 0.6, 5);
       sfxSnort();
+      driveOff();
       toast('<b>+150</b> bull swerved', 'good');
       shake = Math.max(shake, 0.35);
     } else if (d < 10 && b.state === 'rear') {
@@ -4720,6 +4922,7 @@ function bark() {
     }
   }
 }
+function driveOff() { drivenOff++; }
 function scareWolf(w) {
   w.state = 'flee'; w.t = 7; w.yelp = 1;
   popText('YELP!', '#ffe6a8', w.x, w.y + 3.4, w.z);
@@ -5125,6 +5328,10 @@ function penSheep(s) {
   s.penned = true; s.scare = 0; s.panic = 0; s.vx = 0; s.vz = 0;
   combo = comboT > 0 ? Math.min(5, combo + 1) : 1;
   comboT = 7;
+  if (combo > maxChain) maxChain = combo;
+  const usedNow = cfg.time - timeLeft;
+  if (penned === 3) firstThree = usedNow;
+  if (penned === 6) firstSix = usedNow;
   const l = penLocal(s.x, s.z);
   const w = penWorld(clamp(l[0], -PEN.hw + 1.6, PEN.hw - 1.6), clamp(l[1], -PEN.hd + 1.6, PEN.hd - 1.6));
   s.x = w[0]; s.z = w[1];
@@ -5560,10 +5767,23 @@ function updateSheep(dt, t) {
     const alert = s.scare > 0.45;
     u.head.rotation.x -= alert * 0.3;
     u.eL.rotation.z = 0.25 + (alert ? 0.3 : 0); u.eR.rotation.z = -0.25 - (alert ? 0.3 : 0);
+    /* R24 SQUASH AND STRETCH. Every animal in the field was a rigid box, so a
+       startled ewe slid across the grass like a crate. A bark now sets
+       s.squash = 1 and the body compresses then overshoots on the way back,
+       which is the cheapest "that thing is alive and frightened" cue there is. */
+    if (s.squash > 0) {
+      s.squash = Math.max(0, s.squash - dt * 3.4);
+      const q = Math.sin(s.squash * Math.PI * 2.2) * s.squash * 0.20;
+      s.g.scale.set(s.scale * (1 + q * 0.7), s.scale * (1 - q), s.scale * (1 + q * 0.7));
+    } else if (s.g.scale.y !== s.scale) s.g.scale.setScalar(s.scale);
     s.g.position.set(s.x, s.y + (speed > 0.4 ? Math.abs(Math.sin(s.phase * 2)) * 0.07 : 0), s.z);
     s.g.rotation.y = s.yaw;
     if (s.g.userData.spin) { s.g.userData.spin.rotation.y += dt * 2.4; s.g.userData.spin.rotation.z = Math.sin(t * 2) * 0.2; }
-    if (speed > 5 && Math.random() < 0.2) dust.spawn(s.x, s.y, s.z, 1, 1.4);
+    if (speed > 3.4 && Math.random() < 0.34) dust.spawn(s.x, s.y, s.z, 2, 1.9);
+    if (speed > 5.5 && Math.random() < 0.16) {
+      bits.spawn(s.x, s.y + 0.9, s.z, { n: 1, spread: 0.5, up: 1.6, size: 0.1,
+        color: [0xfffdf3, 0x8fbf5f], life: 0.6, grav: 8 });   // a blade of sward kicked up
+    }
   }
   D.follow = Math.max(0, D.follow - dt);
 }
@@ -5718,6 +5938,7 @@ function magpieDrop(m, saved) {
     ring(m.x, terrainH(m.x, m.z) + 0.15, m.z, 0xffe07a, 0.7, 8);
     bits.spawn(m.x, m.y, m.z, { n: 14, spread: 4, up: 3, size: 0.15, color: [0x14151d, 0x23304a, 0xf4f2ea], life: 1.1, grav: 2 });
     sfxCaw(); sfxChime(3);
+    driveOff();
     toast('<b>+250</b> sheep dropped &mdash; it is yours again', 'good');
     shake = Math.max(shake, 0.3);
   }
@@ -5853,6 +6074,7 @@ function foxDrop(f, byBark) {
   popText('!', '#ff9a5a', f.x, terrainH(f.x, f.z) + 2.4, f.z);
   if (byBark) {
     score += 250; updateScore();
+    driveOff();
     toast('<b>+250</b> fox driven off the fold', 'good');
     shake = Math.max(shake, 0.35); hitStop = Math.max(hitStop, 0.04);
     dust.spawn(f.x, terrainH(f.x, f.z), f.z, 5, 3);
@@ -6148,6 +6370,7 @@ function updateFleece(dt, t) {
     if (d < 2.5) {
       f.taken = true;
       f.g.visible = false;
+      fleecesTaken++;
       score += 250;
       timeLeft = Math.min(cfg.time, timeLeft + 6);
       elapsed = Math.max(0, cfg.time - timeLeft);
@@ -6500,6 +6723,7 @@ function updateHUD(dt, t) {
     elFlockPill.style.opacity = bd > 16 ? '1' : '.55';
   } else { elFlockPill.style.opacity = '0'; }
   if (warnT > 0) { warnT -= dt; if (warnT <= 0) elWarn.classList.remove('on'); }
+  updateGoals();
   drawMap();
   updateMarks();
   updateFlockMark(t);
