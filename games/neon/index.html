@@ -144,6 +144,14 @@
     border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:6px solid #5ef2ff;
     opacity:0;transition:opacity .1s;filter:drop-shadow(0 0 8px #35f0ff)}
   #threats i.me b{opacity:1}
+  /* R18: the strip said WHICH lane was blocked but never HOW FAR AWAY it was,
+     so five coloured rectangles were all the information the game gave you
+     about the next three seconds. A bar now grows along the slot as the
+     hazard closes - the strip reads as a radar instead of a legend. */
+  #threats i::after{content:'';position:absolute;left:0;bottom:0;top:0;width:var(--f,0%);
+    background:rgba(255,255,255,.26);box-shadow:0 0 10px rgba(255,255,255,.45);
+    transition:width .06s linear}
+  #threats i.d::after{background:rgba(255,255,255,.44)}
   @keyframes thr{50%{opacity:.35}}
   /* ---- R13: interceptor pursuit rail ---- */
   #pursuit{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);
@@ -215,7 +223,10 @@
   #brk i:nth-child(2){bottom:0;background:linear-gradient(90deg,rgba(94,242,255,0),#5ef2ff 22%,#bff8ff 50%,#5ef2ff 78%,rgba(94,242,255,0));
     box-shadow:0 0 12px rgba(94,242,255,.65)}
   #brk i:nth-child(3),#brk i:nth-child(4){display:none}
-  #banner{position:absolute;left:50%;top:27%;transform:translateX(-50%);text-align:center;opacity:0;
+  /* R18: the banner sat at 27% and the pops at 31%, so every "COMBO x4" was
+     printed straight through "NEW THREAT / BARRIER GATE". The banner now lives
+     in the empty band under the threat strip and the pops keep the sky. */
+  #banner{position:absolute;left:50%;top:13.5%;transform:translateX(-50%);text-align:center;opacity:0;
     transition:opacity .25s,transform .4s cubic-bezier(.2,1.7,.4,1)}
   #banner.on{opacity:1;transform:translateX(-50%) scale(1)}
   #banner .b1{font-size:11px;letter-spacing:.5em;color:#5ef2ff;text-shadow:0 0 14px #14d6ff}
@@ -3108,6 +3119,161 @@ function getSweeper() {
   g.visible = true; g.scale.setScalar(1); return g;
 }
 
+/* ============================== R18: SEEKER MINE
+   Every hazard in this game so far sits WHERE YOU ARE GOING. This one hunts
+   YOU: it holds its lane until you are 64 m away, then it paints your lane and
+   homes onto it, so a single lane change is not an answer - you have to break
+   the lock late, or shatter it with boost. That is a new verb for the game. */
+const _upV = new THREE.Vector3(0, 1, 0);
+const MINE_SPIKE = new THREE.ConeGeometry(0.13, 0.46, 5);
+function makeMine() {
+  const g = new THREE.Group();
+  /* the body is built at 1.8x: at 90 m a 1.2 m mine was a red speck, and a
+     hazard you cannot see coming cannot be dodged */
+  const inner = new THREE.Group();
+  inner.scale.setScalar(1.8);
+  g.add(inner);
+  const gAdd = inner.add.bind(inner);
+  const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(0.60, 0),
+    new THREE.MeshStandardMaterial({
+      color: 0x1c0209, metalness: 0.88, roughness: 0.24, flatShading: true,
+      emissive: 0x8a0014, emissiveIntensity: 0.9
+    }));
+  shell.position.y = 1.30; gAdd(shell);
+  /* six spikes on the axes: a naval-mine silhouette that reads at 80 m */
+  const spikeMat = neonMat(0xff2038, 0.9);
+  for (const d of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+    const sp = new THREE.Mesh(MINE_SPIKE, spikeMat);
+    const dv = new THREE.Vector3(d[0], d[1], d[2]);
+    sp.position.set(d[0] * 0.68, 1.30 + d[1] * 0.68, d[2] * 0.68);
+    sp.quaternion.setFromUnitVectors(_upV, dv);
+    gAdd(sp);
+  }
+  const wire = new THREE.Mesh(new THREE.IcosahedronGeometry(0.90, 0),
+    new THREE.MeshBasicMaterial({ color: 0xff5e7a, wireframe: true, fog: false, transparent: true, opacity: 0.55 }));
+  wire.position.y = 1.30; gAdd(wire);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.045, 6, 26), neonMat(0xffa04a, 0.85));
+  ring.rotation.x = Math.PI / 2; ring.position.y = 1.30; gAdd(ring);
+  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.80, 0.03, 6, 22), neonMat(0xff2e6a, 0.7));
+  ring2.position.y = 1.30; gAdd(ring2);
+  const eye = glowSprite(0xff2030, 4.0, 4.0, 0.5); eye.position.y = 1.30; gAdd(eye);
+  const halo = glowSprite(0xff2e6a, 6.0, 6.0, 0.32); halo.position.y = 1.30; gAdd(halo);
+  /* the lock: a reticle on the lane it is hunting, plus a light column */
+  const ret = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.28, 28),
+    new THREE.MeshBasicMaterial({
+      color: 0xff3a4a, transparent: true, blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide, depthWrite: false, fog: false, opacity: 0
+    }));
+  ret.rotation.x = -Math.PI / 2; ret.position.y = 0.08; ret.visible = false; g.add(ret);
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.05, 2.6, 12, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: 0xff2038, transparent: true, blending: THREE.AdditiveBlending,
+      depthWrite: false, fog: false, opacity: 0, side: THREE.DoubleSide
+    }));
+  col.position.y = 1.3; col.visible = false; gAdd(col);
+  const foot = groundDecal(4.6, 4.6, 0xff2038, 0.5);
+  foot.position.y = 0.06; g.add(foot);
+  g.userData = { shell, wire, ring, ring2, eye, halo, ret, col, foot };
+  return g;
+}
+const minePool = [];
+function getMine() {
+  let g = minePool.find(x => !x.visible);
+  if (!g) { g = makeMine(); minePool.push(g); scene.add(g); }
+  g.visible = true; g.scale.setScalar(1); return g;
+}
+
+/* ============================== R18: PLASMA SENTRY
+   A hovering turret off the deck. It cannot hit you; its BOLTS can. It charges
+   for two seconds while you close on it, then spits a violet lance down the
+   lane you were in when it locked - so the answer is to keep moving after the
+   lock, not before it. */
+function makeTurret() {
+  const g = new THREE.Group();
+  /* same story as the mine: the husk is built at 1.5x so it reads at 120 m */
+  const inner = new THREE.Group();
+  inner.scale.setScalar(1.5);
+  g.add(inner);
+  const gAdd = inner.add.bind(inner);
+  const husk = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 0),
+    new THREE.MeshStandardMaterial({
+      color: 0x120424, metalness: 0.9, roughness: 0.22, flatShading: true,
+      emissive: 0x4a0e8a, emissiveIntensity: 0.95
+    }));
+  gAdd(husk);
+  const cage = new THREE.Mesh(new THREE.OctahedronGeometry(1.24, 0),
+    new THREE.MeshBasicMaterial({ color: 0xd6a4ff, wireframe: true, fog: false, transparent: true, opacity: 0.5 }));
+  gAdd(cage);
+  /* two prongs pointing down the road: the thing that says "it is about to fire" */
+  for (const sx of [-1, 1]) {
+    const prong = new THREE.Mesh(new THREE.ConeGeometry(0.20, 1.20, 6), neonMat(0xc34bff, 0.85));
+    prong.position.set(sx * 0.66, -0.30, 0.55); prong.rotation.x = Math.PI / 2.1; gAdd(prong);
+  }
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.28, 1.1, 8), darkMat);
+  barrel.position.set(0, -0.42, 0.42); barrel.rotation.x = Math.PI / 2; gAdd(barrel);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.34, 0.05, 6, 26), neonMat(0xc34bff, 0.8));
+  ring.rotation.x = Math.PI / 2; gAdd(ring);
+  const eye = glowSprite(0xe8c0ff, 4.4, 4.4, 0.5); gAdd(eye);
+  const halo = glowSprite(0x9a2aff, 6.5, 6.5, 0.32); gAdd(halo);
+  const charge = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 10),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0 }));
+  charge.position.set(0, -0.60, 1.10); gAdd(charge);
+  /* the light column it hangs under, and the reticle it paints on the road */
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.9, 4.4, 12, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: 0xa45cff, transparent: true, blending: THREE.AdditiveBlending,
+      depthWrite: false, fog: false, opacity: 0.16, side: THREE.DoubleSide
+    }));
+  col.position.y = -1.7; g.add(col);
+  const ret = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.35, 28),
+    new THREE.MeshBasicMaterial({
+      color: 0xd06aff, transparent: true, blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide, depthWrite: false, fog: false, opacity: 0
+    }));
+  ret.rotation.x = -Math.PI / 2; ret.position.y = -3.30; ret.visible = false; g.add(ret);
+  /* a solid dark shell under the wireframe cage: without it the sentry was a
+     floating diamond outline against the sky and read as nothing at all */
+  const belly = new THREE.Mesh(new THREE.ConeGeometry(0.72, 0.9, 6), darkMat);
+  belly.position.y = -0.55; belly.rotation.x = Math.PI; gAdd(belly);
+  g.userData = { husk, cage, ring, eye, halo, charge, col, ret, barrel, belly };
+  return g;
+}
+const turretPool = [];
+function getTurret() {
+  let g = turretPool.find(x => !x.visible);
+  if (!g) { g = makeTurret(); turretPool.push(g); scene.add(g); }
+  g.visible = true; g.scale.setScalar(1); return g;
+}
+
+/* the plasma lance a sentry fires */
+function makeBolt() {
+  const g = new THREE.Group();
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.30, 12, 10),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }));
+  g.add(core);
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.66, 12, 10),
+    new THREE.MeshBasicMaterial({
+      color: 0xc34bff, transparent: true, opacity: 0.55,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    }));
+  g.add(shell);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.34, 4.2, 8, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: 0xd06aff, transparent: true, opacity: 0.42,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide
+    }));
+  tail.rotation.x = Math.PI / 2; tail.position.z = -2.1; g.add(tail);
+  const halo = glowSprite(0xc34bff, 4.0, 4.0, 0.6); g.add(halo);
+  g.userData = { core, shell, tail, halo };
+  return g;
+}
+const boltPool = [];
+function getBolt() {
+  let g = boltPool.find(x => !x.visible);
+  if (!g) { g = makeBolt(); boltPool.push(g); scene.add(g); }
+  g.visible = true; g.scale.setScalar(1); return g;
+}
+
 /* ---- R14: NITRO STRIP + CHECKPOINT LINE. Two tarmac decals built from the
    same thing: a scrolling chevron field laid on the road. The cyan one is a
    lane-sized nitro pad (drive over it: boost, a burst of speed, score) and the
@@ -3565,6 +3731,17 @@ const AU = {
       const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.1;
       bp.frequency.setValueAtTime(500, t); bp.frequency.exponentialRampToValueAtTime(6000, t + 0.6);
       this.env(bp, t, 0.05, 0.6, 0.16); s.start(t); s.stop(t + 0.75);
+    } else if (type === 'mine') {
+      /* R18: a mine detonating - a tight crack plus a dropping body */
+      this.tone(760, 90, t, 0.26, 0.16, 'sawtooth');
+      const s = this.ctx.createBufferSource(); s.buffer = this.noise;
+      const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8;
+      bp.frequency.setValueAtTime(2600, t); bp.frequency.exponentialRampToValueAtTime(300, t + 0.3);
+      this.env(bp, t, 0.004, 0.3, 0.22); s.start(t); s.stop(t + 0.4);
+    } else if (type === 'zap') {
+      /* R18: a sentry firing a plasma lance */
+      this.tone(1800, 240, t, 0.22, 0.10, 'square');
+      this.tone(900, 120, t + 0.02, 0.18, 0.06, 'sawtooth');
     } else if (type === 'crash') {
       const s = this.ctx.createBufferSource(); s.buffer = this.noise; s.loop = true;
       const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass';
@@ -3599,15 +3776,33 @@ const SECTORS = [
   { name: 'Blackout', len: 8000, base: 0.92, mix: ['gate', 'orbs', 'pods', 'void', 'pulse', 'traffic', 'drone', 'chain', 'slalom', 'weave'], orbGoal: 64, tag: 'PHASE WALLS' },
   { name: 'Head-On', len: 6200, base: 0.74, mix: ['gate', 'orbs', 'pods', 'void', 'oncom', 'oncom', 'traffic', 'drone', 'chain', 'weave'], orbGoal: 52, tag: 'TRAFFIC COMING AT YOU' },
   { name: 'Skybridge', len: 7400, base: 0.82, mix: ['gate', 'orbs', 'void', 'void', 'ramp', 'ramp', 'oncom', 'chain', 'slalom', 'pulse', 'weave'], orbGoal: 58, tag: 'LAUNCH RAMPS OVER THE VOID' },
-  { name: 'Endless', len: Infinity, base: 0.30, mix: ['gate', 'orbs', 'pods', 'void', 'chain', 'slalom', 'gauntlet', 'traffic', 'drone', 'pulse', 'ramp', 'oncom', 'sweep', 'tractor', 'weave'], orbGoal: 0, tag: 'HOW FAR CAN YOU GO' },
+  { name: 'Endless', len: Infinity, base: 0.30, mix: ['gate', 'orbs', 'pods', 'void', 'chain', 'slalom', 'gauntlet', 'traffic', 'drone', 'pulse', 'ramp', 'oncom', 'sweep', 'tractor', 'mines', 'turret', 'weave'], orbGoal: 0, tag: 'HOW FAR CAN YOU GO' },
   /* R13: two brand new sectors. "Red Line Club" is the sweeper sector and
      "Interceptor" is the rival-race sector - a new enemy that never leaves. */
   { name: 'Redline Club', len: 3800, base: 0.58, mix: ['gate', 'orbs', 'sweep', 'sweep', 'pods', 'slalom', 'void', 'tractor', 'weave'], orbGoal: 44, tag: 'WALLS THAT SLIDE' },
   { name: 'Interceptor', len: 4600, base: 0.70, mix: ['gate', 'orbs', 'pods', 'void', 'traffic', 'chain', 'tractor', 'weave'], orbGoal: 50, tag: 'A RIVAL THAT NEVER STOPS', rival: true },
+  /* R18: three new sectors. "Minefield" is the hunting hazard, "Sentry Line"
+     is the turret that fires at you, and "Zero Hour" is the finale: every
+     mechanic in the game at once, with an interceptor that never leaves. */
+  { name: 'Minefield', len: 4000, base: 0.60, mix: ['gate', 'orbs', 'mines', 'mines', 'pods', 'void', 'chain', 'pulse', 'weave'], orbGoal: 44, tag: 'MINES THAT HUNT YOU' },
+  { name: 'Sentry Line', len: 4600, base: 0.68, mix: ['gate', 'orbs', 'turret', 'turret', 'pods', 'oncom', 'void', 'chain', 'slalom', 'weave'], orbGoal: 50, tag: 'PLASMA LANCES' },
+  { name: 'Zero Hour', len: 7200, base: 0.88, mix: ['gate', 'orbs', 'mines', 'turret', 'sweep', 'pulse', 'drone', 'void', 'chain', 'slalom', 'ramp', 'oncom', 'traffic', 'weave'], orbGoal: 66, tag: 'EVERYTHING AT ONCE', rival: true },
   /* a completely different loop: a draining clock, no finish line */
-  { name: 'Time Attack', len: 0, ta: true, time: 42, base: 0.44, mix: ['gate', 'orbs', 'pods', 'void', 'chain', 'slalom', 'traffic', 'drone', 'pulse', 'gauntlet', 'ramp', 'oncom', 'sweep', 'tractor', 'weave'], orbGoal: 0, tag: 'ORBS = TIME' }
+  { name: 'Time Attack', len: 0, ta: true, time: 42, base: 0.44, mix: ['gate', 'orbs', 'pods', 'void', 'chain', 'slalom', 'traffic', 'drone', 'pulse', 'gauntlet', 'ramp', 'oncom', 'sweep', 'tractor', 'mines', 'turret', 'weave'], orbGoal: 0, tag: 'ORBS = TIME' }
 ];
 SECTORS.forEach(s => { s.stars2 = s.orbGoal; s.stars3 = Math.round(s.orbGoal * 1.7); });
+/* R18: each sector names the threat it is ABOUT. spawnPattern reserves every
+   5th beat for it, so a mine sector is actually full of mines. */
+const FEAT = {
+  'Warm Up': ['gate'], 'Traffic': ['pods'], 'The Gap': ['void'], 'Overdrive': ['chain'],
+  'Redline': ['slalom'], 'Singularity': ['gauntlet'], 'Crossfire': ['drone', 'traffic'],
+  'Blackout': ['pulse'], 'Head-On': ['oncom'], 'Skybridge': ['ramp'],
+  'Redline Club': ['sweep'], 'Interceptor': ['tractor', 'traffic'],
+  'Minefield': ['mines', 'mines'], 'Sentry Line': ['turret', 'turret'],
+  'Zero Hour': ['mines', 'turret', 'sweep'],
+  'Time Attack': ['mines', 'turret', 'drone']
+};
+SECTORS.forEach(s => { s.feat = FEAT[s.name] || null; });
 
 /* ---- R9: three named challenges per stage. This is the replay hook that was
    missing: stars told you how well you did ONCE, badges give you three
@@ -3655,6 +3850,12 @@ const PALS = [
   /* R14: at bl 0.66 the whole carriageway bloomed into one molten orange
      smear with a white-hot bottom third. Back to a readable night. */
   { top: 0x05000a, mid: 0x1a0210, hz: 0x4a0414, low: 0x030006, b1: 0xd42038, b2: 0x9ff6ff, sT: 0xffd0d8, sB: 0xe81030, halo: 0xd02038, fog: 0x14020c, gc: 0xff3a52, gm: 0x5ef2ff, ha: 0xd02038, hb: 0x9ff6ff, key: 0xff4a5e, bl: 0.50 },
+  /* R18: minefield - a cold steel blue-black with hot red hunt lights */
+  { top: 0x00060c, mid: 0x041826, hz: 0x0b3a4e, low: 0x000408, b1: 0x2a6a8a, b2: 0xff3a4a, sT: 0xd6f4ff, sB: 0x1e5a8a, halo: 0x2a8ad6, fog: 0x031420, gc: 0x35b0d6, gm: 0xff3a52, ha: 0x2a8ad6, hb: 0xff5e6e, key: 0x4fb8ff, bl: 0.50 },
+  /* R18: sentry line - ultraviolet and bone white, the sentry's own colour */
+  { top: 0x08001a, mid: 0x1c0446, hz: 0x52108a, low: 0x050010, b1: 0xa45cff, b2: 0xe8d6ff, sT: 0xf4e8ff, sB: 0x8a2aff, halo: 0xc34bff, fog: 0x16042e, gc: 0xc34bff, gm: 0x9ff6ff, ha: 0xa45cff, hb: 0xe8c0ff, key: 0xb06aff, bl: 0.58 },
+  /* R18: zero hour - the whole palette on fire */
+  { top: 0x0a0004, mid: 0x300208, hz: 0x8a1020, low: 0x060002, b1: 0xff2e6a, b2: 0xffd75e, sT: 0xfff0c0, sB: 0xff2038, halo: 0xff3a2e, fog: 0x26040c, gc: 0xff8a3c, gm: 0xff2e9a, ha: 0xff4a3c, hb: 0xffb020, key: 0xff5e4f, bl: 0.62 },
   /* time attack keeps its old toxic-lime world */
   { top: 0x08001c, mid: 0x1c0446, hz: 0x46108a, low: 0x050010, b1: 0xff2ea6, b2: 0x21ccff, sT: 0xfff0b0, sB: 0xc34bff, halo: 0xff5ec8, fog: 0x180436, gc: 0x9dff5e, gm: 0xff2ea6, ha: 0xff2ea6, hb: 0x21ccff, key: 0xc34bff, bl: 0.62 }
 ];
@@ -3722,6 +3923,8 @@ const G = {
   timeScale: 1, shake: 0, deadT: 0, nextSpawn: 190, sector: 0,
   jumpBuf: 0, camDip: 0, camDipV: 0, combo: 1, comboT: 0, patN: 0,
   hitStop: 0, cause: '', camZ: CAM_Z, danger: 0, won: false,
+  /* R18: nearest hazard distance per lane, for the threat strip's range bar */
+  thDist: [999, 999, 999, 999, 999],
   /* round 3 systems */
   shield: 0, shieldPop: 0, inv: 0, od: 0, tLeft: 0, tMax: 42, taOver: false, thArr: [0, 0, 0, 0, 0],
   /* round 4 systems: chain scoring, flawless runs, distance milestones */
@@ -4133,17 +4336,68 @@ function pNitro() {
   spawnOrbLine(s - 5, lane, 3, 4.6);
   if (d > 0.35) spawnOrbLine(s + 26, clamp(lane + (Math.random() < 0.5 ? 1 : -1), 0, LANES - 1), 3, 4.6);
 }
+/* ---- R18: the seeker mine field. One or two mines, each of which will come
+       looking for you. The orbs are laid BEHIND them on purpose: the reward
+       for surviving the hunt is a line you have to swing into. ---- */
+function addMine(s, lane) {
+  const m = getMine();
+  ents.push({
+    kind: 'mine', s, laneF: lane, mesh: m,
+    armed: false, hunt: 0.7, ph: Math.random() * 6.28, boom: 0
+  });
+  return new Set([lane]);
+}
+function pMines() {
+  const d = diffNow();
+  const n = (d > 0.30 && Math.random() < 0.4 + d * 0.4) ? 2 : 1;
+  const blocked = new Set();
+  for (let i = 0; i < n; i++) {
+    if (blocked.size >= LANES - 2) break;
+    let lane = Math.floor(Math.random() * LANES), guard = 0;
+    while (blocked.has(lane) && guard++ < 20) lane = Math.floor(Math.random() * LANES);
+    blocked.add(lane);
+    addMine(G.nextSpawn + i * 26, lane);
+  }
+  rewardLane(blocked, G.nextSpawn + 30, 4);
+  if (d > 0.45) spawnOrbLine(G.nextSpawn + 8, freeLaneExcept(blocked), 3, 4.6);
+}
+/* ---- R18: the plasma sentry. It hangs above the road and fires lances down
+       the lane it locks. It is never placed alone: a gate is dropped 18 m past
+       it so you cannot simply sit in one lane and win. ---- */
+function addTurret(s, lane) {
+  const m = getTurret();
+  ents.push({ kind: 'turret', s, laneF: lane, mesh: m, y: 3.35, c: -Math.random() * 0.9, charging: false, aim: lane, flash: 0 });
+  return new Set();
+}
+function pTurrets() {
+  const d = diffNow();
+  const n = (d > 0.34 && Math.random() < 0.45) ? 2 : 1;
+  const lanes = [];
+  for (let i = 0; i < n; i++) {
+    let lane = Math.floor(Math.random() * LANES), guard = 0;
+    while (lanes.includes(lane) && guard++ < 20) lane = Math.floor(Math.random() * LANES);
+    lanes.push(lane);
+    addTurret(G.nextSpawn + i * 44, lane);
+  }
+  /* a barrier 20 m past the first sentry, in a lane the sentry is not in */
+  const gl = (lanes[0] + 2) % LANES;
+  addGate(G.nextSpawn + 20, 1, gl);
+  rewardLane(new Set(lanes.concat([gl])), G.nextSpawn + 34, 4);
+}
 const PATTERNS = {
   gate: pGate, orbs: pOrbs, pods: pPods, void: pVoid, chain: pChain,
   slalom: pSlalom, gauntlet: pGauntlet, traffic: pTraffic, drone: pDrones,
   pulse: pPulse, ramp: pRamp, oncom: pOncom, weave: pWeave,
-  sweep: pSweepers, tractor: pTractor, nitro: pNitro
+  sweep: pSweepers, tractor: pTractor, nitro: pNitro,
+  mines: pMines, turret: pTurrets
 };
 /* a hazard is anything you have to steer around: pure orb runs and pickups
    do not count. Used both to teach a new threat and to keep the road from
    ever being empty. */
-const HAZ_KIND = { gate: 1, pods: 1, void: 1, chain: 1, slalom: 1, gauntlet: 1, traffic: 1, drone: 1, pulse: 1, ramp: 1, oncom: 1, sweep: 1 };
+const HAZ_KIND = { gate: 1, pods: 1, void: 1, chain: 1, slalom: 1, gauntlet: 1, traffic: 1, drone: 1, pulse: 1, ramp: 1, oncom: 1, sweep: 1, mines: 1, turret: 1 };
 const THREATS = {
+  mines: ['Seeker Mine', 'IT HUNTS YOU — BOOST SHATTERS IT'],
+  turret: ['Plasma Sentry', 'KEEP MOVING AFTER THE LOCK'],
   sweep: ['Sweeper Wall', 'IT SLIDES — READ IT'],
   magnet: ['Tractor Beam', 'ORBS COME TO YOU'],
   gate: ['Barrier Gate', 'SWERVE — OR JUMP IT'],
@@ -4202,7 +4456,16 @@ function spawnPattern() {
        Math.random() nothing after the third entry of a mix could ever be
        picked - drones, traffic, phase walls, ramps and head-on cars were
        all dead content in the sectors that were supposed to feature them. */
-    pick = mix[Math.floor(Math.random() * mix.length)];
+    /* R18: THE SECTOR'S OWN IDEA NEVER APPEARED. The rhythm beats (nitro,
+       pickup, orbs, weave) claimed five beats in six, so the mix was only ever
+       consulted twice a dozen - a whole sector built around mines or turrets
+       could run for 30 seconds without one. Every 5th beat is now reserved for
+       the sector's featured threat. */
+    if (S.feat && G.patN % 5 === 3 && (!needHazard || HAZ_KIND[S.feat[0]])) {
+      pick = S.feat[Math.floor(Math.random() * S.feat.length)];
+    } else {
+      pick = mix[Math.floor(Math.random() * mix.length)];
+    }
     if (!pick || (!HAZ_KIND[pick] && needHazard)) pick = 'gate';
     if (HAZ_KIND[pick]) {
       teach(pick);
@@ -5111,6 +5374,49 @@ function frame() {
         }
       }
     }
+    /* R18: the seeker mine holds its lane until you are close, then it locks
+       onto the lane you are in and follows. Breaking the lock means moving
+       again AFTER it has aimed - one early swerve is not enough. */
+    if (e.kind === 'mine' && playing) {
+      const ds1 = e.s - G.travel;
+      if (!e.armed) {
+        if (ds1 < 64 && ds1 > -3) {
+          e.armed = true;
+          e.hunt = 0.55 + diffNow() * 0.95;
+          AU.fx('lock');
+        }
+      } else if (e.s - G.travel > 20) {
+        /* it commits in the last 20 m: a mine that kept steering all the way
+           in was undodgeable, because it always knew where you were */
+        lf = damp(lf, clamp(G.laneTo, 0, LANES - 1), e.hunt, sdt);
+        e.laneF = lf;
+        if (Math.random() < dt * 14) {
+          emit(e.mesh.position, 1, {
+            color: Math.random() < 0.5 ? 0xff2038 : 0xffa04a, speed: 1.6, up: 0.6,
+            size: 0.2, life: 0.34, grav: -0.6, drag: 1.4
+          });
+        }
+      }
+    }
+    /* R18: the sentry charges, locks your lane, and spits a lance down it */
+    if (e.kind === 'turret' && playing && z < 150) {
+      e.c += dt;
+      if (!e.charging && e.c > 0.8 && z > 12) {
+        e.charging = true; e.aim = clamp(Math.round(G.laneTo), 0, LANES - 1);
+        AU.fx('lock');
+      }
+      if (e.charging && e.c > 1.85) {
+        e.charging = false; e.c = -0.9; e.flash = 0.22;
+        const bs = e.s + 4;
+        ents.push({
+          kind: 'bolt', s: bs, laneF: e.aim, mesh: getBolt(), vAbs: -30,
+          s0: bs, trailT: 0
+        });
+        AU.fx('zap');
+        emit(_pv.copy(e.mesh.position), 10, { color: 0xd06aff, speed: 5, up: 0.4, size: 0.28, life: 0.4, grav: 0, back: -6 });
+      }
+      if (e.flash > 0) e.flash -= dt;
+    }
     if (e.kind === 'traffic') lf = e.laneF + Math.sin(elapsed * 0.7 + e.blink) * 0.06;
     /* R13: the sweeper slides across the carriageway and bounces off the edges */
     if (e.kind === 'sweeper' && playing) {
@@ -5281,6 +5587,73 @@ function frame() {
       ud.holo.material.opacity = (0.4 + 0.3 * p) * far;
       ud.slab.material.emissiveIntensity = 0.45 + 0.35 * p;
       e.laneNow = e.pos;
+    } else if (e.kind === 'mine') {
+      const ud = e.mesh.userData;
+      const armed = e.armed;
+      const pu = 0.5 + 0.5 * Math.sin(elapsed * (armed ? 17 : 6) + e.ph);
+      e.mesh.rotation.y += dt * (armed ? 3.4 : 1.1);
+      e.mesh.rotation.x = Math.sin(elapsed * 1.7 + e.ph) * 0.22;
+      e.mesh.position.y = ey + Math.sin(elapsed * 3.2 + e.ph) * 0.12;
+      ud.wire.rotation.y -= dt * 2.0;
+      ud.ring.rotation.z += dt * 2.4;
+      ud.ring2.rotation.x += dt * 1.6;
+      ud.eye.material.opacity = (0.26 + 0.22 * pu + (armed ? 0.42 : 0)) * cf;
+      ud.eye.scale.setScalar(2.6 + pu * (armed ? 1.5 : 0.6));
+      ud.halo.material.opacity = (0.18 + 0.14 * pu + (armed ? 0.30 : 0)) * cf;
+      ud.halo.scale.setScalar(4.0 + pu * (armed ? 1.8 : 0.4));
+      ud.shell.material.emissiveIntensity = 0.7 + pu * (armed ? 2.4 : 0.8);
+      ud.foot.material.opacity = (0.24 + 0.20 * pu + (armed ? 0.30 : 0)) * cf;
+      /* before the lock the column is a faint marker so you can always see
+         WHICH LANE it is sitting in; after the lock it blazes */
+      ud.ret.visible = armed;
+      ud.col.visible = true;
+      ud.col.material.opacity = (armed ? (0.10 + 0.26 * pu) : (0.05 + 0.04 * pu)) * cf;
+      ud.col.scale.set(armed ? 0.8 + pu * 0.4 : 0.62, 1, armed ? 0.8 + pu * 0.4 : 0.62);
+      if (armed) {
+        ud.ret.material.opacity = (0.30 + 0.45 * pu) * cf;
+        ud.ret.scale.setScalar(1.55 - 0.55 * pu);
+      }
+      e.laneNow = lf;
+    } else if (e.kind === 'turret') {
+      const ud = e.mesh.userData;
+      const pu = 0.5 + 0.5 * Math.sin(elapsed * (e.charging ? 18 : 5));
+      e.mesh.position.y = ey + e.y + Math.sin(elapsed * 1.6 + e.s) * 0.16;
+      e.mesh.rotation.y = -Math.atan(roadDX(e.s));
+      ud.cage.rotation.y += dt * 0.9; ud.cage.rotation.x += dt * 0.5;
+      ud.husk.rotation.y -= dt * 0.6;
+      ud.ring.rotation.z += dt * (e.charging ? 4.5 : 1.4);
+      ud.husk.material.emissiveIntensity = 0.7 + pu * (e.charging ? 2.6 : 0.7) + (e.flash > 0 ? 3 : 0);
+      ud.eye.material.opacity = (0.28 + 0.2 * pu + (e.charging ? 0.45 : 0)) * cf;
+      ud.halo.material.opacity = (0.18 + 0.14 * pu + (e.charging ? 0.26 : 0)) * cf;
+      ud.col.material.opacity = (0.10 + 0.10 * pu) * cf;
+      /* the charge ball swells in the barrel, then the muzzle flashes */
+      const ch = e.charging ? clamp((e.c - 0.8) / 1.05, 0, 1) : 0;
+      ud.charge.material.opacity = (ch * 0.85 + (e.flash > 0 ? 0.6 : 0)) * cf;
+      ud.charge.scale.setScalar(0.5 + ch * 1.5 + (e.flash > 0 ? 1.4 : 0));
+      ud.ret.visible = e.charging;
+      if (e.charging) {
+        ud.ret.position.x = laneX(e.aim) - laneX(e.laneF);
+        ud.ret.material.opacity = (0.22 + 0.5 * pu) * Math.max(cf, 0.5);
+        ud.ret.scale.setScalar(1.5 - 0.5 * pu);
+      }
+    } else if (e.kind === 'bolt') {
+      const ud = e.mesh.userData;
+      const ds1 = e.s - G.travel;
+      /* the lance drops out of the sky as it closes and flares as it passes */
+      e.mesh.position.y = ey + 1.15 + clamp(ds1 / 26, 0, 1) * 2.6;
+      const pu = 0.6 + 0.4 * Math.sin(elapsed * 30);
+      ud.core.scale.setScalar(0.85 + pu * 0.3);
+      ud.shell.scale.setScalar(0.9 + pu * 0.35);
+      ud.halo.material.opacity = 0.55 * Math.max(cf, 0.4);
+      ud.tail.scale.set(1, 1 + pu * 0.2, 1);
+      e.trailT -= dt;
+      if (e.trailT <= 0 && ds1 > -4) {
+        e.trailT = 0.028;
+        emit(e.mesh.position, 1, {
+          color: Math.random() < 0.5 ? 0xd06aff : 0xffffff, speed: 1.4, up: 0.4,
+          size: 0.24, life: 0.3, grav: -0.4, drag: 1.6, back: -14
+        });
+      }
     } else if (e.kind === 'gapmark') {
       const p = 0.5 + 0.5 * Math.sin(elapsed * 6);
       const far = clamp((-z - 3) / 12, 0, 1);
@@ -5364,6 +5737,45 @@ function frame() {
         if (e.kind === 'oncom') AU.fx('alarm'); else AU.fx('warn');
       }
       if (Math.abs(ds) > 3.6) continue;
+      /* ---- R18: the seeker mine. Boost shatters it from range; otherwise it
+         is a contact detonation that eats a shield or you. ---- */
+      if (e.kind === 'mine') {
+        if (G.boosting && ds > 0 && ds < 12 && Math.abs(dx) < 2.5) {
+          e.dead = true;
+          mineBlast(e.mesh.position, false);
+          const gain = 180 * (G.od > 0 ? 2 : 1);
+          G.score += gain;
+          G.boost = Math.max(0, G.boost - 0.10);
+          G.combo = Math.min(9, G.combo + 1); G.comboT = 2.8;
+          G.hitStop = 0.035; G.shake = Math.max(G.shake, 0.34);
+          pop('SHATTERED  +' + gain, '#ffb020');
+          AU.fx('mine');
+          continue;
+        }
+        if (Math.abs(ds) < 2.5 && Math.abs(dx) < 1.55) {
+          e.dead = true;
+          mineBlast(e.mesh.position, true);
+          if (hit('Cut down by a seeker mine')) break;
+        } else if (!e.near && ds < -2.4 && Math.abs(dx) < 3.4) {
+          e.near = true;
+          mineBlast(e.mesh.position, false);
+          nearMiss('MINE EVADED');
+        }
+        continue;
+      }
+      /* ---- R18: the plasma lance ---- */
+      if (e.kind === 'bolt') {
+        if (ds < 2.6 && ds > -3.4 && Math.abs(dx) < 1.6) {
+          e.dead = true;
+          boltBurst(e.mesh.position);
+          if (hit('Vaporised by a sentry lance')) break;
+        } else if (!e.near && ds < -3.4 && Math.abs(dx) < 3.2) {
+          e.near = true;
+          boltBurst(e.mesh.position);
+          nearMiss('DODGED FIRE');
+        }
+        continue;
+      }
       /* R13: the tractor beam. Eight seconds where every orb on the road is
          yours, and the combo climbs on its own. */
       if (e.kind === 'magnet') {
@@ -5615,7 +6027,10 @@ function frame() {
   if (playing || G.state === 'dying' || G.state === 'won') {
     $('score').textContent = Math.floor(G.score);
     $('orbs').textContent = G.orbCount;
-    $('kmh').textContent = Math.round(G.speed * 3.1);
+    /* R18: the speedometer LIED. G.speed is metres per second, so 3.1 read
+       ~120 for a road that was clearly tearing past at 250. 4.4 puts the
+       needle where the tarmac is. */
+    $('kmh').textContent = Math.round(G.speed * 4.4);
     const S3 = SECTORS[G.si];
     if (S3.ta) {
       const k = clamp(G.tLeft / G.tMax, 0, 1);
@@ -5648,11 +6063,13 @@ function frame() {
   threatT -= dt;
   if (threatT <= 0) {
     threatT = 0.05;
-    const TH = G.thArr;
-    for (let i = 0; i < LANES; i++) TH[i] = 0;
+    const TH = G.thArr, THD = G.thDist;
+    for (let i = 0; i < LANES; i++) { TH[i] = 0; THD[i] = 999; }
     if (playing) {
       for (const e of ents) {
-        if (e.kind === 'ramp' || !HAZ_KIND[e.kind]) continue;
+        /* a sentry hovers above the road and only its LANCE is a threat, so it
+           does not paint its own lane - the bolt does that on the way in */
+        if (e.kind === 'ramp' || e.kind === 'turret' || (!HAZ_KIND[e.kind] && e.kind !== 'bolt')) continue;
         const ds = e.s - G.travel;
         if (ds < -2 || ds > 115) continue;
         const sev = ds < 44 ? 2 : 1;
@@ -5660,14 +6077,14 @@ function frame() {
           /* the wall is two lanes wide and it is moving, so paint what it
              covers right now rather than where it started */
           const lo = Math.round(e.pos - 0.5), hi = Math.round(e.pos + 0.5);
-          for (let l = lo; l <= hi; l++) if (l >= 0 && l < LANES && sev > TH[l]) TH[l] = sev;
+          for (let l = lo; l <= hi; l++) if (l >= 0 && l < LANES && sev > TH[l]) { TH[l] = sev; THD[l] = Math.min(THD[l], ds); }
           continue;
         }
         const w = (e.kind === 'gate' || e.kind === 'pulse') ? (e.lanes || 1) : 1;
         const base = Math.round(e.laneF) - Math.floor((w - 1) / 2);
         for (let l = 0; l < w; l++) {
           const li = base + l;
-          if (li >= 0 && li < LANES && sev > TH[li]) TH[li] = sev;
+          if (li >= 0 && li < LANES && sev > TH[li]) { TH[li] = sev; THD[li] = Math.min(THD[li], ds); }
         }
       }
     }
@@ -5675,6 +6092,8 @@ function frame() {
     for (let i = 0; i < LANES; i++) {
       const el = TH_EL[i];
       el.className = (TH[i] === 2 ? 'd' : TH[i] === 1 ? 'w' : '') + (i === me ? ' me' : '');
+      el.style.setProperty('--f', THD[i] > 900 ? '0%'
+        : Math.round(clamp(1 - THD[i] / 115, 0, 1) * 100) + '%');
     }
   }
   /* ---- R9: big combo readout ---- */
@@ -5746,6 +6165,24 @@ function landBonus() {
   spawnRing(car.position.x, surfaceY(G.travel, G.x) + 0.1, 0.6, 0xffd75e, 0.9, 14, 4.2, 0.4);
   G.shake = Math.max(G.shake, 0.3);
   G.airOrbs = 0; G.airT = 0;
+}
+/* R18: a mine goes off. hot red shards, a shock ring, a white core flash. */
+function mineBlast(pos, big) {
+  const p = pos || car.position;
+  emit(p, big ? 40 : 24, { color: 0xff2038, speed: big ? 12 : 8, up: 3, size: 0.36, life: 0.6, grav: 5, drag: 1.1 });
+  emit(p, big ? 14 : 8, { color: 0xffd75e, speed: 5, up: 2, size: 0.44, life: 0.4, grav: 2 });
+  spawnRing(p.x, surfaceY(G.travel, 0) + 0.12, p.z, 0xff2038, 0.6, big ? 20 : 13, big ? 6 : 4, 0.45);
+  spawnRing(p.x, surfaceY(G.travel, 0) + 0.7, p.z, 0xffffff, 0.4, big ? 26 : 16, 3.2, 0.26);
+  G.shake = Math.max(G.shake, big ? 1.0 : 0.3);
+  if (big) { flashScreen(0.3); G.hitStop = 0.08; }
+}
+/* R18: a lance hits the tarmac or whiffs past: violet splinter burst */
+function boltBurst(pos) {
+  if (!pos) return;
+  emit(pos, 18, { color: 0xd06aff, speed: 9, up: 2.4, size: 0.3, life: 0.45, grav: 4, drag: 1.2 });
+  emit(pos, 6, { color: 0xffffff, speed: 4, up: 1.4, size: 0.34, life: 0.3, grav: 1 });
+  spawnRing(pos.x, surfaceY(G.travel, 0) + 0.1, pos.z, 0xc34bff, 0.5, 12, 3.6, 0.35);
+  G.shake = Math.max(G.shake, 0.3);
 }
 function nearMiss(label) {
   /* chaining near misses is the skill expression: the same clean overtake is

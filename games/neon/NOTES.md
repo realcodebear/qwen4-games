@@ -1,111 +1,115 @@
 # Neon Drift - iteration notes
 
-## Round 17 - focus: VISUAL QUALITY / ART DIRECTION (sun, horizon depth, the car, HUD)
+## Round 18 - focus: NEW CONTENT (two new enemies, three new sectors, a new verb)
 
 ### Older rounds, condensed
-* **R5-R9** - nine rounds on the hero car (finally an angular 12-point wedge).
-  Engine trails as ribbons, 3-point light rig, sector palettes, badges, combo,
-  shield/overdrive pickups, phase walls, ramps, head-on traffic, drones, the
-  lane threat strip, touch controls, near-miss chains, an FPS guard.
-* **R10** - rebuilt the car as an angular wedge, deleted ~20 box parts, added a
-  rear wing and canards, fixed the boost grade wash and the FOV kick.
-* **R12** - art direction: killed the hot-pink env-map horizon, raised the chase
-  camera, two-tone deck, one-piece tail light bar, wet-asphalt road, canopy.
+* **R5-R9** - nine rounds on the hero car (angular 12-point wedge). Engine
+  trails, 3-point light rig, sector palettes, badges, combo, shield/overdrive
+  pickups, phase walls, ramps, head-on traffic, drones, the lane threat strip,
+  touch controls, near-miss chains, an FPS guard.
+* **R10** - rebuilt the car, deleted ~20 box parts, rear wing, FOV kick fix.
+* **R12** - art direction: killed the hot-pink env horizon, raised the chase
+  camera, two-tone deck, tail light bar, wet-asphalt road.
 * **R13** - the sweeper, the tractor beam, the interceptor (state machine,
   slipstream, pursuit rail), guard rails, two new sectors.
 * **R14** - pacing, NITRO PADS, CHECKPOINTS, reactive music, tamer bloom.
-* **R15** - the hazard "giant chevrons over the skyline" bug fixed, tail pinch,
-  a wreck camera, a pause exit.
-* **R16** - car readability (neon rim shell, deck spine + haunches, integrated
-  duck-tail wing, a heavy tail graphic), camera lowered to canopy height,
-  lane-dash payload, a filled first 10 s, the wreck stays on screen.
+* **R15** - the hazard "giant chevrons" bug, tail pinch, wreck camera, pause exit.
+* **R16** - car readability, camera height, lane-dash payload, filled first 10 s.
+* **R17** - the sun, the horizon (ridge valley + two city bands), the car's
+  hover pods and value structure, HUD plates, pops off the skyline.
 
-### The 10 worst problems at the start of R17
+### The 10 worst problems at the start of R18
 
-1. **THE SUN WAS CLIP ART.** A flat yellow-to-orange gradient disc with dark
-   hairlines on it, a hard red halo circle and no core. The single biggest
-   object in the frame and the least finished thing in the game.
-2. **A BLACK PYRAMID SAT ON THE SUN.** Two of the four ridge ranges are 2-4 km
-   wide and centred, so a near-black triangle covered the middle of the disc.
-   Nine rounds of notes called this "a glitch".
-3. **THE HORIZON HAD NO BACK WALL.** Beyond ~200 m the frame was empty sky, so
-   the modelled towers stood like cardboard cut-outs next to the road.
-4. **THE CAR HAD NO WHEELS.** Nine rounds of hull tuning could not fix a shape
-   with four smooth corners and no stance: from behind it was a loaf.
-5. **THE CAR WAS A GLOWING BATHTUB.** The 5 cm cyan rim at 0.80 opacity plus
-   bloom smeared into a halo that swallowed every panel of bodywork.
-6. **THE TAIL WAS ONE BRIGHT RECTANGLE.** An 11 cm full-width cyan bar was the
-   brightest thing on screen; the car read as "a light with a car around it".
-7. **THE TOP OF THE CAR WAS A DARK LUMP.** The wing blade was pure `darkMat`,
-   the deck spine was the same value as the haunches and the canopy was a black
-   hole, so there was no value structure anywhere above the chines.
-8. **THE BODYWORK WAS DARKER THAN THE ROAD.** Hull 0x7d8ae0 at 0.5 emissive on
-   a lit purple tarmac: the car was a hole with lights on it.
-9. **POPS LANDED ON THE HORIZON.** `#pops` sits at 45 % of the screen height,
-   which is exactly the skyline, so every "COMBO x4" was an unreadable smear.
-10. **TWO DEBUG-LOOKING HUD RECTANGLES.** The lane threat strip's idle lanes
-    were flat grey boxes, and the control hint + sound toggle were plain grey
-    boxes with a 1 px border - the only parts of the HUD not in the design.
+1. **THE NEW SECTORS WOULD HAVE BEEN EMPTY.** The rhythm (nitro every 6th
+   beat, pickup every 7th, orbs every 4th, weave every 3rd) claims five beats
+   in six, so the sector `mix` was only ever consulted twice a dozen. A whole
+   sector built around a new enemy could run 30 s without one. Verified:
+   12 s of autopilot in "Sentry Line" produced **zero** turrets.
+2. **THE BANNER AND THE POPS WERE PRINTED ON TOP OF EACH OTHER.** `#banner` at
+   27 %, `#pops` at 31 % - every "COMBO x4" landed inside "NEW THREAT /
+   BARRIER GATE", over the sun. Unreadable in three separate screenshots.
+3. **A HAZARD YOU CANNOT SEE IS NOT CONTENT.** The first mine was a 1.2 m red
+   speck at 90 m, lost in the cyan orb smear and the bloom.
+4. **THE MINE GAVE NO LANE INFORMATION** before it armed, so it was an
+   unmarked ball of nothing until the lock.
+5. **THE MINE WAS UNDODGEABLE.** It homed all the way in, so it always knew
+   where you were; the test bot died to it every single run.
+6. **THE SENTRY WAS A WIREFRAME DIAMOND IN THE SKY.** At y = 4.7 with only a
+   wireframe cage it read as nothing, and the top of it left the frame.
+7. **BOOST WAS ONLY A SPEED TOOL.** Nothing in the game could be answered with
+   the resource you accumulate every second.
+8. **THE SPEEDOMETER LIED** (`G.speed * 3.1`, open since R16).
+9. **THE THREAT STRIP HAD NO DISTANCE** (open since R17) - it said WHICH lane
+   but never how far, so it was a legend, not a warning.
+10. **NO VERB FOR "IT IS 10 METRES AWAY AND IN MY LANE".** Every hazard so far
+    was answered by steering or jumping; there was no third answer.
 
-### What changed
+### What changed - NEW CONTENT
 
-**THE HORIZON IS NOW ONE IMAGE (1, 2, 3).**
-* `sunMat` rewritten: three stops (deep base -> orange -> hot crown), a bright
-  inner core, a hot base glow, a rim, and scanline gaps that WIDEN as they fall
-  so the bottom of the disc dissolves. Scaled back 0.86 so bloom keeps the
-  stripes readable in the pale sectors (R17c - the first version blew Redline
-  out to a white blob).
-* `ridgeMesh` now dips every range into a valley on the centre line, so the sun
-  sets INTO a pass and the road runs up it. The black pyramid is gone.
-* NEW `skylineTex()` + two horizon bands: a far haze row and a nearer, brighter
-  row that parallax-drift at 0.16 % and 0.34 % of road speed. R17b: the first
-  attempt parked them BEHIND the ridges (invisible) and used black tower bodies
-  with additive blending (invisible), which left a field of floating window
-  dots - they are now soft purple masses with a hot base line, in FRONT of the
-  ranges, on the far plain.
+**SEEKER MINE (`mines`, sector 14 "Minefield").** A spiked naval-mine hull
+built in code: dark icosahedron shell, six axis spikes, a wire cage, two
+counter-rotating rings, a hot eye and halo. Built at 1.8x with a 4.6 m ground
+decal so it reads at 90 m (problem 3). It holds its lane, then at 64 m it
+arms - lock sound, a blazing light column and a ground reticle - and homes
+onto your lane. It **commits in the last 20 m** (problem 5) so a late swerve
+is the answer. Boost **shatters** it from 12 m for +180 and a combo step
+(problems 7, 10); otherwise it is a contact detonation that eats a shield.
+New `mine` sound (crack + dropping body), `mineBlast()` shards + double ring.
 
-**THE CAR READS AS A CAR (4, 5, 6, 7, 8).**
-* NEW hover pods: four dark outboard pods with fender flares, a hot cyan
-  under-thruster slot and a ground halo each. The silhouette finally has four
-  corners and a stance.
-* The rim shell is 1.4 cm at 0.42 opacity (was 5 cm at 0.80): a drawn edge
-  instead of a bloom halo. The dark outer shell came in with it.
-* The tail bar is split into two 0.50 m banks with a dark gap.
-* Hull lifted to 0x9aa6f2, roughness 0.28, env 1.5 - painted metal, not a hole.
-* The deck spine is now a DARK gloss channel (0x252c60) between light haunches:
-  light / dark / light is the three-value read that makes a top read.
-* The wing blade is bodywork (hullMat) instead of `darkMat`; the canopy glass
-  emissive went 0.22 -> 0.55 so the cockpit is not a void.
+**PLASMA SENTRY (`turret`, sector 15 "Sentry Line").** A hovering turret:
+dark husk + solid belly cone, wire cage, two prongs, a barrel, a ring, and a
+light column down to the tarmac (problem 6, lowered to y = 3.35). It charges
+for ~1 s - a white ball swells in the barrel, a reticle appears in the lane it
+locked - then fires a **plasma lance**: a new entity type with a white core,
+an additive shell, a 4 m tail cone and a particle trail, closing at 30 m/s
+plus your speed and dropping out of the sky as it arrives. Dodge by lane
+change (or a late jump). New `zap` sound, `boltBurst()` splinters.
+Turrets are never placed alone: a barrier drops 20 m past them.
 
-**HUD (9, 10).** Pops moved to 31 % (the empty sky band). Threat strip idle
-lanes are dark slots with a cyan hairline and lit lane numbers. The control
-hint and the sound toggle are chamfered neon plates with a hover state.
+**THREE NEW SECTORS**, each with its own palette:
+* **14 MINEFIELD** (4000 m, 44 orbs) - cold steel blue, red hunt lights.
+* **15 SENTRY LINE** (4600 m, 50 orbs) - ultraviolet and bone white.
+* **16 ZERO HOUR** (7200 m, 66 orbs, rival) - the finale: mines + turrets +
+  sweeper + phase + drone + ramp + head-on + an interceptor that never leaves.
+Mines and turrets also joined ENDLESS and TIME ATTACK. Star count is now 51.
+
+**THE FEATURED-THREAT SYSTEM (problem 1).** Every sector names its idea in
+`FEAT`, and `spawnPattern` reserves every 5th beat for it. Minefield and
+Sentry Line now actually contain mines and turrets within the first seconds
+(verified: 5 mine/turret/bolt entities alive inside 14 s of autopilot, and a
+run ended by "CUT DOWN BY A SEEKER MINE").
+
+### What changed - fixes
+
+* **Banner moved to 13.5 %** (problem 2): it now sits in the empty band under
+  the threat strip and the pops keep the sky to themselves.
+* **Speedometer 3.1 -> 4.4** (problem 8): 190-205 km/h where it used to say
+  130 for the same tarmac.
+* **Threat strip range bars** (problem 9): each lane slot fills left-to-right
+  as its nearest hazard closes (`--f`, 115 m range), so the strip is now a
+  radar. Bolts paint it too; turrets deliberately do not (only their lance
+  is a threat).
 
 ### Verified
-Zero console errors on: the menu, launch, 12 s of autopilot in sector 1, sector 5
-(Redline, the pale palette that broke the sun), lane change, boost, a forced
-crash and its panel, and the game-over panel.
+Zero console errors on: the menu and the 17-cell grid, launch, Minefield and
+Sentry Line with autopilot, a forced mine spawn at 1.8x scale, a forced turret
+spawn, Zero Hour, the pause card, the death panel and the win panel.
 
 ### Still weak - start here next round
 
-* **THE CAR IS STILL NOT GOOD ENOUGH.** It has pods, a stance and value breaks
-  now, but the canopy is a dark shape and the wing still reads as a bar sitting
-  on the deck. The hull cross-section is still a soft 12-gon; it needs a real
-  flat top, a waist and hard fender lines. Do NOT add more small parts.
-* **THE ROAD IS STILL FLAT.** It has a wet-sheen shader but nothing REFLECTS:
-  no mirrored rails, no car reflection, no sun column you can see. A real
-  reflection pass (or a mirrored duplicate of the neon rails under the road)
-  is the biggest remaining art win.
-* **THE CITY BANDS ARE SUBTLE TO THE POINT OF BEING OPTIONAL.** They work at
-  1280x720 but barely read; they need more contrast against the sky, and they
-  do not react to the sector palette at all (hard-coded violet).
-* **THE OFF-ROAD GRID STILL ENDS ABRUPTLY** at the guard rail on the left in
-  some frames, and the floating lamp heads still float (open since R9).
-* **SPEEDOMETER LIES** (`G.speed * 3.1` reads ~100 km/h for what looks like
-  250 km/h) - open since R16.
-* **THE LANE THREAT STRIP STILL HAS NO DISTANCE.** It colours blocked lanes but
-  never says how far away they are.
-* **THE INTERCEPTOR IS STILL INVISIBLE FROM BEHIND** and only in one sector;
-  slipstream is still invisible (open since R13).
-* **CHECKPOINTS STILL HAVE NO STAKES**; star awards are still too easy in
-  sector 1; no new hazard since R13.
+* **THE CAR IS STILL THE WEAKEST THING ON SCREEN.** It has pods and value
+  breaks but from the chase camera it is still a dark loaf with two cyan bars.
+  This has now survived four rounds of notes.
+* **THE ORB RIBBONS DROWN THE HAZARDS.** Five lanes of cyan bloom at the
+  horizon; a red mine next to them disappears. Orbs need less halo, or a
+  darker core, so hazards pop.
+* **THE SENTRY HAS NO GROUND PRESENCE.** No scorch decal where its lance lands,
+  and its lock reticle is small. It also only exists in two sectors.
+* **NO SECTOR-SPECIFIC REWARD.** The three badges are the same everywhere;
+  nothing rewards "cleared a minefield" or "shattered 10 mines with boost".
+* **THE ROAD STILL REFLECTS NOTHING** (open since R17) and the off-road grid
+  still ends abruptly at the guard rail.
+* **CHECKPOINTS STILL HAVE NO STAKES** (open since R14).
+* **The new palettes are untested at 4K/aspect ratios** and Zero Hour was never
+  played end to end (7.2 km is longer than the test window).
+* **The threat-strip range bar is subtle** - it works but is easy to miss.
