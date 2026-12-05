@@ -381,7 +381,7 @@
   </div>
   <div id="dropRow">drops 0</div>
   <div id="scoreRow"><span>run score</span><b>0</b></div>
-  <div id="scoreNote"><b>−16</b> per second &nbsp;·&nbsp; <b>+220</b> a gem<br><b>−70</b> per drop &nbsp;·&nbsp; <b>+450</b> no drops</div>
+  <div id="scoreNote"><b>−16</b> per second &nbsp;·&nbsp; <b>+220</b> a gem &nbsp;·&nbsp; <b>+55</b> a skim<br><b>−70</b> per drop &nbsp;·&nbsp; <b>+450</b> no drops</div>
 </div></div>
 
 <!-- Round 10: one brass console, two dials, labels engraved on the plate -->
@@ -492,6 +492,7 @@ const CELL = 1.1, GRID = 13, BOARD = CELL * GRID, HALF = BOARD / 2;
 const WALL_H = 0.92;
 const MR = 0.39;                 // marble radius
 const HOLE_R = 0.5, FALL_R = 0.43, GOAL_R = 0.52;
+const SKIM_R = FALL_R + MR + 0.10;   /* rim-run range: the marble is a hair off the lip */
 const MAX_TILT = 0.182;
 const GRAV = 57;   /* round 11: stronger drive, matched by higher rolling drag */
 const REST = 0.5;
@@ -1302,6 +1303,41 @@ const LEVELS = [
     gems: [[2, 5], [10, 5], [6, 9]],
     bumpers: [[1, 9], [11, 9]],
     checks: [[1, 10]],
+  },
+  { // 54 — round 14: THE SEESAW ------------------------------------------
+    name: "The Tipping Point", tag: "one plank, one crossing", mech: "seesaw plank · rim skims",
+    hint: "the plank tips under your own weight — commit to the crossing, and run the hole rims for points",
+    /* Round 14's new mechanic. There is exactly one way over the chasm in the
+       middle of the plate and it is a plank balanced on a brass pivot: stand on
+       it and your side sinks, so hesitation is what drops you. The two holes
+       flanking the plank ends are the punishment, and — with the skim rule —
+       they are also the payday if you arrive fast enough to whip past them. */
+    start: [1, 1], goal: [11, 11], stars: [40, 72], pal: "moss",
+    walls: [[1, 3, 3, 1], [9, 3, 3, 1], [1, 9, 3, 1], [9, 9, 3, 1], [5, 1, 3, 1]],
+    pits: [[5, 6, 3, 1]],
+    seesaws: [{ x: 5, z: 6, w: 3, d: 1, axis: "x", max: 0.26, rate: 2.6 }],
+    holes: [[4, 6], [8, 6], [2, 7], [10, 7], [6, 11], [6, 4]],
+    gems: [[6, 3], [6, 8]],
+    checks: [[2, 10]],
+  },
+  { // 55 — round 14: two planks ------------------------------------------
+    name: "Counterweights", tag: "two planks, no floor", mech: "seesaw plank ×2 · sealed cup · gems",
+    hint: "every plank tips away from your weight — three gems seal the cup, and the last one is under the second plank",
+    /* The round-14 finale: two pivoted planks in the same corridor, so the
+       second crossing starts before the first one has settled, and the gems are
+       placed to make you use each one twice. The cup stays sealed until all
+       three are yours. */
+    start: [2, 1], goal: [10, 11], stars: [52, 94], pal: "rust", needGems: true,
+    walls: [[9, 2, 3, 1], [1, 5, 2, 1], [10, 6, 2, 1], [1, 10, 2, 1]],
+    pits: [[4, 4, 5, 1], [4, 8, 5, 1]],
+    seesaws: [
+      { x: 4, z: 4, w: 5, d: 1, axis: "x", max: 0.23, rate: 2.7 },
+      { x: 4, z: 8, w: 5, d: 1, axis: "x", max: 0.25, rate: 3.5, phase: 0 },
+    ],
+    holes: [[3, 4], [9, 4], [3, 8], [9, 8], [6, 2], [6, 6], [2, 6], [10, 9], [6, 11]],
+    gems: [[6, 1], [11, 6], [6, 10]],
+    bumpers: [[1, 2]],
+    checks: [[11, 11]],
   },
 ];
 /* --------------------------------------------------------------- renderer */
@@ -2300,7 +2336,7 @@ scene.add(ROOM);
     return t;
   })();
   const pool = new THREE.Mesh(planeWithHole(44, HOLE_HALF), new THREE.MeshBasicMaterial({
-    map: poolTex, transparent: true, opacity: 0.5, depthWrite: false,
+    map: poolTex, transparent: true, opacity: 0.66, depthWrite: false,
     blending: THREE.AdditiveBlending, toneMapped: false,
   }));
   pool.position.y = -2.03;
@@ -2336,16 +2372,25 @@ scene.add(ROOM);
   spare.instanceMatrix.needsUpdate = true;
   rack.add(spare);
 
-  /* a stack of two spare boards, far enough out that it only ever shows as a
-     warm edge highlight — anything nearer reads as a flat plank floating on the
-     bench because it sits outside the shadow map */
-  for (let i = 0; i < 2; i++) {
-    const b = new THREE.Mesh(new RoundedBoxGeometry(5.6, 0.22, 3.9, 2, 0.05), MAT.frame);
-    b.position.set(13.9 - i * 0.1, -1.94 + i * 0.24, -5.6 + i * 0.1);
-    b.rotation.y = 0.26 - i * 0.07;
+  /* Round 14: the spare-board stack used to sit at x=13.9, outside the lamp, so
+     on screen it was a flat dark slab hovering over nothing — the single
+     most "unfinished" thing in the frame. It is a proper stack now: four
+     boards, each one turned a little, sitting INSIDE the pool of light beside
+     the tray where the lamp actually reaches, with a chamfered edge that
+     catches a highlight. */
+  for (let i = 0; i < 4; i++) {
+    const b = new THREE.Mesh(new RoundedBoxGeometry(4.6, 0.2, 3.3, 2, 0.05), MAT.frame);
+    b.position.set(11.5 - i * 0.06, -1.95 + i * 0.21, -4.4 + i * 0.08);
+    b.rotation.y = 0.3 - i * 0.09;
     b.castShadow = true; b.receiveShadow = true;
     ROOM.add(b);
-    window.__props.stack.push({ o: b, y: b.position.y, ry: b.rotation.y, k: 1 - i * 0.45 });
+    window.__props.stack.push({ o: b, y: b.position.y, ry: b.rotation.y, k: 1 - i * 0.25 });
+    /* a brass corner on the top board only: the eye needs one bright thing */
+    if (i === 3) {
+      const cap = new THREE.Mesh(new RoundedBoxGeometry(0.9, 0.06, 0.9, 2, 0.03), MAT.brass);
+      cap.position.set(1.7, 0.13, 1.15);
+      b.add(cap);
+    }
   }
 
 
@@ -2355,16 +2400,34 @@ scene.add(ROOM);
     /* round 5: this used to be a cool steel rule, and on screen it was the one
        blue-grey object in a strictly warm scene — it read as a stray prop from
        another game. It is a brass rule now: same shape, the palette's only metal. */
-    const rule = new THREE.Mesh(new RoundedBoxGeometry(6.4, 0.06, 0.7, 2, 0.02),
-      new THREE.MeshStandardMaterial({ color: "#b98d4e", metalness: 0.8, roughness: 0.5, envMapIntensity: 0.5 }));
-    rule.position.set(11.7, -2.0, -0.4);
-    rule.rotation.y = 0.52;
+    /* round 14: engraved ticks, so it reads as a rule instead of a gold bar,
+       and it lies beside the rack in the lamp instead of out in the dark */
+    const rc = canvasOf(512, 64), rg = rc.getContext("2d");
+    rg.fillStyle = "#c69a52"; rg.fillRect(0, 0, 512, 64);
+    const rgd = rg.createLinearGradient(0, 0, 0, 64);
+    rgd.addColorStop(0, "rgba(255,238,198,.45)"); rgd.addColorStop(0.5, "rgba(0,0,0,0)");
+    rgd.addColorStop(1, "rgba(58,34,8,.4)");
+    rg.fillStyle = rgd; rg.fillRect(0, 0, 512, 64);
+    rg.strokeStyle = "rgba(58,34,8,.62)"; rg.lineWidth = 2;
+    for (let i = 0; i <= 40; i++) {
+      const x = 10 + i * 12.3, big = i % 5 === 0;
+      rg.beginPath(); rg.moveTo(x, 4); rg.lineTo(x, big ? 22 : 13); rg.stroke();
+    }
+    rg.beginPath(); rg.moveTo(6, 46); rg.lineTo(506, 46); rg.stroke();
+    const ruleTex = toTex(rc);
+    const rule = new THREE.Mesh(new RoundedBoxGeometry(6.4, 0.07, 0.7, 2, 0.02), [
+      MAT.brassDark, MAT.brassDark,
+      new THREE.MeshStandardMaterial({ map: ruleTex, color: "#ffffff", metalness: 0.72, roughness: 0.42, envMapIntensity: 0.7 }),
+      MAT.brassDark, MAT.brassDark, MAT.brassDark,
+    ]);
+    rule.position.set(-10.9, -1.98, -1.6);
+    rule.rotation.y = -0.34;
     rule.castShadow = true; rule.receiveShadow = true;
     ROOM.add(rule);
     window.__props.rule = { o: rule, x: rule.position.x, z: rule.position.z, ry: 0.52 };
     const pencil = new THREE.Group();
-    pencil.position.set(10.6, -1.98, 2.6);
-    pencil.rotation.y = -0.75;
+    pencil.position.set(-9.4, -1.98, 0.5);
+    pencil.rotation.y = -1.05;
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 2.5, 6),
       new THREE.MeshStandardMaterial({ color: "#c8871f", roughness: 0.55, metalness: 0.05 }));
     shaft.rotation.z = Math.PI / 2;
@@ -2599,6 +2662,7 @@ let coilList = [];
 let sweepList = [];
 let flipList = [];
 let gustList = [];
+let seesawList = [];
 let goalAt = { x: 0, z: 0 }, startAts = [], balls = [];
 let goalMesh = null, goalHalo = null, goalBeam = null, goalCupMat = null, goalShaft = null;
 let goalRosette = null, goalSpin = null;
@@ -2904,6 +2968,7 @@ function buildLevel(idx) {
   sweepList = [];
   flipList = [];
   gustList = [];
+  seesawList = [];
   launchList = [];
   mortarList = [];
   coilList = [];
@@ -3102,6 +3167,59 @@ function buildLevel(idx) {
     const x1 = (b[0] + b[2]) * CELL - HALF, z1 = (b[1] + b[3]) * CELL - HALF;
     addBridgeMesh(levelGroup, x1 - x0, z1 - z0, (x0 + x1) / 2, (z0 + z1) / 2);
     bridgeList.push({ x0, z0, x1, z1 });
+  }
+
+  /* ---- ROUND 14 · THE SEESAW. A plank balanced on a brass pivot over a chasm.
+     It is NOT a bridge: it tips under the marble's own weight, so the side you
+     stand on sinks and starts to slide you off the far end. Cross it fast and
+     straight, or ride the tip back out. ---- */
+  for (const s of L.seesaws || []) {
+    const x0 = s.x * CELL - HALF, z0 = s.z * CELL - HALF;
+    const x1 = (s.x + s.w) * CELL - HALF, z1 = (s.z + s.d) * CELL - HALF;
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    const alongX = (s.axis || "x") === "x";
+    const len = alongX ? x1 - x0 : z1 - z0, wid = alongX ? z1 - z0 : x1 - x0;
+    const g = new THREE.Group();
+    g.position.set(cx, 0, cz);
+    const plankMat = MAT.wall.clone();
+    const plank = new THREE.Mesh(
+      new RoundedBoxGeometry(alongX ? len : wid * 0.92, 0.24, alongX ? wid * 0.92 : len, 2, 0.05), plankMat);
+    plank.position.y = -0.11;
+    plank.castShadow = true; plank.receiveShadow = true;
+    g.add(plank);
+    /* slats across the plank so its angle is readable at a glance */
+    const n = Math.max(2, Math.round(len / 0.62));
+    for (let i = 1; i < n; i++) {
+      const gr = new THREE.Mesh(new THREE.BoxGeometry(alongX ? 0.04 : wid * 0.9, 0.035, alongX ? wid * 0.9 : 0.04),
+        MAT.holeDark);
+      const t = -len / 2 + (len * i) / n;
+      if (alongX) gr.position.set(t, 0.012, 0); else gr.position.set(0, 0.012, t);
+      g.add(gr);
+    }
+    /* painted arrows pointing at BOTH ends: this end goes down */
+    for (const sgn of [-1, 1]) {
+      const tip = new THREE.Mesh(new THREE.BoxGeometry(alongX ? 0.1 : wid * 0.86, 0.04, alongX ? wid * 0.86 : 0.1),
+        MAT.brassDark);
+      if (alongX) tip.position.set(sgn * (len / 2 - 0.09), 0.015, 0);
+      else tip.position.set(0, 0.015, sgn * (len / 2 - 0.09));
+      g.add(tip);
+    }
+    levelGroup.add(g);
+    /* the pivot: a brass post and a wedge under the middle, sunk in the chasm */
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 1.5, 14), MAT.brassDark);
+    post.position.set(cx, -0.95, cz);
+    post.castShadow = true;
+    levelGroup.add(post);
+    const knuckle = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), MAT.brass);
+    knuckle.position.set(cx, -0.2, cz);
+    levelGroup.add(knuckle);
+    /* the chasm under it: the plank is the only floor, so the pit is real */
+    const q = { x0: x0 + 0.05, z0: z0 + 0.05, x1: x1 - 0.05, z1: z1 - 0.05 };
+    bridgeList.push({ x0: q.x0 - 0.12, z0: q.z0 - 0.12, x1: q.x1 + 0.12, z1: q.z1 + 0.12 });
+    seesawList.push({
+      cx, cz, x0: q.x0, x1: q.x1, z0: q.z0, z1: q.z1, alongX, len, wid,
+      max: s.max || 0.30, rate: s.rate || 3.2, ang: 0, tgt: 0, g, plankMat, slam: 0,
+    });
   }
 
   /* ---- hole rims + shafts ---- */
@@ -4872,6 +4990,7 @@ function stepBall(b, dt) {
     return;
   }
   b.warpCool = Math.max(0, b.warpCool - dt);
+  b.onSeesaw = null; b.seesawT = 0;
   const zn = zoneAt(b.x, b.z);
   let ax = -GRAV * Math.sin(tilt.z), az = GRAV * Math.sin(tilt.x);
   /* Round 11 — the marble used to take a good two seconds to build speed, which
@@ -4879,7 +4998,7 @@ function stepBall(b, dt) {
      drive is stronger and the rolling resistance higher, so the same top speed
      arrives in about half the time: the board answers the key instead of the
      key answering the board. */
-  let damp = 0.95;
+  let damp = 0.95, dampMul = 1;
   if (zn) {
     /* (round 11: every zone's drag is scaled with the new drive so each surface
        still tops out at the speed it always did — only the ramp is quicker) */
@@ -4923,6 +5042,19 @@ function stepBall(b, dt) {
     ax += gu.dx * gu.power * fall;
     az += gu.dz * gu.power * fall;
   }
+  /* ROUND 14 — the seesaw: standing on the plank tips it, and the tip is now
+     real slope, so the same gravity that drives the board dumps you off the end
+     you overloaded. Cross it in one committed line. */
+  for (const ss of seesawList) {
+    if (b.x < ss.x0 - 0.1 || b.x > ss.x1 + 0.1 || b.z < ss.z0 - 0.1 || b.z > ss.z1 + 0.1) continue;
+    const t = ss.alongX ? (b.x - ss.cx) / (ss.len / 2) : (b.z - ss.cz) / (ss.len / 2);
+    const o = clamp(t, -1, 1);
+    b.onSeesaw = ss; b.seesawT = clamp(t, -1.4, 1.4);
+    const acc = GRAV * Math.sin(ss.ang) * 1.15;
+    if (ss.alongX) ax += acc; else az += acc;
+    dampMul = 0.6;
+  }
+
   /* a mortar: touch the pad while it is loaded and it picks you up and throws
      you at the marked cell. Reloading takes a beat, so a mortar you missed is
      a wait, not a death. */
@@ -4993,7 +5125,7 @@ function stepBall(b, dt) {
   }
 
   b.vx += ax * dt; b.vz += az * dt;
-  const d = Math.exp(-damp * dt);
+  const d = Math.exp(-damp * dampMul * dt);
   b.vx *= d; b.vz *= d;
 
   const cupOpen = cupUnlocked();
@@ -5056,7 +5188,32 @@ function stepBall(b, dt) {
 
   for (const h of holeList) {
     const dx = b.x - h.x, dz = b.z - h.z;
-    if (dx * dx + dz * dz < FALL_R * FALL_R) { startFall(b, h.x, h.z); return; }
+    const d2 = dx * dx + dz * dz;
+    if (d2 < FALL_R * FALL_R) { startFall(b, h.x, h.z); return; }
+    /* ROUND 14 — THE SKIM. Round the rim of a hole fast enough and the board
+       pays you for it: points, a chain, a spark off the brass rim. This is the
+       risk the whole game was missing — every hole on every board is now either
+       a hazard or a payday, and the choice is yours at speed. */
+    h.skimCd = Math.max(0, (h.skimCd || 0) - FIXED);
+    if (d2 < SKIM_R * SKIM_R && h.skimCd <= 0 && Math.hypot(b.vx, b.vz) > 2.4) {
+      h.skimCd = 1.1;
+      skims++;
+      combo++; comboT = 2.8;
+      const mult = Math.min(4, combo);
+      const pts = 55 * mult;
+      gemScore += pts;
+      const ang = Math.atan2(dz, dx);
+      spawnDust(h.x + Math.cos(ang) * 0.45, 0.1, h.z + Math.sin(ang) * 0.45, -Math.cos(ang), -Math.sin(ang), 3, 0.4);
+      burst(h.x + Math.cos(ang) * 0.42, 0.16, h.z + Math.sin(ang) * 0.42, 0xffd08a, 3);
+      SFX.skim(mult);
+      addShake(0.05);
+      floatText(b.x, b.z, "SKIM +" + pts, "#ffd489");
+      if (mult > 1) {
+        elCombo.querySelector("b").textContent = "chain x" + mult;
+        elCombo.classList.add("on");
+      }
+      if (skims === 1) toast("skim — run the rim of a hole fast for points", "#ffd489");
+    }
   }
 
   let overPit = false;
@@ -5144,7 +5301,7 @@ function stepBall(b, dt) {
 }
 
 /* ------------------------------------------------- gems, waypoints, combo */
-let combo = 0, comboT = 0, gemScore = 0;
+let combo = 0, comboT = 0, gemScore = 0, skims = 0;
 function collectGem(gm) {
   gm.taken = true; gemGot++;
   combo++; comboT = 3.2;
@@ -5271,6 +5428,38 @@ function updateKinematics(dt, now) {
 
   for (const pd of paddleList) { pd.ang += pd.omega * dt; pd.mesh.rotation.y = -pd.ang; }
   for (const sp of spinList) { sp.ang += sp.omega * dt; sp.mesh.rotation.y = -sp.ang; }
+
+  /* ROUND 14 — seesaws: the plank tips toward whichever side the marble is
+     standing on, and falls back (with a clack) when it steps off. */
+  for (const ss of seesawList) {
+    let on = null;
+    for (const b of balls) {
+      if (b.state !== "roll" || b.onSeesaw !== ss) continue;
+      on = b; break;
+    }
+    const prev = ss.ang;
+    if (on) {
+      const t = ss.alongX ? (on.x - ss.cx) / (ss.len / 2) : (on.z - ss.cz) / (ss.len / 2);
+      ss.tgt = ss.max * clamp(t, -1, 1);
+    } else ss.tgt = 0;
+    ss.ang = lerp(ss.ang, ss.tgt, 1 - Math.exp(-ss.rate * dt));
+    if (ss.alongX) ss.g.rotation.z = -ss.ang; else ss.g.rotation.x = ss.ang;
+    /* it slams home when it lets go: a clack, a puff of dust and a shove */
+    const vel = (ss.ang - prev) / Math.max(dt, 1e-4);
+    ss.vel = vel;
+    if (!on && Math.abs(vel) > 1.5 && ss.slamCd <= 0) {
+      ss.slamCd = 0.45;
+      SFX.thump();
+      const px = ss.alongX ? ss.cx : ss.cx, pz = ss.alongX ? ss.cz : ss.cz;
+      spawnDust(px, 0.1, pz, 0, 0, 5, 0.7);
+      addShake(0.08);
+      rattleDesk(0.25);
+    }
+    ss.slamCd = Math.max(0, (ss.slamCd || 0) - dt);
+    /* the plank glows faintly warm the harder it is loaded */
+    const load = Math.min(1, Math.abs(ss.ang) / ss.max);
+    ss.plankMat.emissive.setRGB(0.16 * load, 0.07 * load, 0.01 * load);
+  }
 
   /* conveyors: scroll the slats. The offset moves opposite the travel direction
      in UV space so the slats appear to run the way the belt does. */
@@ -5732,7 +5921,10 @@ function updateBalls(dt) {
       const spd = Math.hypot(b.vx, b.vz);
       hl.material.opacity = 0.13 + clamp(spd / 9, 0, 1) * 0.16;
       hl.scale.setScalar(1 + clamp(spd / 12, 0, 1) * 0.35);
-      mesh.position.set(b.x, MR + (b.fy || 0), b.z);
+      /* round 14: ride the seesaw — the marble sits ON the tipping plank, so its
+         height follows the plank surface instead of floating over the low end */
+      const plankY = b.onSeesaw ? -b.seesawT * (b.onSeesaw.len / 2) * Math.sin(b.onSeesaw.ang) : 0;
+      mesh.position.set(b.x, MR + (b.fy || 0) + plankY, b.z);
       const sp = Math.hypot(b.vx, b.vz);
       if (sp > 0.001 || b.fly > 0) {
         axisV.set(b.vz / sp, 0, -b.vx / sp);
@@ -6292,6 +6484,14 @@ const SFX = {
   win() { this.tone(660, 0.5, 0.15, "sine", 0); this.tone(880, 0.5, 0.13, "sine", 0.11); this.tone(1320, 0.7, 0.11, "sine", 0.22); },
   stars(n) { for (let i = 0; i < n; i++) this.tone(880 + i * 220, 0.35, 0.11, "sine", 0.45 + i * 0.18); },
   tick() { this.tone(520, 0.08, 0.06, "triangle", 0); },
+  /* a skim: a bright brass ping that climbs with the chain, plus the hiss of
+     steel passing an inch from a rim */
+  skim(n) {
+    const f = 1180 * Math.pow(1.0595, Math.min(12, (n - 1) * 2));
+    this.tone(f, 0.11, 0.09, "triangle", 0);
+    this.tone(f * 2, 0.16, 0.05, "sine", 0.02);
+    this.click(0.5);
+  },
   alarm() { this.tone(1050, 0.09, 0.08, "square", 0); },
 };
 /* ======================================================================= UI */
@@ -6911,7 +7111,7 @@ function startLevel(i) {
   elInstr.classList.add("on");
   elMenuBtn.classList.add("on");
   elCombo.classList.remove("on");
-  combo = 0; comboT = 0; gemScore = 0;
+  combo = 0; comboT = 0; gemScore = 0; skims = 0;
   elTime.classList.remove("danger");
   lastStars = -1;
   const L = LEVELS[levelIndex];
@@ -7108,12 +7308,20 @@ for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
   FIT_PTS.push(new THREE.Vector3(sx * HALF, WALL_H + 0.4, sz * HALF));
 }
 const _pv = new THREE.Vector3();
+let folK = 1;
 function fitCamera() {
   /* Round 9: the fit used to leave 10% of the frame empty on every side, which on
      a 16:9 window is a quarter of the screen of empty desk — the tray read as a
      stamp in the middle of a void. It now uses the frame, and the drift budget
      comes out of the follow offsets instead. */
-  const mx = 0.955, my = 0.925;
+  /* Round 14: on a 16:9 window the fit left a thin drift budget, but on a 4:3
+     window the tray filled the frame edge to edge and the camera follow then
+     pushed a rail off screen. Narrow windows get a wider margin AND a smaller
+     follow, so the board is never clipped whatever the aspect. */
+  const ar = innerWidth / innerHeight;
+  const narrow = ar < 1.55;
+  const mx = narrow ? 0.845 : 0.955, my = narrow ? 0.875 : 0.925;
+  folK = narrow ? 0.4 : 1;
   let d = camDist;
   for (let i = 0; i < 26; i++) {
     camera.position.set(camDir.x * d, camAim.y + camDir.y * d, camDir.z * d);
@@ -7351,7 +7559,7 @@ function animate() {
      deliberately leaves ~10% of the frame empty, and that empty ring is the
      drift budget — the offsets below are scaled so the tray can never leave it,
      whatever the marble does. */
-  const FOL_X = 0.30, FOL_Z = 0.22;
+  const FOL_X = 0.30 * folK, FOL_Z = 0.22 * folK;
   applyCamera(
     clamp(camOff.x / 6.2, -1, 1) * FOL_X,
     clamp(camOff.z / 6.2, -1, 1) * FOL_Z, shx, shz, sway);
