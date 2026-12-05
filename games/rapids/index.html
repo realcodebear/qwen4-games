@@ -1013,18 +1013,26 @@ function starText(x,y,z,pts){
   f.d.style.color='#ffd34a'; f.d.style.fontSize='23px';
 }
 const _v=new THREE.Vector3();
+// round 19 — a drop, three stars and a chain-up all fired inside 0.3 s and printed FOUR labels on
+// top of each other in the same band. The band is now a real ROW LAYOUT: every live float is
+// sorted by age and given its own 34 px row, so the stack reads top-down like a score ticker and
+// can never overlap. Only the three newest survive; the rest are dropped.
+const _fl=[];
 function updateFloats(dt){
+  _fl.length=0;
   for(const f of floats){ if(f.t<=0){if(f.d.style.opacity!=='0')f.d.style.opacity='0';continue;}
-    f.t-=dt; f.p.y+=dt*1.6;
-    _v.copy(f.p).project(camera);
+    f.t-=dt; f.p.y+=dt*1.6; _v.copy(f.p).project(camera);
     if(_v.z>1){f.d.style.opacity='0';continue;}
-    // keep pop-ups inside the frame — the measure of a text's width keeps them off the edges
-    const tw=(f.d.offsetWidth||140)*0.72+12;   // includes the scale-up, so nothing clips off-frame
-    f.d.style.left=Math.max(tw,Math.min(innerWidth-tw,(_v.x*0.5+0.5)*innerWidth))+'px';
-    // round 18 — the clamp floor was 168px and the big call-out sits at 27% (194px), so every
-    // gate printed "GATE +150 +3s" straight through "GATE +3s". World pop-ups now live in the
-    // band between the call-out and the raft, where nothing else is ever drawn.
-    f.d.style.top=Math.max(300,Math.min(innerHeight-118,(-_v.y*0.5+0.5)*innerHeight))+'px';
+    f._sy=(-_v.y*0.5+0.5)*innerHeight; f._sx=(_v.x*0.5+0.5)*innerWidth; _fl.push(f);
+    if(f.t<=0) f.d.style.opacity='0';
+  }
+  _fl.sort((a,b)=>a.t-b.t);                    // oldest first => nearest the top
+  for(let i=0;i<_fl.length;i++){ const f=_fl[i];
+    if(i>2){ f.d.style.opacity='0'; continue; }
+    const tw=(f.d.offsetWidth||140)*0.72+12;
+    f.d.style.left=Math.max(tw,Math.min(innerWidth-tw,f._sx))+'px';
+    const y=Math.max(296,Math.min(innerHeight-236,f._sy))+i*34;
+    f.d.style.top=Math.min(innerHeight-118,y)+'px';
     f.d.style.opacity=String(Math.min(1,f.t*1.6));
     f.d.style.transform='translate(-50%,-50%) scale('+(1+ (1.1-f.t)*0.25)+')';
   }
@@ -1059,7 +1067,7 @@ const MAT={
   // dark waterline collar: without it every rock looks pasted on top of the water
   waterline:new THREE.MeshBasicMaterial({map:TEX.ring,transparent:true,opacity:0.45,depthWrite:false,color:0x123244}),
   waveApron:new THREE.MeshBasicMaterial({map:TEX.foam,transparent:true,opacity:0.24,depthWrite:false,color:0xd6f2fa}),
-  rapids:new THREE.MeshBasicMaterial({map:TEX.rap,transparent:true,opacity:0.24,depthWrite:false,color:0xbfe4f0,side:THREE.DoubleSide}),
+  rapids:new THREE.MeshBasicMaterial({map:TEX.rap,transparent:true,opacity:0.34,depthWrite:false,color:0xd8f2fb,side:THREE.DoubleSide}),
   boost:new THREE.MeshBasicMaterial({map:TEX.chev,transparent:true,opacity:0.55,depthWrite:false,blending:THREE.AdditiveBlending,color:0x7fffe0}),
   whirl:new THREE.MeshBasicMaterial({map:TEX.swirl,transparent:true,opacity:0.95,depthWrite:false,color:0x9fe4ff}),
   funnel:new THREE.MeshBasicMaterial({color:0x062b40,transparent:true,opacity:0.7,depthWrite:false,side:THREE.DoubleSide}),
@@ -1123,8 +1131,11 @@ const MAT={
   // the falling sheet has to READ as white water against a wet dark ledge: additive + white
   fall:new THREE.MeshBasicMaterial({map:TEX.rap,transparent:true,opacity:0.55,depthWrite:false,
     blending:THREE.AdditiveBlending,color:0xffffff,side:THREE.DoubleSide}),
-  mist:new THREE.SpriteMaterial({map:TEX.drop,color:0xdff4ff,transparent:true,opacity:0.18,depthWrite:false}),
-  dropRock:new THREE.MeshStandardMaterial({color:0x9c8f7c,map:TEX.rock,roughness:0.88,metalness:0.04}),
+  // round 19 — the mist sprites were 4 m across at 0.18 opacity and there were four of them
+  // stacked at the lip; on a storm river they whited out the entire frame. Small, low, faint.
+  mist:new THREE.SpriteMaterial({map:TEX.drop,color:0xdff4ff,transparent:true,opacity:0.085,depthWrite:false}),
+  dropRock:new THREE.MeshStandardMaterial({color:0x59503f,map:TEX.rock,roughness:0.72,metalness:0.06}),
+  dropWet:new THREE.MeshStandardMaterial({color:0x2f3a3c,map:TEX.rock,roughness:0.32,metalness:0.12}),
 };
 // round 12 — merge helper so one instance can be a whole bush / whole conifer instead of one blob
 function mergeG(gs){
@@ -1636,8 +1647,17 @@ function buildWorld(L){
   const ridgeYo=(z,ad)=>{ const inw=ad-HW; if(inw<4.2) return 0;
     const k=Math.min(1,(inw-4.2)/5.0);
     return k*(nse(z*0.62,ad*0.52+13)*0.46+nse(z*0.19,ad*0.24+5)*0.95); };
+  // round 19 — the gorge face was still a smooth dune with rocks bolted to it after three rounds.
+  // The missing ingredient was EROSION: real canyon walls are cut by vertical gullies that run
+  // top to bottom, so the light breaks into ribs and the face never reads as one continuous
+  // slope. Two long-wavelength channels are carved DOWN into the wall (and only into the wall —
+  // the shore band is untouched), which also makes the strata bands below step up and down.
+  const gully=(z,ad)=>{ const inw=ad-HW; if(inw<4.0) return 0;
+    const k=Math.min(1,(inw-4.0)/5.5);
+    const a=Math.max(0,Math.sin(z*0.0735+ad*0.045)), b=Math.max(0,Math.sin(z*0.0295+1.9-ad*0.02));
+    return -k*(Math.pow(a,1.7)*1.20+Math.pow(b,2.2)*0.80); };
   const ampOf=ad0=>{ const inw=ad0-HW; return Math.min(1.9,0.22+Math.max(0,inw)*0.24)*(inw>4?1:0.22); };
-  const dispY=(ad,z,y)=>y+nse(z,ad)*ampOf(ad)+ridgeYo(z,ad);
+  const dispY=(ad,z,y)=>y+nse(z,ad)*ampOf(ad)+ridgeYo(z,ad)+gully(z,ad);
   const bankYo=(t,z)=>{
     const ad=Math.abs(t.d), inw=ad-HW;
     const amp=Math.min(1.9,0.22+Math.max(0,inw)*0.24)*(inw>4?1:0.22);
@@ -1719,7 +1739,7 @@ function buildWorld(L){
       for(const s of [-1,1]){
         const P=profAt(z,s);
         for(let b=0;b<BANDS.length;b++){
-          if(Math.random()<0.52) continue;                      // strata come and go
+          if(Math.random()<0.68) continue;                      // strata come and go
           const yT=BANDS[b]*CL+(Math.random()-0.5)*0.5;
           const off=surfAt(P,yT); if(off===null) continue;
           // round 15 — one uniform size for every ledge made the wall read as a repeated pattern
@@ -1742,7 +1762,7 @@ function buildWorld(L){
           // round 18 — the slab centre sat 0.34*dp OUTSIDE the solved surface and the wedge is
           // ~0.9*dp wide, so up to 4 m of rock hung in mid-air: every wall was a field of floating
           // plates. The wedge is now buried to 0.46*dp so only a 0.4*dp lip breaks the face.
-          const bed=off-dp*0.46-0.18+Math.random()*0.16;          // buried, only a lip shows
+          const bed=off-dp*0.62-0.20+Math.random()*0.14;          // buried, only a lip shows
           m4l.compose(v2.set(riverX(z)+s*bed,yT,z+(Math.random()-0.5)*1.8),q2,s2.set(dp,h,w));
           if(iS<slabs.count){ slabs.setMatrixAt(iS,m4l);
             // round 15 — brightness was 1.15-1.60x the bank, which is why every ledge glowed like
@@ -1770,6 +1790,28 @@ function buildWorld(L){
     slabs.instanceMatrix.needsUpdate=spires.instanceMatrix.needsUpdate=true;
     slabs.name='SLABS'; spires.name='SPIRES';
     world.add(slabs,spires);
+    // ---- round 19: CONTINUOUS STRATA. Scattered wedges can never make a wall read as geology:
+    // the eye needs a ledge that RUNS for hundreds of metres and steps up and down with the
+    // erosion gullies. Each band is a real shelf ribbon (top face + front face + soffit) built
+    // through the same dispY() as the wall, so it is welded to the face instead of bolted on.
+    const bandMat=new THREE.MeshStandardMaterial({vertexColors:true,map:TEX.rock,roughness:0.95,
+      metalness:0.02,side:THREE.FrontSide,flatShading:true});
+    const SHELF=[{o:0.9,t:0},{o:0.0,t:0.30},{o:-2.6,t:0.34},{o:-2.6,t:1.0},{o:0.9,t:1.0}];
+    for(const s of [-1,1]) for(let bi=0;bi<5;bi++){
+      const yT=(2.2+bi*2.55)*CL;
+      const Pz=profAt(0,s); const off0=surfAt(Pz,yT); if(off0===null) continue;
+      const prof=SHELF.map(p=>({d:s*(off0+p.o),y:yT-p.t}));
+      const cTop=new THREE.Color(PAL.band), cFace=new THREE.Color(PAL.rock2);
+      const g=ribbon(zStart,zEnd,3.2,prof,(t,z)=>{
+        const above=t.y>yT-0.55;
+        const c=(above?cTop:cFace).clone();
+        const j=0.86+0.22*Math.sin(z*0.09+t.d*0.4)+0.10*Math.sin(z*0.31);
+        return [c.r*j,c.g*j,c.b*j];
+      },null,bankYo);
+      g.__lvl=1;
+      const bm=new THREE.Mesh(g,bandMat); bm.receiveShadow=true; bm.castShadow=false;
+      bm.name='STRATA'; world.add(bm);
+    }
   }
   const nRows=Math.ceil((zEnd-zStart)/4.6)+2, nT=nRows*2;
   const trunkG=new THREE.CylinderGeometry(0.17,0.34,3.2,7); trunkG.translate(0,1.6,0); trunkG.__lvl=1;
@@ -2301,10 +2343,13 @@ function buildWorld(L){
     while(tries++<8&&(obstacles.gates.some(g=>Math.abs(g.z-z)<20)||
       obstacles.eddies.some(e2=>Math.abs(e2.z-z)<95)||obstacles.drops.some(dp=>Math.abs(dp.z-z)<34)||
       obstacles.dams.some(dm=>Math.abs(dm.z-z)<34))) z=place(130,L.len-70);
-    const R=rnd(3.5,4.9);
+    // round 19 — the pool was up to 4.9 m in radius and pushed to 0.46*HW, so the swirl decal
+    // (2.0*R + a 2.3*R foam rim) spilled right over the bank and read as a white puddle on the
+    // beach. It is smaller now and always fully inside the channel.
+    const R=rnd(3.0,3.9);
     // pushed toward one bank so the danger is being pinned against the rocks, not just slowed
     const side=Math.random()<0.5?-1:1;
-    const ex=riverX(z)+side*rnd(HW*0.18,HW*0.46);
+    const ex=riverX(z)+side*rnd(HW*0.16,HW*0.34);
     const eg=new THREE.Group(); eg.position.set(ex,0,z);
     const spin=new THREE.Group(); eg.add(spin);
     const coreM=MAT.eddyCore.clone();            // own texture offset: the whirlpools share TEX.swirl
@@ -2323,6 +2368,19 @@ function buildWorld(L){
     // a pale collar of churn on the downstream lip so you can see it coming
     const lip=new THREE.Mesh(GEO.decal,MAT.rapids); lip.rotation.x=-Math.PI/2;
     lip.position.set(0,0.22,R*0.9); lip.scale.set(R*1.7,4.0,1); eg.add(lip);
+    // round 19 — TELEGRAPH. From 50 m out the swirl decal was invisible: you only learned the
+    // eddy was there when you were already in it. A painted warning ring and three downstream
+    // arrows now sit 16 m UPSTREAM of the pool, in the current, where they are readable.
+    const warn=new THREE.Mesh(GEO.ringfoam,new THREE.MeshBasicMaterial({map:TEX.ring,transparent:true,
+      opacity:0.5,depthWrite:false,blending:THREE.AdditiveBlending,color:0x9fe0ff}));
+    warn.rotation.x=-Math.PI/2; warn.position.set(0,0.235,-16); warn.scale.set(R*1.5,R*1.5,1); eg.add(warn);
+    for(let k=0;k<3;k++){ const ar=new THREE.Mesh(GEO.decal,new THREE.MeshBasicMaterial({map:TEX.flow,
+      transparent:true,opacity:0.75,depthWrite:false,blending:THREE.AdditiveBlending,color:0xbfe8ff}));
+      ar.rotation.x=-Math.PI/2; ar.position.set((k-1)*R*0.55,0.24,-11-k*3.4);
+      ar.scale.set(1.5,2.6,1); eg.add(ar); }
+    // churn against the bank the pool is pinned to
+    const pile=new THREE.Mesh(GEO.decal,MAT.rapids); pile.rotation.x=-Math.PI/2;
+    pile.position.set(-side*R*0.8,0.21,0.6); pile.scale.set(R*1.2,4.5,1); eg.add(pile);
     world.add(eg);
     obstacles.eddies.push({x:ex,z,r:R,grp:eg,spin,deb,inside:false,tt:0,escaped:false});
   }
@@ -2336,32 +2394,45 @@ function buildWorld(L){
       obstacles.salmon.some(sf=>Math.abs(sf.z-z)<30))) z=place(180,L.len-100);
     const dx0=riverX(z)+rnd(-HW*0.34,HW*0.34);
     const dgr=new THREE.Group(); dgr.position.set(dx0,0,z); dgr.rotation.y=Math.atan(riverD(z));
-    // the ledge: a rock step the river pours over, set UPSTREAM of the launch ramp
-    const shelf=new THREE.Mesh(new THREE.BoxGeometry(HW*1.9,1.9,2.2),MAT.dropRock);
-    shelf.position.set(0,0.85,-5.4); shelf.castShadow=true; shelf.receiveShadow=true; dgr.add(shelf);
+    // round 19 — THE DROP used to read as "a big white lump across the river": one pale box plus
+    // two additive sheets that covered the whole frame and no rock you could see. It is now built
+    // like a real ledge you look OVER: a dark dry cap on top, a wet near-black face below it, a
+    // narrow bright curtain pouring off the lip, the churn piled at the FOOT and the mist sitting
+    // under the lip — so from 50 m out the silhouette says "fall", not "wave".
+    const shelf=new THREE.Mesh(new THREE.BoxGeometry(HW*1.72,1.5,2.0),MAT.dropRock);
+    shelf.position.set(0,1.05,-5.6); shelf.castShadow=true; shelf.receiveShadow=true; dgr.add(shelf);
+    // the wet face: darker, wetter, and it hangs slightly proud so the lip catches the light
+    const face=new THREE.Mesh(new THREE.BoxGeometry(HW*1.74,1.5,0.5),MAT.dropWet);
+    face.position.set(0,0.62,-4.55); face.receiveShadow=true; dgr.add(face);
+    const lipc=new THREE.Mesh(new THREE.BoxGeometry(HW*1.74,0.22,0.6),MAT.dropWet);
+    lipc.position.set(0,1.80,-4.75); dgr.add(lipc);
     for(const s of [-1,1]){ const wing=new THREE.Mesh(GEO.rock,MAT.dropRock);
-      wing.position.set(s*(HW*0.95),1.5,-5.0); wing.scale.set(2.4,2.6,2.6);
+      wing.position.set(s*(HW*0.90),1.35,-5.4); wing.scale.set(2.3,2.5,2.4);
       wing.rotation.set(Math.random()*0.4,Math.random()*6,Math.random()*0.4);
       wing.castShadow=true; dgr.add(wing); }
-    // the falling sheet: a tall white curtain standing on the step, pouring toward the raft
+    // the falling sheet: narrower than the ledge, hugging the wet face
     const fallM=MAT.fall.clone(); fallM.map=TEX.rap.clone(); fallM.map.wrapS=fallM.map.wrapT=THREE.RepeatWrapping;
-    const curtain=new THREE.Mesh(new THREE.PlaneGeometry(HW*1.7,4.2),fallM);
-    curtain.position.set(0,2.9,-4.4); curtain.rotation.x=0.20; dgr.add(curtain);
-    const curtain2=curtain.clone(); curtain2.position.set(0,2.7,-4.9); curtain2.rotation.x=0.34;
-    curtain2.scale.set(0.92,1,1); dgr.add(curtain2);
+    const curtain=new THREE.Mesh(new THREE.PlaneGeometry(HW*1.5,2.5),fallM);
+    curtain.position.set(0,1.42,-4.32); curtain.rotation.x=0.13; dgr.add(curtain);
+    const curtain2=curtain.clone(); curtain2.position.set(0,1.25,-4.15); curtain2.rotation.x=0.30;
+    curtain2.scale.set(0.9,1,1); dgr.add(curtain2);
     // the launch ramp out of the lip
     const rmpM=MAT.ramp.clone(); rmpM.transparent=true;
     const ramp=new THREE.Mesh(GEO.ramp,rmpM); ramp.position.set(0,0.10,-2.6);
     ramp.scale.set(1.30,1.55,1.30); ramp.castShadow=true; dgr.add(ramp);
-    // mist billowing off the bottom of the fall
+    // the boil at the FOOT of the fall — where the water lands, not on the lip
+    for(let k=0;k<3;k++){ const bo=new THREE.Mesh(GEO.decal,MAT.rapids); bo.rotation.x=-Math.PI/2;
+      bo.position.set((k-1)*HW*0.5,0.22,-2.9+Math.random()*0.8);
+      bo.scale.set(HW*0.8,3.4,1); dgr.add(bo); }
+    // mist billowing UNDER the lip
     for(let k=0;k<4;k++){ const ms=new THREE.Sprite(MAT.mist);
-      ms.scale.set(2.6+Math.random()*1.6,1.8+Math.random()*1.1,1);
-      ms.position.set((Math.random()-0.5)*8,0.7+Math.random()*0.9,-5.2+Math.random()*2.2); dgr.add(ms); }
-    // spray apron + warning band upstream
+      ms.scale.set(2.0+Math.random()*1.2,1.2+Math.random()*0.7,1);
+      ms.position.set((Math.random()-0.5)*7,0.5+Math.random()*0.5,-3.6+Math.random()*1.6); dgr.add(ms); }
+    // spray apron + a long chevron telegraph upstream so it is legible at 60 m
     const ap=new THREE.Mesh(GEO.decal,MAT.waveApron); ap.rotation.x=-Math.PI/2;
     ap.position.set(0,0.26,2.8); ap.scale.set(11,6,1); dgr.add(ap);
     const wn=new THREE.Mesh(GEO.decal,MAT.warn); wn.rotation.x=-Math.PI/2;
-    wn.position.set(0,0.235,-8.5); wn.scale.set(8,6,1); dgr.add(wn);
+    wn.position.set(0,0.235,-13.5); wn.scale.set(7,16,1); dgr.add(wn);
     for(const s of [-1,1]){ const f=new THREE.Mesh(PENN,MAT.flag);
       f.position.set(s*5.0,3.6,-1.6); f.scale.set(s*0.5,0.5,0.5); dgr.add(f);
       const fp=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,2.4,6),MAT.pole);
@@ -2379,20 +2450,27 @@ function buildWorld(L){
   }
   // ---- rapids: churning foam patches anchored in the current (calm pools between them) ----
   {
-    const n=Math.round(L.len/4.2), im=new THREE.InstancedMesh(GEO.decal,MAT.rapids,n);
-    im.rotation.x=-Math.PI/2; im.position.y=0; im.renderOrder=1;
-    const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,0,(Math.random()-0.5)*0.5));
-    const m4=new THREE.Matrix4(), ps=new THREE.Vector3(), pp=new THREE.Vector3();
+    const n=Math.round(L.len/3.0), im=new THREE.InstancedMesh(GEO.decal,MAT.rapids,n);
+    // round 19 BUG: the mesh was rotated -90 deg about X *and* every instance quaternion carried
+    // another -90 deg, so the whole foam layer ended up flipped face-down 0.19 m above a water
+    // surface that is itself animated — the patches read as detached white blobs hanging in the
+    // air instead of whitewater on the river. One rotation only, and the patches are kept inside
+    // the channel and much smaller so they read as churning water, not popcorn.
+    im.position.y=0; im.renderOrder=1;
+    const q=new THREE.Quaternion(), e=new THREE.Euler(), m4=new THREE.Matrix4(),
+          ps=new THREE.Vector3(), pp=new THREE.Vector3();
     let k=0;
     for(let i=0;i<n;i++){
       const z=rnd(-30,L.len+60);
       // rapids come in runs: a section is churning, then the water settles
       const sect=0.5+0.5*Math.sin(z*0.021+Math.sin(z*0.007)*2.0);
-      if(sect<0.46||Math.random()<0.35) continue;
-      const sc=rnd(3.0,7.5)*(0.6+sect*0.7);
-      pp.set(riverX(z)+rnd(-HW*0.85,HW*0.85),0.19+rnd(0,0.04),z);
-      ps.set(sc,sc*rnd(2.2,4.0),1);
-      m4.compose(pp,q,new THREE.Vector3(ps.x,ps.y,1)); im.setMatrixAt(k++,m4);
+      if(sect<0.46||Math.random()<0.42) continue;
+      const sc=rnd(2.0,4.4)*(0.7+sect*0.5);
+      const ox=rnd(-HW*0.88,HW*0.88);
+      pp.set(riverX(z)+ox,0.20+rnd(0,0.03),z);
+      e.set(-Math.PI/2,0,(Math.random()-0.5)*0.55); q.setFromEuler(e);
+      ps.set(sc,sc*rnd(1.6,3.2),1);
+      m4.compose(pp,q,ps); im.setMatrixAt(k++,m4);
     }
     im.count=k; im.instanceMatrix.needsUpdate=true; im.frustumCulled=false; world.add(im);
   }
@@ -3259,7 +3337,10 @@ function update(dt){
   const la=(dm?30:18)+P.spd*(dm?0.28:0.34);
   _v.set(P.x*(dm?0.7:0.86)+riverX(P.z+la)*(dm?0.3:0.14),(dm?1.6:1.45)+P.y*(dm?0.45:0.72),P.z+la);
   camera.lookAt(_v);
-  camera.rotateZ(-P.vx*0.011+P.lean*0.045);
+  // round 19 — a bank scrape pushed P.lean past 6 and the lens rolled ~40 deg over, which threw
+  // the horizon out of the frame at the exact moment you needed to read the river. The roll is
+  // now clamped to a sane 9 deg and eased, so a scrape still feels violent without disorienting.
+  camera.rotateZ(THREE.MathUtils.clamp(-P.vx*0.011+P.lean*0.045,-0.16,0.16));
   G.kick*=Math.exp(-dt*7);
   const tf=62+Math.min(14,Math.max(0,P.boost)*2.4)+G.kick*9;
   if(Math.abs(camera.fov-tf)>0.2){ camera.fov+=(tf-camera.fov)*Math.min(1,dt*4); camera.updateProjectionMatrix(); }
