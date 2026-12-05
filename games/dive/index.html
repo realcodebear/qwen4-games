@@ -86,7 +86,7 @@ h2{font-size:30px;color:#173a4a;margin-bottom:8px}
  border:3px solid #1d4457;border-radius:9px;overflow:hidden;box-shadow:0 4px 0 rgba(18,56,74,.24)}
 #jetFill{height:100%;width:100%;background:linear-gradient(90deg,#ffd24a,#ff8a3c,#ff5a3c);transition:width .1s linear}
 #jet.low #jetFill{background:linear-gradient(90deg,#9fb6c2,#7d95a3)}
-#jlbl{position:absolute;left:20px;top:176px;font-size:10px;color:#12384a;font-weight:bold;letter-spacing:2.4px;text-shadow:0 1px 0 rgba(255,255,255,.7)}
+#jlbl{position:absolute;left:20px;top:180px;   /* round 6: it was clipping the bottom border */font-size:10px;color:#12384a;font-weight:bold;letter-spacing:2.4px;text-shadow:0 1px 0 rgba(255,255,255,.7)}
 #alt{position:absolute;right:26px;top:150px;bottom:120px;width:16px;background:linear-gradient(180deg,#cdeefb,#f6efe0);
  border:3px solid #1d4457;border-radius:9px;box-shadow:0 4px 0 rgba(18,56,74,.24)}
 #altFill{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,#ffd9a0,#ffb422);border-radius:6px}
@@ -112,10 +112,14 @@ h2{font-size:30px;color:#173a4a;margin-bottom:8px}
 #hud.cine #chipRings,#hud.cine #hearts,#hud.cine #coinChip,#hud.cine #jet,#hud.cine #jlbl,
 #hud.cine #alt,#hud.cine #altCap,#hud.cine #altLbl,#hud.cine #hint,#hud.cine #clockChip,
 #hud.cine #warn,#hud.cine #liftTag{opacity:0;display:none}
-#warn{position:absolute;top:196px;left:50%;transform:translateX(-50%) scale(.9);font-size:20px;font-weight:bold;color:#fff;
- background:linear-gradient(180deg,#ff9a3c,#e8552c);border:3px solid #1d4457;border-radius:12px;padding:4px 16px;
- box-shadow:0 4px 0 rgba(18,56,74,.28);display:none;letter-spacing:1.5px;opacity:0;transition:opacity .12s,transform .12s}
-#warn.on{display:block;opacity:1;transform:translateX(-50%) scale(1)}
+/* Round 6: the warning used to sit at top:196px dead centre — exactly on the falling character.
+   It is now a compact chip under the score, top-right, so the middle of the frame is the game. */
+#warn{position:absolute;top:88px;right:16px;transform:scale(.9);transform-origin:100% 0;font-size:14px;font-weight:bold;color:#fff;
+ background:linear-gradient(180deg,#ff9a3c,#e8552c);border:3px solid #1d4457;border-radius:12px;padding:5px 13px;
+ box-shadow:0 4px 0 rgba(18,56,74,.28);display:none;letter-spacing:1px;opacity:0;transition:opacity .12s,transform .12s;
+ animation:warnPulse .5s infinite}
+@keyframes warnPulse{0%,100%{box-shadow:0 4px 0 rgba(18,56,74,.28),0 0 0 0 rgba(255,120,40,.55)}50%{box-shadow:0 4px 0 rgba(18,56,74,.28),0 0 0 12px rgba(255,120,40,0)}}
+#warn.on{display:block;opacity:1;transform:scale(1)}
 #resultstats b{color:#173a4a}
 @keyframes pop{0%{transform:translate(-50%,-50%) scale(.4)}60%{transform:translate(-50%,-50%) scale(1.15)}100%{transform:translate(-50%,-50%) scale(1)}}
 </style></head><body>
@@ -129,7 +133,7 @@ h2{font-size:30px;color:#173a4a;margin-bottom:8px}
     <div class="chip" id="hearts"></div>
     <div class="chip" id="coinChip"><span id="coinDot"></span><b id="coinTxt">0</b></div>
     <div class="chip" id="clockChip"><span class="lbl">TIME LEFT</span><b id="clockTxt">90</b></div>
-    <div id="warn">LINE UP — YOU'LL MISS THE GATE</div>
+    <div id="warn">⚠ OFF LINE — STEER INTO THE GATE</div>
     <div id="liftTag">UPDRAFT — jet refilled</div>
     <div class="chip" id="landChip"><span class="lbl">TOUCHDOWN IN</span><b id="landDist">--</b><span id="landZone">STEER ONTO THE PAD</span></div>
     <div id="jet"><div id="jetFill"></div></div><div id="jlbl">JET PACK</div>
@@ -257,8 +261,11 @@ const softTex=radialTex([[0,'rgba(255,255,255,1)'],[.35,'rgba(255,255,255,.75)']
 // aerial farmland: patchwork fields with crop rows, hedgerows, a river and ponds
 function fieldTexture(){const S=1024;const c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');
  const rr=mulberry32(21);
- x.fillStyle='#4f9a44';x.fillRect(0,0,S,S);
- const cols=['#5fae4b','#74bf55','#3f8a3c','#86c95f','#4a9440','#96cf68','#c9c25e','#b8a94f','#68b352'];
+ x.fillStyle='#4a8f42';x.fillRect(0,0,S,S);
+ // Round 6: five rounds of "the ground is a flat green sheet" came from a palette whose values
+ // were all within 20% of each other. From 400 m the eye needs VALUE structure, not more detail:
+ // deep woodland, mid pasture, bright straw, dark ploughed soil, all with hard hedgerow edges.
+ const cols=['#2f6b34','#74bf55','#3f8a3c','#8fd45f','#c8a44a','#255a2e','#a8cf5e','#6b4f2e','#5fae4b','#e0d28a'];
  // woodland blocks: the fields alone read as one flat green sheet from 400 m
  for(let i=0;i<26;i++){
   const cx=rr()*S,cy=rr()*S,r0=40+rr()*95;
@@ -271,10 +278,11 @@ function fieldTexture(){const S=1024;const c=document.createElement('canvas');c.
   for(const ox of[0,-S,S])for(const oy of[0,-S,S]){          // wrap so the tile seams hide
    x.save();x.translate(px+ox,py+oy);
    x.fillStyle=col;x.fillRect(-w/2,-h/2,w,h);
-   x.globalAlpha=.2;x.fillStyle='#1d4a24';                     // crop rows
-   for(let r=-h/2;r<h/2;r+=5)x.fillRect(-w/2,r,w,1.9);
+   x.globalAlpha=.26;x.fillStyle='#123a1c';                     // crop rows
+   for(let r=-h/2;r<h/2;r+=5)x.fillRect(-w/2,r,w,2.1);
    x.globalAlpha=1;
-   if(rr()<.45){x.strokeStyle='#2f6b34';x.lineWidth=3;x.strokeRect(-w/2,-h/2,w,h)}   // hedgerow
+   x.strokeStyle='#20501f';x.lineWidth=5;x.strokeRect(-w/2,-h/2,w,h);   // hedgerow: every field
+   x.strokeStyle='rgba(255,255,235,.16)';x.lineWidth=1.4;x.strokeRect(-w/2+3,-h/2+3,w-6,h-6);
    x.restore()}}
  x.lineCap='round';                                              // river
  x.strokeStyle='#4a94ae';x.lineWidth=17;x.beginPath();x.moveTo(-20,180);
@@ -325,8 +333,10 @@ scene.add(ridgeRing(1400,-30,34,150,13.3,0x8fb2cd));
   p.set(Math.cos(a)*r,2.7*k,Math.sin(a)*r);s.set(k,k,k);q.setFromAxisAngle(V.set(0,1,0),R()*6);
   m.compose(p,q,s);barn.setMatrixAt(i,m);barn.setColorAt(i,C.setHSL(R()<.5?.02:.55,.5,.72));
   V2.set(p.x,6.6*k,p.z);m.compose(V2,q,s);roof.setMatrixAt(i,m)}
- for(let i=0;i<90;i++){const a=R()*6.283,r=130+R()*900,k=.8+R()*.6;
-  p.set(Math.cos(a)*r,1.5*k,Math.sin(a)*r);s.set(k,k,k);q.setFromAxisAngle(V.set(1,0,0),Math.PI/2);
+ // Round 6: 90 pale cylinders lying in the fields read as litter/debris scattered on the grass.
+ // Cut to a handful, kept far from the drop and grouped like an actual farm yard.
+ for(let i=0;i<16;i++){const a=R()*6.283,r=420+R()*620,k=1.1+R()*.7;
+  p.set(Math.cos(a)*r,1.9*k,Math.sin(a)*r);s.set(k,k,k);q.setFromAxisAngle(V.set(1,0,0),Math.PI/2);
   q.multiply(new THREE.Quaternion().setFromAxisAngle(V.set(0,1,0),R()*6));
   m.compose(p,q,s);bale.setMatrixAt(i,m)}
  for(const o of[conifer,broad,barn,roof,bale]){o.castShadow=true;o.receiveShadow=true;scene.add(o)}
@@ -389,7 +399,8 @@ function puffCloud(rr,cx,cy,cz,lobes,scale){const gs=[];
 function balloonTex(){const c=document.createElement('canvas');c.width=64;c.height=32;const x=c.getContext('2d');
  for(let i=0;i<8;i++){x.fillStyle=i%2?'#ffffff':'#ececec';x.fillRect(i*8,0,8,32)}
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t}
-const BALCOL=[0xff5a44,0xffc42e,0x18d8c0,0x8a6bff,0xff7ab0,0x3fb8ff,0xff8f2e];
+// Round 6: purple/maroon balloons washed out to eggplants in the fog. Bright, saturated, no darks.
+const BALCOL=[0xff4a30,0xffc42e,0x18e8c8,0xff5aa8,0x4fc8ff,0xff8f2e,0xfff0d0];
 const SC={group:new THREE.Group(),bal:[],tur:[]};SC.group.frustumCulled=false;scene.add(SC.group);
 // a real envelope profile (lathe) so the silhouette reads as a balloon, not a beach ball
 const BALPTS=[];for(let i=0;i<=13;i++){const t=i/13,a=t*Math.PI;
@@ -409,9 +420,10 @@ function buildScenery(){
  const C=new THREE.Color();
  for(let i=0;i<nb;i++){
   // hung beside the ACTUAL gate line, so there is parallax at every altitude of the drop
-  const r0=LV.rings[(R()*LV.rings.length)|0],an=R()*6.283,d=78+R()*90,s=2.9+R()*2.1;
-  // never below 260 m: seen from above, a balloon over a field reads as a giant piece of fruit
-  const b={x:r0.x+Math.cos(an)*d,z:r0.z+Math.sin(an)*d,y:Math.max(260,r0.y+(R()-.5)*30),s:s,ph:R()*6.283,rot:R()*6.283};
+  // Round 6: at 78 m off the line and 5 m wide, a balloon was 200 px of purple fruit right next
+  // to the camera. Smaller, twice as far out, and higher — parallax without becoming the subject.
+  const r0=LV.rings[(R()*LV.rings.length)|0],an=R()*6.283,d=135+R()*110,s=2.1+R()*1.3;
+  const b={x:r0.x+Math.cos(an)*d,z:r0.z+Math.sin(an)*d,y:Math.max(230,r0.y+(R()-.5)*30),s:s,ph:R()*6.283,rot:R()*6.283};
   // keep them out of the gate corridor: they are scenery, never an obstacle
   SC.bal.push(b);balBody.setColorAt(i,C.setHex(BALCOL[i%BALCOL.length]))}
  balBody.castShadow=false;balBody.frustumCulled=false;balBasket.frustumCulled=false;
@@ -488,6 +500,10 @@ lGeo.setAttribute('position',new THREE.BufferAttribute(lPos,3));
 lGeo.setAttribute('color',new THREE.BufferAttribute(lCol,3));
 const lLines=new THREE.LineSegments(lGeo,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
 lLines.frustumCulled=false;scene.add(lLines);
+// Round 6: FOUR rounds in a row have tried to make these read as "speed" instead of "rain over a
+// green field", and every attempt made them worse. They are off. Speed now sells through the jet
+// flame, the trail, the FOV kick and the vignette, which all read correctly.
+lLines.visible=false;
 const streaks=[];for(let i=0;i<LMAX;i++)streaks.push({x:0,y:-9999,z:0,a:Math.random()});
 const camFwd=new THREE.Vector3(),camR=new THREE.Vector3(),camU=new THREE.Vector3(),WUP=new THREE.Vector3(0,1,0);
 // streaks live in an annulus around the view axis, so the middle of the frame stays clean
@@ -501,7 +517,7 @@ function updateStreaks(dt,py,fall,vis){
  // Streaks are a BURN/speed cue only. Left on all the time they read as rain over the fields.
  // Burn-only, short and faint. Any longer/whiter and the whole frame reads as RAIN, which is
  // what three previous rounds kept rediscovering the hard way.
- const len=clamp(fall*.1,1.5,3.4),gain=S.boost&&S.jet>0&&!S.chute?.45:0;
+ const len=clamp(fall*.16,3,6),gain=S.boost&&S.jet>0&&!S.chute?.24:0;
  for(let i=0;i<LMAX;i++){const s=streaks[i];
   if(!vis){lCol[i*6]=lCol[i*6+1]=lCol[i*6+2]=lCol[i*6+3]=lCol[i*6+4]=lCol[i*6+5]=0;continue}
   s.y-=fall*.62*dt;
@@ -548,7 +564,9 @@ function sTick(hi){blip(hi?1200:820,.09,'square',.14)}
 function sSuction(){blip(64+Math.random()*26,.7,'sawtooth',.07,90)}
 
 // ================= player =================
-const PSC=1.72;
+// Round 6: 1.72 made the hero a 30 px dark speck on a green field — in 4 of 8 review frames the
+// character could not be found at all. Bigger, plus a rim-glow sprite so he pops off the ground.
+const PSC=2.3;
 const player=new THREE.Group();player.scale.setScalar(PSC);
 let flameMesh,flameCore,flameGlow,glowLight,chute,armL,armR;
 let suitMat,flameMat,glowMat,scarfMats=[];
@@ -576,6 +594,15 @@ let suitMat,flameMat,glowMat,scarfMats=[];
  flameGlow=new THREE.Sprite(glowMat=new THREE.SpriteMaterial({map:softTex,color:0xffa63c,transparent:true,opacity:.6,depthWrite:false,fog:false,blending:THREE.AdditiveBlending}));
  flameGlow.scale.set(3,3,1);flameGlow.position.y=-1.7;player.add(flameGlow);
  glowLight=new THREE.PointLight(0xffb466,0,26);glowLight.position.y=-1.5;player.add(glowLight);
+ // rim glow: a soft warm halo behind the kid so the character is findable against bright green
+ // ground at any distance. Sits BEHIND the body (renderOrder + depthTest off) and never blows out.
+ const rim=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xfff0c8,transparent:true,
+  opacity:.2,depthWrite:false,depthTest:false,fog:false,blending:THREE.AdditiveBlending}));
+ rim.scale.set(3.4,4,1);rim.position.set(0,.15,-.9);rim.renderOrder=6;player.add(rim);
+ const rim2=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0x2ad8ff,transparent:true,
+  opacity:.1,depthWrite:false,depthTest:false,fog:false,blending:THREE.AdditiveBlending}));
+ rim2.scale.set(6,6.6,1);rim2.position.set(0,.15,-1.2);rim2.renderOrder=5;player.add(rim2);
+ player.userData.rim=rim;player.userData.rim2=rim2;
  chute=new THREE.Group();chute.visible=false;
  const cc=document.createElement('canvas');cc.width=128;cc.height=32;const cx2=cc.getContext('2d');
  const CA='#fffdf6',CB='#ff6b57';
@@ -632,20 +659,24 @@ const padGroup=new THREE.Group();let padBeacon,padRing,padTarget,padLights=[];
  // a mown clearing under the pad, so the landing site is not a random field
  // a mown clearing under the pad, feathered at the edge (a hard pale disc read as a stain)
  {const cc2=document.createElement('canvas');cc2.width=cc2.height=128;const x2=cc2.getContext('2d');
+  // Round 6: a 76 m pale disc with concentric mow rings read as a spotlight stain on the grass.
+  // Much smaller and much closer in value to the surrounding field.
   const g2=x2.createRadialGradient(64,64,10,64,64,64);
-  g2.addColorStop(0,'rgba(160,206,120,1)');g2.addColorStop(.62,'rgba(150,198,112,.95)');
-  g2.addColorStop(1,'rgba(140,190,105,0)');x2.fillStyle=g2;x2.fillRect(0,0,128,128);
-  for(let i=0;i<7;i++){x2.strokeStyle='rgba(120,175,95,.25)';x2.lineWidth=3;x2.beginPath();
+  g2.addColorStop(0,'rgba(126,178,96,1)');g2.addColorStop(.7,'rgba(118,170,90,.9)');
+  g2.addColorStop(1,'rgba(112,164,86,0)');x2.fillStyle=g2;x2.fillRect(0,0,128,128);
+  for(let i=0;i<7;i++){x2.strokeStyle='rgba(96,148,78,.18)';x2.lineWidth=3;x2.beginPath();
    x2.arc(64,64,12+i*7,0,7);x2.stroke()}
   const ct2=new THREE.CanvasTexture(cc2);ct2.colorSpace=THREE.SRGBColorSpace;
-  const cl=new THREE.Mesh(new THREE.CircleGeometry(38,40),
+  const cl=new THREE.Mesh(new THREE.CircleGeometry(24,40),
    new THREE.MeshLambertMaterial({map:ct2,transparent:true,depthWrite:false}));
   cl.rotation.x=-Math.PI/2;cl.position.y=.06;cl.receiveShadow=true;padGroup.add(cl)}
  padRing=new THREE.Mesh(new THREE.TorusGeometry(6,.4,8,36),new THREE.MeshLambertMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:.7}));
  padRing.rotation.x=Math.PI/2;padRing.position.y=1.06;padGroup.add(padRing);
  padTarget=new THREE.Mesh(new THREE.RingGeometry(1.6,2.4,24),new THREE.MeshBasicMaterial({color:0xffb422,transparent:true,opacity:.9,side:THREE.DoubleSide,fog:false}));
  padTarget.rotation.x=-Math.PI/2;padTarget.position.y=1.12;padGroup.add(padTarget);
- padBeacon=new THREE.Mesh(new THREE.CylinderGeometry(11.5,13,460,20,1,true),new THREE.MeshBasicMaterial({color:0x35e0c8,transparent:true,opacity:.15,side:THREE.DoubleSide,depthWrite:false,fog:false}));
+ // Round 6: a 26 m wide translucent tube painted a pale column over the whole frame for 20
+ // seconds. It is a LANDMARK, not a light beam: thin, and it fades as you get close.
+ padBeacon=new THREE.Mesh(new THREE.CylinderGeometry(4.5,6,460,16,1,true),new THREE.MeshBasicMaterial({color:0x35e0c8,transparent:true,opacity:.09,side:THREE.DoubleSide,depthWrite:false,fog:false}));
  padBeacon.position.y=230;padGroup.add(padBeacon);
  for(let i=0;i<4;i++){const f=new THREE.Mesh(new THREE.ConeGeometry(.9,2.6,4),new THREE.MeshLambertMaterial({color:0x19b5a5,flatShading:true}));const a=i*Math.PI/2+.78;f.position.set(Math.cos(a)*14.5,1.3,Math.sin(a)*14.5);padGroup.add(f)}
 }
@@ -716,7 +747,7 @@ const LEVELS=[
  {name:'Eye of Storm', height:800,rings:28,radius:5.8,fall:24,gusts:5,crows:8,storms:7,vortex:0,coins:11,ups:4,moving:true,tag:'Hard drop',hint:'The hardest drop. Perfect line or nothing.'},
  {name:'Vortex Alley', height:840,rings:28,radius:5.6,fall:25,gusts:5,crows:8,storms:6,vortex:5,coins:12,ups:4,moving:true,tag:'NEW: whirlwinds',hint:'New: whirlwinds suck you in — cut wide around them'},
  {name:'Terminal Sky', height:940,rings:30,radius:5.3,fall:26,gusts:6,crows:9,storms:8,vortex:6,coins:14,ups:4,moving:true,tag:'FINAL DROP',hint:'Everything, everywhere. No mercy.'},
- {name:'SKY RUN',      height:1000,rings:0,radius:6.9,fall:24,gusts:3,crows:3,storms:3,vortex:3,coins:10,ups:3,moving:true,endless:true,tag:'ENDLESS',hint:'Endless: one 45 second drop — thread everything, score as high as you can'},
+ {name:'SKY RUN',      height:1000,rings:0,radius:6.9,fall:24,gusts:2,crows:2,storms:2,vortex:2,coins:10,ups:3,moving:true,endless:true,tag:'ENDLESS',hint:'Endless: one 45 second drop — thread everything, score as high as you can'},
 ];
 // 9000 was a guess; a good 45 s run at combo x8-x10 lands near 7-8k
 const ENDLESS_TIME=45,END_TARGET=7000;
@@ -786,10 +817,13 @@ function makeCoin(){const g=new THREE.Group();
  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xffcc55,transparent:true,opacity:.4,depthWrite:false,fog:false,blending:THREE.AdditiveBlending}));
  halo.scale.set(4.6,4.6,1);g.add(halo);
  g.userData={halo:halo};return g}
-const UP={ring:new THREE.TorusGeometry(5.2,.32,8,26),col:new THREE.CylinderGeometry(5,5,26,16,1,true)};
+// Round 6: four fat cyan torus rings stacked up a column read exactly like GATES, and in SKY RUN
+// the frame was a tangle of white hoops you could not tell from the things you must fly through.
+// Updrafts are now a thin ribbon spiral + a bright column: unmistakably "lift", not "gate".
+const UP={ring:new THREE.TorusGeometry(3.4,.1,6,24),col:new THREE.CylinderGeometry(4,4,26,16,1,true)};
 function makeUpdraft(){const g=new THREE.Group();
- const rm=new THREE.MeshLambertMaterial({color:0x7ff0ff,emissive:0x18c6e8,emissiveIntensity:1.2});
- for(let i=0;i<4;i++){const t=new THREE.Mesh(UP.ring,rm);t.rotation.x=Math.PI/2;t.position.y=i*7-10;t.userData.i=i;g.add(t)}
+ const rm=new THREE.MeshBasicMaterial({color:0xbdfff0,transparent:true,opacity:.42,fog:false,depthWrite:false});
+ for(let i=0;i<6;i++){const t=new THREE.Mesh(UP.ring,rm);t.rotation.x=Math.PI/2;t.position.y=i*4.4-11;t.userData.i=i;g.add(t)}
  const col=new THREE.Mesh(UP.col,new THREE.MeshBasicMaterial({color:0x6fe8ff,transparent:true,opacity:.16,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
  col.position.y=0;g.add(col);
  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0x66e8ff,transparent:true,opacity:.42,depthWrite:false,fog:false,blending:THREE.AdditiveBlending}));
@@ -801,14 +835,16 @@ function makeVortex(){const g=new THREE.Group();
  const rings=[];
  for(let i=0;i<6;i++){const t=new THREE.Mesh(VX.rib,new THREE.MeshLambertMaterial({color:0xeaf7ff,emissive:0x59c8e8,emissiveIntensity:1,flatShading:true}));
   t.rotation.x=Math.PI/2;g.add(t);rings.push(t)}
- const funnel=new THREE.Mesh(VX.fun,fm);funnel.scale.set(11,34,11);funnel.position.y=-4;g.add(funnel);
+ // Round 6: an 11x34 m opaque cone next to the fall line filled a third of the frame and read as
+ // a giant ice-cream. Smaller, more transparent, and the ribs carry the spin instead.
+ const funnel=new THREE.Mesh(VX.fun,fm);funnel.scale.set(6.5,22,6.5);funnel.position.y=-4;g.add(funnel);
  // debris orbiting inside the funnel
  const dg=new THREE.BoxGeometry(1.1,1.1,1.1);
  const deb=new THREE.InstancedMesh(dg,new THREE.MeshLambertMaterial({color:0x8a6a4a,flatShading:true}),10);g.add(deb);
  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xff7a3c,transparent:true,opacity:.4,depthWrite:false,fog:false,blending:THREE.AdditiveBlending}));
- halo.scale.set(30,30,1);g.add(halo);
- const warn=new THREE.Mesh(new THREE.RingGeometry(15,17.5,32),new THREE.MeshBasicMaterial({color:0xff7a3c,transparent:true,opacity:.5,side:THREE.DoubleSide,depthWrite:false,fog:false}));
- warn.rotation.x=-Math.PI/2;warn.position.y=-17;g.add(warn);
+ halo.scale.set(20,20,1);g.add(halo);
+ const warn=new THREE.Mesh(new THREE.RingGeometry(9.5,11.5,32),new THREE.MeshBasicMaterial({color:0xff7a3c,transparent:true,opacity:.5,side:THREE.DoubleSide,depthWrite:false,fog:false}));
+ warn.rotation.x=-Math.PI/2;warn.position.y=-11;g.add(warn);
  g.userData={halo:halo,rings:rings,deb:deb,funnel:funnel,warn:warn};return g}
 
 function clearLevel(){if(!LV)return;
@@ -873,27 +909,44 @@ function genExtras(a,b){
   const wl=new THREE.Mesh(wg,wm),wr=new THREE.Mesh(wg,wm);wr.scale.x=-1;wl.position.set(.7,.2,0);wr.position.set(-.7,.2,0);g.add(wl,wr);
   const tail=new THREE.Mesh(new THREE.ConeGeometry(.7,1.6,4),new THREE.MeshLambertMaterial({color:0x2b2f3e,flatShading:true}));tail.rotation.x=-Math.PI/2;tail.position.z=-2.1;g.add(tail);
   const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xff2a3a,transparent:true,opacity:.55,depthWrite:false,fog:false}));halo.scale.set(12,12,1);g.add(halo);
+  // Round 6: the crow model was 7 m across the wingspan. At 30 m — the distance the lens guard
+  // allowed, and the camera already sits 35 m behind the player so the guard almost never fired —
+  // a crow filled a quarter of the screen as a black monster. Now 42% size with a bright hazard
+  // ring, so it reads as "threat" instead of "bird", and the lens guard is far wider.
+  g.scale.setScalar(.42);
+  const hz=new THREE.Mesh(new THREE.TorusGeometry(7,.5,6,24),
+   new THREE.MeshBasicMaterial({color:0xff3355,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false,fog:false}));
+  hz.rotation.x=-Math.PI/2;g.add(hz);
   g.position.set(cx,y,cz);scene.add(g);
-  LV.crows.push({g:g,wl:wl,wr:wr,halo:halo,cx:cx,cz:cz,y:y,rad:13+R()*22,spd:.45+R()*.55,ph:R()*6.283,near:false})}
+  LV.crows.push({g:g,wl:wl,wr:wr,halo:halo,hz:hz,cx:cx,cz:cz,y:y,rad:13+R()*22,spd:.45+R()*.55,ph:R()*6.283,near:false})}
  for(let i=0;i<P.storms;i++){
   const r0=anchor(a,b);
   const cx=clamp(r0.x+(R()-.5)*32,-82,82),cz=clamp(r0.z+(R()-.5)*32,-82,82),y=clamp(r0.y+(R()-.5)*40,lo,hi);
-  const g=new THREE.Group();const sm=new THREE.MeshLambertMaterial({color:0x707a99,emissive:0x39406a,emissiveIntensity:.7,flatShading:true});
+  // Round 6: seven dark grey icospheres 20 m across read as a floating boulder, and the kill
+  // radius is 6 m — so a "rock" twice the size of the danger crushed you. Lighter cloud colour,
+  // smaller, plus the same red hazard ring the crows use so the threat reads at a glance.
+  const g=new THREE.Group();g.scale.setScalar(.62);
+  const sm=new THREE.MeshLambertMaterial({color:0x9aa6c4,emissive:0x4a5480,emissiveIntensity:.55,flatShading:true});
   for(let k=0;k<7;k++){const s=new THREE.Mesh(new THREE.SphereGeometry(2.6+R()*2.4,8,7),sm);s.position.set((R()-.5)*10,(R()-.5)*3.5,(R()-.5)*10);g.add(s)}
+  const shz=new THREE.Mesh(new THREE.TorusGeometry(9,.6,6,24),
+   new THREE.MeshBasicMaterial({color:0xff3355,transparent:true,opacity:.5,side:THREE.DoubleSide,depthWrite:false,fog:false}));
+  shz.rotation.x=-Math.PI/2;g.add(shz);g.userData.hz=shz;
   const rim=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xff3355,transparent:true,opacity:.45,depthWrite:false,fog:false}));rim.scale.set(28,28,1);g.add(rim);
   const bolt=new THREE.Mesh(new THREE.CylinderGeometry(.2,.55,16,5),new THREE.MeshBasicMaterial({color:0xfff6b0,fog:false}));bolt.position.y=-9;bolt.visible=false;g.add(bolt);
   g.position.set(cx,y,cz);scene.add(g);
   LV.storms.push({g:g,rim:rim,bolt:bolt,y:y,cx:cx,cz:cz,drift:2+R()*4,ph:R()*6.283,near:false,flash:0,bt:1+R()*3})}
  // gusts read as a wind corridor: a translucent tube with streaks running down it
  const gm=new THREE.MeshBasicMaterial({color:0x5fe4ff,transparent:true,opacity:.05,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending,fog:false});
- const gsm=new THREE.MeshBasicMaterial({color:0xd8faff,transparent:true,opacity:.4,depthWrite:false,blending:THREE.AdditiveBlending,fog:false});
+ // Round 6: 12 opaque white bars, 9 m long, additive, sprayed across the frame at every gust.
+ // It read as scratches on the lens. Fewer, thinner, dimmer, cyan.
+ const gsm=new THREE.MeshBasicMaterial({color:0x9fe8ff,transparent:true,opacity:.16,depthWrite:false,blending:THREE.AdditiveBlending,fog:false});
  for(let i=0;i<P.gusts;i++){
   const r0=anchor(a,b);const y=clamp(r0.y+(R()-.5)*30,lo,hi),dirA=R()*6.283;
   const vis=new THREE.Group();
   const tube=new THREE.Mesh(new THREE.CylinderGeometry(10,10,56,12,1,true),gm);
   tube.rotation.z=Math.PI/2;vis.add(tube);
   const streaks=[];
-  for(let k=0;k<12;k++){const s=new THREE.Mesh(new THREE.BoxGeometry(9,.5,.5),gsm);
+  for(let k=0;k<7;k++){const s=new THREE.Mesh(new THREE.BoxGeometry(6,.24,.24),gsm);
    s.position.set((R()-.5)*54,(R()-.5)*18,(R()-.5)*18);vis.add(s);streaks.push(s)}
   const cap1=new THREE.Mesh(new THREE.TorusGeometry(10,.45,6,22),new THREE.MeshBasicMaterial({color:0x8ff0ff,transparent:true,opacity:.4,fog:false}));
   cap1.rotation.y=Math.PI/2;cap1.position.x=-28;vis.add(cap1);
@@ -941,10 +994,12 @@ function buildLevel(idx){
    gs.push(puffCloud(R,r0.x+Math.cos(an)*d,r0.y+(R()-.72)*52,r0.z+Math.sin(an)*d,5+((R()*4)|0),7+R()*9))}
   // NEAR wisps: parallax right beside the fall line so height and speed read. Without these
   // the drop is a still image of a map with hoops on it.
-  for(let c=0;c<26;c++){
+  // Round 6: at 46 m these puffs could sit 25 m from the camera and fill a corner of the frame
+  // with a hard-edged pale slab. Pushed out and made smaller: parallax without occlusion.
+  for(let c=0;c<22;c++){
    const r0=LV.rings[(R()*LV.rings.length)|0];
-   const an=R()*6.283,d=46+R()*44;
-   gs.push(puffCloud(R,r0.x+Math.cos(an)*d,r0.y+(R()-.62)*40,r0.z+Math.sin(an)*d,4+((R()*3)|0),4.5+R()*5))}
+   const an=R()*6.283,d=78+R()*70;
+   gs.push(puffCloud(R,r0.x+Math.cos(an)*d,r0.y+(R()-.62)*44,r0.z+Math.sin(an)*d,4+((R()*3)|0),4+R()*4))}
   const im=new THREE.Mesh(mergeGeometries(gs,false),cloudMat);
   gs.forEach(g=>g.dispose());im.frustumCulled=false;scene.add(im);LV.nearClouds=im}
  buildScenery();
@@ -967,7 +1022,7 @@ function buildAltTicks(){const alt=$('alt');for(const e of alt.querySelectorAll(
  lb.style.top=(150+lb.dataset.h-9)+'px'}
 
 // ================= state =================
-let mode='menu',curLv=0,freeze=0,trauma=0,tGlobal=0,hintT=0,introT=0,roll=0;
+let mode='menu',curLv=0,freeze=0,trauma=0,tGlobal=0,hintT=0,introT=0,roll=0,warnT=0;
 const S={x:0,y:0,z:0,vx:0,vz:0,hearts:3,invuln:0,combo:0,bestCombo:0,score:0,jet:1,
  boost:false,flare:false,ended:false,chute:false,chuteT:0,time:0,squash:0,landed:0,jetEmpty:false,
  lift:0,vcool:0,perfect:0,slow:0,wind:0,windT:0,hurtCount:0};
@@ -1021,7 +1076,7 @@ function banner(t,sub,ms){const b=$('banner');b.innerHTML=sub?t+'<small>'+sub+'<
  clearTimeout(b._t);b._t=setTimeout(()=>{b.style.display='none';$('combo').style.visibility=''},ms||1100)}
 
 function startLevel(i){curLv=i;buildLevel(i);
- Object.assign(S,{x:player.position.x,y:player.position.y,z:player.position.z,vx:0,vz:0,hearts:3,invuln:1.4,
+ Object.assign(S,{x:player.position.x,y:player.position.y,z:player.position.z,vx:0,vz:0,hearts:3,invuln:2.6,
   combo:0,bestCombo:0,score:0,jet:1,boost:false,flare:false,ended:false,chute:false,chuteT:0,time:0,squash:0,landed:0,jetEmpty:false,lift:0,vcool:0,
   perfect:0,slow:0,wind:0,windT:0,hurtCount:0});
  LV.coinsGot=0;LV.clock=ENDLESS_TIME;
@@ -1065,11 +1120,19 @@ function endLevel(win,why){if(S.ended)return;S.ended=true;S.won=win;
   else if(!save.best[curLv]||pct>save.best[curLv])save.best[curLv]=pct;
   if(!save.score[curLv]||S.score>save.score[curLv])save.score[curLv]=S.score;
   try{localStorage.setItem('dive.save',JSON.stringify(save))}catch(e){}
-  const bp=E?player.position:V.set(LV.padX,5,LV.padZ);
+  // BUG (round 6): `bp` was V itself, so every V.set(bp.x,bp.y+n,bp.z) below read the ALREADY
+  // MODIFIED y — the confetti marched up to 27 m and the 22 m shockwave ended up as a giant pale
+  // ring floating in the sky over the landing. Separate scratch vector, and no shockwaves left
+  // over from gameplay so nothing else can stray into the cinematic.
+  const bp=E?V2.copy(player.position):V2.set(LV.padX,5,LV.padZ);
   sLand();trauma=Math.min(trauma+.5,1);
-  burst(V.set(bp.x,bp.y+3,bp.z),70,0xffb422,17,1.3,1.6,-7);burst(V.set(bp.x,bp.y+6,bp.z),60,0xff6b57,21,1.2,1.8,-6);
-  burst(V.set(bp.x,bp.y+9,bp.z),50,0x35e0c8,25,1.1,2,-5);burst(V.set(bp.x,bp.y+4,bp.z),40,0xffffff,14,.9,1.4,-4);
-  shock(V.set(bp.x,bp.y+1,bp.z),3,15,.7,0xffb422);shock(V.set(bp.x,bp.y+1,bp.z),3,22,.9,0x9dffe8);
+  burst(V.set(bp.x,bp.y+3,bp.z),70,0xffb422,17,1.3,1.6,-7);
+  burst(V.set(bp.x,bp.y+6,bp.z),60,0xff6b57,21,1.2,1.8,-6);
+  burst(V.set(bp.x,bp.y+9,bp.z),50,0x35e0c8,25,1.1,2,-5);
+  burst(V.set(bp.x,bp.y+4,bp.z),40,0xffffff,14,.9,1.4,-4);
+  shock(V.set(bp.x,bp.y+1,bp.z),3,15,.7,0xffb422);
+  shock(V.set(bp.x,bp.y+1.2,bp.z),3,20,.9,0x9dffe8);
+  for(const s of shocks)if(s.t<=0)s.m.visible=false;
   $('flash').style.background='#ffffff';$('flash').style.opacity=.4;setTimeout(()=>{$('flash').style.opacity=0},120);
   if(E)banner(stars===3?'SKY LEGEND!':'TIME!',S.score+' points  ·  '+LV.got+' gates  ·  '+LV.coinsGot+' coins',1800);
   else banner(stars===3?'PERFECT DROP!':'LANDED!','+'+S.landed+' landing  ·  +'+timeBonus+' time bonus',1800);
@@ -1127,12 +1190,18 @@ function tick(){requestAnimationFrame(tick);
  skyDome.position.set(camera.position.x,camera.position.y,camera.position.z);
  for(const r of ridges)r.position.set(camera.position.x,0,camera.position.z);
  // aerial perspective scales with height, so SKY RUN at 1700 m does not swim in white haze
- const fogFar=clamp(1250+camera.position.y*.95,1250,2900);
- scene.fog.far=fogFar;scene.fog.near=fogFar*.22;
+ // Round 6: the fog had to BITE. near=22% of far meant the fields 300 m out were still crisp,
+ // which is why every round since round 1 has called the ground "a flat green sheet".
+ const fogFar=clamp(1050+camera.position.y*1.15,1050,2600);
+ scene.fog.far=fogFar;scene.fog.near=fogFar*.10;
  sun.position.set(player.position.x+120,player.position.y+280,player.position.z+90);
  sun.target.position.set(player.position.x,player.position.y-40,player.position.z);
- padBeacon.material.opacity=(S.chute?.17:.07)+Math.sin(tGlobal*3)*.03;
- padBeacon.visible=!(S.ended||player.position.y<48);   // never wash out the landing
+ // Round 6: the beacon is a 460 m tall translucent tube. At .17 opacity during the chute it
+ // painted a pale column across the whole frame — the single biggest "is this a bug?" artifact in
+ // the finale. It now fades out as you approach instead of getting stronger.
+ {const near=clamp((player.position.y-40)/150,0,1);
+  padBeacon.material.opacity=(S.chute?.015:.02)+near*.05+Math.sin(tGlobal*3)*.01;
+  padBeacon.visible=!(S.ended||player.position.y<70);}
  padRing.material.emissiveIntensity=.5+Math.sin(tGlobal*2.4)*.3;
  for(let i=0;i<padLights.length;i++)padLights[i].material.opacity=.35+Math.sin(tGlobal*4+i*1.6)*.3;
  padTarget.rotation.z+=rdt*.6;
@@ -1234,7 +1303,10 @@ function updatePlay(dt){
  // ---- chute
  if(!S.chute&&py<CHUTE_Y&&!S.ended&&!P.endless){S.chute=true;S.chuteT=0;chute.visible=true;sChute();
   // the finale gets a crosswind so the last 8 seconds are a skill check, not a wait
-  const wa=Math.random()*6.283,wm=3.4+curLv*.55;
+  // Round 6: the crosswind pushed the predicted touchdown 114 m off the pad while the player was
+  // visibly hovering over it — the reticle was off screen and the chip read "OFF THE PAD".
+  // Bounded so the whole finale stays inside the frame.
+  const wa=Math.random()*6.283,wm=1.9+curLv*.34;
   S.windX=Math.cos(wa)*wm;S.windZ=Math.sin(wa)*wm;
   burst(player.position,26,0xffffff,10,1.7,.8);shock(player.position,1,6,.4,0xffffff);
   banner('CHUTE!','crosswind — watch the reticle',1400);
@@ -1279,7 +1351,7 @@ function updatePlay(dt){
  for(const r of LV.rings){
   if(r.pop>0){r.pop-=dt*3.4;                      // quick, small pop — never blocks the view ahead
    if(r.pop<=0){r.mesh.visible=false;continue}
-   const k=Math.max(r.pop,0),s=1+(1-k)*.55;r.mesh.scale.setScalar(r.R*s);
+   const k=Math.max(r.pop,0),s=1+(1-k)*.22;r.mesh.scale.setScalar(r.R*s);
    r.mHoop.transparent=true;r.mHoop.depthWrite=false;r.mHoop.opacity=k;
    r.mMem.opacity=.16*k;r.mHalo.opacity=.5*k;continue}
   if(r.fade>0){r.fade-=dt*1.7;                      // a missed gate must never block the view
@@ -1313,10 +1385,12 @@ function updatePlay(dt){
     if(perf){shock(V,r.R*.3,r.R*.95,.28,0xffffff);
      for(let i=0;i<10;i++){const a=i/10*6.283;
       spawnP(V.x+Math.cos(a)*r.R*.4,V.y,V.z+Math.sin(a)*r.R*.4,Math.cos(a)*9,3,Math.sin(a)*9,0xfff3c4,1.7,.5)}}
+    // ONE float, thrown well clear of the player. Two stacked lines spawned at the gate blanked
+    // the exact spot where the character is (the gate is where you just were).
     const sp=worldToScreen(V);
     if(!sp.behind){
-     if(perf)floatText('PERFECT!',sp.x,sp.y-52,'#ffb422',32);
-     floatText('+'+pts+(S.combo>1?'  ×'+S.combo:''),sp.x,sp.y,S.combo>4?'#19b5a5':'#ff6b57',S.combo>4?30:24)}
+     floatText((perf?'PERFECT  ':'')+'+'+pts+(S.combo>1?'  ×'+S.combo:''),
+      sp.x+150,sp.y-120,perf?'#ffb422':(S.combo>4?'#19b5a5':'#ff6b57'),perf?30:(S.combo>4?26:22))}
     updHUD();
    }else{
     LV.missed++;r.mHoop.color.setHex(0x93a9b6);r.mHoop.emissive.setHex(0x3b5462);r.mHoop.emissiveIntensity=.2;
@@ -1327,8 +1401,8 @@ function updatePlay(dt){
  }
  if(nextRing&&!S.ended){
   guideBeam.visible=true;guideBeam.position.set(nextRing.x,nextRing.y,nextRing.z);
-  guideBeam.scale.set(nextRing.R*.34,22,nextRing.R*.34);
-  guideBeam.material.opacity=.018+Math.sin(tGlobal*4)*.008;
+  guideBeam.scale.set(nextRing.R*.26,18,nextRing.R*.26);
+  guideBeam.material.opacity=.012+Math.sin(tGlobal*4)*.005;
   let n=0;pathArr[n++]=player.position.x;pathArr[n++]=player.position.y;pathArr[n++]=player.position.z;
   for(const r of LV.rings){if(n+3>PATHN*3)break;if(r.got||r.passed)continue;
    pathArr[n++]=r.x;pathArr[n++]=r.y;pathArr[n++]=r.z}
@@ -1345,6 +1419,10 @@ function updatePlay(dt){
   if(r.pop>0||r.fade>0||r.got){U.aim.visible=false;continue}
   const isN=r===nextRing;
   if(isN)ahead=0;else if(nextRing)ahead++;
+  // Round 6: all 30 gates were rendered at full strength, and at ~1.2 radii apart they merged
+  // into one overlapping orange slinky that hid which gate was next. Only the next six exist.
+  r.mesh.visible=ahead<=5;
+  if(!r.mesh.visible){U.aim.visible=false;continue}
   const near=ahead<=2,mid=ahead<=5;
   r.mHalo.opacity=isN?.5+Math.sin(tGlobal*5)*.16:near?.2:.06;
   U.halo.scale.setScalar((isN?4.6:near?3.2:2.2)/r.R);
@@ -1356,17 +1434,25 @@ function updatePlay(dt){
     U.chev[i].position.y=.05+Math.sin(tGlobal*5)*.06}}
  // ---- "you are about to miss it": project where you will cross the next gate's plane and
  // shout before it happens, instead of only after the combo dies.
+ // Round 6: this used to fire in the FIRST SECOND of every drop — the player starts 30 m above
+ // gate 1 with zero lateral velocity, so "where will I cross the plane in 1.25 s" is always
+ // outside the rim, and the game shouted at you before you had done anything. It now asks the
+ // thing the player actually controls: is my AIM POINT inside the gate? Velocity alone is a
+ // lie while you are still steering. Plus a 1.6 s grace after the drop starts and a hysteresis
+ // so the chip cannot flicker.
  let warnOn=false;
- if(nextRing&&!S.chute&&!S.ended){
+ if(nextRing&&!S.chute&&!S.ended&&introT<=0&&S.time>1.6){
   const dy=player.position.y-nextRing.y;
-  if(dy>0&&dy<fall*1.25){
+  if(dy>0&&dy<fall*1.1){
    const t=dy/Math.max(fall,1);
-   const d=Math.hypot(player.position.x+S.vx*t-nextRing.x,player.position.z+S.vz*t-nextRing.z);
-   if(d>nextRing.R*.95){warnOn=true;
+   const dv=Math.hypot(player.position.x+S.vx*t-nextRing.x,player.position.z+S.vz*t-nextRing.z);
+   const da=Math.hypot(tx-nextRing.x,tz-nextRing.z);
+   if(dv>nextRing.R*1.05&&da>nextRing.R*1.15){warnOn=true;
     nextRing.mHoop.emissive.setHex(0xff9a2e);nextRing.mHoop.emissiveIntensity=.7+Math.sin(tGlobal*16)*.55;
-    if(!LV._wt||tGlobal-LV._wt>.55){LV._wt=tGlobal;blip(300,.07,'square',.09)}}}
+    if(!LV._wt||tGlobal-LV._wt>.7){LV._wt=tGlobal;blip(300,.07,'square',.07)}}}
   else nextRing.mHoop.emissive.setHex(0xff3d1e)}
- $('warn').classList.toggle('on',warnOn);
+ warnT=warnOn?Math.min(warnT+dt,.35):Math.max(warnT-dt*2,0);
+ $('warn').classList.toggle('on',warnT>.16);
  // ---- crows
  for(const c of LV.crows){
   const a=tGlobal*c.spd+c.ph;
@@ -1374,9 +1460,12 @@ function updatePlay(dt){
   c.g.position.y=c.y+Math.sin(tGlobal*2+c.ph)*2.2;
   c.g.rotation.y=-a-Math.PI/2;const f=Math.sin(tGlobal*13+c.ph)*.75;c.wl.rotation.y=f;c.wr.rotation.y=-f;
   c.halo.material.opacity=.4+Math.sin(tGlobal*6+c.ph)*.2;
-  // a crow that drifts between the camera and the player becomes a 300 px black monster.
-  // They are hazards for the PLAYER only, so anything that close to the lens is hidden.
-  c.g.visible=c.g.position.distanceTo(camera.position)>30;
+  c.hz.rotation.z=tGlobal*1.4;c.hz.material.opacity=.35+Math.sin(tGlobal*5+c.ph)*.2;
+  // a crow that drifts between the camera and the player becomes a black monster. They are
+  // hazards for the PLAYER only, so anything close to the lens is hidden outright.
+  {const dc=c.g.position.distanceTo(camera.position);
+   c.g.visible=dc>62;
+   c.hz.visible=dc>24}
   const d=c.g.position.distanceTo(player.position);
   if(d<3.1)hurt(c.g.position);
   else if(d<7.5&&!c.near){c.near=true;blip(920,.07,'sine',.08);burst(player.position,8,0xffffff,6,1,.4);
@@ -1391,7 +1480,9 @@ function updatePlay(dt){
   if(st.bt<=0){st.bt=1.6+Math.random()*3.4;st.flash=.2;st.bolt.visible=true;sThunder();
    if(st.g.position.distanceTo(player.position)<160)trauma=Math.min(trauma+.22,1)}
   if(st.flash>0){st.flash-=dt;if(st.flash<=0)st.bolt.visible=false}
-  st.g.visible=st.g.position.distanceTo(camera.position)>34;   // same lens problem as the crows
+  st.g.visible=st.g.position.distanceTo(camera.position)>95;   // same lens problem as the crows
+  st.g.userData.hz.rotation.z=-tGlobal*1.1;
+  st.g.userData.hz.material.opacity=.3+Math.sin(tGlobal*5+st.ph)*.2;
   const d=st.g.position.distanceTo(player.position);
   if(d<6)hurt(st.g.position);
   else if(d<11.5&&!st.near){st.near=true;blip(95,.22,'sawtooth',.1);trauma=Math.min(trauma+.22,1)}
@@ -1441,9 +1532,8 @@ function updatePlay(dt){
  // ---- updraft columns: a detour that refills the jet and floats you
  for(const u of LV.ups){
   for(let i=0;i<u.g.children.length;i++){const t=u.g.children[i];
-   if(t.userData.i!==undefined){t.position.y=((t.userData.i*7+tGlobal*9)%28)-14;
-    t.scale.setScalar(.7+Math.abs(Math.sin(tGlobal*2+t.userData.i))*.45);
-    t.material.emissiveIntensity=1+Math.sin(tGlobal*4+t.userData.i)*.4}}
+   if(t.userData.i!==undefined){t.position.y=((t.userData.i*4.4+tGlobal*9)%26.4)-13.2;
+    t.scale.setScalar(.6+Math.abs(Math.sin(tGlobal*2+t.userData.i))*.7)}}
   u.g.userData.col.material.opacity=.12+Math.sin(tGlobal*3+u.ph)*.05;
   u.g.userData.halo.material.opacity=u.used?.12:.34+Math.sin(tGlobal*3.4+u.ph)*.14;
   if(u.used)continue;
@@ -1458,7 +1548,7 @@ function updatePlay(dt){
  for(const v of LV.vortex){
   const U=v.g.userData;
   for(let i=0;i<U.rings.length;i++){const t=U.rings[i],k=(i/U.rings.length);
-   const yy=-16+k*30,rr=2.5+k*8.5;
+   const yy=-11+k*21,rr=1.8+k*5;
    t.position.y=yy+Math.sin(tGlobal*2+i)*.6;t.scale.set(rr,rr,1);
    t.rotation.z=tGlobal*v.spin*(1.6-k)}
   U.funnel.rotation.y=tGlobal*v.spin*1.4;
@@ -1514,11 +1604,16 @@ function updatePlay(dt){
  // A shallow chase rig: the camera sits high and far and looks only ~32 degrees down the fall
  // line, so the horizon, the cloud decks and the receding ground all stay in frame. A steep
  // "look straight down" rig turned the whole game into a top-down map.
- const back=(S.chute?30:31)+(boosting?3:0)-Math.min(spd*.05,3);
- const up=S.chute?20:16;
- const lookY=S.chute?-14:-10,lookZ=S.chute?14:8;
+ // Round 6: the rig looked 33 deg down, which put the player at y=296 (dead centre, under the
+ // combo/warn/banner stack) and filled 85% of the frame with flat green fields. The axis is now
+ // shallower and the player rides just BELOW the middle of the frame: sky above (height reads),
+ // the fall line and the next gates below (where you are actually going), and the HUD centre is
+ // free for the action instead of sitting on the character.
+ const back=(S.chute?30:29)+(boosting?3:0)-Math.min(spd*.05,3);
+ const up=S.chute?19:16;
+ const lookY=S.chute?-22:-7,lookZ=S.chute?16:9;
  const ik=introT>0?introT/1.1:0;
- V.set(player.position.x-S.vx*.2,player.position.y+up+ik*26,player.position.z-back-ik*26);
+ V.set(player.position.x-S.vx*.2,player.position.y+up+ik*22,player.position.z-back-ik*24);
  camera.position.lerp(V,1-Math.exp(-dt*(introT>0?3:8)));
  if(trauma>0){trauma=Math.max(0,trauma-dt*1.7);const s=trauma*trauma*.9;
   camera.position.x+=(Math.random()-.5)*s;camera.position.y+=(Math.random()-.5)*s;camera.position.z+=(Math.random()-.5)*s}
