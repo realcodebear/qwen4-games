@@ -1,73 +1,87 @@
-## Round 21 (this round) — focus: BUGS, CONTROLS, CAMERA, GAME FEEL
+## Round 22 (this round) — focus: VISUAL QUALITY & ART DIRECTION
 
 ### The 10 worst problems, all seen in my own shot.mjs screenshots
-1. **The aim reticle was invisible**, so the core verb had no feedback. It sat at 0.16 additive
-   opacity — nothing on a sunlit roof — and the soak window was 5.2 m of a 17 m block. You could
-   hold F for three seconds and never learn the water was not landing on anything.
-2. **Marker tags were painted ON TOP of the fires.** Every marker was anchored 3.5 m above the
-   objective; a blaze flame is 7-13 m tall, so "1 · 17m" / "SPRAY IT" sat inside the flame you
-   were trying to look at.
-3. **The camera was 25.5 m back for a 9 m airframe at a 56-degree lens** — the helicopter spanned
-   a third of a 1280 px frame and the tail boom hung off the left edge in the very first shot.
-4. **The mission-open camera swoop fought the chase cam.** It started 46 m back / 26 m up while
-   the NDC reframe clamps the chase distance to 34 m, so second 1 of every mission was a lurch.
-5. **Overdrive was a blinding WHITE PILLAR** from the belly to the street (1.55 m sheet + the
-   full 22-drop additive curtain). It was brighter than the fire it was fighting.
-6. **OVERDRIVE was announced TWICE at the same instant** — the big `#odBanner` and a world-space
-   `OVERDRIVE!` popup stacked over each other on the skyline.
-7. **The water jet was the opposite problem at normal power**: after R20 it was a few grey pixels
-   over a bright roof. Near-white on an orange fire has almost no contrast.
-8. **The city was a tray of beige crackers.** The lot plates (3 of 6 tones bright sand) and the
-   pavement tile (#8a8172) plus two pale roof tones made huge tan planes the dominant surface
-   in almost every frame.
-9. **Every blaze had a hard-edged orange saucer painted under it.** The flat ground-glow plane
-   foreshortens at a 25-degree camera, so its radial fade reads as a hard ellipse.
-10. **The airframe was a shiny red plastic toy** — roughness .32 / metalness .2 on a big smooth
-    sphere plus a mirror-glass nose threw blown-out white highlights over the whole cabin.
+1. **THE TAN ROOF — six rounds of "the city is beige" and nobody found the cause.** Every
+   albedo change (R20, R21) failed. The real culprit is in `addFire`: the burning-tower shells
+   (`burn` additive orange, `soot` dark) are CLOSED boxes whose **top cap sits exactly at roof
+   height**. The camera is always above the roof, so you were looking straight at an additive
+   orange plate + a dark scorch plate painted over the burning rooftop. No albedo change could
+   ever remove it.
+2. **The fire light was a 62 m orange floodlight.** `PointLight(0xff6a1e, 40..300, 62, 1.25)` —
+   soft decay over 62 m washed every neighbouring roof in flat orange. Second cause of #1.
+3. **The street albedo was 0xd2ccc2 — near-WHITE tarmac.** With a cool street emissive on top it
+   rendered as a bright mauve wash filling the bottom half of every frame, BRIGHTER than the
+   roofs. The floor tier was the highest-value thing on screen.
+4. **Aerial perspective was switched off.** Fog started at 190 m but the play area is ~150 m and
+   the camera sits 33 m back, so every tower rendered at full contrast and the skyline was a flat
+   cut-out pasted on the sky.
+5. **No contact shadows anywhere.** Every tower was pasted onto a flat floor with zero AO, so the
+   city read as cardboard cut-outs standing on a plane.
+6. **The main rotor was invisible in every single screenshot** — four 0.30 m near-black strips over
+   a lit roof are two pixels wide and gone. The airframe read as a floating red blob.
+7. **The helicopter had no relationship with the ground.** No contact shadow, no downwash, nothing
+   under the skids. It floated like a sprite.
+8. **The score panel was a 196x66 EMPTY RECTANGLE** for the first ten seconds of every mission,
+   dead centre of the frame — the most "debug box" thing on screen. The combo fuse inside it was
+   `opacity:0` when idle, so the panel had no internal structure at all.
+9. **Objective markers were bare 16 px diamonds with unbacked floating text** — debug waypoints,
+   not a targeting system. Nothing tied the label to the target.
+10. **The airframe was flat colour on a smooth sphere** — no panel lines, no rivets, no hatches,
+    no wear — plus a near-white cream belly that read as a painted-on swoosh.
 
 ### What I changed
-- **Aim feedback rebuilt**: soak window 5.2 m -> 8.0 m; the reticle is now a real target — dim
-  blue 6.6 m ring out of range, bright mint 8.6 m pulsing ring the instant you line up (opacity
-  0.34 / 0.85). You can see from any screenshot whether the water will land.
-- **Markers anchored above the flame** (15 m lift for fires, 5 m for people/tender, 3 m for
-  drones). No label ever covers a blaze again.
-- **Chase cam 25.5 m -> 33 m** (and the mission-open camera now starts at 30 m / +13, i.e. where
-  the chase cam settles) so the whole helicopter, its rotor disc and the roof under it are in one
-  readable shot from frame 1.
-- **Overdrive column tamed and re-tinted**: width 1.55 -> 1.18, droplets 22 -> 14 a frame, and
-  the foam/rim colour pulled from near-white to CYAN so the stream stays a cool shape on top of
-  a hot orange fire.
-- **The duplicate OVERDRIVE popup deleted**; the top banner is the only announcement.
-- **Jet restored to a readable cascade**: sheet alpha 0.40 -> 0.70 (shader clamp 0.30 -> 0.46),
-  core 0.07 -> 0.13, mist fan 0.30 -> 0.46, body mixed towards cyan instead of white.
-- **City value structure fixed**: lot tones 0xd9d2c2/0xcbb489/0xb08264 -> the dark end of the
-  range, pavement #8a8172 -> #6b6862, kerb band 0x8e8779 -> 0x6d6a63, roof tones all four now
-  mid-to-dark membranes. The pale facades now pop against a dark floor instead of vanishing into
-  a beige field.
-- **Fire ground glow**: 12 m @ 0.44 saturated orange -> 7 m @ 0.30 at 80% sat / 0.28 light. The
-  painted saucer is gone.
-- **Airframe materials**: satin paint (roughness .62-.68, metalness .04), darker cream, matte
-  glass, rougher metal. No more white blobs on the cabin.
-- **FLIGHT BRIEF** is two lines instead of five and fades after 5 s instead of 7.
+- **OPEN-BOX burning shells** (`burnGeo` now drops the +y/-y caps from the index buffer). This
+  single change is the biggest art-direction win in the game's history: the burning rooftop went
+  from a flat tan plate to a dark roof with the fire lighting it.
+- **Fire light pool re-physicalised**: range 62 -> 26 m, decay 1.25 -> 2.0, intensity 40+260h ->
+  26+150h, colour 0xff6a1e -> 0xff7a2e. The fire is now a light SOURCE with falloff, not paint.
+- **THE TAN FIX in the grade.** The split-tone ramp ran `smoothstep(0.10,0.78,l)` at
+  `hi=vec3(1.10,0.99,0.86)` — i.e. EVERY mid-tone in the city got +10% red / -14% blue. That is
+  why six rounds of albedo work never stuck: the grade repainted it all tan. Now
+  `smoothstep(0.26,0.92,l)`, `hi=vec3(1.055,0.995,0.925)`, warm 0.72 -> 0.60, sat 1.22 -> 1.14.
+  Only real highlights (fire, lit windows, sunlit concrete) go amber now.
+- **Key light desaturated**: `lerp(0xffeede, 0.52 -> 0.66)`, intensity `si*2.55 -> si*2.30`. The
+  scene colour now comes from the sky and the cool fills, not from painting everything orange.
+- **Fog 190/690 -> 52/430** (and the smoke-bank fog sweep retuned to match). Real depth: near
+  towers crisp, far towers sinking into the sky colour.
+- **Street albedo 0xd2ccc2 -> 0x8b8781**, pavement 0x8f8b84 -> 0x6e6a64, all six LOT tones and all
+  six ROOF_TONES now cool dark grey (every warm tone removed) with the kerb band lifted back to
+  0x7c7871 so the street grid still reads.
+- **Contact shadows**: a new instanced AO blob under every tower (`aoTex`, one InstancedMesh).
+- **Rotor reads**: blades 0.30 -> 0.46 m chord in mid grey with a bright leading edge and cream
+  tip bands; the rotor disc is now TWO layers (faint additive sheen + a dark blade-strike ring at
+  normal blending) and both counter-rotate.
+- **Heli ground contact**: a soft dark pool on the surface below that shrinks and sharpens as you
+  come down, offset away from the sun, plus a **rotor downwash dust ring** kicked off the roof
+  when you are within ~22 m of it.
+- **Airframe skin**: a new procedural `heliSkinTex()` (panel seams, rivet lines, access hatches,
+  soot streaking aft of the exhausts, grime in the lower half) mapped onto red / dark red / cream;
+  cream 0xd9d2c4 -> 0xa89f90 so it stops reading as a toy swoosh.
+- **Roof structure**: every roof now has a recessed darker deck inside a lighter walkway border
+  and a faded painted access line on the big ones, so a roof is never a blank plate.
+- **HUD**: the score panel is a tight horizontal strip (caption + number on one baseline, the
+  combo label/fuse/bar always visible and dimmed when idle). The mission panel is ~25% shorter
+  with smaller chips. Markers are now designed targeting reticles: a bracketed lozenge with a hot
+  core, a hairline stem, and a dark pill label (all seven marker variants rebuilt, no more
+  `clip-path` polygons fighting the new shape).
+- **Fire ground glow** shrunk again to a tight 2.0-4.2 m core pool at 0.10-0.22 alpha — the last
+  of the "orange saucer".
 
 ### Verified this round (screenshots, not guesses)
-Title -> select -> mission 1 (framing good at 0.7 s) -> warp onto a blaze -> soak bar 41% with a
-visible mint target ring -> OVERDRIVE banner + controlled blue column -> CITY SAVED panel ->
-NEXT MISSION loads mission 2 and flies clean. Mission 17 (night, drones) loads clean with a full
-smoke column on every blaze. **Zero console errors on every run.**
+Title -> select -> mission 1 -> warp onto a blaze -> soak bar with the new "SPRAY IT" reticle ->
+CITY SAVED panel with the rank/star/bonus breakdown. Zero console errors on every run.
 
 ### Still weak (start the next round here)
-- **The water jet is still not satisfying.** It reads now, but it is a straight vertical column —
-  no ballistic arc, no impact burst on the roof, no steam wall where it hits the fire. This is
-  still the single biggest gap in game feel; the core verb should be the best thing on screen.
-- **The helicopter has no landing gear contact, no downwash and no ground effect.** It floats
-  over the city like a sprite. A rotor downwash dust ring on the roof under it would fix half of
-  that.
-- **The city is still a maquette at altitude** — one shared window grid stretched over every
-  facade, and blocks are flat plates with a lip. Rooftop clutter exists but is sparse.
-- **Missions 2-20 have still never been flown by a human**; only hooks and the autopilot clear
-  maps. The objective panel on 17 is back to six chips + a "+2" overflow.
-- **No music, no heat shimmer, liveries are colour swaps**, and the lose screen hides the city.
-- **The chem plant is still a 2.7 m prop** — fifth round in a row.
-- **The drone is still the weakest enemy read**; the promised off-screen edge arrow was never
-  built.
+- **The city may now be TOO cool/monochrome at altitude.** The near and mid towers are all a
+  similar dark blue-grey. The fire pops brilliantly, but the skyline itself needs a little value
+  and hue variety back — probably by lightening the FACADE tones (which were never the problem)
+  and letting the roofs stay dark, so the towers read against the floor instead of against each
+  other. Check the night palettes (`blue`, `laststand`) especially: they may now be too dark.
+- **The water jet is still the weakest thing on screen.** Straight vertical column, no ballistic
+  arc, no impact burst, no steam wall. Seventh round in a row this is the top game-feel gap.
+- **The rotor now reads but the blades look "spidery"** — thin light lines. A wider, darker blade
+  with a stronger disc would sell it better.
+- **The chem plant is still a 2.7 m prop** — sixth round in a row.
+- **The drone is still the weakest enemy read**; the promised off-screen edge arrow was never built.
+- **Missions 2-20 have still never been flown by a human.**
+- **No music, no heat shimmer**, and the lose screen still hides the city.
