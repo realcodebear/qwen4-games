@@ -14,98 +14,104 @@
 - **R17**: VISUAL PASS - split-tone grade, palette, bloom, fog, chase-rig axis fix.
 - **R18**: THE CREEK (sheep will not cross water, the ford is the only way),
   levels 17-18, the dog rebuilt structurally, sprint streaks, win camera.
-- **R19**: FUN AND DEPTH - the gate waypoint (no more ewes wedged in the pen
-  wall), per-sheep identity (ear tag / flank / tail flag / face colour), DOG
-  COATS bought with stars, the long-run sprint, HURRY, the gold CALL, a rebuilt
-  level select, `window.__clock()`.
+- **R19**: FUN AND DEPTH - gate waypoint, per-sheep identity, DOG COATS, the
+  long-run sprint, HURRY, the gold CALL, rebuilt level select, `window.__clock()`.
+- **R20**: light rig de-blued, screen-constant text pops, crowd rig + lens cull,
+  beacon fade, the gateway is not blockable, THE SADDLE, tighter clocks, cohesion
+  scales with head count, straw-gold palette, thinner bark waves.
 
-## Round 20 (this round) - focus: full playthrough polish
-Shot log: title, four autopilot playthroughs of round 1 (start to win card),
-the pause card, the win card, the fail card, the level select, a close-up of the
-flock, a bark in the open, the gateway endgame, the Grand Final at night.
+## Round 21 (this round) - focus: bugs, controls, camera, game feel
+Shot log: title screen (x3 framings), the first 2 s of play, a bark, a run, a
+turn, a 55 s autopilot round (6 shots), the pause card, an off-axis frame.
 **Zero console errors in every pass.**
 
 ### The 10 worst problems found this round
-1. **Blue paint on the sheep.** The fill light was `0x9fd0ff` and the hemi sky
-   `0xa8d8ff`, so every soft-shadowed patch of fleece went cyan. From the chase
-   camera the flock looked like it had been sprayed - the single ugliest thing
-   in the game, and it was on every ewe, every frame.
-2. **"COME ON!" covered the screen.** Pop sprites were scaled by their canvas
-   aspect, so a long shout became a 7 m wide billboard that hid the whole round
-   for a second (`shots/sheep-03-p3.png` from the review pass). The `WOOF!`
-   caption's `scale.multiplyScalar(0.46)` was dead code - `updatePops` rewrites
-   the scale every frame - so the bark text sat on the dog's head at full size.
-3. **The camera ended up inside the flock.** Working a tight group put a sheep
-   2 m from the lens: a wall of wool across the middle of the frame, the dog
-   half off the bottom edge.
-4. **The gateway washed the screen orange.** Driving the last sheep in put the
-   chase camera INSIDE the beacon's additive gold column: the right half of the
-   frame went flat orange with a hard vertical seam.
-5. **The endgame still died.** Two runs in a row ended with one ewe parked 2.5 m
-   from the gateway at speed 0.3 - the dog standing on her back, flee force
-   against rally force. The round was unwinnable without a bark.
-6. **The dog was an anonymous black blob** and a coat unlock was invisible: the
-   only coloured thing on the animal was a kerchief at its throat, under the
-   body, where the camera never looks.
-7. **Round 1 was free.** A bot penned 6 in 17.5 s (R19) against a 72 s par; the
-   clock was 140 s. Nothing in the first four rounds was a decision.
-8. **16 head is not one flock.** Cohesion was a fixed 0.45 pull with a 14 m
-   radius, so the big rounds shattered into four corners.
-9. **Off-palette blue everywhere else**: the off-screen flock marker, the
-   "nearest loose sheep" chevron and the flock pill were ice blue in a
-   gold-and-cream world; the Bark bar label sat half under its icon.
-10. **The bark read as a debug overlay**: four solid 17 m rings painted on the
-    grass, plus a light flash and a caption on the dog.
+1. **A bark blew the dog out to a flat salmon blob.** `barkLight` was a
+   90-intensity point light 1.6 m above a 1 m animal - a bare bulb on the spine.
+   The core verb made the player character look broken for a fifth of a second,
+   every bark, for the whole game.
+2. **A bark threw SIX ground rings, not two.** R20 "fixed" the debug-overlay look
+   in `bark()` but `popWoof()` - which `bark()` calls first - still painted four
+   additive ribbons out to 17.5 m, and `updatePops` overwrote the opacity the
+   caller set with a flat `0.95 * (1-k)`. Six painted arcs, one usually cropped
+   by the frame edge.
+3. **The camera had no subject.** It looked 5.9 m straight ahead of the dog, so
+   any time the flock was off to one side the entire frame was empty grass with
+   two little chevrons on the edge. This was the most common frame in the game.
+4. **Camera lag read as input latency.** `camYaw` followed the dog at 6.5 rad/s
+   while the dog itself snapped round instantly; the world kept swinging for half
+   a second after every turn.
+5. **The dog and the sheep occupied the same space.** A tired ewe's top speed
+   drops to 1.6 m/s, so the dog ran straight THROUGH it - measured, sheep spent
+   whole seconds inside the dog's barrel and at the gateway the two merged into
+   one lump of wool and ink.
+6. **Sheep interpenetrated each other.** A 3.5 m soft spring at force 14 let a
+   heap at the gateway stack head to tail, inside each other's wool.
+7. **The title screen was a bad first impression, twice over.** The orbit put the
+   flock clipped by the right edge behind the card, and on the other half of the
+   orbit parked the lens INSIDE a meadow tree (the outer tree band is not an
+   occluder, so it never faded) - a canopy across the bottom of the frame.
+8. **The default coat was a plastic crate.** `0xe8452f` saddle at full saturation
+   in full sun was the single most saturated object on screen, on the player.
+9. **The chain had no visible clock.** `comboT` decayed in 7 s and nothing on
+   screen said so; the score loop had no tension and no reason to hurry.
+10. **The crowd rig under-compensated.** +0.62 m of boom per head still let the
+    flock swallow the dog at the gateway (R20's own screenshot shows the dog
+    completely invisible under a wool heap).
 
 ### What changed
-- **LIGHT RIG (fix 1).** The fill is now a pale grass bounce (`0xd2e2cf`,
-  golden hour `0xffd7a4`, dusk `0xd79a86`) and every time of day lost its
-  saturated blue; a small warm ambient (`0xfff0da`) floors the shade so a
-  shadow keeps straw warmth instead of collapsing to blue-black. The flock is
-  cream again.
-- **TEXT POPS ARE SCREEN-CONSTANT (fix 2).** `updatePops` derives the sprite
-  scale from the camera distance and clamps the aspect, so a shout is always
-  readable and never a wall; `WOOF!` is a small caption up and BEHIND the dog.
-- **CROWD RIG + LENS CULL (fix 3).** The boom measures how much animal is
-  packed within 7.5 m of the dog and pulls back / up (up to +3.1 m, +2.1 m);
-  any sheep within 2.4 m of the lens is culled with hysteresis.
-- **BEACON FADE (fix 4).** The gate shaft, halo, ground ring and the rally
-  column all fade to nothing inside 9 m of the gateway, so the goal reads from
-  the field and disappears the moment you stand in it.
-- **THE GATEWAY IS NOT BLOCKABLE (fix 5).** Two new rules: a rallied ewe BENDS
-  around the dog when it is squarely on the way (perpendicular steering), and
-  inside 9 m of the gate a rallied ewe stops negotiating and walks in
-  (the flee force is damped). Autopilot runs now finish; the last three metres
-  are the player's job, not a stalemate.
-- **THE SADDLE (fix 6).** The coat colour now also rides on the dog's back: a
-  saddle seat over the spine, two rib flaps and a withers roll, all inside the
-  silhouette. Finding yourself in a heap of sheep is instant, and every coat
-  unlock is visible from the chase camera.
-- **TUNING (fix 7).** Clocks are 26% tighter on round 1 and 16-20% after it,
-  pars sit at ~0.80 of the old value, and rounds 1-2 carry two golden fleeces
-  so the walk to the pen is an option with a prize.
-- **COHESION SCALES (fix 8).** Neighbour radius and pull both grow with head
-  count (up to +180 m^2 and +0.55), and the loose-flock pull starts at 7 m
-  instead of 9 m.
-- **PALETTE + HUD (fix 9).** The chevron, the off-screen marker and the flock
-  pill are straw gold; the bar labels are clear of their icons.
-- **BARK (fix 10).** Two thin waves instead of four painted ribbons, plus the
-  existing dust collar and grass spray.
+- **BARK LIGHT (1).** Intensity 90 -> 34, and the light is now parked 3.4 m up
+  and 1.4 m BEHIND the animal, so it lights the ground the shout crosses instead
+  of the dog's back. The coat stays black and white through a bark.
+- **ONE SHOCKWAVE (2).** `popWoof` no longer draws rings at all (it keeps the
+  WOOF caption, the dust collar, the cut-grass spray and the camera kick);
+  `bark()` owns the two waves. Rings can now request a peak opacity
+  (`p.op0`) with a slightly faster tail, so the waves are 0.46 / 0.34 hints
+  instead of 0.95 ribbons.
+- **THE FRAME HAS A SUBJECT (3, 10).** The chase rig now finds the animal being
+  worked (or the gateway in the rally) and does three things with it: a small
+  clamped lean of the look-at anchor toward it (max 0.78 m - W must stay "up the
+  screen", so a big lean just throws the dog into a corner: measured at 4.8 m of
+  lean the dog sat on the bottom edge), +1.6 m of boom and +1.0 m of height when
+  it is far, and +3.2 m / +2.0 m when it is more than ~30 degrees off the
+  heading. The crowd rig went from +0.62 to +1.05 m per head (+0.72 to +0.72...
+  now 0.72 height per head).
+- **CAMERA RESPONSE (4).** `camYaw` 6.5 -> 10.5 rad/s. Still has weight, no
+  longer drags behind the input.
+- **THE DOG IS A SOLID ANIMAL (5).** Every loose head inside 1.55 m of the dog is
+  pushed out positionally and given a shove, so contact reads as contact.
+- **PERSONAL SPACE (6).** Separation is now 4.1 m at force 20, and anything
+  inside 1.9 m is also pushed apart positionally - two ewes can never share wool.
+- **THE MENU SHOT (7).** The orbit is anchored on the one side of the flock that
+  is guaranteed clear (the yard the pen sits in) with a slow sway, the flock is
+  offset perpendicular to the VIEW so it lands beside the card in screen space
+  instead of under it, and the occluder proximity fade went 3.2 -> 6.5 m so a
+  canopy near the lens always dissolves.
+- **COAT (8).** The default trial-dog red is now a working leather
+  (`0xa8352c` / `0xd1553f`) instead of fire-engine orange.
+- **CHAIN BAR (9).** A decaying gold bar under the score reads CHAIN WINDOW and
+  fills the 7 s of the chain, labelled with what to do next.
+- Verified: the 55 s autopilot round now pens **5 of 6** on round 1 (R20 managed
+  3 of 6) with the last ewe standing at the dog's shoulder under the CALL.
 
-### Still weak (honest list for round 21)
-- **The autopilot is still a mediocre player.** It pens 3-6 of 6 on round 1 and
-  occasionally times out at 104 s. That is probably correct difficulty for a
-  human, but it has NOT been verified by a good player: the pars need one more
-  play-test pass by hand (start the round, drive it properly) before they can be
-  called fair.
-- **Night still reads as an overcast day.** The Grand Final is dark in the sky
-  and bright on the ground. The moon needs to actually own the frame: darker
-  sward, a real pool of lantern light at the gate, a cool rim on the sheep.
-- **No combo meter.** The chain is still text only; there is no decaying
-  multiplier bar, so the score loop has no visible tension.
-- **The bull is still a dark blue-black box** and the trees are still five
-  species of green broccoli.
-- **Trees in the open paddock** block sight lines and the camera boom; they are
-  collidable but they clutter the middle of the field where the action is.
-- **The win card's challenge chips can light up on an empty round** (a win with
-  0 penned still ticks "Flawless"), and the card never says the head count.
+### Still weak (honest list for round 22)
+- **The last head still dies in a CORNER.** Round 1 ended 5/6 with one ewe pinned
+  at (34,-29) against the fence, the dog on her back, the round timing out. The
+  rally, the CALL and the go-around-the-dog rule all work in the open; none of
+  them work when the fence is behind the sheep. This is now THE endgame bug.
+- **The camera still cannot show a subject that is behind you.** The lean and the
+  pull-back only help within ~30 degrees. A "flock is behind you" cue (a soft
+  arc on the horizon, or a brief auto-swing when you stop moving) is missing.
+- **The dog is still small and dark on screen at rest.** The resting rig is
+  11.3 m / 9.3 m and the animal is a black shape with a red slab; it needs one
+  more rim-light or a lighter underbelly to read at 20 m.
+- **Bark waves still read as painted arcs** when they cross the frame edge. The
+  opacity is right now; the GEOMETRY (a 7% thick annulus scaled to 17 m) is not.
+- **Trees are still five species of green broccoli** and the mid-paddock ones are
+  still there (R12 kept the middle clear, but the "young saplings" are 9 m slim
+  firs and they still cap the top of the frame).
+- **Night still reads as an overcast day** (R20 note, untouched).
+- **The pause card still covers the dog**, and the win card's challenge chips can
+  still light up on an empty round (R20 notes, untouched).
+- **Stamina is almost never spent**: the autopilot never dropped below 84 in 55 s
+  because it only sprints at distance. Sprint may be too cheap to matter.
