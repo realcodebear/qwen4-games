@@ -1,103 +1,114 @@
 # Marble Labyrinth — iteration notes
 
-## Round 18 (new enemy: THE HOUND, boards 63-65, camera squareness, card text)
+## Round 19 (camera + hound brains + trick points, boards 66-68)
 
 ### The 10 worst things I saw when I started this round
-1. **The tray sheared in frame.** Tilt on both axes + the follow drift moved the
-   camera far enough that the board READ as rolled in plane — the one thing the
-   camera must never do in a tilt game. Two shots of the same board looked like
-   two different toys.
-2. **No enemy in the cabinet was alive.** 62 boards, every obstacle on a schedule
-   (warden lane, sweeper beat, arm rotation). Nothing reacted to the player, so
-   every board was a clock puzzle, not a game.
-3. **The level grid ellipsed names.** "The Pinwhee", "The Sortin", "The Broadsid",
-   "Counterweight" — boards the player had not earned yet were unreadable.
-4. **Board 1's 3★ gate (26 s) is still a guess** and the shot-bot could not finish
-   the board in 45 s of driving.
-5. **The white blob** on the left brass rim (open since R16) was still there.
-6. **Star thresholds for 2-62 have never been measured by anything.**
-7. **The notch still has no CLICK / cool emissive feedback** (open since R15).
-8. **The seesaw pits are still one cell deep** (open since R15).
-9. **No ghost/replay of the best run** (open since R15).
-10. **The grid's last row is 14 of 16** and the level thumbnails do not show the
-    newest mechanics, so a board's danger is invisible until you play it.
+1. **The board was small in a big empty frame.** At FOV 32 / elevation 0.99 the
+   tray filled barely half the width; a third of the screen was bare desk on each
+   side and the marble was a peppercorn. Nothing about it felt like a toy you lean
+   over.
+2. **The tray still sheared in frame at tilt** (open since R18): steep perspective
+   + the tilt counter-shift turned the board into a leaning trapezoid.
+3. **The white blob on the left brass rim** (open since R16) — a blown specular dot
+   that survived bloom and read as an artifact.
+4. **Hounds were still dumb.** They walked straight at you and stopped DEAD against
+   a shelf, so a player could jail one behind cover and the "enemy" became
+   decoration. No telegraph, no sound, no warning of any kind.
+5. **A hound's dashed leash was painted straight over the chasm and over holes** —
+   dashes floating in mid-air over the void (very visible on board 65/68).
+6. **Card meta text ellipsed**: every board with a clock cap AND gems read
+   "130S…"/"55s cap…" on the level grid.
+7. **Skill paid nothing.** Gem pickups and checkpoints were the only scored events;
+   running past a dog, or threading a corridor at speed, was worth zero points.
+8. **Level thumbnails do not draw hound leashes / gust lanes** — a board's danger
+   is invisible in the grid (open since R18).
+9. **Star thresholds are still unmeasured guesses** for every board (oldest item).
+10. **The last three boards (63-65) have never been completed by anything**, and
+    nothing in the game rewards a player for *how* they finished.
 
 ### What changed
-**THE HOUND — a new enemy type (2, 10).** `hounds: [{x,z,speed,leash}]`. An iron
-ball on a chain: while the marble is inside its leash it walks straight at it, and
-outside the leash it amble home. It is painted a **dashed ring** on the plate (the
-dashes outside the tray are simply not painted, so a 7-unit chain cannot throw a
-stray arc across the desk), the ring and its floor glow pulse brighter the moment
-it is hunting, its eye turns to face where it is going, and it **stuns itself for
-0.5 s after a body check** so a fast marble slips past instead of being juggled.
-Its body check is softer than a warden's but carries its momentum. This is the
-first mechanic where the answer is geometry and speed rather than timing.
+**THE CAMERA (1, 2).** FOV 32 → **24** and CAM_ELEV 0.99 → **0.87**. Flatter
+perspective, longer lens, lower eye. The tray is now ~25% larger in frame, the
+near/far rails stay almost the same size (so the board reads SQUARE at every tilt
+instead of leaning), and the dead desk is gone. Verified at 1280x720 and 1000x640.
 
-**Three new boards, all open from the grid (65 total):**
-- **63 The Kennel** — two shelves split the plate into three bands and two hounds
-  patrol the middle. Outside is the safe long way, through the dogs is the fast way.
-- **64 The Long Yard** — the old conveyor mechanic against the new one: a cross of
-  belts through the middle, the cup SEALED until the three corner gems are yours,
-  and two hounds that cross the belts at will.
-- **65 The Round Yard** — the finale. Board 61's orbiting cup over a chasm ring,
-  but the enemy is one hound on a chain the length of the whole ring, so standing
-  still to wait for the cup is death.
+**THE WHITE BLOB IS FIXED (3).** Root cause found at last: `MAT.frame` had
+`clearcoat: 0.4` with NO clearcoatRoughness, i.e. a mirror lacquer on the rail —
+the lamp spot reflected off it as one blown white dot. Now clearcoat 0.18 @
+roughness 0.6, plus brass metalness 0.92→0.88 / roughness 0.36→0.55. Re-shot: the
+rim is a soft sheen and the blob is gone from every angle tested.
 
-**THE FRAME (1).** The tilt counter-shift is halved (2.4/2.0 → 1.2/1.0) and the
-look-ahead lead is capped at 0.9 instead of 1.5. The near rail still slides against
-the far rail — that is what makes the tilt read — but the tray is square in the
-frame at every tilt and speed (re-shot: the same board now looks like the same toy).
+**HOUNDS ARE NOW PREDATORS (4).**
+- **Whisker routing**: a hound tests the ground 8 ways (`houndFree` / `houndStep`)
+  and slides along a shelf instead of stopping in it, keeping a preferred hand so
+  it orbits cover rather than jittering. Cover is now a DELAY, not a wall.
+- **It refuses holes and chasms** — a dog can no longer stroll into a pit, which is
+  what finally makes a long-chain hound (65, 68) a real threat on a ring.
+- **THE TELEGRAPH**: the frame a dog acquires you it freezes for 0.5 s, crouches,
+  the eye flares 2x, a ring pulses and it **growls** (new `SFX.growl`, a rising
+  sawtooth). Then it lunges at 1.35x inside 3.4 units. A chase you can hear and
+  see coming is a chase you can plan for.
+- **THE SLIP (7)**: passing inside 1.35 units of a dog without being hit pays
+  **+140 trick points**, a combo tick, a whip of air (`SFX.slip`) and a "SLIP!"
+  pop. `trickPts` feeds the live score AND the end panel. The dangerous line is
+  now the good line.
 
-**CARD TEXT (3).** `.lv .t` pins `white-space:normal`, wraps to three lines and
-never ellipses. Verified at 1280×720 and 900×600: every one of the 65 names is
-fully readable and nothing is cut off the edges of the grid.
+**THE CUTTER (new behaviour).** `hounds:[{cut:true}]` — while a pack-mate is
+chasing, a cutter runs to your INTERCEPT point (your position + your velocity x
+0.62) instead of your position. Running straight is now the worst thing you can
+do; the answer is to change direction.
+
+**THREE NEW BOARDS — all open from the grid, 68 total:**
+- **66 The Cross Cut** — the cutter is introduced against two bellows lanes: the
+  air blast is a free change of heading, which is exactly the counter to it.
+- **67 The Stockyard** — belts + one gust + a THREE-dog pack and a sealed cup: the
+  belts make you fast and predictable, and the third dog sits on the cup itself.
+- **68 The Long Night** — the finale. `dark` (the plate is only visible inside the
+  marble's lantern), the orbiting cup over the chasm, one chaser and one cutter on
+  the ring, and a 130 s clock on top of everything.
+All three verified: `__M.sweep()` = **68 boards, 0 errors**, and a cell-conflict
+check over 63-68 finds no cell used twice (start/goal/gem/hole/bumper/pin/wall/
+hound home all distinct).
+
+**GRID TEXT (6).** `.lv .b` no longer nowrap+ellipsis; it wraps to a fixed two
+lines on every card. "130s cap / --.-- / ◆0/2" is fully readable and every card in
+a row is still the same height. Re-checked at 1000x640: 68 cards fit inside the
+window with nothing clipped.
 
 ### Verified with shot.mjs
-- `__M.sweep()`: **65 boards, 0 errors.** No console errors on any shot this round
-  (menu at 1280×720 and 900×600, board 1 played with the keys, boards 63/64/65
-  built and shot, a 45 s bot drive on board 63).
-- Board 63 driven for 45 s by the shot-bot: **0 drops**, marble survives two
-  hound contacts. Boards 64/65 verified geometrically (no cell is used twice) —
-  see the honest list below.
+- menu at 1280x720 and 1000x640 · board 1 played with the keys · board 66 and 68
+  built and shot · `sweep()` 68 boards 0 errors · **zero console errors on every
+  shot this round**.
 
-### Still weak (honest list for round 19)
-- **Boards 64 and 65 have never been COMPLETED by anything.** The shot-bot cannot
-  read a hound: it walks into one, gets shoved, and wanders. 63 was survived, not
-  beaten. A hound-aware bot (route around the dashed rings, or a leash-avoidance
-  cost in its BFS) is the only way to earn "solvable" for the three new boards.
-- **Star thresholds for 63-65 (46/84, 56/98, 58/102) are guesses**, as they are
-  for 2-62. Nothing has ever timed a board end to end. This is the oldest open item.
-- **The hound's leash ring is subtle at a glance.** It reads as painted decoration
-  until it starts pulsing. It wants a short "it sees you" telegraph (an eye flash
-  plus a rising tone) before the chase.
-- **Hounds ignore walls.** They stop dead against a shelf instead of routing round
-  it, which is a fair limitation but it means a good player can jail one. A
-  greedy step-around would make them properly scary.
-- **The white blob (5)** is still there. Raycast pinned it to the tray's inner rim
-  at world (-7.6, 0.4, 2.0): a specular hit of the lamp spot on the brass coping,
-  blown to white and bloomed. It is physically correct and it still looks like an
-  artifact — the brass needs a slightly rougher top face, not less bloom.
-- **The notch (7), the one-cell-deep seesaw pits (8), the best-run ghost (9)** are
-  all still open from R15.
-- **The level thumbnails do not draw hound leashes**, so boards 63-65 look like
-  plain plates in the grid.
-- **The grid's last row is 14 of 16** (65 boards) — cosmetic.
+### Still weak (honest list for round 20)
+- **The bot still cannot beat a hound board.** It has no idea a dog exists, so 63,
+  66, 67 and 68 are verified geometrically and visually but never COMPLETED by
+  anything. A hound-aware bot (a leash-avoidance cost in its BFS) is the only way
+  to earn "solvable" honestly — and it would also finally MEASURE the star times
+  (9), which have been guesses since round 3.
+- **The cutter has no tell.** It picks its intercept silently; a painted arc or a
+  second ring pulse when it commits would make it readable. It is also only useful
+  when a pack-mate is hunting — on a lone-cutter board it is just a fast dog.
+- **SLIP is invisible as a system.** It pays points, but nothing on the HUD says
+  "you can earn points by dodging" — no combo chip label, no tutorial line.
+- **Thumbnails (8)** still draw none of the R18/R19 threats: no hound leashes, no
+  cutter marker, no gust lanes. Boards 63-68 look like plain plates in the grid.
+- **The dark board (68) is not dark enough.** The lantern is strong enough to read
+  the whole plate anyway, so the "you only see a little" idea does not land.
+- **Seesaw pits are still one cell deep; the notch still has no click** (open R15).
+- **No best-run ghost / replay** (open R15) — the strongest replay hook left.
+- The grid's last row is 8 of 20 at 1000px wide — cosmetic.
 
 ### Earlier rounds (condensed)
-- **R17** plate/shelf value split inverted and fixed, low lamp for real shadows,
-  warden repainted, orbit-cup board 61, three-arm board 62.
-- **R16** the frame fitted at full tilt, the brake (1.7 s → 0.55 s coast), pickup
-  magnet, roll dust + smear, the par bar, boards 59-60.
-- **R15** board 1 rebuilt, THE NOTCH, boards 56-58, tray follows the plate.
-- **R14** skim (rim-run payday), seesaws, boards 54-55, camera aspect fit.
-- **R13** flippers, boards 51-53, the whole-cabinet finale.
-- **R12** three-value light split, ice/mirror repaint, THE SWELL, 49-50.
-- **R11** drive/drag, the vise, 47-48, bench rattle, medals one at a time.
-- **R10** mirror glass, brass console, non-additive dust, cup rim, 45-46.
-- **R9** magnet coils, 3 medals + pips, live score, 42-44.
-- **R8** mortars, quieter overlays, camera follow, 39-41.
-- **R7** rosette goal + light shaft. **R6** camera follow, grid fit.
-- **R5** zone textures at real opacity, brass rule.
+- **R18** THE HOUND (leash + body check), boards 63-65, camera squareness, card text.
+- **R17** plate/shelf value split, low lamp, orbit-cup 61, three-arm 62.
+- **R16** frame fitted at full tilt, brake, pickup magnet, roll dust, par bar, 59-60.
+- **R15** board 1 rebuilt, THE NOTCH, 56-58, tray follows the plate.
+- **R14** skim, seesaws, 54-55, camera aspect fit. **R13** flippers, 51-53, finale.
+- **R12** three-value light split, ice/mirror, THE SWELL, 49-50.
+- **R11** drive/drag, the vise, 47-48, bench rattle. **R10** mirror glass, brass
+  console, 45-46. **R9** magnet coils, medals, live score, 42-44. **R8** mortars,
+  camera follow, 39-41. **R7** rosette goal. **R6** grid fit. **R5** zone textures.
 - **R4** pits, bridges, gates, wardens, wreckers, conveyors, sealed cups.
 - **R3** bumpers, spinners, movers, ice, mud, gems, combos, audio, skins.
 - **R1-2** the toy: plate, tray, PMREM env, tilt physics, holes, level select.
