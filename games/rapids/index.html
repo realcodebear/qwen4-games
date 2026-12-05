@@ -1262,9 +1262,25 @@ function buildWorld(L){
   // ---- NEW: cliff furniture — stratified ledge slabs, outcrops and spires bolted onto the
   //      wall so the gorge face stops reading as a smooth dune ----
   {
+    // The gorge face is a steep ruled surface that also wanders along z. Round 8 bolted axis-aligned
+    // boxes onto a guessed offset, which made them hover in front of the wall like broken planks.
+    // Now every ledge is placed by solving the ACTUAL displaced profile for a target height, so it
+    // is bedded INTO the rock, tilted flush with the local slope, and reads as a strata band.
+    const cwAt=(zz,s,ad0)=>{ const inw=ad0-HW;
+      return (inw>5.0&&inw<10.0)?(Math.sin(zz*0.052+(s>0?1.3:0))*0.85+Math.sin(zz*0.019+2.1)*1.5+Math.sin(zz*0.14)*0.3):0; };
+    const ampAt=ad0=>{ const inw=ad0-HW; return Math.min(1.9,0.22+Math.max(0,inw)*0.24)*(inw>4?1:0.22); };
+    const profAt=(zz,s)=>{ const out=[];
+      for(let i=0;i<profL.length;i++){ const ad0=Math.abs(profL[i].d);
+        out.push([ad0+cwAt(zz,s,ad0), profL[i].y+nse(zz,ad0)*ampAt(ad0)]); }
+      return out; };
+    // where does height yT actually sit on this side of the wall?
+    const surfAt=(P,yT)=>{ for(let i=0;i<P.length-1;i++){ const a=P[i],b=P[i+1];
+        const lo=Math.min(a[1],b[1]), hi=Math.max(a[1],b[1]);
+        if(yT>=lo&&yT<=hi){ const k=(yT-a[1])/((b[1]-a[1])||1e-3); return a[0]+(b[0]-a[0])*k; } }
+      return null; };
     const slabG=new THREE.BoxGeometry(1,1,1); slabG.__lvl=1;
-    const nL=Math.ceil((zEnd-zStart)/3.2)+2;
-    const slabs=new THREE.InstancedMesh(slabG,new THREE.MeshStandardMaterial({map:TEX.rock,roughness:0.95,metalness:0.02,flatShading:true}),nL*3);
+    const nL=Math.ceil((zEnd-zStart)/2.3)*2+4;
+    const slabs=new THREE.InstancedMesh(slabG,new THREE.MeshStandardMaterial({map:TEX.rock,roughness:0.95,metalness:0.02,flatShading:true}),nL*4);
     const spireG=new THREE.ConeGeometry(1,1,6); spireG.translate(0,0.5,0); spireG.__lvl=1;
     const spires=new THREE.InstancedMesh(spireG,new THREE.MeshStandardMaterial({map:TEX.rock,roughness:0.9,flatShading:true}),nL);
     slabs.castShadow=slabs.receiveShadow=spires.castShadow=true;
@@ -1272,22 +1288,25 @@ function buildWorld(L){
     const cA=new THREE.Color(PAL.rock), cB=new THREE.Color(PAL.rock2), cc2=new THREE.Color();
     let iS=0,iP=0;
     const m4l=new THREE.Matrix4(), q2=new THREE.Quaternion(), eu2=new THREE.Euler(), v2=new THREE.Vector3(), s2=new THREE.Vector3();
-    for(let z=zStart;z<zEnd;z+=3.2){
+    const BANDS=[1.9,3.5,5.4,7.6,9.9,12.0];
+    for(let z=zStart;z<zEnd;z+=2.3){
       for(const s of [-1,1]){
-        const cw=Math.sin(z*0.052+(s>0?1.3:0))*0.85+Math.sin(z*0.019+2.1)*1.5+Math.sin(z*0.14)*0.3;
-        // three strata bands up the face; each band gets ledges at its own height
-        for(let b=0;b<3;b++){
-          if(Math.random()<(b===2?0.55:0.3)) continue;
-          const yF=[0.09,0.28,0.50][b]+(Math.random()-0.5)*0.06;
-          const off=HW+4.5+yF*25+Math.random()*1.6+cw*0.3;
-          const yy=Math.max(0.8,bankY(off)+0.1+(Math.random()-0.5)*0.7);
-          const w=2.2+Math.random()*5.0, h=0.5+Math.random()*1.3, dp=1.0+Math.random()*1.8;
-          eu2.set((Math.random()-0.5)*0.26,Math.atan(riverD(z))+(Math.random()-0.5)*0.3,(Math.random()-0.5)*0.22);
+        const P=profAt(z,s);
+        for(let b=0;b<BANDS.length;b++){
+          if(Math.random()<0.42) continue;                      // strata come and go
+          const yT=BANDS[b]*CL+(Math.random()-0.5)*0.5;
+          const off=surfAt(P,yT); if(off===null) continue;
+          const dp=0.9+Math.random()*1.5, h=0.55+Math.random()*1.15, w=2.4+Math.random()*4.2;
+          // bedding plane: sample the slope either side and lay the slab flush against the face
+          const oA=surfAt(P,yT-0.7), oB=surfAt(P,yT+0.7);
+          let th=0; if(oA!==null&&oB!==null){ const dd=(oB-oA)||0.3; th=Math.atan2(-s*dd,1.4); }
+          th+=(Math.random()-0.5)*0.16;
+          eu2.set(0,Math.atan(riverD(z))+(Math.random()-0.5)*0.16,th);
           q2.setFromEuler(eu2);
-          m4l.compose(v2.set(riverX(z)+s*(off-dp*0.25),yy,z+(Math.random()-0.5)*2.2),q2,
-            s2.set(dp*1.1,h,w));
+          const bed=off-dp*0.5+0.30+Math.random()*0.25;          // half sunk into the rock
+          m4l.compose(v2.set(riverX(z)+s*bed,yT,z+(Math.random()-0.5)*1.6),q2,s2.set(dp,h,w));
           if(iS<slabs.count){ slabs.setMatrixAt(iS,m4l);
-            cc2.copy(cB).lerp(cA,0.25+Math.random()*0.7).multiplyScalar(0.78+Math.random()*0.42);
+            cc2.copy(cB).lerp(cA,0.2+Math.random()*0.75).multiplyScalar(0.72+Math.random()*0.4);
             slabs.setColorAt(iS,cc2); iS++; }
         }
         if(Math.random()<0.045&&iP<spires.count){         // a crag breaking the skyline
