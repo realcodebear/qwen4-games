@@ -2293,8 +2293,11 @@ function buildWorld(idx, ext){
 
   /* ---- mid-ground vegetation: dry canyon scrub and dead stands. Nothing in a
          rock gorge is lush green — every plant colour is pulled to olive/khaki. ---- */
-  const scrubCol = new THREE.Color('#8a7a45').lerp(new THREE.Color(T.hills[1]), 0.06).multiplyScalar(0.52);
-  const treeGeo = new THREE.ConeGeometry(1.7, 7.6, 6);
+  /* ROUND 20: the far stand was the brightest thing in every warm canyon — a row of
+     fat yellow-green Christmas trees on the horizon. They are dead junipers now:
+     narrow, dark, and hazed back with the ridge they stand on. */
+  const scrubCol = new THREE.Color('#6d6238').lerp(new THREE.Color(T.hills[1]), 0.16).multiplyScalar(0.30);
+  const treeGeo = new THREE.ConeGeometry(1.15, 8.4, 6);
   const treeMat = new THREE.MeshStandardMaterial({color:scrubCol, roughness:1, flatShading:true});
   const trees = new THREE.InstancedMesh(treeGeo, treeMat, 54);
   for(let i=0;i<54;i++){
@@ -2312,25 +2315,32 @@ function buildWorld(idx, ext){
   // ROUND 19: the canopy was the same value as the rock it stood on, so every tree
   // read as a brown lump. It is now pulled toward the theme's dry grass green and
   // given per-tree hue/value jitter, so a stand has depth instead of one mass.
-  const leafCol = new THREE.Color('#8d8b47').lerp(new THREE.Color(T.grass), 0.34).multiplyScalar(0.66);
-  const crownGeo = new THREE.IcosahedronGeometry(1.55, 1);
+  const leafCol = new THREE.Color('#7d7a42').lerp(new THREE.Color(T.grass), 0.16).multiplyScalar(0.40);
+  /* ROUND 20 — TWENTY ROUNDS OF "the trees are broccoli". Round lobes on a stick
+     will always read as a vegetable no matter how they are jittered. A canyon tree
+     is a JUNIPER: a narrow trunk carrying three stacked, flattened, wind-combed
+     tiers that get narrower as they climb. Angular cones, not balls. */
+  const crownGeo = new THREE.ConeGeometry(1.30, 1.30, 7);
   const crownMat = new THREE.MeshStandardMaterial({color:0xffffff, roughness:1, flatShading:true});
   const trunkGeo = new THREE.CylinderGeometry(0.26, 0.66, 2.9, 6);
   const trunkMat = new THREE.MeshStandardMaterial({color:new THREE.Color('#6b4a34'), roughness:1});
-  const NC = 34, LOBE = 6;
-  const crowns = new THREE.InstancedMesh(crownGeo, crownMat, NC*LOBE);
-  const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, NC);
-  const _cc = new THREE.Color();
+  const NC = 34;
+  const _qq2 = new THREE.Quaternion();
   // ROUND 15: the R14 canopy was still a ball on a stick — four 1.5 m lobes sitting
   // on top of a 3.6 m bare trunk. Real desert trees are a WIDE, low, wind-combed
   // crown that swallows the top of the trunk. Six lobes, spread twice as wide,
   // dropped down over the trunk, plus a skirt of low lobes at the base.
   const LOBES = [
-    [ 0.00, 1.05,  0.00, 1.28], [ 1.85, 0.55,  0.55, 0.98], [-1.70, 0.42, -0.62, 0.94],
-    [ 0.35, 1.85, -0.35, 0.86], [-0.55, 1.55,  0.70, 0.80], [ 0.90, 0.10, -1.05, 0.72],
-    [-1.05, 0.05,  0.95, 0.68], [ 1.30, 1.25,  0.20, 0.74], [-1.35, 1.35, -0.15, 0.70],
-    [ 0.10,-0.35,  1.20, 0.62], [ 0.20,-0.40, -1.25, 0.60], [ 2.35, 0.05, -0.20, 0.56]
+    // three tiers, wide at the bottom and pinched at the top, each with a wind-lean
+    [ 0.00, 0.10,  0.00, 1.42], [ 0.22, 0.05,  0.10, 1.20], [-0.18,-0.05,-0.12, 1.02],
+    [ 0.10, 0.95, -0.06, 1.10], [-0.14, 0.98,  0.12, 0.92], [ 0.16, 0.90,  0.05, 0.80],
+    [ 0.05, 1.80,  0.00, 0.80], [-0.10, 1.84,  0.08, 0.66],
+    [ 0.00, 2.55,  0.00, 0.52], [ 0.90, 0.35,  0.55, 0.46], [-0.85, 0.25, -0.50, 0.42]
   ];
+  const LOBE = LOBES.length;
+  const crowns = new THREE.InstancedMesh(crownGeo, crownMat, NC*LOBE);
+  const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, NC);
+  const _cc = new THREE.Color();
   for(let i=0;i<NC;i++){
     const x = -20 + R2()*(course.len+60), z = -24 - R2()*46;
     const g = groundSurf(x, z), s = 0.72+R2()*0.78, lean = (R2()-0.5)*0.55;
@@ -2338,12 +2348,16 @@ function buildWorld(idx, ext){
     m4.compose(pv,q,sc); trunks.setMatrixAt(i,m4);
     _cc.copy(leafCol).multiplyScalar(0.78 + R2()*0.5)
       .offsetHSL((R2()-0.5)*0.05, (R2()-0.5)*0.16, (R2()-0.30)*0.10);
+    const yaw = R2()*6.28, cyw = Math.cos(yaw), syw = Math.sin(yaw);
     for(let j=0;j<LOBE;j++){
       const L = LOBES[j];
-      pv.set(x + (L[0]+lean*1.4)*s, g + (3.05 + L[1])*s, z + L[2]*s);
-      const ls = s*L[3];
-      sc.set(ls*1.22, ls*0.72, ls*1.05); q.setFromAxisAngle(_ax, R2()*6.28);
-      m4.compose(pv,q,sc); crowns.setMatrixAt(i*LOBE+j, m4);
+      // spin the tier layout per tree so no two canopies share a silhouette
+      const lx = (L[0]*cyw - L[2]*syw), lz = (L[0]*syw + L[2]*cyw);
+      pv.set(x + (lx+lean*2.0)*s, g + (2.30 + L[1])*s, z + lz*s);
+      const ls = s*L[3]*(0.86+R2()*0.30);
+      sc.set(ls, ls*0.92, ls*0.86);
+      _qq2.setFromAxisAngle(_ax, lean*0.9 + (R2()-0.5)*0.30);
+      m4.compose(pv,_qq2,sc); crowns.setMatrixAt(i*LOBE+j, m4);
       crowns.setColorAt(i*LOBE+j, _cc);
     }
   }
@@ -3300,15 +3314,27 @@ for(let i=0;i<2;i++){
 }
 const burnerBox = new THREE.Mesh(new THREE.BoxGeometry(0.44,0.24,0.30), burnerMat);
 burnerBox.position.y = -2.02; balloon.add(burnerBox);
-const flame = new THREE.Mesh(new THREE.ConeGeometry(0.42,1.5,10,1,true),
-  new THREE.MeshBasicMaterial({color:0xffb44d, transparent:true, opacity:0.95, blending:THREE.AdditiveBlending, depthWrite:false}));
-flame.position.y = -1.60; flame.rotation.x = Math.PI; flame.visible = false; balloon.add(flame);
+/* ROUND 20 — THE BURNER IS THE WHOLE GAME AND YOU COULD NOT SEE IT. The old flame
+   was a 1.5-unit cone hidden inside the envelope mouth: from the side camera it
+   never appeared at all. The blast now lives in the open gap between the basket
+   and the envelope, is twice as tall, has a sheath, a halo and a real light. */
+const flame = new THREE.Mesh(new THREE.ConeGeometry(0.50,2.5,12,1,true),
+  new THREE.MeshBasicMaterial({color:0xffa233, transparent:true, opacity:0.92, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide}));
+flame.position.y = -2.62; flame.rotation.x = Math.PI; flame.visible = false; balloon.add(flame);
 // an inner white-hot core so the flame is not one flat orange cone
-const flameCore = new THREE.Mesh(new THREE.ConeGeometry(0.20,0.86,9,1,true),
-  new THREE.MeshBasicMaterial({color:0xfff4cf, transparent:true, opacity:0.95,
-    blending:THREE.AdditiveBlending, depthWrite:false}));
-flameCore.position.y = -1.78; flameCore.rotation.x = Math.PI; flameCore.visible = false; balloon.add(flameCore);
-const flameLight = new THREE.PointLight(0xff8a2c, 0, 26, 2); flameLight.position.y = -1.9; balloon.add(flameLight);
+const flameCore = new THREE.Mesh(new THREE.ConeGeometry(0.24,1.45,9,1,true),
+  new THREE.MeshBasicMaterial({color:0xfff6d8, transparent:true, opacity:0.98,
+    blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide}));
+flameCore.position.y = -2.86; flameCore.rotation.x = Math.PI; flameCore.visible = false; balloon.add(flameCore);
+// a wide, soft sheath licking up around the mouth of the envelope
+const flameSheath = new THREE.Mesh(new THREE.ConeGeometry(0.95,1.5,12,1,true),
+  new THREE.MeshBasicMaterial({color:0xff6a1e, transparent:true, opacity:0.34,
+    blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide}));
+flameSheath.position.y = -1.95; flameSheath.rotation.x = Math.PI; flameSheath.visible = false; balloon.add(flameSheath);
+const flameGlow = new THREE.Sprite(new THREE.SpriteMaterial({map:TEX.puff, color:0xffa040,
+  transparent:true, opacity:0.85, blending:THREE.AdditiveBlending, depthWrite:false}));
+flameGlow.position.y = -2.3; flameGlow.scale.set(4.4,4.4,1); flameGlow.visible = false; balloon.add(flameGlow);
+const flameLight = new THREE.PointLight(0xff8a2c, 0, 34, 2); flameLight.position.y = -2.4; balloon.add(flameLight);
 /* ---- ROUND 13: the AEGIS bubble. A fresnel shell around the envelope, shown
    only while a charm is charged, so "one free hit" is impossible to miss. ---- */
 const shieldMat = new THREE.ShaderMaterial({
@@ -4607,12 +4633,16 @@ function update(dt){
   P.tilt += (clamp(-P.vy*0.026, -0.34, 0.34) - P.tilt)*Math.min(1, dt*7);
   balloon.rotation.z = P.tilt + Math.sin(t*1.7)*0.025;
   balloon.rotation.y = Math.sin(t*0.6)*0.25;
-  flame.visible = flameCore.visible = burn && !sputter;
+  flame.visible = flameCore.visible = flameSheath.visible = flameGlow.visible = burn && !sputter;
   if(flame.visible){
-    const f = (0.75 + P.lift*0.55) * (0.85 + Math.random()*0.4);
-    flame.scale.set((0.85+Math.random()*0.3)*(0.7+P.lift*0.5), f, (0.85+Math.random()*0.3)*(0.7+P.lift*0.5));
-    flameCore.scale.set(0.9+Math.random()*0.25, f*1.05, 0.9+Math.random()*0.25);
-    flameLight.intensity = (26 + Math.random()*16) * P.lift;
+    const f = (0.80 + P.lift*0.60) * (0.85 + Math.random()*0.4);
+    flame.scale.set((0.9+Math.random()*0.3)*(0.75+P.lift*0.45), f, (0.9+Math.random()*0.3)*(0.75+P.lift*0.45));
+    flameCore.scale.set(0.9+Math.random()*0.25, f*1.10, 0.9+Math.random()*0.25);
+    flameSheath.scale.set(0.85+Math.random()*0.3, (0.8+Math.random()*0.5)*(0.6+P.lift*0.6), 0.85+Math.random()*0.3);
+    const gs = 2.5 + Math.random()*0.9 + P.lift*1.0;
+    flameGlow.scale.set(gs, gs*1.25, 1);
+    flameGlow.material.opacity = 0.26 + Math.random()*0.14;
+    flameLight.intensity = (48 + Math.random()*26) * P.lift;
   } else flameLight.intensity *= 0.78;
   const ghost = (P.inv>0 || P.grace>0) && state==='play';
   env.material.emissive.setHex(ghost ? (Math.floor(t*11)%2 ? 0x663300 : 0x140a00) : 0x000000);
@@ -5316,8 +5346,14 @@ function updateCamera(dt, c){
   // ROUND 15: the old margin left a dead band of empty dune along the bottom and
   // empty sky along the top — about 45% of every shot was nothing. The fit is now
   // pulled in so the corridor itself fills the frame.
-  const need = (c.ceiling*0.93 + 1.4) / (2*Math.tan(camFov*Math.PI/360));
-  const wantDist = clamp(need * clamp(1.55/Math.max(0.5,camera.aspect), 1, 1.5), need*0.90, need*1.24);
+  /* ROUND 20 — THE FRAME WAS MEASURED, NOT GUESSED. Projecting the balloon every
+     run put its CENTRE at 73% down the screen and its basket at 96%: the player's
+     own balloon was sitting on top of the flight-path bar in almost every shot.
+     The corridor fit was also 7% too tight, which is what forced the old ceiling
+     clamp to shove the camera up. The fit now carries a real margin, and the
+     vertical anchor below is computed in SCREEN SPACE from that same fh. */
+  const need = (c.ceiling + 2.6) / (2*Math.tan(camFov*Math.PI/360));
+  const wantDist = clamp(need * clamp(1.55/Math.max(0.5,camera.aspect), 1, 1.5), need*0.92, need*1.20);
   camDist += (wantDist - camDist)*Math.min(1, dt*2.4);
   // round 11: less lead (the balloon was pushed to a third of the frame with a
   // wall of empty rock in front of it) and a vertical lead so you always see the
@@ -5331,31 +5367,32 @@ function updateCamera(dt, c){
   // 24% of the height) so it is ALWAYS readable, always in the same place, and the
   // world scrolls past it. That single change is most of the "feel" of the game.
   const fh = 2*camDist*Math.tan(camFov*Math.PI/360);       // visible world height
-  // The balloon is 10 units tall (crown to basket) in a 23-unit corridor, so the
-  // frame budget is tight: the anchor puts its CENTRE at 56% down the screen —
-  // never lower than 60%, never higher than 34% — which keeps crown and basket
-  // clear of the HUD at every altitude.
-  let wantY = P.y + 0.06*fh + clamp(P.vy*0.085, -1.0, 1.4);
-  // ...but when the balloon is low, lift the frame far enough that the cloud deck
-  // (the ceiling, a real gameplay boundary) is still on screen at the top edge.
-  wantY = clamp(Math.max(wantY, c.ceiling - fh*0.5), P.y - 0.20*fh, P.y + 0.17*fh);
+  /* ROUND 20 — ANCHOR IN SCREEN SPACE.
+     screenY(P.y) = 0.5 + (camY - P.y)/fh, so to sit the balloon at ANCHOR of the
+     frame the camera must be at P.y + (ANCHOR-0.5)*fh. Two clamps and it is done:
+       · never waste more than SKY metres of frame above the cloud deck;
+       · never let the valley floor drop out of the bottom of the shot.
+     With the corridor fit above, that holds the balloon between 30% and 56% of
+     the frame at every altitude — the basket clears the bottom bar, the crown
+     clears the top chips. */
+  const ANCHOR = 0.525, SKY = 5.5;
+  let wantY = P.y + (ANCHOR-0.5)*fh + clamp(P.vy*0.07, -0.9, 1.2);
+  wantY = Math.min(wantY, c.ceiling + SKY - fh*0.5);
+  wantY = Math.max(wantY, groundY(P.x) + fh*0.135);
   const k = Math.min(1, dt*5.5);
   camX += (wantX - camX)*Math.min(1, dt*3.8); camY += (wantY - camY)*k;
-  const band = 0.26*fh;
-  if(P.y < camY - band) camY += (P.y - (camY - band))*Math.min(1, dt*10);
-  if(P.y > camY + band) camY -= (P.y - (camY + band))*Math.min(1, dt*10);
-  // ROUND 16: never frame dead cloud. The collision ceiling is the top of the
-  // playable world; the billows above it are decoration, and until now the camera
-  // rode up with the balloon and spent the top 40% of every shot on cream fog.
-  // The frame now stops three metres above the deck.
-  const ceilCap = Math.max(groundY(P.x)+fh*0.22, c.ceiling + 5.0 - fh*0.5);
-  camY = clamp(camY, groundY(P.x)+fh*0.20, ceilCap);
+  // hard screen-space guarantee: the balloon centre never leaves the band, whatever
+  // the clamps above did (a dune rising under you, a ceiling slam, a restart)
+  const loBand = P.y - 0.215*fh, hiBand = P.y + 0.055*fh;
+  camY = clamp(camY, Math.min(loBand, hiBand), Math.max(loBand, hiBand));
   if(shake>0) shake = Math.max(0, shake - dt*2.9);
   const sx = (Math.random()-0.5)*shake*2.1, sy = (Math.random()-0.5)*shake*2.1;
   camRoll += ((clamp(-P.vy*0.0035,-0.035,0.035) + (Math.random()-0.5)*shake*0.02) - camRoll)*Math.min(1,dt*5);
   camera.position.set(camX+sx, camY+sy, camDist);
   camera.up.set(Math.sin(camRoll), Math.cos(camRoll), 0);
-  camera.lookAt(camX+sx*0.55, camY+sy*0.55+1.4, 0);
+  // ROUND 20: the old +1.4 pitch offset silently pushed everything 5% down the
+  // frame — the anchor above is now measured from a level camera.
+  camera.lookAt(camX+sx*0.55, camY+sy*0.55, 0);
   // shadow + light follow
   sun.position.set(camX-16, camY+30, 22);
   sun.target.position.set(camX, camY*0.4, -4);
