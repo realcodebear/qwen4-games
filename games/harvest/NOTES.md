@@ -25,89 +25,93 @@
   hero light + per-panel emissive on the combine, crop AO ramp lifted, 60 fps restored.
 - R21 THE CROP REBUILD: crossed vertical cards with a painted 34-blade canvas texture.
   Fixed the black half, the distant speckle, the plywood fringe, the windrow, the
-  near-black stubble.  HUD compacted, level names no longer clipped.
+  near-black stubble. HUD compacted, level names no longer clipped.
 - R22 art direction pass: chaff rebuilt as tumbling hair-thin slivers, sunset split into
   warm light / cool shadow, the barn got a real pitched roof, the HUD was re-skinned as
   warm barn wood, mountains got baked gradients + snow caps, hero lighting on the combine
   rear, three crop colour drifts, pasture patches, tamed sheaves, deeper sky, menus
   re-skinned, night headlights toned down.
+- R23 content: SUPPLY CRATES (turbo / magnet / spare grain, instanced, gem + glow column),
+  BLITZ score-attack mode, HEXAGON field shape, five new fields (22-26), crow wings fixed,
+  contracts extended to crates + blitz, menu grid reflowed.
 
-## Round 23 (this round) - focus: NEW CONTENT
-Played 22 PNGs: menu (21 and 26 fields), level 22 driven, every crate kind collected,
-turbo driving, blitz HUD, blitz win panel, blitz level card, night level 24, sunset
-finale 26, level 1 win panel, all five new levels booted and driven.
+## Round 24 (this round) - focus: fun and depth
+Played 22 PNGs: menu at 26 and 29 fields, level 1 driven + win panel, level 3, level 22
+crates, blitz HUD, night/sunset fields, and the new storm field from the chase cam, the
+overview and mid-strike (the cloud, the rain shaft, the bolt, the lodged patch).
 
 ### The 10 worst problems found
-1. **No new content since R18.**  21 fields, the same four hazards (crows, locusts,
-   weeds, rival) and one goal shape (deliver tonnes).  Nothing to discover.
-2. **Flying crows were aeroplanes.**  `abs(flap) * 3.2 * CROW_S` scaled the wing mesh -
-   whose natural length is 1.15 - up to x13, so a scared crow crossed the sky as a
-   15-metre black glider.  It was in every screenshot of every round and nobody saw it.
-3. **The HUD still advertised a grain hopper on a mode that has none** (found while
-   building the blitz: "GRAIN TANK 1.9 / 60.0 t" over a field you never unload at).
-4. **The win panel showed "0 LOADS / 0.0 t GRAIN"** on the score-attack mode.
-5. **Crates (first pass) were invisible**: a 1.5 m box sitting at soil level inside a
-   1.9 m canopy, dark brown, no colour code.  It read as a dirt lump.
-6. **The level grid was hard-coded to 7 columns for 21 fields** - adding fields would
-   have pushed the card past 720p.
-7. **The tagline word list stopped at TWENTY-TWO**, so 26 fields would print "26".
-8. **The contract list had nothing to do with the new content**, so a new mechanic could
-   never appear as a side goal.
-9. **The star rules were delivery-only**, so any non-delivery mode could only ever win
-   two stars.
-10. **The menu card still said "finish with Ns to spare"** for a mode where the clock
-    is the whole game.
+1. **21 of the 26 fields had exactly one kind of pressure** - a clock. Everything else
+   (crows, weeds, locusts, rival) is static or local, so the run never changed shape.
+2. **The field had no weather, ever.** The single most obvious missing thing in a game
+   about harvesting before the rain, and the one hazard that could not move.
+3. **Nothing in the game could punish a good line.** Once the chain was up you could
+   drive the same optimum row for the whole run and never lose anything.
+4. **Lodged/damaged crop did not exist as a state** - the crop could only be "standing"
+   or "cut", so the plot had exactly two looks for 26 fields.
+5. **The minimap only ever redrew when a cell was cut**, so nothing that moves (and the
+   storm especially) could ever be shown on it.
+6. **Rain read as snow.** The first build was a Points cloud: 1500 white dots that hung
+   in the sky and looked like flakes, not rain, from both the chase cam and the overview.
+7. **Rain streaks were 7 m long** on the first LineSegments build - the cell looked like
+   a bundle of white noodles standing in the field.
+8. **The storm cell was invisible from inside.** From the chase camera the cloud is above
+   you and the shot is level, so "am I in the rain?" had no answer except a HUD line.
+9. **A yield penalty would have made the goal unwinnable.** Storm fields needed a target
+   discount or the run could become mathematically impossible - a fail state the player
+   cannot see coming.
+10. **The menu tagline and grid were pinned at 26/28 fields**, and the level card had no
+    way to describe a weather field.
 
 ### What changed
-- **NEW MECHANIC: SUPPLY CRATES.**  Wooden part crates scattered through the plot at
-  header height (so the canopy cannot swallow them), each with a coloured gem, a glow
-  column and a ground ring.  Three kinds, cycled by placement:
-  *TURBO* (cyan) - 1.6x acceleration and a 1.5x top speed for 9 s, blue-white exhaust
-  flare, extra cut shake; *MAGNET* (violet) - every remaining sheaf is dragged to the
-  machine for 14 s with a violet trail; *SPARE GRAIN* (gold) - 30% of the hopper
-  capacity plus 700 x chain points, with a grain burst.  Pickup: 30 straw shards in the
-  crate colour, dust, popup, banner, toast, chime, shake, hit-stop.  Pool-free: 4
-  InstancedMeshes, one per part, counts rewritten each frame.
-- **NEW MODE: BLITZ.**  A short clock, no barn, pure score attack.  The HUD swaps the
-  hopper row out for a "BLITZ - SCORE ATTACK" goal bar that tracks the score against
-  two medal thresholds derived from the size of the plot, the clock is relabelled
-  BLITZ CLOCK, the medal chips name the two scores and the cut %, the win panel reports
-  the score / crates / top chain instead of loads and tonnes, and the record line is
-  the blitz best score.  Stars: survive = 1, score = 2, cut % = 3.
-- **NEW FIELD SHAPE: HEXAGON** (three edge tests against the three normals; flat top
-  and bottom, points left and right).  Used by two new fields; the minimap and the
-  dirt bed follow it for free.
-- **FIVE NEW FIELDS, 22-26:** Supply Drop (hex + 8 crates, introduces the mechanic),
-  Blitz Furrow (80 s blitz), Night Drop (night, weeds, 7 crates), Blitz Cross
-  (95 s blitz on the cross), Harvest Finale (hex, rival + weeds + locusts + 9 crates).
-  26 fields, 78 stars.
-- **Crow wings fixed** - flight flap now folds between 0.5 and 1.3 of the natural span.
-- **Contracts extended to the new content**: "Collect N supply crates", "Use 3 turbo
-  kits", "Score N in the blitz"; the old first-load contract is suppressed on blitz
-  fields.  The blitz contract is scored off the live number in the HUD.
-- **Menu**: the grid reflows to 4 rows of 7 without touching the card height, the
-  tagline reads TWENTY-SIX, the level card explains BLITZ fields (score + cut, no barn
-  runs) and lists crate counts, and the star line names the score medal.
+- **NEW SYSTEM: THE STORM.** A rain cell with a real centre, radius and velocity crosses
+  the valley during the run. Telegraphed with a HUD countdown ("STORM - INBOUND 25s"),
+  drawn on the minimap as a blue disc with a direction arrow, and it lodges the crop it
+  passes over.
+  *LODGED CROP is a new crop state*: the card is tipped 1.15 rad, scaled to a third of
+  its height, widened and recoloured to a wet dark khaki, with the canopy floor quad
+  darkened under it. A lodged patch is a legible dark swath from every camera.
+  *Cost*: damp grain weighs 45%, so a lodged cell fills the tank at 45% and scores at
+  75%, with a "-42% DAMP" popup, a toast, an alarm and wet grey-green chaff. Capped at
+  20% of the plot so the storm always costs you time, never wins.
+  *Handling*: inside the cell grip drops 30%, the wind shoves the heading off your line
+  and the canopy rolls in sheets.
+- **STORM VFX**: a two-layer dark cloud disc overhead (118 + 88 units, opacity tied to
+  strength), 1500 slanted rain streaks as ONE LineSegments (recycled at the ground,
+  slant scales with the wind), a jagged additive lightning bolt whose vertex strip is
+  rewritten on every strike, a cold full-screen flash, screen shake scaled by distance
+  and a Web Audio THUNDER - a filtered noise crack plus a 58->28 Hz sub rumble, delayed
+  and muffled when the strike is far away - over a rain bed that swells with wetness.
+  A new `#rainVig` overlay takes the whole frame cold and dim while the cell is on you.
+- **Travelling gust** added to the crop wind shader (`uGust`): a wide sine sweeps the
+  plot so the canopy rolls in bands under the storm instead of jittering uniformly.
+- **NEW CONTRACT** "Lodge less than 9% / 12% of the plot" - live, and it dies the moment
+  the cell has flattened too much, with a fail tone and a toast.
+- **THREE NEW FIELDS, 27-29**: Rain Chase (day, hex of rain, crates), Squall Line
+  (sunset, circle, weeds + storm), Tempest (night, hex, rival + weeds + locusts + crates
+  + the storm of the season). 29 fields, 87 stars. Target discounted 13% on storm fields.
+- **Minimap redraws at HUD rate while the storm is live**; the storm row in the HUD panel
+  switches between the inbound countdown and "STORM OVERHEAD - n% lodged".
 
 ### Verified
-Zero console errors on every run: fresh load, `#all`, all five new levels booted and
-driven, all three crate kinds collected (crate count 8 -> 7, tank +246 cells, TURBO
-bar in the HUD), blitz HUD, blitz win panel, level 1 normal win panel, night and sunset
-fields.  60 fps in follow on every new field.
+Zero console errors on every run: fresh load, `#all`, level 1 driven and won, levels 28
+and 29 booted and driven, the storm field fast-forwarded to mid-crossing in follow,
+overview and cinematic, 50-60 fps throughout, non-storm fields unchanged (no storm HUD
+row, no gust, cloud hidden).
 
 ### Still weak (start the next round here)
-- **The crop is still the weakest surface** (open since R21): one painted blade texture
-  repeated on every cell, drill rows invisible at the chase angle.  Two extra blade
-  textures chosen per cell, or a per-cell UV offset, is the fix.
-- **Auto drive ignores crates and blitz**, so a demo run never shows the R23 layer and
-  the blitz auto-run just sits at the start of a row until the clock dies.
-- **Crates float.**  They are readable but they hover above the canopy on purpose; a
-  small straw pedestal or a sunk-in shadow would sell them better.
-- **The windrow still reads as dark slabs** in cinematic; the plot edge still has no
-  warning cue; trees and hedgerows are still cheap low-poly blobs.
-- **Balance is unplaytested by a human.**  The blitz thresholds (20 pts/cell for two
-  stars, 1.45x for three) are a guess from one scripted run - a real player may find
-  24,800 trivial or impossible.  Turbo at 1.5x top speed may be too strong on a big
-  field.  Sound has never been heard (headless).
-- **No weather yet.**  A moving storm cell (rain, flattened crop, reduced grip) is the
-  obvious next hazard and the one thing the field still lacks.
+- **The storm is still only three fields.** The obvious next step is a storm *wave* -
+  a second cell, or a cell that comes back - and a "dry rows first" scoring bonus so
+  beating the rain is worth more than raw speed.
+- **Crows still read as black slabs** when they fly low over the crop (open since R18):
+  flat black, no underside, and they cast a shadow that lands as a black smudge.
+- **The crop is still one painted blade texture** (open since R21); drill rows are
+  invisible at the chase angle. Per-cell UV offset or a second blade texture is the fix.
+- **Auto drive ignores crates, blitz and the storm** - a demo run never shows the R23/R24
+  layers, and it will happily drive into the middle of the cell.
+- **The bolt is a straight-ish white pole**, not a branching fork; and there is no light
+  from the strike on the ground (a one-frame point light or a bright ground decal).
+- **Balance is still unplaytested by a human.** The 45% damp yield, the 20% lodge cap and
+  the 13% target discount are all guesses. Sound has never been heard (headless).
+- **No windrow/baling payoff**: the straw you leave behind is decoration. A baler pickup
+  that turns finished passes into cash would close the loop.

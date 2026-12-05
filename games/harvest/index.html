@@ -8,12 +8,19 @@
     -webkit-user-select: none; user-select: none }
   canvas { display: block }
   .hud { position: fixed; inset: 0; pointer-events: none }
+  /* R24: the wet-glass overlay.  Inside the rain cell the frame goes cold and
+     dim, so "you are in the storm" is readable even from the cab. */
+  #rainVig { position: absolute; inset: 0; pointer-events: none; opacity: 0;
+    background: radial-gradient(115% 90% at 50% 42%, rgba(150,180,210,.16) 22%, rgba(20,32,54,.80) 100%);
+    transition: opacity .35s linear }
   #vig { position: absolute; inset: 0; pointer-events: none;
     background: radial-gradient(125% 95% at 50% 45%, rgba(0,0,0,0) 55%, rgba(12,22,12,.30) 100%) }
   /* full-frame flash for the big beats: the green light, a full tank, a win */
   #flash { position: absolute; inset: 0; pointer-events: none; opacity: 0;
     background: radial-gradient(90% 70% at 50% 60%, rgba(255,244,196,.85), rgba(255,214,110,.25) 60%, rgba(255,200,80,0) 100%) }
   #flash.go { animation: flashGo .42s ease-out }
+  /* R24: lightning is cold, so the flash element gets a second, blue skin */
+  #flash.blue { background: radial-gradient(120% 90% at 50% 30%, rgba(226,244,255,.95), rgba(150,200,255,.45) 55%, rgba(90,140,220,0) 100%) }
   @keyframes flashGo { 0% { opacity: .85 } 100% { opacity: 0 } }
 
   /* R21: the info panel ate a quarter of a 720p frame.  Every metric is one
@@ -307,6 +314,7 @@
 <body>
 <div class="hud">
   <div id="vig"></div>
+  <div id="rainVig"></div>
   <div id="flash"></div>
 
   <div id="panel">
@@ -330,6 +338,10 @@
     <div class="row" id="swarmRow" style="display:none"><span>Locusts</span><b id="swarmTxt" style="color:#ffcf3a">clear</b></div>
     <div class="row" id="weedRow" style="display:none"><span>Tumbleweeds</span><b id="weedTxt" style="color:#ffcf3a">0</b></div>
     <div class="row" id="crateRow" style="display:none"><span>Supply crates</span><b id="crateTxt" style="color:#4fd8ff">0 left</b></div>
+    <div id="stormWrap" style="display:none">
+      <div class="row" style="margin-bottom:1px"><span id="stormLbl">STORM</span><b id="stormTxt" style="color:#9fd8ff;white-space:nowrap">inbound</b></div>
+      <div class="bar sm"><i id="stormFill" style="background:linear-gradient(90deg,#dff2ff,#4a86c8);width:0%"></i></div>
+    </div>
     <div id="pwWrap" style="display:none">
       <div class="row" style="margin-bottom:1px"><span class="lbl" id="pwLbl">TURBO</span><b id="pwT" style="color:#fff">9 s</b></div>
       <div class="bar sm"><i id="pwFill" style="background:linear-gradient(90deg,#b8f2ff,#4fd8ff)"></i></div>
@@ -516,7 +528,18 @@ const LEVELS = [
     sheaves: 4, crows: 6, third: 0.5, blitz: 95, weed: 4, crate: 5 },
   { n: 'Harvest Finale', d: 'The last field in the valley: rival, weeds, locusts and crates', sky: 'sunset',
     shape: ['hex', 124], fill: 0.58, tank: 1150, diff: 1.32, rocks: 22, bales: 4, mud: 6,
-    sheaves: 8, crows: 14, third: 0.85, weed: 6, rival: 1, swarm: 2, crate: 9 }
+    sheaves: 8, crows: 14, third: 0.85, weed: 6, rival: 1, swarm: 2, crate: 9 },
+  /* ---- R24: THE STORM.  A rain cell crosses the plot mid-run and lodges the
+     crop it passes over, so every field is now a race against the weather. ---- */
+  { n: 'Rain Chase', d: 'A rain cell is crossing the valley - beat it and keep the grain dry', sky: 'day',
+    shape: ['rect', 104, 96], fill: 0.5, tank: 820, diff: 1.34, rocks: 10, bales: 3, mud: 3,
+    sheaves: 5, crows: 6, third: 0.8, crate: 5, storm: 1 },
+  { n: 'Squall Line', d: 'Sunset, weeds and a squall line running the length of the plot', sky: 'sunset',
+    shape: ['circle', 66], fill: 0.5, tank: 880, diff: 1.36, rocks: 16, bales: 3, mud: 4,
+    sheaves: 6, crows: 10, third: 0.8, weed: 5, crate: 6, storm: 1 },
+  { n: 'Tempest', d: 'The last field: night, a rival, tumbleweeds and the storm of the season', sky: 'night',
+    shape: ['hex', 122], fill: 0.54, tank: 1000, diff: 1.34, rocks: 18, bales: 4, mud: 5,
+    sheaves: 7, crows: 12, third: 0.85, weed: 6, rival: 1, swarm: 2, crate: 8, storm: 1 }
 ];
 /* how many grid cells a shape covers (used to size the goal + the clock) */
 function countShape(sh) {
@@ -532,7 +555,10 @@ function planLevels() {
   for (const L of LEVELS) {
     const cells = Math.max(60, countShape(L.shape) - L.rocks * 3 - L.bales * 4);
     L.cells = cells;
-    L.target = Math.round(cells * L.fill * TPC * 10) / 10;
+    /* R24: a storm field lodges up to a fifth of the plot and damp grain weighs
+       45%, so the tonnage target is discounted - the storm costs you time and
+       quality, it never makes the goal mathematically impossible. */
+    L.target = Math.round(cells * L.fill * TPC * (L.storm ? 0.87 : 1) * 10) / 10;
     const loads = Math.max(1, Math.ceil(cells * L.fill / L.tank));
     const raw = (cells * L.fill / 15 + loads * 18 + 12) * L.diff;
     L.time = Math.min(420, Math.max(90, Math.round(raw)));
@@ -1498,19 +1524,25 @@ const cloudMat = M(0xffffff, { emissive: 0xcfe0f2 });
 /* ============================== wheat field ============================== */
 const uTime = { value: 0 };
 const uWind = { value: 1 };
+/* R24: a travelling gust band.  uGust is 0 in calm weather and climbs to 1
+   under the storm, where a wide sine sweeps across the plot so the canopy
+   visibly rolls in sheets instead of just jittering. */
+const uGust = { value: 0 };
 
 function windMaterial(opts) {
   const mat = ML(0xffffff, opts);
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uTime;
     sh.uniforms.uWind = uWind;
-    sh.vertexShader = 'uniform float uTime;\nuniform float uWind;\n' + sh.vertexShader;
+    sh.uniforms.uGust = uGust;
+    sh.vertexShader = 'uniform float uTime;\nuniform float uWind;\nuniform float uGust;\n' + sh.vertexShader;
     sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', [
       '#include <begin_vertex>',
       '#ifdef USE_INSTANCING',
       '  float wph = instanceMatrix[3][0] * 0.075 + instanceMatrix[3][2] * 0.055;',
       '  float wave = sin(uTime * 1.5 - wph) * 0.13 + sin(uTime * 2.7 - wph * 1.7) * 0.05;',
-      '  float wsw = wave * uWind;',
+      '  float gband = 0.5 + 0.5 * sin(uTime * 0.85 - (instanceMatrix[3][0] + instanceMatrix[3][2]) * 0.055);',
+      '  float wsw = wave * uWind * (1.0 + uGust * (0.35 + gband * 2.6));',
       '  transformed.x += wsw * transformed.y;',
       '  transformed.z += wsw * 0.5 * transformed.y;',
       '#endif'
@@ -1527,6 +1559,9 @@ const wsz = new Float32Array(COUNT);
 const wrot = new Float32Array(COUNT);
 const isCut = new Uint8Array(COUNT);
 const wdir = new Float32Array(COUNT);   // travel yaw when this cell was cut
+/* R24: crop flattened by the storm - it still cuts, but pays half grain */
+const isLodged = new Uint8Array(COUNT);
+let lodgedN = 0;
 const inField = new Uint8Array(COUNT);   // 1 = part of this level's plot
 const blocked = new Uint8Array(COUNT);   // 1 = rock/bale standing here (no wheat, not needed)
 let needTotal = 0;                       // cells that must be cut this level
@@ -1906,6 +1941,9 @@ const _c2 = new THREE.Color();
 const _v2 = new THREE.Vector3(), _qi = new THREE.Quaternion(), _s2 = new THREE.Vector3();
 const COL_STALK = new THREE.Color(), COL_HEAD = new THREE.Color(), COL_CUT = new THREE.Color();
 const COL_WIND = new THREE.Color();
+/* R24: flattened, rain-heavy crop - a wet khaki-olive, clearly darker and
+   browner than standing wheat, so a lodged patch is readable from the cab. */
+const COL_LODGE = new THREE.Color();
 
 function paintWheat(i) {
   const x = wx[i], z = wz[i];
@@ -1978,6 +2016,7 @@ function paintWheat(i) {
      wheat, not soil.  At 0.235 lightness every gap between blades read as a
      black speck and the canopy went speckled. */
   COL_FLOOR.setHSL(0.108 + g * 0.014, 0.74 + g * 0.08, 0.355 + g * 0.055 + rowL * 0.22);
+  COL_LODGE.setHSL(0.088 + g * 0.010, 0.55 + g * 0.10, 0.135 + g * 0.035 + jj * 0.010);
   stalkMesh.setColorAt(i, COL_STALK);
   headMesh.setColorAt(i, COL_HEAD);
   floorMesh.setColorAt(i, COL_FLOOR);
@@ -2026,8 +2065,17 @@ function setWheat(i) {
     windMesh.setMatrixAt(i, _m);
     return;
   }
-  const sy = wh[i];
-  _s.set(wsx[i], sy, wsz[i]);
+  /* R24: lodged crop is shorter and tipped over, and it is recoloured dark and
+     wet, so a storm-damaged patch of the plot is instantly legible. */
+  const lod = isLodged[i] === 1;
+  const sy = wh[i] * (lod ? 0.34 : 1);
+  _e.set(lod ? 1.15 + ((i * 31) % 7) * 0.04 : 0, wrot[i], 0, 'YXZ');
+  _q.setFromEuler(_e);
+  if (lod) {
+    stalkMesh.setColorAt(i, COL_LODGE);
+    floorMesh.setColorAt(i, _c2.copy(COL_LODGE).multiplyScalar(0.7));
+  }
+  _s.set(wsx[i] * (lod ? 1.5 : 1), sy, wsz[i] * (lod ? 1.5 : 1));
   _m.compose(_v, _q, _s);
   stalkMesh.setMatrixAt(i, _m);
   _s.set(wsx[i] * 1.34, sy, wsz[i] * 1.34);
@@ -3936,7 +3984,50 @@ const audio = {
     [392, 330, 262].forEach((f, i) => this.tone(f, i * 0.16, 0.5, 'sawtooth', 0.09));
   },
   alarm() { this.tone(1046, 0, 0.1, 'square', 0.09); this.tone(1046, 0.16, 0.1, 'square', 0.09); },
-  slosh() { this.burst(rnd(160, 300), 0.7, 0.14, 0.35, 0.4); }
+  slosh() { this.burst(rnd(160, 300), 0.7, 0.14, 0.35, 0.4); },
+  /* R24: rain bed - filtered noise that swells while the cell is over you */
+  rain(on, amt) {
+    if (!this.on || !this.ctx) return;
+    if (!this.rainG) {
+      const len = this.ctx.sampleRate * 2;
+      const b = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const d = b.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const s = this.ctx.createBufferSource(); s.buffer = b; s.loop = true;
+      const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 3200; f.Q.value = 0.5;
+      this.rainG = this.ctx.createGain(); this.rainG.gain.value = 0;
+      s.connect(f).connect(this.rainG).connect(this.master); s.start();
+    }
+    this.rainG.gain.setTargetAtTime(on ? 0.05 + 0.14 * amt : 0, this.ctx.currentTime, 0.5);
+  },
+  /* R24: thunder - a long filtered noise crack plus a sub rumble */
+  thunder(near) {
+    if (!this.on || !this.ctx) return;
+    const t = this.ctx.currentTime, dl = near ? 0.05 : 0.5;
+    const len = this.ctx.sampleRate * 2;
+    const b = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = b.getChannelData(0);
+    let l = 0;
+    for (let i = 0; i < len; i++) { l = (l + (Math.random() * 2 - 1) * 0.5) * 0.996; d[i] = l * 3; }
+    const s = this.ctx.createBufferSource(); s.buffer = b;
+    s.playbackRate.value = near ? 0.75 : 0.45;
+    const f = this.ctx.createBiquadFilter(); f.type = 'lowpass';
+    f.frequency.setValueAtTime(near ? 2600 : 900, t + dl);
+    f.frequency.exponentialRampToValueAtTime(120, t + dl + 1.6);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t + dl);
+    g.gain.linearRampToValueAtTime(near ? 0.5 : 0.24, t + dl + 0.06);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + dl + 1.8);
+    s.connect(f).connect(g).connect(this.master);
+    s.start(t + dl); s.stop(t + dl + 1.9);
+    const o = this.ctx.createOscillator(), og = this.ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(58, t + dl);
+    o.frequency.exponentialRampToValueAtTime(28, t + dl + 1.4);
+    og.gain.setValueAtTime(0.0001, t + dl);
+    og.gain.linearRampToValueAtTime(near ? 0.35 : 0.16, t + dl + 0.1);
+    og.gain.exponentialRampToValueAtTime(0.0008, t + dl + 1.5);
+    o.connect(og).connect(this.master); o.start(t + dl); o.stop(t + dl + 1.6);
+  }
 };
 
 /* ============================== state / ui ============================== */
@@ -3956,6 +4047,8 @@ const ui = {
   swarmRow: $('swarmRow'), swarmTxt: $('swarmTxt'),
   weedRow: $('weedRow'), weedTxt: $('weedTxt'),
   crateRow: $('crateRow'), crateTxt: $('crateTxt'),
+  stormWrap: $('stormWrap'), stormTxt: $('stormTxt'), stormFill: $('stormFill'), stormLbl: $('stormLbl'),
+  rainVig: $('rainVig'),
   pwWrap: $('pwWrap'), pwLbl: $('pwLbl'), pwT: $('pwT'), pwFill: $('pwFill'),
   rivWrap: $('rivWrap'), rivTxt: $('rivTxt'), rivFill: $('rivFill'), rivLbl: $('rivLbl'),
   pops: $('pops'), lvGrid: $('lvGrid'), lvInfo: $('lvInfo'), skinRow: $('skinRow'), starBar: $('starBar'),
@@ -4010,7 +4103,11 @@ const CONTRACTS = [
   { id: 'rival', label: () => 'Bank the first load before the rival',
     need: () => 1, pts: 1300, avail: L => (L.rival | 0) > 0 },
   { id: 'turbo', label: () => 'Use 3 turbo kits in one run',
-    need: () => 3, pts: 900, avail: L => (L.crate | 0) > 0 }
+    need: () => 3, pts: 900, avail: L => (L.crate | 0) > 0 },
+  /* R24: the storm contract is a live "keep it under" - it breaks the moment the
+     cell has flattened too much of the plot, so it rewards beating the rain */
+  { id: 'lodged', label: L => 'Lodge less than ' + (L.cells > 1800 ? 12 : 9) + '% of the plot',
+    need: () => 1, pts: 1400, avail: L => !!L.storm }
 ];
 function pickContracts(L) {
   const pool = CONTRACTS.filter(c => c.avail(L));
@@ -4238,6 +4335,25 @@ function mapDraw() {
     mctx.arc(rx, ry, 3.1, 0, 7);
     mctx.fill(); mctx.stroke();
   }
+  /* R24: the rain cell - a translucent blue disc with a leading-edge arrow, so
+     you can see where the weather is going to land before it lands */
+  if (storm.on) {
+    const cx = mp(storm.x), cy = mp(storm.z), cr = storm.r / (2 * MAP_EXT) * MAP_PX;
+    mctx.beginPath();
+    mctx.arc(cx, cy, cr, 0, 7);
+    mctx.fillStyle = 'rgba(70,120,190,.26)';
+    mctx.fill();
+    mctx.strokeStyle = 'rgba(160,215,255,.85)';
+    mctx.lineWidth = 1.4;
+    mctx.stroke();
+    mctx.beginPath();
+    mctx.moveTo(cx + cr * 0.55, cy);
+    mctx.lineTo(cx + cr * 0.95, cy);
+    mctx.lineTo(cx + cr * 0.78, cy - 3);
+    mctx.moveTo(cx + cr * 0.95, cy);
+    mctx.lineTo(cx + cr * 0.78, cy + 3);
+    mctx.stroke();
+  }
   /* harvester */
   const x = mp(harv.position.x), y = mp(harv.position.z);
   mctx.save();
@@ -4328,6 +4444,7 @@ function renderMenu() {
     (L.weed ? ' &middot; <b style="color:#e0b25c">' + L.weed + ' tumbleweeds</b>' : '') +
     (L.rival ? ' &middot; <b style="color:#7fb2ff">rival farm - beat it to the barn</b>' : '') +
     (L.crate ? ' &middot; <b style="color:#4fd8ff">' + L.crate + ' supply crates</b>' : '') +
+    (L.storm ? ' &middot; <b style="color:#9fd8ff">RAIN CELL</b> - lodged grain weighs half' : '') +
     (L.sky === 'night' ? ' &middot; <b style="color:#9fc4ff">night &mdash; headlights on</b>' : '') + '</div>' +
     '<div class="g" style="margin-top:3px;opacity:.8;font-size:11.5px">' +
     '&#9733;&#9733;&#9733; = finish &middot; ' + (L.blitz
@@ -4362,7 +4479,8 @@ function openMenu() {
   const words = ['ZERO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT',
     'NINE', 'TEN', 'ELEVEN', 'TWELVE', 'THIRTEEN', 'FOURTEEN', 'FIFTEEN', 'SIXTEEN',
     'SEVENTEEN', 'EIGHTEEN', 'NINETEEN', 'TWENTY', 'TWENTY-ONE', 'TWENTY-TWO',
-    'TWENTY-THREE', 'TWENTY-FOUR', 'TWENTY-FIVE', 'TWENTY-SIX', 'TWENTY-SEVEN'];
+    'TWENTY-THREE', 'TWENTY-FOUR', 'TWENTY-FIVE', 'TWENTY-SIX', 'TWENTY-SEVEN',
+    'TWENTY-EIGHT', 'TWENTY-NINE', 'THIRTY'];
   const tn = words[LEVELS.length] || LEVELS.length;
   $('tagLine').innerHTML = tn + ' FIELDS &middot; TWO CONTRACTS EACH &middot; BEAT THE SUN';
   selLv = Math.min(selLv, LEVELS.length - 1);
@@ -4871,6 +4989,10 @@ function harvestStep(now) {
     }
   }
   if (!cutNow.length) return;
+  /* R24: storm-lodged grain is damp and heavy - the tank only takes a fraction
+     and the score pays less, with dark wet chaff to show for it */
+  let nLodged = 0;
+  for (const k of cutNow) if (isLodged[k]) nLodged++;
 
   let strawBudget = 34;
   for (let n = 0; n < cutNow.length; n++) {
@@ -4958,7 +5080,24 @@ function harvestStep(now) {
       }
     }
   }
-  state.tank = Math.min(state.tankCap, state.tank + n);
+  /* R24: lodging costs you - damp grain weighs half as much in the tank */
+  const yieldMul = 1 - 0.55 * (nLodged / n);
+  if (nLodged > 0) {
+    if (nLodged >= n && !state._lodWarn) {
+      state._lodWarn = 1;
+      toast('LODGED CROP - damp grain fills the tank slower', 2000);
+      audio.alarm();
+    }
+    if (clockT - (state._lodT || 0) > 1.6) {
+      state._lodT = clockT;
+      popup('-' + Math.round((1 - yieldMul) * 100) + '% DAMP', px, GROUND_Y + 3.4, pz, 'bad');
+    }
+    for (let s = 0; s < 6; s++) {
+      puffPool.spawn(px + rnd(-3, 3), GROUND_Y + rnd(0.6, 2), pz + rnd(-3, 3),
+        rnd(-3, 3), rnd(1.5, 4), rnd(-3, 3), rnd(1.0, 1.8), rnd(0.3, 0.6), 0x6d7f6a, -0.3);
+    }
+  }
+  state.tank = Math.min(state.tankCap, state.tank + n * yieldMul);
   state.combo += n;
   state.comboT = 2.6;
   const mult = clamp(1 + Math.floor(state.combo / 90), 1, 6);
@@ -4976,7 +5115,7 @@ function harvestStep(now) {
     audio.tick(mult);
     shake = Math.max(shake, 0.22);
   }
-  state.score += Math.round(n * 10 * mult);
+  state.score += Math.round(n * 10 * mult * (0.5 + 0.5 * yieldMul));
   if (now - lastChop > 0.07) { audio.chop(); lastChop = now; }
   if (state.tank >= state.tankCap - 0.5 && !state._warned) {
     state._warned = true;
@@ -5360,7 +5499,13 @@ function drive(dt) {
   }
   const inMudHere = active && (inPond(harv.position.x, harv.position.z) || inMud(harv.position.x, harv.position.z));
   state.mud = damp(state.mud, inMudHere ? 1 : 0, 9, dt);
-  const grip = 1 - 0.55 * state.mud;
+  /* R24: wet ground inside the storm cell - the machine slides and the wind
+     shoves the header off its line, so a run through the rain costs control */
+  const wetness = storm.on ? storm.wet * storm.strength : 0;
+  const grip = 1 - 0.55 * state.mud - 0.30 * wetness;
+  if (wetness > 0.05 && active) {
+    state.heading += storm.dir * wetness * 0.34 * dt * clamp(Math.abs(state.speed) / 6, 0, 1);
+  }
   /* mud churns up dark splatter and eats the chain */
   if (state.mud > 0.5 && Math.abs(state.speed) > 2) {
     mudT -= dt;
@@ -5704,6 +5849,24 @@ function updateHUD() {
     ui.crateTxt.textContent = crateSeen + ' left';
     ui.crateTxt.style.color = crateSeen ? '#4fd8ff' : '#9be15d';
   }
+  /* R24: the storm row.  Before the cell arrives it counts down; while it is
+     over the plot it shows how much of the crop it has already flattened. */
+  ui.stormWrap.style.display = storm.on ? '' : 'none';
+  if (storm.on) {
+    const left = Math.max(0, storm.lead - storm.t);
+    if (left > 0 && storm.strength < 0.25) {
+      ui.stormLbl.textContent = 'STORM';
+      ui.stormTxt.textContent = 'INBOUND ' + Math.ceil(left) + 's';
+      ui.stormTxt.style.color = '#9fd8ff';
+      ui.stormFill.style.width = (100 - left / Math.max(1, storm.lead) * 100).toFixed(0) + '%';
+    } else {
+      const lp = Math.round(lodgedPct() * 100);
+      ui.stormLbl.textContent = storm.wet > 0.35 ? 'IN THE RAIN' : 'STORM OVERHEAD';
+      ui.stormTxt.textContent = lp + '% lodged';
+      ui.stormTxt.style.color = lp > 14 ? '#ff9f7a' : '#9fd8ff';
+      ui.stormFill.style.width = Math.min(100, lp / 20 * 100).toFixed(0) + '%';
+    }
+  }
   const pwT = Math.max(state.turbo, state.magnet);
   ui.pwWrap.style.display = pwT > 0 ? '' : 'none';
   if (pwT > 0) {
@@ -5767,6 +5930,21 @@ function updateHUD() {
     ui.m3.textContent = (cutOk ? '✓ ' : '★ ') + Math.round(L.third * 100) + '% CUT';
   }
 
+  /* R24: the storm contract ticks live - it is safe while the plot is clean and
+     it dies the instant the cell has flattened more than the limit */
+  if (storm.on && state.started && !state.finished) {
+    const lim = L.cells > 1800 ? 0.12 : 0.09;
+    const lp = lodgedPct();
+    for (const c of state.contracts) {
+      if (c.def.id !== 'lodged' || c.done || c.dead) continue;
+      c.have = Math.round(lp * 100);
+      if (lp >= lim) {
+        c.dead = true;
+        audio.fail();
+        toast('TOO MUCH OF THE PLOT IS LODGED', 1800);
+      }
+    }
+  }
   /* R19: the two bonus contracts, ticking live */
   const cbs = ctBonus();
   ui.ctScore.textContent = '+' + cbs.pts;
@@ -5847,6 +6025,250 @@ function updateHUD() {
   mapDraw();
 }
 
+/* ============================== R24: THE STORM ==============================
+   A rain cell that crosses the valley during the run.  It is the one hazard
+   that MOVES: the crop it passes over is Lodged - flattened, dark and wet -
+   and lodged grain pays less than half, so the clock is no longer the only
+   pressure.  You can feel it coming (banner + thunder + a black cloud on the
+   horizon), you can see it on the minimap, and inside it the ground is slick,
+   the wind shoves the header and the canopy rolls in sheets.  Beat the rain
+   and the field is clean; dawdle and half of it is worth less. */
+const storm = {
+  on: false, x: 0, z: 0, r: 34, vx: 6, dir: 1, strength: 0, wet: 0,
+  t: 0, lead: 0, lodged: 0, nextBolt: 4, boltT: 0, over: false
+};
+let stormGrp = null, stormCloud = null, stormRain = null, rainPos = null, bolt = null;
+const RAIN_N = 1500;
+{
+  stormGrp = new THREE.Group();
+  stormGrp.visible = false;
+  world.add(stormGrp);
+  /* the cell itself: a big soft dark disc seen from above and a taller, denser
+     core so the silhouette reads as weather and not as a decal */
+  const ct = canvasTex(256, (g, s) => {
+    const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    gr.addColorStop(0, 'rgba(255,255,255,1)');
+    gr.addColorStop(0.45, 'rgba(255,255,255,0.85)');
+    gr.addColorStop(0.78, 'rgba(255,255,255,0.30)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, s, s);
+  });
+  ct.wrapS = ct.wrapT = THREE.ClampToEdgeWrapping;
+  const cg = new THREE.PlaneGeometry(1, 1); cg.rotateX(-Math.PI / 2);
+  stormCloud = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({
+    map: ct, color: 0x242e42, transparent: true, opacity: 0, depthWrite: false, fog: false
+  }));
+  stormCloud.scale.set(120, 1, 120);
+  stormCloud.position.y = 34;
+  const cloud2 = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({
+    map: ct, color: 0x111725, transparent: true, opacity: 0, depthWrite: false, fog: false
+  }));
+  cloud2.scale.set(72, 1, 72);
+  cloud2.position.y = 26;
+  stormCloud.userData.core = cloud2;
+  stormGrp.add(stormCloud, cloud2);
+  /* rain: slanted streaks, one LineSegments of RAIN_N drops riding the cell.
+     A Points cloud read as white snow at any distance; streaks read as rain. */
+  rainPos = new Float32Array(RAIN_N * 6);
+  for (let i = 0; i < RAIN_N; i++) {
+    const a = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * storm.r;
+    rainPos[i * 6] = Math.cos(a) * rr;
+    rainPos[i * 6 + 1] = Math.random() * 26;
+    rainPos[i * 6 + 2] = Math.sin(a) * rr;
+    rainPos[i * 6 + 3] = rainPos[i * 6];
+    rainPos[i * 6 + 4] = rainPos[i * 6 + 1];
+    rainPos[i * 6 + 5] = rainPos[i * 6 + 2];
+  }
+  const rg = new THREE.BufferGeometry();
+  rg.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+  stormRain = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({
+    color: 0xd2e8ff, transparent: true, opacity: 0, depthWrite: false, fog: false
+  }));
+  stormRain.frustumCulled = false;
+  stormGrp.add(stormRain);
+  /* the bolt: a jagged additive strip, rewritten on every strike */
+  const BSEG = 9;
+  const bgeo = new THREE.BufferGeometry();
+  bgeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(BSEG * 6 * 3), 3));
+  bolt = new THREE.Mesh(bgeo, new THREE.MeshBasicMaterial({
+    color: 0xeaf6ff, transparent: true, opacity: 0, depthWrite: false, fog: false,
+    blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+  }));
+  bolt.frustumCulled = false;
+  stormGrp.add(bolt);
+  stormGrp.userData.BSEG = BSEG;
+}
+/* rewrite the bolt strip along a fresh jagged path (local to the cell) */
+function strikeBolt() {
+  const BSEG = stormGrp.userData.BSEG;
+  const a = bolt.geometry.attributes.position;
+  const px = rnd(-storm.r * 0.6, storm.r * 0.6), pz = rnd(-storm.r * 0.6, storm.r * 0.6);
+  const pts = [];
+  let x = px, z = pz;
+  for (let i = 0; i <= BSEG; i++) {
+    const t = i / BSEG;
+    pts.push(x, 30 - t * 29.4, z);
+    x += rnd(-2.6, 2.6) * (1 - t * 0.5);
+    z += rnd(-2.6, 2.6) * (1 - t * 0.5);
+  }
+  const w = 0.55;
+  let o = 0;
+  for (let i = 0; i < BSEG; i++) {
+    const x0 = pts[i * 3], y0 = pts[i * 3 + 1], z0 = pts[i * 3 + 2];
+    const x1 = pts[i * 3 + 3], y1 = pts[i * 3 + 4], z1 = pts[i * 3 + 5];
+    const k = 1 - i / BSEG * 0.6;
+    const q = [x0 - w, y0, z0, x1 - w * k, y1, z1, x0 + w, y0, z0,
+    x0 + w, y0, z0, x1 - w * k, y1, z1, x1 + w * k, y1, z1];
+    for (const v of q) a.array[o++] = v;
+  }
+  a.needsUpdate = true;
+  storm.boltT = 0.16;
+  bolt.material.opacity = 1;
+  /* the whole sky lights up, then the thunder arrives a beat later */
+  const f = ui.flash;
+  f.classList.add('blue');
+  f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+  setTimeout(() => f.classList.remove('blue'), 500);
+  const d = Math.hypot(harv.position.x - storm.x, harv.position.z - storm.z);
+  shake = Math.max(shake, clamp(1.1 - d / 90, 0.12, 0.8));
+  audio.thunder(d < storm.r + 24);
+}
+function stormReset(L) {
+  isLodged.fill(0);
+  lodgedN = 0;
+  storm.on = !!(L && L.storm);
+  stormGrp.visible = storm.on;
+  storm.t = 0; storm.strength = 0; storm.wet = 0; storm.lodged = 0;
+  storm.over = false; storm.nextBolt = 3.2; storm.boltT = 0;
+  storm.r = 34;
+  if (!storm.on) {
+    stormCloud.material.opacity = 0;
+    stormCloud.userData.core.material.opacity = 0;
+    stormRain.material.opacity = 0;
+    bolt.material.opacity = 0;
+    audio.rain(false, 0);
+    return;
+  }
+  storm.dir = 1;
+  storm.lead = Math.max(6, L.time * 0.13);
+  storm.x = -HALF - 78;
+  storm.z = rnd(-16, 16);
+  /* one clean crossing: the cell is over the plot for roughly half the clock */
+  storm.vx = (2 * (HALF + 78)) / Math.max(30, L.time * 0.72);
+  ui.stormWrap.style.display = '';
+}
+function flattenCell(k) {
+  if (isCut[k] || !inField[k] || isLodged[k]) return false;
+  isLodged[k] = 1;
+  lodgedN++;
+  storm.lodged++;
+  setWheat(k);
+  mapCell(k);
+  return true;
+}
+let lodTick = 0;
+function stormStep(dt) {
+  if (!storm.on) return;
+  storm.t += dt;
+  if (storm.t > storm.lead) storm.x += storm.vx * dt;
+  /* 0 outside, 1 when the cell centre is over the plot */
+  const dxp = Math.abs(storm.x), target = clamp(1 - (dxp - HALF * 0.15) / (HALF * 0.9), 0, 1);
+  storm.strength = damp(storm.strength, target, 1.6, dt);
+  const s = storm.strength;
+  stormGrp.position.set(storm.x, 0, storm.z);
+  stormCloud.material.opacity = 0.42 + 0.45 * s;
+  stormCloud.userData.core.material.opacity = 0.34 + 0.55 * s;
+  stormCloud.scale.setScalar(1);
+  stormCloud.scale.set(118 + s * 26, 1, 118 + s * 26);
+  stormCloud.userData.core.scale.set(70 + s * 18, 1, 70 + s * 18);
+  /* how wet the PLAYER is: drives the mist, the rain opacity and the audio */
+  const d = Math.hypot(harv.position.x - storm.x, harv.position.z - storm.z);
+  const wet = clamp(1 - (d - storm.r * 0.35) / (storm.r * 0.8), 0, 1);
+  storm.wet = damp(storm.wet, wet, 4, dt);
+  /* the shaft is drawn for the whole cell, not just where the machine stands,
+     so the overview and the cinematic can see the weather crossing the valley */
+  const rainAmt = Math.max(storm.wet, storm.strength * 0.75);
+  stormRain.material.opacity = 0.14 + 0.5 * rainAmt;
+  /* the frame itself goes cold and wet while the cell is on you */
+  const rv = storm.wet > 0.03 ? (0.25 + 0.75 * storm.wet) : 0;
+  if (Math.abs((ui.rainVig._o || 0) - rv) > 0.02) {
+    ui.rainVig._o = rv;
+    ui.rainVig.style.opacity = rv.toFixed(2);
+  }
+  if (rainAmt > 0.02) {
+    /* rain falls and slants with the wind; each drop is a short streak that is
+       recycled at the ground or when it leaves the cell */
+    const slant = 9 + 16 * s, fall = (48 + 26 * s) * dt;
+    const st = 0.05;
+    for (let i = 0; i < RAIN_N; i++) {
+      const b = i * 6;
+      rainPos[b + 1] -= fall;
+      rainPos[b] += slant * dt;
+      if (rainPos[b + 1] < 0.2 || rainPos[b] > storm.r) {
+        const a = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * storm.r;
+        rainPos[b] = Math.cos(a) * rr - slant * 1.5;
+        rainPos[b + 1] = 6 + Math.random() * 26;
+        rainPos[b + 2] = Math.sin(a) * rr;
+      }
+      rainPos[b + 3] = rainPos[b] - slant * st;
+      rainPos[b + 4] = rainPos[b + 1] + 1.9;
+      rainPos[b + 5] = rainPos[b + 2];
+    }
+    stormRain.geometry.attributes.position.needsUpdate = true;
+    /* mist off the header and splash where the wheels are */
+    if (Math.random() < storm.wet * dt * 26) {
+      const h = state.heading;
+      puffPool.spawn(harv.position.x - Math.sin(h) * 4 + rnd(-3, 3), 0.5 + Math.random(),
+        harv.position.z - Math.cos(h) * 4 + rnd(-3, 3), rnd(-2, 2), rnd(2, 5), rnd(-2, 2),
+        rnd(1.0, 1.8), rnd(0.3, 0.6), 0x9fc4e0, -0.3);
+    }
+  }
+  audio.rain(storm.wet > 0.03, storm.wet);
+  /* lodging: the leading edge of the cell flattens the standing crop */
+  /* the cell never flattens more than a fifth of the plot, so a badly timed run
+     still finishes - the storm costs you, it does not sink you */
+  if (s > 0.22 && storm.t > storm.lead * 0.55 && storm.lodged < needTotal * 0.20) {
+    lodTick -= dt;
+    if (lodTick <= 0) {
+      lodTick = 0.14;
+      let tries = 46, made = 0;
+      while (tries-- > 0 && made < 26) {
+        const a = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * storm.r * 0.92;
+        const px = storm.x + Math.cos(a) * rr, pz = storm.z + Math.sin(a) * rr;
+        const ci = clamp(Math.round((px + HALF) / S), 0, N - 1);
+        const cj = clamp(Math.round((pz + HALF) / S), 0, N - 1);
+        if (flattenCell(cj * N + ci)) made++;
+      }
+      if (made) {
+        stalkMesh.instanceMatrix.needsUpdate = true;
+        floorMesh.instanceMatrix.needsUpdate = true;
+        stalkMesh.instanceColor.needsUpdate = true;
+        floorMesh.instanceColor.needsUpdate = true;
+      }
+    }
+  }
+  /* lightning, more often as the cell closes in */
+  storm.nextBolt -= dt;
+  if (storm.nextBolt <= 0 && s > 0.18) {
+    storm.nextBolt = rnd(2.6, 6.5) * (1.4 - s * 0.6);
+    strikeBolt();
+  }
+  if (storm.boltT > 0) {
+    storm.boltT -= dt;
+    bolt.material.opacity = Math.max(0, storm.boltT / 0.16);
+  }
+  /* the canopy rolls harder while the cell is overhead */
+  uGust.value = s;
+  uWind.value = 0.8 + 0.35 * Math.sin(clockT * 0.33) + s * 1.5;
+  /* the run is over the moment the cell clears the far edge */
+  if (!storm.over && storm.x > HALF + 70) {
+    storm.over = true;
+    banner('THE RAIN HAS PASSED', Math.round(lodgedN / Math.max(1, needTotal) * 100) + '% OF THE PLOT LODGED');
+  }
+}
+/* the fraction of the plot that the storm has flattened */
+const lodgedPct = () => lodgedN / Math.max(1, needTotal);
+
 /* ============================== level setup ============================== */
 function startLevel(i) {
   const L = LEVELS[clamp(i | 0, 0, LEVELS.length - 1)];
@@ -5863,6 +6285,8 @@ function startLevel(i) {
   state.speed = 0; state.heading = 0; state.steer = 0; state.thr = 0; state.mud = 0;
   state._warned = false; state.intro = 0; state._miles.length = 0; state.lost = 0;
   swarmReset();
+  stormReset(L);
+  uGust.value = 0;
   state.turbo = 0; state.magnet = 0;   /* crates are placed by buildWheat above */
   /* start at the south edge of the plot, facing north into the wheat */
   const bb = shapeBox(L.shape);
@@ -5915,7 +6339,9 @@ function updateDustScale() {
 updateDustScale();
 
 window.DBG = {
-  state, harv, endGame, startLevel, openMenu, setAuto, setSky, setCam, swarm,
+  state, harv, endGame, startLevel, openMenu, setAuto, setSky, setCam, swarm, storm,
+  stormInfo: () => 'x ' + storm.x.toFixed(0) + ' s ' + storm.strength.toFixed(2) +
+    ' wet ' + storm.wet.toFixed(2) + ' lodged ' + (lodgedPct() * 100).toFixed(1) + '%',
   weedList, riv, rival, weedMesh, weedStep, scene, camera,
   stalkMesh, headMesh, floorMesh, stubMesh, windMesh,
   crateList, crates: () => crateList.filter(c => !c.taken).length,
@@ -5944,6 +6370,7 @@ function tick() {
   clockT += sdt;
   uTime.value = clockT;
   uWind.value = 0.8 + 0.35 * Math.sin(clockT * 0.33) + 0.12 * Math.sin(clockT * 1.3);
+  if (!storm.on) { uWind.value += 0; uGust.value = 0; }
 
   if (state.intro > 0) {
     state.intro -= dt;
@@ -5993,6 +6420,7 @@ function tick() {
   weedStep(sdt);
   rivStep(sdt);
   crateStep(sdt);
+  stormStep(sdt);
   if (state.turbo > 0) state.turbo = Math.max(0, state.turbo - sdt);
   if (state.magnet > 0) state.magnet = Math.max(0, state.magnet - sdt);
   sheafStep();
@@ -6013,7 +6441,11 @@ function tick() {
 
   updateCamera(dt);
   hudT += dt;
-  if (hudT > 0.08) { hudT = 0; updateHUD(); }
+  if (hudT > 0.08) {
+    hudT = 0; updateHUD();
+    /* R24: the storm moves, so the minimap has to be redrawn while it is live */
+    if (storm.on && state.started) mapDraw();
+  }
   fps = fps * 0.93 + (1 / Math.max(dt, 0.0001)) * 0.07;
   fpsT += dt;
   if (fpsT > 0.5) { fpsT = 0; ui.fps.textContent = Math.round(fps) + ' fps'; }
